@@ -353,14 +353,19 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     let mods = game_root.join("mods");
     if mods.is_dir()
     {
-        let mod_folders = fs::read_dir(&mods)
+        let folder_names: Vec<String> = fs::read_dir(&mods)
             .map(|entries| {
                 entries
                     .filter_map(|entry| entry.ok())
                     .filter(|entry| entry.path().is_dir())
-                    .count()
+                    .map(|entry| entry.file_name().to_string_lossy().to_string())
+                    .collect()
             })
-            .unwrap_or(0);
+            .unwrap_or_default();
+        let juiced_core = folder_names
+            .iter()
+            .filter(|name| super::adopt::is_juiced_core_folder(name))
+            .count();
         FindingDraft::new(
             "content",
             "saints-row.mods",
@@ -368,9 +373,10 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             "Loose mods folder found",
         )
         .detail(format!(
-            "{} file(s) across {} folder(s) under {}",
+            "{} file(s) across {} folder(s) ({} Juiced core) under {}",
             count_files(&mods),
-            mod_folders,
+            folder_names.len(),
+            juiced_core,
             mods.display()
         ))
         .push(&mut findings);
@@ -2017,7 +2023,8 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "saints-row.mods"
-                && finding.detail.contains("1 folder(s)")));
+                && finding.detail.contains("1 folder(s)")
+                && finding.detail.contains("0 Juiced core")));
         assert!(report
             .findings
             .iter()

@@ -114,6 +114,15 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
 
 /// Saints Row mods live as folders under the game-root `Mods/` directory (loaded
 /// by Juiced on SR2). Each subfolder becomes one identity root.
+/// Juiced ships its own content as `JUICED - <name>` folders under `Mods/`.
+/// These are patch data, not user mods; match the exact patch naming so a user
+/// mod like "JuicedFix" stays a mod.
+pub(crate) fn is_juiced_core_folder(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower == "juiced" || lower.starts_with("juiced - ") || lower.starts_with("juiced-");
+}
+
 fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
 {
     let mut candidates = Vec::new();
@@ -144,13 +153,9 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
                 continue;
             }
             // "JUICED - ..." folders are the patch's own core content, not user
-            // mods. Match the exact patch naming so a user mod like
-            // "JuicedFix" is still adoptable.
-            let lower = name.to_ascii_lowercase();
-            let juiced_core_folder = lower == "juiced"
-                || lower.starts_with("juiced - ")
-                || lower.starts_with("juiced-");
-            if install.adapter == GameAdapterId::SaintsRow2 && juiced_core_folder
+            // mods.
+            if install.adapter == GameAdapterId::SaintsRow2
+                && is_juiced_core_folder(&name)
             {
                 juiced_core.push(format!("{prefix}/{name}"));
                 continue;
