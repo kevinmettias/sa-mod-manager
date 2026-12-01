@@ -48,6 +48,16 @@ impl SanAndreasModUi
         {
             ui.weak(evidence);
         }
+        if ui
+            .button("Register this install")
+            .on_hover_text(
+                "Record this folder in the instance registry so it can be switched to by id \
+                 later and used as the last-used default",
+            )
+            .clicked()
+        {
+            self.register_current_install();
+        }
 
         ui.separator();
         ui.strong("Variants");
