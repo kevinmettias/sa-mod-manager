@@ -16,5 +16,6 @@ pub(crate) use config::{read_mod_config_json, read_profile_json};
 pub(crate) use detect::{detect_install_candidate, detect_option_group};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use path::{
-    backup_relative_for_destination, ensure_destination_allowed, path_from_package_root,
+    backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,
+    find_reparse_points, path_from_package_root,
 };

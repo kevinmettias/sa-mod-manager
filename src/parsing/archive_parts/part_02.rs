@@ -139,6 +139,7 @@ fn extract_zip_to_directory(
     budget: &ExtractBudget,
 ) -> Result<(), AppError>
 {
+    validate_native_zip_entries(package)?;
     fs::create_dir_all(target)?;
     let count = open_zip(package)?.len();
 

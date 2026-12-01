@@ -1,6 +1,32 @@
-﻿    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file};
+﻿    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file};
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
+
+    #[test]
+    fn rejects_reserved_and_case_colliding_archive_names()
+    {
+        assert!(entry_name_hazard("CON.txt").is_some());
+        assert!(entry_name_hazard("mods/NUL/file.txt").is_some());
+        assert!(entry_name_hazard("stream:name").is_some());
+        assert!(entry_name_hazard("trailing. ").is_some());
+        assert!(entry_name_hazard("modloader/Test/file.txt").is_none());
+
+        let root = test_root("unsafe_names");
+        let reserved = root.join("reserved.zip");
+        write_zip_package(&reserved, &[("CON.txt", "x")]);
+        let err = extract_archive_to_directory(&reserved, &root.join("out-reserved"))
+            .expect_err("reserved name is refused")
+            .to_string();
+        assert!(err.contains("reserved device name"));
+
+        let colliding = root.join("colliding.zip");
+        write_zip_package(&colliding, &[("A.txt", "one"), ("a.txt", "two")]);
+        let err = extract_archive_to_directory(&colliding, &root.join("out-colliding"))
+            .expect_err("case collision is refused")
+            .to_string();
+        assert!(err.contains("case-colliding"));
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
 
     #[test]
     fn zip_archives_are_listed_read_and_extracted_without_external_tools()

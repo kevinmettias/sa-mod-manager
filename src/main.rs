@@ -43,7 +43,8 @@ mod prelude
     pub(crate) use crate::parsing::{
         backup_relative_for_destination, classify_component, classify_context, classify_risk,
         collect_files_recursive, copy_tree_contents, detect_install_candidate, detect_option_group,
-        ensure_destination_allowed, extract_archive_entry_to_file, extract_archive_to_directory,
+        ensure_destination_allowed, ensure_no_reparse_points, find_reparse_points,
+        extract_archive_entry_to_file, extract_archive_to_directory,
         extract_archive_to_named_staging, is_nested_archive_entry,
         list_archive_entries_native, list_archive_failed_error_detail,
         missing_7zip_error_for_package, path_from_package_root, read_mod_config_json,

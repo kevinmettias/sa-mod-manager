@@ -59,6 +59,7 @@ pub(crate) fn sha256_bytes(bytes: &[u8]) -> String
 /// is treated as a one-file tree so archive-free packages share the same path.
 pub(crate) fn hash_tree(root: &Path) -> Result<PackageTreeManifest, AppError>
 {
+    ensure_no_reparse_points(root)?;
     let files = if root.is_file()
     {
         vec![root.to_path_buf()]

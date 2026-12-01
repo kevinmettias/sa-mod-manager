@@ -332,8 +332,7 @@ fn extract_with_seven_zip(
 /// manager writes escape the game folder.
 fn reject_reparse_points(root: &Path) -> Result<(), AppError>
 {
-    let mut found = Vec::new();
-    collect_reparse_points(root, &mut found)?;
+    let found = find_reparse_points(root)?;
     if found.is_empty()
     {
         return Ok(());
@@ -360,43 +359,94 @@ fn reject_reparse_points(root: &Path) -> Result<(), AppError>
     )));
 }
 
-fn collect_reparse_points(root: &Path, found: &mut Vec<PathBuf>) -> Result<(), AppError>
+/// Names Windows treats as devices, never files.
+const WINDOWS_RESERVED_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6",
+    "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7",
+    "LPT8", "LPT9",
+];
+
+/// Why an archive entry path is unsafe to materialize on Windows, if it is.
+fn entry_name_hazard(name: &str) -> Option<String>
 {
-    let Ok(entries) = fs::read_dir(root) else {
-        return Ok(());
-    };
-    for entry in entries.filter_map(|entry| entry.ok())
+    for component in name.replace('\\', "/").split('/')
     {
-        let path = entry.path();
-        let metadata = match fs::symlink_metadata(&path) {
-            Ok(metadata) => metadata,
-            Err(_) => continue,
-        };
-        if is_reparse_point(&metadata)
+        if component.is_empty() || component == "."
         {
-            found.push(path);
             continue;
         }
-        if metadata.is_dir()
+        if component.contains(':')
         {
-            collect_reparse_points(&path, found)?;
+            return Some(format!("`{component}` contains a colon (alternate data stream)"));
+        }
+        if component.ends_with(' ') || component.ends_with('.')
+        {
+            return Some(format!("`{component}` ends with a space or dot"));
+        }
+        let stem = component
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches([' ', '.'])
+            .to_ascii_uppercase();
+        if WINDOWS_RESERVED_NAMES.contains(&stem.as_str())
+        {
+            return Some(format!("`{component}` uses reserved device name {stem}"));
+        }
+    }
+    return None;
+}
+
+/// Reject reserved names and case-insensitive duplicates before extraction, so
+/// two entries cannot silently overwrite each other on Windows or target a
+/// device instead of a file.
+fn validate_archive_entry_paths<'a>(
+    package: &Path,
+    names: impl Iterator<Item = &'a str>,
+) -> Result<(), AppError>
+{
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for name in names
+    {
+        if let Some(reason) = entry_name_hazard(name)
+        {
+            return Err(AppError::Tool(format!(
+                "{} has an unsafe entry `{name}`: {reason}; refusing to extract",
+                package.display()
+            )));
+        }
+        let key = name
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_ascii_lowercase();
+        if key.is_empty()
+        {
+            continue;
+        }
+        if !seen.insert(key)
+        {
+            return Err(AppError::Tool(format!(
+                "{} has case-colliding entries matching `{name}`; refusing to extract an ambiguous archive",
+                package.display()
+            )));
         }
     }
     return Ok(());
 }
 
-#[cfg(windows)]
-fn is_reparse_point(metadata: &fs::Metadata) -> bool
+fn validate_native_zip_entries(package: &Path) -> Result<(), AppError>
 {
-    use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    return metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
-}
-
-#[cfg(not(windows))]
-fn is_reparse_point(metadata: &fs::Metadata) -> bool
-{
-    return metadata.file_type().is_symlink();
+    let mut archive = open_zip(package)?;
+    let count = archive.len();
+    let mut names = Vec::new();
+    for index in 0..count
+    {
+        let entry = archive
+            .by_index(index)
+            .map_err(|err| zip_entry_error(package, &err))?;
+        names.push(entry.name().to_string());
+    }
+    return validate_archive_entry_paths(package, names.iter().map(String::as_str));
 }
 
 /// List a `.7z`/`.rar` before extraction, enforcing the same guarantees the
@@ -426,6 +476,7 @@ fn seven_zip_preflight(
         bytes: 0,
         entries: 0,
     };
+    let mut listing_names: Vec<String> = Vec::new();
     // 7-Zip prints an archive-level block first (whose `Path` is the archive's
     // own, often absolute, path); real entries follow the `----------` divider.
     let mut past_header = false;
@@ -454,9 +505,14 @@ fn seven_zip_preflight(
             {
                 continue;
             }
+            if let Some(value) = strip_listing_key(line, "Path = ")
+            {
+                listing_names.push(value.trim().to_string());
+            }
             parse_seven_zip_listing_line(line, package, budget, &mut declared)?;
         }
     }
+    validate_archive_entry_paths(package, listing_names.iter().map(String::as_str))?;
     let output = child.wait_with_output()?;
     if !output.status.success()
     {

@@ -42,6 +42,9 @@ pub(super) fn apply_copy_tree_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    // A source tree with a symlink/junction could read from or write through a
+    // path outside the package; refuse before any destination is prepared.
+    ensure_no_reparse_points(source_abs)?;
     // A single-file install root (for example a root-level `.asi` like Spread
     // Fix) is not a tree: `read_dir` on it would fail with Windows os error 267.
     // Copy the file into the target directory under its own name instead.
