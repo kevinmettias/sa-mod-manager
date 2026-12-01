@@ -1334,6 +1334,7 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         return;
     }
     unmanaged.sort();
+    let profile = read_active_profile(game_root);
     FindingDraft::new(
         "modloader",
         "modloader.unmanaged_folders",
@@ -1342,7 +1343,9 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
     )
     .detail("They load normally but the manager cannot disable or reorder them.")
     .evidence(unmanaged.iter().take(10).cloned().collect())
-    .fix("Run `adopt --apply --profile <name>` to model them without copying files.")
+    .fix(format!(
+        "Run `adopt --merge --apply --profile {profile}` to model them in this profile without copying files."
+    ))
     .push(findings);
 }
 
