@@ -7,7 +7,13 @@
             BTreeSet::from(["Unrelated".to_string()]),
             BTreeSet::from(["RoSA Project Evolved".to_string()]),
         ];
-        let order = solve_folder_order(&mods).expect("constraints are satisfiable");
+        let constraints = [super::PriorityConstraint {
+            id: "test-priority".to_string(),
+            above_contains: "proper fixes".to_string(),
+            below_contains: "rosa".to_string(),
+        }];
+        let order = super::solve_folder_order_with(&mods, &constraints)
+            .expect("constraints are satisfiable");
         let position = |needle: &str| {
             order
                 .iter()
@@ -26,7 +32,7 @@
             BTreeSet::from(["Second".to_string()]),
         ];
         assert_eq!(
-            solve_folder_order(&mods).expect("no constraints"),
+            super::solve_folder_order_with(&mods, &[]).expect("no constraints"),
             vec!["First".to_string(), "Second".to_string()]
         );
     }

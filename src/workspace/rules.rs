@@ -87,6 +87,30 @@ fn compat_rules_with(path: Option<&Path>) -> Vec<CompatRule>
     return rules;
 }
 
+pub(crate) struct PriorityConstraint
+{
+    pub(crate) id: String,
+    pub(crate) above: String,
+    pub(crate) below: String,
+}
+
+/// `priority_above` rules the planner's folder-order solver must honor. The
+/// bundled catalog and any user overrides both feed this list.
+pub(crate) fn priority_constraints() -> Vec<PriorityConstraint>
+{
+    return compat_rules()
+        .into_iter()
+        .filter(|rule| rule.kind == "priority_above")
+        .filter_map(|rule| {
+            Some(PriorityConstraint {
+                id: rule.id,
+                above: rule.above?,
+                below: rule.below?,
+            })
+        })
+        .collect();
+}
+
 #[cfg(test)]
 mod tests
 {

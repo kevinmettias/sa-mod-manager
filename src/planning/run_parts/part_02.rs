@@ -130,22 +130,31 @@ fn modloader_folder_priorities(
 /// `below` (higher priority number) for the rule to hold.
 struct PriorityConstraint
 {
-    id: &'static str,
-    above_contains: &'static [&'static str],
-    below_contains: &'static [&'static str],
+    id: String,
+    above_contains: String,
+    below_contains: String,
 }
 
-const PRIORITY_CONSTRAINTS: [PriorityConstraint; 1] = [PriorityConstraint {
-    id: "proper-fixes-priority-above-rosa",
-    above_contains: &["proper fixes"],
-    below_contains: &["rosa project evolved", "rosa evolved"],
-}];
-
 /// Resolve the profile's load order into a folder order that satisfies the
-/// known semantic priority constraints, using a stable topological sort so
-/// unrelated folders keep their relative order. Returns a distinct set of
-/// folders, or an error when the constraints contradict each other.
+/// priority constraints from the compatibility catalog, using a stable
+/// topological sort so unrelated folders keep their relative order.
 fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, AppError>
+{
+    let constraints: Vec<PriorityConstraint> = crate::workspace::priority_constraints()
+        .into_iter()
+        .map(|constraint| PriorityConstraint {
+            id: constraint.id,
+            above_contains: constraint.above,
+            below_contains: constraint.below,
+        })
+        .collect();
+    return solve_folder_order_with(mods_folders, &constraints);
+}
+
+fn solve_folder_order_with(
+    mods_folders: &[BTreeSet<String>],
+    constraints: &[PriorityConstraint],
+) -> Result<Vec<String>, AppError>
 {
     let mut original: Vec<String> = Vec::new();
     for folders in mods_folders
@@ -166,18 +175,20 @@ fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, 
     // Edges point from the folder that must load first to the one that must load
     // after it.
     let mut edges: Vec<(usize, usize)> = Vec::new();
-    for constraint in &PRIORITY_CONSTRAINTS
+    for constraint in constraints
     {
+        let above_needle = constraint.above_contains.to_ascii_lowercase();
+        let below_needle = constraint.below_contains.to_ascii_lowercase();
         let above: Vec<usize> = original
             .iter()
             .enumerate()
-            .filter(|(_, folder)| folder_matches(folder, constraint.above_contains))
+            .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&above_needle))
             .map(|(idx, _)| idx)
             .collect();
         let below: Vec<usize> = original
             .iter()
             .enumerate()
-            .filter(|(_, folder)| folder_matches(folder, constraint.below_contains))
+            .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&below_needle))
             .map(|(idx, _)| idx)
             .collect();
         for &above_idx in &above
@@ -211,7 +222,10 @@ fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, 
         let Some(next) = (0..count).find(|&idx| !emitted[idx] && indegree[idx] == 0) else {
             return Err(AppError::Usage(format!(
                 "priority constraints are unsatisfiable (cycle) at {}; fix the profile load order",
-                PRIORITY_CONSTRAINTS[0].id
+                constraints
+                    .first()
+                    .map(|constraint| constraint.id.as_str())
+                    .unwrap_or("priority constraints")
             )));
         };
         emitted[next] = true;
@@ -225,12 +239,6 @@ fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, 
         }
     }
     return Ok(order);
-}
-
-fn folder_matches(folder: &str, needles: &[&str]) -> bool
-{
-    let lower = folder.to_ascii_lowercase();
-    return needles.iter().any(|needle| lower.contains(needle));
 }
 
 /// Folders of modloader mods the profile has **disabled**, so ModLoader can be
