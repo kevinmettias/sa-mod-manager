@@ -257,9 +257,23 @@ pub(crate) fn read_import_manifest(path: &Path) -> Result<ImportManifest, AppErr
 {
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read import manifest {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid import json {}: {err}", path.display())));
+    let manifest: ImportManifest = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid import json {}: {err}", path.display())))?;
+    if manifest.version > CURRENT_IMPORT_MANIFEST_VERSION
+    {
+        return Err(AppError::Usage(format!(
+            "import manifest {} is version {}, newer than this manager supports (max {}); update sa-mod-manager",
+            path.display(),
+            manifest.version,
+            CURRENT_IMPORT_MANIFEST_VERSION
+        )));
+    }
+    return Ok(manifest);
 }
+
+/// Highest import-manifest format this manager writes/reads. Version 0 is a
+/// legacy manifest that predates the field.
+const CURRENT_IMPORT_MANIFEST_VERSION: u32 = 1;
 
 pub(crate) fn target_template(kind: &TargetKind, package_id: &str) -> String
 {
