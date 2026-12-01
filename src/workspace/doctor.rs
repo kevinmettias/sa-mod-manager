@@ -188,6 +188,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     let activated_profile = collect_modloader_ini_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_dependency_findings(game_root, &mut findings);
+    collect_library_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
         game_root,
@@ -263,6 +264,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         }
     }
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    collect_library_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -417,6 +419,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
         .detail(command_line.trim().to_string())
         .push(&mut findings);
     }
+    collect_library_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         "(gta-iv, not managed yet)".to_string(),
@@ -495,6 +498,38 @@ fn print_journal_mods(journal: &str)
     if !mods.is_empty()
     {
         println!("mods in run: {}", mods.join(", "));
+    }
+}
+
+/// Report imported mods whose library source no longer matches its import
+/// manifest (deleted/edited files would otherwise materialize silently).
+fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root) else {
+        return;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let config_path = entry.path().join("mod.json");
+        let Ok(config) = read_mod_config_json(&config_path) else {
+            continue;
+        };
+        let Ok(Some(drift)) = super::integrity::verify_library(game_root, &config, false) else {
+            continue;
+        };
+        if drift.is_drifted()
+        {
+            FindingDraft::new(
+                "library",
+                &format!("library.{}.drift", drift.mod_id),
+                Severity::Warning,
+                &format!("{} library no longer matches import.json", drift.mod_id),
+            )
+            .detail(drift.summary())
+            .fix("Re-import the package, or restore the library from trash.")
+            .push(findings);
+        }
     }
 }
 

@@ -11,7 +11,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  gc [--keep N] [--max-bytes 20gb] [--max-age-days N] [--permanent] [--dry-run] [--json]   Prune old runs; trashed state is restorable",
     "  trash [list|restore <batch>|empty --yes]   Inspect, restore, or permanently clear trashed state",
     "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",
-    "  preflight [profile] [--force] [--json]  Check review/compat blockers before materializing",
+    "  preflight [profile] [--force] [--verify] [--json]  Check review/compat/library blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
     "  profile-for-save <save> [--json]  Which recorded profile/run produced a save",

@@ -1,0 +1,245 @@
+use crate::prelude::*;
+use sha2::{Digest, Sha256};
+
+/// Quick (metadata-only) or full (SHA-256 tree) verification of an imported
+/// mod's library source against its `import.json`.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LibraryDrift
+{
+    pub(crate) mod_id: String,
+    pub(crate) source_root: String,
+    pub(crate) expected_files: usize,
+    pub(crate) actual_files: usize,
+    pub(crate) expected_bytes: u64,
+    pub(crate) actual_bytes: u64,
+    pub(crate) tree_matches: Option<bool>,
+}
+
+impl LibraryDrift
+{
+    pub(crate) fn is_drifted(&self) -> bool
+    {
+        return self.expected_files != self.actual_files
+            || self.expected_bytes != self.actual_bytes
+            || self.tree_matches == Some(false);
+    }
+
+    pub(crate) fn summary(&self) -> String
+    {
+        if !self.is_drifted()
+        {
+            return format!("{} library matches import.json", self.mod_id);
+        }
+        let tree = match self.tree_matches
+        {
+            Some(false) => ", tree hash mismatch",
+            _ => "",
+        };
+        return format!(
+            "{} library drifted: {} files/{} bytes expected, {} files/{} bytes found{}",
+            self.mod_id,
+            self.expected_files,
+            self.expected_bytes,
+            self.actual_files,
+            self.actual_bytes,
+            tree
+        );
+    }
+}
+
+/// Compare a mod's extracted source with the import manifest. Returns `None`
+/// when the mod has no source_root/import.json (legacy imports).
+pub(crate) fn verify_library(
+    game_root: &Path,
+    config: &ModConfigJson,
+    full_hash: bool,
+) -> Result<Option<LibraryDrift>, AppError>
+{
+    let Some(source_root) = &config.source_root else {
+        return Ok(None);
+    };
+    let manifest_path = state_directory(game_root)
+        .join("library")
+        .join(&config.id)
+        .join("import.json");
+    if !manifest_path.is_file()
+    {
+        return Ok(None);
+    }
+    let manifest = read_import_manifest(&manifest_path)?;
+    // Older imports predate the hash/count fields; there is nothing to verify
+    // against, so do not report a false drift.
+    if manifest.file_count == 0
+        && manifest.total_bytes == 0
+        && manifest.source_tree_sha256.is_none()
+    {
+        return Ok(None);
+    }
+    let files = collect_files_recursive(source_root)?;
+    let actual_files = files.len();
+    let actual_bytes: u64 = files
+        .iter()
+        .filter_map(|file| fs::metadata(file).ok())
+        .map(|metadata| metadata.len())
+        .sum();
+    let mut drift = LibraryDrift {
+        mod_id: config.id.clone(),
+        source_root: source_root.display().to_string(),
+        expected_files: manifest.file_count,
+        actual_files,
+        expected_bytes: manifest.total_bytes,
+        actual_bytes,
+        tree_matches: None,
+    };
+    if full_hash
+    {
+        let tree = hash_tree(source_root)?;
+        drift.tree_matches = Some(
+            manifest
+                .source_tree_sha256
+                .as_deref()
+                .map(|expected| expected == tree.tree_sha256)
+                .unwrap_or(true),
+        );
+    }
+    return Ok(Some(drift));
+}
+
+/// A stable hash of what a profile contained at run time: enabled mod ids,
+/// load order, config paths and their imported source tree hashes.
+pub(crate) fn profile_manifest_hash(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<String, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let mut profile = read_profile_json(&path)?;
+    profile.mods.retain(|entry| entry.enabled);
+    profile.mods.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let mut hasher = Sha256::new();
+    for entry in &profile.mods
+    {
+        let tree_hash = read_import_manifest(
+            &state_directory(game_root)
+                .join("library")
+                .join(&entry.id)
+                .join("import.json"),
+        )
+        .ok()
+        .and_then(|manifest| manifest.source_tree_sha256)
+        .unwrap_or_else(|| "missing".to_string());
+        hasher.update(
+            format!(
+                "{}|{}|{}|{}\n",
+                entry.id,
+                entry.load_order,
+                normalize_path(&entry.config.display().to_string()),
+                tree_hash
+            )
+            .as_bytes(),
+        );
+    }
+    return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
+}
+
+fn hex_lower(bytes: &[u8]) -> String
+{
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes
+    {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    return out;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn verifies_manifest_and_reports_drift()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-integrity-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join(".sa-mod-manager").join("library").join("probe").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("file.bin"), b"data").expect("write fixture");
+        let hash = crate::workspace::hash_tree(&source).expect("hash tree");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "id": "probe",
+            "package": "x",
+            "file_count": hash.files.len(),
+            "total_bytes": hash.total_bytes,
+            "source_tree_sha256": hash.tree_sha256,
+        });
+        fs::write(
+            root.join(".sa-mod-manager").join("library").join("probe").join("import.json"),
+            serde_json::to_string(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+        let config = ModConfigJson {
+            id: "probe".to_string(),
+            package: PathBuf::from("x"),
+            source_root: Some(source.clone()),
+            enabled: true,
+            shape: None,
+            review: None,
+            install_roots: Vec::new(),
+        };
+
+        let clean = verify_library(&root, &config, true)
+            .expect("verify")
+            .expect("manifest exists");
+        assert!(!clean.is_drifted());
+
+        fs::write(source.join("extra.bin"), b"more").expect("write fixture");
+        let drifted = verify_library(&root, &config, true)
+            .expect("verify")
+            .expect("manifest exists");
+        assert!(drifted.is_drifted());
+        assert_eq!(drifted.tree_matches, Some(false));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn profile_hash_is_stable_and_order_sensitive()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-hash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profiles = root.join(".sa-mod-manager").join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let write_profile = |order: i32| {
+            let document = serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "a", "enabled": true, "load_order": order, "config": "a/mod.json"}]
+            });
+            fs::write(
+                profiles.join("p.json"),
+                serde_json::to_string(&document).expect("serialize"),
+            )
+            .expect("write profile");
+        };
+        write_profile(100);
+        let first = profile_manifest_hash(&root, "p").expect("hash");
+        let second = profile_manifest_hash(&root, "p").expect("hash");
+        assert_eq!(first, second);
+        write_profile(200);
+        assert_ne!(first, profile_manifest_hash(&root, "p").expect("hash"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

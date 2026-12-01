@@ -39,6 +39,18 @@ pub(crate) fn preflight_profile(
     force: bool,
 ) -> Result<PreflightOutcome, AppError>
 {
+    return preflight_profile_verified(game_root, profile_name, force, false);
+}
+
+/// Same preflight, optionally verifying each library's SHA-256 tree against its
+/// import manifest. Metadata drift (file count/bytes) is always checked.
+pub(crate) fn preflight_profile_verified(
+    game_root: &Path,
+    profile_name: &str,
+    force: bool,
+    verify_tree: bool,
+) -> Result<PreflightOutcome, AppError>
+{
     let mut outcome = PreflightOutcome::default();
     let path = state_directory(game_root)
         .join("profiles")
@@ -68,6 +80,14 @@ pub(crate) fn preflight_profile(
             outcome.blockers.push(format!(
                 "{} is marked needs-review in mod.json",
                 config.id
+            ));
+        }
+        if let Some(drift) = super::integrity::verify_library(game_root, &config, verify_tree)?
+            && drift.is_drifted()
+        {
+            outcome.blockers.push(format!(
+                "{}; re-import the package (or restore from trash) before running",
+                drift.summary()
             ));
         }
     }

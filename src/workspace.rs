@@ -13,6 +13,7 @@ mod gc;
 mod import;
 mod infrastructure;
 mod instances;
+mod integrity;
 mod membership;
 mod mod_config;
 mod mod_meta;
@@ -48,6 +49,7 @@ pub(crate) use import::{import_package_with_options, read_import_manifest, targe
 pub(crate) use instances::{
     last_used_instance_root, load_instances, register_installs, resolve_instance_root,
 };
+pub(crate) use integrity::profile_manifest_hash;
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{
     remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation,
@@ -64,7 +66,7 @@ pub(crate) use modloader_priority::{
 };
 pub(crate) use oiv::{OivExportRequest, export_oiv};
 pub(crate) use overwrite::collect_overwrite_files;
-pub(crate) use preflight::preflight_profile;
+pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,

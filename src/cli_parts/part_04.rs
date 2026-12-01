@@ -319,6 +319,7 @@ fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile: Option<String> = None;
     let mut force = false;
     let mut json = false;
+    let mut verify_tree = false;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -327,6 +328,7 @@ fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--force" => force = true,
             "--json" => json = true,
+            "--verify" => verify_tree = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -346,7 +348,7 @@ fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let outcome = preflight_profile(&game_root, &profile, force)?;
+    let outcome = preflight_profile_verified(&game_root, &profile, force, verify_tree)?;
     if json
     {
         let document = serde_json::json!({

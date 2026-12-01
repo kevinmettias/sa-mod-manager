@@ -259,6 +259,12 @@ fn materialize_profile_for_run_inner(
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = fs::File::create(&run_state.journal_path)?;
     write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name })?;
+    // Record what this profile contained so a later run can be diffed against it.
+    match profile_manifest_hash(game_root, profile_name)
+    {
+        Ok(hash) => writeln!(journal, "profile_manifest_hash={}", escape_value(&hash))?,
+        Err(err) => log_warn!("could not hash profile manifest: {err}"),
+    }
 
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
