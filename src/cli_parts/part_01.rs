@@ -206,6 +206,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-order" => handle_profile_order_command(arguments),
         "profile-ignore" => handle_profile_ignore_command(arguments, true),
         "profile-unignore" => handle_profile_ignore_command(arguments, false),
+        "profile-skip" => handle_profile_skip_command(arguments, true),
+        "profile-unskip" => handle_profile_skip_command(arguments, false),
         "profile-priority" => handle_profile_priority_command(arguments),
         "profile-remove" => handle_profile_remove_command(arguments),
         "prepare-run" => handle_prepare_run_command(arguments),

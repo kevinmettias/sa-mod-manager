@@ -28,6 +28,8 @@ struct CopyFileContext<'paths, 'journal_file>
     game_root: &'paths Path,
     backup_root: &'paths Path,
     journal: &'paths SharedJournal<'journal_file>,
+    /// Profile `skip_files` patterns, relative to the source root.
+    skip: Option<&'paths [String]>,
 }
 
 struct CopyWorkerState<'a>
@@ -42,6 +44,18 @@ pub(super) fn apply_copy_tree_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    return apply_copy_tree_with_journal_and_skip(source_abs, target_root, context, None);
+}
+
+/// Journaled tree copy with optional per-file skip patterns (a profile can
+/// disable one script/ASI inside an otherwise-enabled mod).
+pub(super) fn apply_copy_tree_with_journal_and_skip(
+    source_abs: &Path,
+    target_root: &Path,
+    context: &mut CopyJournalContext,
+    skip: Option<&[String]>,
+) -> Result<(), AppError>
+{
     // A source tree with a symlink/junction could read from or write through a
     // path outside the package; refuse before any destination is prepared.
     ensure_no_reparse_points(source_abs)?;
@@ -50,7 +64,7 @@ pub(super) fn apply_copy_tree_with_journal(
     // Copy the file into the target directory under its own name instead.
     if source_abs.is_file()
     {
-        return apply_single_file_with_journal(source_abs, target_root, context);
+        return apply_single_file_with_journal(source_abs, target_root, context, skip);
     }
     let files = collect_files_recursive(source_abs)?;
     let game_root = context.game_root;
@@ -67,6 +81,7 @@ pub(super) fn apply_copy_tree_with_journal(
         game_root,
         backup_root,
         journal: &journal,
+        skip,
     };
 
     let workers = worker_count(files.len());
@@ -116,6 +131,7 @@ fn apply_single_file_with_journal(
     source_abs: &Path,
     target_root: &Path,
     context: &mut CopyJournalContext,
+    skip: Option<&[String]>,
 ) -> Result<(), AppError>
 {
     let name = source_abs.file_name().ok_or_else(|| {
@@ -124,6 +140,18 @@ fn apply_single_file_with_journal(
             source_abs.display()
         ))
     })?;
+    if skip
+        .map(|patterns| should_skip_file(patterns, Path::new(name)))
+        .unwrap_or(false)
+    {
+        writeln!(
+            context.journal,
+            "skip_file={}",
+            escape_value(&name.to_string_lossy())
+        )?;
+        log_debug!("skipped by profile skip_files: {}", name.to_string_lossy());
+        return Ok(());
+    }
     let dest = target_root.join(name);
     if let Some(parent) = dest.parent()
     {
@@ -136,6 +164,66 @@ fn apply_single_file_with_journal(
     let copied_hash = copy_and_hash(source_abs, &dest)?;
     write_copy_line(&journal, source_abs, &dest, &copied_hash)?;
     return Ok(());
+}
+
+/// Whether a profile `skip_files` pattern matches this relative source path.
+/// A pattern with a slash matches the full relative path; a bare name matches
+/// the file name. `*` and `?` wildcards are supported, case-insensitively.
+pub(crate) fn should_skip_file(patterns: &[String], relative: &Path) -> bool
+{
+    let relative = relative.to_string_lossy().replace('\\', "/");
+    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
+    return patterns.iter().any(|pattern| {
+        let pattern = pattern.trim().replace('\\', "/");
+        if pattern.is_empty()
+        {
+            return false;
+        }
+        if pattern.contains('/')
+        {
+            return wildcard_match(&pattern, &relative);
+        }
+        return wildcard_match(&pattern, file_name);
+    });
+}
+
+fn wildcard_match(pattern: &str, text: &str) -> bool
+{
+    let pattern: Vec<char> = pattern.to_ascii_lowercase().chars().collect();
+    let text: Vec<char> = text.to_ascii_lowercase().chars().collect();
+    let (mut pattern_index, mut text_index) = (0usize, 0usize);
+    let mut star: Option<usize> = None;
+    let mut star_text = 0usize;
+    while text_index < text.len()
+    {
+        if pattern_index < pattern.len()
+            && (pattern[pattern_index] == '?' || pattern[pattern_index] == text[text_index])
+        {
+            pattern_index += 1;
+            text_index += 1;
+        }
+        else if pattern_index < pattern.len() && pattern[pattern_index] == '*'
+        {
+            star = Some(pattern_index);
+            pattern_index += 1;
+            star_text = text_index;
+        }
+        else if let Some(star_index) = star
+        {
+            pattern_index = star_index + 1;
+            star_text += 1;
+            text_index = star_text;
+        }
+        else
+        {
+            return false;
+        }
+    }
+    while pattern_index < pattern.len() && pattern[pattern_index] == '*'
+    {
+        pattern_index += 1;
+    }
+    return pattern_index == pattern.len();
 }
 
 /// Create and validate each distinct destination directory once. Canonicalizing
@@ -330,6 +418,19 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
 fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
 {
     let rel = file.strip_prefix(context.source_abs).unwrap_or(file);
+    if let Some(patterns) = context.skip
+        && should_skip_file(patterns, rel)
+    {
+        let relative = rel.to_string_lossy().replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(journal, "skip_file={}", escape_value(&relative))?;
+        drop(journal);
+        log_debug!("skipped by profile skip_files: {relative}");
+        return Ok(());
+    }
     // The destination directory was created and validated by
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.

@@ -6,7 +6,7 @@ use super::content::{
     set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
-    apply_copy_tree_with_journal, apply_generated_file_with_journal, sync_journal,
+    apply_copy_tree_with_journal_and_skip, apply_generated_file_with_journal, sync_journal,
 };
 use super::rollback::rollback_journal;
 
@@ -266,11 +266,13 @@ fn materialize_profile_for_run_inner(
         Err(err) => log_warn!("could not hash profile manifest: {err}"),
     }
 
+    let skip_files = extract_profile_list(&profile.extra, "skip_files");
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
         game_root,
         &run_state.backup_root,
         &mut journal,
+        &skip_files,
     );
     if let Err(err) = materialize_result
     {
@@ -402,14 +404,35 @@ fn apply_profile_mods_for_run(
     game_root: &Path,
     backup_root: &Path,
     journal: &mut fs::File,
+    skip_files: &[String],
 ) -> Result<(), AppError>
 {
     for entry in entries
     {
         write_profile_mod_start(journal, entry)?;
-        apply_profile_mod_for_run(entry, game_root, backup_root, journal)?;
+        apply_profile_mod_for_run(entry, game_root, backup_root, journal, skip_files)?;
     }
     return Ok(());
+}
+
+/// Read a string array such as `skip_files` from the profile's unmodeled map.
+fn extract_profile_list(
+    extra: &BTreeMap<String, serde_json::Value>,
+    key: &str,
+) -> Vec<String>
+{
+    return extra
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(|text| text.trim().to_string())
+                .filter(|text| !text.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
 }
 
 struct RunJournalHeader<'a>
@@ -438,6 +461,7 @@ fn apply_profile_mod_for_run(
     game_root: &Path,
     backup_root: &Path,
     journal: &mut fs::File,
+    skip_files: &[String],
 ) -> Result<(), AppError>
 {
     let config = read_mod_config_json(&entry.config)?;
@@ -469,7 +493,7 @@ fn apply_profile_mod_for_run(
     };
     for root in roots
     {
-        apply_run_install_root(&root, &staging_root, &mut run_context)?;
+        apply_run_install_root(&root, &staging_root, &mut run_context, skip_files)?;
     }
     return Ok(());
 }
@@ -523,6 +547,7 @@ fn apply_run_install_root(
     root: &ModInstallRootJson,
     staging_root: &Path,
     context: &mut RunInstallContext,
+    skip_files: &[String],
 ) -> Result<(), AppError>
 {
     if root.kind.eq_ignore_ascii_case("bootstrap")
@@ -545,7 +570,12 @@ fn apply_run_install_root(
         backup_root: context.backup_root,
         journal: context.journal,
     };
-    return apply_copy_tree_with_journal(&source_abs, &target_root, &mut copy_context);
+    return apply_copy_tree_with_journal_and_skip(
+        &source_abs,
+        &target_root,
+        &mut copy_context,
+        Some(skip_files),
+    );
 }
 
 fn write_blocked_bootstrap(journal: &mut fs::File, entry: BlockedBootstrapEntry<'_>) -> Result<(), AppError>

@@ -58,6 +58,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-order <profile> <mod> N  Set profile load order",
     "  profile-ignore <profile> <file>   Ignore one file inside mods via ModLoader IgnoreFiles",
     "  profile-unignore <profile> <file> Remove a file from the IgnoreFiles list",
+    "  profile-skip <profile> <file>    Do not copy a file/pattern during runs (* and ? allowed)",
+    "  profile-unskip <profile> <file>  Remove a file from the skip list",
     "  profile-priority <profile> <folder> N|off   Set/clear a ModLoader folder priority override",
     "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",

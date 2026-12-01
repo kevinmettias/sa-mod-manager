@@ -249,6 +249,55 @@ pub(crate) fn set_profile_ignore_file(
     return write_profile_json(game_root, &profile);
 }
 
+/// Add or remove a relative file pattern from the profile's `skip_files` list.
+/// These files are not copied during a run (unlike ModLoader `IgnoreFiles`,
+/// which hide a copied file from the loader).
+pub(crate) fn set_profile_skip_file(
+    game_root: &Path,
+    profile_name: &str,
+    file: &str,
+    skip: bool,
+) -> Result<(), AppError>
+{
+    let file = file.trim();
+    if file.is_empty()
+    {
+        return Err(AppError::Usage("skip file pattern is empty".to_string()));
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("skip_files".to_string())
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+    let Some(items) = entry.as_array_mut() else {
+        return Err(AppError::Usage(
+            "profile skip_files field is not an array".to_string(),
+        ));
+    };
+    let position = items.iter().position(|value| {
+        value
+            .as_str()
+            .map(|value| value.eq_ignore_ascii_case(file))
+            .unwrap_or(false)
+    });
+    if skip
+    {
+        if position.is_none()
+        {
+            items.push(serde_json::Value::String(file.to_string()));
+        }
+    }
+    else if let Some(position) = position
+    {
+        items.remove(position);
+    }
+    if items.is_empty()
+    {
+        profile.extra.remove("skip_files");
+    }
+    return write_profile_json(game_root, &profile);
+}
+
 /// Set or clear one ModLoader per-folder priority override for a profile.
 pub(crate) fn set_profile_folder_priority(
     game_root: &Path,
@@ -296,6 +345,20 @@ pub(crate) fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<
         if !patterns.is_empty()
         {
             println!("ignore files: {}", patterns.join(", "));
+        }
+    }
+    if let Some(skipped) = profile
+        .extra
+        .get("skip_files")
+        .and_then(serde_json::Value::as_array)
+    {
+        let patterns: Vec<&str> = skipped
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        if !patterns.is_empty()
+        {
+            println!("skip files: {}", patterns.join(", "));
         }
     }
     let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);

@@ -38,6 +38,18 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
+    let skip_files: Vec<String> = profile
+        .extra
+        .get("skip_files")
+        .and_then(serde_json::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     let mut plan = RunPlan {
         profile: profile_name.to_string(),
         roots: Vec::new(),
@@ -72,24 +84,41 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 source_root.join(path_from_package_root(&root.source)?)
             };
             let source_exists = source.exists();
-            let (files, bytes) = if source_exists
+            let mut files: Vec<PathBuf> = if source_exists
             {
-                stats_for_source(&source)
+                if source.is_file()
+                {
+                    vec![source.clone()]
+                }
+                else
+                {
+                    collect_files_recursive(&source).unwrap_or_default()
+                }
             }
             else
             {
                 plan.missing_sources.push(format!("{}: {}", entry.id, source.display()));
-                (0, 0)
+                Vec::new()
             };
-            plan.total_files += files;
+            files.retain(|file| {
+                let relative = file.strip_prefix(&source).unwrap_or(file);
+                !should_skip_file(&skip_files, relative)
+            });
+            let bytes: u64 = files
+                .iter()
+                .filter_map(|file| fs::metadata(file).ok())
+                .map(|metadata| metadata.len())
+                .sum();
+            let file_count = files.len();
+            plan.total_files += file_count;
             plan.total_bytes += bytes;
             // Track which root claims each destination for overwrite detection.
             if source_exists
             {
                 let target_root = game_root.join(path_from_package_root(&root.target)?);
-                for file in collect_files_recursive(&source).unwrap_or_default()
+                for file in &files
                 {
-                    let relative = file.strip_prefix(&source).unwrap_or(&file);
+                    let relative = file.strip_prefix(&source).unwrap_or(file);
                     let destination = target_root.join(relative);
                     let key = destination
                         .to_string_lossy()
@@ -109,7 +138,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 source: root.source.clone(),
                 target: root.target.clone(),
                 kind: root.kind.clone(),
-                files,
+                files: file_count,
                 bytes,
                 source_exists,
             });
@@ -117,24 +146,6 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
     }
     plan.overwrites.sort();
     return Ok(plan);
-}
-
-fn stats_for_source(source: &Path) -> (usize, u64)
-{
-    let files = if source.is_file()
-    {
-        vec![source.to_path_buf()]
-    }
-    else
-    {
-        collect_files_recursive(source).unwrap_or_default()
-    };
-    let bytes = files
-        .iter()
-        .filter_map(|file| fs::metadata(file).ok())
-        .map(|metadata| metadata.len())
-        .sum();
-    return (files.len(), bytes);
 }
 
 #[cfg(test)]

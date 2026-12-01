@@ -14,6 +14,15 @@ fn handle_profile_ignore_command(arguments: Vec<String>, ignore: bool) -> Result
     );
 }
 
+fn handle_profile_skip_command(arguments: Vec<String>, skip: bool) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let file = cursor.required("file pattern")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    return set_profile_skip_file(&game_root, &safe_name(&profile), &file, skip);
+}
+
 fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);

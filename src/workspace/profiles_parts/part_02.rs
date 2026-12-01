@@ -315,6 +315,23 @@ mod tests
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
         assert!(profile.extra.get("ignore_files").is_none());
 
+        set_profile_skip_file(&game_root, "p", "*.cs", true).expect("skip");
+        let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
+        assert_eq!(
+            profile
+                .extra
+                .get("skip_files")
+                .and_then(serde_json::Value::as_array)
+                .map(Vec::len),
+            Some(1)
+        );
+        set_profile_skip_file(&game_root, "p", "*.cs", false).expect("unskip");
+        assert!(load_profile_for_edit(&game_root, "p")
+            .expect("read profile")
+            .extra
+            .get("skip_files")
+            .is_none());
+
         set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(80)).expect("priority");
         let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
         assert_eq!(overrides.get("Proper Fixes"), Some(&80));
