@@ -1,4 +1,5 @@
-﻿mod cli;
+﻿mod archive_password;
+mod cli;
 mod constants;
 mod game;
 mod game_launch;
@@ -17,6 +18,9 @@ mod prelude
     pub(crate) use crate::constants::{
         CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
         has_cleo_script_extension,
+    };
+    pub(crate) use crate::archive_password::{
+        apply_seven_zip_password, archive_password, set_archive_password,
     };
     pub(crate) use crate::game::{
         GameAdapterId, GameInstall, GameVariant, StrategySelection, discover_install_at,

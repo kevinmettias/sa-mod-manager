@@ -4,6 +4,9 @@ use crate::workspace::{ProfileCopyRequest, ProfileModSelection, ProfileRootEnabl
 const CONFIG_FLAG: &str = "--config";
 const SEVEN_ZIP_FLAG: &str = "--7z";
 const MOD_ROOTS_FLAG: &str = "--mod-roots";
+const PASSWORD_FLAG: &str = "--password";
+const PASSWORD_FILE_FLAG: &str = "--password-file";
+const PASSWORD_ENV_FLAG: &str = "--password-env";
 const VERBOSE_FLAG: &str = "--verbose";
 const VERBOSE_SHORT_FLAG: &str = "-v";
 const TRACE_SHORT_FLAG: &str = "-vv";
@@ -56,6 +59,25 @@ fn run() -> Result<(), AppError>
             .filter(|path| !path.as_os_str().is_empty())
             .collect();
         crate::settings::set_cli_mod_roots(roots);
+    }
+    // Archive passwords are process-local and never persisted or logged. Prefer
+    // the file/env forms so the secret is not visible in the process list.
+    if let Some(file) = extract_flag_value_from_arguments(&mut shell_arguments, PASSWORD_FILE_FLAG)
+    {
+        let password = fs::read_to_string(&file)
+            .with_context(|| format!("read password file {file}"))?;
+        set_archive_password(password.trim_end_matches(['\r', '\n']).to_string());
+    }
+    if let Some(name) = extract_flag_value_from_arguments(&mut shell_arguments, PASSWORD_ENV_FLAG)
+    {
+        let password = env::var(&name).map_err(|_| {
+            AppError::Usage(format!("password environment variable `{name}` is not set"))
+        })?;
+        set_archive_password(password);
+    }
+    if let Some(password) = extract_flag_value_from_arguments(&mut shell_arguments, PASSWORD_FLAG)
+    {
+        set_archive_password(password);
     }
     // A `-v`/`-q` flag wins; otherwise use the configured level (default Info).
     let level = cli_level.unwrap_or_else(crate::settings::configured_log_level);

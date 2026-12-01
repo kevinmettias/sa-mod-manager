@@ -335,6 +335,15 @@ fn print_global_option_usage()
     println!(
         "  --mod-roots <a;b>                Scan roots (overrides SA_MOD_MANAGER_MOD_ROOTS); path-separated"
     );
+    println!(
+        "  --password-file <path>           Read an archive password from a file (preferred)"
+    );
+    println!(
+        "  --password-env <VAR>             Read an archive password from an environment variable"
+    );
+    println!(
+        "  --password <value>               Archive password (visible in the process list; prefer the file/env forms)"
+    );
     println!("  Diagnostics also append to <game-root>/.sa-mod-manager/logs/sa-mod-manager.log");
     println!();
 }

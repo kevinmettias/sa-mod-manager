@@ -128,6 +128,7 @@ fn stream_archive_listing(
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")
+        .arg(format!("-p{}", archive_password().unwrap_or("")))
         .arg(package)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

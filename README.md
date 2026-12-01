@@ -66,6 +66,11 @@ cargo run -- cleanup-run "<journal>" --keep-ini
 `prepare-run` now skips files whose destination already matches the source, so a second
 materialization of a large profile only writes real changes.
 
+Encrypted archives are read through 7-Zip. Pass the secret with `--password-file <path>`
+or `--password-env <VAR>`; `--password <value>` is accepted but is visible in the process
+list, so prefer the file/env forms. The password is process-local and never persisted or
+logged. Installer-only `.exe`/`.mmrc` payloads are refused with a manual-install message.
+
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile
 enable/disable toggles, load order editing, infrastructure status, ephemeral launch, and cleanup from

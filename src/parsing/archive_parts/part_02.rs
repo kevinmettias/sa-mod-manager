@@ -107,6 +107,12 @@ enum ArchiveBackend
 
 fn is_native_zip_supported(package: &Path) -> bool
 {
+    // The native zip backend cannot decrypt. When a password is supplied, route
+    // every zip through 7-Zip so encrypted entries can be read/extracted.
+    if archive_password().is_some()
+    {
+        return false;
+    }
     return package_extension(package)
         .map(|ext| ext == "zip" || ext == "wrap")
         .unwrap_or(false);
@@ -300,6 +306,7 @@ fn read_external_archive_text_file(
     let mut child = Command::new(seven_zip)
         .arg("e")
         .arg("-so")
+        .arg(format!("-p{}", archive_password().unwrap_or("")))
         .arg(package)
         .arg(entry_path)
         .stdout(Stdio::piped())
