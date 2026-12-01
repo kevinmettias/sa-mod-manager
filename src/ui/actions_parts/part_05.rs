@@ -34,9 +34,17 @@ impl SanAndreasModUi
             self.status = "pick a mod for the OpenIV package".to_string();
             return;
         }
-        let archive = self.inputs.oiv_archive.trim().to_string();
+        let mut archive = self.inputs.oiv_archive.trim().to_string();
         let destination = self.inputs.oiv_destination.trim().to_string();
         let game_root = self.game_root();
+        // Accept an absolute .rpf path under the install; the package assembly
+        // needs the archive relative to the game root.
+        let typed = PathBuf::from(&archive);
+        if typed.is_absolute()
+            && let Ok(relative) = typed.strip_prefix(&game_root)
+        {
+            archive = relative.display().to_string().replace('\\', "/");
+        }
         let request = OivExportRequest {
             game_root: &game_root,
             mod_id: &mod_id,

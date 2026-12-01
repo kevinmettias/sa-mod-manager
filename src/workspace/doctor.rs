@@ -374,6 +374,20 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
             .push(&mut findings);
         }
     }
+    if game_root.join("dinput8.dll").is_file() && game_root.join("dsound.dll").is_file()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.asi_loader_duplicate",
+            Severity::Warning,
+            "Two ASI loaders are present (dinput8.dll and dsound.dll)",
+        )
+        .detail(
+            "Different proxy loaders can load the same plugins twice, causing duplicate \
+             script execution. Keep only the loader your setup needs.",
+        )
+        .push(&mut findings);
+    }
     let dxvk = ["d3d9.dll", "vulkan.dll"]
         .into_iter()
         .filter(|name| game_root.join(name).is_file())
@@ -1451,6 +1465,8 @@ mod tests
         fs::create_dir_all(root.join("scripts")).expect("create fixture");
         fs::write(root.join("scripts").join("MyScript.net.dll"), b"dll")
             .expect("write fixture");
+        fs::write(root.join("dinput8.dll"), b"dll").expect("write fixture");
+        fs::write(root.join("dsound.dll"), b"dll").expect("write fixture");
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("create fixture");
         fs::write(
@@ -1481,6 +1497,11 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.scripts.missing_scripthook"));
+        // Two proxy loaders can double-load plugins.
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-iv.asi_loader_duplicate"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
