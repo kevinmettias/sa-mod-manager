@@ -348,6 +348,7 @@ fn classify_entries(report: &mut PackageReport)
     {
         classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
+    mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_variant_option_groups(&report.entries, &mut state);
     let variant_tokens = adapter
         .map(GameAdapterId::variant_folder_tokens)
@@ -673,6 +674,90 @@ fn mods_source_root(path: &str) -> String
         return format!("{}/{}", parts[0], parts[1]);
     }
     return parts.first().copied().unwrap_or("Mods").to_string();
+}
+
+/// A plugin's own config shares its file stem (`SkyGfx.asi` beside
+/// `skygfx.ini`, `ZolikaPatch.asi` beside `ZolikaPatch.ini`). Such a file must
+/// follow the plugin; left uncovered it became a `manual placement` entry even
+/// though the plugin already has a placement rule. The stem match is generic
+/// and adapter-neutral.
+fn mark_plugin_config_siblings(
+    roots: &mut BTreeMap<String, InstallCandidate>,
+    entries: &[PackageEntry],
+)
+{
+    let mut plugin_stems: BTreeSet<String> = BTreeSet::new();
+    let mut covered: BTreeSet<String> = BTreeSet::new();
+    for candidate in roots.values()
+    {
+        for file in &candidate.file_paths
+        {
+            let path = normalize_path(file).to_ascii_lowercase();
+            covered.insert(path.clone());
+            let name = path.rsplit('/').next().unwrap_or(&path);
+            if let Some(stem) = plugin_stem(name)
+            {
+                plugin_stems.insert(stem.to_string());
+            }
+        }
+    }
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let lower = path.to_ascii_lowercase();
+        if covered.contains(&lower)
+        {
+            continue;
+        }
+        let name = lower.rsplit('/').next().unwrap_or(&lower);
+        let Some(stem) = name.strip_suffix(".ini") else {
+            continue;
+        };
+        if !plugin_stems.contains(stem)
+        {
+            continue;
+        }
+        let source_root = if path.contains('/')
+        {
+            path.rsplit_once('/')
+                .map(|(parent, _)| parent)
+                .unwrap_or(&path)
+                .to_string()
+        }
+        else
+        {
+            path.clone()
+        };
+        let mut component_paths = BTreeSet::new();
+        component_paths.insert(Component::Asi);
+        let mut notes = BTreeSet::new();
+        notes.insert(format!("Config follows its matching plugin `{stem}`"));
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root,
+                target_strategy: "same target as plugin".to_string(),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths,
+                notes,
+                file_paths: vec![path.clone()],
+            },
+        );
+    }
+}
+
+fn plugin_stem(name: &str) -> Option<&str>
+{
+    let (stem, extension) = name.rsplit_once('.')?;
+    return if matches!(extension, "asi" | "dll" | "cs" | "cleo")
+    {
+        Some(stem)
+    }
+    else
+    {
+        None
+    };
 }
 
 fn merge_install_candidate(

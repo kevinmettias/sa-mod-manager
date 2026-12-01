@@ -42,6 +42,7 @@ The profile is a test fixture; restore the real profile with
 | 10 | GTA V cars: Lamborghini Veneno (wrapper + single `.oiv`); `465626-LINK.zip` (a `.txt` link placeholder) | Veneno imported (nested `.oiv` is a manual OpenIV package). LINK.zip surveyed: it parses as an empty package, which the import now refuses (F23) |
 | 11 | GTA V sounds: `RSE5.3_Full` (two `.oiv` variants, four `Fivem Files/*.rpf`, a readme table describing each) | Imported into the GTA V `stress-test` profile: 6 manual steps, each now carrying its readme description as evidence (F24) |
 | 12 | GTA V car: `df3b5a-765ltv2` (`765ltv2/FiveM/…` server stream assets, `765ltv2/SP/dlc.rpf`, `765ltv2/SP - OIV/765lt.oiv`, `template.rar`) | Imported into the GTA V `stress-test` profile. FiveM, SP and SP-OIV are one mutually exclusive install-mode choice (F27) |
+| 13 | GTA IV: `enbseries_gta4_v0163` (`Injector version/`, `Wrapper version/`), `stutter and low fps fix DXVK 2.3` (proxy DLL wrapper), `ZolikaPatch_v7.65` (`ZolikaPatch.asi` + `.ini`, bundled `PlayGTAIV.exe`) | 3 imported into the GTA IV `stress-test` profile. A config beside its plugin now follows it (F29); wrapper/injector and architecture folders recorded as the next option-family gap (F30) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -494,6 +495,34 @@ unions analysis notes with hand edits instead of letting the old array win.
 Verified on the real package (`analyze` and the mod's notes both report the two
 `.oiv` alternatives); analysis and merge unit tests cover the positive, the
 non-choice table and the note union.
+
+### F29. A plugin's own config was a manual step, not part of the plan
+
+`E:/Mods/GTA 4/ZolikaPatch_v7.65.zip` ships `ZolikaPatch.asi` with
+`ZolikaPatch.ini` beside it. The plugin detected as an ASI candidate, but the
+config became a `manual placement` payload because plugin-config detection is
+a hard-coded name list (streaming, skygfx, …).
+
+Fix (package-manager layer, adapter-neutral): after candidate classification,
+any uncovered `.ini` whose file stem matches a candidate plugin
+(`.asi`/`.dll`/`.cs`/`.cleo`) in the package is added as a
+`same target as plugin` candidate with the plugin component, so it lands
+beside its plugin instead of being reported as a manual step. Verified on the
+real package (`ZolikaPatch.ini -> same target as plugin`, and the profile plan
+routes it to `plugins` beside its ASI); analysis test covers the positive and
+that an unrelated `.ini` is not claimed. The bundled `PlayGTAIV.exe` also
+surfaced through F26.
+
+### F30. Wrapper/injector and architecture folders are not options (open)
+
+`E:/Mods/GTA 4/enbseries_gta4_v0163.zip` ships `Injector version/` beside
+`Wrapper version/` (two ways to load the same ENB runtime), and
+`stutter and low fps fix DXVK 2.3 STABLE-188-2-3-Turbo-1709870983.zip` wraps
+its payload in one distribution folder. Neither pair is treated as a mutually
+exclusive choice the way add-on/replace and FiveM/SP are (F20/F27). Proposed
+fix at the same layer: extend the install-mode family with loader-delivery
+tokens (`wrapper`, `injector`) and add an architecture family (`x64`/`x86`/
+`x32`/`win64`/`win32`), grouped only among siblings.
 
 ## Open GTA IV findings
 

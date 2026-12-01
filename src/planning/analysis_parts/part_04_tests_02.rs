@@ -573,3 +573,41 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_config_beside_its_plugin_follows_it()
+    {
+        let root = test_root("plugin_config_sibling");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("zlp.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("ZolikaPatch.asi", "plugin"),
+                ("ZolikaPatch.ini", "[Options]"),
+                ("unrelated.ini", "[Other]"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .install_candidates
+                .iter()
+                .any(|candidate| candidate
+                    .file_paths
+                    .iter()
+                    .any(|path| path == "ZolikaPatch.ini")),
+            "the plugin config is part of the plan"
+        );
+        assert!(
+            !report
+                .manual_payloads
+                .iter()
+                .any(|payload| payload.path == "ZolikaPatch.ini"),
+            "the plugin config is not a manual step"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

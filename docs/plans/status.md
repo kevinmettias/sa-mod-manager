@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A thirteenth batch returned to GTA IV with ENB, DXVK and ZolikaPatch packages.
+It produced one general fix: a `.ini` whose stem matches a candidate plugin
+now becomes a `same target as plugin` candidate instead of a manual step
+(verified: `ZolikaPatch.ini` plans beside its ASI). The ENB wrapper/injector
+pair and an architecture-folder family are recorded as the next option gap
+(F30).
+
 A readme-table pass closed the last recorded option-group gap in part: a
 readme table describing two or more same-kind payloads with choice wording
 becomes a `readme.choice-table` option-set insight (alternatives listed with
