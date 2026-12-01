@@ -409,6 +409,18 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     let packfiles = game_root.join("packfiles").join("pc");
     if packfiles.is_dir()
     {
+        let archives = collect_files_recursive(&packfiles)
+            .map(|files| {
+                files
+                    .iter()
+                    .filter(|path| {
+                        path.to_string_lossy()
+                            .to_ascii_lowercase()
+                            .ends_with(".vpp_pc")
+                    })
+                    .count()
+            })
+            .unwrap_or(0);
         FindingDraft::new(
             "content",
             "saints-row.packfiles",
@@ -416,8 +428,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             "Packed game archives found",
         )
         .detail(format!(
-            "{} files under {}; the manager does not edit VPP/xdelta archives — import loose results instead",
-            count_files(&packfiles),
+            "{archives} .vpp_pc archive(s) under {}; the manager does not edit VPP/xdelta archives — import loose results instead",
             packfiles.display()
         ))
         .push(&mut findings);
