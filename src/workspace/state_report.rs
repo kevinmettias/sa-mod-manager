@@ -9,6 +9,9 @@ pub(crate) struct StateMod
     pub(crate) targets: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) package_metadata: Vec<PackageMetadata>,
+    /// Files requiring an external tool; each is a manual step.
+    #[serde(default)]
+    pub(crate) manual_steps: usize,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -59,8 +62,8 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
                         .collect()
                 })
                 .unwrap_or_default();
-            let package_metadata = read_mod_config_json(&entry.config)
-                .map(|config| config.package_metadata)
+            let (package_metadata, manual_steps) = read_mod_config_json(&entry.config)
+                .map(|config| (config.package_metadata, config.manual_payloads.len()))
                 .unwrap_or_default();
             mods.push(StateMod {
                 id: entry.id,
@@ -68,6 +71,7 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
                 load_order: entry.load_order,
                 targets,
                 package_metadata,
+                manual_steps,
             });
         }
     }
@@ -307,6 +311,7 @@ mod tests
                 load_order: 10,
                 targets: vec!["source -> modloader/example".to_string()],
                 package_metadata: Vec::new(),
+                manual_steps: 0,
             }],
             priorities: BTreeMap::from([("Example".to_string(), 50)]),
             bootstrap_errors: 0,

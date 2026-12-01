@@ -298,3 +298,6 @@ Declared metadata now also covers Minecraft resource/data packs: pack.mcmeta
 records the pack format and description (format "minecraft-pack"), keeping
 ecosystem identification complete across Fabric, Forge/NeoForge, Bethesda and
 Minecraft packs.
+
+report state now counts each mod's manual steps (external-tool files) in the
+JSON, so the durable state record shows what still needs OpenIV/patcher work.
