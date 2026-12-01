@@ -356,11 +356,32 @@ impl SanAndreasModUi
             })
             .unwrap_or_default();
         ui.collapsing("Per-file winners", |ui| {
+            let enabled_ids: BTreeSet<String> = self
+                .state
+                .selected_profile
+                .as_ref()
+                .map(|profile| {
+                    profile
+                        .mods
+                        .iter()
+                        .filter(|entry| entry.enabled)
+                        .map(|entry| entry.id.clone())
+                        .collect()
+                })
+                .unwrap_or_default();
             let mut remove: Option<String> = None;
             for (pattern, winner) in &winners
             {
                 ui.horizontal(|ui| {
                     ui.monospace(format!("{pattern} = {winner}"));
+                    if !enabled_ids.iter().any(|id| id.eq_ignore_ascii_case(winner))
+                    {
+                        ui.colored_label(ui.visuals().warn_fg_color, "not enabled")
+                            .on_hover_text(
+                                "No enabled mod by this id copies the file, so preflight blocks \
+                                 the run until the winner is enabled or cleared.",
+                            );
+                    }
                     if ui.small_button("remove").clicked()
                     {
                         remove = Some(pattern.clone());

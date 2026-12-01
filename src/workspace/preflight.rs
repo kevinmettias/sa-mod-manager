@@ -69,6 +69,44 @@ pub(crate) fn preflight_profile_verified(
         .filter(|entry| entry.enabled)
         .map(|entry| entry.id.clone())
         .collect();
+    // A winner override suppresses every other mod's copy of the destination. If
+    // the named mod is missing or disabled, no copy happens at all and the file
+    // is silently left stale or absent — block until the profile is corrected.
+    if let Some(winners) = profile
+        .extra
+        .get("winners")
+        .and_then(serde_json::Value::as_object)
+    {
+        let known_disabled = |winner: &str| {
+            profile
+                .mods
+                .iter()
+                .any(|entry| entry.id.eq_ignore_ascii_case(winner))
+        };
+        for (pattern, winner) in winners
+        {
+            let Some(winner) = winner.as_str() else {
+                continue;
+            };
+            if enabled_ids
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(winner))
+            {
+                continue;
+            }
+            let reason = if known_disabled(winner)
+            {
+                "is disabled in this profile"
+            }
+            else
+            {
+                "is not in this profile"
+            };
+            outcome.blockers.push(format!(
+                "winner `{pattern}` names `{winner}`, which {reason}; no mod would copy that file"
+            ));
+        }
+    }
     let dependencies = super::dependencies::collect_dependency_status(game_root);
 
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
@@ -235,6 +273,48 @@ mod tests
         let forced = preflight_profile(&root, "risky", true).expect("preflight runs");
         assert!(!forced.is_blocked());
         assert_eq!(forced.overrides.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn winner_naming_a_missing_mod_blocks_the_run()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-winner-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mod_dir = state.join("mods").join("a");
+        let profile_dir = state.join("profiles");
+        fs::create_dir_all(&mod_dir).expect("create fixture");
+        fs::create_dir_all(&profile_dir).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let config_path = mod_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            r#"{"version":1,"id":"a","package":"a","install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        fs::write(
+            profile_dir.join("w.json"),
+            format!(
+                r#"{{"version":1,"name":"w","game_root":"{}","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}}],"winners":{{"modloader/a.dat":"missing"}}}}"#,
+                root.display().to_string().replace('\\', "\\\\"),
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let blocked = preflight_profile(&root, "w", false).expect("preflight runs");
+        assert!(blocked.is_blocked());
+        assert!(blocked
+            .blockers
+            .iter()
+            .any(|line| line.contains("winner") && line.contains("missing")));
+
+        let forced = preflight_profile(&root, "w", true).expect("preflight runs");
+        assert!(!forced.is_blocked());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -297,6 +297,13 @@ mod tests
             &game_root,
             &ProfileJson {
                 name: "p".to_string(),
+                mods: vec![ProfileModEntry {
+                    id: "winner".to_string(),
+                    enabled: true,
+                    load_order: 100,
+                    config: game_root.join("mods").join("winner").join("mod.json"),
+                    root_overrides: BTreeMap::new(),
+                }],
                 ..Default::default()
             },
         )
@@ -342,6 +349,10 @@ mod tests
                 .and_then(serde_json::Value::as_str),
             Some("winner")
         );
+        // A winner naming a mod outside the profile would suppress every copy of
+        // the destination and never materialize one, so it is rejected outright.
+        assert!(set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("missing")).is_err());
+        assert!(set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("  ")).is_err());
         set_profile_winner(&game_root, "p", "CLEO/shared.cs", None).expect("clear winner");
         assert!(load_profile_for_edit(&game_root, "p")
             .expect("read profile")

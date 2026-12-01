@@ -314,6 +314,26 @@ pub(crate) fn set_profile_winner(
         return Err(AppError::Usage("winner pattern is empty".to_string()));
     }
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    // A winner naming a mod that is not in the profile suppresses every other
+    // mod's copy of the destination and never copies one itself, so the file
+    // silently stops being materialized. Reject the typo at the source.
+    if let Some(winner) = winner
+    {
+        let winner = winner.trim();
+        if winner.is_empty()
+        {
+            return Err(AppError::Usage("winning mod id is empty".to_string()));
+        }
+        if !profile
+            .mods
+            .iter()
+            .any(|entry| entry.id.eq_ignore_ascii_case(winner))
+        {
+            return Err(AppError::Usage(format!(
+                "profile `{profile_name}` has no mod `{winner}`; a winner must name a mod in the profile"
+            )));
+        }
+    }
     let entry = profile
         .extra
         .entry("winners".to_string())
