@@ -79,7 +79,7 @@ pub(crate) fn write_profile_json(game_root: &Path, profile: &ProfileJson) -> Res
         .join("profiles")
         .join(format!("{}.json", profile.name));
     write_profile_json_file(&path, game_root, profile)?;
-    println!("profile json: {}", path.display());
+    log_info!("profile json: {}", path.display());
     return Ok(());
 }
 

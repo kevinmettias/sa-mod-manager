@@ -1,8 +1,12 @@
 use crate::prelude::*;
+use crate::parsing::loot::LootGroupRule;
 use crate::planning::{LoadOrderConstraint, solve_load_order};
 
 const LOAD_ORDER_CONSTRAINT_CATALOG: &str = "catalog";
 const LOAD_ORDER_CONSTRAINT_MOD_CONFIG: &str = "mod-config";
+const LOAD_ORDER_CONSTRAINT_LOOT: &str = "loot";
+/// LOOT assigns every plugin to its `default` group unless a rule names one.
+const LOOT_DEFAULT_GROUP: &str = "default";
 const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
 const LOAD_ORDER_STATUS_IN_CYCLE: &str = "in-cycle";
 const LOAD_ORDER_STATUS_MISSING: &str = "missing-mod";
@@ -49,24 +53,36 @@ pub(crate) fn plan_load_order(
     profile_name: &str,
 ) -> Result<LoadOrderReport, AppError>
 {
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let profile = read_profile_json(&path)?;
-    let mut enabled: Vec<&ProfileModEntry> =
-        profile.mods.iter().filter(|entry| entry.enabled).collect();
-    enabled.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
+    return plan_load_order_with(game_root, profile_name, &[], Vec::new());
+}
+
+/// As `plan_load_order`, plus constraints and reports supplied by a caller
+/// (today the LOOT importer). Extra constraints take part in the same solve
+/// and get the same `applied`/`in-cycle` status treatment.
+pub(crate) fn plan_load_order_with(
+    game_root: &Path,
+    profile_name: &str,
+    extra_constraints: &[LoadOrderConstraint],
+    extra_reports: Vec<ConstraintReport>,
+) -> Result<LoadOrderReport, AppError>
+{
+    let enabled = enabled_entries(game_root, profile_name)?;
     let ordered_ids: Vec<String> = enabled.iter().map(|entry| entry.id.clone()).collect();
-    let matchable = matchable_mods(game_root, &enabled);
+    let references: Vec<&ProfileModEntry> = enabled.iter().collect();
+    let matchable = matchable_mods(game_root, &references);
     let mut constraints: Vec<LoadOrderConstraint> = Vec::new();
     let mut reports: Vec<ConstraintReport> = Vec::new();
 
-    add_mod_config_constraints(game_root, &enabled, &matchable, &mut constraints, &mut reports);
+    add_mod_config_constraints(
+        game_root,
+        &references,
+        &matchable,
+        &mut constraints,
+        &mut reports,
+    );
     add_catalog_constraints(game_root, &matchable, &mut constraints, &mut reports);
+    constraints.extend(extra_constraints.iter().cloned());
+    reports.extend(extra_reports);
 
     let solution = solve_load_order(&ordered_ids, &constraints);
     for report in &mut reports
@@ -116,6 +132,22 @@ pub(crate) fn plan_load_order(
         constraints: reports,
         cycle: solution.cycle,
     });
+}
+
+fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileModEntry>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let mut enabled: Vec<ProfileModEntry> =
+        profile.mods.into_iter().filter(|entry| entry.enabled).collect();
+    enabled.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    return Ok(enabled);
 }
 
 /// Names from a mature tool's ordered list. MO2 `modlist.txt` marks enabled
@@ -215,6 +247,353 @@ pub(crate) fn import_profile_order(
     }
     set_profile_mod_order_list(game_root, profile_name, &order)?;
     return Ok(ImportedOrder { matched, unmatched });
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LootImportReport
+{
+    pub(crate) profile: String,
+    /// Ordering-bearing entries read from the LOOT document.
+    pub(crate) rules: usize,
+    /// Whether the solved order was written to the profile.
+    pub(crate) applied: bool,
+    pub(crate) order: Vec<OrderedMod>,
+    pub(crate) constraints: Vec<ConstraintReport>,
+    /// Rule subjects/targets with no enabled mod, so a masterlist written for
+    /// a different install reports what it could not use.
+    pub(crate) unmatched: Vec<String>,
+    pub(crate) cycle: Vec<String>,
+}
+
+/// Import LOOT ordering rules (userlist or masterlist) as solver constraints
+/// and preview or apply the resulting order. LOOT's `after`/`before`/`req`
+/// edges and group membership map directly onto `LoadOrderConstraint`, so
+/// LOOT-derived and in-house rules are interchangeable and every edge keeps
+/// its evidence (the YAML file).
+pub(crate) fn import_loot_order(
+    game_root: &Path,
+    profile_name: &str,
+    path: &Path,
+    apply: bool,
+) -> Result<LootImportReport, AppError>
+{
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read LOOT metadata {}", path.display()))?;
+    let rules = parse_loot_rules(&text);
+    let enabled = enabled_entries(game_root, profile_name)?;
+    let references: Vec<&ProfileModEntry> = enabled.iter().collect();
+    let matchable = matchable_mods(game_root, &references);
+    let batch = build_loot_constraints(&rules, &matchable, &path.display().to_string());
+    let report = plan_load_order_with(game_root, profile_name, &batch.constraints, batch.reports)?;
+    let mut applied = false;
+    if apply
+    {
+        if !report.cycle.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "cannot apply LOOT order: unsatisfiable cycle involving {}",
+                report.cycle.join(", ")
+            )));
+        }
+        let ordered_ids: Vec<String> =
+            report.order.iter().map(|entry| entry.id.clone()).collect();
+        set_profile_mod_order_list(game_root, profile_name, &ordered_ids)?;
+        applied = true;
+    }
+    return Ok(LootImportReport {
+        profile: profile_name.to_string(),
+        rules: rules.plugins.len() + rules.groups.len(),
+        applied,
+        order: report.order,
+        constraints: report.constraints,
+        unmatched: batch.unmatched,
+        cycle: report.cycle,
+    });
+}
+
+struct LootRuleBatch
+{
+    constraints: Vec<LoadOrderConstraint>,
+    reports: Vec<ConstraintReport>,
+    unmatched: Vec<String>,
+}
+
+/// LOOT rule vocabulary translated into solver terms: `after` and `req` make
+/// the target load first; `before` makes the subject load first.
+#[derive(Clone, Copy)]
+enum LootRelation
+{
+    After,
+    Before,
+    Required,
+}
+
+impl LootRelation
+{
+    fn label(self) -> &'static str
+    {
+        return match self
+        {
+            Self::After => "after",
+            Self::Before => "before",
+            Self::Required => "required",
+        };
+    }
+
+    /// `(before, after)` for this relation between a target and its subject.
+    fn orient(self, target: &str, subject: &str) -> (String, String)
+    {
+        return if matches!(self, Self::Before)
+        {
+            (subject.to_string(), target.to_string())
+        }
+        else
+        {
+            (target.to_string(), subject.to_string())
+        };
+    }
+}
+
+/// One rule being turned into edges, kept together so each push names the
+/// rule it came from.
+struct LootRuleRef<'a>
+{
+    subject: &'a str,
+    relation: LootRelation,
+    target: &'a str,
+}
+
+struct LootEdges<'a>
+{
+    matchable: &'a [MatchableMod],
+    evidence: &'a str,
+    constraints: Vec<LoadOrderConstraint>,
+    reports: Vec<ConstraintReport>,
+    unmatched: Vec<String>,
+    seen_edges: BTreeSet<(String, String)>,
+}
+
+impl<'a> LootEdges<'a>
+{
+    fn new(matchable: &'a [MatchableMod], evidence: &'a str) -> Self
+    {
+        return LootEdges {
+            matchable,
+            evidence,
+            constraints: Vec::new(),
+            reports: Vec::new(),
+            unmatched: Vec::new(),
+            seen_edges: BTreeSet::new(),
+        };
+    }
+
+    fn into_batch(self) -> LootRuleBatch
+    {
+        return LootRuleBatch {
+            constraints: self.constraints,
+            reports: self.reports,
+            unmatched: self.unmatched,
+        };
+    }
+
+    /// The edge(s) for one plugin rule, `subject <relation> target`. A target
+    /// no enabled mod provides is recorded as a missing rule rather than
+    /// dropped.
+    fn add_rule(&mut self, subject: &str, relation: LootRelation, target: &str)
+    {
+        let target = target.trim();
+        if target.is_empty()
+        {
+            return;
+        }
+        let target_ids = match_enabled_ids(self.matchable, target);
+        if target_ids.is_empty()
+        {
+            self.push_missing(subject, relation, target);
+            return;
+        }
+        let subject_ids = match_enabled_ids(self.matchable, subject);
+        for subject_id in &subject_ids
+        {
+            for target_id in &target_ids
+            {
+                let edge = relation.orient(target_id, subject_id);
+                self.push_edge(
+                    LootRuleRef {
+                        subject,
+                        relation,
+                        target,
+                    },
+                    edge,
+                );
+            }
+        }
+    }
+
+    fn push_edge(&mut self, rule: LootRuleRef<'_>, edge: (String, String))
+    {
+        let (before, after) = edge;
+        if !self.seen_edges.insert((before.clone(), after.clone()))
+        {
+            return;
+        }
+        let constraint = LoadOrderConstraint {
+            id: format!(
+                "loot:{}:{}:{}:{before}->{after}",
+                rule.relation.label(),
+                rule.subject,
+                rule.target
+            ),
+            before,
+            after,
+            reason: format!(
+                "LOOT rule: {} {} {}",
+                rule.subject,
+                rule.relation.label(),
+                rule.target
+            ),
+            evidence: self.evidence.to_string(),
+            source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
+        };
+        self.reports
+            .push(report_for_constraint(&constraint, ""));
+        self.constraints.push(constraint);
+    }
+
+    fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
+    {
+        let (before, after) = relation.orient(target, subject);
+        self.reports.push(ConstraintReport {
+            id: format!("loot:{}:{subject}:{target}", relation.label()),
+            before,
+            after,
+            source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
+            reason: format!("LOOT rule: {subject} {} {target}", relation.label()),
+            evidence: self.evidence.to_string(),
+            status: LOAD_ORDER_STATUS_MISSING.to_string(),
+        });
+    }
+
+    fn add_group_rules(&mut self, rules: &[LootGroupRule], members: &BTreeMap<String, Vec<String>>)
+    {
+        for group in rules
+        {
+            let Some(later) = members.get(group.name.trim()) else {
+                continue;
+            };
+            for prior in &group.after
+            {
+                let Some(earlier) = members.get(prior.trim()) else {
+                    continue;
+                };
+                self.push_group_edges(
+                    (group.name.trim(), prior.trim()),
+                    (earlier.as_slice(), later.as_slice()),
+                );
+            }
+        }
+    }
+
+    fn push_group_edges(&mut self, names: (&str, &str), members: (&[String], &[String]))
+    {
+        for before_id in members.0
+        {
+            for after_id in members.1
+            {
+                self.push_group_edge(names, (before_id, after_id));
+            }
+        }
+    }
+
+    fn push_group_edge(&mut self, names: (&str, &str), ids: (&str, &str))
+    {
+        let (group, prior) = names;
+        let (before, after) = ids;
+        if !self.seen_edges.insert((before.to_string(), after.to_string()))
+        {
+            return;
+        }
+        let constraint = LoadOrderConstraint {
+            id: format!("loot:group:{group}:{prior}:{before}->{after}"),
+            before: before.to_string(),
+            after: after.to_string(),
+            reason: format!("LOOT group `{group}` loads after group `{prior}`"),
+            evidence: self.evidence.to_string(),
+            source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
+        };
+        self.reports
+            .push(report_for_constraint(&constraint, ""));
+        self.constraints.push(constraint);
+    }
+}
+
+/// Translate LOOT plugin/group rules into ordering edges between the enabled
+/// mods that provide the named plugins. A plugin rule's mod is matched through
+/// the same id/name/install-root matcher as every other rule source; group
+/// `after` edges order every plugin in one group relative to another.
+fn build_loot_constraints(
+    rules: &LootRules,
+    matchable: &[MatchableMod],
+    evidence: &str,
+) -> LootRuleBatch
+{
+    let mut edges = LootEdges::new(matchable, evidence);
+    let mut plugin_groups: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
+    for rule in &rules.plugins
+    {
+        let name = rule.name.trim();
+        if name.is_empty()
+        {
+            continue;
+        }
+        let subject_ids = match_enabled_ids(matchable, name);
+        if subject_ids.is_empty()
+        {
+            edges.unmatched.push(name.to_string());
+            continue;
+        }
+        let group = rule
+            .group
+            .as_deref()
+            .map(str::trim)
+            .filter(|group| !group.is_empty())
+            .unwrap_or(LOOT_DEFAULT_GROUP)
+            .to_string();
+        plugin_groups.insert(normalize_match_text(name), (group, subject_ids));
+        for target in &rule.after
+        {
+            edges.add_rule(name, LootRelation::After, target);
+        }
+        for target in &rule.before
+        {
+            edges.add_rule(name, LootRelation::Before, target);
+        }
+        for target in &rule.required
+        {
+            edges.add_rule(name, LootRelation::Required, target);
+        }
+    }
+    let members = group_members(&plugin_groups);
+    edges.add_group_rules(&rules.groups, &members);
+    return edges.into_batch();
+}
+
+/// Every mod id in each LOOT group, deduplicated.
+fn group_members(plugin_groups: &BTreeMap<String, (String, Vec<String>)>) -> BTreeMap<String, Vec<String>>
+{
+    let mut members: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (group, ids) in plugin_groups.values()
+    {
+        let entry = members.entry(group.clone()).or_default();
+        for id in ids
+        {
+            if !entry.contains(id)
+            {
+                entry.push(id.clone());
+            }
+        }
+    }
+    return members;
 }
 
 /// Persist the proposed order, refusing when the constraints contain a cycle:
@@ -518,6 +897,7 @@ fn match_enabled_ids(matchable: &[MatchableMod], token: &str) -> Vec<String>
 mod tests
 {
     use super::*;
+    use crate::parsing::loot::{LootGroupRule, LootPluginRule};
 
     fn matchable(values: &[&str]) -> Vec<MatchableMod>
     {
@@ -569,6 +949,112 @@ mod tests
             vec!["rosa-project-evolved".to_string()]
         );
         assert!(match_enabled_ids(&mods, "absent").is_empty());
+    }
+
+    fn loot_rule(
+        name: &str,
+        after: &[&str],
+        before: &[&str],
+        required: &[&str],
+        group: Option<&str>,
+    ) -> LootPluginRule
+    {
+        return LootPluginRule {
+            name: name.to_string(),
+            after: after.iter().map(|value| value.to_string()).collect(),
+            before: before.iter().map(|value| value.to_string()).collect(),
+            required: required.iter().map(|value| value.to_string()).collect(),
+            group: group.map(|value| value.to_string()),
+        };
+    }
+
+    fn edge_set(batch: &LootRuleBatch) -> BTreeSet<(String, String)>
+    {
+        return batch
+            .constraints
+            .iter()
+            .map(|constraint| (constraint.before.clone(), constraint.after.clone()))
+            .collect();
+    }
+
+    #[test]
+    fn loot_rules_become_ordering_edges()
+    {
+        let rules = LootRules {
+            plugins: vec![
+                loot_rule(
+                    "skyui.esp",
+                    &["skyrim.esm"],
+                    &["hudmod.esp"],
+                    &["dawnguard.esm"],
+                    Some("ui"),
+                ),
+                loot_rule("base.esp", &[], &[], &[], Some("base")),
+            ],
+            groups: vec![LootGroupRule {
+                name: "ui".to_string(),
+                after: vec!["base".to_string()],
+            }],
+        };
+        let mods = matchable(&[
+            "skyrim.esm",
+            "dawnguard.esm",
+            "hudmod.esp",
+            "skyui.esp",
+            "base.esp",
+        ]);
+        let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
+        let edges: BTreeSet<(String, String)> = edge_set(&batch).into_iter().collect();
+        let expect = [
+            ("skyrim.esm", "skyui.esp"),
+            ("dawnguard.esm", "skyui.esp"),
+            ("skyui.esp", "hudmod.esp"),
+            ("base.esp", "skyui.esp"),
+        ];
+        assert_eq!(
+            edges,
+            expect
+                .iter()
+                .map(|(before, after)| (before.to_string(), after.to_string()))
+                .collect()
+        );
+        assert!(batch.reports.iter().all(|report| report.status.is_empty()));
+        assert!(batch.unmatched.is_empty());
+    }
+
+    #[test]
+    fn loot_rules_report_missing_plugins_without_edges()
+    {
+        let rules = LootRules {
+            plugins: vec![
+                loot_rule("absent.esp", &["target.esp"], &[], &[], None),
+                loot_rule("present.esp", &["missing.esp"], &[], &[], None),
+            ],
+            groups: Vec::new(),
+        };
+        let mods = matchable(&["present.esp", "target.esp"]);
+        let batch = build_loot_constraints(&rules, &mods, "masterlist.yaml");
+        assert_eq!(batch.unmatched, vec!["absent.esp".to_string()]);
+        assert!(batch.constraints.is_empty());
+        assert_eq!(batch.reports.len(), 1);
+        assert_eq!(batch.reports[0].status, LOAD_ORDER_STATUS_MISSING);
+        assert_eq!(batch.reports[0].source, LOAD_ORDER_CONSTRAINT_LOOT);
+    }
+
+    #[test]
+    fn identical_loot_edges_are_recorded_once()
+    {
+        let rules = LootRules {
+            plugins: vec![
+                loot_rule("later.esp", &["earlier.esp"], &[], &[], None),
+                loot_rule("earlier.esp", &[], &["later.esp"], &[], None),
+            ],
+            groups: Vec::new(),
+        };
+        let mods = matchable(&["later.esp", "earlier.esp"]);
+        let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
+        assert_eq!(batch.constraints.len(), 1);
+        assert_eq!(batch.reports.len(), 1);
     }
 
     #[test]

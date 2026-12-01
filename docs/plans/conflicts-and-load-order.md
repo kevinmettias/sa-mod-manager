@@ -168,16 +168,29 @@ patch:
    Ordering declarations feed the load-order solver as `mod-metadata` edges;
    the rest is evidence for preflight and `mod info`. `pack.mcmeta`
    resource-pack metadata (format + description) is also recorded. Remaining:
-   LOOT masterlist/user-rule import and using declared dependencies to
-   auto-satisfy requirements. **MO2 import is in**:
+   using declared dependencies to auto-satisfy requirements. **LOOT and MO2
+   import are in** (see item 5). MO2:
    `load-order --import-list <modlist.txt> [--mo2]` applies an MO2 modlist
    (top = highest priority, so the list is reversed) or a plain ordered list
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
    their current order. Verified on the SR3 stress profile. The same command
    reads Bethesda `plugins.txt`: its `*` enabled marker is stripped and the
    file's first-to-last order is applied as load order.
-5. **External import**: LOOT user rules/masterlist and MO2 `modlist.txt`
-   importers behind an explicit command; no network by default.
+5. **Done**: external import behind explicit commands; no network by default.
+   `load-order --import-list` reads an MO2 `modlist.txt`, a Bethesda
+   `plugins.txt` or a plain ordered list. `load-order --import-loot <yaml>`
+   reads the ordering subset of a LOOT userlist or masterlist: `plugins:`
+   entries' `name`/`after`/`before`/`req`/`group` and `groups:` entries'
+   `name`/`after`, in block or inline-list form, with quoted scalars and
+   comments; `msg`, `dirty`, `tag` and other metadata (and their nested lists)
+   are skipped. `after` and `req` load the target first, `before` loads the
+   subject first, and a group `after` orders every plugin in one group relative
+   to another; a plugin with no `group` sorts in LOOT's `default` group. Every
+   rule becomes a `LoadOrderConstraint` edge with source `loot` and the YAML
+   file as evidence, so it solves alongside catalog and metadata edges and is
+   reported with the same statuses. The command previews by default,
+   `--apply` writes the solved order (refusing a cycle), and unmatched plugin
+   names and missing rule targets are reported; `--json` emits the report.
 6. **Patch layer (first slice done)**: profile `patches` applies ordered
    line operations (`replace-line`, `remove-line`, `insert-after`,
    `append-line`) to a game-relative target after every mod copy of a run.

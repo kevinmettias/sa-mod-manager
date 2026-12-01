@@ -77,7 +77,7 @@ pub(crate) fn set_profile_mod_order_list(
     }
     normalize_profile_mod_entries(&mut profile.mods);
     write_profile_json(game_root, &profile)?;
-    println!("updated load order for profile `{profile_name}`");
+    log_info!("updated load order for profile `{profile_name}`");
     return Ok(());
 }
 

@@ -1202,3 +1202,64 @@ fn saints_row3_remastered_cache_archive_keeps_its_folder()
     assert!(!in_cache.exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+fn write_two_mod_profile(root: &Path, name: &str, first: &str, second: &str)
+{
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let document = serde_json::json!({
+        "version": 1,
+        "name": name,
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": first, "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": second, "enabled": true, "load_order": 1, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        profiles.join(format!("{name}.json")),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+}
+
+#[test]
+fn loot_order_import_applies_rules_and_reports_a_missing_target()
+{
+    let root = temp_root("loot-import");
+    write_two_mod_profile(&root, "loot", "extension_mod", "base_mod");
+    let userlist = root.join("userlist.yaml");
+    fs::write(
+        &userlist,
+        "plugins:\n  - name: 'extension_mod'\n    after: ['base_mod']\n    req: ['absent_mod']\n",
+    )
+    .expect("write userlist");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "loot",
+            "--game",
+            root.to_str().expect("fixture path"),
+            "--import-loot",
+            userlist.to_str().expect("userlist path"),
+            "--apply",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
+    assert_eq!(report["applied"], true);
+    assert_eq!(report["order"][0]["id"], "base_mod");
+    assert_eq!(report["order"][1]["id"], "extension_mod");
+    let statuses: Vec<&str> = report["constraints"]
+        .as_array()
+        .expect("constraints list")
+        .iter()
+        .map(|constraint| constraint["status"].as_str().expect("status"))
+        .collect();
+    assert!(statuses.contains(&"applied"));
+    assert!(statuses.contains(&"missing-mod"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

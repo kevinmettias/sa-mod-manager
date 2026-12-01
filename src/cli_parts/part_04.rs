@@ -298,6 +298,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut apply = false;
     let mut mo2 = false;
     let mut import_list: Option<PathBuf> = None;
+    let mut import_loot: Option<PathBuf> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -313,6 +314,12 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--import-list needs a path"))?;
                 import_list = Some(PathBuf::from(value));
+            }
+            "--import-loot" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--import-loot needs a path"))?;
+                import_loot = Some(PathBuf::from(value));
             }
             GAME_FLAG => {
                 let value = iter
@@ -339,6 +346,49 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if import_list.is_some() && import_loot.is_some()
+    {
+        return Err(usage_error(
+            "--import-list and --import-loot are separate imports; pass one",
+        ));
+    }
+    if let Some(path) = import_loot
+    {
+        let report = import_loot_order(&game_root, &profile, &path, apply)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize LOOT import: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: {} LOOT rule entries read, {} constraint(s), {} name(s) unmatched{}",
+                report.rules,
+                report.constraints.len(),
+                report.unmatched.len(),
+                if report.applied {
+                    "; order applied"
+                } else {
+                    " (preview; pass --apply to write the order)"
+                }
+            );
+            for name in &report.unmatched
+            {
+                println!("  unmatched: {name}");
+            }
+            print_load_order_body(&report.order, &report.constraints, &report.cycle);
+        }
+        if !report.cycle.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "LOOT import leaves an unsatisfiable cycle involving {}",
+                report.cycle.join(", ")
+            )));
+        }
+        return Ok(());
+    }
     if let Some(path) = import_list
     {
         let imported = import_profile_order(&game_root, &profile, &path, mo2)?;
@@ -381,43 +431,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     else
     {
         println!("profile: {}", report.profile);
-        if report.order.is_empty()
-        {
-            println!("no enabled mods");
-        }
-        else
-        {
-            println!("order ({} mod(s)):", report.order.len());
-            for entry in &report.order
-            {
-                let moved = if entry.current_order == entry.suggested_order {
-                    String::new()
-                } else {
-                    format!(" (was {})", entry.current_order)
-                };
-                println!("  {:>3}  {}{moved}", entry.suggested_order, entry.id);
-            }
-        }
-        if !report.constraints.is_empty()
-        {
-            println!("constraints:");
-            for constraint in &report.constraints
-            {
-                println!(
-                    "  [{}] {} before {} — {} ({}; {})",
-                    constraint.status,
-                    constraint.before,
-                    constraint.after,
-                    constraint.reason,
-                    constraint.source,
-                    constraint.evidence
-                );
-            }
-        }
-        if !report.cycle.is_empty()
-        {
-            println!("cycle: {}", report.cycle.join(", "));
-        }
+        print_load_order_body(&report.order, &report.constraints, &report.cycle);
     }
     if !report.cycle.is_empty()
     {
@@ -427,6 +441,51 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         )));
     }
     return Ok(());
+}
+
+fn print_load_order_body(
+    order: &[OrderedMod],
+    constraints: &[ConstraintReport],
+    cycle: &[String],
+)
+{
+    if order.is_empty()
+    {
+        println!("no enabled mods");
+    }
+    else
+    {
+        println!("order ({} mod(s)):", order.len());
+        for entry in order
+        {
+            let moved = if entry.current_order == entry.suggested_order {
+                String::new()
+            } else {
+                format!(" (was {})", entry.current_order)
+            };
+            println!("  {:>3}  {}{moved}", entry.suggested_order, entry.id);
+        }
+    }
+    if !constraints.is_empty()
+    {
+        println!("constraints:");
+        for constraint in constraints
+        {
+            println!(
+                "  [{}] {} before {} — {} ({}; {})",
+                constraint.status,
+                constraint.before,
+                constraint.after,
+                constraint.reason,
+                constraint.source,
+                constraint.evidence
+            );
+        }
+    }
+    if !cycle.is_empty()
+    {
+        println!("cycle: {}", cycle.join(", "));
+    }
 }
 
 fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -301,3 +301,20 @@ Minecraft packs.
 
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
+
+A LOOT integration pass added the last planned external ordering import:
+`load-order <profile> --import-loot <userlist|masterlist> [--apply]` reads the
+ordering subset of LOOT YAML (`plugins:` name/after/before/req/group and
+`groups:` name/after, block or inline lists, quoted scalars, comments, with
+`msg`/`dirty`/other metadata skipped) through a small line parser
+(`parsing/loot.rs`). Rules become the same `LoadOrderConstraint` edges as
+catalog and metadata rules (source `loot`, evidence = the YAML file): `after`
+and `req` load the target first, `before` loads the subject first, a group
+`after` orders one group relative to another, and ungrouped plugins sort in
+LOOT's `default` group. The command previews by default, `--apply` writes the
+solved order and refuses a cycle, and unmatched plugin names plus missing rule
+targets are reported; `--json` emits the whole report. Previewed against the
+live GTA IV stress profile (rules matched real mods, moved one mod, reported an
+absent plugin and a missing target); a smoke test proves the apply path. The
+same pass stopped profile writes from printing to stdout, so `--json` output
+for load-order and profile commands is parseable.
