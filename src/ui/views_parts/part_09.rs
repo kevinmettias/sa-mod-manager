@@ -222,6 +222,14 @@ impl SanAndreasModUi
             "The run target (play the profile or a tool) lives in the top toolbar. This tab \
              configures tools and cleans up the temporary files left after a run.",
         );
+        ui.checkbox(
+            &mut self.activate_profile,
+            "Activate managed ModLoader profile for this launch",
+        )
+        .on_hover_text(
+            "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
+             does not pass -modprof still uses this profile's priorities and IgnoreMods.",
+        );
         ui.horizontal(|ui| {
             if ui
                 .button("Clean selected")

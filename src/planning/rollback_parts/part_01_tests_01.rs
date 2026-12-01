@@ -1,4 +1,4 @@
-﻿    use super::{file_hash, rollback_journal};
+﻿    use super::{RollbackOptions, file_hash, rollback_journal, rollback_journal_with_options};
     use crate::prelude::*;
 
     #[test]
@@ -290,6 +290,65 @@
         assert_eq!(
             fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
             "default"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn keep_ini_leaves_a_rewritten_modloader_ini_in_place()
+    {
+        let game_root = test_root("rollback_keep_ini");
+        let ini = game_root.join("modloader").join("modloader.ini");
+        let ini_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("modloader.ini");
+        let data = game_root.join("data").join("foo.dat");
+        let data_backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("data")
+            .join("foo.dat");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        // The ini was rewritten after the run, so its current hash no longer
+        // matches the journal's final copy hash. `--keep-ini` must skip it and
+        // still restore the other file.
+        write_file(&ini, "changed after the run");
+        write_file(&ini_backup, "original ini");
+        write_file(&data, "modded");
+        write_file(&data_backup, "vanilla");
+        write_journal(
+            &journal,
+            &[
+                backup_line(&ini, &ini_backup),
+                copy_line(&game_root.join("source").join("modloader.ini"), &ini),
+                backup_line(&data, &data_backup),
+                copy_line(&game_root.join("source").join("foo.dat"), &data),
+            ],
+        );
+
+        rollback_journal_with_options(
+            &journal,
+            &game_root,
+            RollbackOptions {
+                keep_modloader_ini: true,
+            },
+        )
+        .expect("keep-ini must not abort on the rewritten ini");
+
+        assert_eq!(
+            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            "changed after the run"
+        );
+        assert_eq!(
+            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            "vanilla"
         );
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }

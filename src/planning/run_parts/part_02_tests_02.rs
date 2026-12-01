@@ -83,6 +83,48 @@
     }
 
     #[test]
+    fn activate_sets_folder_config_profile_without_self_parent()
+    {
+        let game_root = test_root("materialize_activate");
+        let source = game_root.join("sources").join("one");
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("one")
+            .join("mod.json");
+        fs::create_dir_all(source.join("payload"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("one.dff"), "1")
+            .expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+        write_test_mod_config(
+            &config,
+            "one",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/one_mod",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("one", TestModState::Enabled, 100, &config)],
+        );
+
+        materialize_profile_for_run_with_options(&game_root, "default", true)
+            .expect("the test fixture is created before this assertion reads it");
+
+        let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(ini.contains("[Folder.Config]"), "ini was:\n{ini}");
+        assert!(ini.contains("Profile = SAMM_default"), "ini was:\n{ini}");
+        assert!(ini.contains("Parents = Default"), "ini was:\n{ini}");
+        assert!(!ini.contains("Parents = SAMM_default"), "self-parent must be avoided");
+        remove_directory_if_exists(&game_root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn disabled_modloader_mod_is_written_as_ignoremods()
     {
         let game_root = test_root("materialize_ignoremods");

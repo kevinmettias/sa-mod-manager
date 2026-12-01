@@ -84,9 +84,20 @@ fn handle_profile_root_target_command(arguments: Vec<String>) -> Result<(), AppE
     return set_profile_root_target(&game_root, selector, &target);
 }
 
-fn handle_cleanup_run_command(arguments: Vec<String>) -> Result<(), AppError>
+fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError>
 {
-    return rollback_from_arguments(arguments, "journal path");
+    let keep_modloader_ini = arguments.iter().any(|argument| argument == "--keep-ini");
+    arguments.retain(|argument| argument != "--keep-ini");
+    let mut cursor = CliArguments::new(arguments);
+    let journal = cursor.required("journal path")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    return rollback_journal_with_options(
+        &PathBuf::from(journal),
+        &game_root,
+        RollbackOptions {
+            keep_modloader_ini,
+        },
+    );
 }
 
 fn handle_extract_stage_command(arguments: Vec<String>) -> Result<(), AppError>

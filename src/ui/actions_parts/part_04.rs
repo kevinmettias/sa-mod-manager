@@ -167,10 +167,11 @@ fn readme_proposal_state(
 fn materialize_and_launch_profile(
     game_root: &Path,
     profile: &str,
+    activate: bool,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
 {
     let (launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
-    let journal = materialize_profile_for_run(game_root, profile)?;
+    let journal = materialize_profile_for_run_with_options(game_root, profile, activate)?;
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
     return match launch_game_executable_from_arguments(game_root, &launch_args, &launch_env)

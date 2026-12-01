@@ -57,6 +57,7 @@ impl SanAndreasModUi
             cleo_diagnostics: None,
             doctor: None,
             doctor_show_suppressed: false,
+            activate_profile: false,
             mod_meta: BTreeMap::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),

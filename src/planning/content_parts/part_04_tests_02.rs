@@ -364,3 +364,33 @@ PriorityLimit = 200
             "cleared ini was:\n{cleared}"
         );
     }
+
+    #[test]
+    fn activate_folder_config_replaces_only_the_profile_line()
+    {
+        let existing = "\
+; user notes
+[Folder.Config]
+Profile = Default
+PriorityLimit = 100
+
+[Profiles.Default.Priority]
+ImVehFt = 20
+";
+        let activated = set_folder_config_profile(existing, "SAMM_save-july-2026");
+        assert!(activated.contains("Profile = SAMM_save-july-2026"));
+        assert!(!activated.contains("Profile = Default"));
+        assert!(activated.contains("; user notes"));
+        assert!(activated.contains("PriorityLimit = 100"));
+        assert!(activated.contains("[Profiles.Default.Priority]"));
+        assert!(activated.contains("ImVehFt = 20"));
+    }
+
+    #[test]
+    fn activate_folder_config_adds_the_section_when_absent()
+    {
+        let activated = set_folder_config_profile("[Profiles.X.Priority]\nA = 1\n", "SAMM_x");
+        assert!(activated.contains("[Folder.Config]"));
+        assert!(activated.contains("Profile = SAMM_x"));
+        assert!(activated.contains("[Profiles.X.Priority]"));
+    }

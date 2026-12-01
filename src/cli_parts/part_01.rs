@@ -406,6 +406,7 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile = None;
     let mut launch = false;
     let mut modloader_profile = true;
+    let mut activate = false;
     let mut rest = Vec::new();
     for arg in arguments
     {
@@ -414,6 +415,8 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
             "--launch" => launch = true,
             "--no-launch" => launch = false,
             "--no-modloader-profile" => modloader_profile = false,
+            "--activate" => activate = true,
+            "--no-activate" => activate = false,
             _ if profile.is_none() && !arg.starts_with("--") => profile = Some(arg),
             _ => rest.push(arg),
         }
@@ -429,6 +432,7 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
         PrepareRunOptions {
             launch,
             modloader_profile,
+            activate,
         },
     );
 }

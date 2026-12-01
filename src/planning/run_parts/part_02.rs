@@ -9,7 +9,7 @@
     let limit = modloader_priority_limit(existing_ref);
 
     let mut folder_priorities = modloader_folder_priorities(context.entries, limit)?;
-    if folder_priorities.is_empty()
+    if folder_priorities.is_empty() && !context.activate
     {
         return Ok(());
     }
@@ -54,8 +54,18 @@
     let managed = modloader_managed_profile_name(context.profile_name);
     // Inherit the user's own active profile so their hand-set priorities and
     // ignore lists still apply; our section only layers the managed mods on top.
-    let parent = modloader_active_profile(existing_ref);
-    let Some(rendered) = render_modloader_managed_profile(ModLoaderManagedProfileRender {
+    // A managed profile must never parent itself (that happens when a previous
+    // `--activate` left `Profile = SAMM_<same>`).
+    let active = modloader_active_profile(existing_ref);
+    let parent = if active.eq_ignore_ascii_case(&managed)
+    {
+        "Default".to_string()
+    }
+    else
+    {
+        active.clone()
+    };
+    let rendered = render_modloader_managed_profile(ModLoaderManagedProfileRender {
         existing: existing.as_deref(),
         profile: &managed,
         parent: &parent,
@@ -63,9 +73,17 @@
         folder_priorities: &folder_priorities,
         ignore_folders: &ignore_folders,
         ignore_files: &ignore_files,
-    }) else {
+    });
+    let needs_activation = context.activate && !active.eq_ignore_ascii_case(&managed);
+    if rendered.is_none() && !needs_activation
+    {
         return Ok(());
-    };
+    }
+    let mut rendered = rendered.unwrap_or_else(|| existing_ref.to_string());
+    if needs_activation
+    {
+        rendered = set_folder_config_profile(&rendered, &managed);
+    }
     let mut copy_context = CopyJournalContext {
         game_root: context.game_root,
         backup_root: context.backup_root,

@@ -3,7 +3,7 @@
 use super::content::{
     ModLoaderManagedProfileRender, modloader_active_profile, modloader_folder_from_target,
     modloader_managed_profile_name, modloader_priority_limit, render_modloader_managed_profile,
-    spread_priority,
+    set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
     apply_copy_tree_with_journal, apply_generated_file_with_journal, sync_journal,
@@ -19,6 +19,9 @@ pub(crate) struct PrepareRunOptions
 {
     pub(crate) launch: bool,
     pub(crate) modloader_profile: bool,
+    /// Write `[Folder.Config] Profile = SAMM_<profile>` into the journaled
+    /// `modloader.ini` so a plain Steam launch activates the managed profile.
+    pub(crate) activate: bool,
 }
 
 impl Default for PrepareRunOptions
@@ -28,6 +31,7 @@ impl Default for PrepareRunOptions
         return Self {
             launch: false,
             modloader_profile: true,
+            activate: false,
         };
     }
 }
@@ -38,7 +42,11 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<(), AppError>
 {
-    let journal_path = materialize_profile_for_run(game_root, profile_name)?;
+    let journal_path = materialize_profile_for_run_with_options(
+        game_root,
+        profile_name,
+        options.activate,
+    )?;
     if !options.launch
     {
         log_info!(
@@ -164,6 +172,15 @@ pub(crate) fn materialize_profile_for_run(
     profile_name: &str,
 ) -> Result<PathBuf, AppError>
 {
+    return materialize_profile_for_run_with_options(game_root, profile_name, false);
+}
+
+pub(crate) fn materialize_profile_for_run_with_options(
+    game_root: &Path,
+    profile_name: &str,
+    activate: bool,
+) -> Result<PathBuf, AppError>
+{
     ensure_gta_install(game_root)?;
     ensure_state(game_root)?;
     let profile = read_enabled_profile(game_root, profile_name)?;
@@ -197,6 +214,7 @@ pub(crate) fn materialize_profile_for_run(
         profile_name,
         game_root,
         backup_root: &run_state.backup_root,
+        activate,
     };
     if let Err(err) = write_modloader_priorities_for_run(priority_context, &mut journal)
     {
@@ -500,4 +518,5 @@ struct ModLoaderPriorityRunContext<'a>
     profile_name: &'a str,
     game_root: &'a Path,
     backup_root: &'a Path,
+    activate: bool,
 }

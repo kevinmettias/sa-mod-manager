@@ -165,6 +165,9 @@ pub(super) struct SanAndreasModUi
     /// one; refreshed explicitly so no disk work happens per frame.
     pub(super) doctor: Option<DoctorReport>,
     pub(super) doctor_show_suppressed: bool,
+    /// Whether the next UI launch writes the managed ModLoader profile into
+    /// `modloader.ini` (equivalent to `prepare-run --activate`).
+    pub(super) activate_profile: bool,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,

@@ -307,6 +307,40 @@ pub(crate) fn modloader_managed_profile_name(profile_name: &str) -> String
     return format!("SAMM_{}", safe_name(profile_name));
 }
 
+/// Point `[Folder.Config] Profile` at `profile`, leaving every other line
+/// untouched. Used only by an explicit `--activate`; the default renderer keeps
+/// the user's active profile and relies on `-modprof`.
+pub(crate) fn set_folder_config_profile(text: &str, profile: &str) -> String
+{
+    let mut out: Vec<String> = Vec::new();
+    let mut in_folder_config = false;
+    let mut replaced = false;
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']')
+        {
+            in_folder_config = trimmed.eq_ignore_ascii_case("[Folder.Config]");
+        }
+        let key = trimmed.split('=').next().unwrap_or("").trim();
+        if in_folder_config && !replaced && key.eq_ignore_ascii_case("profile")
+        {
+            out.push(format!("Profile = {profile}"));
+            replaced = true;
+            continue;
+        }
+        out.push(line.to_string());
+    }
+    let mut result = out.join("\n");
+    if !replaced
+    {
+        result.push_str("\n\n[Folder.Config]\n");
+        result.push_str(&format!("Profile = {profile}"));
+    }
+    result.push('\n');
+    return result;
+}
+
 // --- ModLoader native profile (2b) ----------------------------------------
 
 pub(crate) fn render_modloader_managed_profile(

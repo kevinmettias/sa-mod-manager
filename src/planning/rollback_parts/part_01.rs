@@ -9,18 +9,42 @@ const MAX_JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
 const BACKUP_JOURNAL_FIELD_COUNT: usize = 2;
 const COPY_JOURNAL_FIELD_COUNT: usize = 3;
 
+/// Optional rollback behavior. `keep_modloader_ini` leaves the current
+/// `modloader/modloader.ini` untouched while restoring everything else; useful
+/// when ModLoader or the user rewrote the ini after the run and those edits
+/// should survive cleanup.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct RollbackOptions
+{
+    pub(crate) keep_modloader_ini: bool,
+}
+
 pub(crate) fn rollback_journal(journal_path: &Path, game_root: &Path) -> Result<(), AppError>
+{
+    return rollback_journal_with_options(journal_path, game_root, RollbackOptions::default());
+}
+
+pub(crate) fn rollback_journal_with_options(
+    journal_path: &Path,
+    game_root: &Path,
+    options: RollbackOptions,
+) -> Result<(), AppError>
 {
     crate::logging::open_for_game_root(game_root);
     ensure_journal_allowed(game_root, journal_path)?;
     let content = read_capped(journal_path, MAX_JOURNAL_BYTES)
         .with_context(|| format!("read rollback journal {}", journal_path.display()))?;
     let rollback = parse_rollback_journal(&content)?;
+    let mut skipped = BTreeSet::new();
+    if options.keep_modloader_ini
+    {
+        skipped.insert(game_root.join("modloader").join("modloader.ini"));
+    }
 
-    preflight_new_files(game_root, &rollback.new_files)?;
-    preflight_backups(game_root, &rollback.backups)?;
+    preflight_new_files(game_root, &rollback.new_files, &skipped)?;
+    preflight_backups(game_root, &rollback.backups, &skipped)?;
 
-    apply_rollback_actions(game_root, &rollback)?;
+    apply_rollback_actions(game_root, &rollback, &skipped)?;
 
     log_info!("rollback complete: {}", journal_path.display());
     return Ok(());
@@ -235,20 +259,36 @@ fn attach_copy_hashes(journal: &mut RollbackJournal)
     }
 }
 
-fn preflight_new_files(game_root: &Path, new_files: &[NewFileEntry]) -> Result<(), AppError>
+fn preflight_new_files(
+    game_root: &Path,
+    new_files: &[NewFileEntry],
+    skipped: &BTreeSet<PathBuf>,
+) -> Result<(), AppError>
 {
     for new_file in new_files
     {
+        if skipped.contains(&new_file.dest)
+        {
+            continue;
+        }
         ensure_destination_allowed(game_root, &new_file.dest)?;
         ensure_current_hash_matches(&new_file.dest, new_file.copied_hash.as_deref())?;
     }
     return Ok(());
 }
 
-fn preflight_backups(game_root: &Path, backups: &[BackupEntry]) -> Result<(), AppError>
+fn preflight_backups(
+    game_root: &Path,
+    backups: &[BackupEntry],
+    skipped: &BTreeSet<PathBuf>,
+) -> Result<(), AppError>
 {
     for backup in backups
     {
+        if skipped.contains(&backup.dest)
+        {
+            continue;
+        }
         ensure_destination_allowed(game_root, &backup.dest)?;
         ensure_backup_allowed(game_root, &backup.backup)?;
         if !backup.backup.exists()
@@ -305,17 +345,31 @@ fn ensure_backup_hash_matches(backup: &Path, expected: Option<&str>) -> Result<(
     return Ok(());
 }
 
-fn apply_rollback_actions(game_root: &Path, rollback: &RollbackJournal) -> Result<(), AppError>
+fn apply_rollback_actions(
+    game_root: &Path,
+    rollback: &RollbackJournal,
+    skipped: &BTreeSet<PathBuf>,
+) -> Result<(), AppError>
 {
     for action in rollback.actions.iter().rev()
     {
         match action
         {
             RollbackAction::Backup(index) => {
-                restore_backup_file(game_root, &rollback.backups[*index])?
+                let entry = &rollback.backups[*index];
+                if skipped.contains(&entry.dest)
+                {
+                    continue;
+                }
+                restore_backup_file(game_root, entry)?
             }
             RollbackAction::NewFile(index) => {
-                remove_new_file(game_root, &rollback.new_files[*index])?
+                let entry = &rollback.new_files[*index];
+                if skipped.contains(&entry.dest)
+                {
+                    continue;
+                }
+                remove_new_file(game_root, entry)?
             }
         }
     }
