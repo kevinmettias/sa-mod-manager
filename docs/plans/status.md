@@ -56,13 +56,28 @@ All planned workstreams are implemented and verified. Follow-ups, in priority or
 
 The `/loop 1m` improvement run stopped here (last commit before the stop note).
 Its scope is complete: the full phase plan is implemented, the suite is green
-(267 unit + 4 smoke), and the CLI/UI parity gaps found along the way are closed
+(277 unit + 7 smoke), and the CLI/UI parity gaps found along the way are closed
 (winner overrides everywhere, trash and interrupted-install recovery in Health,
 profile bundles, `.wrap`, state report, archive passwords, OpenIV builder,
 profile variant/launcher persistence, adapter-aware saves and dependency
 panels, atomic instance registry with forget/register/last-used sync).
 
-Further progress needs the owner: items 1, 4 and 5 above. Restart the loop
-anytime with `/loop 1m continue to find ways to improve the san andreas
-modding functionality, flexibility, reliability, security, and user experience
-of the manager.`
+A second `/loop` pass targeted GTA IV and fixed real defects: `scripts/`
+content and loose `*.net.dll` scripts route to `scripts/` (proven end-to-end),
+overlay roots keep their full prefix (`update/common/...`, proven end-to-end),
+adopt references live folders as identity roots (proven via the CLI), GTA IV
+save snapshots capture `Profiles/<id>` on Windows and use collision-free ids,
+`eflc`-bound profiles prefer the EFLC save folder, doctor/last-run read the
+ScriptHook/ASI loader logs and flag missing or duplicate loaders, preflight
+warns about `commandline.txt`/`GTAIV.exe`/`update.rpf` replacements, missing
+loaders and base-vs-`update/` duplicates, OIV packages are refused at import,
+FusionFix is required only on Complete Edition, and SA-only commands (catalog,
+`doctor --fix`, `compat --fix`, state-report sections) are gated away from
+other adapters.
+
+Further progress needs the owner: items 1, 4 and 5 above (OpenIV validation on a
+real archive, a pushed CI run, and real GTA IV/EFLC play testing — especially
+mod-id-keyed compatibility rules, which need evidence from the real install).
+Restart either loop anytime with `/loop 1m continue to find ways to improve the
+<game> modding functionality, flexibility, reliability, security, and user
+experience of the manager.`
