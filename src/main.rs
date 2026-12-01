@@ -86,6 +86,7 @@ mod prelude
         GameVersion, InfrastructureItem, ProviderInfo, Severity, check_profile_compat,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         create_profile, delete_profile, explain_target, learn_bootstrap_baseline,
+        collect_dependency_status, dependency_catalog, fetch_dependency, print_dependencies,
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree, import_package,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
         load_profile_for_edit, print_last_run, profile_launch_settings, profile_variant,

@@ -32,6 +32,9 @@ pub(crate) struct Settings
     save_backup_mode: SaveBackupMode,
     save_backup_dir: Option<PathBuf>,
     save_retention: usize,
+    /// Optional user dependency catalog that supplements the built-in detection
+    /// rules and supplies source URLs/hashes for explicit fetches.
+    dependency_catalog: Option<PathBuf>,
 }
 
 /// Confidence at or above which a readme copy instruction is auto-selected.
@@ -182,8 +185,7 @@ pub(crate) fn extra_infrastructure_checks() -> &'static [(String, String)]
 
 /// The configured default save policy. Profiles and CLI flags override fields;
 /// this is the fallback layer.
-pub(crate) fn configured_save_policy() -> SavePolicy
-{
+pub(crate) fn configured_save_policy() -> SavePolicy{
     let settings = settings();
     return SavePolicy {
         mode: settings.save_backup_mode,
@@ -191,6 +193,11 @@ pub(crate) fn configured_save_policy() -> SavePolicy
         backup_dir: settings.save_backup_dir.clone(),
         retention: Some(settings.save_retention),
     };
+}
+
+pub(crate) fn configured_dependency_catalog() -> Option<PathBuf>
+{
+    return settings().dependency_catalog.clone();
 }
 
 /// The fallback game root when nothing was explicitly configured: the GTA install
@@ -361,6 +368,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         save_backup_mode: Some(SaveBackupMode::Snapshot.label().to_string()),
         save_backup_dir: None,
         save_retention: Some(DEFAULT_SAVE_RETENTION),
+        dependency_catalog: None,
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -513,6 +521,8 @@ struct SettingsFile
     save_backup_dir: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     save_retention: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dependency_catalog: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -551,4 +561,5 @@ struct EnvironmentOverrides
     save_backup_mode: Option<SaveBackupMode>,
     save_backup_dir: Option<PathBuf>,
     save_retention: Option<usize>,
+    dependency_catalog: Option<PathBuf>,
 }

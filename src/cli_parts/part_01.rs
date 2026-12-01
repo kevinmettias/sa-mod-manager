@@ -226,6 +226,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "adopt" => handle_adopt_command(arguments),
         "bootstrap" => handle_bootstrap_command(arguments),
         "games" => handle_games_command(arguments),
+        "deps" | "dependencies" => handle_deps_command(arguments),
+        "fetch" => handle_fetch_command(arguments),
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "report" => handle_report_command(arguments),

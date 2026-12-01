@@ -226,6 +226,68 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let statuses = collect_dependency_status(&game_root);
+    return print_dependencies(&statuses, json);
+}
+
+fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut confirmed = false;
+    let mut allow_unverified = false;
+    let mut id: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--yes" => confirmed = true,
+            "--allow-unverified" => allow_unverified = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if id.is_some()
+                {
+                    return Err(usage_error("fetch takes exactly one dependency id"));
+                }
+                id = Some(other.to_string());
+            }
+        }
+    }
+    let id = id.ok_or_else(|| usage_error("fetch needs a dependency id; run `deps` to list ids"))?;
+    let path = fetch_dependency(&game_root, &id, confirmed, allow_unverified)?;
+    println!("downloaded: {}", path.display());
+    return Ok(());
+}
+
 fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

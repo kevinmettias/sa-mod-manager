@@ -4,6 +4,7 @@ mod cleo_deps;
 mod compat;
 mod cleo_diagnostics;
 mod content_identity;
+mod dependencies;
 mod doctor;
 mod executables;
 mod game;
@@ -34,6 +35,10 @@ pub(crate) use compat::{
     explain_target,
 };
 pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
+pub(crate) use dependencies::{
+    Dependency, DependencyStatus, builtin_dependencies, collect_dependency_status,
+    dependency_catalog, fetch_dependency, print_dependencies,
+};
 pub(crate) use doctor::{
     DoctorReport, DoctorSummary, Finding, Severity, collect_doctor_report, print_last_run,
 };

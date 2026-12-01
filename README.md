@@ -54,6 +54,11 @@ cargo run -- --install <instance-id> --variant eflc prepare-run <profile>
 cargo run -- compat --profile <profile>
 cargo run -- explain weapon.dat --profile <profile>
 
+# Dependency catalog and explicit opt-in fetch
+cargo run -- deps
+cargo run -- deps --json
+cargo run -- fetch pedfuncs --yes
+
 # Discover the installed game without copying anything
 cargo run -- adopt --json
 
@@ -76,6 +81,30 @@ list, so prefer the file/env forms. The password is process-local and never pers
 logged. Installer-only `.exe`/`.mmrc` payloads are refused with a manual-install message.
 `analyze --deep` also lists archives nested inside the package (depth- and size-bounded)
 and reports each inner shape before import.
+
+The built-in dependency catalog is detection-only and ships without download URLs. Point
+`dependency_catalog` in the config (or `SA_MOD_MANAGER_DEPENDENCIES`) at a JSON file to add
+sources:
+
+```json
+{
+  "version": 1,
+  "dependencies": [
+    {
+      "id": "pedfuncs",
+      "name": "PedFuncs",
+      "detect": { "files": ["PedFuncs.asi"], "folders": [] },
+      "source": { "url": "https://example.com/pedfuncs.zip", "sha256": "<hex>" },
+      "required_by": ["ESRGAN Original Peds Vary"]
+    }
+  ]
+}
+```
+
+`fetch <id> --yes` downloads only HTTPS sources, writes `.part` then renames atomically,
+verifies the catalog SHA-256, and appends a record to
+`.sa-mod-manager/provenance/fetch.jsonl`. An entry without a hash requires
+`--allow-unverified`. Nothing is auto-imported or auto-enabled.
 
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile

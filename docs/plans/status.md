@@ -31,7 +31,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
 5. [x] Archive passwords, deep nested inspection, installer-payload refusal. Installer-only `.exe`/`.mmrc` payloads are refused; password routing through 7-Zip works (`--password-file`, `--password-env`, `--password`); `analyze --deep` (and the UI deep-inspect toggle) reports nested archive shapes within depth/budget.
 6. [~] Package-shape classification and review gating. Shapes are classified and written to `mod.json`; direct/IMG/installer shapes require review and are blocked from a run until `"review": "approved"` is set. Root synthesis by shape and UI review controls remain.
-7. [~] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation. `report state` is implemented (Markdown/JSON); dependency catalog, fetch and crash correlation remain.
+7. [~] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation. `report state` and the dependency catalog are implemented (`deps` reports present/missing from built-in detection rules merged with a user catalog via `dependency_catalog`/`SA_MOD_MANAGER_DEPENDENCIES`); `fetch <id> --yes` downloads HTTPS-only with SHA-256 verification and provenance, and refuses without confirmation/hash unless `--allow-unverified`. Crash correlation and doctor dependency findings remain.
 8. [ ] Adversarial journal/archive test matrix, architecture docs, full real-game e2e of activation/incremental/cleanup.
 9. [ ] Naming-debt cleanup and UI polish.
 10. [ ] Saints Row 2/3 adapters (VPP/xdelta/Juiced) after GTA IV proves the seam.

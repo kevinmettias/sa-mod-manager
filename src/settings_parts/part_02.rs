@@ -13,6 +13,8 @@ fn environment_overrides() -> EnvironmentOverrides
             .map(PathBuf::from),
         save_retention: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_RETENTION")
             .and_then(|value| value.parse::<usize>().ok()),
+        dependency_catalog: environment_variable_nonempty("SA_MOD_MANAGER_DEPENDENCIES")
+            .map(PathBuf::from),
     };
 }
 
@@ -110,6 +112,9 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .or(file.save_retention)
         .filter(|count| *count > 0)
         .unwrap_or(DEFAULT_SAVE_RETENTION);
+    let dependency_catalog = env
+        .dependency_catalog
+        .or_else(|| file.dependency_catalog.as_deref().map(PathBuf::from));
 
     return Settings {
         game_root,
@@ -140,6 +145,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         save_backup_mode,
         save_backup_dir,
         save_retention,
+        dependency_catalog,
     };
 }
 
@@ -370,6 +376,7 @@ mod tests
             save_backup_mode: Some("snapshot".to_string()),
             save_backup_dir: Some("B".to_string()),
             save_retention: Some(7),
+            dependency_catalog: Some("D".to_string()),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
         let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");
@@ -447,6 +454,7 @@ mod tests
             save_backup_mode: None,
             save_backup_dir: None,
             save_retention: None,
+            dependency_catalog: None,
         };
     }
 }

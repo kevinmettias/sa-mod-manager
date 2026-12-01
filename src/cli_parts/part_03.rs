@@ -11,7 +11,9 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
-    "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants",
+    "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants
+deps [--json]                           Report catalog dependencies (present/missing)
+fetch <id> --yes [--allow-unverified]   Download a catalog dependency after explicit confirmation",
     "  compat [--profile] [--json]      Check semantic SA compatibility rules",
     "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
