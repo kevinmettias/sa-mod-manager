@@ -40,6 +40,45 @@ impl SanAndreasModUi
                 .unwrap_or_else(|| "(not found)".to_string())
         ));
         ui.label(format!("Backup dir: {}", policy.backup_dir.display()));
+        ui.collapsing("Profile save policy", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("mode");
+                ui.add_sized(
+                    [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.save_mode)
+                        .hint_text("off|snapshot|prompt"),
+                );
+                ui.label("retention");
+                ui.add_sized(
+                    [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.save_retention_input),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label("save root");
+                ui.add_sized(
+                    [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.save_root_input),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label("backup dir");
+                ui.add_sized(
+                    [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.save_backup_dir_input),
+                );
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Save policy").clicked()
+                {
+                    self.save_profile_save_policy_from_ui();
+                }
+                if ui.button("Clear override").clicked()
+                {
+                    self.clear_profile_save_policy();
+                }
+            });
+        });
         ui.separator();
         ui.strong("Save → profile");
         ui.label("Reconstruct which mod archives were near a save's timestamp (inference, not a record).");

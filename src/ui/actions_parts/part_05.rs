@@ -50,8 +50,77 @@ impl SanAndreasModUi
         };
         self.save_policy = Some(policy.clone());
         self.save_snapshots = list_save_snapshots(&policy.backup_dir);
+        self.inputs.save_mode = policy.mode.label().to_string();
+        self.inputs.save_root_input = policy
+            .save_root
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+        self.inputs.save_backup_dir_input = policy.backup_dir.display().to_string();
+        self.inputs.save_retention_input = policy.retention.to_string();
         self.save_files = saves;
         self.save_provenance = save_history(&game_root);
+    }
+
+    pub(super) fn save_profile_save_policy_from_ui(&mut self)
+    {
+        let mode = match SaveBackupMode::from_name(&self.inputs.save_mode)
+        {
+            Some(mode) => mode,
+            None => {
+                self.status = "save mode must be off, snapshot, or prompt".to_string();
+                return;
+            }
+        };
+        let retention = if self.inputs.save_retention_input.trim().is_empty()
+        {
+            None
+        }
+        else
+        {
+            match self.inputs.save_retention_input.trim().parse::<usize>()
+            {
+                Ok(value) => Some(value),
+                Err(_) => {
+                    self.status = "retention must be a positive integer".to_string();
+                    return;
+                }
+            }
+        };
+        let root = self.inputs.save_root_input.trim();
+        let backup = self.inputs.save_backup_dir_input.trim();
+        let overrides = SavePolicyOverrides {
+            mode: Some(mode),
+            save_root: (!root.is_empty()).then(|| PathBuf::from(root)),
+            backup_dir: (!backup.is_empty()).then(|| PathBuf::from(backup)),
+            retention,
+        };
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_save_policy(&game_root, &profile, &overrides)
+        {
+            Ok(()) => {
+                self.last_error = None;
+                self.status = format!("{profile}: save policy saved");
+                self.refresh_saves();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn clear_profile_save_policy(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_save_policy(&game_root, &profile, &SavePolicyOverrides::default())
+        {
+            Ok(()) => {
+                self.last_error = None;
+                self.status = format!("{profile}: save policy cleared");
+                self.refresh_saves();
+            }
+            Err(err) => self.record_error(err),
+        }
     }
 
     pub(super) fn request_restore_save_snapshot(&mut self, snapshot: &str)

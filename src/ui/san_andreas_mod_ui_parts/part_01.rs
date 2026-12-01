@@ -110,6 +110,10 @@ pub(super) struct UiInputs
     pub(super) adopt_activate: bool,
     pub(super) skip_pattern: String,
     pub(super) ignore_pattern: String,
+    pub(super) save_mode: String,
+    pub(super) save_root_input: String,
+    pub(super) save_backup_dir_input: String,
+    pub(super) save_retention_input: String,
 }
 
 
