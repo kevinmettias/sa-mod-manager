@@ -3,6 +3,7 @@ mod entry;
 mod entry_classification_state;
 mod kind;
 mod manifest_root;
+mod manual_payload;
 mod nested;
 mod readme;
 mod readme_instruction;
@@ -16,6 +17,7 @@ pub(crate) use entry::Entry as PackageEntry;
 pub(crate) use entry_classification_state::EntryClassificationState;
 pub(crate) use kind::Kind as PackageKind;
 pub(crate) use manifest_root::ManifestInstallRoot;
+pub(crate) use manual_payload::ManualPayload;
 pub(crate) use nested::NestedArchiveInfo;
 pub(crate) use readme::ReadmeDocument;
 pub(crate) use readme_instruction::{

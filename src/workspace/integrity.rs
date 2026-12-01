@@ -199,6 +199,7 @@ mod tests
             requires: Vec::new(),
             conflicts: Vec::new(),
             priority_above: Vec::new(),
+            manual_payloads: Vec::new(),
             install_roots: Vec::new(),
         };
 

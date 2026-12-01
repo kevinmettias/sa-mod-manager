@@ -1,5 +1,31 @@
 ﻿
     #[test]
+    fn uncovered_archive_assets_are_reported_as_manual_payloads()
+    {
+        let root = test_root("manual_payloads");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("img.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("radar.img", "img"),
+                ("plugins/NoCursorEscape.asi", "asi"),
+                ("README.txt", "Drop the img into the game."),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+
+        assert_eq!(report.manual_payloads.len(), 1);
+        assert_eq!(report.manual_payloads[0].path, "radar.img");
+        assert_eq!(report.manual_payloads[0].tool, "OpenIV");
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn folders_shipping_the_same_file_names_are_alternatives()
     {
         let mut roots = BTreeMap::new();

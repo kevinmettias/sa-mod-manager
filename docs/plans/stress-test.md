@@ -191,13 +191,24 @@ option group, none installs by default, and the choice appears in
 excluded — those are cumulative parts of one install, not alternatives.
 `option`/`options` folder names are also optional now (`Additional options`).
 
+### F12. IMG-only packages imported as empty
+
+IMG-pack mods (map/radar replacement, Hi-Res misc, LibertyTweaks, Improved
+Animations, loose `Beaten & Bruised` assets) produced **no install
+operations**: loose `.img`, `.wtd`, `.dat`, `.wad` payloads have no detector
+and the manager cannot patch an IMG/RPF, so the real payload silently
+disappeared from the plan.
+
+Analysis now records **manual payloads**: uncovered files whose extension the
+adapter says needs an external tool (GTA IV/V: `.img`/`.rpf` and archive-bound
+assets → OpenIV; `.xdelta`/`.vcdiff` → a compatible patcher; Saints Row:
+patches only, since `.vpp_pc` archives are copied directly). Each entry keeps
+the package path, tool and reason in `mod.json`, `analyze`, `mod info` and a
+preflight warning (`N manual step(s) with OpenIV`). Files a planned operation
+does install are filtered out, so a readme-driven root is never double-listed.
+
 ## Open GTA IV findings
 
-- IMG-pack mods (map/radar replacement, Hi-Res misc, LibertyTweaks,
-  Improved Animations) produce **no install operations**: loose `.img`,
-  `.wtd`, `.dat`, `.wad` payloads have no detector, and the manager cannot
-  patch an IMG/RPF. They should surface as explicit **manual payloads**
-  (file + external-tool step) instead of importing as empty packages.
 - Operations created from GTA IV overlay trees still record `kind:
   modloader` even though no ModLoader exists for IV; placement is correct but
   the kind vocabulary should map to an adapter-neutral "game tree" kind.

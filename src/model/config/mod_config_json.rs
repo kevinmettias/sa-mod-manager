@@ -17,5 +17,7 @@ pub(crate) struct ModConfigJson
     /// Mod ids (or id fragments) this mod must load after. Hand-authored or
     /// written by a rule; the generic load-order solver consumes it.
     pub(crate) priority_above: Vec<String>,
+    /// Files requiring an external tool (archive content, binary patches).
+    pub(crate) manual_payloads: Vec<ManualPayload>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
 }

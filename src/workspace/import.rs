@@ -54,6 +54,14 @@ pub(crate) fn import_package_with_options(
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
+    if !report.manual_payloads.is_empty()
+    {
+        println!(
+            "manual steps: {} file(s) need an external tool; see `mod info {}`",
+            report.manual_payloads.len(),
+            package_id
+        );
+    }
     return Ok(());
 }
 

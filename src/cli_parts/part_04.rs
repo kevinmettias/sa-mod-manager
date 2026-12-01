@@ -1382,6 +1382,14 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
             item.profiles.join(", ")
         }
     );
+    if !item.manual_payloads.is_empty()
+    {
+        println!("manual steps:");
+        for payload in &item.manual_payloads
+        {
+            println!("  {} [{}] — {}", payload.path, payload.tool, payload.reason);
+        }
+    }
     for root in &item.roots
     {
         println!(

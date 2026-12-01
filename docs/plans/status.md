@@ -219,3 +219,12 @@ reports real cross-mod conflicts (handling.dat, playerped.rpf), update-overlay
 duplication, and review blockers; `explain --diff` resolves GTA IV providers
 too. Remaining gap: IMG/RPF-only packages import with no operations and should
 become explicit manual payloads.
+
+A manual-payload pass closed the GTA IV IMG-only gap and generalized it: any
+uncovered file whose extension the adapter cannot copy (IMG/RPF and archive-
+bound assets -> OpenIV, xdelta/vcdiff -> patcher) is recorded in mod.json as a
+manual step with path, tool and reason, shown by analyze, mod info and a
+preflight warning. Files a planned root installs are filtered out. On the GTA
+IV stress profile the map/radar, Hi-Res misc, LibertyTweaks, Improved
+Animations and Beaten & Bruised packages now report 3-28 manual steps instead
+of importing empty.

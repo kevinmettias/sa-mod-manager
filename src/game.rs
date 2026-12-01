@@ -43,6 +43,47 @@ impl GameAdapterId
         };
     }
 
+    /// Which uncovered file extensions this adapter cannot install by copying,
+    /// and the external tool that applies them. `None` means the manager may
+    /// copy the file (or has no opinion), so it is not a manual payload.
+    pub(crate) fn manual_payload_rule(
+        self,
+        extension: &str,
+    ) -> Option<(&'static str, &'static str)>
+    {
+        let openiv = (
+            "OpenIV",
+            "game archive content must be inserted with OpenIV; the manager does not edit archives",
+        );
+        let patcher = (
+            "xdelta3-compatible patcher",
+            "binary patch must be applied by the game's patcher, not copied",
+        );
+        return match self
+        {
+            GameAdapterId::GtaSa => match extension
+            {
+                "img" | "rpf" => Some(openiv),
+                "vcdiff" | "xdelta" => Some(patcher),
+                _ => None,
+            },
+            GameAdapterId::GtaIv | GameAdapterId::GtaV => match extension
+            {
+                "img" | "rpf" | "wtd" | "wad" | "dff" | "txd" | "dat" | "wdr" | "wft" | "wbn"
+                | "ydr" | "yft" | "ydd" | "ymap" => Some(openiv),
+                "vcdiff" | "xdelta" => Some(patcher),
+                _ => None,
+            },
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => match extension
+            {
+                "vcdiff" | "xdelta" => Some(patcher),
+                _ => None,
+            },
+        };
+    }
+
     /// Folder names that select a game variant or episode rather than a
     /// separate payload. A package shipping `IV/` and `EFLC/` trees needs both
     /// trees installed for that install; they are not interchangeable

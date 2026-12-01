@@ -33,6 +33,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     // Snapshot of what the planner generated, so a later import can tell a
     // planner-owned root from a hand-edited one and refresh only the former.
     write_mod_config_generated_roots(&mut file, plan)?;
+    write_mod_config_manual_payloads(&mut file, report, plan)?;
     write_mod_config_options(&mut file, report)?;
     writeln!(file, "  ],")?;
     write_mod_config_notes(&mut file, report)?;
@@ -388,6 +389,44 @@ fn write_mod_config_generated_roots(
             json_escape(&op.source_root),
             json_escape(&target),
             op.target_kind
+        )?;
+        write_json_comma_or_newline(file, idx, total)?;
+    }
+    writeln!(file, "  ],")?;
+    return Ok(());
+}
+
+fn write_mod_config_manual_payloads(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+    plan: &InstallPlan,
+) -> Result<(), AppError>
+{
+    // Analysis does not know which readme rules the final plan accepts; a file
+    // a planned operation installs is not a manual step, so filter it here.
+    let payloads: Vec<&ManualPayload> = report
+        .manual_payloads
+        .iter()
+        .filter(|payload| {
+            let path = normalize_path(&payload.path).to_ascii_lowercase();
+            !plan.operations.iter().any(|operation| {
+                let source = normalize_path(&operation.source_root).to_ascii_lowercase();
+                source == "."
+                    || path == source
+                    || path.starts_with(&format!("{source}/"))
+            })
+        })
+        .collect();
+    writeln!(file, "  \"manual_payloads\": [")?;
+    let total = payloads.len();
+    for (idx, payload) in payloads.into_iter().enumerate()
+    {
+        write!(
+            file,
+            "    {{\"path\": \"{}\", \"tool\": \"{}\", \"reason\": \"{}\"}}",
+            json_escape(&payload.path),
+            json_escape(&payload.tool),
+            json_escape(&payload.reason)
         )?;
         write_json_comma_or_newline(file, idx, total)?;
     }

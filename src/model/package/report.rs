@@ -16,6 +16,9 @@ pub(crate) struct Report
     pub(crate) option_groups: Vec<String>,
     pub(crate) context_hints: BTreeSet<String>,
     pub(crate) risks: BTreeSet<String>,
+    /// Files that must be applied with an external tool rather than copied
+    /// (archive contents, binary patches, ...).
+    pub(crate) manual_payloads: Vec<ManualPayload>,
     pub(crate) shape: Option<PackageShape>,
     pub(crate) nested: Vec<NestedArchiveInfo>,
 }

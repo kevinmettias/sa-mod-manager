@@ -3,6 +3,7 @@ mod classify;
 mod config;
 mod detect;
 mod manifest;
+mod manual_payloads;
 mod path;
 mod text_diff;
 mod text_encoding;
@@ -17,6 +18,7 @@ pub(crate) use classify::{classify_component, classify_context, classify_risk};
 pub(crate) use config::{read_mod_config_json, read_profile_json};
 pub(crate) use detect::{detect_install_candidate, detect_option_group};
 pub(crate) use manifest::write_package_manifest;
+pub(crate) use manual_payloads::collect_manual_payloads;
 pub(crate) use path::{
     backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,
     find_reparse_points, path_from_package_root,

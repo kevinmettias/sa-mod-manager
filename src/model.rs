@@ -13,8 +13,8 @@ pub(crate) use install::{
     PlanBuildCollections, PlanBuildContext, RunApplyState, RunInstallContext, TargetKind,
 };
 pub(crate) use package::{
-    ArchiveEntryFields, EntryClassificationState, ManifestInstallRoot, NestedArchiveInfo,
-    PackageEntry, PackageKind, PackageRef, PackageReport, PackageShape, PackageSummary,
+    ArchiveEntryFields, EntryClassificationState, ManifestInstallRoot, ManualPayload,
+    NestedArchiveInfo, PackageEntry, PackageKind, PackageRef, PackageReport, PackageShape, PackageSummary,
     ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,
     classify_package_shape,
 };

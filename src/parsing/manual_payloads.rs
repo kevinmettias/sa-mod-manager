@@ -1,0 +1,114 @@
+use crate::prelude::*;
+
+/// Files that no install candidate claims but that need an external tool.
+/// Without this, an archive-only package (loose `.img`, `.rpf`, `.wtd`, ...)
+/// imports with zero operations and its payload silently disappears.
+pub(crate) fn collect_manual_payloads(
+    game_root: &Path,
+    entries: &[PackageEntry],
+    candidates: &[InstallCandidate],
+) -> Vec<ManualPayload>
+{
+    let adapter = discover_install_at(game_root)
+        .map(|install| install.adapter)
+        .unwrap_or(GameAdapterId::GtaSa);
+    let covered: BTreeSet<String> = candidates
+        .iter()
+        .flat_map(|candidate| candidate.file_paths.iter())
+        .map(|path| normalize_path(path).to_ascii_lowercase())
+        .collect();
+    let mut payloads: Vec<ManualPayload> = Vec::new();
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        if covered.contains(&path.to_ascii_lowercase())
+        {
+            continue;
+        }
+        let Some((_, extension)) = path.rsplit_once('.') else {
+            continue;
+        };
+        let extension = extension.to_ascii_lowercase();
+        let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else {
+            continue;
+        };
+        payloads.push(ManualPayload {
+            path,
+            tool: tool.to_string(),
+            reason: reason.to_string(),
+        });
+    }
+    payloads.sort_by(|left, right| left.path.cmp(&right.path));
+    payloads.dedup_by(|left, right| left.path.eq_ignore_ascii_case(&right.path));
+    return payloads;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn entry(path: &str) -> PackageEntry
+    {
+        return PackageEntry {
+            path: path.to_string(),
+            size: 1,
+            is_dir: false,
+        };
+    }
+
+    fn candidate(path: &str) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: path.to_string(),
+            target_strategy: "game root".to_string(),
+            file_count: 1,
+            total_bytes: 1,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: vec![path.to_string()],
+        };
+    }
+
+    #[test]
+    fn uncovered_archive_assets_become_manual_payloads()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-manual-payloads-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let entries = vec![
+            entry("radar.img"),
+            entry("hud.wtd"),
+            entry("README.txt"),
+            entry("plugins/NoCursorEscape.asi"),
+        ];
+        let candidates = vec![candidate("plugins/NoCursorEscape.asi")];
+
+        let payloads = collect_manual_payloads(&root, &entries, &candidates);
+
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["hud.wtd", "radar.img"]);
+        assert!(payloads.iter().all(|payload| payload.tool == "OpenIV"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn binary_patches_name_the_patcher()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-manual-patches-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let payloads = collect_manual_payloads(&root, &[entry("update/fix.xdelta")], &[]);
+        assert_eq!(payloads.len(), 1);
+        assert!(payloads[0].tool.contains("xdelta"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

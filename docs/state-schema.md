@@ -94,6 +94,13 @@ the profile's fields > the settings file > the install's default.
       "optional": false
     }
   ],
+  "manual_payloads": [
+    {
+      "path": "update/Ash_HiRes_Misc/Ash_HiRes_Misc_IV.img",
+      "tool": "OpenIV",
+      "reason": "game archive content must be inserted with OpenIV; the manager does not edit archives"
+    }
+  ],
   "generated_roots": [
     {
       "source": "files",
@@ -104,6 +111,11 @@ the profile's fields > the settings file > the install's default.
 }
 ```
 
+- `manual_payloads` lists files the manager must not copy: archive-bound
+  assets, binary patches and other artifacts applied by an external tool
+  (`OpenIV`, a compatible patcher). It is regenerated on import, and entries
+  covered by an accepted install root are filtered out. `analyze`, `mod info`
+  and preflight surface them as manual steps.
 - `generated_roots` is the manager's snapshot of what the last import planned.
   On re-import a root whose `target`/`kind` still matches this snapshot is
   planner-owned and may be corrected (the change is reported as “refreshed by

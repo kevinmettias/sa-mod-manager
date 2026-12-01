@@ -10,6 +10,22 @@ pub(crate) fn print_report(report: &PackageReport)
     print_report_header(report);
     print_report_sections(report);
     print_report_candidates(report);
+    print_report_manual_payloads(report);
+}
+
+fn print_report_manual_payloads(report: &PackageReport)
+{
+    println!("manual payloads:");
+    if report.manual_payloads.is_empty()
+    {
+        println!("  none");
+        return;
+    }
+    for payload in &report.manual_payloads
+    {
+        println!("  {} [{}]", payload.path, payload.tool);
+        println!("    {}", payload.reason);
+    }
 }
 
 fn print_report_header(report: &PackageReport)

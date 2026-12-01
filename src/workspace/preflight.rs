@@ -184,6 +184,21 @@ pub(crate) fn preflight_profile_verified(
                 ));
             }
         }
+        if !config.manual_payloads.is_empty()
+        {
+            let tools: BTreeSet<&str> = config
+                .manual_payloads
+                .iter()
+                .map(|payload| payload.tool.as_str())
+                .collect();
+            outcome.warnings.push(format!(
+                "{} needs {} manual step(s) with {} (see `mod info {}`)",
+                config.id,
+                config.manual_payloads.len(),
+                tools.into_iter().collect::<Vec<_>>().join(", "),
+                config.id
+            ));
+        }
         // A missing non-optional source is not fatal (materialize journals a
         // missing_source and moves on), but the run would silently skip it.
         let source_root = config

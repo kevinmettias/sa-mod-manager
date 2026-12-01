@@ -50,6 +50,8 @@ pub(crate) fn analyze_package_with_options(
     let entries = package_entries(package)?;
     let mut report = empty_package_report(package, game_root, kind, entries);
     classify_entries(&mut report);
+    report.manual_payloads =
+        collect_manual_payloads(&report.game_root, &report.entries, &report.install_candidates);
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
     collect_readme_instructions(&mut report);
@@ -356,6 +358,7 @@ fn empty_package_report(
         option_groups: Vec::new(),
         context_hints: BTreeSet::new(),
         risks: BTreeSet::new(),
+        manual_payloads: Vec::new(),
         shape: None,
         nested: Vec::new(),
     };
