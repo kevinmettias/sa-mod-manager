@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A coverage pass marker-scanned all 108 GTA V car archives: the pool repeats
+the already-covered add-on/replace, `.oiv` and FiveM/SP shapes (no `mods/`
+trees, almost no loose `dlclist.xml`), so the remaining cars add no new
+structure and are imported on demand only. The multilingual readme-evidence
+item is recorded as not pursued (detecting equivalent translations needs
+language detection; plan-level dedupe already prevents duplicate operations).
+
 The F42 follow-up made sentence-style conditional folders ("If you also use X
 add this") optional options instead of unconditional roots, and excludes them
 from shared-file alternative grouping so the condition's own file names do not

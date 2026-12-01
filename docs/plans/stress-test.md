@@ -50,6 +50,24 @@ The profile is a test fixture; restore the real profile with
 | 18 | SA: `HD Ten Green Bottles` (`Mobile/HD Version`, `Mobile/SD Version`), `90s Atmosphere Weapons Pack Reborn` (ships `desktop.ini`), `Willowfield Retextured` (conditional folder named as a sentence), `HD CJ` | 4 imported into the SA `stress-test` profile. HD/SD are one choice (F40); filesystem metadata is never payload (F41); the conditional-folder class recorded (F42) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
+### GTA V car pool coverage
+
+All 108 archives in `E:/Mods/Gta 5/Cars` were marker-scanned (zip listings via
+Python, rar/7z via 7-Zip) for shapes distinct from the ones already imported:
+nested `.oiv`, loose `.rpf`, a `mods/` game tree, `dlclist.xml`, FiveM splits.
+The pool is overwhelmingly the add-on/replace shape already exercised by
+batches 5 and 8–12: `<folder>/dlc.rpf` or an `.oiv` inside a wrapper, with
+`[Add-On]`/`Replace` or `FiveM`/`SP` alternatives where both are shipped. No
+car archive carries a `mods/` tree, and only a handful contain a `dlclist.xml`
+file; the rest register their pack by hand as before.
+
+Those remaining cars therefore add no new structure; importing one repeats
+"manual OpenIV step + dlcpacks registration guidance" with different names.
+They are not imported individually, and any of them can be imported on demand
+without new findings. The distinct GTA V shapes (root ASI, `scripts/`,
+`mods/`, `lml/`, overlay prefixes, nested `.oiv`, add-on DLC, FiveM/SP,
+quality-less variants) are all covered by the batches above.
+
 ## Findings and fixes
 
 ### F1. Readme prose overrode the package's own layout
@@ -712,9 +730,13 @@ cover the option and the alternative exclusion.
   folder; example/template folders are a general “documentation, not payload”
   class.~~ **Done (F25)**: example/sample/template/docs folders are excluded
   from candidates, manual payloads and synthesized payload names.
-- Multilingual readmes contribute the same instruction several times in
+- ~~Multilingual readmes contribute the same instruction several times in
   different languages; deduplication now hides it in the plan, but the
-  evidence list still carries all translations.
+  evidence list still carries all translations.~~ **Not pursued**: comparing
+  translations as if identical needs language detection or machine
+  translation, and guessing could merge two genuinely different instructions.
+  The plan already deduplicates equivalent operations, and each insight keeps
+  its own line as honest evidence.
 - Option groups represented as sibling folders (`EN/`, language packs,
   presets) are imported as roots; the option machinery exists but packages
   that expose options only through readme tables still need manual
