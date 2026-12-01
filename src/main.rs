@@ -67,7 +67,7 @@ mod prelude
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
-        materialize_profile_for_run_preflighted,
+        materialize_profile_for_run_preflighted_with_force,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,

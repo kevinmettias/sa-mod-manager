@@ -213,6 +213,7 @@ fn materialize_and_launch_profile(
     profile: &str,
     activate: bool,
     variant: Option<&str>,
+    force: bool,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
 {
     let (launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
@@ -235,7 +236,9 @@ fn materialize_and_launch_profile(
     // Hold the run lock across materialization *and* the game session, matching
     // `prepare-run --launch`. The lock moves into ActiveRun on success.
     let run_lock = acquire_run_lock(game_root)?;
-    let journal = materialize_profile_for_run_preflighted(game_root, profile, activate)?;
+    let journal = materialize_profile_for_run_preflighted_with_force(
+        game_root, profile, activate, force,
+    )?;
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
     return match launch_game_executable_with_launcher(

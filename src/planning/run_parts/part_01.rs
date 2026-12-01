@@ -230,18 +230,22 @@ pub(crate) fn materialize_profile_for_run(
     profile_name: &str,
 ) -> Result<PathBuf, AppError>
 {
-    return materialize_profile_for_run_preflighted(game_root, profile_name, false);
+    return materialize_profile_for_run_preflighted_with_force(
+        game_root, profile_name, false, false,
+    );
 }
 
 /// Materialize after preflight **without** acquiring the run lock. The caller
-/// must already hold one (the UI keeps it for the whole game session).
-pub(crate) fn materialize_profile_for_run_preflighted(
+/// must already hold one (the UI keeps it for the whole game session). `force`
+/// turns blockers into journaled overrides, like `prepare-run --force`.
+pub(crate) fn materialize_profile_for_run_preflighted_with_force(
     game_root: &Path,
     profile_name: &str,
     activate: bool,
+    force: bool,
 ) -> Result<PathBuf, AppError>
 {
-    let preflight = preflight_profile(game_root, profile_name, false)?;
+    let preflight = preflight_profile(game_root, profile_name, force)?;
     if preflight.is_blocked()
     {
         return Err(AppError::Usage(preflight.blocker_message()));

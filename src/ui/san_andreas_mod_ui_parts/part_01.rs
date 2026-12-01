@@ -197,6 +197,9 @@ pub(super) struct SanAndreasModUi
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,
+    /// Run even when preflight finds blockers; each override is journaled
+    /// (equivalent to `prepare-run --force`).
+    pub(super) force_preflight: bool,
     /// Save policy and discovered slots for the Saves tab.
     pub(super) save_policy: Option<ResolvedSavePolicy>,
     pub(super) save_files: Vec<SaveFile>,

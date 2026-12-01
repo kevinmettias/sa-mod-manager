@@ -149,7 +149,7 @@
             &[test_profile_entry("one", TestModState::Enabled, 100, &config)],
         );
 
-        materialize_profile_for_run_preflighted(&game_root, "default", true)
+        materialize_profile_for_run_preflighted_with_force(&game_root, "default", true, false)
             .expect("the test fixture is created before this assertion reads it");
 
         let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini"))

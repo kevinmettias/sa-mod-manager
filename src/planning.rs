@@ -37,7 +37,7 @@ pub(crate) use print::print_install_plan;
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
-    materialize_profile_for_run_preflighted, prepare_run, PrepareRunOptions,
+    materialize_profile_for_run_preflighted_with_force, prepare_run, PrepareRunOptions,
 };
 pub(crate) use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,

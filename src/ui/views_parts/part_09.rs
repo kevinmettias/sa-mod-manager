@@ -230,6 +230,15 @@ impl SanAndreasModUi
             "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
              does not pass -modprof still uses this profile's priorities and IgnoreMods.",
         );
+        ui.checkbox(
+            &mut self.force_preflight,
+            "Override preflight blockers for this launch (force)",
+        )
+        .on_hover_text(
+            "Materialize even when package review, compatibility rules, library drift or \
+             dependency checks block the run. Each override is recorded in the run journal, \
+             matching `prepare-run --force`.",
+        );
         let mut check_preflight = false;
         ui.horizontal(|ui| {
             check_preflight = ui
