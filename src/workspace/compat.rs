@@ -276,7 +276,8 @@ pub(crate) fn profile_winner_map(
 /// applied. No claims fall back to load order; agreeing claims must name a
 /// provider; disagreeing claims (or a claim no provider satisfies) leave
 /// nothing to copy, so the winner is `None`.
-pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>{
+pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>
+{
     let Some(first) = claims.first() else {
         return providers.last().cloned();
     };
@@ -408,6 +409,26 @@ pub(crate) fn collect_gta_iv_warnings(
 {
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
+    // Adopted mods point at the live game folders; their files already are the
+    // destination, so they never copy and cannot "replace" anything in a run.
+    // Manager libraries also live under the game root, so exclude the state dir.
+    let state = state_directory(game_root);
+    let identity: BTreeSet<&str> = mods
+        .iter()
+        .filter(|indexed| {
+            indexed.source_root.starts_with(game_root)
+                && !indexed.source_root.starts_with(&state)
+        })
+        .map(|indexed| indexed.id.as_str())
+        .collect();
+    let copying_providers = |entry: &ContentEntry| -> Vec<String> {
+        entry
+            .providers
+            .iter()
+            .filter(|id| !identity.contains(id.as_str()))
+            .cloned()
+            .collect()
+    };
     let mut warnings = Vec::new();
     let mut commandline: Vec<String> = Vec::new();
     let mut plugin_files = 0usize;
@@ -418,16 +439,21 @@ pub(crate) fn collect_gta_iv_warnings(
         {
             plugin_files += 1;
         }
+        let providers = copying_providers(entry);
+        if providers.is_empty()
+        {
+            continue;
+        }
         match target.as_str()
         {
-            "commandline.txt" => commandline.extend(entry.providers.iter().cloned()),
+            "commandline.txt" => commandline.extend(providers),
             "gtaiv.exe" => warnings.push(format!(
                 "{} replaces GTAIV.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades",
-                entry.providers.join(", ")
+                providers.join(", ")
             )),
             "update/update.rpf" => warnings.push(format!(
                 "{} replaces update/update.rpf wholesale; loose update/ overlays (FusionFix etc.) and other mods' edits inside the archive will not merge",
-                entry.providers.join(", ")
+                providers.join(", ")
             )),
             _ => {}
         }
@@ -652,6 +678,38 @@ mod tests
         assert!(warnings
             .iter()
             .any(|line| line.contains("ScriptHookDotNet")));
+        assert!(!warnings
+            .iter()
+            .any(|line| line.contains("wholesale")));
+
+        // An adopted identity root already contains update.rpf; it copies
+        // nothing, so it must not raise the wholesale-replacement warning.
+        fs::create_dir_all(root.join("update")).expect("create fixture");
+        fs::write(root.join("update").join("update.rpf"), b"rpf").expect("write fixture");
+        let adopted_dir = state.join("mods").join("adopted");
+        fs::create_dir_all(&adopted_dir).expect("create fixture");
+        let adopted_config = adopted_dir.join("mod.json");
+        fs::write(
+            &adopted_config,
+            format!(
+                r#"{{"version":1,"id":"adopted","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":"update","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
+                root.join("update").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"iv","enabled":true,"load_order":100,"config":"{}"}},{{"id":"adopted","enabled":true,"load_order":110,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\"),
+                adopted_config.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let adopted_warnings = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        assert!(!adopted_warnings
+            .iter()
+            .any(|line| line.contains("wholesale")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
