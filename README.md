@@ -109,6 +109,8 @@ cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
 
 # Discover the installed game without copying anything
 cargo run -- adopt --json
+# Turn installed modloader folders into a draft profile (references live folders)
+cargo run -- adopt --apply --profile adopted
 
 # Verify the clean 1.0/LAA exe, Silent ASI, ModLoader, CLEO, Essentials, OLA
 cargo run -- bootstrap verify
