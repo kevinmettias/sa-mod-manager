@@ -425,13 +425,15 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
         .push(&mut findings);
     }
     collect_library_findings(game_root, &mut findings);
+    collect_winner_findings(game_root, &mut findings);
+    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
-        "(gta-iv, not managed yet)".to_string(),
+        read_active_profile(game_root),
         None,
         findings,
-        None,
-        None,
+        latest_journal,
+        last_run,
     );
 }
 
@@ -1259,6 +1261,23 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.category == "winners"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn gta_iv_doctor_uses_the_active_profile_and_reports_runs()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-iv-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert_eq!(report.profile, "default");
+        assert!(!report.profile.contains("not managed"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
