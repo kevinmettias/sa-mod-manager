@@ -200,6 +200,7 @@ mod tests
             conflicts: Vec::new(),
             priority_above: Vec::new(),
             manual_payloads: Vec::new(),
+            package_metadata: Vec::new(),
             install_roots: Vec::new(),
         };
 

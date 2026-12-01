@@ -1382,6 +1382,16 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
             item.profiles.join(", ")
         }
     );
+    for metadata in &item.package_metadata
+    {
+        println!(
+            "metadata: {} id={} version={} ({} declared dependency/ordering entr(y/ies))",
+            metadata.format,
+            metadata.id.as_deref().unwrap_or("unknown"),
+            metadata.version.as_deref().unwrap_or("unknown"),
+            metadata.dependencies.len()
+        );
+    }
     if !item.manual_payloads.is_empty()
     {
         println!("manual steps:");

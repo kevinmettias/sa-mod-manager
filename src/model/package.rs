@@ -5,6 +5,7 @@ mod kind;
 mod manifest_root;
 mod manual_payload;
 mod nested;
+mod package_metadata;
 mod readme;
 mod readme_instruction;
 mod reference;
@@ -19,6 +20,7 @@ pub(crate) use kind::Kind as PackageKind;
 pub(crate) use manifest_root::ManifestInstallRoot;
 pub(crate) use manual_payload::ManualPayload;
 pub(crate) use nested::NestedArchiveInfo;
+pub(crate) use package_metadata::{DeclaredDependency, PackageMetadata};
 pub(crate) use readme::ReadmeDocument;
 pub(crate) use readme_instruction::{
     ReadmeAction, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,

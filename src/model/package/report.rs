@@ -19,6 +19,9 @@ pub(crate) struct Report
     /// Files that must be applied with an external tool rather than copied
     /// (archive contents, binary patches, ...).
     pub(crate) manual_payloads: Vec<ManualPayload>,
+    /// Metadata declared in well-known ecosystem formats (Fabric, Forge,
+    /// NeoForge): ids, versions, dependencies and ordering.
+    pub(crate) package_metadata: Vec<PackageMetadata>,
     pub(crate) shape: Option<PackageShape>,
     pub(crate) nested: Vec<NestedArchiveInfo>,
 }

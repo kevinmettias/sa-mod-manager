@@ -95,6 +95,7 @@ the profile's fields > the settings file > the install's default.
       "optional": false
     }
   ],
+  "package_metadata": [],
   "manual_payloads": [
     {
       "path": "update/Ash_HiRes_Misc/Ash_HiRes_Misc_IV.img",
@@ -112,6 +113,13 @@ the profile's fields > the settings file > the install's default.
 }
 ```
 
+- `package_metadata` records dependency/ordering metadata declared by the
+  package itself in a well-known format (`fabric.mod.json`,
+  `META-INF/mods.toml`, `META-INF/neoforge.mods.toml`): format, id, name,
+  version, and dependencies tagged `requires`, `conflicts`, `suggests`,
+  `before` or `after`. Forge/NeoForge `ordering` declarations feed the
+  load-order solver as `mod-metadata` edges; everything is surfaced by
+  `analyze`, `mod info` and `report state`.
 - `manual_payloads` lists files the manager must not copy: archive-bound
   assets, binary patches and other artifacts applied by an external tool
   (`OpenIV`, a compatible patcher). It is regenerated on import, and entries

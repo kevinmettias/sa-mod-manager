@@ -437,6 +437,41 @@ fn gta_iv_plugin_deploy_and_cleanup()
 }
 
 /// A package carrying `scripts/` content must land in `scripts/` on GTA IV
+#[test]
+fn declared_metadata_round_trips_through_import()
+{
+    let root = temp_root("metadata-import");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("fabric-mod.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "fabric.mod.json",
+                br#"{"id":"examplemod","name":"Example","version":"1.2.3","depends":{"fabric-api":"*"}}"#,
+            ),
+            ("example/data.txt", b"payload"),
+        ],
+    );
+
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let text = fs::read_to_string(&config).expect("read mod config");
+    assert!(text.contains("\"package_metadata\""));
+    assert!(text.contains("examplemod"));
+    assert!(text.contains("fabric-api"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// (ScriptHookDotNet), not get classified as ModLoader content.
 #[test]
 fn gta_iv_scripts_archive_installs_into_scripts_folder()

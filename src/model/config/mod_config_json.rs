@@ -19,5 +19,7 @@ pub(crate) struct ModConfigJson
     pub(crate) priority_above: Vec<String>,
     /// Files requiring an external tool (archive content, binary patches).
     pub(crate) manual_payloads: Vec<ManualPayload>,
+    /// Dependency/ordering metadata declared by the package itself.
+    pub(crate) package_metadata: Vec<PackageMetadata>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
 }

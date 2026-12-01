@@ -4,6 +4,7 @@ mod config;
 mod detect;
 mod manifest;
 mod manual_payloads;
+mod package_metadata;
 mod path;
 mod text_diff;
 mod text_encoding;
@@ -18,6 +19,7 @@ pub(crate) use classify::{classify_component, classify_context, classify_risk};
 pub(crate) use config::{read_mod_config_json, read_profile_json};
 pub(crate) use detect::{detect_install_candidate, detect_option_group};
 pub(crate) use manifest::write_package_manifest;
+pub(crate) use package_metadata::collect_package_metadata;
 pub(crate) use manual_payloads::{
     collect_manual_payloads, synthesize_unrecognized_payloads,
 };
@@ -27,6 +29,6 @@ pub(crate) use path::{
 };
 pub(crate) use text_diff::{LineAt, config_lines_unique_to, lines_unique_to};
 pub(crate) use text_encoding::{
-    TextEncoding, decode_text_with_encoding, encode_text, read_text_any_encoding,
+    decode_text_with_encoding, encode_text, read_text_any_encoding,
     read_text_keeping_lines,
 };

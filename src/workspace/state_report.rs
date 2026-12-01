@@ -7,6 +7,8 @@ pub(crate) struct StateMod
     pub(crate) enabled: bool,
     pub(crate) load_order: i32,
     pub(crate) targets: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) package_metadata: Vec<PackageMetadata>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -57,11 +59,15 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
                         .collect()
                 })
                 .unwrap_or_default();
+            let package_metadata = read_mod_config_json(&entry.config)
+                .map(|config| config.package_metadata)
+                .unwrap_or_default();
             mods.push(StateMod {
                 id: entry.id,
                 enabled: entry.enabled,
                 load_order: entry.load_order,
                 targets,
+                package_metadata,
             });
         }
     }
@@ -190,15 +196,30 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
     {
         out.push_str(&format!("- Latest journal: `{journal}`\n"));
     }
-    out.push_str("\n## Mods\n\n| Order | Mod | Enabled | Targets |\n|---|---|---|---|\n");
+    out.push_str(
+        "\n## Mods\n\n| Order | Mod | Enabled | Targets | Declared metadata |\n|---|---|---|---|---|\n",
+    );
     for module in &report.mods
     {
+        let metadata = module
+            .package_metadata
+            .iter()
+            .map(|entry| {
+                format!(
+                    "{}:{}",
+                    entry.format,
+                    entry.id.as_deref().unwrap_or("unknown")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("<br>");
         out.push_str(&format!(
-            "| {} | `{}` | {} | {} |\n",
+            "| {} | `{}` | {} | {} | {} |\n",
             module.load_order,
             module.id,
             if module.enabled { "yes" } else { "no" },
-            module.targets.join("<br>")
+            module.targets.join("<br>"),
+            metadata
         ));
     }
     if !report.priorities.is_empty()
@@ -285,6 +306,7 @@ mod tests
                 enabled: true,
                 load_order: 10,
                 targets: vec!["source -> modloader/example".to_string()],
+                package_metadata: Vec::new(),
             }],
             priorities: BTreeMap::from([("Example".to_string(), 50)]),
             bootstrap_errors: 0,

@@ -189,6 +189,80 @@ fn add_mod_config_constraints(
                 });
             }
         }
+        add_declared_metadata_constraints(entry, &config, matchable, constraints, reports);
+    }
+}
+
+/// Forge/NeoForge `ordering = BEFORE|AFTER` declarations become the same
+/// ordering edges as a hand-written rule; their evidence is the metadata file.
+fn add_declared_metadata_constraints(
+    entry: &ProfileModEntry,
+    config: &ModConfigJson,
+    matchable: &[MatchableMod],
+    constraints: &mut Vec<LoadOrderConstraint>,
+    reports: &mut Vec<ConstraintReport>,
+)
+{
+    for metadata in &config.package_metadata
+    {
+        for dependency in &metadata.dependencies
+        {
+            let dependency_loads_first = match dependency.kind.as_str()
+            {
+                "after" => true,
+                "before" => false,
+                _ => continue,
+            };
+            let matched = match_enabled_ids(matchable, &dependency.id);
+            let (before_id, after_id) = if dependency_loads_first
+            {
+                (dependency.id.clone(), entry.id.clone())
+            }
+            else
+            {
+                (entry.id.clone(), dependency.id.clone())
+            };
+            if matched.is_empty()
+            {
+                reports.push(ConstraintReport {
+                    id: format!("{}:{}:{}", metadata.format, entry.id, dependency.id),
+                    before: before_id,
+                    after: after_id,
+                    source: "mod-metadata".to_string(),
+                    reason: format!(
+                        "{} declares {} {}",
+                        metadata.format, entry.id, dependency.kind
+                    ),
+                    evidence: metadata.source.clone(),
+                    status: LOAD_ORDER_STATUS_MISSING.to_string(),
+                });
+                continue;
+            }
+            for other in matched
+            {
+                let (before, after) = if dependency_loads_first
+                {
+                    (other.clone(), entry.id.clone())
+                }
+                else
+                {
+                    (entry.id.clone(), other.clone())
+                };
+                let constraint = LoadOrderConstraint {
+                    id: format!("{}:{}:{}:{}", metadata.format, entry.id, dependency.id, other),
+                    before,
+                    after,
+                    reason: format!(
+                        "{} declares {} {} {}",
+                        metadata.format, entry.id, dependency.kind, dependency.id
+                    ),
+                    evidence: metadata.source.clone(),
+                    source: "mod-metadata".to_string(),
+                };
+                reports.push(report_for_constraint(&constraint, ""));
+                constraints.push(constraint);
+            }
+        }
     }
 }
 

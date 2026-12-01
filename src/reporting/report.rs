@@ -11,6 +11,37 @@ pub(crate) fn print_report(report: &PackageReport)
     print_report_sections(report);
     print_report_candidates(report);
     print_report_manual_payloads(report);
+    print_report_package_metadata(report);
+}
+
+fn print_report_package_metadata(report: &PackageReport)
+{
+    println!("declared metadata:");
+    if report.package_metadata.is_empty()
+    {
+        println!("  none");
+        return;
+    }
+    for metadata in &report.package_metadata
+    {
+        println!(
+            "  {} [{}] id={} version={}",
+            metadata.source,
+            metadata.format,
+            metadata.id.as_deref().unwrap_or("unknown"),
+            metadata.version.as_deref().unwrap_or("unknown")
+        );
+        for dependency in &metadata.dependencies
+        {
+            println!(
+                "    {} {} {}{}",
+                dependency.kind,
+                dependency.id,
+                dependency.version.as_deref().unwrap_or(""),
+                if dependency.mandatory { "" } else { " (optional)" }
+            );
+        }
+    }
 }
 
 fn print_report_manual_payloads(report: &PackageReport)

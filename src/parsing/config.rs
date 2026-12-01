@@ -218,6 +218,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         conflicts: raw.conflicts,
         priority_above: raw.priority_above,
         manual_payloads: raw.manual_payloads,
+        package_metadata: raw.package_metadata,
         install_roots,
     });
 }
@@ -241,6 +242,8 @@ struct ModConfigJsonFile
     priority_above: Vec<String>,
     #[serde(default)]
     manual_payloads: Vec<ManualPayload>,
+    #[serde(default)]
+    package_metadata: Vec<PackageMetadata>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }

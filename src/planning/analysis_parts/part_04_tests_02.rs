@@ -1,5 +1,38 @@
 ﻿
     #[test]
+    fn declared_metadata_is_read_from_the_package()
+    {
+        let root = test_root("package_metadata");
+        let package = root.join("metadata.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "fabric.mod.json",
+                    r#"{"id":"examplemod","name":"Example","version":"1.2.3",
+                        "depends":{"fabric-api":"*"},"breaks":{"badmod":"*"}}"#,
+                ),
+                ("example/data.txt", "payload"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert_eq!(report.package_metadata.len(), 1);
+        let metadata = &report.package_metadata[0];
+        assert_eq!(metadata.id.as_deref(), Some("examplemod"));
+        assert_eq!(metadata.version.as_deref(), Some("1.2.3"));
+        assert!(
+            metadata
+                .dependencies
+                .iter()
+                .any(|dependency| dependency.id == "fabric-api" && dependency.kind == "requires")
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn uncovered_archive_assets_are_reported_as_manual_payloads()
     {
         let root = test_root("manual_payloads");

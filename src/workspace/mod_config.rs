@@ -34,6 +34,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     // planner-owned root from a hand-edited one and refresh only the former.
     write_mod_config_generated_roots(&mut file, plan)?;
     write_mod_config_manual_payloads(&mut file, report, plan)?;
+    write_mod_config_package_metadata(&mut file, report)?;
     write_mod_config_options(&mut file, report)?;
     writeln!(file, "  ],")?;
     write_mod_config_notes(&mut file, report)?;
@@ -440,6 +441,19 @@ fn write_mod_config_manual_payloads(
         write_json_comma_or_newline(file, idx, total)?;
     }
     writeln!(file, "  ],")?;
+    return Ok(());
+}
+
+fn write_mod_config_package_metadata(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+) -> Result<(), AppError>
+{
+    let text = serde_json::to_string(&report.package_metadata)
+        .map_err(|err| AppError::Tool(format!("serialize package metadata: {err}")))?;
+    // Declared manifests are structured data; one compact line keeps the
+    // hand-written config readable while preserving every field.
+    writeln!(file, "  \"package_metadata\": {text},")?;
     return Ok(());
 }
 

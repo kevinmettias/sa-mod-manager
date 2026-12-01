@@ -265,3 +265,12 @@ edits, and participate in run cleanup so the pre-run bytes are restored.
 `profile-patch`, `profile-patches` and `profile-unpatch` manage them; a smoke
 test proves apply-and-restore end to end. Remaining patch work: format-aware
 key operations, UI editor, portable patch files.
+
+A metadata pass connected the manager to ecosystem manifests instead of
+readme guessing: `fabric.mod.json` and Forge/NeoForge `META-INF/mods.toml`
+are parsed into `package_metadata` (id, name, version, requires/conflicts/
+suggests, ordering BEFORE/AFTER). The data is written to mod.json, shown by
+analyze/mod info/report state, and Forge ordering declarations feed the
+generic load-order solver as `mod-metadata` edges. Remaining integration work
+is recorded in docs/plans/conflicts-and-load-order.md: Bethesda master lists,
+pack.mcmeta, LOOT/MO2 importers.
