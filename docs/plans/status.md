@@ -9,7 +9,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 - [x] `doctor` / `last-run` + Health tab; known-benign SA log classification.
 - [x] Explicit profile activation (`prepare-run --activate`) and `cleanup-run --keep-ini`.
 - [x] Incremental materialization: identical destination files are skipped; no-op journals accepted.
-- [x] Save policy, snapshots, provenance, Saves tab, `saves` command. GTA IV `Profiles/<id>` subtrees are captured and restored with their relative paths on Windows (separator normalization), an `eflc`-bound profile prefers the EFLC save folder (discovery warns when several folders hold saves), and snapshot ids include a process-unique sequence so two snapshots in one second cannot overwrite each other.
+- [x] Save policy, snapshots, provenance, Saves tab, `saves` command. GTA IV and GTA V `Profiles/<id>` subtrees are captured and restored with their relative paths on Windows (separator normalization), an `eflc`-bound profile prefers the EFLC save folder (discovery warns when several folders hold saves), and snapshot ids include a process-unique sequence so two snapshots in one second cannot overwrite each other.
 - [x] Read-only `adopt` discovery + Import panel.
 - [x] `bootstrap verify` + Health bootstrap section.
 - [x] Semantic SA `compat` checks and `explain <file>`. The catalog is gated to SA installs (other adapters return no findings and `compat --fix` refuses), so SA rule ids cannot match by coincidence.
