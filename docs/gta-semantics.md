@@ -72,6 +72,8 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   package with `oiv export` or the Game tab’s OIV builder, apply it in OpenIV,
   and import loose results if the manager should track them. A package with an
   OpenIV `assembly.xml` is refused at import.
+- **commandline.txt** — GTA V reads it at launch; a mod-provided copy overrides
+  the profile’s launch flags, so preflight warns (and names the providers).
 - **Saves** — `Documents\Rockstar Games\GTA V\Profiles\<id>\SGTA5xxxx`;
   discovery, snapshots and restore preserve the `Profiles/<id>` subtree.
 - **Bootstrap** — `bootstrap verify` reports the executable, `dinput8.dll`

@@ -442,6 +442,7 @@ pub(crate) fn collect_gta_v_warnings(
             .collect()
     };
     let mut warnings = Vec::new();
+    let mut commandline: Vec<String> = Vec::new();
     let mut asi_files = 0usize;
     let mut net_scripts = 0usize;
     for entry in &index.entries
@@ -462,6 +463,7 @@ pub(crate) fn collect_gta_v_warnings(
         }
         match target.as_str()
         {
+            "commandline.txt" => commandline.extend(providers),
             "gta5.exe" => warnings.push(format!(
                 "{} replaces GTA5.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades",
                 providers.join(", ")
@@ -482,6 +484,16 @@ pub(crate) fn collect_gta_v_warnings(
     {
         warnings.push(format!(
             "this profile deploys {asi_files} .asi file(s) but no ASI loader (dinput8.dll or version.dll) is in the game root; ScriptHookV and .asi mods will not load"
+        ));
+    }
+    if !commandline.is_empty()
+    {
+        commandline.sort();
+        commandline.dedup();
+        warnings.push(format!(
+            "{} mod(s) provide commandline.txt ({}); only the last copied one is used and it overrides the launch flags this profile sets",
+            commandline.len(),
+            commandline.join(", ")
         ));
     }
     if asi_files > 0 && !game_root.join("ScriptHookV.dll").is_file()
@@ -790,6 +802,7 @@ mod tests
         let source_root = state.join("library").join("v").join("source");
         for (dir, name, bytes) in [
             ("files", "Root.asi", b"asi".as_slice()),
+            ("files", "commandline.txt", b"-novsync".as_slice()),
             ("script", "My.net.dll", b"dll".as_slice()),
             ("upd", "update.rpf", b"rpf".as_slice()),
         ] {
@@ -824,6 +837,7 @@ mod tests
             .iter()
             .any(|line| line.contains("ScriptHookVDotNet")));
         assert!(warnings.iter().any(|line| line.contains("update.rpf")));
+        assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
