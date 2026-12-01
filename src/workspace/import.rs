@@ -28,9 +28,30 @@ pub(crate) fn import_package_with_options(
             package.display()
         )));
     }
+    // A standalone tool (a downgrader, patcher or converter with its own
+    // executable and libraries) is run from wherever it sits; it is not game
+    // content. A bundled game executable is not a tool. Only a package with no
+    // install rule and no detected option can be a tool: a real mod package
+    // that also ships a helper executable still has a plan.
+    let standalone_tool = if report.install_candidates.is_empty()
+        && report.option_groups.is_empty()
+    {
+        standalone_tool(&report, &options.game_root)
+    }
+    else
+    {
+        None
+    };
     // A package of documents alone (a download link, a readme pointing at the
     // real file) has nothing a profile could install; importing it would add an
     // empty mod to the library and hide that the payload was never downloaded.
+    if let Some(tool) = standalone_tool
+    {
+        return Err(AppError::Usage(format!(
+            "{} looks like a standalone tool (`{tool}`); run it directly and import the game content it produces instead",
+            package.display()
+        )));
+    }
     let has_plan = !report.install_candidates.is_empty()
         || !report.manual_payloads.is_empty()
         || !report.option_groups.is_empty();
@@ -92,6 +113,36 @@ fn openiv_package(entries: &[PackageEntry]) -> bool
 /// A package whose only payload is an installer executable. Importing it would
 /// copy the installer into the game instead of installing the mod; refuse and
 /// require the user to run it and import the extracted result.
+/// The package's root-level executable, when it is a standalone tool rather
+/// than one of the target game's own executables.
+fn standalone_tool(report: &PackageReport, game_root: &Path) -> Option<String>
+{
+    let game_executables: BTreeSet<String> = discover_install_at(game_root)
+        .map(|install| {
+            install
+                .variants
+                .iter()
+                .flat_map(|variant| variant.executables.iter())
+                .map(|name| name.to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+    return report.entries.iter().find_map(|entry| {
+        if entry.is_dir
+        {
+            return None;
+        }
+        let path = normalize_path(&entry.path);
+        let lower = path.to_ascii_lowercase();
+        let is_root_executable = !path.contains('/') && lower.ends_with(".exe");
+        if !is_root_executable || game_executables.contains(&lower)
+        {
+            return None;
+        }
+        return Some(path);
+    });
+}
+
 fn installer_payload(entries: &[PackageEntry]) -> bool
 {
     const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];

@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+The F44 follow-up fixed the tool-package misroute: the SA-oriented
+known-game-directory detection is adapter-gated (a top-level `Data/` is not a
+GTA IV/V game tree; nested `update/common/data` still routes), and import now
+refuses a standalone tool (no candidates/options plus a root-level non-game
+`.exe`) with guidance to run it directly. Verified on the real IVDowngrader
+(refused; bogus library entry removed) and on Console.HUD (roots unchanged);
+unit and CLI smoke tests cover each side.
+
 A twentieth GTA IV batch finished the archive folder: `simple_enb`, `Excellent
 ENB` and two FusionFix variants imported into the `stress-test` profile
 (manual OpenIV/config steps as expected); `Radio Restoration` is OpenIV `.dat`

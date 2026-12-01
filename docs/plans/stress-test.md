@@ -742,7 +742,7 @@ profile/adopt layer could model a matched live folder as a per-profile
 identity root (`source = modloader/<folder>`, target = `modloader/<folder>`),
 but changing a matched mod's roots affects every profile using it.
 
-### F44. A downgrader tool imported as a ModLoader payload (open)
+### F44. A downgrader tool imported as a ModLoader payload (fixed)
 
 `E:/Mods/GTA 4/IVDowngrader.v2.1.zip` contains only a standalone tool:
 `IVDowngrader.exe`, `LaunchInOfflineMode.exe`, an `.exe.config` and
@@ -755,11 +755,21 @@ itself never belongs in the game tree.
 Layer analysis: the `Data` root comes from the generic known-game-directory
 rule (`data`/`models`/`text`/…), which is SA vocabulary; GTA IV game trees are
 `common`/`pc`/`update`/`platform`/`x64`, so `Data/` should not route as a
-ModLoader tree for that adapter. Proposed: adapter-gate the known-directory
-segments, and recognise a tool package (a root-level `.exe` that is not a game
-executable or launcher, beside its own libraries/config) as a manual tool with
-no install roots. Not implemented here; the package is in no profile, so the
-misroute is inert until someone adds it.
+ModLoader tree for that adapter.
+
+Fix (package-manager + adapter data):
+- The known-directory rule is adapter-gated: for GTA IV/V a **top-level**
+  `data`/`models`/… segment is not a game tree (tool data), while nested
+  segments still route (`update/common/data/…` → `update/common`). SA keeps
+  its historical top-level `data/` rule; verified by test and by re-analysing
+  `Console.HUD` (both `update/...` roots unchanged).
+- Import recognises a standalone tool: no install candidates, no option
+  groups, and a root-level `.exe` that is not one of the target install's game
+  executables. It refuses with "looks like a standalone tool (`IVDowngrader.exe`);
+  run it directly and import the game content it produces instead". A real
+  mod package that also ships a helper executable has candidates and is
+  unaffected. Verified on the real archive; the bogus library entry was
+  removed. CLI smoke test covers it.
 
 ## Open GTA IV findings
 

@@ -694,7 +694,7 @@ fn classify_install_candidate(
         return;
     }
 
-    if let Some(candidate) = detect_install_candidate(path, entry.size)
+    if let Some(candidate) = detect_install_candidate(path, entry.size, adapter)
     {
         merge_install_candidate(roots, candidate);
     }

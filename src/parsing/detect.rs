@@ -1,6 +1,10 @@
 ﻿use crate::prelude::*;
 
-pub(crate) fn detect_install_candidate(path: &str, size: u64) -> Option<InstallCandidate>
+pub(crate) fn detect_install_candidate(
+    path: &str,
+    size: u64,
+    adapter: Option<GameAdapterId>,
+) -> Option<InstallCandidate>
 {
     let lower = path.to_ascii_lowercase();
     let parts: Vec<&str> = lower.split('/').filter(|part| !part.is_empty()).collect();
@@ -16,6 +20,7 @@ pub(crate) fn detect_install_candidate(path: &str, size: u64) -> Option<InstallC
         parts: &parts,
         original_parts: &original_parts,
         size,
+        adapter,
     };
     let mut candidate = detect_modloader_candidate(&detection)
         .or_else(|| detect_cleo_plugin_candidate(&detection))
@@ -453,10 +458,10 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
     let size = detection.size;
     let mut component_paths = BTreeSet::new();
     let notes = BTreeSet::new();
-    if has_known_game_directory(&parts)
+    if has_known_game_directory(&parts, detection.adapter)
     {
         component_paths.insert(Component::ModLoaderContent);
-        let source_root = root_before_known_game_directory(path);
+        let source_root = root_before_known_game_directory(path, detection.adapter);
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
@@ -470,9 +475,21 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
     return None;
 }
 
-fn has_known_game_directory(parts: &[&str]) -> bool
+/// Whether a path segment names a known game directory. These names are SA
+/// vocabulary; GTA IV/V game trees start with `common`/`pc`/`update`/`x64`, so
+/// a top-level `Data/` there is tool data, not a mod tree. Nested segments
+/// (`update/common/data/…`) still count for every adapter.
+fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> bool
 {
-    return parts.iter().any(|part| {
+    let gta_iv_or_v = matches!(
+        adapter,
+        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+    );
+    return parts.iter().enumerate().any(|(index, part)| {
+        if gta_iv_or_v && index == 0
+        {
+            return false;
+        }
         matches!(
             *part,
             "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"
@@ -480,12 +497,20 @@ fn has_known_game_directory(parts: &[&str]) -> bool
     });
 }
 
-fn root_before_known_game_directory(path: &str) -> String
+fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) -> String
 {
+    let gta_iv_or_v = matches!(
+        adapter,
+        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+    );
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     for (idx, part) in parts.iter().enumerate()
     {
         let lower = part.to_ascii_lowercase();
+        if gta_iv_or_v && idx == 0
+        {
+            continue;
+        }
         if matches!(
             lower.as_str(),
             "data" | "models" | "text" | "anim" | "audio" | "movies" | "scripts" | "txd"

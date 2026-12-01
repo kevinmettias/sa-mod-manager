@@ -75,6 +75,7 @@ mod tests
         let candidate = detect_install_candidate(
             "Author Pack/To copy to game folder/modloader/My Mod/data/handling.cfg",
             100, // literal: allow test fixture value is the specimen under judgment
+            None,
         )
         .expect("a nested modloader tree is still ModLoader content");
         assert_eq!(
@@ -88,14 +89,14 @@ mod tests
     #[test]
     fn loader_proxy_dll_at_the_package_root_is_a_bootstrap_candidate()
     {
-        let candidate = detect_install_candidate("vorbisFile.dll", 100)
+        let candidate = detect_install_candidate("vorbisFile.dll", 100, None)
             .expect("a known loader DLL is detected");
         assert_eq!(candidate.source_root, "vorbisFile.dll");
         assert_eq!(candidate.target_strategy, "game root");
 
         // A DLL inside a subfolder is not the root loader and must not be
         // promoted to a game-root bootstrap step.
-        let nested = detect_install_candidate("wrapper/vorbisFile.dll", 100);
+        let nested = detect_install_candidate("wrapper/vorbisFile.dll", 100, None);
         assert!(
             nested
                 .map(|candidate| candidate.target_strategy != "game root")
@@ -106,8 +107,32 @@ mod tests
 
     fn component_paths(path: &str) -> BTreeSet<Component>
     {
-        return detect_install_candidate(path, 100) // literal: allow test fixture value is the specimen under judgment
+        return detect_install_candidate(path, 100, None) // literal: allow test fixture value is the specimen under judgment
             .unwrap_or_else(|| panic!("no candidate detected for {path}"))
             .component_paths;
     }
 }
+
+    #[test]
+    fn gta_iv_top_level_data_is_not_a_game_tree()
+    {
+        // SA treats a top-level data/ folder as game content; GTA IV's game
+        // trees start with common/pc/update, so Data/ there is tool data.
+        assert!(
+            detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, Some(GameAdapterId::GtaIv))
+                .is_none(),
+            "a top-level Data folder is not a GTA IV game tree"
+        );
+        assert!(
+            detect_install_candidate("Data/bin/ClonksCodingLib.dll", 1, None).is_some(),
+            "SA keeps the historical top-level data/ rule"
+        );
+        let nested = detect_install_candidate(
+            "update/common/data/hud.dat",
+            1,
+            Some(GameAdapterId::GtaIv),
+        )
+        .expect("a nested game tree still routes");
+        assert_eq!(nested.source_root, "update/common");
+    }
+
