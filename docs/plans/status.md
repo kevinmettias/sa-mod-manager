@@ -77,9 +77,21 @@ FusionFix is required only on Complete Edition, and SA-only commands (catalog,
 `doctor --fix`, `compat --fix`, state-report sections) are gated away from
 other adapters.
 
-Further progress needs the owner: items 1, 4 and 5 above (OpenIV validation on a
-real archive, a pushed CI run, and real GTA IV/EFLC play testing — especially
-mod-id-keyed compatibility rules, which need evidence from the real install).
-Restart either loop anytime with `/loop 1m continue to find ways to improve the
-<game> modding functionality, flexibility, reliability, security, and user
-experience of the manager.`
+A third `/loop` pass added a GTA V adapter (item 11): Legacy/Enhanced detection
+and variants, a `gta-v-loose` strategy set, placement (ASI at the root,
+`*.net.dll` to `scripts/`, overlay prefixes for `update/`/`x64/`/`mods/`/`lml/`
+and friends), saves under `Documents\Rockstar Games\GTA V\Profiles` (scan,
+snapshot, restore), bootstrap and doctor checks, adoption of mod folders as
+identity roots (vanilla `update/` deliberately excluded), preflight hazards,
+the OpenIV builder, and smoke coverage for `scripts/`, root `.asi`, `lml/` and
+adopt. Detection, doctor, bootstrap, adopt and save discovery were validated
+read-only against the real GTA V Legacy install; that testing corrected the
+bootstrap layout to `update/` + `x64/`, excluded the 71 GB vanilla update tree
+from adoption, and fixed a duplicate save-folder warning.
+
+Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
+a real archive, a pushed CI run, real GTA IV/EFLC and GTA V play testing —
+especially mod-id-keyed compatibility rules, which need evidence from a modded
+install). Restart any loop anytime with `/loop 1m continue to find ways to
+improve the <game> modding functionality, flexibility, reliability, security,
+and user experience of the manager.`
