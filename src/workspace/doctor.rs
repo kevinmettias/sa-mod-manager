@@ -377,15 +377,45 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         .detail(game_root.join("scripts").display().to_string())
         .push(&mut findings);
     }
+    let net_scripts = script_files
+        .iter()
+        .filter(|path| {
+            path.to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with(".net.dll")
+        })
+        .count();
+    if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
+    {
+        FindingDraft::new(
+            "scripts",
+            "gta-v.scripts.missing_dotnet_loader",
+            Severity::Warning,
+            &format!(
+                "{net_scripts} ScriptHookVDotNet script(s) present but ScriptHookVDotNet.asi is missing"
+            ),
+        )
+        .detail("`.net.dll` scripts load only through ScriptHookVDotNet; without it they never run.")
+        .evidence(vec![game_root.join("scripts").display().to_string()])
+        .fix("Install ScriptHookVDotNet.asi in the game root (it also needs ScriptHookV).")
+        .push(&mut findings);
+    }
     if game_root.join("mods").is_dir()
     {
+        let mods_update_rpf = game_root.join("mods").join("update").join("update.rpf");
         FindingDraft::new(
             "layout",
             "gta-v.mods_folder",
             Severity::Info,
             "mods/ folder present",
         )
-        .detail("OpenIV mods folder; RPF content there is applied by the game/OpenIV, not by the manager.")
+        .detail(if mods_update_rpf.is_file()
+        {
+            "OpenIV mods folder is active (mods/update/update.rpf); the game loads it over update/."
+                .to_string()
+        } else {
+            "No mods/update/update.rpf; the mods folder is not redirecting update.rpf.".to_string()
+        })
         .push(&mut findings);
     }
     if game_root.join("update").is_dir()
@@ -1670,6 +1700,37 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.asi_loader_duplicate"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn gta_v_doctor_reports_scripts_and_mods_folder()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-v-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("dinput8.dll"), b"dll").expect("write fixture");
+        fs::write(root.join("ScriptHookV.dll"), b"dll").expect("write fixture");
+        fs::create_dir_all(root.join("scripts")).expect("create fixture");
+        fs::write(root.join("scripts").join("MyScript.net.dll"), b"dll")
+            .expect("write fixture");
+        fs::create_dir_all(root.join("mods").join("update")).expect("create fixture");
+        fs::write(root.join("mods").join("update").join("update.rpf"), b"rpf")
+            .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert_eq!(report.profile, "default");
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-v.scripts.missing_dotnet_loader"));
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "gta-v.mods_folder" && finding.detail.contains("active")
+        }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
