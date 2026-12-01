@@ -369,7 +369,15 @@ fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<F
         Severity::Info,
         &format!("{} Juiced log file(s) found", log_files.len()),
     )
-    .detail(logs.display().to_string())
+    .detail(format!(
+        "Newest: {} in {}",
+        log_files
+            .last()
+            .and_then(|path| path.file_name())
+            .and_then(OsStr::to_str)
+            .unwrap_or("log"),
+        logs.display()
+    ))
     .push(findings);
     if error_lines > 0
     {
@@ -2244,10 +2252,9 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "saints-row.patch_assets"));
-        assert!(report
-            .findings
-            .iter()
-            .any(|finding| finding.id == "saints-row.juiced_logs"));
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.juiced_logs" && finding.detail.contains("game.log")
+        }));
         assert!(report.findings.iter().any(|finding| {
             finding.id == "saints-row.juiced_log_errors"
                 && finding

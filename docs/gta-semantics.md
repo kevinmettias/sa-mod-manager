@@ -137,8 +137,9 @@ Saints Row specifics:
 - **Crash dumps and logs** — Remastered writes `dumps/SRTTR_*` and Juiced writes
   `Juiced/CrashDumps/sr2_pc.exe.*` and `Juiced/logs/`; `doctor` reports the
   counts, the newest dump with its parsed timestamp (and Remastered's game build
-  id, read even when the file is UTF-16), and any error/failure lines in Juiced
-  logs so a crashing or failing mod is easier to correlate.
+  id, read even when the file is UTF-16), the newest Juiced log name, and any
+  error/failure lines in Juiced logs so a crashing or failing mod is easier to
+  correlate.
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`,
   the `d3d9.dll` proxy, the unpatched-backup / xdelta assets and the executable’s
   large-address-aware (4GB) flag; legacy SR3 requires `packfiles/pc`; Remastered
