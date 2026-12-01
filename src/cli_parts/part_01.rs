@@ -230,6 +230,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "fetch" => handle_fetch_command(arguments),
         "review" => handle_review_command(arguments),
         "oiv" => handle_oiv_command(arguments),
+        "preflight" => handle_preflight_command(arguments),
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "report" => handle_report_command(arguments),
@@ -339,7 +340,8 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut arguments = arguments;
     let permanent = arguments.iter().any(|arg| arg == "--permanent");
-    arguments.retain(|arg| arg != "--permanent");
+    let force = arguments.iter().any(|arg| arg == "--force");
+    arguments.retain(|arg| arg != "--permanent" && arg != "--force");
     if !permanent
     {
         return Err(usage_error(
@@ -351,9 +353,26 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     let report = analyze_package(&package_path, &options.game_root)?;
+    let mut preflight_overrides = Vec::new();
+    if let Some(shape) = report.shape
+        && shape.needs_review()
+    {
+        if !force
+        {
+            return Err(AppError::Usage(format!(
+                "{} is a {} package and needs review; inspect it, then pass --force to install",
+                package_path.display(),
+                shape.as_str()
+            )));
+        }
+        preflight_overrides.push(format!(
+            "package shape {} installed with --force",
+            shape.as_str()
+        ));
+    }
     let mut plan = build_install_plan(&report, &options);
     sort_operations_for_apply(&mut plan);
-    apply_install_plan(&package_path, &plan)?;
+    apply_install_plan_with_overrides(&package_path, &plan, &preflight_overrides)?;
     return write_package_manifest(&report, &plan);
 }
 
@@ -488,6 +507,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     let mut launch = false;
     let mut modloader_profile = true;
     let mut activate = false;
+    let mut force = false;
     let mut rest = Vec::new();
     for arg in arguments
     {
@@ -498,6 +518,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             "--no-modloader-profile" => modloader_profile = false,
             "--activate" => activate = true,
             "--no-activate" => activate = false,
+            "--force" => force = true,
             "--no-save-backup" => save_overrides.mode = Some(SaveBackupMode::Off),
             _ if profile.is_none() && !arg.starts_with("--") => profile = Some(arg),
             _ => rest.push(arg),
@@ -520,6 +541,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             launch,
             modloader_profile,
             activate,
+            force,
         },
     );
 }

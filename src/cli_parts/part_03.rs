@@ -7,16 +7,16 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  config-init                      Write an example user config (paths, detection rules, readme thresholds, watch interval, modloader prefix)",
     "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
     "  doctor [--json] [--strict] [--show-suppressed] [--game]  Diagnose the installed game and manager state",
+    "  preflight [profile] [--force] [--json]  Check review/compat blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
-    "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants
-deps [--json] [--write-catalog <path>]   Report dependencies; write a fill-in catalog template
-fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]
-                                        Download a dependency after explicit confirmation
-review <mod-id> <state>                 Set a mod's review state (approved/needs-review/auto)
-oiv export <mod-id> --archive <rpf> --dest <path>  Build an OpenIV package scaffold (manual apply)",
+    "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants",
+    "  deps [--json] [--write-catalog <path>]   Report dependencies; write a fill-in catalog template",
+    "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
+    "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
+    "  oiv export <mod-id> --archive <rpf> --dest <path>  Build an OpenIV package scaffold (manual apply)",
     "  compat [--profile] [--json]      Check semantic SA compatibility rules",
     "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
@@ -35,7 +35,7 @@ oiv export <mod-id> --archive <rpf> --dest <path>  Build an OpenIV package scaff
     "  analyze <archive-or-folder>      Detect install roots, options, risks, and compatibility hints
                                   (--deep also inspects nested archives)",
     "  dry-install <package> [options]  Build a no-write install plan",
-    "  install <package> --permanent    Apply plan with backups and a journal",
+    "  install <package> --permanent [--force]   Apply plan with backups and a journal",
     "  config-new <package> [options]   Write human-editable mod JSON config",
     "  import <package> [options]       Pre-extract package into library and write mod JSON",
     "  profile-json <name> [game-root]  Write human-editable profile JSON",
@@ -47,7 +47,7 @@ oiv export <mod-id> --archive <rpf> --dest <path>  Build an OpenIV package scaff
     "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",
-    "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile",
+    "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--force] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile; --force overrides preflight blockers",
     "  cleanup-run <journal> [--keep-ini] [--game]   Remove temporary materialized files",
     "  extract-stage <package> [options] Extract package into managed staging only",
     "  rollback <journal> [--game path] Restore a recorded install transaction",

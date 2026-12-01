@@ -116,17 +116,121 @@ fn modloader_folder_priorities(
         }
     }
 
-    let count = mods_folders.len();
+    let ordered_folders = solve_folder_order(&mods_folders)?;
+    let count = ordered_folders.len();
     let mut folder_priorities = BTreeMap::new();
-    for (rank, folders) in mods_folders.iter().enumerate()
+    for (rank, folder) in ordered_folders.iter().enumerate()
     {
-        let priority = spread_priority(rank, count, limit);
-        for folder in folders
-        {
-            folder_priorities.insert(folder.clone(), priority);
-        }
+        folder_priorities.insert(folder.clone(), spread_priority(rank, count, limit));
     }
     return Ok(folder_priorities);
+}
+
+/// A named ordering rule between ModLoader folders. `above` must load after
+/// `below` (higher priority number) for the rule to hold.
+struct PriorityConstraint
+{
+    id: &'static str,
+    above_contains: &'static [&'static str],
+    below_contains: &'static [&'static str],
+}
+
+const PRIORITY_CONSTRAINTS: [PriorityConstraint; 1] = [PriorityConstraint {
+    id: "proper-fixes-priority-above-rosa",
+    above_contains: &["proper fixes"],
+    below_contains: &["rosa project evolved", "rosa evolved"],
+}];
+
+/// Resolve the profile's load order into a folder order that satisfies the
+/// known semantic priority constraints, using a stable topological sort so
+/// unrelated folders keep their relative order. Returns a distinct set of
+/// folders, or an error when the constraints contradict each other.
+fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, AppError>
+{
+    let mut original: Vec<String> = Vec::new();
+    for folders in mods_folders
+    {
+        for folder in folders
+        {
+            if !original.iter().any(|existing| existing.eq_ignore_ascii_case(folder))
+            {
+                original.push(folder.clone());
+            }
+        }
+    }
+    if original.is_empty()
+    {
+        return Ok(original);
+    }
+
+    // Edges point from the folder that must load first to the one that must load
+    // after it.
+    let mut edges: Vec<(usize, usize)> = Vec::new();
+    for constraint in &PRIORITY_CONSTRAINTS
+    {
+        let above: Vec<usize> = original
+            .iter()
+            .enumerate()
+            .filter(|(_, folder)| folder_matches(folder, constraint.above_contains))
+            .map(|(idx, _)| idx)
+            .collect();
+        let below: Vec<usize> = original
+            .iter()
+            .enumerate()
+            .filter(|(_, folder)| folder_matches(folder, constraint.below_contains))
+            .map(|(idx, _)| idx)
+            .collect();
+        for &above_idx in &above
+        {
+            for &below_idx in &below
+            {
+                if above_idx != below_idx
+                {
+                    edges.push((below_idx, above_idx));
+                }
+            }
+        }
+    }
+    if edges.is_empty()
+    {
+        return Ok(original);
+    }
+
+    let count = original.len();
+    let mut indegree = vec![0usize; count];
+    for &(_, to) in &edges
+    {
+        indegree[to] += 1;
+    }
+    let mut emitted = vec![false; count];
+    let mut order: Vec<String> = Vec::new();
+    while order.len() < count
+    {
+        // Ready nodes keep their original position as the tiebreak, so a profile
+        // without constraints is unchanged.
+        let Some(next) = (0..count).find(|&idx| !emitted[idx] && indegree[idx] == 0) else {
+            return Err(AppError::Usage(format!(
+                "priority constraints are unsatisfiable (cycle) at {}; fix the profile load order",
+                PRIORITY_CONSTRAINTS[0].id
+            )));
+        };
+        emitted[next] = true;
+        order.push(original[next].clone());
+        for &(from, to) in &edges
+        {
+            if from == next && !emitted[to]
+            {
+                indegree[to] = indegree[to].saturating_sub(1);
+            }
+        }
+    }
+    return Ok(order);
+}
+
+fn folder_matches(folder: &str, needles: &[&str]) -> bool
+{
+    let lower = folder.to_ascii_lowercase();
+    return needles.iter().any(|needle| lower.contains(needle));
 }
 
 /// Folders of modloader mods the profile has **disabled**, so ModLoader can be

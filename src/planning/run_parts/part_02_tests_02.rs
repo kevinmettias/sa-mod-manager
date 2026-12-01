@@ -1,5 +1,37 @@
 ﻿
     #[test]
+    fn priority_solver_puts_proper_fixes_after_rosa()
+    {
+        let mods = vec![
+            BTreeSet::from(["Proper Fixes".to_string()]),
+            BTreeSet::from(["Unrelated".to_string()]),
+            BTreeSet::from(["RoSA Project Evolved".to_string()]),
+        ];
+        let order = solve_folder_order(&mods).expect("constraints are satisfiable");
+        let position = |needle: &str| {
+            order
+                .iter()
+                .position(|folder: &String| folder.eq_ignore_ascii_case(needle))
+                .expect("folder is present")
+        };
+        assert!(position("Proper Fixes") > position("RoSA Project Evolved"));
+        assert_eq!(order.len(), 3);
+    }
+
+    #[test]
+    fn priority_solver_without_constraints_preserves_load_order()
+    {
+        let mods = vec![
+            BTreeSet::from(["First".to_string()]),
+            BTreeSet::from(["Second".to_string()]),
+        ];
+        assert_eq!(
+            solve_folder_order(&mods).expect("no constraints"),
+            vec!["First".to_string(), "Second".to_string()]
+        );
+    }
+
+    #[test]
     fn materialize_writes_modloader_priorities_from_load_order()
     {
         let game_root = test_root("materialize_ml_priorities");

@@ -1,0 +1,166 @@
+use crate::prelude::*;
+
+/// The result of checking a profile before any mutation. Blockers stop the
+/// action unless `--force`; with force they become recorded overrides.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PreflightOutcome
+{
+    pub(crate) blockers: Vec<String>,
+    pub(crate) warnings: Vec<String>,
+    pub(crate) overrides: Vec<String>,
+}
+
+impl PreflightOutcome
+{
+    pub(crate) fn is_blocked(&self) -> bool
+    {
+        return !self.blockers.is_empty();
+    }
+
+    pub(crate) fn blocker_message(&self) -> String
+    {
+        return format!(
+            "profile preflight failed; rerun with --force to override:\n  {}",
+            self.blockers.join("\n  ")
+        );
+    }
+}
+
+/// Shapes that a human must approve before the package may run. Kept here as
+/// strings so a mod.json written by an older/newer version still gates.
+fn shape_requires_review(shape: &str) -> bool
+{
+    return matches!(shape, "direct-game-tree" | "img-pack" | "installer-payload");
+}
+
+pub(crate) fn preflight_profile(
+    game_root: &Path,
+    profile_name: &str,
+    force: bool,
+) -> Result<PreflightOutcome, AppError>
+{
+    let mut outcome = PreflightOutcome::default();
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            // materialize reports a missing config with its own message; do not
+            // duplicate it here.
+            continue;
+        };
+        let mut review_blocked = false;
+        if let Some(shape) = config.shape.as_deref()
+            && shape_requires_review(shape)
+            && config.review.as_deref() != Some("approved")
+        {
+            outcome.blockers.push(format!(
+                "{} is a {} package awaiting review; run `review <id> approved` after checking its install roots",
+                config.id, shape
+            ));
+            review_blocked = true;
+        }
+        if !review_blocked && config.review.as_deref() == Some("needs-review")
+        {
+            outcome.blockers.push(format!(
+                "{} is marked needs-review in mod.json",
+                config.id
+            ));
+        }
+    }
+
+    // Semantic SA rules are advisory data until now; error-level findings block a
+    // run so a known-bad combination cannot be materialized silently.
+    if discover_install_at(game_root)
+        .map(|install| install.adapter == GameAdapterId::GtaSa)
+        .unwrap_or(false)
+    {
+        for finding in check_profile_compat(game_root, profile_name)?
+        {
+            let line = format!("{}: {}", finding.rule, finding.message);
+            match finding.severity.as_str()
+            {
+                "error" => outcome.blockers.push(line),
+                "warning" => outcome.warnings.push(line),
+                _ => {}
+            }
+        }
+    }
+
+    outcome.blockers.sort();
+    outcome.blockers.dedup();
+    outcome.warnings.sort();
+    outcome.warnings.dedup();
+    for warning in &outcome.warnings
+    {
+        log_warn!("preflight warning: {warning}");
+    }
+    if force
+    {
+        outcome.overrides = std::mem::take(&mut outcome.blockers);
+        for override_line in &outcome.overrides
+        {
+            log_warn!("preflight override: {override_line}");
+        }
+    }
+    return Ok(outcome);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn review_gating_names_only_unapproved_risky_shapes()
+    {
+        assert!(shape_requires_review("direct-game-tree"));
+        assert!(shape_requires_review("img-pack"));
+        assert!(shape_requires_review("installer-payload"));
+        assert!(!shape_requires_review("root-asi"));
+        assert!(!shape_requires_review("cleo-package"));
+    }
+
+    #[test]
+    fn risky_shape_blocks_and_force_records_an_override()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mod_dir = state.join("mods").join("risky");
+        let profile_dir = state.join("profiles");
+        fs::create_dir_all(&mod_dir).expect("create fixture");
+        fs::create_dir_all(&profile_dir).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let config_path = mod_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            r#"{"version":1,"id":"risky","package":"x","shape":"direct-game-tree","review":"needs-review","install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        fs::write(
+            profile_dir.join("risky.json"),
+            format!(
+                r#"{{"version":1,"name":"risky","game_root":"{}","mods":[{{"id":"risky","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                root.display().to_string().replace('\\', "\\\\"),
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let blocked = preflight_profile(&root, "risky", false).expect("preflight runs");
+        assert!(blocked.is_blocked());
+        assert_eq!(blocked.blockers.len(), 1);
+
+        let forced = preflight_profile(&root, "risky", true).expect("preflight runs");
+        assert!(!forced.is_blocked());
+        assert_eq!(forced.overrides.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

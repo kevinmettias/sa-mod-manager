@@ -22,6 +22,9 @@ pub(crate) struct PrepareRunOptions
     /// Write `[Folder.Config] Profile = SAMM_<profile>` into the journaled
     /// `modloader.ini` so a plain Steam launch activates the managed profile.
     pub(crate) activate: bool,
+    /// Run even when preflight finds review/compat blockers; each override is
+    /// recorded in the journal.
+    pub(crate) force: bool,
 }
 
 impl Default for PrepareRunOptions
@@ -32,6 +35,7 @@ impl Default for PrepareRunOptions
             launch: false,
             modloader_profile: true,
             activate: false,
+            force: false,
         };
     }
 }
@@ -42,10 +46,11 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<(), AppError>
 {
-    let journal_path = materialize_profile_for_run_with_options(
+    let journal_path = materialize_profile_for_run_checked(
         game_root,
         profile_name,
         options.activate,
+        options.force,
     )?;
     if !options.launch
     {
@@ -184,6 +189,52 @@ pub(crate) fn materialize_profile_for_run(
 }
 
 pub(crate) fn materialize_profile_for_run_with_options(
+    game_root: &Path,
+    profile_name: &str,
+    activate: bool,
+) -> Result<PathBuf, AppError>
+{
+    return materialize_profile_for_run_checked(game_root, profile_name, activate, false);
+}
+
+/// Materialize a profile after the shared preflight. Every mutation path (CLI
+/// prepare-run, UI launch, permanent install) runs this check so review/compat
+/// blockers cannot be bypassed by choosing a different entry point.
+pub(crate) fn materialize_profile_for_run_checked(
+    game_root: &Path,
+    profile_name: &str,
+    activate: bool,
+    force: bool,
+) -> Result<PathBuf, AppError>
+{
+    let preflight = preflight_profile(game_root, profile_name, force)?;
+    if preflight.is_blocked()
+    {
+        return Err(AppError::Usage(preflight.blocker_message()));
+    }
+    let journal_path = materialize_profile_for_run_inner(game_root, profile_name, activate)?;
+    if !preflight.overrides.is_empty()
+    {
+        append_preflight_overrides(&journal_path, &preflight.overrides)?;
+    }
+    return Ok(journal_path);
+}
+
+fn append_preflight_overrides(journal_path: &Path, overrides: &[String]) -> Result<(), AppError>
+{
+    let mut journal = fs::OpenOptions::new()
+        .append(true)
+        .open(journal_path)
+        .with_context(|| format!("open journal {}", journal_path.display()))?;
+    for reason in overrides
+    {
+        writeln!(journal, "preflight_override={}", escape_value(reason))?;
+    }
+    journal.sync_all()?;
+    return Ok(());
+}
+
+fn materialize_profile_for_run_inner(
     game_root: &Path,
     profile_name: &str,
     activate: bool,

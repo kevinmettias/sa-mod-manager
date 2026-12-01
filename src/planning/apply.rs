@@ -6,6 +6,17 @@ use super::rollback::rollback_journal;
 
 pub(crate) fn apply_install_plan(package: &Path, plan: &InstallPlan) -> Result<(), AppError>
 {
+    return apply_install_plan_with_overrides(package, plan, &[]);
+}
+
+/// Apply an install plan, recording any forced preflight overrides in the
+/// install journal so a review bypass is auditable after the fact.
+pub(crate) fn apply_install_plan_with_overrides(
+    package: &Path,
+    plan: &InstallPlan,
+    preflight_overrides: &[String],
+) -> Result<(), AppError>
+{
     ensure_gta_install(&plan.game_root)?;
     if plan.operations.is_empty()
     {
@@ -20,7 +31,7 @@ pub(crate) fn apply_install_plan(package: &Path, plan: &InstallPlan) -> Result<(
         &install_state.txid,
         &install_state.journal_path,
     )?;
-    let apply_result = apply_locked_install(package, plan, &install_state);
+    let apply_result = apply_locked_install(package, plan, &install_state, preflight_overrides);
     return finish_install(&plan.game_root, &install_state, apply_result);
 }
 
@@ -55,11 +66,16 @@ fn apply_locked_install(
     package: &Path,
     plan: &InstallPlan,
     install_state: &InstallApplyState,
+    preflight_overrides: &[String],
 ) -> Result<(), AppError>
 {
     let mut journal =
         fs::File::create(&install_state.journal_path).context("create install journal")?;
     write_install_journal_header(&mut journal, package, plan, &install_state.txid)?;
+    for reason in preflight_overrides
+    {
+        writeln!(journal, "preflight_override={}", escape_value(reason))?;
+    }
 
     for operation in &plan.operations
     {
