@@ -82,6 +82,39 @@ fn write_mod_config_header(
     return Ok(());
 }
 
+/// Update only the `review` state of an imported mod's `mod.json`, preserving
+/// every other field (including hand edits). Used by the CLI and the UI to
+/// approve a package whose shape requires review.
+pub(crate) fn set_mod_config_review(
+    game_root: &Path,
+    mod_id: &str,
+    review: &str,
+) -> Result<PathBuf, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    let mut value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let Some(object) = value.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "mod json {} is not an object",
+            path.display()
+        )));
+    };
+    object.insert(
+        "review".to_string(),
+        serde_json::Value::String(review.to_string()),
+    );
+    let formatted = serde_json::to_string_pretty(&value)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
+    fs::write(&path, format!("{formatted}\n"))?;
+    return Ok(path);
+}
+
 fn write_mod_config_install_roots(file: &mut fs::File, plan: &InstallPlan) -> Result<(), AppError>
 {
     for (idx, op) in plan.operations.iter().enumerate()
@@ -271,6 +304,38 @@ fn is_install_root_match(existing: &serde_json::Value, root: &ModInstallRootJson
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn set_review_updates_only_review_and_preserves_fields()
+    {
+        let root = test_root("set_review_preserves");
+        let config_path = state_directory(&root)
+            .join("mods")
+            .join("review_mod")
+            .join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config has a parent"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(
+            &config_path,
+            r#"{"version":1,"id":"review_mod","shape":"direct-game-tree","review":"needs-review","install_roots":[],"notes":["keep me"]}"#,
+        )
+        .expect("the test fixture is created before this assertion reads it");
+
+        set_mod_config_review(&root, "review_mod", "approved")
+            .expect("the test fixture is created before this assertion reads it");
+        let value: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&config_path)
+                .expect("the test fixture is created before this assertion reads it"),
+        )
+        .expect("the test fixture is created before this assertion reads it");
+        assert_eq!(value.get("review").and_then(serde_json::Value::as_str), Some("approved"));
+        assert_eq!(
+            value.get("shape").and_then(serde_json::Value::as_str),
+            Some("direct-game-tree")
+        );
+        assert_eq!(value.get("notes").and_then(serde_json::Value::as_array).map(Vec::len), Some(1));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn update_mod_config_install_root_preserves_config_and_writes_optional()

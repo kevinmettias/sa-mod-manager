@@ -226,6 +226,55 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_review_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let mod_id = cursor.required("mod id")?;
+    let state = cursor.required("review state (approved, needs-review, or auto)")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    let review = match state.to_ascii_lowercase().as_str()
+    {
+        "approved" | "approve" => "approved".to_string(),
+        "needs-review" | "needs_review" | "review" => "needs-review".to_string(),
+        "auto" => review_state_for_shape(&game_root, &mod_id),
+        other => {
+            return Err(usage_error(&format!(
+                "unknown review state `{other}`; use approved, needs-review, or auto"
+            )));
+        }
+    };
+    let path = set_mod_config_review(&game_root, &mod_id, &review)?;
+    println!("review: {review}");
+    println!("mod json: {}", path.display());
+    return Ok(());
+}
+
+/// The review state a fresh import would have written, based on the recorded
+/// shape. A shape requiring review restores `needs-review`; anything else is
+/// `auto`.
+fn review_state_for_shape(game_root: &Path, mod_id: &str) -> String
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
+        return "needs-review".to_string();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return "needs-review".to_string();
+    };
+    let shape = value
+        .get("shape")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    return match shape
+    {
+        "direct-game-tree" | "img-pack" | "installer-payload" => "needs-review".to_string(),
+        _ => "auto".to_string(),
+    };
+}
+
 fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

@@ -25,6 +25,33 @@ impl SanAndreasModUi
         });
     }
 
+    /// Approve the imported `mod.json` for the package under review so a shape
+    /// that requires review can run. Writes only the `review` field.
+    pub(super) fn approve_reviewed_mod(&mut self)
+    {
+        let package = self.inputs.import_path.trim();
+        if package.is_empty()
+        {
+            self.status = "package path is required".to_string();
+            return;
+        }
+        let mod_id = package_id(&PathBuf::from(package));
+        match set_mod_config_review(&self.game_root(), &mod_id, "approved")
+        {
+            Ok(path) => {
+                self.last_error = None;
+                self.status = format!("approved review for {mod_id}");
+                self.analysis_summary = Some(format!(
+                    "{}; review approved ({})",
+                    self.analysis_summary.take().unwrap_or_default(),
+                    path.display()
+                ));
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn apply_analysis(&mut self, result: Result<PackageReport, AppError>)
     {
         match result

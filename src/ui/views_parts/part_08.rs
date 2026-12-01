@@ -399,6 +399,16 @@ impl SanAndreasModUi
             {
                 self.import_package(ui.ctx());
             }
+            if self.reviewed_mod_config_path().is_some()
+                && ui
+                    .button("Approve review")
+                    .on_hover_text(
+                        "Set review=approved in this mod's mod.json so a direct/IMG/installer-shaped package can run",
+                    )
+                    .clicked()
+            {
+                self.approve_reviewed_mod();
+            }
         });
         ui.separator();
         ui.label("Supported: folders, .zip, .wrap, .7z, .rar.");

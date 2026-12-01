@@ -59,8 +59,8 @@ pub(crate) use membership::{
     set_profile_mod_order, set_profile_mod_order_list,
 };
 pub(crate) use mod_config::{
-    append_mod_config_install_root, update_mod_config_install_root, write_mod_config_json,
-    write_mod_config_json_with_source,
+    append_mod_config_install_root, set_mod_config_review, update_mod_config_install_root,
+    write_mod_config_json, write_mod_config_json_with_source,
 };
 pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
 pub(crate) use modloader_priority::{
