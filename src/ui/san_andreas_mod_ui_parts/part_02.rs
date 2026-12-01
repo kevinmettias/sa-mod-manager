@@ -284,7 +284,7 @@ impl SanAndreasModUi
         {
             ConfirmAction::RemoveMod(mod_id) => self.remove_mod_from_profile(&mod_id),
             ConfirmAction::CleanSelectedRun => self.cleanup_pending_run(),
-            ConfirmAction::CleanRunRecord(record_log_message_from_arguments) => self.cleanup_pending_run_record(record_log_message_from_arguments),
+            ConfirmAction::CleanRunRecord(record) => self.cleanup_pending_run_record(record),
             ConfirmAction::CleanFinishedRuns => self.cleanup_stale_pending_runs(),
             ConfirmAction::DeleteProfile(name) => self.delete_selected_profile(&name),
         }

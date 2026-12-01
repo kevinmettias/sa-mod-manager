@@ -227,7 +227,7 @@ impl SanAndreasModUi
         self.persist_mod_meta();
     }
 
-    /// Add the category if absent, remove_profile_fixture it if present, then persist.
+    /// Add the category if absent, remove it if present, then persist.
     pub(super) fn toggle_mod_category(&mut self, toggle: ModCategoryToggle<'_>)
     {
         let mod_id = toggle.mod_id;

@@ -2,10 +2,10 @@
 
 use super::rollback::rollback_journal;
 
-/// A record_log_message_from_arguments of the permanent install that currently holds the game folder.
+/// A record of the permanent install that currently holds the game folder.
 ///
 /// Written when `apply_install_plan` begins and removed on success. If the
-/// process dies before the record_log_message_from_arguments is removed, its presence marks an install
+/// process dies before the record is removed, its presence marks an install
 /// that was interrupted mid-transaction and can be rolled back with `recover`.
 pub(crate) struct InstallLock
 {
@@ -143,7 +143,7 @@ pub(crate) fn acquire_install_lock(
     ensure_lock_parent(&path)?;
     // Create the marker atomically: `create_new` fails if the file already
     // exists, so a second install that raced past the check above cannot
-    // silently overwrite our record_log_message_from_arguments (or we, theirs). The check above still runs
+    // silently overwrite our record (or we, theirs). The check above still runs
     // first only to produce a friendlier message in the common, uncontended case.
     return match fs::OpenOptions::new()
         .write(true)
@@ -191,7 +191,7 @@ pub(crate) fn release_install_lock(game_root: &Path) -> Result<(), AppError>
     if path.exists()
     {
         fs::remove_file(&path)
-            .with_context(|| format!("remove_profile_fixture install lock {}", path.display()))?;
+            .with_context(|| format!("remove install lock {}", path.display()))?;
     }
     return Ok(());
 }

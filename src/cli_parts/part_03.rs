@@ -42,7 +42,7 @@ review <mod-id> <state>                 Set a mod's review state (approved/needs
     "  profile-enable <profile> <mod>   Enable a profile mod",
     "  profile-disable <profile> <mod>  Disable a profile mod",
     "  profile-order <profile> <mod> N  Set profile load order",
-    "  profile-remove_profile_fixture <profile> <mod>   Remove a mod from a profile",
+    "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",
     "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile",

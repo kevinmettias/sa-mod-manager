@@ -95,7 +95,7 @@ mod tests
         create_profile(&game_root, "racing").expect("the test fixture is created before this assertion reads it");
         set_active_profile(&game_root, "racing").expect("the test fixture is created before this assertion reads it");
         assert_eq!(read_active_profile(&game_root), "racing");
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     #[test]
@@ -107,7 +107,7 @@ mod tests
             .unwrap_err()
             .to_string();
         assert!(err.contains("profile json not found"));
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     #[test]
@@ -130,7 +130,7 @@ mod tests
 
         assert!(delete_profile(&game_root, "default").is_err());
         assert!(rename_profile(&game_root, ProfileRenameRequest { old_name: "default", new_name: "x" }).is_err());
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     #[test]
@@ -143,7 +143,7 @@ mod tests
 
         delete_profile(&game_root, "temp").expect("the test fixture is created before this assertion reads it");
         assert_eq!(read_active_profile(&game_root), "default");
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     #[test]
@@ -168,7 +168,7 @@ mod tests
         copy_profile(&game_root, ProfileCopyRequest { source_name: "windowed", dest_name: "windowed_copy" }).expect("the test fixture is created before this assertion reads it");
         let (copied, _) = profile_launch_settings(&game_root, "windowed_copy").expect("the test fixture is created before this assertion reads it");
         assert_eq!(copied, expected);
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     fn write_minimal_mod_config(game_root: &Path, id: &str) -> PathBuf
@@ -254,7 +254,7 @@ mod tests
             read.game_root_override,
             Some(PathBuf::from("Z:/Custom Install"))
         );
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     #[test]
@@ -284,7 +284,7 @@ mod tests
         let over = read.mods[0].root_overrides.get("CLEO").expect("the test fixture is created before this assertion reads it");
         assert_eq!(over.enabled, Some(false));
         assert_eq!(over.target, None);
-        remove_profile_fixture(&game_root);
+        remove_test_profile(&game_root);
     }
 
     fn test_root(name: &str) -> PathBuf
@@ -294,12 +294,12 @@ mod tests
             std::process::id(),
             unix_now()
         ));
-        remove_profile_fixture(&root);
+        remove_test_profile(&root);
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
     }
 
-    fn remove_profile_fixture(path: &Path)
+    fn remove_test_profile(path: &Path)
     {
         if path.exists()
         {

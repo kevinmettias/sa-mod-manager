@@ -49,6 +49,47 @@ mod tests
     }
 
     #[test]
+    fn wrapper_shape_strips_the_single_top_folder()
+    {
+        let entries = vec![
+            PackageEntry {
+                path: "SomeMod/CLEO/a.cs".to_string(),
+                size: 1,
+                is_dir: false,
+            },
+            PackageEntry {
+                path: "SomeMod/CLEO/b.cs".to_string(),
+                size: 2,
+                is_dir: false,
+            },
+        ];
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::WrapperFolder), &entries),
+            "SomeMod"
+        );
+        // A non-wrapper shape or an explicit inner source is left unchanged.
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::Mixed), &entries),
+            "."
+        );
+        assert_eq!(
+            wrapper_stripped_source("SomeMod".to_string(), Some(PackageShape::WrapperFolder), &entries),
+            "SomeMod"
+        );
+        // A package-root file means there is no single wrapper to strip.
+        let mut with_root_file = entries;
+        with_root_file.push(PackageEntry {
+            path: "loose.txt".to_string(),
+            size: 1,
+            is_dir: false,
+        });
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::WrapperFolder), &with_root_file),
+            "."
+        );
+    }
+
+    #[test]
     fn gta_iv_targets_route_plugins_scripts_and_overlays()
     {
         let root = env::temp_dir().join(format!(

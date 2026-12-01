@@ -125,7 +125,7 @@ fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), 
 {
     // Lines without a recognized entry prefix (version=, mode=, blocked_bootstrap=,
     // etc.) are metadata the rollback ignores. But a line that *does* begin with a
-    // known prefix yet has too few fields is a truncated/garbled record_log_message_from_arguments: fail
+    // known prefix yet has too few fields is a truncated/garbled record: fail
     // loudly rather than silently dropping it, which would produce a partial
     // rollback that under-restores the game folder.
     if let Some(value) = line.strip_prefix("backup=")
@@ -407,7 +407,7 @@ fn remove_new_file(game_root: &Path, new_file: &NewFileEntry) -> Result<(), AppE
     if new_file.dest.exists()
     {
         fs::remove_file(&new_file.dest)
-            .with_context(|| format!("remove_profile_fixture {}", new_file.dest.display()))?;
+            .with_context(|| format!("remove {}", new_file.dest.display()))?;
         log_debug!("removed: {}", new_file.dest.display());
         remove_empty_parent_dirs(game_root, &new_file.dest)?;
     }
@@ -443,7 +443,7 @@ fn remove_empty_parent_dirs(game_root: &Path, file: &Path) -> Result<(), AppErro
             .is_none()
         {
             fs::remove_dir(&current)
-                .with_context(|| format!("remove_profile_fixture empty directory {}", current.display()))?;
+                .with_context(|| format!("remove empty directory {}", current.display()))?;
             log_debug!("removed empty dir: {}", current.display());
         }
         else

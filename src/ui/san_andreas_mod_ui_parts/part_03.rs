@@ -74,7 +74,7 @@ fn load_journal_telemetry(
             let outcome = read_run_outcome_for_journal(state_root, &path);
             if outcome
                 .as_ref()
-                .map(|record_log_message_from_arguments| record_log_message_from_arguments.result == RUN_RESULT_LAUNCH_FAILED)
+                .map(|record| record.result == RUN_RESULT_LAUNCH_FAILED)
                 .unwrap_or(false)
             {
                 // A launch that never started was rolled back: count it as a
@@ -126,10 +126,10 @@ fn launch_failed_detail(outcome: Option<&RunOutcome>) -> String
 {
     return match outcome
     {
-        Some(record_log_message_from_arguments) if !record_log_message_from_arguments.launch_args.is_empty() => {
+        Some(record) if !record.launch_args.is_empty() => {
             format!(
                 "launch never started (args: {})",
-                record_log_message_from_arguments.launch_args.join(" ")
+                record.launch_args.join(" ")
             )
         }
         _ => "launch never started".to_string(),
@@ -194,7 +194,7 @@ fn run_event_detail(text: &str, outcome: Option<&RunOutcome>) -> String
     let base = journal_event_detail(text);
     return match outcome
     {
-        Some(record_log_message_from_arguments) => format!("{base}; {}", outcome_status_phrase(record_log_message_from_arguments)),
+        Some(record) => format!("{base}; {}", outcome_status_phrase(record)),
         None => base,
     };
 }

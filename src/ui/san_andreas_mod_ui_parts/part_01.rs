@@ -241,7 +241,7 @@ pub(super) enum TaskResult
 }
 
 /// The in-memory context of the run currently launched by this manager session.
-/// Held so that when the game process exits we can record_log_message_from_arguments a full outcome (exit
+/// Held so that when the game process exits we can record a full outcome (exit
 /// code, duration, launch args) â€” detail that only exists while we own the child
 /// handle and is lost across a manager restart.
 pub(super) struct ActiveRun

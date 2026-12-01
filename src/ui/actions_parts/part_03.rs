@@ -23,7 +23,7 @@ impl SanAndreasModUi
             self.pending_journal = self
                 .pending_runs
                 .first()
-                .map(|record_log_message_from_arguments| record_log_message_from_arguments.journal.clone());
+                .map(|record| record.journal.clone());
         }
         if !self.pending_runs.is_empty() && !self.recovery_focus_applied
         {
@@ -115,7 +115,7 @@ impl SanAndreasModUi
         };
         if let Err(err) = write_run_outcome(&state_directory(&self.game_root()), &outcome)
         {
-            log_warn!("could not record_log_message_from_arguments run outcome: {err}");
+            log_warn!("could not record run outcome: {err}");
         }
     }
 
@@ -128,45 +128,45 @@ impl SanAndreasModUi
     {
         if let Some(journal) = &self.pending_journal
         {
-            if let Some(record_log_message_from_arguments) = self
+            if let Some(record) = self
                 .pending_runs
                 .iter()
-                .find(|record_log_message_from_arguments| &record_log_message_from_arguments.journal == journal)
+                .find(|record| &record.journal == journal)
             {
-                return Some(record_log_message_from_arguments.clone());
+                return Some(record.clone());
             }
             return Some(PendingRunRecord {
                 journal: journal.clone(),
                 pid: None,
                 status: PendingRunStatus::Unknown,
-                detail: "selected cleanup record_log_message_from_arguments is not tracked".to_string(),
+                detail: "selected cleanup record is not tracked".to_string(),
             });
         }
         return self.pending_runs.first().cloned();
     }
 
-    fn is_pending_run_running(&mut self, record_log_message_from_arguments: &PendingRunRecord) -> bool
+    fn is_pending_run_running(&mut self, record: &PendingRunRecord) -> bool
     {
         self.poll_game_child();
         if self.game_child.is_some()
         {
             return true;
         }
-        return record_log_message_from_arguments.status == PendingRunStatus::Running
-            || record_log_message_from_arguments.pid.map(is_child_program_running).unwrap_or(false);
+        return record.status == PendingRunStatus::Running
+            || record.pid.map(is_child_program_running).unwrap_or(false);
     }
 
     fn has_unsafe_pending_runs_for_launch(&self) -> bool
     {
         return self.pending_runs
             .iter()
-            .any(|record_log_message_from_arguments| !self.is_pending_run_current_session_running(record_log_message_from_arguments));
+            .any(|record| !self.is_pending_run_current_session_running(record));
     }
 
-    fn is_pending_run_current_session_running(&self, record_log_message_from_arguments: &PendingRunRecord) -> bool
+    fn is_pending_run_current_session_running(&self, record: &PendingRunRecord) -> bool
     {
         return is_pending_run_match_for_current_session(
-            record_log_message_from_arguments,
+            record,
             self.game_child.as_ref().map(|child| child.id()),
         );
     }
@@ -191,7 +191,7 @@ impl SanAndreasModUi
     {
         return self.pending_runs
             .iter()
-            .filter(|record_log_message_from_arguments| record_log_message_from_arguments.status == status)
+            .filter(|record| record.status == status)
             .count();
     }
 
@@ -201,7 +201,7 @@ impl SanAndreasModUi
         let stale_runs = self
             .pending_runs
             .iter()
-            .filter(|record_log_message_from_arguments| record_log_message_from_arguments.status == PendingRunStatus::Stale)
+            .filter(|record| record.status == PendingRunStatus::Stale)
             .cloned()
             .collect::<Vec<_>>();
         if stale_runs.is_empty()
@@ -212,9 +212,9 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let mut cleaned = 0;
         let mut first_error = None;
-        for record_log_message_from_arguments in stale_runs
+        for record in stale_runs
         {
-            match cleanup_journal_for_game_root(&game_root, &record_log_message_from_arguments.journal)
+            match cleanup_journal_for_game_root(&game_root, &record.journal)
             {
                 Ok(()) => cleaned += 1,
                 Err(err) => {
@@ -440,9 +440,9 @@ impl SanAndreasModUi
         self.request_confirm(PendingConfirm { title: "Clean temporary files".to_string(), message: "Roll back the selected run and delete its materialized files from the game folder?".to_string(), confirm_label: "Clean".to_string(), action: ConfirmAction::CleanSelectedRun });
     }
 
-    pub(super) fn request_cleanup_record(&mut self, record_log_message_from_arguments: PendingRunRecord)
+    pub(super) fn request_cleanup_record(&mut self, record: PendingRunRecord)
     {
-        self.request_confirm(PendingConfirm { title: "Clean temporary files".to_string(), message: "Roll back this run and delete its materialized files from the game folder?".to_string(), confirm_label: "Clean".to_string(), action: ConfirmAction::CleanRunRecord(record_log_message_from_arguments) });
+        self.request_confirm(PendingConfirm { title: "Clean temporary files".to_string(), message: "Roll back this run and delete its materialized files from the game folder?".to_string(), confirm_label: "Clean".to_string(), action: ConfirmAction::CleanRunRecord(record) });
     }
 
     pub(super) fn request_cleanup_finished(&mut self)

@@ -280,25 +280,25 @@ impl SanAndreasModUi
                     ui.label("Status");
                     ui.label("PID");
                     ui.label("Detail");
-                    ui.label("Cleanup record_log_message_from_arguments");
+                    ui.label("Cleanup record");
                     ui.label("");
                     ui.end_row();
-                    for record_log_message_from_arguments in pending_runs
+                    for record in pending_runs
                     {
-                        ui.monospace(record_log_message_from_arguments.status.to_string());
-                        let pid = record_log_message_from_arguments
+                        ui.monospace(record.status.to_string());
+                        let pid = record
                             .pid
                             .map(|pid| pid.to_string())
                             .unwrap_or_else(|| "unknown".to_string());
                         ui.monospace(pid);
-                        ui.label(&record_log_message_from_arguments.detail);
-                        ui.monospace(record_log_message_from_arguments.journal.display().to_string());
+                        ui.label(&record.detail);
+                        ui.monospace(record.journal.display().to_string());
                         if ui
                             .button("Clean")
                             .on_hover_text("Delete this run's materialized files (asks first)")
                             .clicked()
                         {
-                            self.request_cleanup_record(record_log_message_from_arguments);
+                            self.request_cleanup_record(record);
                         }
                         ui.end_row();
                     }

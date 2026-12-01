@@ -260,7 +260,7 @@ fn has_cleanable_pending_run(ui_state: &SanAndreasModUi) -> bool
     return ui_state
         .pending_runs
         .iter()
-        .any(|record_log_message_from_arguments| record_log_message_from_arguments.status != PendingRunStatus::Running);
+        .any(|record| record.status != PendingRunStatus::Running);
 }
 
 fn is_game_executable_present(ui_state: &SanAndreasModUi) -> bool
@@ -362,7 +362,7 @@ fn count_pending_status(ui_state: &SanAndreasModUi, status: PendingRunStatus) ->
     return ui_state
         .pending_runs
         .iter()
-        .filter(|record_log_message_from_arguments| record_log_message_from_arguments.status == status)
+        .filter(|record| record.status == status)
         .count();
 }
 

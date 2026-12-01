@@ -125,7 +125,7 @@ fn has_rotated_if_over_limit(path: &Path, max_bytes: u64) -> bool
     if let Err(err) = fs::remove_file(&backup)
         && err.kind() != io::ErrorKind::NotFound
     {
-        eprintln!("WARN: could not remove_profile_fixture old log backup {}: {err}", backup.display());
+        eprintln!("WARN: could not remove old log backup {}: {err}", backup.display());
         return false;
     }
     return fs::rename(path, &backup).is_ok();
@@ -141,7 +141,7 @@ fn log_backup_path(path: &Path) -> PathBuf
 
 /// Emit a diagnostic. Console output goes to stderr (keeping stdout clean for
 /// command results); the log file additionally captures it with a timestamp.
-pub(crate) fn record_log_message_from_arguments(level: Level, args: fmt::Arguments)
+pub(crate) fn record_log_message(level: Level, args: fmt::Arguments)
 {
     if level <= console_level()
     {
@@ -178,16 +178,16 @@ fn write_log_message_arguments_to_file(level: Level, args: fmt::Arguments)
 }
 
 macro_rules! log_error {
-    ($($arg:tt)*) => { $crate::logging::record_log_message_from_arguments($crate::logging::Level::Error, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Error, format_args!($($arg)*)) };
 }
 macro_rules! log_warn {
-    ($($arg:tt)*) => { $crate::logging::record_log_message_from_arguments($crate::logging::Level::Warn, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Warn, format_args!($($arg)*)) };
 }
 macro_rules! log_info {
-    ($($arg:tt)*) => { $crate::logging::record_log_message_from_arguments($crate::logging::Level::Info, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Info, format_args!($($arg)*)) };
 }
 macro_rules! log_debug {
-    ($($arg:tt)*) => { $crate::logging::record_log_message_from_arguments($crate::logging::Level::Debug, format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::logging::record_log_message($crate::logging::Level::Debug, format_args!($($arg)*)) };
 }
 
 pub(crate) use {log_debug, log_error, log_info, log_warn};

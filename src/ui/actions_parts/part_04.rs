@@ -241,7 +241,7 @@ fn materialize_and_launch_profile(
             Ok((active, child))
         }
         Err(launch_error) => {
-            // The executable never started: record_log_message_from_arguments a launch-failed outcome so
+            // The executable never started: record a launch-failed outcome so
             // this rolled-back attempt is not later counted as a run.
             record_launch_failed_outcome(LaunchFailedOutcomeContext {
                 game_root,
@@ -312,7 +312,7 @@ fn record_launch_failed_outcome(context: LaunchFailedOutcomeContext<'_>)
     };
     if let Err(err) = write_run_outcome(&state_directory(context.game_root), &outcome)
     {
-        log_warn!("could not record_log_message_from_arguments launch-failed outcome: {err}");
+        log_warn!("could not record launch-failed outcome: {err}");
     }
 }
 
@@ -339,9 +339,9 @@ fn load_pending_run_records(game_root: &Path) -> Result<Vec<PendingRunRecord>, A
         {
             continue;
         }
-        if let Some(record_log_message_from_arguments) = read_pending_run_record(&path)?
+        if let Some(record) = read_pending_run_record(&path)?
         {
-            records.push(record_log_message_from_arguments);
+            records.push(record);
         }
     }
     records.sort_by(|left, right| left.journal.cmp(&right.journal));
@@ -350,7 +350,7 @@ fn load_pending_run_records(game_root: &Path) -> Result<Vec<PendingRunRecord>, A
 
 fn read_pending_run_record(path: &Path) -> Result<Option<PendingRunRecord>, AppError>
 {
-    // A pending-run record_log_message_from_arguments is a handful of `key=value` lines; cap the read so a
+    // A pending-run record is a handful of `key=value` lines; cap the read so a
     // corrupt/oversized file can't dictate our memory use.
     let text = read_capped(path, README_ACCEPT_MAX_BYTES)?;
     let mut journal = None;
@@ -418,11 +418,11 @@ fn classify_pending_run_record(
 }
 
 fn is_pending_run_match_for_current_session(
-    record_log_message_from_arguments: &PendingRunRecord,
+    record: &PendingRunRecord,
     current_pid: Option<u32>,
 ) -> bool
 {
-    return current_pid.is_some() && record_log_message_from_arguments.status == PendingRunStatus::Running && record_log_message_from_arguments.pid == current_pid;
+    return current_pid.is_some() && record.status == PendingRunStatus::Running && record.pid == current_pid;
 }
 
 fn forget_pending_run(game_root: &Path, journal: &Path) -> Result<(), AppError>

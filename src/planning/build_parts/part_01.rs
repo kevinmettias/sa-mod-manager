@@ -322,7 +322,11 @@ fn add_candidate_operations(
 
 fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildContext)
 {
-    let source = normalize_path(&candidate.source_root);
+    let source = wrapper_stripped_source(
+        normalize_path(&candidate.source_root),
+        context.report.shape,
+        &context.report.entries,
+    );
     if context.options.excludes.contains(&source)
     {
         return;
@@ -339,15 +343,64 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
     let target_kind = target_kind(candidate);
     let target_root = gta_iv_overlay_target(&context.options.game_root, &source)
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let stats = if source == normalize_path(&candidate.source_root) {
+        SourceStats {
+            file_count: candidate.file_count,
+            total_bytes: candidate.total_bytes,
+        }
+    } else {
+        // The wrapper prefix changed the source, so recount from the report
+        // rather than trusting the candidate's totals for the old root.
+        let index = SourceStatsIndex::new(context.report);
+        index.stats(&source)
+    };
     context.operations.push(InstallOperation {
         source_root: source,
         target_kind,
         target_root,
-        file_count: candidate.file_count,
-        total_bytes: candidate.total_bytes,
+        file_count: stats.file_count,
+        total_bytes: stats.total_bytes,
         notes: candidate.notes.iter().cloned().collect(),
         optional,
     });
+}
+
+/// A wrapper-shaped package (everything under one top-level folder) should
+/// install that folder's contents, not a copy of the wrapper itself. Only the
+/// package-root source is rewritten; an explicit inner source is left alone.
+fn wrapper_stripped_source(
+    source: String,
+    shape: Option<PackageShape>,
+    entries: &[PackageEntry],
+) -> String
+{
+    if shape != Some(PackageShape::WrapperFolder) || source != "."
+    {
+        return source;
+    }
+    return common_top_folder(entries).unwrap_or(source);
+}
+
+fn common_top_folder(entries: &[PackageEntry]) -> Option<String>
+{
+    let mut top: Option<String> = None;
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let normalized = normalize_path(&entry.path);
+        let first = normalized.split('/').next()?;
+        if first.is_empty() || !normalized.contains('/')
+        {
+            // A file at the package root means this is not a pure wrapper.
+            return None;
+        }
+        match &top
+        {
+            Some(existing) if existing != first => return None,
+            Some(_) => {}
+            None => top = Some(first.to_string()),
+        }
+    }
+    return top;
 }
 
 fn is_optional_source(source: &str, option_groups: &[String]) -> bool

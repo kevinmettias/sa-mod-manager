@@ -260,7 +260,7 @@ impl SanAndreasModUi
         self.active_run = Some(active);
         self.game_child = Some(child);
         self.last_error = None;
-        self.status = format!("playing profile; cleanup record_log_message_from_arguments {}", journal.display());
+        self.status = format!("playing profile; cleanup record {}", journal.display());
         if let Err(err) = self.reload_state()
         {
             self.record_error(err);
@@ -272,16 +272,16 @@ impl SanAndreasModUi
 {
     pub(super) fn cleanup_pending_run(&mut self)
     {
-        let Some(record_log_message_from_arguments) = self.selected_pending_run() else {
-            self.status = "no cleanup record_log_message_from_arguments selected".to_string();
+        let Some(record) = self.selected_pending_run() else {
+            self.status = "no cleanup record selected".to_string();
             return;
         };
-        if self.is_pending_run_running(&record_log_message_from_arguments)
+        if self.is_pending_run_running(&record)
         {
             self.status = "game is still running; cleanup is blocked".to_string();
             return;
         }
-        let journal = record_log_message_from_arguments.journal.clone();
+        let journal = record.journal.clone();
         let cleanup_result = self.cleanup_journal(&journal);
         self.set_action_result(
             "cleaned temporary files",
@@ -297,14 +297,14 @@ impl SanAndreasModUi
 
 impl SanAndreasModUi
 {
-    pub(super) fn cleanup_pending_run_record(&mut self, record_log_message_from_arguments: PendingRunRecord)
+    pub(super) fn cleanup_pending_run_record(&mut self, record: PendingRunRecord)
     {
-        if self.is_pending_run_running(&record_log_message_from_arguments)
+        if self.is_pending_run_running(&record)
         {
             self.status = "game is still running; cleanup is blocked".to_string();
             return;
         }
-        let journal = record_log_message_from_arguments.journal.clone();
+        let journal = record.journal.clone();
         let cleanup_result = self.cleanup_journal(&journal);
         self.set_action_result(
             "cleaned temporary files",
@@ -330,7 +330,7 @@ impl SanAndreasModUi
         let stale_runs = self
             .pending_runs
             .iter()
-            .filter(|record_log_message_from_arguments| record_log_message_from_arguments.status == PendingRunStatus::Stale)
+            .filter(|record| record.status == PendingRunStatus::Stale)
             .cloned()
             .collect::<Vec<_>>();
         if stale_runs.is_empty()
@@ -342,9 +342,9 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let mut cleaned = 0;
         let mut first_error = None;
-        for record_log_message_from_arguments in stale_runs
+        for record in stale_runs
         {
-            let result = cleanup_journal_for_game_root(&game_root, &record_log_message_from_arguments.journal);
+            let result = cleanup_journal_for_game_root(&game_root, &record.journal);
             match result
             {
                 Ok(()) => cleaned += 1,

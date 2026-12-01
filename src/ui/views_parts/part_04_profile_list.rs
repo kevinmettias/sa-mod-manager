@@ -61,7 +61,7 @@
         let reorderable = visible.is_none();
         // Deferred side effects (at most one fires per frame in practice).
         let mut activation: Option<(String, bool)> = None;
-        let mut remove_profile_fixture: Option<String> = None;
+        let mut pending_removal: Option<String> = None;
         let mut reorder: Option<Vec<String>> = None;
         // (mod id, conflicts_only) for a "Show in Content" cross-link click.
         let mut focus: Option<(String, bool)> = None;
@@ -386,7 +386,7 @@
                                 .on_hover_text("Remove this mod from the profile (asks first)")
                                 .clicked()
                             {
-                                remove_profile_fixture = Some(entry.id.clone());
+                                pending_removal = Some(entry.id.clone());
                             }
                             ui.menu_button("â‹¯", |ui| {
                                 if ui.button("Detailsâ€¦").clicked()
@@ -478,7 +478,7 @@
         {
             activation,
             reorder,
-            remove_profile_fixture,
+            pending_removal,
             focus,
             details,
             separator_edit: sep_edit,

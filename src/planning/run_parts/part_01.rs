@@ -157,7 +157,7 @@ fn record_run_outcome(
     // Telemetry is best-effort: a failed write must not fail the run itself.
     if let Err(err) = write_run_outcome(&state_directory(context.game_root), &outcome)
     {
-        log_warn!("could not record_log_message_from_arguments run outcome: {err}");
+        log_warn!("could not record run outcome: {err}");
     }
 }
 

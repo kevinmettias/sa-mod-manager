@@ -199,7 +199,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-enable" => handle_profile_enable_command(arguments),
         "profile-disable" => handle_profile_disable_command(arguments),
         "profile-order" => handle_profile_order_command(arguments),
-        "profile-remove_profile_fixture" => handle_profile_remove_command(arguments),
+        "profile-remove" => handle_profile_remove_command(arguments),
         "prepare-run" => handle_prepare_run_command(arguments),
         "cleanup-run" => handle_cleanup_run_command(arguments),
         "extract-stage" => handle_extract_stage_command(arguments),

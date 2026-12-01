@@ -306,7 +306,7 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
         Err(err) => {
             if let Err(cleanup_err) = fs::remove_file(&temp)
             {
-                log_warn!("could not remove_profile_fixture failed temp file {}: {cleanup_err}", temp.display());
+                log_warn!("could not remove failed temp file {}: {cleanup_err}", temp.display());
             }
             return Err(err);
         }
@@ -315,7 +315,7 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
     {
         if let Err(cleanup_err) = fs::remove_file(&temp)
         {
-            log_warn!("could not remove_profile_fixture unrenamed temp file {}: {cleanup_err}", temp.display());
+            log_warn!("could not remove unrenamed temp file {}: {cleanup_err}", temp.display());
         }
         return Err(
             AppError::from(err).context(format!("replace {} with generated file", dest.display()))
@@ -342,7 +342,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
         context.backup_root,
         context.journal,
     )?;
-    // Force the backup/new record_log_message_from_arguments to durable storage *before* the destructive
+    // Force the backup/new journal record to durable storage *before* the destructive
     // copy below, so a crash can never leave an overwritten game file with no
     // recoverable journal entry.
     sync_shared_journal(context.journal)?;
@@ -431,7 +431,7 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
         Err(err) => {
             if let Err(cleanup_err) = fs::remove_file(&temp)
             {
-                log_warn!("could not remove_profile_fixture failed temp file {}: {cleanup_err}", temp.display());
+                log_warn!("could not remove failed temp file {}: {cleanup_err}", temp.display());
             }
             return Err(err);
         }
@@ -443,7 +443,7 @@ fn copy_and_hash(source: &Path, dest: &Path) -> Result<String, AppError>
     {
         if let Err(cleanup_err) = fs::remove_file(&temp)
         {
-            log_warn!("could not remove_profile_fixture unrenamed temp file {}: {cleanup_err}", temp.display());
+            log_warn!("could not remove unrenamed temp file {}: {cleanup_err}", temp.display());
         }
         return Err(
             AppError::from(err).context(format!("replace {} with staged copy", dest.display()))

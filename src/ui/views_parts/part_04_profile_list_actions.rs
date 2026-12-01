@@ -2,7 +2,7 @@
 {
     activation: Option<(String, bool)>,
     reorder: Option<Vec<String>>,
-    remove_profile_fixture: Option<String>,
+    pending_removal: Option<String>,
     focus: Option<(String, bool)>,
     details: Option<String>,
     separator_edit: Option<(String, String)>,
@@ -30,7 +30,7 @@ impl SanAndreasModUi
         {
             self.reorder_profile_mods(ordered_ids);
         }
-        if let Some(mod_id) = actions.remove_profile_fixture
+        if let Some(mod_id) = actions.pending_removal
         {
             self.request_remove_mod(&mod_id);
         }

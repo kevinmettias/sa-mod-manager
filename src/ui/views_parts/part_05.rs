@@ -174,7 +174,7 @@ enum SeparatorAction
 }
 
 /// Render one separator (group divider) row: collapse toggle, name or rename
-/// field, and move/remove_profile_fixture controls. Returns the action the user requested.
+/// field, and move/remove controls. Returns the action the user requested.
 struct SeparatorHeaderState<'a>
 {
     collapsed: bool,
