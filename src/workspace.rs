@@ -10,6 +10,7 @@ mod doctor;
 mod executables;
 mod game;
 mod game_version;
+mod gta_iv_logs;
 mod gc;
 mod import;
 mod infrastructure;
@@ -55,6 +56,7 @@ pub(crate) use game::{
 };
 pub(crate) use game_version::detect_game_version;
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
+pub(crate) use gta_iv_logs::collect_gta_iv_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{

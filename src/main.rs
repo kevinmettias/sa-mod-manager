@@ -89,7 +89,7 @@ mod prelude
         pick_effective_winner, profile_winner_map,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         create_profile, delete_profile, explain_target, learn_bootstrap_baseline,
-        collect_dependency_status, export_oiv, fetch_dependency,
+        collect_dependency_status, collect_gta_iv_log_summary, export_oiv, fetch_dependency,
         print_dependencies, OivExportRequest, write_catalog_template, run_gc, run_gc_with,
         collect_run_plan,
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,

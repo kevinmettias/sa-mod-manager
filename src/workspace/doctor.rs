@@ -427,6 +427,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
         .push(&mut findings);
     }
     collect_library_findings(game_root, &mut findings);
+    collect_gta_iv_log_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
@@ -654,6 +655,46 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
             .fix("Re-import the package, or restore the library from trash.")
             .push(findings);
         }
+    }
+}
+
+/// Report GTA IV script-loader logs: presence is informational, error/exception
+/// lines are warnings with the offending lines as evidence.
+fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let summary = collect_gta_iv_log_summary(game_root);
+    for file in &summary.files
+    {
+        FindingDraft::new(
+            "scripts",
+            &format!(
+                "gta-iv.log.{}",
+                file.name.trim_end_matches(".log").to_ascii_lowercase()
+            ),
+            Severity::Info,
+            &format!("{} present", file.name),
+        )
+        .detail(format!("{} line(s), {} bytes", file.lines, file.bytes))
+        .push(findings);
+    }
+    if summary.error_lines > 0
+    {
+        FindingDraft::new(
+            "scripts",
+            "gta-iv.log.errors",
+            Severity::Warning,
+            &format!(
+                "GTA IV script logs report {} error/exception line(s)",
+                summary.error_lines
+            ),
+        )
+        .detail(
+            "A failing script usually crashes the game without an in-game message; the quoted \
+             lines name the script to fix or remove.",
+        )
+        .evidence(summary.evidence)
+        .fix("Fix or remove the named script under scripts/ or plugins/, then relaunch.")
+        .push(findings);
     }
 }
 
@@ -1331,6 +1372,11 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(
+            root.join("ScriptHookDotNet.log"),
+            "Loaded scripts\nException: NullReferenceException in MyScript\n",
+        )
+        .expect("write fixture");
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("create fixture");
         fs::write(
@@ -1347,6 +1393,11 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "launch.target"));
+        // Script-log errors are surfaced as a warning with the offending line.
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-iv.log.errors"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
