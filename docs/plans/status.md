@@ -161,6 +161,14 @@ An eleventh pass named the newest Juiced log in doctor, and made the
 as files a run would copy — an adopted profile no longer passes silently when
 Juiced is missing.
 
+A return pass on San Andreas, checked against the live profile: pending-cleanup
+findings now say when the run was prepared, and single-file install roots (root
+DLLs/ASIs such as `alsoft.ini`) index under their own file names instead of one
+empty target — the real profile now reports the true conflict
+(`alsoft.ini`, winner `earshotmod`) in `conflicts`, `explain` and preflight.
+Baseline (232/232 unchanged) and ModLoader prune (no stale sections) remain
+clean on the real install.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
