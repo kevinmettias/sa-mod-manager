@@ -65,8 +65,9 @@ mod prelude
     pub(crate) use crate::workspace::{
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
         apply_modloader_priorities, collect_cleo_diagnostics, collect_overwrite_files,
-        CleoRuntime, DoctorReport, DoctorSummary, Finding, GameVersion, InfrastructureItem,
-        Severity, collect_doctor_report, copy_profile, create_profile, delete_profile,
+        AdoptCandidate, AdoptReport, CleoRuntime, DirectChange, DoctorReport, DoctorSummary,
+        Finding, GameVersion, InfrastructureItem, Severity, collect_adopt_report,
+        collect_doctor_report, copy_profile, create_profile, delete_profile,
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree, import_package,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_profile_for_edit,
         print_last_run, profile_launch_settings,

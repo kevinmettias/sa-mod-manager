@@ -1,4 +1,5 @@
-﻿mod cleo_deps;
+﻿mod adopt;
+mod cleo_deps;
 mod cleo_diagnostics;
 mod content_identity;
 mod doctor;
@@ -18,6 +19,9 @@ mod scan;
 mod separators;
 mod state;
 
+pub(crate) use adopt::{
+    AdoptCandidate, AdoptReport, DirectChange, collect_adopt_report,
+};
 pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
 pub(crate) use doctor::{
     DoctorReport, DoctorSummary, Finding, Severity, collect_doctor_report, print_last_run,

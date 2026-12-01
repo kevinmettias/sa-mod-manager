@@ -9,6 +9,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  doctor [--json] [--strict] [--show-suppressed] [--game]  Diagnose the installed game and manager state",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
+    "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
     "  profiles [game-root]             List profiles",

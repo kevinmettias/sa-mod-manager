@@ -1,0 +1,348 @@
+use crate::prelude::*;
+
+/// One installed `modloader/<folder>` the manager can describe without copying.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AdoptCandidate
+{
+    pub(crate) folder: String,
+    pub(crate) path: String,
+    pub(crate) files: usize,
+    pub(crate) bytes: u64,
+    pub(crate) matched_mod: Option<String>,
+    pub(crate) confidence: f32,
+    pub(crate) evidence: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct DirectChange
+{
+    pub(crate) path: String,
+    pub(crate) bytes: u64,
+    pub(crate) mtime_unix: u64,
+}
+
+/// A read-only description of the installed game state. `adopt` never copies or
+/// mutates anything; it is the inverse of materialization for review.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AdoptReport
+{
+    pub(crate) version: u32,
+    pub(crate) game_root: String,
+    pub(crate) profile: String,
+    pub(crate) candidates: Vec<AdoptCandidate>,
+    pub(crate) bootstrap: Vec<String>,
+    pub(crate) root_asis: Vec<String>,
+    pub(crate) cleo_files: usize,
+    pub(crate) direct_changes: Vec<DirectChange>,
+    pub(crate) warnings: Vec<String>,
+}
+
+pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppError>
+{
+    if !game_root.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "game folder does not exist: {}",
+            game_root.display()
+        )));
+    }
+    let profile = read_active_profile(game_root);
+    let known_folders = manager_mod_folders(game_root);
+    let known_ids = manager_mod_ids(game_root);
+    let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids)?;
+    candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
+    let (bootstrap, root_asis) = bootstrap_and_root_asis(game_root);
+    let cleo_files = count_files(&game_root.join("CLEO"));
+    let direct_changes = direct_changes(game_root);
+    let mut warnings = Vec::new();
+    if !game_root.join("modloader").is_dir()
+    {
+        warnings.push("No modloader/ folder found; nothing to adopt there.".to_string());
+    }
+    if candidates.iter().any(|candidate| candidate.matched_mod.is_none())
+    {
+        warnings.push(
+            "Some modloader folders do not match a manager mod; they are listed as local/unmatched."
+                .to_string(),
+        );
+    }
+    if !direct_changes.is_empty()
+    {
+        warnings.push(
+            "Direct game-file changes are listed but not attributed; review before adopting."
+                .to_string(),
+        );
+    }
+    return Ok(AdoptReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        profile,
+        candidates,
+        bootstrap,
+        root_asis,
+        cleo_files,
+        direct_changes,
+        warnings,
+    });
+}
+
+fn manager_mod_folders(game_root: &Path) -> BTreeMap<String, (String, String)>
+{
+    let mut folders = BTreeMap::new();
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root) else {
+        return folders;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let config_path = entry.path().join("mod.json");
+        let Ok(config) = read_mod_config_json(&config_path) else {
+            continue;
+        };
+        for root in &config.install_roots
+        {
+            if !root.target.starts_with("modloader/")
+            {
+                continue;
+            }
+            let Some(folder) = root.target.split('/').nth(1) else {
+                continue;
+            };
+            if folder.is_empty() || folder.starts_with('.')
+            {
+                continue;
+            }
+            folders
+                .entry(folder.to_ascii_lowercase())
+                .or_insert_with(|| (config.id.clone(), root.target.clone()));
+        }
+    }
+    return folders;
+}
+
+fn manager_mod_ids(game_root: &Path) -> BTreeMap<String, String>
+{
+    let mut ids = BTreeMap::new();
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root) else {
+        return ids;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let config_path = entry.path().join("mod.json");
+        if let Ok(config) = read_mod_config_json(&config_path)
+        {
+            ids.insert(safe_name(&config.id), config.id);
+        }
+    }
+    return ids;
+}
+
+fn modloader_candidates(
+    game_root: &Path,
+    known_folders: &BTreeMap<String, (String, String)>,
+    known_ids: &BTreeMap<String, String>,
+) -> Result<Vec<AdoptCandidate>, AppError>
+{
+    let root = game_root.join("modloader");
+    let entries = fs::read_dir(&root)
+        .with_context(|| format!("read {}", root.display()))?;
+    let mut candidates = Vec::new();
+    for entry in entries
+    {
+        let entry = entry?;
+        let folder = entry.file_name().to_string_lossy().to_string();
+        if !entry.file_type()?.is_dir() || folder.starts_with('.') || folder == "_ESSENTIALS"
+        {
+            continue;
+        }
+        let path = entry.path();
+        let files = collect_files_recursive(&path)?;
+        let bytes = files
+            .iter()
+            .filter_map(|file| fs::metadata(file).ok())
+            .map(|metadata| metadata.len())
+            .sum();
+        let (matched_mod, confidence, evidence) = match known_folders.get(&folder.to_ascii_lowercase())
+        {
+            Some((mod_id, target)) => (
+                Some(mod_id.clone()),
+                0.95,
+                vec![format!("manager target: {target}")],
+            ),
+            None => match loose_name_match(&folder, known_folders, known_ids)
+            {
+                Some(mod_id) => (
+                    Some(mod_id.clone()),
+                    0.6,
+                    vec![format!("folder name matched manager mod id: {mod_id}")],
+                ),
+                None => (None, 0.0, vec!["no manager mod target matched".to_string()]),
+            },
+        };
+        candidates.push(AdoptCandidate {
+            folder,
+            path: path.display().to_string(),
+            files: files.len(),
+            bytes,
+            matched_mod,
+            confidence,
+            evidence,
+        });
+    }
+    return Ok(candidates);
+}
+
+fn loose_name_match(
+    folder: &str,
+    known_folders: &BTreeMap<String, (String, String)>,
+    known_ids: &BTreeMap<String, String>,
+) -> Option<String> {
+    let normalized = safe_name(folder);
+    if let Some((mod_id, _)) = known_folders.iter().find(|(known, (mod_id, _))| {
+        safe_name(known) == normalized || safe_name(mod_id) == normalized
+    })
+    {
+        return Some(mod_id.clone());
+    }
+    return known_ids
+        .iter()
+        .find(|(known_id, _)| {
+            *known_id == &normalized
+                || known_id.starts_with(&normalized)
+                || normalized.starts_with(known_id.as_str())
+        })
+        .map(|(_, mod_id)| mod_id.clone());
+}
+
+fn bootstrap_and_root_asis(game_root: &Path) -> (Vec<String>, Vec<String>)
+{
+    let mut bootstrap = Vec::new();
+    for item in inspect_infrastructure(game_root)
+        .into_iter()
+        .filter(|item| item.present)
+    {
+        bootstrap.push(format!("{} ({})", item.label, item.relative));
+    }
+    if game_root.join("modloader").join("_ESSENTIALS").is_dir()
+    {
+        bootstrap.push("modloader/_ESSENTIALS".to_string());
+    }
+    const BOOTSTRAP_ASIS: [&str; 4] = [
+        "cleo.asi",
+        "modloader.asi",
+        "_nodep.asi",
+        "crashinfo.sa.asi",
+    ];
+    let mut root_asis = Vec::new();
+    if let Ok(entries) = fs::read_dir(game_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".asi") && !BOOTSTRAP_ASIS.contains(&lower.as_str())
+            {
+                root_asis.push(name);
+            }
+        }
+    }
+    root_asis.sort();
+    return (bootstrap, root_asis);
+}
+
+fn count_files(root: &Path) -> usize
+{
+    return collect_files_recursive(root)
+        .map(|files| files.len())
+        .unwrap_or(0);
+}
+
+fn direct_changes(game_root: &Path) -> Vec<DirectChange>
+{
+    const DIRECT_PATHS: [&str; 7] = [
+        "models/player.img",
+        "models/gta3.img",
+        "models/gta_int.img",
+        "anim/ped.ifp",
+        "text/american.gxt",
+        "data/clothes.dat",
+        "data/shopping.dat",
+    ];
+    let mut changes = Vec::new();
+    for relative in DIRECT_PATHS
+    {
+        let path = game_root.join(relative);
+        let Ok(metadata) = fs::metadata(&path) else {
+            continue;
+        };
+        if !metadata.is_file()
+        {
+            continue;
+        }
+        changes.push(DirectChange {
+            path: relative.to_string(),
+            bytes: metadata.len(),
+            mtime_unix: metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0),
+        });
+    }
+    return changes;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn adopts_modloader_folders_without_copying()
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(game_root.join("modloader").join("KnownMod"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join("modloader").join("UnknownMod"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("modloader").join("KnownMod").join("a.dff"), b"a")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("modloader").join("UnknownMod").join("b.dff"), b"b")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join(".sa-mod-manager").join("mods").join("known"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(
+            game_root
+                .join(".sa-mod-manager")
+                .join("mods")
+                .join("known")
+                .join("mod.json"),
+            r#"{"id":"known","package":"known","install_roots":[{"source":".","target":"modloader/KnownMod","kind":"modloader"}]}"#,
+        )
+        .expect("the test fixture is created before this assertion reads it");
+
+        let report = collect_adopt_report(&game_root).expect("adopt the fixture");
+        let known = report
+            .candidates
+            .iter()
+            .find(|candidate| candidate.folder == "KnownMod")
+            .expect("KnownMod is listed");
+        assert_eq!(known.matched_mod.as_deref(), Some("known"));
+        assert!(known.confidence > 0.9);
+        let unknown = report
+            .candidates
+            .iter()
+            .find(|candidate| candidate.folder == "UnknownMod")
+            .expect("UnknownMod is listed");
+        assert!(unknown.matched_mod.is_none());
+        assert!(!game_root.join("library").exists(), "adopt must not copy");
+
+        fs::remove_dir_all(&game_root).expect("remove the test fixture");
+    }
+}

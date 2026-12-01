@@ -313,6 +313,44 @@ impl SanAndreasModUi
         ui.label("Review first, then import. Medium-confidence readme matches stay visible for human judgment.");
         ui.separator();
         ui.horizontal(|ui| {
+            if ui
+                .button("Discover installed game")
+                .on_hover_text("List modloader folders, bootstrap files and direct changes without copying")
+                .clicked()
+            {
+                self.refresh_adopt();
+            }
+            if self.adopt_report.is_some()
+            {
+                ui.label("Adopt view refreshed");
+            }
+        });
+        if let Some(report) = &self.adopt_report
+        {
+            ui.collapsing(
+                format!("Installed state: {} modloader folders", report.candidates.len()),
+                |ui| {
+                    for candidate in &report.candidates
+                    {
+                        let matched = candidate
+                            .matched_mod
+                            .as_deref()
+                            .unwrap_or("unmatched");
+                        ui.monospace(format!(
+                            "{} -> {matched} ({:.0}%) {} files",
+                            candidate.folder,
+                            candidate.confidence * 100.0,
+                            candidate.files
+                        ));
+                    }
+                    ui.label(format!("Bootstrap entries: {}", report.bootstrap.len()));
+                    ui.label(format!("Root ASIs: {}", report.root_asis.len()));
+                    ui.label(format!("Direct candidates: {}", report.direct_changes.len()));
+                },
+            );
+        }
+        ui.separator();
+        ui.horizontal(|ui| {
             ui.label("Package or folder");
             let package_editor = egui::TextEdit::singleline(&mut self.inputs.import_path);
             let package_response =

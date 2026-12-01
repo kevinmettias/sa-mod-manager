@@ -40,6 +40,80 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let report = collect_adopt_report(&game_root)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize adopt report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("adopt: {}", report.game_root);
+    println!("profile: {}", report.profile);
+    println!("modloader folders: {}", report.candidates.len());
+    for candidate in &report.candidates
+    {
+        let matched = candidate
+            .matched_mod
+            .as_deref()
+            .unwrap_or("unmatched");
+        println!(
+            "  {} -> {matched} ({:.0}%) {} files / {} bytes",
+            candidate.folder,
+            candidate.confidence * 100.0,
+            candidate.files,
+            candidate.bytes
+        );
+        for evidence in &candidate.evidence
+        {
+            println!("    {evidence}");
+        }
+    }
+    println!("bootstrap:");
+    for item in &report.bootstrap
+    {
+        println!("  {item}");
+    }
+    println!("root ASIs (unmanaged): {}", report.root_asis.len());
+    for item in &report.root_asis
+    {
+        println!("  {item}");
+    }
+    println!("CLEO files: {}", report.cleo_files);
+    println!("direct candidates: {}", report.direct_changes.len());
+    for change in &report.direct_changes
+    {
+        println!("  {} ({} bytes, mtime={})", change.path, change.bytes, change.mtime_unix);
+    }
+    for warning in &report.warnings
+    {
+        println!("warning: {warning}");
+    }
+    return Ok(());
+}
+
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut subcommand = "history".to_string();
