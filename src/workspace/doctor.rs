@@ -167,6 +167,11 @@ impl DoctorReport
 /// manager state; `--fix` is a separate, explicit action.
 pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
 {
+    if let Some(install) = discover_install_at(game_root)
+        && install.adapter == GameAdapterId::GtaIv
+    {
+        return Ok(collect_gta_iv_doctor(game_root, &install));
+    }
     let mut findings = Vec::new();
     collect_infrastructure_findings(game_root, &mut findings);
     collect_version_findings(game_root, &mut findings);
@@ -183,6 +188,167 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         latest_journal,
         last_run,
     ));
+}
+
+fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
+{
+    let mut findings = Vec::new();
+    let exe = game_root.join("GTAIV.exe");
+    if exe.is_file()
+    {
+        let bytes = fs::metadata(&exe).map(|meta| meta.len()).unwrap_or(0);
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.exe",
+            Severity::Info,
+            "GTA IV executable found",
+        )
+        .detail(format!("{} ({} bytes)", exe.display(), bytes))
+        .push(&mut findings);
+    }
+    else
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.exe_missing",
+            Severity::Error,
+            "GTAIV.exe is missing",
+        )
+        .detail("Expected GTAIV.exe in the selected game root.")
+        .push(&mut findings);
+    }
+    let update_marker = fs::read_to_string(game_root.join("update").join("update.txt"))
+        .unwrap_or_default();
+    if update_marker.to_ascii_lowercase().contains("complete edition")
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.complete_edition",
+            Severity::Info,
+            "GTA IV Complete Edition detected",
+        )
+        .detail("update/update.txt reports Complete Edition.")
+        .push(&mut findings);
+    }
+    let fusion = game_root
+        .join("plugins")
+        .join("GTAIV.EFLC.FusionFix.asi");
+    if fusion.is_file()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.fusionfix",
+            Severity::Info,
+            "GTAIV.EFLC.FusionFix is installed",
+        )
+        .detail(fusion.display().to_string())
+        .push(&mut findings);
+    }
+    else
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-iv.fusionfix_missing",
+            Severity::Warning,
+            "GTAIV.EFLC.FusionFix is not installed",
+        )
+        .detail("Modern CE modding and the update/ overlay normally depend on FusionFix.")
+        .push(&mut findings);
+    }
+    let loader = ["dinput8.dll", "dsound.dll"]
+        .into_iter()
+        .map(|name| game_root.join(name))
+        .find(|path| path.is_file());
+    match loader
+    {
+        Some(path) => {
+            FindingDraft::new(
+                "bootstrap",
+                "gta-iv.asi_loader",
+                Severity::Info,
+                "ASI loader found",
+            )
+            .detail(path.display().to_string())
+            .push(&mut findings);
+        }
+        None => {
+            FindingDraft::new(
+                "bootstrap",
+                "gta-iv.asi_loader_missing",
+                Severity::Warning,
+                "No dinput8.dll or dsound.dll ASI loader found",
+            )
+            .detail("ASI plugins under plugins/ will not load without one.")
+            .push(&mut findings);
+        }
+    }
+    let dxvk = ["d3d9.dll", "vulkan.dll"]
+        .into_iter()
+        .filter(|name| game_root.join(name).is_file())
+        .count();
+    FindingDraft::new(
+        "graphics",
+        "gta-iv.dxvk",
+        Severity::Info,
+        "DXVK proxy files",
+    )
+    .detail(format!("{dxvk} of 2 present (d3d9.dll, vulkan.dll)"))
+    .push(&mut findings);
+    let episodes = install
+        .variants
+        .iter()
+        .flat_map(|variant| variant.episodes.iter())
+        .cloned()
+        .collect::<Vec<_>>();
+    if !episodes.is_empty()
+    {
+        FindingDraft::new(
+            "layout",
+            "gta-iv.episodes",
+            Severity::Info,
+            "Episode data present",
+        )
+        .detail(episodes.join(", "))
+        .push(&mut findings);
+    }
+    FindingDraft::new(
+        "layout",
+        "gta-iv.plugins",
+        Severity::Info,
+        "plugins/ inventory",
+    )
+    .detail(format!(
+        "{} file(s)",
+        count_files(&game_root.join("plugins"))
+    ))
+    .push(&mut findings);
+    let command_line = fs::read_to_string(game_root.join("commandline.txt")).unwrap_or_default();
+    if !command_line.trim().is_empty()
+    {
+        FindingDraft::new(
+            "launch",
+            "gta-iv.commandline",
+            Severity::Info,
+            "commandline.txt is present",
+        )
+        .detail(command_line.trim().to_string())
+        .push(&mut findings);
+    }
+    return DoctorReport::new(
+        game_root,
+        "(gta-iv, not managed yet)".to_string(),
+        None,
+        findings,
+        None,
+        None,
+    );
+}
+
+fn count_files(root: &Path) -> usize
+{
+    return collect_files_recursive(root)
+        .map(|files| files.len())
+        .unwrap_or(0);
 }
 
 /// Print the last run with the two log tails, without requiring the full doctor.

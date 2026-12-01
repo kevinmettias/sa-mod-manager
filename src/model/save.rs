@@ -51,6 +51,7 @@ pub(crate) struct SavePolicy
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedSavePolicy
 {
+    pub(crate) adapter: Option<GameAdapterId>,
     pub(crate) mode: SaveBackupMode,
     pub(crate) save_root: Option<PathBuf>,
     pub(crate) backup_dir: PathBuf,

@@ -494,9 +494,9 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>
 {
-    let root = discover_save_root(policy.save_root.as_deref())?;
+    let root = discover_save_root_for_adapter(policy.adapter, policy.save_root.as_deref())?;
     println!("save root: {}", root.display());
-    let saves = scan_saves(&root)?;
+    let saves = scan_saves_for_adapter(&root, policy.adapter)?;
     if saves.is_empty()
     {
         println!("(no GTASAsf*.b saves)");

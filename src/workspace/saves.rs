@@ -80,17 +80,19 @@ pub(crate) fn resolve_save_policy(
     {
         policy.retention = Some(retention);
     }
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let backup_dir = policy
         .backup_dir
         .clone()
         .unwrap_or_else(|| state_directory(game_root).join("save-backups"));
     let retention = policy.retention.unwrap_or(10).clamp(1, 100);
     return ResolvedSavePolicy {
+        adapter,
         mode: policy.mode,
         save_root: policy
             .save_root
             .clone()
-            .or_else(|| discover_save_root(None).ok()),
+            .or_else(|| discover_save_root_for_adapter(adapter, None).ok()),
         backup_dir,
         retention,
     };
@@ -131,40 +133,22 @@ fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolic
 /// already contains a save. Returns an error only when nothing exists.
 pub(crate) fn discover_save_root(explicit: Option<&Path>) -> Result<PathBuf, AppError>
 {
+    return discover_save_root_for_adapter(Some(GameAdapterId::GtaSa), explicit);
+}
+
+pub(crate) fn discover_save_root_for_adapter(
+    adapter: Option<GameAdapterId>,
+    explicit: Option<&Path>,
+) -> Result<PathBuf, AppError>
+{
     if let Some(root) = explicit
     {
         return Ok(root.to_path_buf());
     }
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(profile) = env::var_os("USERPROFILE")
-    {
-        let profile = PathBuf::from(profile);
-        candidates.push(
-            profile
-                .join("OneDrive")
-                .join("Documents")
-                .join("GTA San Andreas User Files"),
-        );
-        candidates.push(
-            profile
-                .join("Documents")
-                .join("GTA San Andreas User Files"),
-        );
-    }
-    for key in ["OneDrive", "OneDriveConsumer"]
-    {
-        if let Some(root) = env::var_os(key)
-        {
-            candidates.push(
-                PathBuf::from(root)
-                    .join("Documents")
-                    .join("GTA San Andreas User Files"),
-            );
-        }
-    }
+    let candidates = save_root_candidates(adapter);
     for candidate in candidates.iter().filter(|candidate| candidate.is_dir())
     {
-        if scan_saves(candidate)
+        if scan_saves_for_adapter(candidate, adapter)
             .map(|saves| !saves.is_empty())
             .unwrap_or(false)
         {
@@ -176,9 +160,60 @@ pub(crate) fn discover_save_root(explicit: Option<&Path>) -> Result<PathBuf, App
         return Ok(existing.clone());
     }
     return Err(AppError::Usage(
-        "could not find `GTA San Andreas User Files`; set save_root in the config or pass --save-root"
+        "could not find the game's save folder; set save_root in the config or pass --save-root"
             .to_string(),
     ));
+}
+
+fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
+{
+    let mut candidates = Vec::new();
+    let profile = env::var_os("USERPROFILE").map(PathBuf::from);
+    let mut add = |relative: &[&str]| {
+        if let Some(profile) = &profile
+        {
+            let mut path = profile.join("OneDrive").join("Documents");
+            for segment in relative
+            {
+                path = path.join(segment);
+            }
+            candidates.push(path);
+            let mut path = profile.join("Documents");
+            for segment in relative
+            {
+                path = path.join(segment);
+            }
+            candidates.push(path);
+        }
+        for key in ["OneDrive", "OneDriveConsumer"]
+        {
+            if let Some(root) = env::var_os(key)
+            {
+                let mut path = PathBuf::from(root).join("Documents");
+                for segment in relative
+                {
+                    path = path.join(segment);
+                }
+                candidates.push(path);
+            }
+        }
+    };
+    match adapter
+    {
+        Some(GameAdapterId::GtaIv) => add(&["Rockstar Games", "GTA IV"]),
+        Some(GameAdapterId::SaintsRow2)
+        | Some(GameAdapterId::SaintsRow3)
+        | Some(GameAdapterId::SaintsRow3Remastered) =>
+        {
+            add(&["My Games", "Saints Row"]);
+        }
+        Some(GameAdapterId::GtaSa) | None =>
+        {
+            add(&["GTA San Andreas User Files"]);
+            add(&["Rockstar Games", "GTA IV"]);
+        }
+    }
+    return candidates;
 }
 
 /// Save slots under `root` (`GTASAsf*.b`), sorted by name.
@@ -207,6 +242,59 @@ pub(crate) fn scan_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
     }
     saves.sort_by(|left, right| left.name.cmp(&right.name));
     return Ok(saves);
+}
+
+pub(crate) fn scan_saves_for_adapter(
+    root: &Path,
+    adapter: Option<GameAdapterId>,
+) -> Result<Vec<SaveFile>, AppError>
+{
+    if adapter == Some(GameAdapterId::GtaIv)
+    {
+        return scan_gta_iv_saves(root);
+    }
+    return scan_saves(root);
+}
+
+fn scan_gta_iv_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let files = collect_files_recursive(root)?;
+    let mut saves = Vec::new();
+    for path in files
+    {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        if !is_gta_iv_save_name(&name)
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        saves.push(SaveFile {
+            slot: gta_iv_save_slot(&name),
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(saves);
+}
+
+fn is_gta_iv_save_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower.starts_with("sgta4") && lower.len() > 5;
+}
+
+fn gta_iv_save_slot(name: &str) -> Option<u32>
+{
+    let lower = name.to_ascii_lowercase();
+    let digits = lower.strip_prefix("sgta4")?;
+    return digits.parse::<u32>().ok();
 }
 
 fn is_save_slot_name(name: &str) -> bool
@@ -249,7 +337,7 @@ pub(crate) fn snapshot_saves(
     let Some(save_root) = &policy.save_root else {
         return Ok(None);
     };
-    let files = snapshot_candidates(save_root)?;
+    let files = snapshot_candidates_for_adapter(save_root, policy.adapter)?;
     if files.is_empty()
     {
         log_warn!("no save files found under {}", save_root.display());
@@ -263,12 +351,13 @@ pub(crate) fn snapshot_saves(
     let mut total_bytes = 0u64;
     for source in &files
     {
-        let name = source
-            .file_name()
-            .and_then(OsStr::to_str)
-            .unwrap_or("save")
-            .to_string();
-        let destination = directory.join(&name);
+        let relative = source.strip_prefix(save_root).unwrap_or(source);
+        let name = relative.to_string_lossy().replace('\\', "/");
+        let destination = directory.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
         fs::copy(source, &destination)
             .with_context(|| format!("snapshot {} to {}", source.display(), destination.display()))?;
         let metadata = fs::metadata(source)?;
@@ -309,6 +398,30 @@ pub(crate) fn snapshot_saves(
     prune_snapshots(&policy.backup_dir, policy.retention)?;
     log_info!("save snapshot: {}", directory.display());
     return Ok(Some(snapshot));
+}
+
+fn snapshot_candidates_for_adapter(
+    root: &Path,
+    adapter: Option<GameAdapterId>,
+) -> Result<Vec<PathBuf>, AppError>
+{
+    if adapter == Some(GameAdapterId::GtaIv)
+    {
+        let files = collect_files_recursive(root)?;
+        return Ok(files
+            .into_iter()
+            .filter(|path| {
+                let lower = path.to_string_lossy().to_ascii_lowercase();
+                let name = path
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                return lower.contains("/profiles/") || name == "controlmap.dat";
+            })
+            .collect());
+    }
+    return snapshot_candidates(root);
 }
 
 fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
@@ -399,7 +512,7 @@ pub(crate) fn observe_saves_for_journal(
     let Some(root) = policy.save_root else {
         return Ok(());
     };
-    let saves = scan_saves(&root)?;
+    let saves = scan_saves_for_adapter(&root, policy.adapter)?;
     let path = provenance_path(game_root, "saves.jsonl");
     let existing = fs::read_to_string(&path).unwrap_or_default();
     for save in saves
@@ -516,6 +629,7 @@ mod tests
         fs::write(save_root.join("GTASAsf1.b"), b"slot one")
             .expect("the test fixture is created before this assertion reads it");
         let policy = ResolvedSavePolicy {
+            adapter: None,
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: backup_root.clone(),

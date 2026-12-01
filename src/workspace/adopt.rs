@@ -46,6 +46,11 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
             game_root.display()
         )));
     }
+    if let Some(install) = discover_install_at(game_root)
+        && install.adapter == GameAdapterId::GtaIv
+    {
+        return Ok(collect_gta_iv_adopt(game_root, &install));
+    }
     let profile = read_active_profile(game_root);
     let known_folders = manager_mod_folders(game_root);
     let known_ids = manager_mod_ids(game_root);
@@ -84,6 +89,81 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
         direct_changes,
         warnings,
     });
+}
+
+fn collect_gta_iv_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
+{
+    let mut candidates = Vec::new();
+    for (relative, label) in [
+        ("plugins", "plugins"),
+        ("scripts", "scripts"),
+        ("update", "update"),
+    ] {
+        let root = game_root.join(relative);
+        let files = collect_files_recursive(&root).unwrap_or_default();
+        if files.is_empty()
+        {
+            continue;
+        }
+        let bytes = files
+            .iter()
+            .filter_map(|file| fs::metadata(file).ok())
+            .map(|metadata| metadata.len())
+            .sum();
+        candidates.push(AdoptCandidate {
+            folder: label.to_string(),
+            path: root.display().to_string(),
+            files: files.len(),
+            bytes,
+            matched_mod: None,
+            confidence: 0.0,
+            evidence: vec![format!("{relative}/ tree")],
+        });
+    }
+    let mut bootstrap = Vec::new();
+    for (label, relative) in [
+        ("GTAIV.exe", "GTAIV.exe"),
+        ("PlayGTAIV.exe", "PlayGTAIV.exe"),
+        ("ASI loader", "dinput8.dll"),
+        ("FusionFix", "plugins/GTAIV.EFLC.FusionFix.asi"),
+        ("DXVK d3d9", "d3d9.dll"),
+        ("DXVK vulkan", "vulkan.dll"),
+        ("TLAD", "TLAD"),
+        ("TBoGT", "TBoGT"),
+    ] {
+        if game_root.join(relative).exists()
+        {
+            bootstrap.push(format!("{label}: {relative}"));
+        }
+    }
+    let mut root_asis = Vec::new();
+    if let Ok(entries) = fs::read_dir(game_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.to_ascii_lowercase().ends_with(".asi")
+            {
+                root_asis.push(name);
+            }
+        }
+    }
+    root_asis.sort();
+    return AdoptReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        profile: "(gta-iv, not managed yet)".to_string(),
+        candidates,
+        bootstrap,
+        root_asis,
+        cleo_files: 0,
+        direct_changes: Vec::new(),
+        warnings: vec![
+            "GTA IV discovery is read-only; profile/deployment support is the next phase."
+                .to_string(),
+            format!("variants: {}", install.variants.len()),
+        ],
+    };
 }
 
 fn manager_mod_folders(game_root: &Path) -> BTreeMap<String, (String, String)>

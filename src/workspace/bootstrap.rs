@@ -24,6 +24,11 @@ pub(crate) struct BootstrapReport
 
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
+    if let Some(install) = discover_install_at(game_root)
+        && install.adapter == GameAdapterId::GtaIv
+    {
+        return collect_gta_iv_bootstrap(game_root);
+    }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
     check_file(game_root, "silent-asi", "Silent ASI loader", "vorbisFile.dll", true, &mut checks);
@@ -182,6 +187,65 @@ fn pe_large_address_aware(path: &Path) -> Option<bool>
         bytes[lfanew + 4 + 18..lfanew + 4 + 20].try_into().ok()?,
     );
     return Some(characteristics & 0x0020 != 0);
+}
+
+fn collect_gta_iv_bootstrap(game_root: &Path) -> BootstrapReport
+{
+    let mut checks = Vec::new();
+    check_file(game_root, "gtaiv-exe", "GTAIV executable", "GTAIV.exe", true, &mut checks);
+    check_file(
+        game_root,
+        "play-gtaiv",
+        "PlayGTAIV launcher",
+        "PlayGTAIV.exe",
+        false,
+        &mut checks,
+    );
+    check_file(
+        game_root,
+        "fusionfix",
+        "GTAIV.EFLC.FusionFix",
+        "plugins/GTAIV.EFLC.FusionFix.asi",
+        true,
+        &mut checks,
+    );
+    let loader = ["dinput8.dll", "dsound.dll"]
+        .into_iter()
+        .find(|name| game_root.join(name).is_file());
+    checks.push(BootstrapCheck {
+        id: "asi-loader".to_string(),
+        label: "ASI loader".to_string(),
+        path: "dinput8.dll | dsound.dll".to_string(),
+        required: false,
+        present: loader.is_some(),
+        ok: loader.is_some(),
+        detail: loader
+            .map(|name| format!("{name} present"))
+            .unwrap_or_else(|| "missing".to_string()),
+    });
+    check_dir(game_root, "common", "GTA IV common data", "common", true, &mut checks);
+    check_dir(game_root, "pc", "GTA IV pc data", "pc", true, &mut checks);
+    check_dir(game_root, "update", "Update overlay", "update", false, &mut checks);
+    check_dir(game_root, "tlads", "The Lost and Damned", "TLAD", false, &mut checks);
+    check_dir(game_root, "tbogt", "The Ballad of Gay Tony", "TBoGT", false, &mut checks);
+    check_file(game_root, "dxvk-d3d9", "DXVK d3d9", "d3d9.dll", false, &mut checks);
+    check_file(game_root, "dxvk-vulkan", "DXVK vulkan", "vulkan.dll", false, &mut checks);
+    check_file(game_root, "commandline", "commandline.txt", "commandline.txt", false, &mut checks);
+    let errors = checks
+        .iter()
+        .filter(|check| check.required && !check.ok)
+        .count();
+    let warnings = checks
+        .iter()
+        .filter(|check| !check.required && !check.ok)
+        .count();
+    return BootstrapReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        checks,
+        errors,
+        warnings,
+    };
 }
 
 /// Persist the observed sizes/hashes of present components as the local

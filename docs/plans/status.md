@@ -1,0 +1,41 @@
+# SA Mod Manager — multi-game and remaining work
+
+Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update it every iteration.
+
+## Implemented
+
+- [x] Baseline hardening: prepare-run materialize-only, BOM stripping, tolerant rollback, single-file roots, backup dedup.
+- [x] Content identity: SHA-256 file/tree manifests; import manifest hashes.
+- [x] `doctor` / `last-run` + Health tab; known-benign SA log classification.
+- [x] Explicit profile activation (`prepare-run --activate`) and `cleanup-run --keep-ini`.
+- [x] Incremental materialization: identical destination files are skipped; no-op journals accepted.
+- [x] Save policy, snapshots, provenance, Saves tab, `saves` command.
+- [x] Read-only `adopt` discovery + Import panel.
+- [x] `bootstrap verify` + Health bootstrap section.
+- [x] Semantic SA `compat` checks and `explain <file>`.
+- [x] Game install/variant discovery (`games`) with SA, GTA IV CE, SR2, SR3R.
+
+## Decisions
+
+- XVPE: do not migrate the install engine now. Build the game/strategy seam locally, use GTA IV/EFLC/CE as the second consumer, then extract/reuse `xvpe-content-identity`, `xvpe-file-system`, `xvpe-record-log`, `xvpe-subprocess-execution`.
+- Game strategy: placement/deployment/load-order/conflict/launch/saves/bootstrap are selected per target class, not one global deployment method.
+- GTA IV: overlay-first (`update/`), loose files (`plugins/`, `scripts/`), archive edits (`.rpf`/`.img` via OpenIV) third, links last.
+- Profiles belong to `(install_id, variant_id)`; profiles carry strategy overrides and a launch target.
+- State target: manager root with `instances/<install-id>/`; preserve portable `<game>/.mod-manager`; migrate SA without moving files first.
+
+## Remaining
+
+1. [ ] Game-aware read-only support for GTA IV/EFLC/CE: `doctor`, `bootstrap verify`, `saves discover`, `adopt` must select the adapter instead of assuming SA.
+2. [ ] Game registry/state: instances, profiles scoped to variant, launch targets, CLI `--install`/`--variant`, UI game selector and descriptor-driven pages.
+3. [ ] GTA IV deployment: `plugins/`, `update/<episode>` overlay, `common/`/`pc/`, episodes; copy/hardlink; CE/legacy/EFLC bootstrap and conflict rules.
+4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
+5. [ ] Archive passwords, deep nested inspection, installer-payload refusal.
+6. [ ] Package-shape classification and review gating.
+7. [ ] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation.
+8. [ ] Adversarial journal/archive test matrix, architecture docs, full real-game e2e of activation/incremental/cleanup.
+9. [ ] Naming-debt cleanup and UI polish.
+10. [ ] Saints Row 2/3 adapters (VPP/xdelta/Juiced) after GTA IV proves the seam.
+
+## Next action
+
+Start with item 1: make `doctor`, `bootstrap verify`, `saves`, and `adopt` adapter-aware; add a GTA IV adapter health/bootstrap/save provider; keep SA behavior unchanged.
