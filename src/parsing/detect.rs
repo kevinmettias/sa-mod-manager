@@ -554,6 +554,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
             || lower.contains("recommended")
             || lower.contains("bonus")
             || lower.contains("compatibility")
+            || lower.contains("extra")
             || lower == "en"
             || lower == "pt";
 

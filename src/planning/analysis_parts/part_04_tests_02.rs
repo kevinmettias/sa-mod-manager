@@ -1,5 +1,60 @@
 ﻿
     #[test]
+    fn sibling_resolution_folders_are_mutually_exclusive_options()
+    {
+        let root = test_root("variant_resolution_folders");
+        let package = root.join("variants.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("720p/My Mod/data/fonts.dat", "small"),
+                ("1080p/My Mod/data/fonts.dat", "large"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(report.option_groups.contains(&"720p".to_string()));
+        assert!(report.option_groups.contains(&"1080p".to_string()));
+        assert!(
+            report
+                .context_hints
+                .iter()
+                .any(|hint| hint.contains("mutually exclusive variant folders"))
+        );
+
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        assert!(
+            plan.operations.is_empty(),
+            "a choice between variants must not install every variant"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn sibling_runtime_versions_are_one_family_but_unrelated_folders_are_not()
+    {
+        assert_eq!(
+            variant_family_key("AsiVersion"),
+            variant_family_key("WrapperVersion")
+        );
+        assert_eq!(
+            variant_family_key("Loadscreens 2K Definitive"),
+            variant_family_key("Loadscreens 4K Definitive")
+        );
+        assert!(variant_family_key("models").is_none());
+        assert!(variant_family_key("Proper Fixes").is_none());
+    }
+
+    #[test]
     fn readme_fuses_multiline_install_paragraph_context()
     {
         let root = test_root("readme_multiline_context");

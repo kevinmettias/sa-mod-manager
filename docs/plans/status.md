@@ -186,3 +186,9 @@ become explicit bootstrap candidates, and `generated_roots` +
 `import --refresh-roots` let corrected planner routing reach already-imported
 packages while preserving hand edits. Details and the open requirements are in
 `docs/plans/stress-test.md`.
+
+A follow-up stress batch added resolution/runtime/extra variant detection and
+option ownership: sibling variant folders are treated as one mutually
+exclusive choice instead of installing every copy, readme sentences naming one
+variant inherit that optionality, and `available_options` is refreshed from
+analysis while hand-added options are preserved.

@@ -348,6 +348,7 @@ fn classify_entries(report: &mut PackageReport)
     {
         classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
+    mark_variant_option_groups(&report.entries, &mut state);
 
     report.readmes = state.readmes;
     report.component_paths = state.component_paths;
@@ -355,6 +356,93 @@ fn classify_entries(report: &mut PackageReport)
     report.risks = state.risks;
     report.install_candidates = roots.into_values().collect();
     report.option_groups = state.option_roots.into_iter().collect();
+}
+
+/// Real packages ship the same payload several ways: resolution folders
+/// (`720p`, `1080p +`), texture sizes (`2K` / `4K`) or alternative runtimes
+/// (`AsiVersion` / `WrapperVersion`). Installing every sibling copies the same
+/// files onto themselves and the last one wins silently. Sibling folders whose
+/// names differ only by a variant marker are one choice, so each becomes an
+/// option group: skipped unless explicitly included.
+fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassificationState)
+{
+    // Work from the archive's top-level folders, not only from detected
+    // candidates: an alternative runtime can consist of files no detector
+    // recognises, and it is still the other half of a choice.
+    let mut top_folders: BTreeSet<&str> = BTreeSet::new();
+    for entry in entries
+    {
+        if let Some((folder, _)) = entry.path.split_once('/')
+            && !folder.is_empty()
+        {
+            top_folders.insert(folder);
+        }
+    }
+    let mut families: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for folder in top_folders
+    {
+        let Some(key) = variant_family_key(folder) else {
+            continue;
+        };
+        families
+            .entry(key)
+            .or_default()
+            .insert(folder.to_string());
+    }
+    for folders in families.values()
+    {
+        if folders.len() < 2
+        {
+            continue;
+        }
+        state.option_roots.extend(folders.iter().cloned());
+        state.context_hints.insert(
+            "mutually exclusive variant folders detected; include one with --include or the profile option list".to_string(),
+        );
+    }
+}
+
+/// Name key shared by sibling variant folders. `None` when the folder carries
+/// no variant marker, so ordinary folders are never treated as a choice.
+fn variant_family_key(folder: &str) -> Option<String>
+{
+    let lower = folder.to_ascii_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect();
+    if tokens.is_empty()
+    {
+        return None;
+    }
+    let is_resolution = |token: &str| {
+        let digits = token.strip_suffix('p').unwrap_or("");
+        (!digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit()))
+            || matches!(token, "2k" | "4k" | "8k")
+    };
+    if tokens.iter().any(|token| is_resolution(token))
+    {
+        let remaining: Vec<&str> = tokens
+            .iter()
+            .copied()
+            .filter(|token| !is_resolution(token))
+            .collect();
+        return Some(if remaining.is_empty() {
+            "resolution".to_string()
+        } else {
+            remaining.join(" ")
+        });
+    }
+    for marker in ["version", "edition", "variant", "preset", "alternative"]
+    {
+        if tokens
+            .iter()
+            .any(|token| *token == marker || token.ends_with(marker))
+        {
+            return Some(format!("kind:{marker}"));
+        }
+    }
+    return None;
 }
 
 fn classify_package_entry(

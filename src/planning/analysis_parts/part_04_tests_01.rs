@@ -1,4 +1,7 @@
-﻿    use super::{REVIEW_CONFIDENCE_ASSERTION, is_streaming_nodes, has_readme_injectable_table};
+﻿    use super::{
+        REVIEW_CONFIDENCE_ASSERTION, has_readme_injectable_table, is_streaming_nodes,
+        variant_family_key,
+    };
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
 

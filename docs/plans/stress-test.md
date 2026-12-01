@@ -32,6 +32,7 @@ The profile is a test fixture; restore the real profile with
 |---|---|---|
 | 1 | SA Essentials Pack, Open Limit Adjuster, Improved Streaming, SkyGfx Extended, Prop Vehicles, Missing Lampposts Fix, Silent's ASI Loader, Mod Loader 0.3.7 | 8 imported; `SAv2tov1.rar` refused as an installer payload |
 | 2 | Re-import of the five affected packages with `--refresh-roots` after the fixes below | roots deduplicated and re-routed |
+| 3 | Ethmods Graphics Preset, Real Weapon Sounds Sekiro, Loadscreens 4K, Mobile Font (PT-BR), ENB Series 0.430 | imported; variant folders became option groups (see F7) |
 
 ## Findings and fixes
 
@@ -109,6 +110,30 @@ matches the snapshot is planner-owned and is corrected (reported as
 “refreshed by the planner”); anything else is a hand edit and is kept.
 `import --refresh-roots` adopts corrected routing everywhere, for files that
 predate the snapshot.
+
+### F7. Variant folders were installed cumulatively
+
+Several packages ship the same payload several ways:
+
+- `Mobile Font (PT-BR)`: `- 720p/`, `1080p +/`, `720p ~ 1080p/`, each with the
+  same `Mobile Font Fixed/` tree.
+- `Loadscreens 4K Definitive`: `Loadscreens 2K Definitive/` and
+  `Loadscreens 4K Definitive/`, both targeting one ModLoader folder.
+- `ENB Series`: `AsiVersion/` and `WrapperVersion/` (the readme says "or").
+
+Every variant became its own root, so the same files were installed over each
+other and the last one won silently. Sibling top-level folders whose names
+differ only by a variant marker — a resolution (`720p`, `1080p`, `2K`, `4K`),
+or a `version`/`edition`/`variant`/`preset`/`alternative` word — are now one
+mutually exclusive family, recorded as option groups and skipped unless
+explicitly included (`import --include <folder>`, the profile option list, or
+`--all-options` when every option is genuinely wanted). Readme sentences that
+name one variant inherit the same optionality, and package folders whose name
+contains `extra` are optional as a whole.
+
+`mod.json`'s `available_options` is analysis-owned again (it was preserved as
+user-owned and kept stale values), while options added by hand are unioned
+into the detected list.
 
 ## Observed requirements not yet generalized
 

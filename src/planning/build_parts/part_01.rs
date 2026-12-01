@@ -200,6 +200,17 @@ fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
+    // A readme sentence can name one variant ("use the 1080p folder"); that is
+    // still a choice, not an instruction to install every alternative.
+    if is_optional_source(&source, &context.report.option_groups)
+        && !context.options.includes.contains(&source)
+    {
+        collections.warnings.push(format!(
+            "readme instruction skipped: {source} is an unselected variant/option: {}",
+            instruction.text
+        ));
+        return false;
+    }
     let target_kind = readme_target_kind(&target);
     let target_root = match path_from_package_root(&target) {
         Ok(path) => context.options.game_root.join(path),

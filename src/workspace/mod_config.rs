@@ -67,7 +67,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
 /// Fields a human owns after import: re-importing a newer package must not
 /// silently reset them. Unknown keys are also preserved so hand-added metadata
 /// (requires/conflicts/source_url) survives.
-const USER_OWNED_MOD_KEYS: [&str; 12] = [
+const USER_OWNED_MOD_KEYS: [&str; 11] = [
     "enabled",
     "default_load_order",
     "review",
@@ -79,7 +79,6 @@ const USER_OWNED_MOD_KEYS: [&str; 12] = [
     "package_id",
     "version",
     "notes",
-    "available_options",
 ];
 
 /// Merge one field of one install root. Routing fields (`target`, `kind`) are
@@ -178,6 +177,26 @@ fn merge_mod_config(
         if !merged.contains_key(key)
         {
             merged.insert(key.clone(), value.clone());
+        }
+    }
+
+    // Detected options can grow or shrink between versions; keep any options a
+    // human added by hand while adopting the freshly detected ones.
+    let old_options: Vec<serde_json::Value> = old
+        .get("available_options")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(options) = merged
+        .get_mut("available_options")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for option in old_options
+        {
+            if !options.contains(&option)
+            {
+                options.push(option);
+            }
         }
     }
 
@@ -624,6 +643,27 @@ mod tests
             notes.iter().any(|note| note.contains("refreshed by the planner")),
             "the refresh is reported"
         );
+    }
+
+    #[test]
+    fn reimport_adopts_new_detected_options_and_keeps_manual_ones()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["MyHandPickedOption"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["720p", "1080p"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let options = merged["available_options"].as_array().expect("options array");
+        assert!(options.contains(&serde_json::json!("720p")));
+        assert!(options.contains(&serde_json::json!("MyHandPickedOption")));
     }
 
     #[test]
