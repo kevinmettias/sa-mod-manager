@@ -36,7 +36,9 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   `pc/`, `platform/`, `TLAD/`, `TBoGT/`, `EFLC/`, `plugins/` or `scripts/` keeps
   that tree; contents are copied into the matching folder. The whole
   overlay-relative prefix is preserved (`update/common/data/...` stays under
-  `update/common`), never flattened into `update/`.
+  `update/common`), never flattened into `update/`. Because CE loads `update/`
+  over the base tree, preflight warns when the same path exists in both places
+  (the `update/` copy wins at runtime).
 - **RPF archives** — `.rpf`/`.img` packages are `img-pack` and require review.
   The manager does not edit RPF archives. Use OpenIV (or a mod's own `.oiv`)
   manually, then import loose results. A package carrying an RPF is never copied

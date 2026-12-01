@@ -502,9 +502,44 @@ pub(crate) fn collect_gta_iv_warnings(
             commandline.join(", ")
         ));
     }
+    // CE loads update/ over the base tree, so a base copy of an update/ path is
+    // dead weight at best and usually a stale duplicate.
+    let targets: BTreeSet<String> = index
+        .entries
+        .iter()
+        .map(|entry| entry.target.to_ascii_lowercase())
+        .collect();
+    let layered = layered_overlay_conflicts(&targets);
+    if !layered.is_empty()
+    {
+        let sample: Vec<String> = layered.iter().take(3).cloned().collect();
+        warnings.push(format!(
+            "{} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {})",
+            layered.len(),
+            sample.join(", ")
+        ));
+    }
     warnings.sort();
     warnings.dedup();
     return Ok(warnings);
+}
+
+/// Paths provided both in the base tree and under `update/`, where GTA IV's
+/// overlay makes the `update/` copy win at runtime. Returns the winning paths.
+fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
+{
+    let mut conflicts = Vec::new();
+    for target in targets
+    {
+        if let Some(rest) = target.strip_prefix("update/")
+            && targets.contains(rest)
+        {
+            conflicts.push(format!("update/{rest}"));
+        }
+    }
+    conflicts.sort();
+    conflicts.dedup();
+    return conflicts;
 }
 
 fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
@@ -711,6 +746,23 @@ mod tests
             .iter()
             .any(|line| line.contains("wholesale")));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn update_overlay_shadows_base_paths()
+    {
+        let targets: BTreeSet<String> = [
+            "common/data/x.dat",
+            "update/common/data/x.dat",
+            "pc/models/y.wdr",
+        ]
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+        assert_eq!(
+            layered_overlay_conflicts(&targets),
+            vec!["update/common/data/x.dat".to_string()]
+        );
     }
 
     #[test]
