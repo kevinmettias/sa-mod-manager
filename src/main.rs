@@ -63,6 +63,7 @@ mod prelude
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         print_install_plan, read_modloader_log, read_modloader_priorities,
         rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
+        winner_claims, winner_pattern_matches,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,

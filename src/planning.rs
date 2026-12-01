@@ -26,7 +26,10 @@ pub(crate) use content::{
     modloader_conflicts, modloader_managed_profile_name, per_mod_flags, read_modloader_log,
     read_modloader_priorities,
 };
-pub(crate) use copy_journal::{CopyPolicy, destination_winner_allows, should_skip_file};
+pub(crate) use copy_journal::{
+    CopyPolicy, destination_winner_allows, should_skip_file, winner_claims,
+    winner_pattern_matches,
+};
 pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
 pub(crate) use manual_edit::rewrite_game_file_journaled;

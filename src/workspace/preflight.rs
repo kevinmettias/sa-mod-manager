@@ -106,6 +106,14 @@ pub(crate) fn preflight_profile_verified(
                 "winner `{pattern}` names `{winner}`, which {reason}; no mod would copy that file"
             ));
         }
+        // Index-based checks: a pattern whose winner provides none of the files
+        // it matches, or two patterns that disagree on one target, also leaves
+        // files uncopied. Tolerate an unreadable config here the same way the
+        // loop below does.
+        if let Ok(problems) = super::compat::winner_override_problems(game_root, profile_name)
+        {
+            outcome.blockers.extend(problems);
+        }
     }
     let dependencies = super::dependencies::collect_dependency_status(game_root);
 

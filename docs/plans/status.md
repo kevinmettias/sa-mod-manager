@@ -47,7 +47,7 @@ All planned workstreams are implemented and verified. Follow-ups, in priority or
 
 1. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
 2. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
-3. Per-file conflict winner overrides in the UI (preflight now reports overwritten files).
+3. [x] Per-file conflict winner overrides in the UI (Play panel list/edit) and in reports: `conflicts` and `explain` now name the override winner (or `none` when an override suppresses every copy), and preflight blocks overrides whose winner provides none of the matched files or whose patterns disagree.
 4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
 5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
 6. Keep `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.

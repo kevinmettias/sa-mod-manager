@@ -35,6 +35,9 @@ pub(crate) struct ExplainedTarget
     pub(crate) category: String,
     pub(crate) providers: Vec<ProviderInfo>,
     pub(crate) winner: String,
+    /// The profile `winners` override that decided this target, when one applies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) winner_override: Option<String>,
     pub(crate) mergeable: bool,
 }
 
@@ -233,8 +236,61 @@ pub(crate) struct ProfileConflict
 {
     pub(crate) target: String,
     pub(crate) providers: Vec<String>,
+    /// The mod that materializes the file, after `winners` overrides. Empty when
+    /// a winner override suppresses every copy.
     pub(crate) winner: String,
+    /// The profile `winners` override that decided this target, when one applies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) winner_override: Option<String>,
     pub(crate) mergeable: bool,
+}
+
+/// Read a profile's `winners` map (pattern → mod id); empty when absent.
+fn profile_winner_map(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<BTreeMap<String, String>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let mut winners = BTreeMap::new();
+    if let Some(object) = profile
+        .extra
+        .get("winners")
+        .and_then(serde_json::Value::as_object)
+    {
+        for (pattern, winner) in object
+        {
+            if let Some(winner) = winner.as_str()
+            {
+                winners.insert(pattern.clone(), winner.to_string());
+            }
+        }
+    }
+    return Ok(winners);
+}
+
+/// The mod that actually materializes a target once `winners` claims are
+/// applied. No claims fall back to load order; agreeing claims must name a
+/// provider; disagreeing claims (or a claim no provider satisfies) leave
+/// nothing to copy, so the winner is `None`.
+fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>
+{
+    let Some(first) = claims.first() else {
+        return providers.last().cloned();
+    };
+    if !claims
+        .iter()
+        .all(|claim| claim.eq_ignore_ascii_case(first))
+    {
+        return None;
+    }
+    return providers
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(first))
+        .cloned();
 }
 
 /// Files overwritten by later mods in this profile. Used by preflight so a run
@@ -246,6 +302,7 @@ pub(crate) fn collect_profile_conflicts(
 {
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
+    let winners = profile_winner_map(game_root, profile_name)?;
     let mut conflicts = Vec::new();
     for entry in &index.entries
     {
@@ -253,15 +310,93 @@ pub(crate) fn collect_profile_conflicts(
         {
             continue;
         }
+        let claims = winner_claims(&winners, &entry.target);
+        let winner = pick_effective_winner(&entry.providers, &claims);
         conflicts.push(ProfileConflict {
             target: entry.target.clone(),
             providers: entry.providers.clone(),
-            winner: entry.winner().to_string(),
+            winner: winner.unwrap_or_default(),
+            winner_override: claims.first().cloned(),
             mergeable: is_mergeable_game_resource_file(&entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
     return Ok(conflicts);
+}
+
+/// Problems with a profile's `winners` overrides that would silently stop a file
+/// from being copied: a pattern naming a mod that provides none of the files it
+/// matches, or two patterns that disagree on the same target.
+pub(crate) fn winner_override_problems(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let winners = profile_winner_map(game_root, profile_name)?;
+    if winners.is_empty()
+    {
+        return Ok(Vec::new());
+    }
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let mut problems = Vec::new();
+    for (pattern, winner) in &winners
+    {
+        let matched: Vec<_> = index
+            .entries
+            .iter()
+            .filter(|entry| winner_pattern_matches(pattern, &entry.target))
+            .collect();
+        if matched.is_empty()
+        {
+            continue;
+        }
+        let provides_any = matched.iter().any(|entry| {
+            entry
+                .providers
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(winner))
+        });
+        if !provides_any
+        {
+            problems.push(format!(
+                "winner `{pattern}` names `{winner}`, which provides none of the {} file(s) it matches; no mod would copy them",
+                matched.len()
+            ));
+        }
+    }
+    const MAX_DISAGREEMENTS: usize = 3;
+    let mut disagreements = 0usize;
+    for entry in &index.entries
+    {
+        let claims = winner_claims(&winners, &entry.target);
+        let Some(first) = claims.first() else {
+            continue;
+        };
+        if claims
+            .iter()
+            .all(|claim| claim.eq_ignore_ascii_case(first))
+        {
+            continue;
+        }
+        disagreements += 1;
+        if disagreements <= MAX_DISAGREEMENTS
+        {
+            problems.push(format!(
+                "winner patterns disagree on `{}`: {}; no mod would copy it",
+                entry.target,
+                claims.join(", ")
+            ));
+        }
+    }
+    if disagreements > MAX_DISAGREEMENTS
+    {
+        problems.push(format!(
+            "{} more target(s) have disagreeing winner patterns",
+            disagreements - MAX_DISAGREEMENTS
+        ));
+    }
+    return Ok(problems);
 }
 
 fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
@@ -357,6 +492,34 @@ mod tests
     use super::*;
 
     #[test]
+    fn winner_overrides_decide_the_reported_winner()
+    {
+        let providers = vec!["earlier".to_string(), "later".to_string()];
+        assert_eq!(
+            pick_effective_winner(&providers, &[]).as_deref(),
+            Some("later")
+        );
+        assert_eq!(
+            pick_effective_winner(&providers, &["earlier".to_string()]).as_deref(),
+            Some("earlier")
+        );
+        // Provider spelling wins over the override's casing.
+        assert_eq!(
+            pick_effective_winner(&providers, &["EARLIER".to_string()]).as_deref(),
+            Some("earlier")
+        );
+        // A claim no provider satisfies, or two disagreeing claims, copies nothing.
+        assert_eq!(pick_effective_winner(&providers, &["missing".to_string()]), None);
+        assert_eq!(
+            pick_effective_winner(
+                &providers,
+                &["earlier".to_string(), "later".to_string()]
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn ignore_file_rule_fires_and_fix_writes_profile_list()
     {
         let root = env::temp_dir().join(format!(
@@ -418,6 +581,7 @@ pub(crate) fn explain_target(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let priorities = read_modloader_priorities(game_root);
+    let winners = profile_winner_map(game_root, profile_name)?;
     let normalized = normalize_path(query.trim()).to_ascii_lowercase();
     let mut matches = Vec::new();
     for entry in &index.entries
@@ -449,11 +613,14 @@ pub(crate) fn explain_target(
                 };
             })
             .collect();
+        let claims = winner_claims(&winners, &entry.target);
+        let winner = pick_effective_winner(&entry.providers, &claims);
         matches.push(ExplainedTarget {
             target: entry.target.clone(),
             category: format!("{:?}", entry.category),
             providers,
-            winner: entry.winner().to_string(),
+            winner: winner.unwrap_or_default(),
+            winner_override: claims.first().cloned(),
             mergeable: is_mergeable_game_resource_file(&entry.target),
         });
     }

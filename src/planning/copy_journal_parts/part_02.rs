@@ -95,6 +95,18 @@ mod tests
         assert!(destination_winner_allows(&winning, &dest, &root));
         let unrelated = root.join("CLEO").join("other.cs");
         assert!(destination_winner_allows(&losing, &unrelated, &root));
+        // Claims name every matching override; reporters and preflight use them
+        // to decide the effective winner without re-implementing matching.
+        assert_eq!(
+            winner_claims(&winners, "CLEO/shared.cs"),
+            vec!["winner".to_string()]
+        );
+        assert!(winner_claims(&winners, "data/other.cs").is_empty());
+        let with_name_only = BTreeMap::from([("shared.cs".to_string(), "winner".to_string())]);
+        assert_eq!(
+            winner_claims(&with_name_only, "CLEO/shared.cs"),
+            vec!["winner".to_string()]
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

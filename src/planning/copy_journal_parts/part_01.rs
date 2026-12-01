@@ -201,6 +201,41 @@ pub(crate) fn should_skip_file(patterns: &[String], relative: &Path) -> bool
     });
 }
 
+/// Whether a `winners` pattern matches a game-root-relative destination. A
+/// pattern with a slash matches the full relative path; a bare name matches the
+/// file name. `*` and `?` wildcards are supported, case-insensitively.
+pub(crate) fn winner_pattern_matches(pattern: &str, relative: &str) -> bool
+{
+    let pattern = pattern.trim().replace('\\', "/");
+    if pattern.is_empty()
+    {
+        return false;
+    }
+    let relative = relative.replace('\\', "/");
+    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
+    return if pattern.contains('/')
+    {
+        wildcard_match(&pattern, &relative)
+    }
+    else
+    {
+        wildcard_match(&pattern, file_name)
+    };
+}
+
+/// Every mod id named by a `winners` pattern that matches this destination.
+/// Empty means no override applies; two different ids mean nothing copies the
+/// file (each pattern suppresses the other's mod).
+pub(crate) fn winner_claims(winners: &BTreeMap<String, String>, relative: &str) -> Vec<String>
+{
+    return winners
+        .iter()
+        .filter_map(|(pattern, winner)| {
+            winner_pattern_matches(pattern, relative).then(|| winner.clone())
+        })
+        .collect();
+}
+
 /// Whether the currently copied mod is allowed to write `dest`: a matching
 /// `winners` pattern naming another mod suppresses this copy.
 pub(crate) fn destination_winner_allows(
@@ -217,28 +252,9 @@ pub(crate) fn destination_winner_allows(
         .unwrap_or(dest)
         .to_string_lossy()
         .replace('\\', "/");
-    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
-    for (pattern, winner) in winners
-    {
-        let pattern = pattern.trim().replace('\\', "/");
-        if pattern.is_empty() || winner.eq_ignore_ascii_case(policy.mod_id)
-        {
-            continue;
-        }
-        let matches = if pattern.contains('/')
-        {
-            wildcard_match(&pattern, &relative)
-        }
-        else
-        {
-            wildcard_match(&pattern, file_name)
-        };
-        if matches
-        {
-            return false;
-        }
-    }
-    return true;
+    return winner_claims(winners, &relative)
+        .iter()
+        .all(|winner| winner.eq_ignore_ascii_case(policy.mod_id));
 }
 
 fn wildcard_match(pattern: &str, text: &str) -> bool

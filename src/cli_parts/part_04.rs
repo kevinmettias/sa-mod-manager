@@ -247,14 +247,23 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     println!("{} file conflict(s):", conflicts.len());
     for conflict in &conflicts
     {
+        let winner = if conflict.winner.is_empty() {
+            "none (winner override)".to_string()
+        } else {
+            conflict.winner.clone()
+        };
+        let override_note = conflict
+            .winner_override
+            .as_ref()
+            .map(|over| format!(" [override: {over}]"))
+            .unwrap_or_default();
         println!(
-            "  {} -> winner {} (providers: {}){}",
+            "  {} -> winner {winner}{override_note} (providers: {}){}",
             if conflict.target.is_empty() {
                 "(game root)"
             } else {
                 conflict.target.as_str()
             },
-            conflict.winner,
             conflict.providers.join(", "),
             if conflict.mergeable { " [mergeable]" } else { "" }
         );
@@ -313,9 +322,19 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     for target in explanation.matches
     {
+        let winner = if target.winner.is_empty() {
+            "none (winner override)".to_string()
+        } else {
+            target.winner.clone()
+        };
+        let override_note = target
+            .winner_override
+            .as_ref()
+            .map(|over| format!(" [override: {over}]"))
+            .unwrap_or_default();
         println!(
-            "{} [{}] winner={} mergeable={}",
-            target.target, target.category, target.winner, target.mergeable
+            "{} [{}] winner={winner}{override_note} mergeable={}",
+            target.target, target.category, target.mergeable
         );
         for provider in target.providers
         {
