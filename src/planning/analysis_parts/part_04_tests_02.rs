@@ -50,10 +50,10 @@
         let mut state = EntryClassificationState::default();
         super::mark_shared_payload_options(&roots, &["iv"], &mut state);
 
-        assert!(state.option_roots.contains("Main Files"));
-        assert!(state.option_roots.contains("Minimal Edition"));
+        assert!(state.option_roots.contains("Main Files/common"));
+        assert!(state.option_roots.contains("Minimal Edition/common"));
         assert!(
-            !state.option_roots.contains("IV"),
+            !state.option_roots.contains("IV/common"),
             "adapter variant folders are cumulative, not alternatives"
         );
         assert!(

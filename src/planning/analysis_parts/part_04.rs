@@ -425,15 +425,20 @@ fn mark_shared_payload_options(
     let mut owners: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for candidate in roots.values()
     {
-        let Some((top, _)) = candidate.source_root.split_once('/') else {
+        let source = candidate.source_root.trim_matches('/');
+        let Some((top, _)) = source.split_once('/') else {
             continue;
         };
-        if variant_tokens
-            .iter()
-            .any(|token| token.eq_ignore_ascii_case(top))
+        if source == "."
+            || variant_tokens
+                .iter()
+                .any(|token| token.eq_ignore_ascii_case(top))
         {
             continue;
         }
+        // The alternative is the whole payload root, which can be nested
+        // (`Default/Nipple 1/Bush` beside `Default/Nipple 1/Trimmed`): use the
+        // candidate source, not only its first folder.
         for file in &candidate.file_paths
         {
             let Some(name) = file.rsplit('/').next() else {
@@ -444,7 +449,7 @@ fn mark_shared_payload_options(
             {
                 continue;
             }
-            owners.entry(name).or_default().insert(top.to_string());
+            owners.entry(name).or_default().insert(source.to_string());
         }
     }
     let mut alternatives: BTreeSet<String> = BTreeSet::new();

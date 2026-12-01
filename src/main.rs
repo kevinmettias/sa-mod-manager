@@ -51,6 +51,7 @@ mod prelude
         extract_archive_to_named_staging, is_nested_archive_entry,
         list_archive_entries_native, list_archive_failed_error_detail,
         collect_manual_payloads, missing_7zip_error_for_package, path_from_package_root,
+        synthesize_unrecognized_payloads,
         read_mod_config_json,
         read_package_text_file, read_profile_json, read_text_any_encoding, read_text_keeping_lines,
         write_package_manifest,

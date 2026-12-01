@@ -43,6 +43,70 @@ pub(crate) fn collect_manual_payloads(
     return payloads;
 }
 
+/// A package with no install candidates and no recognized manual artifacts
+/// would import as empty. Name its top-level payload paths instead, so the
+/// user sees what exists and can place it with the mod's instructions.
+pub(crate) fn synthesize_unrecognized_payloads(
+    entries: &[PackageEntry],
+    candidates: &[InstallCandidate],
+) -> Vec<ManualPayload>
+{
+    if !candidates.is_empty()
+    {
+        return Vec::new();
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut payloads = Vec::new();
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let top = path.split('/').next().unwrap_or(&path).to_string();
+        if top.is_empty() || seen.contains(&top) || is_documentation_name(&top)
+        {
+            continue;
+        }
+        seen.insert(top.clone());
+        let folder = path.contains('/');
+        payloads.push(ManualPayload {
+            path: top,
+            tool: "manual placement".to_string(),
+            reason: if folder
+            {
+                "no install rule recognises this folder; follow the mod's instructions or place it manually"
+                    .to_string()
+            }
+            else
+            {
+                "no install rule recognises this file; follow the mod's instructions or place it manually"
+                    .to_string()
+            },
+        });
+    }
+    payloads.sort_by(|left, right| left.path.cmp(&right.path));
+    return payloads;
+}
+
+fn is_documentation_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    if is_readme_name(&lower)
+    {
+        return true;
+    }
+    if matches!(lower.as_str(), "docs" | "documentation" | "licenses" | "license")
+    {
+        return true;
+    }
+    let Some((_, extension)) = lower.rsplit_once('.') else {
+        return false;
+    };
+    return matches!(
+        extension,
+        "txt" | "md" | "html" | "htm" | "url" | "lnk" | "pdf" | "doc" | "docx" | "rtf" | "jpg"
+            | "jpeg" | "nfo"
+    );
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -94,6 +158,26 @@ mod tests
         assert_eq!(paths, vec!["hud.wtd", "radar.img"]);
         assert!(payloads.iter().all(|payload| payload.tool == "OpenIV"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn packages_with_no_candidates_name_their_payload_paths()
+    {
+        let entries = vec![
+            entry("Shaders/RTGI.fx"),
+            entry("Shaders/qUINT.fxh"),
+            entry("Textures/bluenoise.png"),
+            entry("license agreement.txt"),
+            entry("README.md"),
+        ];
+        let payloads = synthesize_unrecognized_payloads(&entries, &[]);
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["Shaders", "Textures"]);
+        assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
+
+        // A detected candidate means the plan has a rule; no synthesis.
+        let with_candidate = synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")]);
+        assert!(with_candidate.is_empty());
     }
 
     #[test]

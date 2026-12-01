@@ -35,6 +35,7 @@ The profile is a test fixture; restore the real profile with
 | 3 | Ethmods Graphics Preset, Real Weapon Sounds Sekiro, Loadscreens 4K, Mobile Font (PT-BR), ENB Series 0.430 | imported; variant folders became option groups (see F7) |
 | 4 | GTA IV: NoCursorEscape, Sprint In Interiors, Bullet Penetration, Beaten & Bruised, Improved Animations, LibertyTweaks, Responsive Plus, ExtraOptions, map/radar, Hi-Res Misc, Trilogy HD Protagonists, Allagga, Radio Restorer, Realistic Handling & Physics | 14 in the GTA IV `stress-test` profile; overlay routing and alternative-folder detection fixed (F10, F11) |
 | 5 | GTA V: WeaponLimitsAdjuster, HeapAdjuster, ExtendedCameraSettings, ResourceAdjuster, PackfileLimitAdjuster, MenyooSP, ScriptHookV, Lively World Expansion, ReShade GI preset, one add-on car | 10 in the GTA V `stress-test` profile; option-segment, folder-preservation, runtime-file guard and .oiv manual fixes (F13) |
+| 6 | Saints Row 2: No-Intro fix, Gentlemen of the Row, FullModPack, Female Nude standalone (Resolution Fix refused as an installer) | 4 in the SR2 `stress-test` profile; readme path containment, nested alternatives and unrecognised-payload safety net (F14) |
 
 ## Findings and fixes
 
@@ -228,6 +229,27 @@ does install are filtered out, so a readme-driven root is never double-listed.
 - ReShade presets (`Shaders/`, `Textures/`, a license) still have no detector
   and no manual rule: they remain an open case for the unrecognised-payload
   safety net.
+
+### F14. Saints Row 2 batch: escaping readmes, nested choices, empty imports
+
+- Gentlemen of the Row's readme produced an install root whose source was the
+  **absolute path `E:/Mods/sr2`**. Readme- and manifest-derived sources are now
+  validated with the same containment rule as targets (no drive letters, no
+  `..`); unsafe instructions are skipped with a warning instead of becoming
+  operations.
+- The standalone texture mod shipped alternatives several folders deep
+  (`Defualt/Nipple 1/Bush`, `…/Trimmed`, `Pale/…`). Alternative detection used
+  only the top-level folder, so nothing there could be compared. It now marks
+  the whole candidate source root, at any depth: the package imports with 24
+  options and zero default roots instead of installing every combination over
+  itself.
+- `SR2No-IntroFix` contains only `videos/*.bik` and a readme: no candidate, no
+  extension rule, so it imported empty. A safety net now names top-level
+  payload paths for any package with **no candidates and no recognised manual
+  artifacts** (`Shaders`, `Textures`, `videos`, …) with tool `manual placement`;
+  paths covered by an accepted install root are filtered at import. The same
+  change closes the ReShade preset case in the GTA V profile.
+- `Resolution Fix` is correctly refused as an executable installer payload.
 
 ## Open GTA IV findings
 

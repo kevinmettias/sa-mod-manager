@@ -239,3 +239,12 @@ root (ScriptHookV's bin no longer copies dinput8.dll/ScriptHookV.dll silently;
 the journal records blocked_bootstrap). Nested .oiv packages are manual
 payloads (OpenIV). ReShade-style resource packs remain an open "unrecognised
 payload" case.
+
+A Saints Row 2 stress batch (4 mods) added the containment and safety
+generalizations the imports demanded: readme/manifest sources are validated
+like targets (Gentlemen of the Row's readme named an absolute path), shared-
+payload alternatives are matched at any depth (the standalone texture mod now
+imports as 24 options and zero roots), and packages with no candidates and no
+manual artifacts name their top-level payload paths as `manual placement`
+instead of importing empty (SR2 videos, ReShade Shaders/Textures). Resolution
+Fix is refused as an installer payload.

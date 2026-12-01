@@ -121,6 +121,13 @@ fn push_manifest_operation(
 )
 {
     let source = normalize_path(&root.source);
+    if path_from_package_root(&source).is_err()
+    {
+        collections.warnings.push(format!(
+            "manifest source skipped: unsafe or absolute path `{source}`"
+        ));
+        return;
+    }
     if !root.enabled || options.excludes.contains(&source)
     {
         return;
@@ -200,6 +207,16 @@ fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
+    // Readme prose can name an absolute path or escape the package. Never turn
+    // that into an operation: the plan's source is joined under the package.
+    if path_from_package_root(&source).is_err()
+    {
+        collections.warnings.push(format!(
+            "readme instruction skipped: unsafe or absolute source `{source}`: {}",
+            instruction.text
+        ));
+        return false;
+    }
     // A readme sentence can name one variant ("use the 1080p folder"); that is
     // still a choice, not an instruction to install every alternative.
     if is_optional_source(&source, &context.report.option_groups)
