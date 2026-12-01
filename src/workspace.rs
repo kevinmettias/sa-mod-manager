@@ -36,7 +36,7 @@ mod state_report;
 mod trash;
 mod wrap;
 
-pub(crate) use adopt::{AdoptReport, collect_adopt_report};
+pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use compat::{

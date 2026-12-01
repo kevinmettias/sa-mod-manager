@@ -374,6 +374,177 @@ fn direct_changes(game_root: &Path) -> Vec<DirectChange>
     return changes;
 }
 
+/// Result of turning the installed ModLoader state into a draft profile.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AdoptApply
+{
+    pub(crate) profile: String,
+    pub(crate) matched: usize,
+    pub(crate) local: usize,
+    pub(crate) skipped_bootstrap: usize,
+    pub(crate) skipped_direct: usize,
+}
+
+/// Create a profile that mirrors the installed `modloader/` folders without
+/// copying files. Matched manager mods are referenced; unmatched folders get a
+/// local-package manifest whose `source_root` is the live game folder, so a run
+/// is a no-op copy (and disabling the entry never deletes game files).
+pub(crate) fn apply_adopt(
+    game_root: &Path,
+    profile_name: &str,
+    activate: bool,
+) -> Result<AdoptApply, AppError>
+{
+    let report = collect_adopt_report(game_root)?;
+    if report.candidates.is_empty()
+    {
+        return Err(AppError::Usage(
+            "nothing to adopt: no modloader folders found".to_string(),
+        ));
+    }
+    let profile_name = safe_name(profile_name);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    if profile_path.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "profile `{profile_name}` already exists"
+        )));
+    }
+    let priorities = read_modloader_priorities(game_root);
+    let state = state_directory(game_root);
+    let mut entries = Vec::new();
+    let mut matched = 0usize;
+    let mut local = 0usize;
+    for (index, candidate) in report.candidates.iter().enumerate()
+    {
+        let (config_path, is_local) = if let Some(id) = &candidate.matched_mod
+        {
+            let path = state.join("mods").join(id).join("mod.json");
+            if path.is_file()
+            {
+                (path, false)
+            }
+            else
+            {
+                (create_local_package(game_root, candidate)?, true)
+            }
+        }
+        else
+        {
+            (create_local_package(game_root, candidate)?, true)
+        };
+        if is_local
+        {
+            local += 1;
+        }
+        else
+        {
+            matched += 1;
+        }
+        let load_order = priorities
+            .as_ref()
+            .map(|priorities| priorities.for_folder(&candidate.folder))
+            .unwrap_or((100 + index) as i32);
+        entries.push(ProfileModEntry {
+            id: config_id(&config_path).unwrap_or_else(|| safe_name(&candidate.folder)),
+            enabled: true,
+            load_order,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+    }
+    let mut profile = ProfileJson {
+        name: profile_name.clone(),
+        mods: entries,
+        ..Default::default()
+    };
+    profile.extra.insert(
+        "adopted_from".to_string(),
+        serde_json::Value::String(game_root.display().to_string()),
+    );
+    write_profile_json(game_root, &profile)?;
+    if activate
+    {
+        set_active_profile(game_root, &profile_name)?;
+    }
+    return Ok(AdoptApply {
+        profile: profile_name,
+        matched,
+        local,
+        skipped_bootstrap: report.bootstrap.len() + report.root_asis.len(),
+        skipped_direct: report.direct_changes.len(),
+    });
+}
+
+fn create_local_package(
+    game_root: &Path,
+    candidate: &AdoptCandidate,
+) -> Result<PathBuf, AppError>
+{
+    let state = state_directory(game_root);
+    let base = safe_name(&format!("local_{}", candidate.folder));
+    let mut id = base.clone();
+    let mut suffix = 2;
+    while state.join("mods").join(&id).exists()
+        || state.join("local-packages").join(&id).exists()
+    {
+        id = format!("{base}_{suffix}");
+        suffix += 1;
+    }
+    let manifest_dir = state.join("local-packages").join(&id);
+    fs::create_dir_all(&manifest_dir)?;
+    let manifest = serde_json::json!({
+        "version": 1,
+        "id": id,
+        "name": candidate.folder,
+        "source": candidate.path,
+        "folder": candidate.folder,
+        "files": candidate.files,
+        "bytes": candidate.bytes,
+        "created_unix": unix_now(),
+    });
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize local package: {err}")))?;
+    write_text_atomic(&manifest_dir.join("manifest.json"), &format!("{text}\n"))?;
+
+    let config_dir = state.join("mods").join(&id);
+    fs::create_dir_all(&config_dir)?;
+    let config = serde_json::json!({
+        "version": 1,
+        "id": id,
+        "name": candidate.folder,
+        "package": candidate.path,
+        "source_root": candidate.path,
+        "enabled": true,
+        "shape": "modloader-folder",
+        "review": "auto",
+        "install_roots": [{
+            "source": ".",
+            "target": format!("modloader/{}", candidate.folder),
+            "kind": "modloader",
+            "enabled": true,
+            "optional": false
+        }]
+    });
+    let config_text = serde_json::to_string_pretty(&config)
+        .map_err(|err| AppError::Tool(format!("serialize adopted mod: {err}")))?;
+    let config_path = config_dir.join("mod.json");
+    write_text_atomic(&config_path, &format!("{config_text}\n"))?;
+    log_info!("adopted local package {} from {}", id, candidate.path);
+    return Ok(config_path);
+}
+
+fn config_id(path: &Path) -> Option<String>
+{
+    return path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str)
+        .map(str::to_string);
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -422,7 +593,56 @@ mod tests
             .expect("UnknownMod is listed");
         assert!(unknown.matched_mod.is_none());
         assert!(!game_root.join("library").exists(), "adopt must not copy");
-
         fs::remove_dir_all(&game_root).expect("remove the test fixture");
+    }
+
+    #[test]
+    fn apply_creates_a_profile_without_copying_files()
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-apply-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        for folder in ["KnownMod", "UnknownMod"]
+        {
+            fs::create_dir_all(game_root.join("modloader").join(folder))
+                .expect("create fixture");
+            fs::write(
+                game_root.join("modloader").join(folder).join("file.dff"),
+                b"x",
+            )
+            .expect("write fixture");
+        }
+        let known_dir = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("known");
+        fs::create_dir_all(&known_dir).expect("create fixture");
+        fs::write(
+            known_dir.join("mod.json"),
+            r#"{"version":1,"id":"known","package":"known","install_roots":[{"source":".","target":"modloader/KnownMod","kind":"modloader"}]}"#,
+        )
+        .expect("write fixture");
+
+        let result = apply_adopt(&game_root, "adopted", false).expect("apply adopt");
+        assert_eq!(result.matched, 1);
+        assert_eq!(result.local, 1);
+        let profile = read_profile_json(
+            &game_root
+                .join(".sa-mod-manager")
+                .join("profiles")
+                .join("adopted.json"),
+        )
+        .expect("read adopted profile");
+        assert_eq!(profile.mods.len(), 2);
+        assert!(!game_root.join(".sa-mod-manager").join("library").exists());
+        assert!(game_root
+            .join(".sa-mod-manager")
+            .join("local-packages")
+            .join("local_unknownmod")
+            .join("manifest.json")
+            .is_file());
+        fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 }

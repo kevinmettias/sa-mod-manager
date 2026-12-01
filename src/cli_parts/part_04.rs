@@ -1610,6 +1610,9 @@ fn handle_bootstrap_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut apply = false;
+    let mut activate = false;
+    let mut profile_name: Option<String> = None;
     let mut game_root = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -1617,6 +1620,14 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--apply" => apply = true,
+            "--activate" => activate = true,
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile_name = Some(safe_name(&value));
+            }
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -1629,6 +1640,26 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
+    if apply
+    {
+        let name = profile_name.unwrap_or_else(|| {
+            format!("adopted-{}", human_datetime(unix_now()).replace([':', ' '], "-"))
+        });
+        let result = apply_adopt(&game_root, &name, activate)?;
+        println!("adopted profile: {}", result.profile);
+        println!(
+            "matched: {}, local packages: {}, bootstrap skipped: {}, direct changes skipped: {}",
+            result.matched,
+            result.local,
+            result.skipped_bootstrap,
+            result.skipped_direct
+        );
+        if activate
+        {
+            println!("active profile: {}", result.profile);
+        }
+        return Ok(());
+    }
     let report = collect_adopt_report(&game_root)?;
     if json
     {
