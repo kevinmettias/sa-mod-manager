@@ -191,6 +191,11 @@ impl SanAndreasModUi
                 {
                     self.export_oiv_from_ui();
                 }
+                ui.checkbox(&mut self.inputs.oiv_all_files, "Include all files")
+                    .on_hover_text(
+                        "Package every file, not only recognized content extensions (needed for \
+                         some configs and text files)",
+                    );
             });
         }
 

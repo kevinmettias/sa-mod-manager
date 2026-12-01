@@ -126,6 +126,8 @@ pub(super) struct UiInputs
     pub(super) oiv_mod_id: String,
     pub(super) oiv_archive: String,
     pub(super) oiv_destination: String,
+    /// Include every file (not just content extensions) in an OpenIV package.
+    pub(super) oiv_all_files: bool,
 }
 
 

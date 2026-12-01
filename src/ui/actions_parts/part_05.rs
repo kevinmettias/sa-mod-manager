@@ -53,7 +53,7 @@ impl SanAndreasModUi
             source_subdir: None,
             output: None,
             includes: &[],
-            all_files: false,
+            all_files: self.inputs.oiv_all_files,
         };
         match export_oiv(request)
         {

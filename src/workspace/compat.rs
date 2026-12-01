@@ -474,6 +474,13 @@ pub(crate) fn collect_gta_iv_warnings(
             "this profile deploys {plugin_files} file(s) under plugins/ but no ASI loader (dinput8.dll or dsound.dll) is in the game root; none will load"
         ));
     }
+    if game_root.join("dinput8.dll").is_file() && game_root.join("dsound.dll").is_file()
+    {
+        warnings.push(
+            "both dinput8.dll and dsound.dll ASI loaders are present; plugins can load twice — keep only one"
+                .to_string(),
+        );
+    }
     // ScriptHookDotNet scripts load only through their loader pair.
     let net_scripts = index
         .entries
@@ -716,6 +723,12 @@ mod tests
         assert!(!warnings
             .iter()
             .any(|line| line.contains("wholesale")));
+
+        // Two proxy loaders can double-load plugins.
+        fs::write(root.join("dinput8.dll"), b"dll").expect("write fixture");
+        fs::write(root.join("dsound.dll"), b"dll").expect("write fixture");
+        let duplicated = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        assert!(duplicated.iter().any(|line| line.contains("load twice")));
 
         // An adopted identity root already contains update.rpf; it copies
         // nothing, so it must not raise the wholesale-replacement warning.

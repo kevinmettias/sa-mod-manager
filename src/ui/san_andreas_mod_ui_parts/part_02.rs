@@ -36,6 +36,7 @@ impl SanAndreasModUi
                 oiv_mod_id: String::new(),
                 oiv_archive: "update/update.rpf".to_string(),
                 oiv_destination: String::new(),
+                oiv_all_files: false,
             },
             selected_profile,
             status: String::new(),
