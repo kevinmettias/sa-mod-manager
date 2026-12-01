@@ -223,7 +223,7 @@ pub(crate) fn import_profile_order(
     let mut unmatched = Vec::new();
     for name in parse_import_list(&text, mo2)
     {
-        let candidates = match_enabled_ids(&matchable, &name);
+        let candidates = match_mods(&matchable, &name);
         let Some(id) = candidates.first().cloned() else {
             unmatched.push(name);
             continue;
@@ -406,13 +406,13 @@ impl<'a> LootEdges<'a>
         {
             return;
         }
-        let target_ids = match_enabled_ids(self.matchable, target);
+        let target_ids = match_mods(self.matchable, target);
         if target_ids.is_empty()
         {
             self.push_missing(subject, relation, target);
             return;
         }
-        let subject_ids = match_enabled_ids(self.matchable, subject);
+        let subject_ids = match_mods(self.matchable, subject);
         for subject_id in &subject_ids
         {
             for target_id in &target_ids
@@ -546,7 +546,7 @@ fn build_loot_constraints(
         {
             continue;
         }
-        let subject_ids = match_enabled_ids(matchable, name);
+        let subject_ids = match_mods(matchable, name);
         if subject_ids.is_empty()
         {
             edges.unmatched.push(name.to_string());
@@ -635,7 +635,7 @@ fn add_mod_config_constraints(
         };
         for token in &config.priority_above
         {
-            let matched = match_enabled_ids(matchable, token);
+            let matched = match_mods(matchable, token);
             let report_id = format!("{}:priority_above:{token}", entry.id);
             for before in &matched
             {
@@ -691,7 +691,7 @@ fn add_declared_metadata_constraints(
                 "before" => false,
                 _ => continue,
             };
-            let matched = match_enabled_ids(matchable, &dependency.id);
+            let matched = match_mods(matchable, &dependency.id);
             let (before_id, after_id) = if dependency_loads_first
             {
                 (dependency.id.clone(), entry.id.clone())
@@ -760,8 +760,8 @@ fn add_catalog_constraints(
     }
     for rule in super::priority_constraints()
     {
-        let above = match_enabled_ids(matchable, &rule.above);
-        let below = match_enabled_ids(matchable, &rule.below);
+        let above = match_mods(matchable, &rule.above);
+        let below = match_mods(matchable, &rule.below);
         if above.is_empty() || below.is_empty()
         {
             reports.push(ConstraintReport {
@@ -811,10 +811,46 @@ fn report_for_constraint(constraint: &LoadOrderConstraint, status: &str) -> Cons
 /// name and every install root's source/target. Catalog tokens were authored
 /// against ModLoader folder names (`RoSA Project Evolved`), which are often not
 /// the mod id, so matching only ids would report present mods as missing.
-struct MatchableMod
+pub(crate) struct MatchableMod
 {
-    id: String,
-    haystack: String,
+    pub(crate) id: String,
+    pub(crate) haystack: String,
+}
+
+/// The text a rule token may match for one mod: its id, display name, install
+/// roots and the ids/names its own package metadata declares. Ecosystem ids
+/// (Fabric/Forge `modId`) often differ from the manager's library id, so
+/// metadata is part of the haystack too.
+pub(crate) fn matchable_for(id: &str, config: Option<&ModConfigJson>) -> MatchableMod
+{
+    let mut parts = vec![id.to_string()];
+    if let Some(config) = config
+    {
+        if let Some(name) = &config.name
+        {
+            parts.push(name.clone());
+        }
+        for root in &config.install_roots
+        {
+            parts.push(root.source.clone());
+            parts.push(root.target.clone());
+        }
+        for metadata in &config.package_metadata
+        {
+            if let Some(metadata_id) = &metadata.id
+            {
+                parts.push(metadata_id.clone());
+            }
+            if let Some(metadata_name) = &metadata.name
+            {
+                parts.push(metadata_name.clone());
+            }
+        }
+    }
+    return MatchableMod {
+        id: id.to_string(),
+        haystack: normalize_match_text(&parts.join(" ")),
+    };
 }
 
 fn matchable_mods(game_root: &Path, enabled: &[&ProfileModEntry]) -> Vec<MatchableMod>
@@ -822,27 +858,12 @@ fn matchable_mods(game_root: &Path, enabled: &[&ProfileModEntry]) -> Vec<Matchab
     return enabled
         .iter()
         .map(|entry| {
-            let mut parts = vec![entry.id.clone()];
             let config_path = state_directory(game_root)
                 .join("mods")
                 .join(&entry.id)
                 .join("mod.json");
-            if let Ok(config) = read_mod_config_json(&config_path)
-            {
-                if let Some(name) = &config.name
-                {
-                    parts.push(name.clone());
-                }
-                for root in &config.install_roots
-                {
-                    parts.push(root.source.clone());
-                    parts.push(root.target.clone());
-                }
-            }
-            return MatchableMod {
-                id: entry.id.clone(),
-                haystack: normalize_match_text(&parts.join(" ")),
-            };
+            let config = read_mod_config_json(&config_path).ok();
+            return matchable_for(&entry.id, config.as_ref());
         })
         .collect();
 }
@@ -868,9 +889,9 @@ fn normalize_match_text(value: &str) -> String
     return mapped.split_whitespace().collect::<Vec<_>>().join(" ");
 }
 
-/// Enabled mods matching a token. An exact normalized id match wins so a short
+/// Mods matching a token. An exact normalized id match wins so a short
 /// fragment cannot drag in unrelated mods when the exact id is present.
-fn match_enabled_ids(matchable: &[MatchableMod], token: &str) -> Vec<String>
+pub(crate) fn match_mods(matchable: &[MatchableMod], token: &str) -> Vec<String>
 {
     let token = normalize_match_text(token);
     if token.is_empty()
@@ -939,16 +960,16 @@ mod tests
     fn exact_id_match_wins_over_substring()
     {
         let mods = matchable(&["rosa", "rosa-project-evolved", "proper-fixes"]);
-        assert_eq!(match_enabled_ids(&mods, "rosa"), vec!["rosa".to_string()]);
+        assert_eq!(match_mods(&mods, "rosa"), vec!["rosa".to_string()]);
         assert_eq!(
-            match_enabled_ids(&mods, "proper_fixes"),
+            match_mods(&mods, "proper_fixes"),
             vec!["proper-fixes".to_string()]
         );
         assert_eq!(
-            match_enabled_ids(&mods, "project"),
+            match_mods(&mods, "project"),
             vec!["rosa-project-evolved".to_string()]
         );
-        assert!(match_enabled_ids(&mods, "absent").is_empty());
+        assert!(match_mods(&mods, "absent").is_empty());
     }
 
     fn loot_rule(
@@ -1073,11 +1094,11 @@ mod tests
             },
         ];
         assert_eq!(
-            match_enabled_ids(&mods, "RoSA Project Evolved"),
+            match_mods(&mods, "RoSA Project Evolved"),
             vec!["rosa_evolved_june".to_string()]
         );
         assert_eq!(
-            match_enabled_ids(&mods, "Proper Fixes"),
+            match_mods(&mods, "Proper Fixes"),
             vec!["proper_fixes_for_rosa_evolved".to_string()]
         );
     }

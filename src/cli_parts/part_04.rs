@@ -1643,6 +1643,9 @@ fn review_state_for_shape(game_root: &Path, mod_id: &str) -> String
 fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut declared = false;
+    let mut satisfy = false;
+    let mut profile: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut write_catalog: Option<PathBuf> = None;
     let mut iter = arguments.into_iter();
@@ -1651,6 +1654,18 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--declared" => declared = true,
+            "--satisfy" =>
+            {
+                satisfy = true;
+                declared = true;
+            }
+            "--profile" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--profile requires a name"))?;
+                profile = Some(safe_name(&value));
+            }
             "--write-catalog" => {
                 write_catalog = Some(PathBuf::from(
                     iter.next()
@@ -1674,8 +1689,119 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("wrote dependency catalog template: {}", path.display());
         println!("fill in source.url and source.sha256, then set `dependency_catalog` to this path");
     }
+    if declared
+    {
+        let profile_name = profile.unwrap_or_else(|| read_active_profile(&game_root));
+        if satisfy
+        {
+            let report = satisfy_declared_dependencies(&game_root, &profile_name)?;
+            return print_satisfy_report(&report, json);
+        }
+        let requirements = collect_declared_requirements(&game_root, &profile_name)?;
+        return print_declared_requirements(&profile_name, &requirements, json);
+    }
     let statuses = collect_dependency_status(&game_root);
     return print_dependencies(&statuses, json);
+}
+
+fn print_declared_requirements(
+    profile: &str,
+    requirements: &[DeclaredRequirement],
+    json: bool,
+) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(requirements)
+            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if requirements.is_empty()
+    {
+        println!("profile `{profile}`: no package-declared dependencies");
+        return Ok(());
+    }
+    println!("declared dependencies for profile `{profile}`:");
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for requirement in requirements
+    {
+        *counts.entry(requirement.status.as_str()).or_default() += 1;
+        print_declared_line(requirement);
+    }
+    let summary: Vec<String> = counts
+        .iter()
+        .map(|(status, count)| format!("{count} {status}"))
+        .collect();
+    println!(
+        "{} requirement(s): {}",
+        requirements.len(),
+        summary.join(", ")
+    );
+    return Ok(());
+}
+
+fn print_satisfy_report(report: &DeclaredSatisfyReport, json: bool) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(report)
+            .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "profile `{}`: {} declared requirement(s); {} provider(s) enabled, {} missing",
+        report.profile,
+        report.requirements,
+        report.enabled.len(),
+        report.missing.len()
+    );
+    for enabled in &report.enabled
+    {
+        println!(
+            "  enabled `{}` for {} -> {}",
+            enabled.provider, enabled.dependent, enabled.dependency
+        );
+    }
+    for requirement in &report.missing
+    {
+        print_declared_line(requirement);
+    }
+    return Ok(());
+}
+
+fn print_declared_line(requirement: &DeclaredRequirement)
+{
+    let version = requirement
+        .version
+        .as_deref()
+        .map(|version| format!(" {version}"))
+        .unwrap_or_default();
+    let provider = requirement
+        .provider
+        .as_deref()
+        .map(|provider| {
+            format!(
+                "; provider `{provider}`{}",
+                if requirement.provider_enabled {
+                    ""
+                } else {
+                    " (disabled)"
+                }
+            )
+        })
+        .unwrap_or_default();
+    println!(
+        "  [{}] {} {} `{}{}`{} ({})",
+        requirement.status,
+        requirement.dependent,
+        requirement.kind,
+        requirement.dependency,
+        version,
+        provider,
+        requirement.evidence
+    );
 }
 
 fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>

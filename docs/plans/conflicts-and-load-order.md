@@ -167,9 +167,9 @@ patch:
    `MAST` master files as `after` declarations (a master loads first).
    Ordering declarations feed the load-order solver as `mod-metadata` edges;
    the rest is evidence for preflight and `mod info`. `pack.mcmeta`
-   resource-pack metadata (format + description) is also recorded. Remaining:
-   using declared dependencies to auto-satisfy requirements. **LOOT and MO2
-   import are in** (see item 5). MO2:
+   resource-pack metadata (format + description) is also recorded. Declared
+   `requires`/`conflicts` are evaluated and satisfiable (item 7). **LOOT and
+   MO2 import are in** (see item 5). MO2:
    `load-order --import-list <modlist.txt> [--mo2]` applies an MO2 modlist
    (top = highest priority, so the list is reversed) or a plain ordered list
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
@@ -200,6 +200,21 @@ patch:
    the smoke suite proves apply-and-restore end to end. Still to come:
    format-aware `set-key`/`remove-key` operations, a UI editor, and expressing
    patches as portable files for manual application.
+7. **Done: declared-dependency satisfaction.** `deps --declared [--profile
+   name]` evaluates every enabled mod's package metadata `requires`/`conflicts`
+   against the imported library through the same id/name/install-root/metadata
+   matcher the solver uses, so an ecosystem id (`fabric-api`, a Forge `modId`,
+   a declared package id) finds the imported package even when the manager's
+   library id differs. Statuses are `satisfied`, `available` (provider imported
+   but not enabled), `platform` (loader/runtime ids the ecosystem supplies:
+   minecraft, forge, neoforge, fabricloader, java) and `missing`; a mandatory
+   `conflicts` with an enabled provider is `conflicting`. `deps --satisfy`
+   enables the imported providers a requirement needs and nothing else — it
+   never downloads. Preflight (every adapter) blocks on a missing mandatory
+   provider or a declared conflict, and warns on an imported-but-disabled
+   provider, naming `deps --satisfy`. The same pass made package metadata part
+   of every rule-token haystack, so load-order and dependency rules can name
+   ecosystem ids.
 
 ## Non-goals
 

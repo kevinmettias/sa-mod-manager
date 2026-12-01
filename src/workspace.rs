@@ -5,6 +5,7 @@ mod cleo_deps;
 mod compat;
 mod cleo_diagnostics;
 mod content_identity;
+mod declared_dependencies;
 mod dependencies;
 mod doctor;
 mod executables;
@@ -45,8 +46,8 @@ pub(crate) use profile_patch::{
     AddProfilePatch, add_profile_patch, clear_profile_patches, list_profile_patches,
 };
 pub(crate) use load_order::{
-    ConstraintReport, OrderedMod, apply_load_order, import_loot_order, import_profile_order,
-    plan_load_order,
+    ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order,
+    import_profile_order, match_mods, matchable_for, plan_load_order,
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
@@ -55,6 +56,11 @@ pub(crate) use compat::{
     pick_effective_winner, profile_winner_map,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};
+pub(crate) use declared_dependencies::{
+    DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+    DeclaredRequirement, DeclaredSatisfyReport, collect_declared_requirements,
+    satisfy_declared_dependencies,
+};
 pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
 };

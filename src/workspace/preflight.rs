@@ -335,6 +335,8 @@ pub(crate) fn preflight_profile_verified(
         )),
     }
 
+    push_declared_findings(&mut outcome, game_root, profile_name);
+
     outcome.blockers.sort();
     outcome.blockers.dedup();
     outcome.warnings.sort();
@@ -352,6 +354,58 @@ pub(crate) fn preflight_profile_verified(
         }
     }
     return Ok(outcome);
+}
+
+/// Package-declared dependencies (Fabric/Forge `depends`/`breaks`) are checked
+/// for every adapter: an enabled mod whose mandatory requirement no imported
+/// mod provides cannot work, and one whose provider is merely disabled is a
+/// one-command fix.
+fn push_declared_findings(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
+{
+    match collect_declared_requirements(game_root, profile_name)
+    {
+        Ok(requirements) =>
+        {
+            for requirement in &requirements
+            {
+                record_declared_finding(outcome, requirement);
+            }
+        }
+        Err(err) => outcome.warnings.push(format!(
+            "declared package dependencies could not be evaluated: {err}"
+        )),
+    }
+}
+
+fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &DeclaredRequirement)
+{
+    match requirement.status.as_str()
+    {
+        DECLARED_STATUS_MISSING =>
+        {
+            outcome.blockers.push(format!(
+                "{} declares required dependency `{}` ({}), which no imported or enabled mod provides",
+                requirement.dependent, requirement.dependency, requirement.evidence
+            ));
+        }
+        DECLARED_STATUS_AVAILABLE =>
+        {
+            let provider = requirement.provider.as_deref().unwrap_or("an imported mod");
+            outcome.warnings.push(format!(
+                "{} declares required dependency `{}`, provided by imported mod `{provider}` but not enabled; run `deps --satisfy`",
+                requirement.dependent, requirement.dependency
+            ));
+        }
+        DECLARED_STATUS_CONFLICTING =>
+        {
+            let provider = requirement.provider.as_deref().unwrap_or("another mod");
+            outcome.blockers.push(format!(
+                "{} declares a conflict with `{}`, provided by enabled mod `{provider}` ({}); disable one of them",
+                requirement.dependent, requirement.dependency, requirement.evidence
+            ));
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

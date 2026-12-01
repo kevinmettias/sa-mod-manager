@@ -302,6 +302,22 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A declared-dependency pass turned package metadata into an actionable
+dependency model (`workspace/declared_dependencies.rs`), general across games:
+every enabled mod's Fabric/Forge `requires`/`conflicts` is evaluated against
+the imported library using the same id/name/install-root/metadata matcher as
+the load-order solver (ecosystem ids resolve to the package that declares
+them). Statuses are `satisfied`, `available` (provider imported but disabled),
+`platform` (loader/runtime ids) and `missing`; mandatory conflicts with an
+enabled provider are `conflicting`. `deps --declared [--profile name]
+[--json]` reports them, `deps --satisfy` enables the imported providers (no
+downloads), and preflight — for every adapter — blocks on a missing mandatory
+provider or a declared conflict while warning about an imported-but-disabled
+provider. Rule-token matching now includes package metadata ids/names, so
+load-order rules can name ecosystem ids too. Covered by unit tests (statuses,
+satisfy idempotence, platform/conflict classification) and a CLI smoke test
+(report → satisfy → preflight blocker).
+
 A LOOT integration pass added the last planned external ordering import:
 `load-order <profile> --import-loot <userlist|masterlist> [--apply]` reads the
 ordering subset of LOOT YAML (`plugins:` name/after/before/req/group and
