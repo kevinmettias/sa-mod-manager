@@ -243,6 +243,33 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         ))
         .push(&mut findings);
     }
+    let remastered_cache = game_root.join("cache");
+    if remastered_cache.is_dir()
+    {
+        let archives = collect_files_recursive(&remastered_cache)
+            .map(|files| {
+                files
+                    .iter()
+                    .filter(|path| {
+                        path.to_string_lossy()
+                            .to_ascii_lowercase()
+                            .ends_with(".vpp_pc")
+                    })
+                    .count()
+            })
+            .unwrap_or(0);
+        FindingDraft::new(
+            "content",
+            "saints-row.remastered_archives",
+            Severity::Info,
+            "Remastered cache archives found",
+        )
+        .detail(format!(
+            "{archives} .vpp_pc archive(s) under {}; archive edits stay manual (OpenIV is not used for Saints Row)",
+            remastered_cache.display()
+        ))
+        .push(&mut findings);
+    }
     let mods = game_root.join("mods");
     if mods.is_dir()
     {
@@ -1794,6 +1821,27 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.asi_loader_duplicate"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn saints_row3_remastered_doctor_reports_cache_archives()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-sr3r-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("cache")).expect("create fixture");
+        fs::write(root.join("SRTTR.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("cache").join("characters.vpp_pc"), b"vpp")
+            .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.remastered_archives"
+                && finding.detail.contains("1 .vpp_pc")
+        }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

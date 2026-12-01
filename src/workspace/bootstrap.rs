@@ -234,7 +234,8 @@ fn collect_saints_row_bootstrap(
         }
         GameAdapterId::SaintsRow3Remastered =>
         {
-            // Remastered has no packfiles/ tree; its data ships in its own layout.
+            // Remastered keeps its packed archives under cache/.
+            check_dir(game_root, "cache", "Remastered cache archives", "cache", true, &mut checks);
             check_dir(game_root, "videos", "Game videos", "videos", false, &mut checks);
             check_file(game_root, "steam-api", "steam_api64.dll", "steam_api64.dll", false, &mut checks);
         }
@@ -466,6 +467,9 @@ mod tests
         ));
         fs::create_dir_all(&remastered).expect("create fixture");
         fs::write(remastered.join("SRTTR.exe"), b"exe").expect("write fixture");
+        let missing_cache = collect_bootstrap_report(&remastered);
+        assert!(missing_cache.errors >= 1);
+        fs::create_dir_all(remastered.join("cache")).expect("create fixture");
         let report = collect_bootstrap_report(&remastered);
         assert_eq!(report.errors, 0);
         fs::remove_dir_all(&remastered).expect("remove fixture");

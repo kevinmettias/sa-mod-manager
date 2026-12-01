@@ -128,4 +128,5 @@ Saints Row specifics:
   all-or-nothing).
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`
   and the `d3d9.dll` proxy; legacy SR3 requires `packfiles/pc`; Remastered
-  reports `videos/` and `steam_api64.dll`. Nothing is installed automatically.
+  requires `cache/` (its `.vpp_pc` archives) and reports `videos/` and
+  `steam_api64.dll`. Nothing is installed automatically.
