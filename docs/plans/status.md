@@ -23,7 +23,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 - XVPE: do not migrate the install engine now. Build the game/strategy seam locally, use GTA IV/EFLC/CE as the second consumer, then extract/reuse `xvpe-content-identity`, `xvpe-file-system`, `xvpe-record-log`, `xvpe-subprocess-execution`.
 - Game strategy: placement/deployment/load-order/conflict/launch/saves/bootstrap are selected per target class, not one global deployment method.
 - GTA IV: overlay-first (`update/`), loose files (`plugins/`, `scripts/`), archive backups and journaled results for anything the manager writes. `.rpf`/`.img` editing is a manual OpenIV step; the manager gates review and can generate the `.oiv` scaffold.
-- Dependency fetch is catalog-only, HTTPS, hash-verified and explicitly confirmed; one-off URLs are allowed only with explicit confirmation/hash. No auto-download or auto-enable.
+- Dependency fetch is catalog-only, HTTPS, hash-verified and explicitly confirmed (the HTTP agent rejects non-HTTPS requests and re-checks the final URL after redirects); one-off URLs are allowed only with explicit confirmation/hash. No auto-download or auto-enable.
 - Saints Row: loose deployment only; VPP/xdelta/Juiced editing is gated for review and left to the game's own tools.
 - Profiles belong to `(install_id, variant_id)`; profiles carry strategy overrides and a launch target.
 - State target: manager root with `instances/<install-id>/`; preserve portable `<game>/.mod-manager`; migrate SA without moving files first.

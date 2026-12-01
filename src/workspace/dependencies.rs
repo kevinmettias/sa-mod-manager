@@ -354,11 +354,22 @@ pub(crate) fn fetch_dependency(
         .timeout_connect(Duration::from_secs(30))
         .timeout(Duration::from_secs(600)) // literal: allow generous ceiling for large mod downloads
         .user_agent("sa-mod-manager")
+        // GitHub release links redirect across hosts; following them is expected,
+        // but never accept the bytes over plain HTTP.
+        .https_only(true)
         .build();
     let response = agent
         .get(&url)
         .call()
         .map_err(|err| AppError::Tool(format!("download {url} failed: {err}")))?;
+    let final_url = response.get_url().to_string();
+    if !final_url.to_ascii_lowercase().starts_with("https://")
+    {
+        return Err(AppError::Tool(format!(
+            "download for `{}` ended at a non-HTTPS URL ({final_url}); refusing",
+            dependency.id
+        )));
+    }
     let expected_bytes = response
         .header("Content-Length")
         .and_then(|value| value.parse::<u64>().ok());
