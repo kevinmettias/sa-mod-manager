@@ -128,7 +128,8 @@ Saints Row specifics:
   first; changes are all-or-nothing) and when a mod provides `display.ini`
   (overwriting the game’s video settings).
 - **Crash dumps** — Remastered writes `dumps/SRTTR_*`; `doctor` reports the
-  count and newest dump so a crashing mod is easier to correlate.
+  count, the newest dump and its game build id (read even when the file is
+  UTF-16) so a crashing mod is easier to correlate.
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`
   and the `d3d9.dll` proxy; legacy SR3 requires `packfiles/pc`; Remastered
   requires `cache/` (its `.vpp_pc` archives) and reports `videos/` and

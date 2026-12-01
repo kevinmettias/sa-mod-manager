@@ -206,6 +206,53 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     ));
 }
 
+/// Read a small informational text file that the game may write as UTF-8 or
+/// UTF-16 (Remastered's `build_id.txt` is UTF-16LE), stripping control bytes so
+/// a finding never prints NUL-interleaved text.
+fn read_text_any_encoding(path: &Path) -> String
+{
+    let Ok(bytes) = fs::read(path) else {
+        return String::new();
+    };
+    let text = if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
+    {
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    }
+    else if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF
+    {
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    }
+    else if bytes.len() >= 4
+        && bytes.iter().skip(1).step_by(2).filter(|byte| **byte == 0).count() * 2
+            > bytes.len() / 2
+    {
+        // UTF-16LE without a BOM.
+        let units: Vec<u16> = bytes
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    }
+    else
+    {
+        String::from_utf8_lossy(&bytes).to_string()
+    };
+    return text
+        .chars()
+        .filter(|character| !character.is_control())
+        .collect::<String>()
+        .trim()
+        .to_string();
+}
+
 fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
 {
     let mut findings = Vec::new();
@@ -281,6 +328,15 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         if !names.is_empty()
         {
             let newest = names.last().cloned().unwrap_or_default();
+            let build_id = read_text_any_encoding(&dumps.join(&newest).join("build_id.txt"));
+            let build_note = if build_id.is_empty()
+            {
+                String::new()
+            }
+            else
+            {
+                format!(" (game build {build_id})")
+            };
             FindingDraft::new(
                 "content",
                 "saints-row.crash_dumps",
@@ -288,7 +344,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
                 &format!("{} crash dump(s) found", names.len()),
             )
             .detail(format!(
-                "Newest: {newest} in {}; dumps are written after a crash — remove old ones, and check the last-changed mod if crashes are recent.",
+                "Newest: {newest}{build_note} in {}; dumps are written after a crash — remove old ones, and check the last-changed mod if crashes are recent.",
                 dumps.display()
             ))
             .push(&mut findings);
@@ -1861,18 +1917,28 @@ mod tests
         fs::write(root.join("SRTTR.exe"), b"exe").expect("write fixture");
         fs::write(root.join("cache").join("characters.vpp_pc"), b"vpp")
             .expect("write fixture");
-        fs::write(root.join("dumps").join("SRTTR_20260101-000000"), b"dump")
-            .expect("write fixture");
+        fs::create_dir_all(root.join("dumps").join("SRTTR_20260101-000000"))
+            .expect("create fixture");
+        let build_id: Vec<u8> = "build-42"
+            .encode_utf16()
+            .flat_map(|unit| unit.to_le_bytes())
+            .collect();
+        fs::write(
+            root.join("dumps")
+                .join("SRTTR_20260101-000000")
+                .join("build_id.txt"),
+            build_id,
+        )
+        .expect("write fixture");
 
         let report = collect_doctor_report(&root).expect("doctor report");
         assert!(report.findings.iter().any(|finding| {
             finding.id == "saints-row.remastered_archives"
                 && finding.detail.contains("1 .vpp_pc")
         }));
-        assert!(report
-            .findings
-            .iter()
-            .any(|finding| finding.id == "saints-row.crash_dumps"));
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.crash_dumps" && finding.detail.contains("build-42")
+        }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
