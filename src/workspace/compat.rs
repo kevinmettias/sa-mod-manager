@@ -246,7 +246,7 @@ pub(crate) struct ProfileConflict
 }
 
 /// Read a profile's `winners` map (pattern → mod id); empty when absent.
-fn profile_winner_map(
+pub(crate) fn profile_winner_map(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<BTreeMap<String, String>, AppError>
@@ -276,8 +276,7 @@ fn profile_winner_map(
 /// applied. No claims fall back to load order; agreeing claims must name a
 /// provider; disagreeing claims (or a claim no provider satisfies) leave
 /// nothing to copy, so the winner is `None`.
-fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>
-{
+pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>{
     let Some(first) = claims.first() else {
         return providers.last().cloned();
     };

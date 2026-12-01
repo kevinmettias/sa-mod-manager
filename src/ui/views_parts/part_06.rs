@@ -9,7 +9,9 @@ impl SanAndreasModUi
         ui.heading("Content");
         ui.label(
             "Everything the selected profile materializes, by San Andreas category, with the \
-             load-order winner for each file. Later mods (lower in the load order) overwrite earlier ones.",
+             load-order winner for each file. Later mods (lower in the load order) overwrite earlier ones. \
+             A per-file winner override can change what a run copies; the mod's Conflicts tab, \
+             `conflicts` and `explain` show the effective winner.",
         );
         ui.separator();
 
@@ -183,7 +185,9 @@ fn content_table(
                 if entry.is_conflict()
                 {
                     ui.colored_label(conflict_color, entry.winner())
-                        .on_hover_text("Wins this file after load order is applied");
+                        .on_hover_text(
+                            "Load-order winner; a per-file winner override can change what a run copies",
+                        );
                 }
                 else
                 {

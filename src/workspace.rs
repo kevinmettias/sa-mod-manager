@@ -42,6 +42,7 @@ pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_profile_conflicts, explain_target,
+    pick_effective_winner, profile_winner_map,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};
 pub(crate) use dependencies::{

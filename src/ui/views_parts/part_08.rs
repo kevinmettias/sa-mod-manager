@@ -92,6 +92,9 @@ impl SanAndreasModUi
             ui.label("None of this mod's files conflict with another enabled mod.");
             return;
         }
+        // Report the same winner a run would materialize: profile `winners`
+        // overrides can beat load order (or suppress every copy).
+        let winners = profile_winner_map(&self.game_root(), &self.selected_profile).unwrap_or_default();
         ui.label(format!("{} conflicting files", conflicts.len()));
         let win_color = egui::Color32::from_rgb(
             RUNNING_STATUS_RED,
@@ -113,8 +116,10 @@ impl SanAndreasModUi
                         ui.end_row();
                         for entry in &conflicts
                         {
+                            let claims = winner_claims(&winners, &entry.target);
+                            let winner = pick_effective_winner(&entry.providers, &claims);
                             ui.monospace(&entry.target);
-                            if entry.winner() == id
+                            if winner.as_deref() == Some(id)
                             {
                                 ui.colored_label(win_color, "wins");
                             }
@@ -122,7 +127,9 @@ impl SanAndreasModUi
                             {
                                 ui.colored_label(lose_color, "overwritten");
                             }
-                            ui.label(entry.winner());
+                            ui.label(
+                                winner.unwrap_or_else(|| "none (winner override)".to_string()),
+                            );
                             ui.end_row();
                         }
                     });
