@@ -104,6 +104,7 @@ pub(super) struct UiInputs
     pub(super) copy_profile: String,
     pub(super) rename_profile: String,
     pub(super) launch_args: String,
+    pub(super) launch_executable: String,
 }
 
 

@@ -104,6 +104,7 @@ pub(crate) fn write_profile_json_file(
         name: &profile.name,
         game_root: effective_game_root,
         variant: profile.variant.as_deref(),
+        launch_executable: profile.launch_executable.as_deref(),
         launch_args: &profile.launch_args,
         launch_env: &profile.launch_env,
         mods: profile.mods.iter().map(profile_mod_document).collect(),
@@ -126,6 +127,8 @@ struct ProfileDocument<'a>
     game_root: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     variant: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    launch_executable: Option<&'a str>,
     launch_args: &'a [String],
     launch_env: &'a BTreeMap<String, String>,
     mods: Vec<ProfileModDocument<'a>>,
@@ -304,6 +307,32 @@ pub(crate) fn profile_variant(game_root: &Path, profile_name: &str) -> Result<Op
     return Ok(read_profile_json(&profile_path)?.variant);
 }
 
+/// Set (or clear) a profile's preferred launcher executable.
+pub(crate) fn set_profile_launch_executable(
+    game_root: &Path,
+    profile_name: &str,
+    launcher: Option<String>,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    profile.launch_executable = launcher.filter(|value| !value.trim().is_empty());
+    return write_profile_json(game_root, &profile);
+}
+
+/// The launcher executable a profile declares, if its file names one.
+pub(crate) fn profile_launch_executable(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<String>, AppError>
+{
+    let profile_path = profile_json_path(game_root, profile_name);
+    if !profile_path.exists()
+    {
+        return Ok(None);
+    }
+    return Ok(read_profile_json(&profile_path)?.launch_executable);
+}
+
 /// The launch arguments and environment for a profile, defaulting to empty when
 /// the profile file is absent so the caller can surface its own missing-profile
 /// error.
@@ -425,6 +454,7 @@ pub(crate) fn copy_profile(game_root: &Path, request: ProfileCopyRequest<'_>) ->
         extra: source.extra,
         game_root_override: source.game_root_override,
         variant: source.variant,
+        launch_executable: source.launch_executable,
     };
     write_profile_json(game_root, &profile)?;
     println!("copied profile {source_name} -> {dest_safe}");

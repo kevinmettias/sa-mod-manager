@@ -44,6 +44,7 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
         extra: raw.extra,
         game_root_override,
         variant: raw.variant,
+        launch_executable: raw.launch_executable,
     });
 }
 
@@ -55,6 +56,8 @@ struct ProfileJsonFile
     game_root: Option<String>,
     /// Launch variant inside the install (`iv-ce`, `eflc`, ...).
     variant: Option<String>,
+    /// Launcher executable under the install root (`PlayGTAIV.exe`, ...).
+    launch_executable: Option<String>,
     #[serde(default)]
     mods: Vec<ProfileModEntryFile>,
     launch_args: Option<Vec<String>>,

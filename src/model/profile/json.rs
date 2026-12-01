@@ -19,4 +19,7 @@ pub(crate) struct Json
     /// The launch variant this profile targets (for example `iv-ce` or `eflc`).
     /// A profile is scoped to one variant; `--variant` can still override it.
     pub(crate) variant: Option<String>,
+    /// Preferred launcher executable under the install root (for example
+    /// `PlayGTAIV.exe`); `--launcher` or the config can override it.
+    pub(crate) launch_executable: Option<String>,
 }

@@ -35,6 +35,8 @@ pub(crate) struct Settings
     /// Optional user dependency catalog that supplements the built-in detection
     /// rules and supplies source URLs/hashes for explicit fetches.
     dependency_catalog: Option<PathBuf>,
+    /// Preferred launcher executable under the install root (e.g. PlayGTAIV.exe).
+    launcher: Option<String>,
 }
 
 /// Confidence at or above which a readme copy instruction is auto-selected.
@@ -62,6 +64,8 @@ static CLI_GAME_ROOT: OnceLock<PathBuf> = OnceLock::new();
 /// `--variant <id>` supplied on the command line; selects the executable launch
 /// target inside the install (for example `iv-ce` vs `eflc`).
 static CLI_VARIANT: OnceLock<String> = OnceLock::new();
+/// `--launcher <exe>` supplied on the command line; wins over profile/config.
+static CLI_LAUNCHER: OnceLock<String> = OnceLock::new();
 
 /// Record an `--install` path chosen on the command line; wins over env and config.
 pub(crate) fn set_cli_game_root(path: PathBuf)
@@ -85,6 +89,28 @@ pub(crate) fn set_cli_variant(variant: String)
 pub(crate) fn selected_variant() -> Option<&'static str>
 {
     return CLI_VARIANT.get().map(String::as_str);
+}
+
+pub(crate) fn set_cli_launcher(launcher: String)
+{
+    if CLI_LAUNCHER.set(launcher).is_err()
+    {
+        log_warn!("ignored duplicate CLI launcher");
+    }
+}
+
+/// The launcher this invocation should prefer: CLI, then config/env.
+pub(crate) fn selected_launcher() -> Option<&'static str>
+{
+    return CLI_LAUNCHER
+        .get()
+        .map(String::as_str)
+        .or_else(configured_launcher);
+}
+
+fn configured_launcher() -> Option<&'static str>
+{
+    return settings().launcher.as_deref();
 }
 
 /// Record a `--config` path chosen on the command line. Must be called before the
@@ -369,6 +395,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         save_backup_dir: None,
         save_retention: Some(DEFAULT_SAVE_RETENTION),
         dependency_catalog: None,
+        launcher: None,
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -523,6 +550,8 @@ struct SettingsFile
     save_retention: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     dependency_catalog: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launcher: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -562,4 +591,5 @@ struct EnvironmentOverrides
     save_backup_dir: Option<PathBuf>,
     save_retention: Option<usize>,
     dependency_catalog: Option<PathBuf>,
+    launcher: Option<String>,
 }

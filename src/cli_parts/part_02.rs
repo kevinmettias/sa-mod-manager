@@ -356,6 +356,9 @@ fn print_global_option_usage()
         "  --variant <id>                   Launch variant inside the install (e.g. iv-ce, eflc)"
     );
     println!(
+        "  --launcher <exe|path>            Preferred launcher under the install root (e.g. PlayGTAIV.exe)"
+    );
+    println!(
         "  --password-file <path>           Read an archive password from a file (preferred)"
     );
     println!(

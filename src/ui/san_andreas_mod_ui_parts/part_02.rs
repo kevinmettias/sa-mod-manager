@@ -19,6 +19,7 @@ impl SanAndreasModUi
                 copy_profile: String::new(),
                 rename_profile: String::new(),
                 launch_args: String::new(),
+                launch_executable: String::new(),
             },
             selected_profile,
             status: String::new(),

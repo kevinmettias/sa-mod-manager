@@ -1,15 +1,17 @@
 ﻿use crate::prelude::*;
 
-/// Launch the executable for a specific variant (the install's default when
-/// `variant` is `None`).
-pub(crate) fn launch_game_executable_for_variant(
+/// Launch with an explicit launcher preference (profile > CLI > config is
+/// resolved by the caller). The launcher may be an absolute path or a name under
+/// the install/game root, e.g. `PlayGTAIV.exe`.
+pub(crate) fn launch_game_executable_with_launcher(
     game_root: &Path,
     variant: Option<&str>,
+    launcher: Option<&str>,
     args: &[String],
     env: &BTreeMap<String, String>,
 ) -> Result<std::process::Child, AppError>
 {
-    let executable = game_executable_path_for_variant(game_root, variant)?.ok_or_else(|| {
+    let executable = game_executable_path_for_launch(game_root, variant, launcher)?.ok_or_else(|| {
         AppError::Usage(format!(
             "game executable not found under {}",
             game_root.display()
@@ -71,10 +73,66 @@ pub(crate) fn game_executable_path(game_root: &Path) -> Option<PathBuf>
         .flatten();
 }
 
+/// Resolve the executable to launch, honoring an explicit launcher preference.
+/// A launcher name is searched under the install root first, then the selected
+/// game root; an absolute path must exist as given.
+pub(crate) fn game_executable_path_for_launch(
+    game_root: &Path,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+) -> Result<Option<PathBuf>, AppError>
+{
+    if let Some(launcher) = launcher.map(str::trim).filter(|value| !value.is_empty())
+    {
+        let as_path = Path::new(launcher);
+        if as_path.is_absolute()
+        {
+            if as_path.is_file()
+            {
+                return Ok(Some(as_path.to_path_buf()));
+            }
+            return Err(AppError::Usage(format!(
+                "configured launcher does not exist: {}",
+                as_path.display()
+            )));
+        }
+        let mut roots = vec![game_root.to_path_buf()];
+        if let Some(install) = crate::game::discover_install_at(game_root)
+        {
+            let install_root = PathBuf::from(&install.root);
+            if install_root != game_root
+            {
+                roots.insert(0, install_root);
+            }
+        }
+        for root in roots
+        {
+            let candidate = root.join(launcher);
+            if candidate.is_file()
+            {
+                return Ok(Some(candidate));
+            }
+        }
+        return Err(AppError::Usage(format!(
+            "configured launcher `{launcher}` was not found under {}",
+            game_root.display()
+        )));
+    }
+    return game_executable_path_for_variant(game_root, variant);
+}
+
 /// Resolve the executable for a specific variant. When `variant` is given but
 /// the install does not expose it, this is an error naming the available ids
 /// rather than a silent fallback to a different executable.
 pub(crate) fn game_executable_path_for_variant(
+    game_root: &Path,
+    variant: Option<&str>,
+) -> Result<Option<PathBuf>, AppError>
+{
+    return game_executable_path_for_variant_impl(game_root, variant);
+}
+
+fn game_executable_path_for_variant_impl(
     game_root: &Path,
     variant: Option<&str>,
 ) -> Result<Option<PathBuf>, AppError>
@@ -339,6 +397,7 @@ mod tests
         fs::create_dir_all(game.join("update")).expect("create fixture");
         fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
         fs::write(game.join("EFLC.exe"), b"exe").expect("write fixture");
+        fs::write(game.join("PlayGTAIV.exe"), b"exe").expect("write fixture");
         let install = crate::game::discover_install_at(&root).expect("GTA IV is detected");
         assert!(install.variants.iter().any(|variant| variant.id == "eflc"));
 
@@ -354,6 +413,15 @@ mod tests
             .expect_err("unknown variant is refused")
             .to_string();
         assert!(err.contains("known:"));
+
+        let launcher = game_executable_path_for_launch(&root, Some("eflc"), Some("PlayGTAIV.exe"))
+            .expect("launcher resolves")
+            .expect("launcher exists");
+        assert_eq!(launcher.file_name().and_then(OsStr::to_str), Some("PlayGTAIV.exe"));
+        let missing = game_executable_path_for_launch(&root, None, Some("Nope.exe"))
+            .expect_err("missing launcher is refused")
+            .to_string();
+        assert!(missing.contains("was not found"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

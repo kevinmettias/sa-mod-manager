@@ -219,12 +219,16 @@ fn materialize_and_launch_profile(
     let variant = variant
         .map(str::to_string)
         .or(profile_variant(game_root, profile)?);
+    let launcher = crate::settings::selected_launcher()
+        .map(str::to_string)
+        .or(profile_launch_executable(game_root, profile)?);
     let journal = materialize_profile_for_run_with_options(game_root, profile, activate)?;
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
-    return match launch_game_executable_for_variant(
+    return match launch_game_executable_with_launcher(
         game_root,
         variant.as_deref(),
+        launcher.as_deref(),
         &launch_args,
         &launch_env,
     )

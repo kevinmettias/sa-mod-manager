@@ -6,6 +6,7 @@ const SEVEN_ZIP_FLAG: &str = "--7z";
 const MOD_ROOTS_FLAG: &str = "--mod-roots";
 const INSTALL_FLAG: &str = "--install";
 const VARIANT_FLAG: &str = "--variant";
+const LAUNCHER_FLAG: &str = "--launcher";
 const PASSWORD_FLAG: &str = "--password";
 const PASSWORD_FILE_FLAG: &str = "--password-file";
 const PASSWORD_ENV_FLAG: &str = "--password-env";
@@ -73,6 +74,10 @@ fn run() -> Result<(), AppError>
     if let Some(variant) = extract_flag_value_from_arguments(&mut shell_arguments, VARIANT_FLAG)
     {
         crate::settings::set_cli_variant(variant);
+    }
+    if let Some(launcher) = extract_flag_value_from_arguments(&mut shell_arguments, LAUNCHER_FLAG)
+    {
+        crate::settings::set_cli_launcher(launcher);
     }
     // Archive passwords are process-local and never persisted or logged. Prefer
     // the file/env forms so the secret is not visible in the process list.

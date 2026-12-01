@@ -24,8 +24,8 @@ mod prelude
         GameAdapterId, GameInstall, GameVariant, discover_install_at, discover_installs,
     };
     pub(crate) use crate::game_launch::{
-        ensure_gta_install, game_executable_path, game_executable_path_for_variant,
-        launch_external_tool_from_arguments, launch_game_executable_for_variant,
+        ensure_gta_install, game_executable_path, game_executable_path_for_launch,
+        launch_external_tool_from_arguments, launch_game_executable_with_launcher,
     };
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
     pub(crate) use crate::model::{
@@ -87,7 +87,8 @@ mod prelude
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
         import_package_with_options,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
-        load_profile_for_edit, print_last_run, profile_launch_settings, profile_variant,
+        load_profile_for_edit, print_last_run, profile_launch_executable,
+        profile_launch_settings, profile_variant, set_profile_launch_executable,
         register_installs, resolve_instance_root, preflight_profile,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,

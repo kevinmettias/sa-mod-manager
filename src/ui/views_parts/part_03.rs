@@ -502,5 +502,20 @@ impl SanAndreasModUi
                 self.save_launch_args();
             }
         });
+        ui.horizontal(|ui| {
+            ui.label("Launcher");
+            ui.add_sized(
+                [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
+                egui::TextEdit::singleline(&mut self.inputs.launch_executable)
+                    .hint_text("PlayGTAIV.exe (blank = variant default)"),
+            );
+            if ui
+                .button("Save launcher")
+                .on_hover_text("Launch this executable under the install root instead of the variant default")
+                .clicked()
+            {
+                self.save_launch_executable();
+            }
+        });
     }
 }
