@@ -193,6 +193,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_unmanaged_modloader_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
         game_root,
@@ -270,6 +271,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -426,6 +428,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     }
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
@@ -711,6 +714,60 @@ fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
             ));
         }
         draft.push(findings);
+    }
+}
+
+/// Report a profile whose launch target cannot resolve (unknown variant or a
+/// launcher that is not under the install). `prepare-run` refuses these before
+/// copying anything; doctor surfaces them before the user tries to play.
+fn collect_launch_target_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    if discover_install_at(game_root).is_none()
+    {
+        return;
+    }
+    let profile = read_active_profile(game_root);
+    let (Ok(profile_variant), Ok(profile_launcher)) = (
+        profile_variant(game_root, &profile),
+        profile_launch_executable(game_root, &profile),
+    ) else {
+        return;
+    };
+    let variant = crate::settings::selected_variant()
+        .map(str::to_string)
+        .or(profile_variant);
+    let launcher = crate::settings::selected_launcher()
+        .map(str::to_string)
+        .or(profile_launcher);
+    match game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            FindingDraft::new(
+                "launch",
+                "launch.target",
+                Severity::Error,
+                "The profile's launch target has no executable",
+            )
+            .detail(format!(
+                "variant: {}; launcher: {}",
+                variant.as_deref().unwrap_or("(install default)"),
+                launcher.as_deref().unwrap_or("(variant default)")
+            ))
+            .fix("Set a variant/launcher this install provides (`profile-variant`, `profile-launcher`).")
+            .push(findings);
+        }
+        Err(err) => {
+            FindingDraft::new(
+                "launch",
+                "launch.target",
+                Severity::Error,
+                "The profile's launch target cannot be resolved",
+            )
+            .detail(err.to_string())
+            .fix("Set a variant/launcher this install provides (`profile-variant`, `profile-launcher`).")
+            .push(findings);
+        }
     }
 }
 
@@ -1274,10 +1331,22 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(
+            profiles.join("default.json"),
+            r#"{"version":1,"name":"default","variant":"bogus","mods":[]}"#,
+        )
+        .expect("write fixture");
 
         let report = collect_doctor_report(&root).expect("doctor report");
         assert_eq!(report.profile, "default");
         assert!(!report.profile.contains("not managed"));
+        // An unknown profile variant would block the launch; doctor names it.
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "launch.target"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
