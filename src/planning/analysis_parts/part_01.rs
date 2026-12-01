@@ -56,11 +56,11 @@ pub(crate) fn analyze_package_with_options(
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
     collect_readme_instructions(&mut report);
-    if report.manual_payloads.is_empty()
-    {
-        report.manual_payloads =
-            synthesize_unrecognized_payloads(&report.entries, &report.install_candidates);
-    }
+    report.manual_payloads.extend(synthesize_unrecognized_payloads(
+        &report.entries,
+        &report.install_candidates,
+        &report.manual_payloads,
+    ));
     collect_wrap_manifest_roots(&mut report)?;
     collect_readme_insights(&mut report);
     if options.deep
@@ -378,8 +378,11 @@ fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
     let mut injectable = Vec::new();
     for readme in report.readmes.iter().take(README_SAMPLE_LIMIT)
     {
-        if let Some(text) = read_package_text_file(&report.package, readme, MAX_README_BYTES)?
+        if let Some(raw) = read_package_text_file(&report.package, readme, MAX_README_BYTES)?
         {
+            // Word/HTML install notes carry the same instructions as .txt; strip
+            // the markup before any readme analysis sees them.
+            let text = document_text(readme, &raw);
             add_readme_context_hints(&text, &mut report.context_hints);
             // ModLoader's std.data claims `.txt` and scans readmes for pasteable
             // data lines (handling/weapon/carcols/â€¦), so a readme full of data can

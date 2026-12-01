@@ -302,6 +302,17 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A second GTA V stress batch (3 mods plus two refused bare `.oiv` packages)
+drove two generalized readme/payload fixes: documentation files are converted
+to plain text before readme analysis (`parsing/documents.rs` turns `.rtf`
+control words and `.html` tags into text, so instructions in Word/HTML notes
+are no longer invisible), and the unknown-payload safety net now always runs
+(an uncovered file beside existing manual artifacts is named individually, so
+RER's `pedhealth.meta` is no longer silently dropped). All Saints Row archives
+under `E:/Mods/sr2`/`sr3` are imported; the SR3 stress profile lives on the
+legacy G: install. Open findings recorded in `stress-test.md`: the add-on car's
+`dlclist.xml` entry (inside an RPF) and the bare `.oiv` import message.
+
 A patch-layer pass added format-aware key operations beside the line
 operations: `set-key`/`remove-key` parse `key=value`, `key: value` (colon only
 before the first whitespace) and whitespace token tables, honor an optional

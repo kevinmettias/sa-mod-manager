@@ -61,36 +61,61 @@ pub(crate) fn collect_manual_payloads(
     return payloads;
 }
 
-/// A package with no install candidates and no recognized manual artifacts
-/// would import as empty. Name its top-level payload paths instead, so the
-/// user sees what exists and can place it with the mod's instructions.
+/// Files and folders no install candidate claims become `manual placement`
+/// entries, so a payload is never silently absent. With no plan at all the
+/// top-level paths are named once; when a plan exists, an uncovered top-level
+/// is still named as a whole, and files inside a partially covered top-level
+/// are named individually.
 pub(crate) fn synthesize_unrecognized_payloads(
     entries: &[PackageEntry],
     candidates: &[InstallCandidate],
+    manual_payloads: &[ManualPayload],
 ) -> Vec<ManualPayload>
 {
-    if !candidates.is_empty()
+    let mut covered: BTreeSet<String> = BTreeSet::new();
+    let mut covered_tops: BTreeSet<String> = BTreeSet::new();
+    let planned = candidates
+        .iter()
+        .flat_map(|candidate| candidate.file_paths.iter())
+        .chain(manual_payloads.iter().map(|payload| &payload.path));
+    for path in planned
     {
-        return Vec::new();
+        let path = normalize_path(path).to_ascii_lowercase();
+        if let Some(top) = path.split('/').next()
+        {
+            covered_tops.insert(top.to_string());
+        }
+        covered.insert(path);
     }
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut payloads = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
-        let top = path.split('/').next().unwrap_or(&path).to_string();
-        if top.is_empty() || seen.contains(&top) || is_documentation_name(&top)
+        if covered.contains(&path.to_ascii_lowercase())
         {
             continue;
         }
-        seen.insert(top.clone());
-        let folder = path.contains('/');
+        let top = path.split('/').next().unwrap_or(&path).to_string();
+        if top.is_empty() || is_documentation_name(&top)
+        {
+            continue;
+        }
+        // Inside a top-level the plan already handles, name the exact file;
+        // otherwise one entry per top-level payload is enough.
+        let inside_plan = covered_tops.contains(&top.to_ascii_lowercase());
+        let key = if inside_plan { path.clone() } else { top.clone() };
+        if !seen.insert(key.to_ascii_lowercase())
+        {
+            continue;
+        }
+        let folder = key == top && path.contains('/');
         payloads.push(ManualPayload {
-            path: top,
+            path: key,
             tool: "manual placement".to_string(),
             reason: if folder
             {
-                "no install rule recognises this folder; follow the mod's instructions or place it manually"
+                "no install rule recognises this path; follow the mod's instructions or place it manually"
                     .to_string()
             }
             else
@@ -216,14 +241,39 @@ mod tests
             entry("license agreement.txt"),
             entry("README.md"),
         ];
-        let payloads = synthesize_unrecognized_payloads(&entries, &[]);
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["Shaders", "Textures"]);
         assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
 
-        // A detected candidate means the plan has a rule; no synthesis.
-        let with_candidate = synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")]);
-        assert!(with_candidate.is_empty());
+        // A candidate for one top-level still leaves the rest named: files
+        // inside the planned top-level are named individually.
+        let with_candidate =
+            synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")], &[]);
+        let paths: Vec<&str> = with_candidate
+            .iter()
+            .map(|payload| payload.path.as_str())
+            .collect();
+        assert_eq!(paths, vec!["Shaders/RTGI.fx", "Shaders/qUINT.fxh", "Textures"]);
+    }
+
+    #[test]
+    fn uncovered_files_beside_manual_artifacts_are_named()
+    {
+        let entries = vec![
+            entry("pedhealth.meta"),
+            entry("Realistic Euphoria Reactions 1.2.oiv"),
+            entry("ReadMe.txt"),
+        ];
+        let manual = vec![ManualPayload {
+            path: "Realistic Euphoria Reactions 1.2.oiv".to_string(),
+            tool: "OpenIV".to_string(),
+            reason: "OpenIV package".to_string(),
+        }];
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual);
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["pedhealth.meta"]);
+        assert_eq!(payloads[0].tool, "manual placement");
     }
 
     #[test]

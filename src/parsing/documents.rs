@@ -1,0 +1,300 @@
+/// Convert a documentation file to plain text before readme analysis. Packages
+/// ship install notes as `.txt`, but also as Word `.rtf` or `.html`; parsed as
+/// raw markup those never yield a placement instruction. Unknown extensions are
+/// passed through unchanged.
+pub(crate) fn document_text(path: &str, text: &str) -> String
+{
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".rtf")
+    {
+        return rich_text_to_text(text);
+    }
+    if lower.ends_with(".html") || lower.ends_with(".htm")
+    {
+        return html_to_text(text);
+    }
+    return text.to_string();
+}
+
+/// Groups whose entire contents are markup metadata, not document text.
+fn is_skipped_group_start(bytes: &[u8]) -> bool
+{
+    let rest = &bytes[1..];
+    let prefixes: [&[u8]; 6] = [
+        b"\\fonttbl",
+        b"\\colortbl",
+        b"\\stylesheet",
+        b"\\info",
+        b"\\pict",
+        b"\\*",
+    ];
+    return prefixes.iter().any(|prefix| {
+        rest.len() >= prefix.len() && rest[..prefix.len()].eq_ignore_ascii_case(prefix)
+    });
+}
+
+/// Strip RTF control words and groups, keeping paragraphs and text. Hex escapes
+/// are read as Latin-1, which covers the accented text mod readmes use.
+pub(crate) fn rich_text_to_text(rich_text: &str) -> String
+{
+    let bytes = rich_text.as_bytes();
+    let mut output = String::new();
+    let mut index = 0usize;
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    while index < bytes.len()
+    {
+        match bytes[index]
+        {
+            b'{' =>
+            {
+                depth += 1;
+                if skip_depth.is_none() && is_skipped_group_start(&bytes[index..])
+                {
+                    skip_depth = Some(depth);
+                }
+                index += 1;
+            }
+            b'}' =>
+            {
+                if skip_depth == Some(depth)
+                {
+                    skip_depth = None;
+                }
+                depth = depth.saturating_sub(1);
+                index += 1;
+            }
+            b'\\' =>
+            {
+                index = consume_control(&bytes, index, skip_depth.is_none(), &mut output);
+            }
+            b'\r' | b'\n' =>
+            {
+                index += 1;
+            }
+            _ =>
+            {
+                if skip_depth.is_none()
+                {
+                    output.push(bytes[index] as char);
+                }
+                index += 1;
+            }
+        }
+    }
+    return normalize_plain_text(&output);
+}
+
+/// Consume one backslash sequence, returning the index after it.
+fn consume_control(
+    bytes: &[u8],
+    index: usize,
+    keep_text: bool,
+    output: &mut String,
+) -> usize
+{
+    let mut index = index + 1;
+    let Some(&next) = bytes.get(index) else {
+        return index;
+    };
+    if is_escaped_literal(next)
+    {
+        if keep_text
+        {
+            output.push(next as char);
+        }
+        return index + 1;
+    }
+    if next == b'\''
+    {
+        let hex = bytes.get(index + 1..index + 3);
+        if let Some(hex) = hex.and_then(|hex| std::str::from_utf8(hex).ok())
+            && let Ok(value) = u8::from_str_radix(hex, 16)
+            && keep_text
+        {
+            output.push(value as char);
+        }
+        return index + 3;
+    }
+    let start = index;
+    while bytes.get(index).is_some_and(u8::is_ascii_alphabetic)
+    {
+        index += 1;
+    }
+    let word = std::str::from_utf8(&bytes[start..index]).unwrap_or("");
+    while bytes.get(index).is_some_and(|byte| byte.is_ascii_digit() || *byte == b'-')
+    {
+        index += 1;
+    }
+    if bytes.get(index) == Some(&b' ')
+    {
+        index += 1;
+    }
+    if keep_text
+    {
+        push_control_text(word, output);
+    }
+    return index;
+}
+
+/// A backslash followed by one of these emits the character itself.
+fn is_escaped_literal(byte: u8) -> bool
+{
+    return byte == b'\\' || byte == b'{' || byte == b'}';
+}
+
+fn push_control_text(word: &str, output: &mut String)
+{
+    match word
+    {
+        "par" | "line" | "row" => output.push('\n'),
+        "tab" | "cell" => output.push('\t'),
+        "emdash" => output.push('\u{2014}'),
+        "endash" => output.push('\u{2013}'),
+        "lquote" => output.push('\u{2018}'),
+        "rquote" => output.push('\u{2019}'),
+        "ldblquote" => output.push('\u{201c}'),
+        "rdblquote" => output.push('\u{201d}'),
+        _ =>
+        {}
+    }
+}
+
+fn html_to_text(html: &str) -> String
+{
+    let chars: Vec<char> = html.chars().collect();
+    let mut output = String::new();
+    let mut index = 0usize;
+    while index < chars.len()
+    {
+        if chars[index] != '<'
+        {
+            output.push(chars[index]);
+            index += 1;
+            continue;
+        }
+        let mut end = index + 1;
+        while end < chars.len() && chars[end] != '>'
+        {
+            end += 1;
+        }
+        let tag: String = chars[index + 1..end.min(chars.len())].iter().collect();
+        let trimmed = tag.trim().trim_start_matches('/').to_ascii_lowercase();
+        let name = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/')
+            .to_string();
+        if name == "script" || name == "style"
+        {
+            index = skip_element(&chars, end, &name);
+            continue;
+        }
+        if is_block_tag(&name)
+        {
+            output.push('\n');
+        }
+        index = end.saturating_add(1);
+    }
+    return normalize_plain_text(&decode_entities(&output));
+}
+
+/// Move past a `<script>`/`<style>` element's content, returning the index of
+/// its closing tag (which the main loop then consumes).
+fn skip_element(chars: &[char], start: usize, name: &str) -> usize
+{
+    let rest: String = chars[start.min(chars.len())..].iter().collect();
+    let close = format!("</{name}");
+    let Some(position) = rest.to_ascii_lowercase().find(&close) else {
+        return start.min(chars.len());
+    };
+    let consumed = rest[..position].chars().count();
+    return (start + consumed).min(chars.len());
+}
+
+fn is_block_tag(name: &str) -> bool
+{
+    return matches!(
+        name,
+        "br" | "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+    );
+}
+
+fn decode_entities(value: &str) -> String
+{
+    return value
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+}
+
+/// Collapse runs of blank lines and trailing spaces introduced by markup.
+fn normalize_plain_text(value: &str) -> String
+{
+    let mut lines: Vec<&str> = Vec::new();
+    let mut blank = true;
+    for line in value.lines()
+    {
+        let line = line.trim_end();
+        let is_blank = line.trim().is_empty();
+        if is_blank && blank
+        {
+            continue;
+        }
+        blank = is_blank;
+        lines.push(line);
+    }
+    return lines.join("\n").trim().to_string();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn rich_text_readmes_lose_markup_but_keep_instructions()
+    {
+        let rtf = r#"
+{\rtf1\ansi\ansicpg1252\deff0
+{\fonttbl{\f0\fswiss Arial;}}
+{\*\generator Riched20;}
+\viewkind4\uc1
+\pard Installation:\par
+{\b Place} MoreGore.dll in the \b scripts\b0  folder.\par
+Set BleedRate\'20to 50.
+}"#;
+        let text = document_text("Readme.rtf", rtf);
+        assert!(!text.contains("\\pard"), "control words are gone: {text}");
+        assert!(text.contains("Installation:"));
+        assert!(text.contains("MoreGore.dll in the"));
+        assert!(text.contains("BleedRate to 50"));
+        assert!(!text.contains("Riched20"));
+    }
+
+    #[test]
+    fn html_documents_lose_tags_scripts_and_entities()
+    {
+        let html = "<html><head><style>body{color:red}</style></head>\
+                    <body><h1>Install</h1><p>Copy files to &quot;scripts&quot;.</p>\
+                    <script>alert(1)</script>Done &amp; dusted<br>Next line</body></html>";
+        let text = document_text("readme.html", html);
+        assert!(text.contains("Install"));
+        assert!(text.contains("Copy files to \"scripts\""));
+        assert!(text.contains("Done & dusted"));
+        assert!(text.contains("Next line"));
+        assert!(!text.contains("alert"));
+        assert!(!text.contains("color:red"));
+    }
+
+    #[test]
+    fn plain_text_is_passed_through_unchanged()
+    {
+        let text = "Install notes\nline two\n";
+        assert_eq!(document_text("readme.txt", text), text);
+    }
+}

@@ -2,6 +2,7 @@
 mod classify;
 mod config;
 mod detect;
+mod documents;
 pub(crate) mod loot;
 mod manifest;
 mod manual_payloads;
@@ -19,6 +20,7 @@ pub(crate) use archive::{
 pub(crate) use classify::{classify_component, classify_context, classify_risk};
 pub(crate) use config::{read_mod_config_json, read_profile_json};
 pub(crate) use detect::{detect_install_candidate, detect_option_group};
+pub(crate) use documents::document_text;
 pub(crate) use loot::{LootRules, parse_loot_rules};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::collect_package_metadata;

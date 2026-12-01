@@ -37,6 +37,8 @@ The profile is a test fixture; restore the real profile with
 | 5 | GTA V: WeaponLimitsAdjuster, HeapAdjuster, ExtendedCameraSettings, ResourceAdjuster, PackfileLimitAdjuster, MenyooSP, ScriptHookV, Lively World Expansion, ReShade GI preset, one add-on car | 10 in the GTA V `stress-test` profile; option-segment, folder-preservation, runtime-file guard and .oiv manual fixes (F13) |
 | 6 | Saints Row 2: No-Intro fix, Gentlemen of the Row, FullModPack, Female Nude standalone (Resolution Fix refused as an installer) | 4 in the SR2 `stress-test` profile; readme path containment, nested alternatives and unrecognised-payload safety net (F14) |
 | 7 | Saints Row 3: Female Nude, 100 Percent Save; SA `GTASAsf.zip` and GTA IV `IVSAVEGAMES.rar` save packages | save/user-data packages no longer install into the game root; archive listing header no longer counted as an entry (F15) |
+| 8 | GTA V: More Gore 3.1.4.1 (`Readme.rtf` only), Ferrari Enzo add-on (`enzo02/dlc.rpf`), RER 1.2 (two nested `.oiv` + `pedhealth.meta`); RBFX 1.7 and RHS 1.1 bare `.oiv` packages | 3 imported into the GTA V `stress-test` profile (all payloads manual); bare `.oiv` import refused. RTF readme extraction and uncovered-payload naming fixed (F16, F17); dlclist and `.oiv` message recorded (F18, F19) |
+| — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
 
@@ -272,6 +274,57 @@ does install are filtered out, so a readme-driven root is never double-listed.
   the `Waxed` alternative are not yet modelled as structured roots. The
   synthesized folder payload is filtered when an operation installs inside it,
   leaving a clean root but no alternative choice.
+
+### F16. RTF and HTML readmes were read as raw markup
+
+`E:/Mods/Gta 5/Graphics/665874-More Gore V3.1.4.1.zip` ships only
+`Readme.rtf`. The readme was collected (name matches), but
+`read_package_text_file` returned RTF control words
+(`{\rtf1\ansi{\fonttbl…`), so context hints, instructions and the
+injectable-table check analysed markup, not prose.
+
+Fix (parsing layer, any package/game): `parsing/documents.rs` converts
+documentation to plain text before readme analysis — `.rtf` drops control
+words and skips `fonttbl`/`colortbl`/`stylesheet`/`info`/`pict`/`\*`
+destinations, maps `\par`/`\line` to newlines, `\tab`/`\cell`, typographic
+quote words, and decodes `\'hh` as Latin-1; `.html`/`.htm` drops tags,
+`script`/`style` bodies and common entities; other extensions pass through
+unchanged. Unit tests cover RTF, HTML and plain text. More Gore's readme is a
+configuration guide with no placement sentence, so its `.dll` correctly stays
+a `manual placement` payload.
+
+### F17. Uncovered payloads vanished beside manual artifacts
+
+`E:/Mods/Gta 5/Graphics/23a564-RER 1.2.zip` ships two `.oiv` files (manual
+OpenIV payloads) plus `pedhealth.meta`. Its readme says: "If you have issues
+with peds living for too long install pedhealth.meta into: mods/common.rpf/data
+or mods/update/update.rpf/common/data". Because the package already had manual
+payloads, `synthesize_unrecognized_payloads` returned nothing and the meta
+silently disappeared from the plan.
+
+Fix: the safety net now always runs against the full plan. A file inside a
+top-level the plan already handles is named individually; any other uncovered
+top-level is named once; documentation names are filtered and already-planned
+files are excluded. `mod info 23a564-rer_1.2` now reports three manual steps,
+including `pedhealth.meta [manual placement]`. Unit tests cover the
+no-plan, partially-planned and uncovered-beside-manual cases.
+
+### F18. Add-on DLC cars need a `dlclist.xml` entry inside an RPF (open)
+
+`E:/Mods/Gta 5/Cars/05c1cc-2002 Ferrari Enzo.zip` reports `enzo02/dlc.rpf` as
+a manual OpenIV step (correct; the manager does not edit archives). The
+add-on also needs `<item>dlcpacks:/enzo02/</item>` in `dlclist.xml`, which
+lives inside `update.rpf`/`update/update.rpf`. Proposed layer: a preflight /
+readme-insight note naming the dlclist entry as part of the manual step; it is
+not a profile patch because the target is archive content.
+
+### F19. Bare `.oiv` packages are refused without OpenIV wording (open)
+
+`RBFX 1.7.oiv` and `RHS_1.1.oiv` directly on disk are refused with
+`unsupported package type; expected folder, .zip, .7z, .rar, or .wrap`. The
+refusal is right, but nested `.oiv` is already recognized as an OpenIV
+package; the import gate should say to apply the package in OpenIV. Proposed
+layer: package-kind classification / import error message.
 
 ## Open GTA IV findings
 
