@@ -12,6 +12,31 @@ pub(crate) fn print_report(report: &PackageReport)
     print_report_candidates(report);
     print_report_manual_payloads(report);
     print_report_package_metadata(report);
+    print_report_readme_insights(report);
+}
+
+/// Readme insights were only written into mod.json at import, so `analyze`
+/// could not show a choice or dependency the readme spelled out. Print them
+/// when present.
+fn print_report_readme_insights(report: &PackageReport)
+{
+    if report.readme_insights.is_empty()
+    {
+        return;
+    }
+    println!("readme insights:");
+    for insight in &report.readme_insights
+    {
+        println!(
+            "  [{}] {} ({}:{}) {:.0}%",
+            insight.kind,
+            insight.title,
+            insight.source_readme,
+            insight.line_number,
+            insight.confidence * 100.0, // literal: allow domain threshold is documented by the surrounding code
+        );
+        println!("    {}", insight.detail);
+    }
 }
 
 fn print_report_package_metadata(report: &PackageReport)

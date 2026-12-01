@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A readme-table pass closed the last recorded option-group gap in part: a
+readme table describing two or more same-kind payloads with choice wording
+becomes a `readme.choice-table` option-set insight (alternatives listed with
+the readme line as evidence), `analyze` now prints readme insights at all, and
+re-import unions analysis notes with hand edits rather than letting the old
+`notes` array erase them. Verified on RSE5.3 (`analyze` and mod notes both name
+the two `.oiv` alternatives); analysis and merge unit tests cover it.
+
 A patch-preview pass added a read-only check for fine-grained patches:
 `profile-patches <profile> --preview <target>` applies the profile's patches
 for that target in memory using the same parser, engine and text decoding as

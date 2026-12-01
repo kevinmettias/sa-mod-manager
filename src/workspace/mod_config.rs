@@ -69,7 +69,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
 /// Fields a human owns after import: re-importing a newer package must not
 /// silently reset them. Unknown keys are also preserved so hand-added metadata
 /// (requires/conflicts/source_url) survives.
-const USER_OWNED_MOD_KEYS: [&str; 11] = [
+const USER_OWNED_MOD_KEYS: [&str; 10] = [
     "enabled",
     "default_load_order",
     "review",
@@ -80,7 +80,6 @@ const USER_OWNED_MOD_KEYS: [&str; 11] = [
     "removals",
     "package_id",
     "version",
-    "notes",
 ];
 
 /// Merge one field of one install root. Routing fields (`target`, `kind`) are
@@ -198,6 +197,26 @@ fn merge_mod_config(
             if !options.contains(&option)
             {
                 options.push(option);
+            }
+        }
+    }
+
+    // Notes mix analysis output (context hints, risks, readme insights) with
+    // hand edits; a re-import keeps both instead of discarding the analysis.
+    let old_notes: Vec<serde_json::Value> = old
+        .get("notes")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(notes) = merged
+        .get_mut("notes")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for note in old_notes
+        {
+            if !notes.contains(&note)
+            {
+                notes.push(note);
             }
         }
     }
@@ -735,6 +754,27 @@ mod tests
         let options = merged["available_options"].as_array().expect("options array");
         assert!(options.contains(&serde_json::json!("720p")));
         assert!(options.contains(&serde_json::json!("MyHandPickedOption")));
+    }
+
+    #[test]
+    fn reimport_unions_analysis_notes_with_hand_edits()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["my hand-written note"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["readme insight from analysis"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let notes = merged["notes"].as_array().expect("notes array");
+        assert!(notes.contains(&serde_json::json!("readme insight from analysis")));
+        assert!(notes.contains(&serde_json::json!("my hand-written note")));
     }
 
     #[test]

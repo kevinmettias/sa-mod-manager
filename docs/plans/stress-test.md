@@ -474,6 +474,27 @@ shared parent. Verified on the real package (`analyze` reports
 covers the FiveM/SP pair. Both SP forms remain manual OpenIV/dlc-pack steps, so
 the choice is informational until the user picks with `--include`.
 
+### F28. Readme tables describing payload choices produced no insight
+
+`E:/Mods/Gta 5/Sounds/e951f0-RSE5.3_Full.rar`'s entire readme is a table:
+`RSE5.3_StandardFull.oiv => Full Mod`, `RSE5.3_OnlySound_NoMeta.oiv => Only
+Sound Version (no meta files edit)`. The manager attached each line to its
+payload (F24), but nothing said the two are alternatives, and readme insights
+were computed then only written into mod.json — not shown by `analyze`, and
+silently lost on re-import because `notes` was a user-owned field that the old
+(empty) array overwrote.
+
+Fix (package-manager layer, any game): rows of the form
+`<package file> => <description>` (or `->`) name real payloads; two or more in
+the same folder with the same extension whose names/descriptions carry choice
+wording (`only`, `full`, `version`, `edition`, `lite`, `replace`, …) become one
+`readme.choice-table` option-set insight listing the alternatives with the
+readme line as evidence. `analyze` now prints readme insights, and re-import
+unions analysis notes with hand edits instead of letting the old array win.
+Verified on the real package (`analyze` and the mod's notes both report the two
+`.oiv` alternatives); analysis and merge unit tests cover the positive, the
+non-choice table and the note union.
+
 ## Open GTA IV findings
 
 - Operations created from GTA IV overlay trees still record `kind:
@@ -501,7 +522,11 @@ the choice is informational until the user picks with `--include`.
 - Option groups represented as sibling folders (`EN/`, language packs,
   presets) are imported as roots; the option machinery exists but packages
   that expose options only through readme tables still need manual
-  `--include`.
+  `--include`. **Partially done (F28)**: a readme table describing two or
+  more same-kind payloads with choice wording is now an explicit
+  `readme.choice-table` option-set insight (shown by `analyze`, stored in the
+  mod's notes), so the choice is visible even though it is not applied
+  automatically.
 
 ## Verification
 
