@@ -157,6 +157,16 @@ impl SanAndreasModUi
     pub(super) fn apply_doctor_fixes(&mut self)
     {
         let game_root = self.game_root();
+        // These fixes are SA-specific (ModLoader profiles, IgnoreFiles,
+        // per-folder priorities); other adapters use different mechanics.
+        let sa_install = discover_install_at(&game_root)
+            .map(|install| install.adapter == GameAdapterId::GtaSa)
+            .unwrap_or(false);
+        if !sa_install
+        {
+            self.status = "no SA-specific safe fixes apply to this install".to_string();
+            return;
+        }
         let profile = read_active_profile(&game_root);
         let result = (|| -> Result<Vec<String>, AppError> {
             let _run_lock = acquire_run_lock(&game_root)?;

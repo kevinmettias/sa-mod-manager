@@ -29,28 +29,40 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     if fix
     {
-        let _run_lock = acquire_run_lock(&game_root)?;
-        let prune = prune_stale_managed_profiles(&game_root)?;
-        if let Some(content) = prune.rendered
+        // The safe fixes are SA-specific (ModLoader profiles, IgnoreFiles,
+        // per-folder priorities); other adapters use different mechanics.
+        let sa_install = discover_install_at(&game_root)
+            .map(|install| install.adapter == GameAdapterId::GtaSa)
+            .unwrap_or(false);
+        if !sa_install
         {
-            let ini = game_root.join("modloader").join("modloader.ini");
-            let journal = rewrite_game_file_journaled(
-                &game_root,
-                &ini,
-                &content,
-                "modloader-prune",
-            )?;
-            println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
+            println!("no SA-specific safe fixes apply to this install");
         }
-        let profile = read_active_profile(&game_root);
-        let fixed = apply_compat_fixes(&game_root, &profile)?;
-        if fixed.is_empty() && prune.removed_profiles.is_empty()
+        else
         {
-            println!("no safe doctor fixes were needed");
-        }
-        for line in fixed
-        {
-            println!("fixed: {line}");
+            let _run_lock = acquire_run_lock(&game_root)?;
+            let prune = prune_stale_managed_profiles(&game_root)?;
+            if let Some(content) = prune.rendered
+            {
+                let ini = game_root.join("modloader").join("modloader.ini");
+                let journal = rewrite_game_file_journaled(
+                    &game_root,
+                    &ini,
+                    &content,
+                    "modloader-prune",
+                )?;
+                println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
+            }
+            let profile = read_active_profile(&game_root);
+            let fixed = apply_compat_fixes(&game_root, &profile)?;
+            if fixed.is_empty() && prune.removed_profiles.is_empty()
+            {
+                println!("no safe doctor fixes were needed");
+            }
+            for line in fixed
+            {
+                println!("fixed: {line}");
+            }
         }
     }
     let report = collect_doctor_report(&game_root)?;
