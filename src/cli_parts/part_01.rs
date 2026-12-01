@@ -397,17 +397,23 @@ fn handle_profile_remove_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Profile is the first non-flag token; when omitted, use the active profile.
+    // Materializing is the default; `--launch` opts into the managed run, which
+    // waits for the game and rolls back automatically. `--no-modloader-profile`
+    // keeps the files installed but skips the managed `-modprof` argument for
+    // ModLoader versions/builds where it causes a launch failure.
     let mut profile = None;
+    let mut launch = false;
+    let mut modloader_profile = true;
     let mut rest = Vec::new();
     for arg in arguments
     {
-        if profile.is_none() && !arg.starts_with("--")
+        match arg.as_str()
         {
-            profile = Some(arg);
-        }
-        else
-        {
-            rest.push(arg);
+            "--launch" => launch = true,
+            "--no-launch" => launch = false,
+            "--no-modloader-profile" => modloader_profile = false,
+            _ if profile.is_none() && !arg.starts_with("--") => profile = Some(arg),
+            _ => rest.push(arg),
         }
     }
     let game_root = parse_game_root_from_arguments(rest, default_game_root_path())?;
@@ -415,7 +421,14 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
         Some(profile) => safe_name(&profile),
         None => read_active_profile(&game_root),
     };
-    return prepare_run(&game_root, &profile_name);
+    return prepare_run(
+        &game_root,
+        &profile_name,
+        PrepareRunOptions {
+            launch,
+            modloader_profile,
+        },
+    );
 }
 
 fn handle_profile_use_command(arguments: Vec<String>) -> Result<(), AppError>

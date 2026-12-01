@@ -32,6 +32,10 @@ struct RollbackJournal
     new_files: Vec<NewFileEntry>,
     copy_hashes: BTreeMap<PathBuf, String>,
     actions: Vec<RollbackAction>,
+    /// Destinations whose **first** backup has been recorded. A later backup
+    /// line for the same destination is an intermediate overwrite, not the
+    /// original; keeping only the first makes rollback restore the right bytes.
+    backed_destinations: BTreeSet<PathBuf>,
 }
 
 enum RollbackAction
@@ -83,6 +87,7 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
         new_files: Vec::new(),
         copy_hashes: BTreeMap::new(),
         actions: Vec::new(),
+        backed_destinations: BTreeSet::new(),
     };
     for line in content.lines()
     {
@@ -107,9 +112,17 @@ fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), 
             // literal: allow domain threshold is documented by the surrounding code
             return Err(malformed_journal_line_error(MalformedJournalLine { kind: "backup", line }));
         }
+        let dest = PathBuf::from(unescape_value(&fields[0]));
+        // Keep only the first backup for a destination. A second line is an
+        // intermediate state whose backup file may have already replaced the
+        // original; restoring it would write the wrong bytes.
+        if !journal.backed_destinations.insert(dest.clone())
+        {
+            return Ok(());
+        }
         let index = journal.backups.len();
         journal.backups.push(BackupEntry {
-            dest: PathBuf::from(unescape_value(&fields[0])),
+            dest,
             backup: PathBuf::from(unescape_value(&fields[1])),
             backup_hash: fields.get(2).map(|value| unescape_value(value)), // literal: allow domain threshold is documented by the surrounding code
             copied_hash: None,
@@ -246,9 +259,34 @@ fn preflight_backups(game_root: &Path, backups: &[BackupEntry]) -> Result<(), Ap
             )));
         }
         ensure_current_hash_matches(&backup.dest, backup.copied_hash.as_deref())?;
+        // The destination may already hold the original bytes even though an
+        // earlier root overwrote them (Improved Streaming applies a settings
+        // preset, then the base folder restores the default). In that case the
+        // restore is a no-op; requiring the intermediate backup hash would
+        // abort a safe rollback, as happened with the 0a/default pair.
+        if destination_already_matches_backup(&backup.dest, backup.backup_hash.as_deref())?
+        {
+            continue;
+        }
         ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
     }
     return Ok(());
+}
+
+/// Whether `dest` already holds the bytes its first backup recorded. Used to
+/// skip a restore that would write an intermediate backup over the original
+/// (or fail on that intermediate's hash) when the final copy already restored
+/// the base file.
+fn destination_already_matches_backup(dest: &Path, expected: Option<&str>) -> Result<bool, AppError>
+{
+    let Some(expected) = expected else {
+        return Ok(false);
+    };
+    if !dest.exists()
+    {
+        return Ok(false);
+    }
+    return Ok(file_hash(dest)? == expected);
 }
 
 fn ensure_backup_hash_matches(backup: &Path, expected: Option<&str>) -> Result<(), AppError>
@@ -288,6 +326,11 @@ fn restore_backup_file(game_root: &Path, backup: &BackupEntry) -> Result<(), App
 {
     ensure_destination_allowed(game_root, &backup.dest)?;
     ensure_backup_allowed(game_root, &backup.backup)?;
+    if destination_already_matches_backup(&backup.dest, backup.backup_hash.as_deref())?
+    {
+        log_debug!("skipped restore (original already in place): {}", backup.dest.display());
+        return Ok(());
+    }
     if let Some(parent) = backup.dest.parent()
     {
         fs::create_dir_all(parent)

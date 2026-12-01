@@ -130,7 +130,7 @@ const PLUGIN_RANGES: [PluginRange; PLUGIN_RANGE_COUNT] = [
 /// Returns `None` if the file is absent or not valid JSON.
 pub(crate) fn load_opcode_db(sa_json_path: &Path) -> Option<ScriptOpcodeDatabase>
 {
-    let text = fs::read_to_string(sa_json_path).ok()?;
+    let text = read_capped(sa_json_path, MAX_CONTROL_FILE_BYTES).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let mut opcodes = BTreeMap::new();
     for extension in value.get("extensions")?.as_array()?

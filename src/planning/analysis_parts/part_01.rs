@@ -133,9 +133,21 @@ fn stream_archive_listing(
         .spawn()?;
     if let Some(stdout) = child.stdout.take()
     {
-        for line in std::io::BufReader::new(stdout).lines()
+        let mut reader = std::io::BufReader::new(stdout);
+        // unbounded-loop: allow: read_until returns 0 at EOF
+        loop
         {
-            on_line(&line?)?;
+            let mut raw = Vec::new();
+            let read = reader.read_until(b'\n', &mut raw)?;
+            if read == 0
+            {
+                break;
+            }
+            // 7-Zip prints filenames in the console code page, so a legacy
+            // archive can emit non-UTF-8 bytes that `lines()` rejects outright.
+            // Decode lossily: a mangled name is still a name we can classify.
+            let line = String::from_utf8_lossy(&raw);
+            on_line(line.trim_end_matches(['\r', '\n']))?;
         }
     }
     // `wait_with_output` drains the remaining (small) stderr so a genuine 7-Zip

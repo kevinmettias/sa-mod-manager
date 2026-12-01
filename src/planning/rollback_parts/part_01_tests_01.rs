@@ -241,6 +241,59 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn rollback_skips_backup_when_original_is_already_in_place()
+    {
+        // Reproduces the Improved Streaming 0a/default pair: an intermediate
+        // copy overwrote the backup file, then the final copy restored the
+        // original. The destination already holds the original, so rollback
+        // must not fail on the intermediate backup hash or restore those bytes.
+        let game_root = test_root("rollback_skip_original_in_place");
+        let dest = game_root
+            .join("modloader")
+            .join("Improved Streaming")
+            .join("ImprovedStreaming.ini");
+        let backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("Improved Streaming")
+            .join("ImprovedStreaming.ini");
+        let source = game_root.join("source").join("ImprovedStreaming.ini");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&dest, "default");
+        write_file(&backup, "intermediate");
+        write_file(&source, "default");
+        let original_hash = file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+        let first_backup = format!(
+            "backup={}|{}|{}",
+            escape_value(&dest.display().to_string()),
+            escape_value(&backup.display().to_string()),
+            original_hash
+        );
+        write_journal(
+            &journal,
+            &[
+                first_backup,
+                copy_line(&source, &dest),
+                backup_line(&dest, &backup),
+            ],
+        );
+
+        rollback_journal(&journal, &game_root)
+            .expect("the original is already in place, so rollback must succeed");
+
+        assert_eq!(
+            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            "default"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn backup_line(dest: &Path, backup: &Path) -> String
     {
         return format!(

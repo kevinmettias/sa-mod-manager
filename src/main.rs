@@ -45,7 +45,7 @@ mod prelude
         RunOutcome, analyze_package, apply_install_plan, asi_view, build_content_index,
         build_install_plan, cleo_view, effective_install_roots, group_entries, interrupted_install,
         materialize_profile_for_run, modloader_conflicts, per_mod_flags, prepare_run,
-        print_install_plan, read_modloader_log, read_modloader_priorities,
+        PrepareRunOptions, print_install_plan, read_modloader_log, read_modloader_priorities,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         sort_operations_for_apply, txid_from_journal, write_run_outcome,
     };

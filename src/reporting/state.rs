@@ -30,10 +30,22 @@ pub(crate) fn read_capped(path: &Path, max_bytes: u64) -> Result<String, AppErro
             path.display()
         )));
     }
-    return String::from_utf8(bytes).map_err(|err| {
+    let text = String::from_utf8(bytes).map_err(|err| {
         AppError::Usage(format!("{} is not valid UTF-8", path.display()))
             .context(format!("decode capped file as UTF-8: {err}"))
-    });
+    })?;
+    // Windows PowerShell's `Set-Content -Encoding UTF8` (and some editors)
+    // prepend EF BB BF. `serde_json` rejects the BOM as "expected value at line
+    // 1 column 1", so strip it here for every control-file reader at once.
+    return Ok(strip_utf8_bom(text));
+}
+
+/// Remove a leading UTF-8 byte-order mark, if present. A BOM is metadata, not
+/// content; JSON, INI and journal consumers all expect the first character to
+/// be meaningful.
+pub(crate) fn strip_utf8_bom(text: String) -> String
+{
+    return text.strip_prefix('\u{feff}').unwrap_or(&text).to_string();
 }
 
 pub(crate) fn package_id(path: &Path) -> String
@@ -68,6 +80,14 @@ pub(crate) fn safe_profile_name(input: &str) -> SafeProfileName
     return SafeProfileName { name: safe, note };
 }
 
+/// Characters a normalized profile/mod name keeps unchanged between
+/// alphanumeric runs. Named so the branch reads as its meaning rather than as
+/// a three-way operator chain.
+fn is_safe_name_separator(ch: char) -> bool
+{
+    return ch == '-' || ch == '_' || ch == '.';
+}
+
 pub(crate) fn safe_name(value: &str) -> String
 {
     let mut out = String::new();
@@ -76,7 +96,7 @@ pub(crate) fn safe_name(value: &str) -> String
     {
         let mapped = if ch.is_ascii_alphanumeric() {
             ch.to_ascii_lowercase()
-        } else if ch == '-' || ch == '_' || ch == '.' {
+        } else if is_safe_name_separator(ch) {
             ch
         } else {
             '_'
@@ -136,6 +156,28 @@ mod tests
         let err = read_capped(&path, 5).unwrap_err().to_string(); // literal: allow test fixture value is the specimen under judgment
         assert!(err.contains("limit"), "{err}");
 
+        fs::remove_dir_all(&dir)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn read_capped_strips_utf8_bom()
+    {
+        let dir = env::temp_dir().join(format!(
+            "sa-mod-manager-readbom-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&dir)
+            .expect("the test fixture is created before this assertion reads it");
+        let path = dir.join("profile.json");
+        // UTF-8 BOM followed by a minimal JSON object, as PowerShell writes it.
+        fs::write(&path, [0xEF, 0xBB, 0xBF, b'{', b'}'])
+            .expect("the test fixture is created before this assertion reads it");
+        assert_eq!(
+            read_capped(&path, 64).expect("the test fixture is created before this assertion reads it"),
+            "{}"
+        );
         fs::remove_dir_all(&dir)
             .expect("the test fixture is created before this assertion reads it");
     }

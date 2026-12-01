@@ -189,6 +189,13 @@ pub(crate) fn copy_tree_contents(source: &Path, target: &Path) -> Result<(), App
 
 pub(crate) fn collect_files_recursive(root: &Path) -> Result<Vec<PathBuf>, AppError>
 {
+    // An install root may name a single file (e.g. a root-level `.asi` such as
+    // Spread Fix) rather than a directory. Treat it as a one-file tree instead
+    // of letting `read_dir` fail with Windows' cryptic `os error 267`.
+    if root.is_file()
+    {
+        return Ok(vec![root.to_path_buf()]);
+    }
     let mut files = Vec::new();
     collect_files_recursive_inner(root, &mut files)?;
     files.sort();
@@ -282,9 +289,20 @@ fn seven_zip_preflight(
     let mut past_header = false;
     if let Some(stdout) = child.stdout.take()
     {
-        for line in io::BufReader::new(stdout).lines()
+        let mut reader = io::BufReader::new(stdout);
+        // unbounded-loop: allow: read_until returns 0 at EOF
+        loop
         {
-            let line = line?;
+            let mut raw = Vec::new();
+            let read = reader.read_until(b'\n', &mut raw)?;
+            if read == 0
+            {
+                break;
+            }
+            // 7-Zip prints legacy-encoded filenames; decode lossily so one such
+            // entry does not abort the whole preflight.
+            let line = String::from_utf8_lossy(&raw);
+            let line = line.trim_end_matches(['\r', '\n']);
             if line.starts_with("----------")
             {
                 past_header = true;
@@ -294,7 +312,7 @@ fn seven_zip_preflight(
             {
                 continue;
             }
-            parse_seven_zip_listing_line(&line, package, budget, &mut declared)?;
+            parse_seven_zip_listing_line(line, package, budget, &mut declared)?;
         }
     }
     let output = child.wait_with_output()?;

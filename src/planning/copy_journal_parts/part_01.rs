@@ -42,6 +42,13 @@ pub(super) fn apply_copy_tree_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    // A single-file install root (for example a root-level `.asi` like Spread
+    // Fix) is not a tree: `read_dir` on it would fail with Windows os error 267.
+    // Copy the file into the target directory under its own name instead.
+    if source_abs.is_file()
+    {
+        return apply_single_file_with_journal(source_abs, target_root, context);
+    }
     let files = collect_files_recursive(source_abs)?;
     let game_root = context.game_root;
     let backup_root = context.backup_root;
@@ -96,6 +103,36 @@ pub(super) fn apply_copy_tree_with_journal(
         Some(err) => Err(err),
         None => Ok(()),
     };
+}
+
+/// Journaled copy of a single-file install root. The configured target is a
+/// directory; the file keeps its own name inside it (`source = "spreadfix.asi"`,
+/// `target = "."` installs `<game>/spreadfix.asi`). Journaling, backup and hash
+/// handling match the tree copy, so rollback treats it identically.
+fn apply_single_file_with_journal(
+    source_abs: &Path,
+    target_root: &Path,
+    context: &mut CopyJournalContext,
+) -> Result<(), AppError>
+{
+    let name = source_abs.file_name().ok_or_else(|| {
+        AppError::Usage(format!(
+            "single-file install root has no file name: {}",
+            source_abs.display()
+        ))
+    })?;
+    let dest = target_root.join(name);
+    if let Some(parent) = dest.parent()
+    {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("create directory {}", parent.display()))?;
+    }
+    let journal: SharedJournal = Mutex::new(&mut *context.journal);
+    journal_destination_state(&dest, context.game_root, context.backup_root, &journal)?;
+    sync_shared_journal(&journal)?;
+    let copied_hash = copy_and_hash(source_abs, &dest)?;
+    write_copy_line(&journal, source_abs, &dest, &copied_hash)?;
+    return Ok(());
 }
 
 /// Create and validate each distinct destination directory once. Canonicalizing
@@ -310,6 +347,15 @@ fn journal_destination_state(
     {
         let relative_backup = backup_relative_for_destination(game_root, dest)?;
         let backup = backup_root.join(relative_backup);
+        // A destination can be written more than once in one transaction (two
+        // install roots targeting the same file, or a settings preset layered
+        // over a default). The first backup is the true original; never
+        // overwrite it with an intermediate state, or rollback restores the
+        // wrong bytes and its hash check fails.
+        if backup.exists()
+        {
+            return Ok(());
+        }
         if let Some(parent) = backup.parent()
         {
             fs::create_dir_all(parent)

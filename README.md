@@ -70,14 +70,19 @@ cargo run -- profile-show vanilla-plus
 cargo run -- profile-disable vanilla-plus gravity_fix
 cargo run -- profile-enable vanilla-plus gravity_fix
 cargo run -- profile-order vanilla-plus gravity_fix 250
-cargo run -- prepare-run vanilla-plus
+cargo run -- prepare-run vanilla-plus      # materialize only
 
-# Launch the game here.
+# Launch the game here (Steam or the manager UI).
 
 cargo run -- cleanup-run ".sa-mod-manager\journals\<run-transaction>.journal"
+
+# Or let the manager launch, wait for exit, record the outcome, and restore:
+cargo run -- prepare-run vanilla-plus --launch
+# If the managed ModLoader profile causes a launch failure:
+cargo run -- prepare-run vanilla-plus --launch --no-modloader-profile
 ```
 
-`import` extracts the package once into `.sa-mod-manager/library/<mod>/source` and writes a matching `.sa-mod-manager/mods/<mod>/mod.json`. `prepare-run` reads `.sa-mod-manager/profiles/<profile>.json`, sorts enabled mods by `load_order`, reads each mod JSON, then copies the configured source roots from the pre-extracted library into the configured game targets. Later mods overwrite earlier mods according to load order. Every file change is journaled so cleanup can remove new files and restore overwritten files.
+`import` extracts the package once into `.sa-mod-manager/library/<mod>/source` and writes a matching `.sa-mod-manager/mods/<mod>/mod.json`. `prepare-run` reads `.sa-mod-manager/profiles/<profile>.json`, sorts enabled mods by `load_order`, reads each mod JSON, then copies the configured source roots from the pre-extracted library into the configured game targets. Later mods overwrite earlier mods according to load order. Every file change is journaled so cleanup can remove new files and restore overwritten files. By default `prepare-run` only materializes; launch the game yourself, then run `cleanup-run`. Pass `--launch` to have the manager launch and wait, and add `--no-modloader-profile` to omit the managed `-modprof` argument when a ModLoader build rejects it.
 
 Legacy configs without `source_root` still work, but they fall back to extraction during `prepare-run`. Imported configs are preferred for speed.
 
@@ -100,7 +105,7 @@ cargo run -- profile-order vanilla-plus gravity_fix 250
 cargo run -- profile-remove vanilla-plus gravity_fix
 ```
 
-`prepare-run` only materializes profile entries where `"enabled": true`, and it applies them in ascending `load_order`. Disabled profile entries remain installed in the manager library but are not injected into the game folder.
+`prepare-run` only materializes profile entries where `"enabled": true`, and it applies them in ascending `load_order`. Disabled profile entries remain installed in the manager library but are not injected into the game folder. It does not launch the game by default; `--launch` opts into the manager-run workflow, which rolls back when the game exits.
 
 Profile safety rules:
 

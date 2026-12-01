@@ -10,16 +10,50 @@ use super::copy_journal::{
 };
 use super::rollback::rollback_journal;
 
-pub(crate) fn prepare_run(game_root: &Path, profile_name: &str) -> Result<(), AppError>
+/// How `prepare-run` should behave. Materializing without launching is the
+/// default: the user launches the game from Steam or the manager UI, then
+/// `cleanup-run` restores the manual install. `launch: true` preserves the
+/// manager-run workflow: launch, wait, record the outcome, then roll back.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PrepareRunOptions
 {
-    let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
+    pub(crate) launch: bool,
+    pub(crate) modloader_profile: bool,
+}
+
+impl Default for PrepareRunOptions
+{
+    fn default() -> Self
+    {
+        return Self {
+            launch: false,
+            modloader_profile: true,
+        };
+    }
+}
+
+pub(crate) fn prepare_run(
+    game_root: &Path,
+    profile_name: &str,
+    options: PrepareRunOptions,
+) -> Result<(), AppError>
+{
     let journal_path = materialize_profile_for_run(game_root, profile_name)?;
+    if !options.launch
+    {
+        log_info!(
+            "run prepared; launch the game, then restore with `sa-mod-manager cleanup-run {}`",
+            journal_path.display()
+        );
+        return Ok(());
+    }
+    let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
     // Activate the manager-owned ModLoader profile written during materialize so
     // ModLoader applies this profile's per-folder priority natively for the run â€”
     // unless the user's own launch args already choose a ModLoader mode. `-nomods`,
     // `-mod`, and `-modprof` are mutually exclusive (nomods > modprof > mod), so a
     // second `-modprof` would be dead; respect the explicit choice instead.
-    if !should_launch_args_select_modloader_mode(&launch_args)
+    if options.modloader_profile && !should_launch_args_select_modloader_mode(&launch_args)
     {
         if let Some(managed) = modloader_run_profile(game_root, profile_name)
         {

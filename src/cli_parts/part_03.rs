@@ -32,7 +32,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-remove_profile_fixture <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",
-    "  prepare-run [profile] [--game]   Materialize a profile (default: active) into the game folder",
+    "  prepare-run [profile] [--launch] [--no-modloader-profile] [--game]   Materialize a profile (default: active); --launch runs it and restores the manual install on exit",
     "  cleanup-run <journal> [--game]   Remove temporary materialized files",
     "  extract-stage <package> [options] Extract package into managed staging only",
     "  rollback <journal> [--game path] Restore a recorded install transaction",

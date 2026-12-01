@@ -230,4 +230,12 @@ mod tests
 {
     include!("part_02_tests_01.rs");
     include!("part_02_tests_02.rs");
+
+    #[test]
+    fn prepare_run_defaults_to_materialize_only()
+    {
+        let options = PrepareRunOptions::default();
+        assert!(!options.launch, "prepare-run must not auto-launch by default");
+        assert!(options.modloader_profile);
+    }
 }
