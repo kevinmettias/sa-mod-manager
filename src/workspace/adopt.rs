@@ -54,14 +54,14 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                 return Ok(collect_loose_adopt(
                     game_root,
                     &install,
-                    &["plugins", "scripts", "update"],
+                    &["plugins", "scripts"],
                 ));
             }
             GameAdapterId::GtaV => {
                 return Ok(collect_loose_adopt(
                     game_root,
                     &install,
-                    &["mods", "scripts", "lml", "update", "plugins"],
+                    &["mods", "scripts", "lml", "plugins"],
                 ));
             }
             GameAdapterId::GtaSa
@@ -197,6 +197,8 @@ fn collect_loose_adopt(
             format!("adapter: {}", install.adapter.as_str()),
             format!("variants: {}", install.variants.len()),
             "Adopted folders are referenced in place; nothing is copied.".to_string(),
+            "update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."
+                .to_string(),
         ],
     };
 }

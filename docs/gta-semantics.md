@@ -80,9 +80,10 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   `doctor` reads `ScriptHookV.log`/`ScriptHookVDotNet.log`, warns about missing
   loaders (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), and reports
   whether `mods/update/update.rpf` is active.
-- **Adoption** — installed `mods/`, `scripts/`, `lml/`, `update/` and `plugins/`
-  folders can be adopted as identity roots (referenced in place, nothing copied),
-  with a `mixed` shape.
+- **Adoption** — installed `mods/`, `scripts/`, `lml/` and `plugins/` folders
+  can be adopted as identity roots (referenced in place, nothing copied), with a
+  `mixed` shape. The vanilla `update/` tree (RPFs/DLC packs) is not adopted;
+  archive edits stay an OpenIV/manual step.
 - **Not yet** — Smoke-testing a full GTA V deployment against a real install,
   and mod-id-keyed compatibility rules; both need evidence from that install.
 

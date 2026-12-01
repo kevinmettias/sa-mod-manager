@@ -322,7 +322,9 @@ impl SanAndreasModUi
         ui.horizontal(|ui| {
             if ui
                 .button("Discover installed game")
-                .on_hover_text("List modloader folders, bootstrap files and direct changes without copying")
+                .on_hover_text(
+                    "List detected mod folders, bootstrap files and direct changes without copying",
+                )
                 .clicked()
             {
                 self.refresh_adopt();
@@ -335,7 +337,7 @@ impl SanAndreasModUi
         if let Some(report) = &self.adopt_report
         {
             ui.collapsing(
-                format!("Installed state: {} modloader folders", report.candidates.len()),
+                format!("Installed state: {} mod folder(s)", report.candidates.len()),
                 |ui| {
                     for candidate in &report.candidates
                     {
@@ -366,7 +368,7 @@ impl SanAndreasModUi
                 if ui
                     .button("Adopt as profile")
                     .on_hover_text(
-                        "Create a profile from installed modloader folders; unmatched folders become local packages that reference the live game folder",
+                        "Create a profile from detected mod folders; unmatched folders become local packages that reference the live game folder",
                     )
                     .clicked()
                 {

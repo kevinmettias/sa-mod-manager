@@ -21,7 +21,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
     "  profile-for-save <save> [--json]  Which recorded profile/run produced a save",
     "  reconstruct --save <save> [--mod-roots a;b] [--json]  Rank archives by mtime near the save (inference)",
-    "  adopt [--json] [--apply] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from modloader folders",
+    "  adopt [--json] [--apply] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from detected mod folders",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
     "  deps [--json] [--write-catalog <path>]   Report dependencies; write a fill-in catalog template",

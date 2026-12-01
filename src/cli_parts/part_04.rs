@@ -1734,7 +1734,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     println!("adopt: {}", report.game_root);
     println!("profile: {}", report.profile);
-    println!("modloader folders: {}", report.candidates.len());
+    println!("candidate folders: {}", report.candidates.len());
     for candidate in &report.candidates
     {
         let matched = candidate
