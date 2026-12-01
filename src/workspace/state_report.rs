@@ -70,19 +70,39 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
-    let priorities = read_modloader_priorities(game_root)
-        .map(|priorities| priorities.by_folder)
-        .unwrap_or_default();
+    // ModLoader priorities and the dependency catalog describe the SA runtime
+    // layout; reporting them for another adapter would be misleading.
+    let sa_layout = adapter
+        .as_deref()
+        .map(|id| id == "gta-sa")
+        .unwrap_or(true);
+    let priorities = if sa_layout
+    {
+        read_modloader_priorities(game_root)
+            .map(|priorities| priorities.by_folder)
+            .unwrap_or_default()
+    }
+    else
+    {
+        BTreeMap::new()
+    };
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
     let preflight = preflight_profile(game_root, &profile, false).unwrap_or_default();
     let conflicts = super::compat::collect_profile_conflicts(game_root, &profile)
         .map(|conflicts| conflicts.len())
         .unwrap_or(0);
-    let dependencies = super::dependencies::collect_dependency_status(game_root)
-        .into_iter()
-        .filter_map(|status| serde_json::to_value(status).ok())
-        .collect();
+    let dependencies = if sa_layout
+    {
+        super::dependencies::collect_dependency_status(game_root)
+            .into_iter()
+            .filter_map(|status| serde_json::to_value(status).ok())
+            .collect()
+    }
+    else
+    {
+        Vec::new()
+    };
     let baseline = super::baseline::diff_baseline(game_root)
         .ok()
         .flatten()
@@ -231,6 +251,26 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn non_sa_adapters_omit_sa_catalog_sections()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-state-iv-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        ensure_state(&root).expect("create state");
+
+        let report = collect_state_report(&root).expect("state report");
+        assert_eq!(report.adapter.as_deref(), Some("gta-iv"));
+        // ModLoader priorities and the SA dependency catalog do not apply.
+        assert!(report.priorities.is_empty());
+        assert!(report.dependencies.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn state_report_renders_a_markdown_table()
