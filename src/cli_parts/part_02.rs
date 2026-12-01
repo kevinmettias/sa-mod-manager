@@ -229,6 +229,41 @@ fn handle_init_command(arguments: Vec<String>) -> Result<(), AppError>
     return init_state(&game_root);
 }
 
+fn handle_config_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter.next().unwrap_or_else(|| "show".to_string());
+    if subcommand != "show"
+    {
+        return Err(usage_error(&format!(
+            "unknown config subcommand `{subcommand}`; expected `show`"
+        )));
+    }
+    let json = iter.any(|argument| argument == "--json");
+    let summary = config_summary();
+    if json
+    {
+        let text = serde_json::to_string_pretty(&summary)
+            .map_err(|err| AppError::Tool(format!("serialize config: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    let object = summary
+        .as_object()
+        .ok_or_else(|| AppError::Tool("config summary is not an object".to_string()))?;
+    for (key, value) in object
+    {
+        let rendered = match value
+        {
+            serde_json::Value::Null => "(unset)".to_string(),
+            serde_json::Value::String(text) => text.clone(),
+            other => other.to_string(),
+        };
+        println!("{key:24} {rendered}");
+    }
+    return Ok(());
+}
+
 fn handle_config_init_command(_arguments: Vec<String>) -> Result<(), AppError>
 {
     let path = write_example_config()?;

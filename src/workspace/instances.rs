@@ -117,6 +117,23 @@ pub(crate) fn mark_instance_used(id: &str)
     }
 }
 
+/// The root of the most recently used registered instance, if it still looks
+/// like a supported install. Used as a fallback when the manager is not run from
+/// inside the game folder.
+pub(crate) fn last_used_instance_root() -> Option<PathBuf>
+{
+    let path = instance_registry_path()?;
+    let file = read_registry_file(&path);
+    let id = file.last_used?;
+    let record = file.instances.into_iter().find(|item| item.id == id)?;
+    let root = PathBuf::from(record.root);
+    if crate::game::discover_install_at(&root).is_some()
+    {
+        return Some(root);
+    }
+    return None;
+}
+
 /// Resolve `--install <id|path>` to a game root. A directory path is accepted
 /// directly (and must still look like a supported install); a bare value is
 /// matched against registered ids, then display names.

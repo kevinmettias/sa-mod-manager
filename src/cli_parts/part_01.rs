@@ -212,6 +212,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "recover" => handle_recover_command(arguments),
         "init" => handle_init_command(arguments),
         "config-init" => handle_config_init_command(arguments),
+        "config" => handle_config_command(arguments),
         "profiles" => handle_profiles_command(arguments),
         "profile-new" => handle_profile_new_command(arguments),
         "profile-use" => handle_profile_use_command(arguments),

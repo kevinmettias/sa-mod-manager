@@ -44,7 +44,9 @@ pub(crate) use game_version::detect_game_version;
 pub(crate) use gc::{DEFAULT_GC_KEEP, run_gc};
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
-pub(crate) use instances::{load_instances, register_installs, resolve_instance_root};
+pub(crate) use instances::{
+    last_used_instance_root, load_instances, register_installs, resolve_instance_root,
+};
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{
     remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation,

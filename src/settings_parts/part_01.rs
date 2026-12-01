@@ -37,6 +37,9 @@ pub(crate) struct Settings
     dependency_catalog: Option<PathBuf>,
     /// Preferred launcher executable under the install root (e.g. PlayGTAIV.exe).
     launcher: Option<String>,
+    /// Where the resolved game root came from (`config`, `env`, `instance`,
+    /// `detected`, `cwd`); surfaced by `config show`.
+    game_root_source: String,
 }
 
 /// Confidence at or above which a readme copy instruction is auto-selected.
@@ -226,12 +229,24 @@ pub(crate) fn configured_dependency_catalog() -> Option<PathBuf>
     return settings().dependency_catalog.clone();
 }
 
-/// The fallback game root when nothing was explicitly configured: the GTA install
-/// this manager lives inside (found by walking up from our own executable, then
-/// the working directory), else the working directory as a last resort.
-fn resolved_default_game_root() -> PathBuf
+/// The fallback game root when nothing was explicitly configured: the last
+/// registered game instance, then the install found by walking up from our own
+/// executable/working directory, then the working directory. Running the manager
+/// from inside the game folder is no longer required.
+fn resolved_default_game_root() -> (PathBuf, &'static str)
 {
-    return detect_game_root().unwrap_or_else(|| env::current_dir().unwrap_or_default());
+    if let Some(root) = crate::workspace::last_used_instance_root()
+    {
+        return (root, "instance");
+    }
+    if let Some(root) = detect_game_root()
+    {
+        return (root, "detected");
+    }
+    return (
+        env::current_dir().unwrap_or_default(),
+        "cwd",
+    );
 }
 
 fn detect_game_root() -> Option<PathBuf>
@@ -287,6 +302,45 @@ pub(crate) fn default_mod_roots() -> Vec<PathBuf>
         return cli.clone();
     }
     return settings().mod_roots.clone();
+}
+
+/// Where the effective game root came from, for `config show`.
+pub(crate) fn default_game_root_source() -> &'static str
+{
+    if CLI_GAME_ROOT.get().is_some()
+    {
+        return "cli-install";
+    }
+    return settings().game_root_source.as_str();
+}
+
+/// The effective configuration a user would want to inspect: resolved paths,
+/// precedence source, save policy, launcher, and dependency catalog.
+pub(crate) fn config_summary() -> serde_json::Value
+{
+    let settings = settings();
+    return serde_json::json!({
+        "config_path": config_file_path().map(|path| path.display().to_string()),
+        "game_root": default_game_root().display().to_string(),
+        "game_root_source": default_game_root_source(),
+        "last_used_instance": crate::workspace::last_used_instance_root()
+            .map(|path| path.display().to_string()),
+        "mod_roots": settings.mod_roots.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+        "seven_zip": settings.seven_zip.as_ref().map(|path| path.display().to_string()),
+        "launcher": settings.launcher,
+        "dependency_catalog": settings.dependency_catalog.as_ref().map(|path| path.display().to_string()),
+        "default_profile": settings.default_profile,
+        "readme_auto_confidence": settings.readme_auto_confidence,
+        "readme_review_confidence": settings.readme_review_confidence,
+        "pending_run_watch_secs": settings.pending_run_watch_secs,
+        "modloader_order_prefix": settings.modloader_order_prefix,
+        "save_policy": {
+            "mode": settings.save_backup_mode.label(),
+            "save_root": settings.save_root.as_ref().map(|path| path.display().to_string()),
+            "backup_dir": settings.save_backup_dir.as_ref().map(|path| path.display().to_string()),
+            "retention": settings.save_retention,
+        },
+    });
 }
 
 /// Launch arguments to use when a profile declares none of its own.

@@ -41,10 +41,19 @@ fn environment_mod_roots() -> Option<Vec<PathBuf>>
 
 fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
 {
-    let game_root = env
-        .game_root
-        .or_else(|| file.game_root.as_deref().map(PathBuf::from))
-        .unwrap_or_else(resolved_default_game_root);
+    let (game_root, game_root_source) = if let Some(root) = env.game_root
+    {
+        (root, "env".to_string())
+    }
+    else if let Some(root) = file.game_root.as_deref().filter(|root| !root.trim().is_empty())
+    {
+        (PathBuf::from(root), "config".to_string())
+    }
+    else
+    {
+        let (root, source) = resolved_default_game_root();
+        (root, source.to_string())
+    };
     // No universal default scan location exists, so an unconfigured mod-roots list
     // is empty rather than a personal path; `scan` asks for one when it is.
     let mod_roots = env
@@ -149,6 +158,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         save_retention,
         dependency_catalog,
         launcher,
+        game_root_source,
     };
 }
 
@@ -223,7 +233,7 @@ mod tests
         // default: with nothing configured, the game root is auto-detected (or the
         // working directory), i.e. exactly what `resolved_default_game_root` returns.
         let s = resolve_settings(SettingsFile::default(), empty_environment());
-        assert_eq!(s.game_root, resolved_default_game_root());
+        assert_eq!(s.game_root, resolved_default_game_root().0);
 
         // config overrides default
         let file = SettingsFile {

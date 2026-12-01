@@ -73,7 +73,7 @@ mod prelude
         state_directory, unescape_value, unix_now, write_text_atomic,
     };
     pub(crate) use crate::settings::{
-        component_rules, configured_seven_zip, context_rules, write_example_config,
+        component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,
     };
     pub(crate) use crate::workspace::{
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
