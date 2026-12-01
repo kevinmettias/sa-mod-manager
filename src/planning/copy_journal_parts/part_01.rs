@@ -425,8 +425,8 @@ fn journal_destination_state(
 /// journal.
 fn backup_original(dest: &Path, backup: &Path, game_root: &Path) -> Result<String, AppError>
 {
-    let hash = file_hash(dest)?;
-    let store_name = safe_name(hash.trim_start_matches("fnv64:"));
+    let (fnv_hash, sha256) = file_hashes(dest)?;
+    let store_name = safe_name(sha256.trim_start_matches("sha256:"));
     let store = state_directory(game_root)
         .join("backup-store")
         .join(store_name);
@@ -448,7 +448,7 @@ fn backup_original(dest: &Path, backup: &Path, game_root: &Path) -> Result<Strin
             copy_and_hash(&store, backup)?;
         }
     }
-    return Ok(hash);
+    return Ok(fnv_hash);
 }
 
 /// Stream `source` to `dest` through one reused buffer, returning the FNV hash
