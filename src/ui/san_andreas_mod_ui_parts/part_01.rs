@@ -108,6 +108,7 @@ pub(super) struct UiInputs
     pub(super) save_query: String,
     pub(super) adopt_profile: String,
     pub(super) adopt_activate: bool,
+    pub(super) skip_pattern: String,
 }
 
 

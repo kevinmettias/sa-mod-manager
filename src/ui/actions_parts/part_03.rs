@@ -490,6 +490,43 @@ impl SanAndreasModUi
     }
 
     /// Run the same review/compat preflight as the CLI and show the result.
+    pub(super) fn add_skip_pattern(&mut self)
+    {
+        let pattern = self.inputs.skip_pattern.trim().to_string();
+        if pattern.is_empty()
+        {
+            self.status = "enter a file pattern to skip".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_skip_file(&game_root, &profile, &pattern, true)
+        {
+            Ok(()) => {
+                self.inputs.skip_pattern.clear();
+                self.last_error = None;
+                self.status = format!("{profile}: skip {pattern}");
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn remove_skip_pattern(&mut self, pattern: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_skip_file(&game_root, &profile, pattern, false)
+        {
+            Ok(()) => {
+                self.last_error = None;
+                self.status = format!("{profile}: no longer skip {pattern}");
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn preview_run_plan(&mut self)
     {
         let game_root = self.game_root();

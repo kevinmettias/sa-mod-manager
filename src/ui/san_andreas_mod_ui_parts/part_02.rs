@@ -23,6 +23,7 @@ impl SanAndreasModUi
                 save_query: String::new(),
                 adopt_profile: String::new(),
                 adopt_activate: false,
+                skip_pattern: String::new(),
             },
             selected_profile,
             status: String::new(),
