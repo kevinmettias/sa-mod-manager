@@ -253,6 +253,44 @@ fn read_text_any_encoding(path: &Path) -> String
         .to_string();
 }
 
+/// Render the timestamp embedded in a crash-dump name (`sr2_pc.exe.20261121210612.dmp`
+/// or `SRTTR_20261122-130045`) as `YYYY-MM-DD HH:MM:SS`.
+fn format_dump_timestamp(name: &str) -> Option<String>
+{
+    let bytes = name.as_bytes();
+    let format = |digits: &str| {
+        format!(
+            "{}-{}-{} {}:{}:{} UTC",
+            &digits[0..4],
+            &digits[4..6],
+            &digits[6..8],
+            &digits[8..10],
+            &digits[10..12],
+            &digits[12..14]
+        )
+    };
+    for start in 0..bytes.len().saturating_sub(13)
+    {
+        if bytes[start..start + 14].iter().all(u8::is_ascii_digit)
+            && name.is_char_boundary(start)
+            && name.is_char_boundary(start + 14)
+        {
+            return Some(format(&name[start..start + 14]));
+        }
+    }
+    // `YYYYMMDD-HHMMSS`: combine the date and time halves.
+    let (date, time) = name.split_once('-')?;
+    let date: String = date.chars().filter(char::is_ascii_digit).collect();
+    let time: String = time.chars().filter(char::is_ascii_digit).collect();
+    if date.len() >= 8 && time.len() >= 6
+    {
+        let date = &date[date.len() - 8..];
+        let time = &time[..6];
+        return Some(format(&format!("{date}{time}")));
+    }
+    return None;
+}
+
 fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
 {
     let mut findings = Vec::new();
@@ -337,6 +375,9 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             {
                 format!(" (game build {build_id})")
             };
+            let stamp = format_dump_timestamp(&newest)
+                .map(|stamp| format!(" ({stamp})"))
+                .unwrap_or_default();
             FindingDraft::new(
                 "content",
                 "saints-row.crash_dumps",
@@ -344,7 +385,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
                 &format!("{} crash dump(s) found", names.len()),
             )
             .detail(format!(
-                "Newest: {newest}{build_note} in {}; dumps are written after a crash — remove old ones, and check the last-changed mod if crashes are recent.",
+                "Newest: {newest}{stamp}{build_note} in {}; dumps are written after a crash — remove old ones, and check the last-changed mod if crashes are recent.",
                 dumps.display()
             ))
             .push(&mut findings);
@@ -434,6 +475,9 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             if !dumps.is_empty()
             {
                 let newest = dumps.last().cloned().unwrap_or_default();
+                let stamp = format_dump_timestamp(&newest)
+                    .map(|stamp| format!(" ({stamp})"))
+                    .unwrap_or_default();
                 FindingDraft::new(
                     "content",
                     "saints-row.juiced_crash_dumps",
@@ -441,7 +485,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
                     &format!("{} Juiced crash dump(s) found", dumps.len()),
                 )
                 .detail(format!(
-                    "Newest: {newest} in {}; a crash shortly after installing a Mods/ folder usually points at that mod.",
+                    "Newest: {newest}{stamp} in {}; a crash shortly after installing a Mods/ folder usually points at that mod.",
                     crash_dumps.display()
                 ))
                 .push(&mut findings);
@@ -2000,7 +2044,7 @@ mod tests
         fs::write(
             root.join("Juiced")
                 .join("CrashDumps")
-                .join("sr2_pc.exe.20260101.dmp"),
+                .join("sr2_pc.exe.20260101120000.dmp"),
             b"dump",
         )
         .expect("write fixture");
@@ -2034,7 +2078,9 @@ mod tests
             .iter()
             .any(|finding| finding.id == "saints-row.mods_without_juiced"));
         assert!(report.findings.iter().any(|finding| {
-            finding.id == "saints-row.juiced_crash_dumps" && finding.title.contains("1 Juiced")
+            finding.id == "saints-row.juiced_crash_dumps"
+                && finding.title.contains("1 Juiced")
+                && finding.detail.contains("2026-01-01 12:00:00")
         }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
