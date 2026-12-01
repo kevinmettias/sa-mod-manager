@@ -192,6 +192,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_modloader_stale_findings(game_root, &mut findings);
     collect_unmanaged_modloader_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
+    collect_winner_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
         game_root,
@@ -268,6 +269,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     }
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
+    collect_winner_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -647,6 +649,32 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
             .fix("Re-import the package, or restore the library from trash.")
             .push(findings);
         }
+    }
+}
+
+/// Report `winners` overrides that would stop a destination from being copied
+/// (a pattern naming no provider, or two patterns that disagree). Preflight
+/// blocks these at run time; doctor surfaces them before the user tries to play.
+fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let Ok(problems) = super::compat::winner_override_problems(game_root, &profile) else {
+        return;
+    };
+    for (index, problem) in problems.into_iter().enumerate()
+    {
+        FindingDraft::new(
+            "winners",
+            &format!("winners.{index}"),
+            Severity::Error,
+            &problem,
+        )
+        .detail(format!(
+            "Per-file winners in profile `{profile}` decide which mod copies a destination; \
+             a pattern that matches no provider, or two patterns that disagree, copy nothing."
+        ))
+        .fix("Clear or correct the winner (`profile-unwinner`, or the Play panel's Per-file winners).")
+        .push(findings);
     }
 }
 
@@ -1188,6 +1216,51 @@ impl FindingDraft
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn doctor_reports_unresolvable_winner_overrides()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-winner-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("a").join("source");
+        fs::create_dir_all(source.join("files")).expect("create fixture");
+        fs::write(source.join("files").join("x.cs"), b"x").expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("a").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"modloader/A","kind":"modloader","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("profiles").join("default.json"),
+            format!(
+                r#"{{"version":1,"name":"default","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}}],"winners":{{"modloader/*/x.cs":"b"}}}}"#,
+                state
+                    .join("mods")
+                    .join("a")
+                    .join("mod.json")
+                    .display()
+                    .to_string()
+                    .replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.category == "winners"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn exit_code_is_healthy_warnings_or_errors()
