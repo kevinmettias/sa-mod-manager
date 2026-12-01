@@ -302,6 +302,12 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A UI follow-up surfaced the same information in the per-mod details window:
+the Install-roots tab lists the mod's option groups (with the choose-at-import
+hint, so roots that look incomplete are explained), and the Notes tab has a
+collapsed "Analysis notes" section with the risks, context hints and readme
+insights recorded at import. Compile-checked with the full suite and the gate.
+
 The F44 follow-up fixed the tool-package misroute: the SA-oriented
 known-game-directory detection is adapter-gated (a top-level `Data/` is not a
 GTA IV/V game tree; nested `update/common/data` still routes), and import now

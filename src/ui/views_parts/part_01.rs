@@ -18,6 +18,7 @@ const GAME_ROOT_FIELD_WIDTH: f32 = 340.0;
 const RUNNING_STATUS_RED: u8 = 120;
 const RUNNING_STATUS_GREEN: u8 = 190;
 const RUNNING_STATUS_BLUE: u8 = 120;
+const ANALYSIS_NOTES_MAX_HEIGHT: f32 = 160.0;
 const PATCH_OPERATIONS: [&str; 6] = [
     "set-key",
     "remove-key",

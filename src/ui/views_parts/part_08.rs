@@ -1,4 +1,45 @@
 ﻿
+/// Option groups the import detected: the content is installed only when a
+/// group is chosen at import, so the mod's roots alone can look incomplete.
+fn mod_details_option_groups(ui: &mut egui::Ui, options: &[String])
+{
+    if options.is_empty()
+    {
+        return;
+    }
+    ui.separator();
+    ui.strong("Option groups");
+    ui.weak("Choose one at import (--include); their content is not installed otherwise.");
+    for option in options
+    {
+        ui.monospace(option);
+    }
+}
+
+/// Notes recorded at import: risks, context hints and readme insights.
+fn mod_details_analysis_notes(ui: &mut egui::Ui, notes: &[String])
+{
+    if notes.is_empty()
+    {
+        return;
+    }
+    ui.separator();
+    egui::CollapsingHeader::new(format!("Analysis notes ({})", notes.len()))
+        .id_salt("mod_analysis_notes")
+        .default_open(false)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for note in notes
+                    {
+                        ui.monospace(note);
+                    }
+                });
+        });
+}
+
 impl SanAndreasModUi
 {
     /// The per-mod info window (MO2's Mod Info dialog): Files / Conflicts / Install
@@ -147,6 +188,7 @@ impl SanAndreasModUi
         {
             ui.monospace(format!("library: {}", source_root.display()));
         }
+        mod_details_option_groups(ui, &item.config.available_options);
         ui.separator();
         if item.config.install_roots.is_empty()
         {
@@ -278,6 +320,14 @@ impl SanAndreasModUi
         {
             save_note = true;
         }
+        let analysis_notes: Vec<String> = self
+            .state
+            .mods
+            .iter()
+            .find(|item| item.config.id == id)
+            .map(|item| item.config.notes.clone())
+            .unwrap_or_default();
+        mod_details_analysis_notes(ui, &analysis_notes);
 
         if let Some(color) = set_color
         {
