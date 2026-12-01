@@ -184,6 +184,39 @@ pub(crate) fn preflight_profile_verified(
                 ));
             }
         }
+        // A missing non-optional source is not fatal (materialize journals a
+        // missing_source and moves on), but the run would silently skip it.
+        let source_root = config
+            .source_root
+            .clone()
+            .unwrap_or_else(|| config.package.clone());
+        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
+        {
+            if !root.enabled || root.optional
+            {
+                continue;
+            }
+            let Ok(relative) = path_from_package_root(&root.source) else {
+                continue;
+            };
+            let source = if root.source == "."
+            {
+                source_root.clone()
+            }
+            else
+            {
+                source_root.join(relative)
+            };
+            if !source.exists()
+            {
+                outcome.warnings.push(format!(
+                    "{}: install root `{}` source is missing ({}) and the run would skip it",
+                    config.id,
+                    root.source,
+                    source.display()
+                ));
+            }
+        }
     }
 
     // Semantic SA rules are advisory data; error-level findings block a run so a
@@ -345,6 +378,48 @@ mod tests
             .warnings
             .iter()
             .any(|line| line.contains("overwritten") && line.contains("same.cs")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn missing_non_optional_source_warns_without_blocking()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-source-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let missing_source = state.join("library").join("gone").join("source");
+        let config_dir = state.join("mods").join("gone");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"gone","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
+                missing_source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::write(
+            profiles.join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"gone","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        assert!(!outcome.is_blocked());
+        assert!(outcome
+            .warnings
+            .iter()
+            .any(|line| line.contains("source is missing")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
