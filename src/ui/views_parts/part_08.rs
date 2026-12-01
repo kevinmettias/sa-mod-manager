@@ -400,6 +400,16 @@ impl SanAndreasModUi
             "Deep inspect nested archives",
         )
         .on_hover_text("List archives inside the package and report their shapes (bounded by depth and size)");
+        ui.horizontal(|ui| {
+            ui.label("Password");
+            ui.add_sized(
+                [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
+                egui::TextEdit::singleline(&mut self.inputs.archive_password)
+                    .password(true)
+                    .hint_text("encrypted archive (7-Zip backend)"),
+            );
+            ui.weak("stays in memory only");
+        });
         ui.checkbox(
             &mut self.inputs.include_all_options,
             "Include all detected option groups",

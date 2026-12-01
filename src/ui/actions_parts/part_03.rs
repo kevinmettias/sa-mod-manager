@@ -513,6 +513,15 @@ impl SanAndreasModUi
         let profile = self.selected_profile.to_owned();
         let game_root = self.game_root();
         let include_all_options = self.inputs.include_all_options;
+        // Process-local password for encrypted archives; never persisted.
+        if self.inputs.archive_password.is_empty()
+        {
+            clear_archive_password();
+        }
+        else
+        {
+            set_archive_password(self.inputs.archive_password.clone());
+        }
         // Extraction + copy into the library can be slow; run it off the UI thread.
         self.spawn_task(ctx, "importing package", move || {
             let options = CommandOptions {

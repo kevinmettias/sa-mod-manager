@@ -19,7 +19,9 @@ mod prelude
         CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
         has_cleo_script_extension,
     };
-    pub(crate) use crate::archive_password::{archive_password, set_archive_password};
+    pub(crate) use crate::archive_password::{
+        archive_password, clear_archive_password, set_archive_password,
+    };
     pub(crate) use crate::game::{
         GameAdapterId, GameInstall, GameVariant, discover_install_at, discover_installs,
     };

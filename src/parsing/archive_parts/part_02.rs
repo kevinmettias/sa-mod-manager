@@ -307,7 +307,7 @@ fn read_external_archive_text_file(
     let mut child = Command::new(seven_zip)
         .arg("e")
         .arg("-so")
-        .arg(format!("-p{}", archive_password().unwrap_or("")))
+        .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .arg(entry_path)
         .stdout(Stdio::piped())

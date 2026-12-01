@@ -12,6 +12,16 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let deep = self.inputs.deep_inspect;
+        // Hand the password to the 7-Zip backend for this process only. It is
+        // never written to disk or logs.
+        if self.inputs.archive_password.is_empty()
+        {
+            clear_archive_password();
+        }
+        else
+        {
+            set_archive_password(self.inputs.archive_password.clone());
+        }
         // Listing/reading an archive can be slow; run it off the UI thread.
         self.spawn_task(ctx, "reviewing package", move || {
             let analysis_result = analyze_package_with_options(

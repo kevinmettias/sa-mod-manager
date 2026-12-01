@@ -98,6 +98,9 @@ pub(super) struct UiInputs
     pub(super) variant: String,
     pub(super) import_path: String,
     pub(super) deep_inspect: bool,
+    /// Archive password for encrypted packages; held only in memory and never
+    /// saved, logged, or put on a command line the manager persists.
+    pub(super) archive_password: String,
     /// Import every detected option group instead of skipping optional folders.
     pub(super) include_all_options: bool,
     pub(super) new_profile: String,

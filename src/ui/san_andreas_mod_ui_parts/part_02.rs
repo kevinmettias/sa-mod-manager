@@ -14,6 +14,7 @@ impl SanAndreasModUi
                 variant: String::new(),
                 import_path: String::new(),
                 deep_inspect: false,
+                archive_password: String::new(),
                 include_all_options: false,
                 new_profile: String::new(),
                 copy_profile: String::new(),

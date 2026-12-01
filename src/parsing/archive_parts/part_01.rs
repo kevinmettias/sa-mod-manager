@@ -120,7 +120,7 @@ pub(crate) fn extract_archive_entry_to_file(
     let mut child = Command::new(seven_zip)
         .arg("e")
         .arg("-so")
-        .arg(format!("-p{}", archive_password().unwrap_or("")))
+        .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .arg(entry_path)
         .stdout(Stdio::piped())
@@ -316,7 +316,7 @@ fn extract_with_seven_zip(
         .arg("x")
         .arg("-y")
         .arg(format!("-o{}", target.display()))
-        .arg(format!("-p{}", archive_password().unwrap_or("")))
+        .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .output()?;
     if !output.status.success()
@@ -466,7 +466,7 @@ fn seven_zip_preflight(
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")
-        .arg(format!("-p{}", archive_password().unwrap_or("")))
+        .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
