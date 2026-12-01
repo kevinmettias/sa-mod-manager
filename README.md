@@ -2,6 +2,12 @@
 
 Rust-based GTA San Andreas mod manager focused on automating installs into the existing mod ecosystem instead of replacing it.
 
+The canonical checkout is `F:\repos\sa-mod-manager`; it no longer needs to live inside
+the game folder. Game state stays in `<game>/.sa-mod-manager`. The default game root is
+resolved as: `--install` → config/env `game_root` → last registered instance → a game
+folder detected above the executable/working directory → working directory. Use
+`config show` to see the effective root and its source.
+
 ## Goals
 
 - Keep Mod Loader, CLEO, ASI loaders, limit adjusters, and other essentials as the runtime layer.
@@ -35,12 +41,25 @@ The current development branch adds SA-specific capabilities on top of the exist
 cargo run -- doctor --game "F:\SteamLibrary\steamapps\common\Grand Theft Auto San Andreas"
 cargo run -- doctor --json --strict
 cargo run -- last-run
+cargo run -- config show
+cargo run -- preflight save-july-2026
+cargo run -- preflight save-july-2026 --verify
+cargo run -- compat --fix
+
+# Garbage collection and undo
+cargo run -- gc --keep 20 --max-bytes 20gb --dry-run
+cargo run -- trash list
+cargo run -- trash restore <batch>
+cargo run -- trash empty --yes
+cargo run -- mod remove <mod-id> --yes
 
 # Save policy, snapshots, and provenance
 cargo run -- saves discover
 cargo run -- saves policy
 cargo run -- saves snapshot
 cargo run -- saves history
+cargo run -- saves record
+cargo run -- saves restore <snapshot-id> --yes
 cargo run -- profile-for-save GTASAsf2.b
 cargo run -- reconstruct --save "<save path>" --mod-roots "E:\Mods\GTa Sa"
 
@@ -145,6 +164,23 @@ directory (copied `files/`, `assembly.xml`, `plan.json`, `README.txt`) from a mo
 imported source. Content extensions are packaged by default; add `--include <ext>`
 or `--all-files` for readmes/other files. The manager never edits RPF archives
 itself; review and apply the package in OpenIV, then re-run `doctor` and launch.
+
+Compatibility rules are data, not code: `rules/sa-compat.json` ships conflict,
+warning, `requires`, `ignore_file` and `priority_above` rules. Point
+`compatibility_rules` (or `SA_MOD_MANAGER_COMPAT_RULES`) at a JSON file to replace
+rules by id or add new ones. `compat --fix` writes safe fixes into the profile
+(`ignore_files`, priority overrides) and records them in
+`.sa-mod-manager/provenance/fixes.jsonl`.
+
+Backups are content-addressed and hardlinked, so identical originals share one
+copy. `gc` keeps the newest transactions, honors `--max-bytes`/`--max-age-days`,
+and moves everything it prunes into `.sa-mod-manager/trash` (default 7-day
+retention) instead of deleting it; `trash restore <batch>` undoes a prune or a
+`mod remove`.
+
+Run `cargo test` (unit + `tests/smoke_runs.rs`, which exercises activation,
+incremental reruns and cleanup on temporary game folders). `.github/workflows/ci.yml`
+runs the suite, clippy and a tagged portable release build on Windows.
 
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile

@@ -15,6 +15,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 - [x] Semantic SA `compat` checks and `explain <file>`.
 - [x] Game install/variant discovery (`games`) with SA, GTA IV CE, SR2, SR3R.
 - [x] Safety hardening follow-ups: shared `preflight` (review + compat) gating every materialize path and permanent install, with `--force` overrides journaled; priority-constraint solver (Proper Fixes above RoSA, stable/cyclic-detecting); run lock and atomic profile/mod/import writes; `gc` retention and `mod remove`; save→profile recording and timestamp reconstruction; re-import merges user edits; `--all-options` import selection; size+mtime hash cache; OIV content filtering; zero-warning build plus `tests/smoke_runs.rs`; per-profile/variant/CLI launcher selection.
+- [x] Second hardening round: repo moved to `F:\repos\sa-mod-manager` with registry-aware default roots and `config show`; GC size/age caps, content-addressed hardlinked backups and restorable trash; UI preflight/gc/reconstruct/library-removal surfaces and run locks held across UI launches/import/cleanup; library-integrity verification (quick + `--verify`) and profile manifest hashes in run journals; JSON compatibility catalog with user overrides, `requires`/`conflicts`, `compat --fix` (IgnoreFiles + priorities, recorded in provenance); conflict summary in preflight; `saves restore` with newer-save guard and `saves record`; atomic writes for all remaining state, cache flush on root switch, 7-Zip reparse-point rejection; Windows CI/release workflow; schema version/shape/review validation on read.
 
 ## Decisions
 
@@ -44,8 +45,8 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 All planned workstreams are implemented and verified. Follow-ups, in priority order:
 
 1. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
-2. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
-3. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
-4. Wire preflight/gc/mod-remove into the UI where a surface is still missing (CLI is complete).
+2. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
+3. Per-file conflict winner overrides in the UI (preflight now reports overwritten files).
+4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
 5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
 6. Keep `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.

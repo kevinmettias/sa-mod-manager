@@ -66,7 +66,10 @@ Under `<game-root>/.sa-mod-manager/`:
 - `library/<id>/source` + `import.json` — extracted package source, hashes.
 - `journals/<txid>.journal`, `backups/<txid>/` — run/install transactions.
 - `pending-runs/`, `staging/`, `tmp/` — transient run state and deep-inspection scratch.
-- `provenance/` — `saves.jsonl`, `runs.jsonl`, `fetch.jsonl`.
+- `provenance/` — `saves.jsonl`, `runs.jsonl`, `fetch.jsonl`, `restores.jsonl`, `fixes.jsonl`.
+- `trash/<batch>/` — restorable pruned state (`manifest.json` per batch).
+- `backup-store/` — content-addressed originals backing hardlinked transaction backups.
+- `cache/hashes.json` — size+mtime→SHA-256 cache.
 - `save-backups/` — snapshots (configurable elsewhere).
 - `local-packages/` — adopted in-place manifests (no copies).
 - `downloads/` — explicit fetch staging and results.
@@ -119,6 +122,16 @@ fetching is catalog/URL-explicit and hash-verified.
 The UI mirrors the descriptors: the Game tab renders the discovered adapter,
 variants, strategy ids, placement rules and dependency status; the ModLoader tab
 only appears for GTA SA installs.
+
+## Compatibility and integrity
+
+- `rules/sa-compat.json` is the bundled rule catalog (`conflict`, `warning`,
+  `requires`, `ignore_file`, `priority_above`); a user file replaces rules by id.
+- `workspace/integrity.rs` verifies library source against `import.json`
+  (metadata always, SHA-256 tree with `preflight --verify`) and hashes the enabled
+  profile manifest into each run journal.
+- `workspace/trash.rs` backs `gc` and `mod remove`; pruned state is moved, not
+  deleted, and restored explicitly. `workspace/gc.rs` applies count/size/age caps.
 
 ## XVPE boundary
 
