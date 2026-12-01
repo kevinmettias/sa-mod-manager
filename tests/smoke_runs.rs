@@ -422,3 +422,65 @@ fn gta_iv_scripts_archive_installs_into_scripts_folder()
     assert!(!scripts.join("MyScript.ini").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A package carrying `update/common/...` must keep the whole overlay prefix;
+/// flattening it into `update/` would break the CE overlay layout.
+#[test]
+fn gta_iv_update_overlay_keeps_its_subtree()
+{
+    let root = temp_root("gtaiv-overlay");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("overlay.zip");
+    write_zip(&package, &[("update/common/data/handling.dat", b"data")]);
+
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    // Overlay packages can classify as a reviewed shape; approve for the run.
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(
+        root.join("update")
+            .join("common")
+            .join("data")
+            .join("handling.dat")
+            .is_file(),
+        "overlay subtree was flattened"
+    );
+    assert!(!root.join("update").join("data").join("handling.dat").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
