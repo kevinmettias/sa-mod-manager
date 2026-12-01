@@ -226,6 +226,22 @@ fn collect_saints_row_bootstrap(
             check_dir(game_root, "juiced", "Juiced patch", "Juiced", false, &mut checks);
             check_dir(game_root, "mods", "Loose mods folder", "Mods", false, &mut checks);
             check_file(game_root, "d3d9", "d3d9.dll (proxy/loader)", "d3d9.dll", false, &mut checks);
+            check_file(
+                game_root,
+                "unpatched-backup",
+                "Unpatched executable backup",
+                "sr2_pc_unpatched.exe",
+                false,
+                &mut checks,
+            );
+            check_file(
+                game_root,
+                "xdelta",
+                "Juiced xdelta patcher",
+                "patches/xdelta3.exe",
+                false,
+                &mut checks,
+            );
         }
         GameAdapterId::SaintsRow3 =>
         {

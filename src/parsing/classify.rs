@@ -108,4 +108,11 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
                 .to_string();
         risks.insert(risk);
     }
+    if lower.ends_with(".vcdiff") || lower.ends_with(".xdelta")
+    {
+        let risk =
+            "contains binary patches (apply them with the game's own patcher, not by copying)"
+                .to_string();
+        risks.insert(risk);
+    }
 }

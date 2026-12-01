@@ -114,9 +114,10 @@ Saints Row specifics:
   in place, nothing copied); Juiced’s own `JUICED - …` core folders are listed
   as bootstrap/patch content rather than adoptable mods. `doctor` reports the
   Mods inventory (file/folder counts and how many are Juiced core) and, on SR2,
-  detects Juiced and a patched `SR2_pc.exe.bak` and warns when Mods content
-  exists without Juiced; Juiced crash dumps under `Juiced/CrashDumps/` are
-  reported with the newest dump.
+  detects Juiced, the unpatched executable backup (`SR2_pc.exe.bak` /
+  `sr2_pc_unpatched.exe`), the `patches/` xdelta assets and any missing-Juiced
+  condition. Packages containing `.vcdiff`/`.xdelta` are flagged as manual
+  patcher work; the manager never edits the executable or applies patches.
 - **Saves** — SR2: `%LOCALAPPDATA%\THQ\Saints Row 2` (`*.bbsave`,
   `profile.dat`, `settings.dat`). SR3/Remastered: Steam cloud
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a

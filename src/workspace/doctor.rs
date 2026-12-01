@@ -474,15 +474,33 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             .detail("SR2 loads Mods/<folder> content through Juiced.")
             .push(&mut findings);
         }
-        if game_root.join("SR2_pc.exe.bak").is_file()
+        let unpatched_backup = game_root.join("SR2_pc.exe.bak").is_file()
+            || game_root.join("sr2_pc_unpatched.exe").is_file();
+        if unpatched_backup
         {
             FindingDraft::new(
                 "bootstrap",
                 "saints-row.patched_exe_backup",
                 Severity::Info,
-                "Patched executable backup present (SR2_pc.exe.bak)",
+                "Unpatched executable backup present",
             )
-            .detail("A patch replaced SR2_pc.exe and kept the original beside it.")
+            .detail(
+                "A patch replaced SR2_pc.exe and kept the original as SR2_pc.exe.bak / sr2_pc_unpatched.exe.",
+            )
+            .push(&mut findings);
+        }
+        let xdelta = game_root.join("patches").join("xdelta3.exe");
+        if xdelta.is_file() || game_root.join("patches").is_dir()
+        {
+            FindingDraft::new(
+                "bootstrap",
+                "saints-row.patch_assets",
+                Severity::Info,
+                "Juiced patch assets present",
+            )
+            .detail(
+                "patches/ holds the xdelta patcher and .vcdiff data; the manager never edits the executable or applies patches itself.",
+            )
             .push(&mut findings);
         }
         if mods.is_dir() && !juiced && count_files(&mods) > 0
@@ -2093,6 +2111,9 @@ mod tests
         .expect("write fixture");
         fs::write(root.join("SR2_pc.exe"), b"exe").expect("write fixture");
         fs::write(root.join("SR2_pc.exe.bak"), b"exe").expect("write fixture");
+        fs::create_dir_all(root.join("patches")).expect("create fixture");
+        fs::write(root.join("patches").join("xdelta3.exe"), b"exe")
+            .expect("write fixture");
         fs::write(root.join("Mods").join("SomeMod").join("a.xtbl"), b"x")
             .expect("write fixture");
 
@@ -2111,6 +2132,10 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "saints-row.patched_exe_backup"));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "saints-row.patch_assets"));
         assert!(!report
             .findings
             .iter()
