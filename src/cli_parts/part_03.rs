@@ -9,6 +9,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
     "  doctor [--json] [--strict] [--show-suppressed] [--game]  Diagnose the installed game and manager state",
     "  gc [--keep N] [--max-bytes 20gb] [--max-age-days N] [--permanent] [--dry-run] [--json]   Prune old runs; trashed state is restorable",
+    "  modloader prune [--dry-run]      Journaled cleanup of stale [Profiles.SAMM_*] sections",
     "  baseline [create|diff] [--json]   Snapshot or verify vanilla game files (exe/data/models/text)",
     "  trash [list|restore <batch>|empty --yes]   Inspect, restore, or permanently clear trashed state",
     "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",

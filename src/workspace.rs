@@ -19,6 +19,7 @@ mod membership;
 mod mod_config;
 mod mod_meta;
 mod mod_remove;
+mod modloader_cleanup;
 mod modloader_priority;
 mod oiv;
 mod overwrite;
@@ -66,6 +67,7 @@ pub(crate) use mod_config::{
 };
 pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
 pub(crate) use mod_remove::{plan_mod_removal, remove_mod};
+pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };

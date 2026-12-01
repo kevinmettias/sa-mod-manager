@@ -62,6 +62,7 @@ mod prelude
         modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         print_install_plan, read_modloader_log, read_modloader_priorities,
+        rewrite_game_file_journaled,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
@@ -78,7 +79,7 @@ mod prelude
     };
     pub(crate) use crate::workspace::{
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
-        apply_modloader_priorities, collect_cleo_diagnostics, collect_overwrite_files,
+        apply_modloader_priorities, prune_stale_managed_profiles, collect_cleo_diagnostics, collect_overwrite_files,
         AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         apply_compat_fixes, collect_profile_conflicts, create_baseline, diff_baseline,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,

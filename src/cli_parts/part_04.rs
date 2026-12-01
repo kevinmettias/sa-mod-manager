@@ -628,6 +628,66 @@ fn handle_reconstruct_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_modloader_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .unwrap_or_else(|| "prune".to_string());
+    let mut dry_run = false;
+    let mut game_root = default_game_root_path();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--dry-run" => dry_run = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    if subcommand != "prune"
+    {
+        return Err(usage_error(&format!(
+            "unknown modloader subcommand `{subcommand}`; expected prune"
+        )));
+    }
+    let prune = prune_stale_managed_profiles(&game_root)?;
+    if prune.removed_profiles.is_empty() && !prune.reset_active_profile
+    {
+        println!("modloader.ini has no stale managed profiles");
+        return Ok(());
+    }
+    for profile in &prune.removed_profiles
+    {
+        println!("remove stale section: {profile}");
+    }
+    if prune.reset_active_profile
+    {
+        println!("reset [Folder.Config] Profile to Default (managed profile no longer exists)");
+    }
+    if dry_run
+    {
+        println!("dry run: modloader.ini not changed");
+        return Ok(());
+    }
+    let content = prune
+        .rendered
+        .ok_or_else(|| AppError::Tool("prune produced no content".to_string()))?;
+    let ini = game_root.join("modloader").join("modloader.ini");
+    let journal = rewrite_game_file_journaled(&game_root, &ini, &content, "modloader-prune")?;
+    println!("rewrote: {}", ini.display());
+    println!("journal: {}", journal.display());
+    println!("restore with: cleanup-run {}", journal.display());
+    return Ok(());
+}
+
 fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();

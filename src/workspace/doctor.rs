@@ -189,6 +189,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_dependency_findings(game_root, &mut findings);
     collect_baseline_findings(game_root, &mut findings);
+    collect_modloader_stale_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
@@ -500,6 +501,33 @@ fn print_journal_mods(journal: &str)
     {
         println!("mods in run: {}", mods.join(", "));
     }
+}
+
+/// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
+fn collect_modloader_stale_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Ok(prune) = super::modloader_cleanup::prune_stale_managed_profiles(game_root) else {
+        return;
+    };
+    if prune.removed_profiles.is_empty() && !prune.reset_active_profile
+    {
+        return;
+    }
+    let mut evidence = prune.removed_profiles.clone();
+    if prune.reset_active_profile
+    {
+        evidence.push("[Folder.Config] Profile points at a missing managed profile".to_string());
+    }
+    FindingDraft::new(
+        "modloader",
+        "modloader.stale_managed_profiles",
+        Severity::Info,
+        "modloader.ini contains stale managed profile sections",
+    )
+    .detail("These sections belong to profiles the manager no longer has; they are safe to prune.")
+    .evidence(evidence)
+    .fix("Run `modloader prune` to remove them through a journaled edit.")
+    .push(findings);
 }
 
 /// Report vanilla game files that no longer match the user's baseline.
