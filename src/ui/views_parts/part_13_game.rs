@@ -28,6 +28,9 @@ impl SanAndreasModUi
                     {
                         self.inputs.game_root = instance.root.clone();
                         self.inputs.variant.clear();
+                        // Keep the registry's last-used install in step with the
+                        // UI, so a later CLI invocation resolves the same root.
+                        mark_instance_used(&instance.id);
                         self.refresh();
                     }
                     if ui

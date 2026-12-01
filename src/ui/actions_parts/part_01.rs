@@ -46,7 +46,7 @@ impl SanAndreasModUi
 {
     pub(super) fn browse_game_folder(&mut self)
     {
-        let mut dialog = rfd::FileDialog::new().set_title("Select GTA San Andreas folder");
+        let mut dialog = rfd::FileDialog::new().set_title("Select a game install folder");
         let current = self.game_root();
         if current.is_dir()
         {
@@ -55,6 +55,15 @@ impl SanAndreasModUi
         if let Some(path) = dialog.pick_folder()
         {
             self.inputs.game_root = path.display().to_string();
+            // A folder that is already registered becomes the registry's
+            // last-used install, so CLI runs resolve the same root.
+            let selected = self.inputs.game_root.clone();
+            if let Some(instance) = load_instances()
+                .into_iter()
+                .find(|instance| instance.root.eq_ignore_ascii_case(&selected))
+            {
+                mark_instance_used(&instance.id);
+            }
             self.refresh();
         }
     }

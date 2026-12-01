@@ -57,8 +57,8 @@ pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{
-    last_used_instance_root, load_instances, register_installs, resolve_instance_root,
-    unregister_instance,
+    last_used_instance_root, load_instances, mark_instance_used, register_installs,
+    resolve_instance_root, unregister_instance,
 };
 pub(crate) use integrity::profile_manifest_hash;
 pub(crate) use membership::ProfileModSelection;
