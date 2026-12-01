@@ -337,7 +337,8 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
     }
 
     let target_kind = target_kind(candidate);
-    let target_root = target_root_for(&target_kind, &context.options.game_root, context.package_id);
+    let target_root = gta_iv_overlay_target(&context.options.game_root, &source)
+        .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
     context.operations.push(InstallOperation {
         source_root: source,
         target_kind,
@@ -406,6 +407,10 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
 
 fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
 {
+    if plan_adapter(game_root) == GameAdapterId::GtaIv
+    {
+        return gta_iv_target_root(kind, game_root);
+    }
     return match kind
     {
         TargetKind::ModLoader => game_root
@@ -420,6 +425,50 @@ fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> Pat
         TargetKind::Bootstrap => game_root.to_path_buf(),
         TargetKind::DirectManaged => game_root.to_path_buf(),
     };
+}
+
+/// The adapter that owns a plan target. Detection is local and read-only; an
+/// undetected root keeps the historical SA placement so existing behaviour is
+/// unchanged.
+fn plan_adapter(game_root: &Path) -> GameAdapterId
+{
+    return discover_install_at(game_root)
+        .map(|install| install.adapter)
+        .unwrap_or(GameAdapterId::GtaSa);
+}
+
+/// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in `scripts/`,
+/// and proxy DLLs stay at the game root. There is no Mod Loader equivalent.
+fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
+{
+    return match kind
+    {
+        TargetKind::ModLoader | TargetKind::Asi | TargetKind::CleoPlugin | TargetKind::CleoModules => {
+            game_root.join("plugins")
+        }
+        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
+        TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
+    };
+}
+
+/// A package that already carries a GTA IV game-folder tree (`update/`,
+/// `common/`, `plugins/`, ...) keeps that tree: its contents are copied into the
+/// matching folder rather than flattened into the game root.
+fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    const OVERLAY_FOLDERS: [&str; 10] = [
+        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT", "EFLC", "GTAIV",
+    ];
+    if plan_adapter(game_root) != GameAdapterId::GtaIv
+    {
+        return None;
+    }
+    let normalized = normalize_path(source);
+    let first = normalized.split('/').next()?.to_ascii_lowercase();
+    let canonical = OVERLAY_FOLDERS
+        .iter()
+        .find(|folder| folder.eq_ignore_ascii_case(&first))?;
+    return Some(game_root.join(*canonical));
 }
 
 fn make_install_plan(

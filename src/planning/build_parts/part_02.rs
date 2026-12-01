@@ -48,6 +48,31 @@ mod tests
         }
     }
 
+    #[test]
+    fn gta_iv_targets_route_plugins_scripts_and_overlays()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-iv-targets-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+        let game = root.clone();
+
+        assert_eq!(target_root_for(&TargetKind::Asi, &game, "pkg"), game.join("plugins"));
+        assert_eq!(target_root_for(&TargetKind::Cleo, &game, "pkg"), game.join("scripts"));
+        assert_eq!(target_root_for(&TargetKind::Bootstrap, &game, "pkg"), game);
+        assert_eq!(
+            gta_iv_overlay_target(&game, "update/pc/models/x.wdr"),
+            Some(game.join("update"))
+        );
+        assert_eq!(gta_iv_overlay_target(&game, "plugins/SomeMod.asi"), Some(game.join("plugins")));
+        assert_eq!(gta_iv_overlay_target(&game, "docs/readme.txt"), None);
+
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn candidate_with(component: Component) -> InstallCandidate
     {
         return InstallCandidate {
