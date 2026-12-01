@@ -438,6 +438,25 @@ folder named `ExampleMod` keeps its payload (unit test). Verified on the real
 package: the example folder no longer appears as a manual step, and the three
 real roots (two proxy DLLs, `scripts/`) are unchanged.
 
+### F26. A package shipping the game executable lost it silently
+
+`E:/Mods/GTa Sa/SA_-_Essentials_Pack.zip` ships `gta_sa.exe` (and
+`gta_sa.pdb`, `bass.dll`, a `(fix dependencies)` folder). The executable was
+flagged as a risk but produced no operation and no manual payload, so it
+vanished from the plan — exactly the file a Steam/downgrade user may need to
+notice.
+
+Fix (package-manager layer, adapter-supplied data): `collect_manual_payloads`
+now compares each uncovered file name against the **target install's** declared
+executables (every variant of the discovered install). A match becomes a
+`game executable` manual step: "keep a backup and install it deliberately …
+a run never copies it". Nothing about a specific mod is encoded; any package
+shipping any supported game's executable is caught, and no executable name is
+matched when the game root is unknown. Verified on the real package: the
+executable step carries its readme line ("Somente para gta_sa.exe 1.0 US…"),
+and the `.pdb`/DLL/folder now surface through the regular safety net with their
+readme lines too. Unit test covers the executable listing rule.
+
 ## Open GTA IV findings
 
 - Operations created from GTA IV overlay trees still record `kind:
@@ -449,10 +468,12 @@ real roots (two proxy DLLs, `scripts/`) are unchanged.
 
 ## Observed requirements not yet generalized
 
-- Essentials ships `gta_sa.exe` and a `.pdb`. The executable is flagged as a
-  risk but produces no operation, so it silently vanishes from the plan. It
-  should surface as an explicit bootstrap/manual payload that the user can
-  acknowledge, not as an absence.
+- ~~Essentials ships `gta_sa.exe` and a `.pdb`. The executable is flagged as a
+  risk but produces no operation, so it silently vanishes from the plan.~~
+  **Done (F26)**: a package file matching the target install's game
+  executable is an explicit `game executable` manual step (with readme
+  evidence); the `.pdb` and other uncovered artifacts surface through the
+  payload safety net.
 - ~~`silents_asi_loader_13` ships an `advanced_plugin_management_example/`
   folder; example/template folders are a general “documentation, not payload”
   class.~~ **Done (F25)**: example/sample/template/docs folders are excluded

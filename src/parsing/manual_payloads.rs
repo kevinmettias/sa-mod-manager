@@ -9,9 +9,24 @@ pub(crate) fn collect_manual_payloads(
     candidates: &[InstallCandidate],
 ) -> Vec<ManualPayload>
 {
-    let adapter = discover_install_at(game_root)
+    let install = discover_install_at(game_root);
+    let adapter = install
+        .as_ref()
         .map(|install| install.adapter)
         .unwrap_or(GameAdapterId::GtaSa);
+    // The game's own executables are runtime, never mod content. A package that
+    // ships one would otherwise lose it silently (flagged as a risk only).
+    let game_executables: BTreeSet<String> = install
+        .as_ref()
+        .map(|install| {
+            install
+                .variants
+                .iter()
+                .flat_map(|variant| variant.executables.iter())
+                .map(|name| name.to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
     let covered: BTreeSet<String> = candidates
         .iter()
         .flat_map(|candidate| candidate.file_paths.iter())
@@ -42,6 +57,17 @@ pub(crate) fn collect_manual_payloads(
         }
         if is_documentation_path(&path) || covered.contains(&path.to_ascii_lowercase())
         {
+            continue;
+        }
+        if game_executables.contains(&name.to_ascii_lowercase())
+        {
+            payloads.push(ManualPayload {
+                path,
+                tool: "game executable".to_string(),
+                reason: "replaces the game executable itself; keep a backup and install it deliberately, or remove it from the package - a run never copies it"
+                    .to_string(),
+                readme_evidence: None,
+            });
             continue;
         }
         let Some((_, extension)) = path.rsplit_once('.') else {
@@ -454,6 +480,25 @@ mod tests
         let payloads = collect_manual_payloads(&root, &entries, &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["Realistic Euphoria Reactions.oiv"]);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn packages_shipping_the_game_executable_report_a_manual_step()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-game-exe-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let entries = vec![entry("GTAIV.exe"), entry("plugins/Probe.asi")];
+        let payloads = collect_manual_payloads(&root, &entries, &[candidate("plugins/Probe.asi")]);
+        assert_eq!(payloads.len(), 1);
+        assert_eq!(payloads[0].path, "GTAIV.exe");
+        assert_eq!(payloads[0].tool, "game executable");
+        assert!(payloads[0].reason.contains("backup"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+An executable-payload pass closed the other recorded SA stress item: a package
+file that matches the target install's declared executables (any variant of
+the discovered install) is now an explicit `game executable` manual step with
+its readme evidence, instead of a risk note with no operation. Verified on
+`SA_-_Essentials_Pack` (`gta_sa.exe`, `.pdb`, `bass.dll` and the fix folder all
+surface with their readme lines); unit test covers the adapter-driven match.
+
 A documentation-class pass acted on a recorded SA stress finding: files under
 folders named as examples, samples, templates or docs are documentation, not
 payload — the predicate excludes them from install candidates, manual
