@@ -23,6 +23,25 @@ fn handle_profile_skip_command(arguments: Vec<String>, skip: bool) -> Result<(),
     return set_profile_skip_file(&game_root, &safe_name(&profile), &file, skip);
 }
 
+fn handle_profile_winner_command(arguments: Vec<String>, set: bool) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let pattern = cursor.required("destination pattern")?;
+    let winner = if set {
+        Some(cursor.required("winning mod id")?)
+    } else {
+        None
+    };
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    return set_profile_winner(
+        &game_root,
+        &safe_name(&profile),
+        &pattern,
+        winner.as_deref(),
+    );
+}
+
 fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);

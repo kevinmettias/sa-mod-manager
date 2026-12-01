@@ -50,6 +50,21 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 .collect()
         })
         .unwrap_or_default();
+    let winners: BTreeMap<String, String> = profile
+        .extra
+        .get("winners")
+        .and_then(serde_json::Value::as_object)
+        .map(|object| {
+            object
+                .iter()
+                .filter_map(|(pattern, winner)| {
+                    winner
+                        .as_str()
+                        .map(|winner| (pattern.clone(), winner.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut plan = RunPlan {
         profile: profile_name.to_string(),
         roots: Vec::new(),
@@ -84,6 +99,16 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 source_root.join(path_from_package_root(&root.source)?)
             };
             let source_exists = source.exists();
+            let target_root = game_root.join(path_from_package_root(&root.target)?);
+            let policy = CopyPolicy {
+                skip: &skip_files,
+                winners: if winners.is_empty() {
+                    None
+                } else {
+                    Some(&winners)
+                },
+                mod_id: &entry.id,
+            };
             let mut files: Vec<PathBuf> = if source_exists
             {
                 if source.is_file()
@@ -103,6 +128,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             files.retain(|file| {
                 let relative = file.strip_prefix(&source).unwrap_or(file);
                 !should_skip_file(&skip_files, relative)
+                    && destination_winner_allows(&policy, &target_root.join(relative), game_root)
             });
             let bytes: u64 = files
                 .iter()
@@ -115,7 +141,6 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             // Track which root claims each destination for overwrite detection.
             if source_exists
             {
-                let target_root = game_root.join(path_from_package_root(&root.target)?);
                 for file in &files
                 {
                     let relative = file.strip_prefix(&source).unwrap_or(file);

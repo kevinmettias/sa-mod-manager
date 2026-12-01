@@ -62,6 +62,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-unignore <profile> <file> Remove a file from the IgnoreFiles list",
     "  profile-skip <profile> <file>    Do not copy a file/pattern during runs (* and ? allowed)",
     "  profile-unskip <profile> <file>  Remove a file from the skip list",
+    "  profile-winner <profile> <dest-pattern> <mod-id>   Force a destination's file winner",
+    "  profile-unwinner <profile> <dest-pattern>   Clear a winner override",
     "  profile-priority <profile> <folder> N|off   Set/clear a ModLoader folder priority override",
     "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",

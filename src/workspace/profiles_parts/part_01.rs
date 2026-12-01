@@ -298,6 +298,50 @@ pub(crate) fn set_profile_skip_file(
     return write_profile_json(game_root, &profile);
 }
 
+/// Set or clear a per-destination winner override. The pattern matches the
+/// destination path relative to the game root (bare names match file names);
+/// the losing mods' copies are skipped during a run.
+pub(crate) fn set_profile_winner(
+    game_root: &Path,
+    profile_name: &str,
+    pattern: &str,
+    winner: Option<&str>,
+) -> Result<(), AppError>
+{
+    let pattern = pattern.trim();
+    if pattern.is_empty()
+    {
+        return Err(AppError::Usage("winner pattern is empty".to_string()));
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("winners".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let Some(object) = entry.as_object_mut() else {
+        return Err(AppError::Usage(
+            "profile winners field is not an object".to_string(),
+        ));
+    };
+    match winner
+    {
+        Some(winner) => {
+            object.insert(
+                pattern.to_string(),
+                serde_json::Value::String(winner.to_string()),
+            );
+        }
+        None => {
+            object.retain(|existing, _| !existing.eq_ignore_ascii_case(pattern));
+        }
+    }
+    if object.is_empty()
+    {
+        profile.extra.remove("winners");
+    }
+    return write_profile_json(game_root, &profile);
+}
+
 /// Set or clear one ModLoader per-folder priority override for a profile.
 pub(crate) fn set_profile_folder_priority(
     game_root: &Path,
@@ -359,6 +403,19 @@ pub(crate) fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<
         if !patterns.is_empty()
         {
             println!("skip files: {}", patterns.join(", "));
+        }
+    }
+    if let Some(winners) = profile
+        .extra
+        .get("winners")
+        .and_then(serde_json::Value::as_object)
+    {
+        for (pattern, winner) in winners
+        {
+            if let Some(winner) = winner.as_str()
+            {
+                println!("winner: {pattern} = {winner}");
+            }
         }
     }
     let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);

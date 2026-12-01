@@ -6,7 +6,8 @@ use super::content::{
     set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
-    apply_copy_tree_with_journal_and_skip, apply_generated_file_with_journal, sync_journal,
+    CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_file_with_journal,
+    sync_journal,
 };
 use super::rollback::rollback_journal;
 
@@ -267,12 +268,14 @@ fn materialize_profile_for_run_inner(
     }
 
     let skip_files = extract_profile_list(&profile.extra, "skip_files");
+    let winners = extract_profile_winners(&profile.extra);
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
         game_root,
         &run_state.backup_root,
         &mut journal,
         &skip_files,
+        &winners,
     );
     if let Err(err) = materialize_result
     {
@@ -405,14 +408,43 @@ fn apply_profile_mods_for_run(
     backup_root: &Path,
     journal: &mut fs::File,
     skip_files: &[String],
+    winners: &BTreeMap<String, String>,
 ) -> Result<(), AppError>
 {
     for entry in entries
     {
         write_profile_mod_start(journal, entry)?;
-        apply_profile_mod_for_run(entry, game_root, backup_root, journal, skip_files)?;
+        apply_profile_mod_for_run(
+            entry,
+            game_root,
+            backup_root,
+            journal,
+            skip_files,
+            winners,
+        )?;
     }
     return Ok(());
+}
+
+/// Profile `winners` map: destination pattern → mod id that should win.
+fn extract_profile_winners(
+    extra: &BTreeMap<String, serde_json::Value>,
+) -> BTreeMap<String, String>
+{
+    return extra
+        .get("winners")
+        .and_then(serde_json::Value::as_object)
+        .map(|object| {
+            object
+                .iter()
+                .filter_map(|(pattern, winner)| {
+                    winner
+                        .as_str()
+                        .map(|winner| (pattern.clone(), winner.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
 }
 
 /// Read a string array such as `skip_files` from the profile's unmodeled map.
@@ -462,6 +494,7 @@ fn apply_profile_mod_for_run(
     backup_root: &Path,
     journal: &mut fs::File,
     skip_files: &[String],
+    winners: &BTreeMap<String, String>,
 ) -> Result<(), AppError>
 {
     let config = read_mod_config_json(&entry.config)?;
@@ -493,7 +526,14 @@ fn apply_profile_mod_for_run(
     };
     for root in roots
     {
-        apply_run_install_root(&root, &staging_root, &mut run_context, skip_files)?;
+        apply_run_install_root(
+            &root,
+            &staging_root,
+            &mut run_context,
+            skip_files,
+            winners,
+            &entry.id,
+        )?;
     }
     return Ok(());
 }
@@ -548,6 +588,8 @@ fn apply_run_install_root(
     staging_root: &Path,
     context: &mut RunInstallContext,
     skip_files: &[String],
+    winners: &BTreeMap<String, String>,
+    mod_id: &str,
 ) -> Result<(), AppError>
 {
     if root.kind.eq_ignore_ascii_case("bootstrap")
@@ -570,11 +612,20 @@ fn apply_run_install_root(
         backup_root: context.backup_root,
         journal: context.journal,
     };
-    return apply_copy_tree_with_journal_and_skip(
+    let policy = CopyPolicy {
+        skip: skip_files,
+        winners: if winners.is_empty() {
+            None
+        } else {
+            Some(winners)
+        },
+        mod_id,
+    };
+    return apply_copy_tree_with_journal_and_policy(
         &source_abs,
         &target_root,
         &mut copy_context,
-        Some(skip_files),
+        Some(&policy),
     );
 }
 

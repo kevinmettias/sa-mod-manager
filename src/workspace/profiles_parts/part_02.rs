@@ -332,6 +332,23 @@ mod tests
             .get("skip_files")
             .is_none());
 
+        set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("winner")).expect("winner");
+        let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
+        assert_eq!(
+            profile
+                .extra
+                .get("winners")
+                .and_then(|value| value.get("CLEO/shared.cs"))
+                .and_then(serde_json::Value::as_str),
+            Some("winner")
+        );
+        set_profile_winner(&game_root, "p", "CLEO/shared.cs", None).expect("clear winner");
+        assert!(load_profile_for_edit(&game_root, "p")
+            .expect("read profile")
+            .extra
+            .get("winners")
+            .is_none());
+
         set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(80)).expect("priority");
         let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
         assert_eq!(overrides.get("Proper Fixes"), Some(&80));

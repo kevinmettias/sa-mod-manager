@@ -71,6 +71,34 @@ mod tests
     use super::*;
 
     #[test]
+    fn winner_overrides_suppress_losing_mods()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-winner-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let winners = BTreeMap::from([("CLEO/shared.cs".to_string(), "winner".to_string())]);
+        let dest = root.join("CLEO").join("shared.cs");
+        let losing = CopyPolicy {
+            skip: &[],
+            winners: Some(&winners),
+            mod_id: "loser",
+        };
+        assert!(!destination_winner_allows(&losing, &dest, &root));
+        let winning = CopyPolicy {
+            skip: &[],
+            winners: Some(&winners),
+            mod_id: "winner",
+        };
+        assert!(destination_winner_allows(&winning, &dest, &root));
+        let unrelated = root.join("CLEO").join("other.cs");
+        assert!(destination_winner_allows(&losing, &unrelated, &root));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn skip_patterns_match_names_paths_and_wildcards()
     {
         let patterns = vec![

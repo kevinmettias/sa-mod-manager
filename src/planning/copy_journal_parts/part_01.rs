@@ -21,6 +21,17 @@ const PARALLEL_COPY_TEST_NESTING_MODULUS: usize = 2;
 type SharedJournal<'journal_file> = Mutex<&'journal_file mut fs::File>;
 
 #[derive(Clone, Copy)]
+pub(crate) struct CopyPolicy<'a>
+{
+    /// Profile `skip_files` patterns, relative to the source root.
+    pub(crate) skip: &'a [String],
+    /// Destination-path glob → mod id that should win that file.
+    pub(crate) winners: Option<&'a BTreeMap<String, String>>,
+    /// The mod currently being copied.
+    pub(crate) mod_id: &'a str,
+}
+
+#[derive(Clone, Copy)]
 struct CopyFileContext<'paths, 'journal_file>
 {
     source_abs: &'paths Path,
@@ -28,8 +39,7 @@ struct CopyFileContext<'paths, 'journal_file>
     game_root: &'paths Path,
     backup_root: &'paths Path,
     journal: &'paths SharedJournal<'journal_file>,
-    /// Profile `skip_files` patterns, relative to the source root.
-    skip: Option<&'paths [String]>,
+    policy: Option<&'paths CopyPolicy<'paths>>,
 }
 
 struct CopyWorkerState<'a>
@@ -44,16 +54,16 @@ pub(super) fn apply_copy_tree_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
-    return apply_copy_tree_with_journal_and_skip(source_abs, target_root, context, None);
+    return apply_copy_tree_with_journal_and_policy(source_abs, target_root, context, None);
 }
 
-/// Journaled tree copy with optional per-file skip patterns (a profile can
-/// disable one script/ASI inside an otherwise-enabled mod).
-pub(super) fn apply_copy_tree_with_journal_and_skip(
+/// Journaled tree copy with optional profile policy: skip patterns and
+/// per-destination winners (the losing mod's copy of a file is skipped).
+pub(super) fn apply_copy_tree_with_journal_and_policy(
     source_abs: &Path,
     target_root: &Path,
     context: &mut CopyJournalContext,
-    skip: Option<&[String]>,
+    policy: Option<&CopyPolicy<'_>>,
 ) -> Result<(), AppError>
 {
     // A source tree with a symlink/junction could read from or write through a
@@ -64,7 +74,7 @@ pub(super) fn apply_copy_tree_with_journal_and_skip(
     // Copy the file into the target directory under its own name instead.
     if source_abs.is_file()
     {
-        return apply_single_file_with_journal(source_abs, target_root, context, skip);
+        return apply_single_file_with_journal(source_abs, target_root, context, policy);
     }
     let files = collect_files_recursive(source_abs)?;
     let game_root = context.game_root;
@@ -81,7 +91,7 @@ pub(super) fn apply_copy_tree_with_journal_and_skip(
         game_root,
         backup_root,
         journal: &journal,
-        skip,
+        policy,
     };
 
     let workers = worker_count(files.len());
@@ -131,7 +141,7 @@ fn apply_single_file_with_journal(
     source_abs: &Path,
     target_root: &Path,
     context: &mut CopyJournalContext,
-    skip: Option<&[String]>,
+    policy: Option<&CopyPolicy<'_>>,
 ) -> Result<(), AppError>
 {
     let name = source_abs.file_name().ok_or_else(|| {
@@ -140,9 +150,9 @@ fn apply_single_file_with_journal(
             source_abs.display()
         ))
     })?;
-    if skip
-        .map(|patterns| should_skip_file(patterns, Path::new(name)))
-        .unwrap_or(false)
+    let dest = target_root.join(name);
+    if let Some(policy) = policy
+        && should_skip_file(policy.skip, Path::new(name))
     {
         writeln!(
             context.journal,
@@ -152,7 +162,11 @@ fn apply_single_file_with_journal(
         log_debug!("skipped by profile skip_files: {}", name.to_string_lossy());
         return Ok(());
     }
-    let dest = target_root.join(name);
+    if let Some(policy) = policy
+        && !destination_winner_allows(policy, &dest, context.game_root)
+    {
+        return Ok(());
+    }
     if let Some(parent) = dest.parent()
     {
         fs::create_dir_all(parent)
@@ -185,6 +199,46 @@ pub(crate) fn should_skip_file(patterns: &[String], relative: &Path) -> bool
         }
         return wildcard_match(&pattern, file_name);
     });
+}
+
+/// Whether the currently copied mod is allowed to write `dest`: a matching
+/// `winners` pattern naming another mod suppresses this copy.
+pub(crate) fn destination_winner_allows(
+    policy: &CopyPolicy<'_>,
+    dest: &Path,
+    game_root: &Path,
+) -> bool
+{
+    let Some(winners) = policy.winners else {
+        return true;
+    };
+    let relative = dest
+        .strip_prefix(game_root)
+        .unwrap_or(dest)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let file_name = relative.rsplit('/').next().unwrap_or(&relative);
+    for (pattern, winner) in winners
+    {
+        let pattern = pattern.trim().replace('\\', "/");
+        if pattern.is_empty() || winner.eq_ignore_ascii_case(policy.mod_id)
+        {
+            continue;
+        }
+        let matches = if pattern.contains('/')
+        {
+            wildcard_match(&pattern, &relative)
+        }
+        else
+        {
+            wildcard_match(&pattern, file_name)
+        };
+        if matches
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 fn wildcard_match(pattern: &str, text: &str) -> bool
@@ -418,8 +472,12 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
 fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
 {
     let rel = file.strip_prefix(context.source_abs).unwrap_or(file);
-    if let Some(patterns) = context.skip
-        && should_skip_file(patterns, rel)
+    // The destination directory was created and validated by
+    // `prepare_destination_dirs` before this loop, so the containment check and
+    // directory creation are intentionally not repeated per file here.
+    let dest = context.target_root.join(rel);
+    if let Some(policy) = context.policy
+        && should_skip_file(policy.skip, rel)
     {
         let relative = rel.to_string_lossy().replace('\\', "/");
         let mut journal = context
@@ -431,10 +489,28 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
         log_debug!("skipped by profile skip_files: {relative}");
         return Ok(());
     }
-    // The destination directory was created and validated by
-    // `prepare_destination_dirs` before this loop, so the containment check and
-    // directory creation are intentionally not repeated per file here.
-    let dest = context.target_root.join(rel);
+    if let Some(policy) = context.policy
+        && !destination_winner_allows(policy, &dest, context.game_root)
+    {
+        let relative = dest
+            .strip_prefix(context.game_root)
+            .unwrap_or(&dest)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(
+            journal,
+            "skip_winner={}|{}",
+            escape_value(&relative),
+            escape_value(policy.mod_id)
+        )?;
+        drop(journal);
+        log_debug!("skipped {relative}: another mod is the chosen winner");
+        return Ok(());
+    }
     if destination_is_identical(file, &dest, context.game_root)?
     {
         log_debug!("kept identical: {}", dest.display());
