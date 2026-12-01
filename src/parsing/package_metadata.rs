@@ -115,6 +115,16 @@ pub(crate) fn collect_package_metadata(
             }
             continue;
         }
+        if lower.ends_with("pack.mcmeta")
+        {
+            if let Ok(Some(text)) =
+                read_package_text_file(package, &entry.path, MAX_METADATA_BYTES)
+                && let Some(parsed) = parse_resource_pack_metadata(&text, &entry.path)
+            {
+                metadata.push(parsed);
+            }
+            continue;
+        }
         let format = if lower.ends_with("fabric.mod.json")
         {
             "fabric"
@@ -155,6 +165,30 @@ pub(crate) fn collect_package_metadata(
         }
     }
     return metadata;
+}
+
+/// A Minecraft resource/data pack declares only its pack format and a display
+/// description; recording it identifies the ecosystem even though there are no
+/// dependencies to resolve.
+fn parse_resource_pack_metadata(text: &str, source: &str) -> Option<PackageMetadata>
+{
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    let pack = value.get("pack")?;
+    let format = pack.get("pack_format").and_then(metadata_version_text);
+    let description = pack.get("description").and_then(|description| {
+        description
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| description.get("text").and_then(serde_json::Value::as_str).map(str::to_string))
+    });
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "minecraft-pack".to_string(),
+        id: None,
+        name: description,
+        version: format,
+        dependencies: Vec::new(),
+    });
 }
 
 fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
@@ -408,6 +442,20 @@ mod tests
             .dependencies
             .iter()
             .all(|dependency| dependency.kind == "after" && dependency.mandatory));
+    }
+
+    #[test]
+    fn resource_pack_metadata_records_format_and_description()
+    {
+        let metadata = parse_resource_pack_metadata(
+            r#"{"pack":{"pack_format":34,"description":"Better Textures"}}"#,
+            "pack.mcmeta",
+        )
+        .expect("parse pack");
+        assert_eq!(metadata.format, "minecraft-pack");
+        assert_eq!(metadata.version.as_deref(), Some("34"));
+        assert_eq!(metadata.name.as_deref(), Some("Better Textures"));
+        assert!(metadata.dependencies.is_empty());
     }
 
     #[test]

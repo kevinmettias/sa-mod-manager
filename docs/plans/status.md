@@ -293,3 +293,8 @@ added.
 MO2 list import also recognises Bethesda plugins.txt: the leading '*' enabled
 marker is stripped and the file order is applied directly, so the same
 load-order --import-list path serves MO2, Bethesda and plain lists.
+
+Declared metadata now also covers Minecraft resource/data packs: pack.mcmeta
+records the pack format and description (format "minecraft-pack"), keeping
+ecosystem identification complete across Fabric, Forge/NeoForge, Bethesda and
+Minecraft packs.

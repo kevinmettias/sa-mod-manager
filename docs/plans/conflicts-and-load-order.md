@@ -166,9 +166,10 @@ patch:
    requires/conflicts/suggests, `ordering = BEFORE|AFTER`, and a plugin's
    `MAST` master files as `after` declarations (a master loads first).
    Ordering declarations feed the load-order solver as `mod-metadata` edges;
-   the rest is evidence for preflight and `mod info`. Still to come:
-   `pack.mcmeta`, LOOT masterlist/user-rule import, and using declared
-   dependencies to auto-satisfy requirements. **MO2 import is in**:
+   the rest is evidence for preflight and `mod info`. `pack.mcmeta`
+   resource-pack metadata (format + description) is also recorded. Remaining:
+   LOOT masterlist/user-rule import and using declared dependencies to
+   auto-satisfy requirements. **MO2 import is in**:
    `load-order --import-list <modlist.txt> [--mo2]` applies an MO2 modlist
    (top = highest priority, so the list is reversed) or a plain ordered list
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
