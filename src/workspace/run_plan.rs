@@ -22,6 +22,10 @@ pub(crate) struct RunPlan
     pub(crate) total_bytes: u64,
     pub(crate) overwrites: Vec<String>,
     pub(crate) missing_sources: Vec<String>,
+    /// Files a `skip_files` pattern keeps out of the run.
+    pub(crate) skipped_files: usize,
+    /// Files a per-destination `winners` override suppresses.
+    pub(crate) suppressed_files: usize,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -72,6 +76,8 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
         total_bytes: 0,
         overwrites: Vec::new(),
         missing_sources: Vec::new(),
+        skipped_files: 0,
+        suppressed_files: 0,
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
     for entry in profile.mods
@@ -127,8 +133,17 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             };
             files.retain(|file| {
                 let relative = file.strip_prefix(&source).unwrap_or(file);
-                !should_skip_file(&skip_files, relative)
-                    && destination_winner_allows(&policy, &target_root.join(relative), game_root)
+                if should_skip_file(&skip_files, relative)
+                {
+                    plan.skipped_files += 1;
+                    return false;
+                }
+                if !destination_winner_allows(&policy, &target_root.join(relative), game_root)
+                {
+                    plan.suppressed_files += 1;
+                    return false;
+                }
+                true
             });
             let bytes: u64 = files
                 .iter()
@@ -227,6 +242,26 @@ mod tests
         assert_eq!(plan.roots.len(), 2);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(plan.overwrites[0].ends_with("cleo/same.cs"));
+        assert_eq!(plan.skipped_files, 0);
+        assert_eq!(plan.suppressed_files, 0);
+
+        // A skip pattern and a winner override change the preview: the skipped
+        // file and the suppressed losing copy are reported, not silently dropped.
+        fs::write(source_a.join("files").join("skip.me"), b"skip").expect("write fixture");
+        fs::write(
+            state.join("profiles").join("p2.json"),
+            format!(
+                r#"{{"version":1,"name":"p2","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}],"skip_files":["skip.me"],"winners":{{"CLEO/same.cs":"a"}}}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\"),
+                state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let plan = collect_run_plan(&root, "p2").expect("plan");
+        assert_eq!(plan.total_files, 1);
+        assert_eq!(plan.skipped_files, 1);
+        assert_eq!(plan.suppressed_files, 1);
+        assert!(plan.overwrites.is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

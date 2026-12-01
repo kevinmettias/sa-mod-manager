@@ -630,6 +630,13 @@ impl SanAndreasModUi
                         plan.missing_sources.len()
                     ));
                 }
+                if plan.skipped_files > 0 || plan.suppressed_files > 0
+                {
+                    text.push_str(&format!(
+                        "\nnot copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
+                        plan.skipped_files, plan.suppressed_files
+                    ));
+                }
                 self.last_error = None;
                 self.run_plan_summary = Some(text);
             }

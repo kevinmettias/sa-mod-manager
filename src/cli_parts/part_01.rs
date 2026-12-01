@@ -567,6 +567,13 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
         human_bytes(plan.total_bytes),
         plan.roots.len()
     );
+    if plan.skipped_files > 0 || plan.suppressed_files > 0
+    {
+        println!(
+            "not copied: {} file(s) by skip_files pattern(s), {} by winner override(s)",
+            plan.skipped_files, plan.suppressed_files
+        );
+    }
     for root in &plan.roots
     {
         println!(
