@@ -123,9 +123,18 @@ pub(crate) fn is_juiced_core_folder(name: &str) -> bool
     return lower == "juiced" || lower.starts_with("juiced - ") || lower.starts_with("juiced-");
 }
 
+/// Match a `Mods/` folder to an already-imported manager mod by safe-id
+/// equality; a matched folder reuses that mod's config instead of creating a
+/// duplicate local package.
+fn matched_manager_mod(name: &str, known: &BTreeMap<String, String>) -> Option<String>
+{
+    return known.get(&safe_name(name)).cloned();
+}
+
 fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
 {
     let mut candidates = Vec::new();
+    let known_ids = manager_mod_ids(game_root);
     let mods_root = ["Mods", "mods"]
         .iter()
         .map(|name| game_root.join(name))
@@ -165,13 +174,14 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
                 .filter_map(|file| fs::metadata(file).ok())
                 .map(|metadata| metadata.len())
                 .sum();
+            let matched = matched_manager_mod(&name, &known_ids);
             candidates.push(AdoptCandidate {
                 folder: format!("{prefix}/{name}"),
                 path: path.display().to_string(),
                 files: files.len(),
                 bytes,
-                matched_mod: None,
-                confidence: 0.0,
+                matched_mod: matched.clone(),
+                confidence: if matched.is_some() { 0.9 } else { 0.0 },
                 evidence: vec![format!("{prefix}/{name}/ tree")],
             });
         }
@@ -740,6 +750,18 @@ fn config_id(path: &Path) -> Option<String>
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn mods_folder_matches_imported_mod_by_id()
+    {
+        let mut known = BTreeMap::new();
+        known.insert("mytexturemod".to_string(), "MyTextureMod".to_string());
+        assert_eq!(
+            matched_manager_mod("MyTextureMod", &known).as_deref(),
+            Some("MyTextureMod")
+        );
+        assert!(matched_manager_mod("OtherMod", &known).is_none());
+    }
 
     #[test]
     fn gta_iv_adopt_targets_live_folders_without_a_modloader_path()

@@ -111,7 +111,9 @@ Saints Row specifics:
 - **Mods folder** — SR mods are folders under the game-root `Mods/` directory
   (Juiced loads them on SR2; SR3/Remastered use the same folder name where mods
   are loose). `adopt` lists each `Mods/<folder>` as an identity root (referenced
-  in place, nothing copied); Juiced’s own `JUICED - …` core folders are listed
+  in place, nothing copied); a folder whose name matches an already-imported
+  mod id reuses that mod's config instead of creating a duplicate local package.
+  Juiced’s own `JUICED - …` core folders are listed
   as bootstrap/patch content rather than adoptable mods. `doctor` reports the
   Mods inventory (file/folder counts and how many are Juiced core) and, on SR2,
   detects Juiced, the unpatched executable backup (`SR2_pc.exe.bak` /
