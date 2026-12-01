@@ -1,4 +1,19 @@
 use crate::prelude::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Distinguishes snapshots taken in the same second (for example the automatic
+/// pre-restore safety snapshot and the snapshot it is restoring).
+static SNAPSHOT_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn snapshot_id(profile: &str, created_unix: u64) -> String
+{
+    let sequence = SNAPSHOT_COUNTER.fetch_add(1, Ordering::Relaxed);
+    return format!(
+        "save-{}-{created_unix}-{}-{sequence}",
+        safe_name(profile),
+        std::process::id()
+    );
+}
 
 /// Per-run overrides supplied by CLI flags.
 #[derive(Clone, Debug, Default)]
@@ -397,7 +412,7 @@ pub(crate) fn snapshot_saves(
         return Ok(None);
     }
     let created_unix = unix_now();
-    let id = format!("save-{}-{created_unix}", safe_name(profile_name));
+    let id = snapshot_id(profile_name, created_unix);
     let directory = policy.backup_dir.join(&id);
     fs::create_dir_all(&directory)?;
     let mut snapshot_files = Vec::new();
@@ -464,7 +479,12 @@ fn snapshot_candidates_for_adapter(
         return Ok(files
             .into_iter()
             .filter(|path| {
-                let lower = path.to_string_lossy().to_ascii_lowercase();
+                // Normalize separators: Windows paths use `\`, and the save
+                // folder is detected by its `Profiles/<id>` segment.
+                let lower = path
+                    .to_string_lossy()
+                    .replace('\\', "/")
+                    .to_ascii_lowercase();
                 let name = path
                     .file_name()
                     .and_then(OsStr::to_str)
@@ -1159,6 +1179,40 @@ mod tests
                 .iter()
                 .all(|candidate| candidate.confidence == "high")
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn gta_iv_snapshots_preserve_profile_subfolders()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gta-iv-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("saves");
+        let profile_dir = save_root.join("Profiles").join("ABC123");
+        fs::create_dir_all(&profile_dir).expect("create fixture");
+        let save = profile_dir.join("SGTA410");
+        fs::write(&save, b"save-data").expect("write fixture");
+        let policy = ResolvedSavePolicy {
+            adapter: Some(GameAdapterId::GtaIv),
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(save_root.clone()),
+            backup_dir: state_directory(&root).join("save-backups"),
+            retention: 5,
+        };
+        let snapshot = snapshot_saves(&root, "p", &policy, "test")
+            .expect("snapshot")
+            .expect("a GTA IV snapshot exists");
+        assert!(snapshot
+            .files
+            .iter()
+            .any(|file| file.name == "Profiles/ABC123/SGTA410"));
+
+        fs::write(&save, b"changed").expect("change save");
+        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
