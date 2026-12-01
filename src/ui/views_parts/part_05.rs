@@ -420,6 +420,16 @@ impl SanAndreasModUi
                 self.add_mod_to_profile(&item.config.id);
             }
             if ui
+                .button("Export .wrap…")
+                .on_hover_text(
+                    "Write this mod's library files and install roots into a .wrap package that \
+                     re-analyzes with the same layout",
+                )
+                .clicked()
+            {
+                self.export_mod_wrap(&item.config.id);
+            }
+            if ui
                 .button("Remove from manager")
                 .on_hover_text("Remove this mod's config and library; its folders move to trash")
                 .clicked()
