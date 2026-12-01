@@ -46,7 +46,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 All planned workstreams are implemented and verified. Follow-ups, in priority order:
 
 1. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
-2. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
+2. Episode-specific profile presets: a variant-bound profile is one click in the Game tab (`Profile for this variant`), and profiles persist their variant (`profile-variant`). GTA IV conflict rules beyond the generic overwrite report remain.
 3. [x] Per-file conflict winner overrides in the UI (Play panel list/edit) and in reports: `conflicts` and `explain` now name the override winner (or `none` when an override suppresses every copy), and preflight blocks overrides whose winner provides none of the matched files or whose patterns disagree.
 4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
 5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.

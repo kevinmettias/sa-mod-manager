@@ -113,6 +113,16 @@ impl SanAndreasModUi
             {
                 ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
             }
+            if ui
+                .button("Profile for this variant")
+                .on_hover_text(
+                    "Create a profile bound to this launch variant; the name comes from the New \
+                     profile box, or the variant id, with a suffix when taken",
+                )
+                .clicked()
+            {
+                self.create_profile_for_variant(&variant.id);
+            }
         }
         ui.weak("Use the Variant selector in the header to change the launch target.");
 
