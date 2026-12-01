@@ -221,6 +221,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         package_metadata: raw.package_metadata,
         available_options: raw.available_options,
         notes: raw.notes,
+        readme_order: raw.readme_order,
         install_roots,
     });
 }
@@ -250,6 +251,8 @@ struct ModConfigJsonFile
     available_options: Vec<String>,
     #[serde(default)]
     notes: Vec<String>,
+    #[serde(default)]
+    readme_order: Vec<ReadmeOrderEntry>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }

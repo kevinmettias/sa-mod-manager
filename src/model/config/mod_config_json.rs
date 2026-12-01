@@ -26,5 +26,17 @@ pub(crate) struct ModConfigJson
     pub(crate) available_options: Vec<String>,
     /// Analysis notes, risks and readme insights recorded at import.
     pub(crate) notes: Vec<String>,
+    /// Load-order constraints the package's readme states ("load after X"),
+    /// kept as data so the generic solver can consume the author's evidence.
+    pub(crate) readme_order: Vec<ReadmeOrderEntry>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReadmeOrderEntry
+{
+    /// `after` for "load after"/"priority after".
+    pub(crate) kind: String,
+    pub(crate) target: String,
+    pub(crate) evidence: String,
 }

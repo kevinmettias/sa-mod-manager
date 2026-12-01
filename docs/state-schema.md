@@ -139,6 +139,10 @@ the profile's fields > the settings file > the install's default.
   opt-in for adopting corrected routing in either case. `enabled` and
   `optional` are always user-owned; `notes` unions analysis output with hand
   edits so generated insights survive a re-import.
+- `readme_order` records load-order constraints the package's readme states
+  (`kind: "after"`, the named `target`, and the `evidence` line). The load-order
+  solver consumes them as `readme` edges; a target no enabled mod matches is
+  reported as `missing-mod`.
 - `available_options` lists detected option groups a profile may include
   (`--include` or the profile option list): quality tiers, variants and
   distribution modes. `generated_options` records the last analysis snapshot:

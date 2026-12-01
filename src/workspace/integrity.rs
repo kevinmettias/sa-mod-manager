@@ -203,6 +203,7 @@ mod tests
             package_metadata: Vec::new(),
             available_options: Vec::new(),
             notes: Vec::new(),
+            readme_order: Vec::new(),
             install_roots: Vec::new(),
         };
 

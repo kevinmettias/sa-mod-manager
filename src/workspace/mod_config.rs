@@ -36,6 +36,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     write_mod_config_manual_payloads(&mut file, report, plan)?;
     write_mod_config_package_metadata(&mut file, report)?;
     write_mod_config_options(&mut file, report)?;
+    write_mod_config_readme_order(&mut file, report)?;
     write_mod_config_notes(&mut file, report)?;
     writeln!(file, "  ]")?;
     writeln!(file, "}}")?;
@@ -520,6 +521,62 @@ fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Resul
     // exactly like `generated_roots`.
     write_json_string_array(file, "available_options", &report.option_groups)?;
     write_json_string_array(file, "generated_options", &report.option_groups)?;
+    return Ok(());
+}
+
+/// Readme `load after` instructions become structured constraint data, so the
+/// generic solver can use the author's own ordering statement (with its line
+/// as evidence) instead of a hard-coded rule.
+pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<ReadmeOrderEntry>
+{
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut entries = Vec::new();
+    for instruction in instructions
+    {
+        if instruction.action != ReadmeAction::LoadAfter
+        {
+            continue;
+        }
+        let Some(target) = instruction
+            .target
+            .as_deref()
+            .map(str::trim)
+            .filter(|target| !target.is_empty())
+        else {
+            continue;
+        };
+        if !seen.insert(target.to_ascii_lowercase())
+        {
+            continue;
+        }
+        entries.push(ReadmeOrderEntry {
+            kind: "after".to_string(),
+            target: target.to_string(),
+            evidence: format!(
+                "{} line {}: {}",
+                instruction.source_readme, instruction.line_number, instruction.text
+            ),
+        });
+    }
+    return entries;
+}
+
+fn write_mod_config_readme_order(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+) -> Result<(), AppError>
+{
+    let entries = readme_order_entries(&report.readme_instructions);
+    let text = serde_json::to_string(&entries)
+        .map_err(|err| AppError::Tool(format!("serialize readme order: {err}")))?;
+    if entries.is_empty()
+    {
+        writeln!(file, "  \"readme_order\": [],")?;
+    }
+    else
+    {
+        writeln!(file, "  \"readme_order\": {text},")?;
+    }
     return Ok(());
 }
 
@@ -1039,5 +1096,37 @@ mod tests
             fs::remove_dir_all(path)?;
         }
         return Ok(());
+    }
+
+    #[test]
+    fn readme_load_after_instructions_become_order_entries()
+    {
+        let instruction = ReadmeInstruction {
+            source_readme: "Readme.txt".to_string(),
+            line_number: 7,
+            action: ReadmeAction::LoadAfter,
+            source: None,
+            target: Some("Proper Fixes".to_string()),
+            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            text: "Load after Proper Fixes.".to_string(),
+            normalized_text: "load after proper fixes.".to_string(),
+            confidence_reasons: Vec::new(),
+        };
+        let required = ReadmeInstruction {
+            source_readme: "Readme.txt".to_string(),
+            line_number: 9,
+            action: ReadmeAction::Requires,
+            source: None,
+            target: Some("CLEO".to_string()),
+            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            text: "Requires CLEO.".to_string(),
+            normalized_text: "requires cleo.".to_string(),
+            confidence_reasons: Vec::new(),
+        };
+        let entries = readme_order_entries(&[instruction, required]);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].kind, "after");
+        assert_eq!(entries[0].target, "Proper Fixes");
+        assert!(entries[0].evidence.contains("line 7"));
     }
 }

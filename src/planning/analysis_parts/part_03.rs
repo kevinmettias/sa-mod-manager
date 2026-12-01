@@ -425,7 +425,53 @@ fn has_conflict_marker(line: &str) -> bool
 
 fn has_load_after_marker(line: &str) -> bool
 {
-    return line.contains("load after") || line.contains("priority after")
+    return line.contains("load after") || line.contains("priority after");
+}
+
+/// The name a `load after`/`priority after` line actually gives
+/// ("Load after Proper Fixes."). Generic continuations ("this", "the game")
+/// and missing names yield `None`, so the instruction stays evidence-only.
+pub(crate) fn load_after_target_from_line(line: &str) -> Option<String>
+{
+    const MARKERS: [&str; 2] = ["priority after", "load after"];
+    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
+    for marker in MARKERS
+    {
+        let Some(index) = line.find(marker) else {
+            continue;
+        };
+        let tail = line[index + marker.len()..].trim_start_matches([' ', ':', '-', '>']);
+        let target = tail
+            .split(SEPARATORS)
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_matches(['\'', '"']);
+        if target.is_empty() || target.len() > 60
+        {
+            continue;
+        }
+        let lower = target.to_ascii_lowercase();
+        let generic = [
+            "this",
+            "the game",
+            "everything",
+            "everything else",
+            "all mods",
+            "all other mods",
+            "other mods",
+            "mod loader",
+            "cleo",
+            "it",
+            "them",
+        ];
+        if generic.contains(&lower.as_str())
+        {
+            continue;
+        }
+        return Some(target.to_string());
+    }
+    return None;
 }
 
 fn has_skip_install_marker(line: &str) -> bool

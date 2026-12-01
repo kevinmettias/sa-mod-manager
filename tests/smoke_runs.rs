@@ -1624,3 +1624,43 @@ fn standalone_tool_packages_are_refused_with_tool_guidance()
     assert!(!root.join(".sa-mod-manager/mods").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn readme_load_after_instructions_are_recorded_at_import()
+{
+    let root = temp_root("readme-order");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let package = root.join("ordered.zip");
+    write_zip(
+        &package,
+        &[
+            ("OrderedFix.asi", b"asi".as_slice()),
+            ("Readme.txt", b"Load after Proper Fixes.\n".as_slice()),
+        ],
+    );
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    run(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            &game,
+        ],
+    );
+    let mods = root.join(".sa-mod-manager").join("mods");
+    let config_text = fs::read_dir(&mods)
+        .expect("mods dir")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .and_then(|path| fs::read_to_string(path).ok())
+        .expect("imported config");
+    assert!(
+        config_text.contains("readme_order"),
+        "readme ordering is recorded: {config_text}"
+    );
+    assert!(config_text.contains("Proper Fixes"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

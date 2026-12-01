@@ -356,7 +356,7 @@ fn readme_instruction_from_line(
             ReadmeInstructionDraft {
                 action: ReadmeAction::LoadAfter,
                 source: None,
-                target: None,
+                target: load_after_target_from_line(&evidence_context),
                 confidence: ConfidenceScore {
                     value: ROOT_HINT_CONFIDENCE,
                     reasons: vec!["load-order wording".to_string()],

@@ -5,6 +5,7 @@ use crate::planning::{LoadOrderConstraint, solve_load_order};
 const LOAD_ORDER_CONSTRAINT_CATALOG: &str = "catalog";
 const LOAD_ORDER_CONSTRAINT_MOD_CONFIG: &str = "mod-config";
 const LOAD_ORDER_CONSTRAINT_LOOT: &str = "loot";
+const LOAD_ORDER_CONSTRAINT_README: &str = "readme";
 /// LOOT assigns every plugin to its `default` group unless a rule names one.
 const LOOT_DEFAULT_GROUP: &str = "default";
 const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
@@ -667,6 +668,45 @@ fn add_mod_config_constraints(
                 });
             }
         }
+        for order in &config.readme_order
+        {
+            if order.kind != "after"
+            {
+                continue;
+            }
+            let matched = match_mods(matchable, &order.target);
+            let report_id = format!("{}:readme_after:{}", entry.id, order.target);
+            if matched.is_empty()
+            {
+                reports.push(ConstraintReport {
+                    id: report_id,
+                    before: order.target.clone(),
+                    after: entry.id.clone(),
+                    source: LOAD_ORDER_CONSTRAINT_README.to_string(),
+                    reason: format!("{} readme says load after {}", entry.id, order.target),
+                    evidence: order.evidence.clone(),
+                    status: LOAD_ORDER_STATUS_MISSING.to_string(),
+                });
+                continue;
+            }
+            for before in &matched
+            {
+                let constraint = LoadOrderConstraint {
+                    id: format!("{report_id}:{before}"),
+                    before: before.clone(),
+                    after: entry.id.clone(),
+                    reason: format!("{} readme says load after {}", entry.id, order.target),
+                    evidence: order.evidence.clone(),
+                    source: LOAD_ORDER_CONSTRAINT_README.to_string(),
+                };
+                reports.push(report_for_constraint(&constraint, if before == &entry.id {
+                    LOAD_ORDER_STATUS_SAME_MOD
+                } else {
+                    ""
+                }));
+                constraints.push(constraint);
+            }
+        }
         add_declared_metadata_constraints(entry, &config, matchable, constraints, reports);
     }
 }
@@ -1101,5 +1141,47 @@ mod tests
             match_mods(&mods, "Proper Fixes"),
             vec!["proper_fixes_for_rosa_evolved".to_string()]
         );
+    }
+
+    #[test]
+    fn readme_order_edges_reorder_the_profile()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-readme-order-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("b")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("a").join("mod.json"),
+            r#"{"version":1,"id":"a","package":"x","enabled":true,"install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("mods").join("b").join("mod.json"),
+            r#"{"version":1,"id":"b","package":"x","enabled":true,"install_roots":[],"readme_order":[{"kind":"after","target":"a","evidence":"Readme.txt line 3: load after a"}]}"#,
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"b","enabled":true,"load_order":0,"config":"{}"}},{{"id":"a","enabled":true,"load_order":1,"config":"{}"}}]}}"#,
+                state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\"),
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let report = plan_load_order(&root, "p").expect("solve");
+        let ids: Vec<&str> = report.order.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "b"]);
+        assert!(report
+            .constraints
+            .iter()
+            .any(|constraint| constraint.source == "readme" && constraint.status == "applied"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
