@@ -172,7 +172,9 @@ patch:
    `load-order --import-list <modlist.txt> [--mo2]` applies an MO2 modlist
    (top = highest priority, so the list is reversed) or a plain ordered list
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
-   their current order. Verified on the SR3 stress profile.
+   their current order. Verified on the SR3 stress profile. The same command
+   reads Bethesda `plugins.txt`: its `*` enabled marker is stripped and the
+   file's first-to-last order is applied as load order.
 5. **External import**: LOOT user rules/masterlist and MO2 `modlist.txt`
    importers behind an explicit command; no network by default.
 6. **Patch layer (first slice done)**: profile `patches` applies ordered

@@ -143,7 +143,9 @@ pub(crate) fn parse_import_list(text: &str, mo2: bool) -> Vec<String>
         }
         else
         {
-            line
+            // Bethesda `plugins.txt` marks enabled plugins with `*`; the rest
+            // of the line is still the plugin name.
+            line.strip_prefix('*').unwrap_or(line).trim()
         };
         let name = line.trim().trim_matches('"').trim();
         if !name.is_empty()
@@ -538,6 +540,18 @@ mod tests
         assert_eq!(
             parse_import_list("+HighPriority\n-Skipped\n*Separator\n+LowPriority\n", true),
             vec!["HighPriority".to_string(), "LowPriority".to_string()]
+        );
+    }
+
+    #[test]
+    fn bethesda_plugins_txt_markers_are_stripped()
+    {
+        assert_eq!(
+            parse_import_list(
+                "# This file was automatically generated\n*Skyrim.esm\n*Update.esm\n",
+                false
+            ),
+            vec!["Skyrim.esm".to_string(), "Update.esm".to_string()]
         );
     }
 

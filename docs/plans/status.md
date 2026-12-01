@@ -289,3 +289,7 @@ highest priority, reversed) or a plain ordered list to the profile, reports
 unmatched names, and keeps unlisted mods in their current order. Verified on
 the SR3 stress profile. SR3's stress profile now has its two imported mods
 added.
+
+MO2 list import also recognises Bethesda plugins.txt: the leading '*' enabled
+marker is stripped and the file order is applied directly, so the same
+load-order --import-list path serves MO2, Bethesda and plain lists.
