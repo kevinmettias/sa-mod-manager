@@ -99,8 +99,11 @@ copied to the game root through the normal journal/backup path, and a `Mods/` (o
 carrying `Mods/<mod>/…` materializes exactly there, which is what Juiced loads.
 VPP/xdelta/Juiced archive editing is
 not implemented — packages containing `.vpp_pc` are classified `img-pack` and require
-review, and `doctor` reports packed archives as manual work. Use the game's own
-mod loader or the packer's tool, then import the loose result.
+review, and `doctor` reports packed archives as manual work. Once a `.vpp_pc`
+package is approved, the archive file itself is replaced wholesale as a managed
+copy (journaled, backed up, restorable) — the manager still does not edit inside
+the archive. Use the game's own mod loader or the packer's tool for inner edits,
+then import the loose result.
 
 Saints Row specifics:
 

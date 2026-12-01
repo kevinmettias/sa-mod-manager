@@ -864,3 +864,82 @@ fn saints_row2_mods_archive_keeps_the_mods_tree()
     assert!(!expected.exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+fn run_expect_failure(root: &Path, args: &[&str]) -> Output
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.args(args);
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        !output.status.success(),
+        "command {:?} unexpectedly succeeded\nstdout:\n{}\nstderr:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    return output;
+}
+
+/// A Saints Row 2 .vpp_pc package must be review-gated: no run until approved,
+/// then it materializes and cleans up.
+#[test]
+fn saints_row2_vpp_package_requires_review_before_it_runs()
+{
+    let root = temp_root("sr2-vpp-review");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("archive-mod.zip");
+    write_zip(&package, &[("anims.vpp_pc", b"vpp")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    let blocked = run_expect_failure(
+        &root,
+        &["prepare-run", "default", "--game", &game],
+    );
+    let message = String::from_utf8_lossy(&blocked.stderr).to_string();
+    assert!(
+        message.contains("review") || message.contains("img-pack"),
+        "unexpected refusal: {message}"
+    );
+    assert!(!root.join("anims.vpp_pc").exists());
+
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(root.join("anims.vpp_pc").is_file());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!root.join("anims.vpp_pc").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
