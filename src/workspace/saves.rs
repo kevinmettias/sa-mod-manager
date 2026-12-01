@@ -331,6 +331,17 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             add(&["Rockstar Games", "GTA IV"]);
         }
     }
+    // USERPROFILE\OneDrive and the OneDrive env var often resolve to the same
+    // folder; deduplicate so the ambiguity check does not warn about one path
+    // offered twice.
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    candidates.retain(|path| {
+        seen.insert(
+            path.to_string_lossy()
+                .replace('\\', "/")
+                .to_ascii_lowercase(),
+        )
+    });
     return candidates;
 }
 
@@ -1239,6 +1250,28 @@ mod tests
                 .all(|candidate| candidate.confidence == "high")
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn save_candidates_are_deduplicated()
+    {
+        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaV), false);
+        if candidates.is_empty()
+        {
+            return;
+        }
+        let mut unique: Vec<String> = candidates
+            .iter()
+            .map(|path| {
+                path.to_string_lossy()
+                    .replace('\\', "/")
+                    .to_ascii_lowercase()
+            })
+            .collect();
+        let total = unique.len();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), total, "duplicate candidate paths");
     }
 
     #[test]
