@@ -93,9 +93,10 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
     {
         return PackageShape::RootAsi;
     }
-    if entries
-        .iter()
-        .any(|entry| entry.path.to_ascii_lowercase().ends_with(".img"))
+    if entries.iter().any(|entry| {
+        let lower = entry.path.to_ascii_lowercase();
+        lower.ends_with(".img") || lower.ends_with(".rpf")
+    })
     {
         return PackageShape::ImgPack;
     }
@@ -143,6 +144,10 @@ mod tests
         );
         assert_eq!(
             classify_package_shape(&[entry("models/player.img")]),
+            PackageShape::ImgPack
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("update/update.rpf")]),
             PackageShape::ImgPack
         );
         assert_eq!(

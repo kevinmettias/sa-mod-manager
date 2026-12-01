@@ -111,6 +111,37 @@
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn deep_analysis_stops_at_the_depth_cap()
+    {
+        let root = test_root("deep_depth_cap");
+        let mut payload_zip = root.join("leaf.zip");
+        write_zip_package(&payload_zip, &[("CLEO/leaf.cs", "script")]);
+        let mut payload = fs::read(&payload_zip).expect("the test fixture is created before this assertion reads it");
+        for level in 0..5
+        {
+            let wrapper = root.join(format!("layer-{level}.zip"));
+            let name = format!("layer-{level}.zip");
+            write_zip_package_bytes(&wrapper, &[(name.as_str(), &payload)]);
+            payload = fs::read(&wrapper).expect("the test fixture is created before this assertion reads it");
+        }
+        let outer = root.join("deepest.zip");
+        fs::write(&outer, &payload).expect("the test fixture is created before this assertion reads it");
+
+        let report = analyze_package_with_options(
+            &outer,
+            &root,
+            AnalyzeOptions {
+                deep: true,
+            },
+        )
+        .expect("the test fixture is created before this assertion reads it");
+        // Layers 1..=3 are inspected; the fourth is past the cap.
+        assert_eq!(report.nested.len(), super::DEEP_INSPECT_MAX_DEPTH);
+        assert!(report.nested.iter().all(|info| info.depth <= super::DEEP_INSPECT_MAX_DEPTH));
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn analyze_package_error(package: &Path, root: &Path) -> AppError
     {
         return analyze_package(package, root)

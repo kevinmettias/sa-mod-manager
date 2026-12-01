@@ -122,6 +122,10 @@ Bootstrap operations such as Mod Loader runtime files, executable replacements, 
 
 ## Archive Portability
 
+See `docs/architecture.md` for the module/strategy seam and state layout, and
+`docs/gta-semantics.md` for SA and GTA IV placement rules (including why `.rpf`
+edits stay manual through OpenIV).
+
 Native support:
 
 - `.zip` packages are listed, read, and extracted by the manager without external tools.

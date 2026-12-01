@@ -1,0 +1,54 @@
+# GTA semantics
+
+## San Andreas
+
+- **Mod Loader** — runtime ASI (`modloader.asi`) plus a `modloader/` folder.
+  Folders are applied in `modloader.ini` priority order; lower numbers load
+  first, so later copies win. The manager writes a managed profile
+  (`SAMM_<profile>`) and selects it with `-modprof` or
+  `[Folder.Config] Profile`.
+- **CLEO** — `CLEO.asi` and `CLEO/`; scripts are `.cs`/`.cs4`/`.cleo`. Text,
+  plugins, modules and saves have their own subfolders. Script renames are the
+  safe toggle; `cleo_saves` is user data.
+- **ASI** — root-level `.asi` files loaded by Silent ASI (`vorbisFile.dll`).
+  Root DLL replacements are bootstrap actions, never automatic installs.
+- **IMG** — `models/gta3.img` etc. Prefer Mod Loader mirror subfolders
+  (`modloader/<mod>/gta3.img`) over editing the archive.
+- **Bootstrap** — `gta_sa.exe`, ASI loader, Mod Loader, CLEO, Essentials, OLA,
+  CrashInfo. Verified and reported; never executed or replaced by a plan.
+- **Saves** — `GTA San Andreas User Files` with `GTASAsf*.b`; snapshots are
+  explicit, never auto-restored.
+
+Compatibility rules live in `src/workspace/compat.rs`: Proper Fixes above RoSA,
+Immersive Weapons vs RoSA `weapon.dat`, Storyline vs Proper Fixes, First Person
+and HD CJ notes. Unknown rules stay warnings, not silent actions.
+
+## GTA IV / EFLC / Complete Edition
+
+- **Layout** — GTA IV CE nests the real game under `Grand Theft Auto IV\GTAIV`;
+  `GTAIV.exe`, `PlayGTAIV.exe`, `update/`, `common/`, `pc/`, `TLAD/`, `TBoGT/`.
+  CE is identified by `update/update.txt` containing "Complete Edition".
+- **Loose placement** — ASI/plugins go in `plugins/` (FusionFix et al.),
+  scripts in `scripts/`, proxy DLLs (`dinput8.dll`, `d3d9.dll`/DXVK) at the
+  root, overlay data under `update/`.
+- **Overlay-first** — a package that already carries `update/`, `common/`,
+  `pc/`, `platform/`, `TLAD/`, `TBoGT/`, `EFLC/`, `plugins/` or `scripts/` keeps
+  that tree; contents are copied into the matching folder.
+- **RPF archives** — `.rpf`/`.img` packages are `img-pack` and require review.
+  The manager does not edit RPF archives. Use OpenIV (or a mod's own `.oiv`)
+  manually, then import loose results. A package carrying an RPF is never copied
+  wholesale without approval.
+- **Variants** — `iv-ce`, `iv-legacy`, `eflc`; EFLC.exe is a separate launcher
+  when present. Profiles may pin a variant; `--variant` overrides for one run.
+- **Saves** — `Documents\Rockstar Games\GTA IV\Profiles\<id>\SGTA4xx`; discovery
+  and snapshots preserve the `Profiles/<id>` subtree.
+- **Bootstrap** — FusionFix, combined ASI loader, `common`/`pc`/`update` data
+  and DXVK are reported by `bootstrap verify`; they are not installed
+  automatically.
+
+## Saints Row (later)
+
+Detection is implemented (`SR2_pc.exe`, `SaintsRowTheThird.exe`, `SRTTR.exe`).
+Loosely placed files are copied like GTA IV; VPP/xdelta packaging (SR2) and
+Juiced patches are not implemented and must stay behind a strategy that refuses
+until it exists.
