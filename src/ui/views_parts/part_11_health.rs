@@ -43,6 +43,58 @@ impl SanAndreasModUi
                 }
             });
         }
+        // Body runs only while the section is open, so the catalog check is not
+        // repeated every frame.
+        ui.collapsing("Dependencies", |ui| {
+            for status in collect_dependency_status(&self.game_root())
+            {
+                let state = if status.found { "present" } else { "missing" };
+                let label = format!(
+                    "[{state}] {}{}",
+                    status.name,
+                    if status.optional { " (optional)" } else { "" }
+                );
+                ui.monospace(label);
+                if !status.found
+                {
+                    if status.has_source
+                    {
+                        let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
+                        let label = if confirming { "Confirm fetch" } else { "Fetch" };
+                        if ui.button(label).on_hover_text(
+                            "Downloads only after a second click; HTTPS and SHA-256 verified",
+                        ).clicked()
+                        {
+                            if confirming
+                            {
+                                self.pending_fetch = None;
+                                let game_root = self.game_root();
+                                match fetch_dependency(&game_root, &status.id, true, false)
+                                {
+                                    Ok(path) => {
+                                        self.last_error = None;
+                                        self.status = format!("fetched {}", path.display());
+                                    }
+                                    Err(err) => self.record_error(err),
+                                }
+                            }
+                            else
+                            {
+                                self.pending_fetch = Some(status.id.clone());
+                                self.status = format!(
+                                    "click Confirm fetch to download {}",
+                                    status.name
+                                );
+                            }
+                        }
+                    }
+                    else
+                    {
+                        ui.weak("no fetch source configured in the dependency catalog");
+                    }
+                }
+            }
+        });
         let Some(report) = &self.doctor else {
             ui.label("No doctor report yet.");
             return;

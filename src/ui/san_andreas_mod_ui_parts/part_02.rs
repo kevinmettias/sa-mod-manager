@@ -59,6 +59,7 @@ impl SanAndreasModUi
             cleo_diagnostics: None,
             doctor: None,
             doctor_show_suppressed: false,
+            pending_fetch: None,
             activate_profile: false,
             save_policy: None,
             save_files: Vec::new(),

@@ -168,6 +168,8 @@ pub(super) struct SanAndreasModUi
     /// one; refreshed explicitly so no disk work happens per frame.
     pub(super) doctor: Option<DoctorReport>,
     pub(super) doctor_show_suppressed: bool,
+    /// Dependency id awaiting a second click before an explicit fetch.
+    pub(super) pending_fetch: Option<String>,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,
