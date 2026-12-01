@@ -892,6 +892,32 @@ pub(crate) fn restore_save_snapshot(
     let snapshot: SaveSnapshot = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid snapshot manifest: {err}")))?;
 
+    // Verify every snapshot file before changing anything: a corrupt or missing
+    // snapshot must never partially overwrite the live saves.
+    let mut damaged = Vec::new();
+    for file in &snapshot.files
+    {
+        let source = directory.join(&file.name);
+        if !source.is_file()
+        {
+            damaged.push(format!("{} (missing)", file.name));
+            continue;
+        }
+        let actual = sha256_file(&source)?;
+        if !actual.eq_ignore_ascii_case(&file.sha256)
+        {
+            damaged.push(format!("{} (hash mismatch)", file.name));
+        }
+    }
+    if !damaged.is_empty()
+    {
+        return Err(AppError::Tool(format!(
+            "snapshot {} is damaged; refusing to restore: {}",
+            snapshot.id,
+            damaged.join(", ")
+        )));
+    }
+
     if !force
     {
         for file in &snapshot.files
@@ -1193,6 +1219,41 @@ mod tests
         assert_eq!(recorded, 1);
         let record = profile_for_save(&root, "GTASAsf2.b").expect("record is found");
         assert_eq!(record.profile, "manual-profile");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn damaged_snapshot_is_refused_before_overwriting()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-damaged-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("saves");
+        let backup_root = root.join("backups");
+        fs::create_dir_all(&save_root).expect("create fixture");
+        let save = save_root.join("GTASAsf1.b");
+        fs::write(&save, b"original").expect("write fixture");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(save_root.clone()),
+            backup_dir: backup_root,
+            retention: 10,
+        };
+        let snapshot = snapshot_saves(&root, "p", &policy, "test")
+            .expect("snapshot")
+            .expect("a snapshot exists");
+        let stored = PathBuf::from(&snapshot.directory).join("GTASAsf1.b");
+        fs::write(&stored, b"tampered").expect("tamper fixture");
+        fs::write(&save, b"live").expect("write live");
+
+        let err = restore_save_snapshot(&root, &policy, &snapshot.id, true)
+            .expect_err("damaged snapshot is refused")
+            .to_string();
+        assert!(err.contains("damaged"));
+        assert_eq!(fs::read(&save).expect("read live"), b"live");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
