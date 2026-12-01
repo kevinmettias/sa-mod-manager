@@ -1,0 +1,385 @@
+use crate::prelude::*;
+
+/// The game family an install belongs to. The adapter id is data; the actual
+/// strategy implementations are selected by id so components can be swapped
+/// without changing this enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum GameAdapterId
+{
+    GtaSa,
+    GtaIv,
+    SaintsRow2,
+    SaintsRow3,
+    SaintsRow3Remastered,
+}
+
+impl GameAdapterId
+{
+    pub(crate) fn as_str(self) -> &'static str
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => "gta-sa",
+            GameAdapterId::GtaIv => "gta-iv",
+            GameAdapterId::SaintsRow2 => "saints-row-2",
+            GameAdapterId::SaintsRow3 => "saints-row-3",
+            GameAdapterId::SaintsRow3Remastered => "saints-row-3-remastered",
+        };
+    }
+
+    pub(crate) fn display_name(self) -> &'static str
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => "GTA San Andreas",
+            GameAdapterId::GtaIv => "GTA IV / EFLC",
+            GameAdapterId::SaintsRow2 => "Saints Row 2",
+            GameAdapterId::SaintsRow3 => "Saints Row: The Third",
+            GameAdapterId::SaintsRow3Remastered => "Saints Row: The Third Remastered",
+        };
+    }
+}
+
+/// Strategy ids selected for a variant. Ids are intentionally strings at this
+/// boundary: the registry resolves them to implementations, and profiles can
+/// override individual fields without recompiling.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StrategySelection
+{
+    pub(crate) placement: String,
+    pub(crate) deployment: String,
+    pub(crate) load_order: String,
+    pub(crate) conflict: String,
+    pub(crate) launch: String,
+    pub(crate) saves: String,
+    pub(crate) bootstrap: String,
+}
+
+impl StrategySelection
+{
+    fn sa() -> Self
+    {
+        return Self {
+            placement: "modloader".to_string(),
+            deployment: "copy".to_string(),
+            load_order: "modloader-priority".to_string(),
+            conflict: "modloader-virtual".to_string(),
+            launch: "exe".to_string(),
+            saves: "gta-sa".to_string(),
+            bootstrap: "gta-sa".to_string(),
+        };
+    }
+
+    fn gta_iv() -> Self
+    {
+        return Self {
+            placement: "gta-iv-loose".to_string(),
+            deployment: "copy".to_string(),
+            load_order: "asi-alpha".to_string(),
+            conflict: "path".to_string(),
+            launch: "exe".to_string(),
+            saves: "gta-iv".to_string(),
+            bootstrap: "gta-iv".to_string(),
+        };
+    }
+
+    fn saints_row() -> Self
+    {
+        return Self {
+            placement: "saints-row-loose".to_string(),
+            deployment: "copy".to_string(),
+            load_order: "none".to_string(),
+            conflict: "path".to_string(),
+            launch: "exe".to_string(),
+            saves: "saints-row".to_string(),
+            bootstrap: "saints-row".to_string(),
+        };
+    }
+}
+
+/// One launchable configuration inside an install (IV vs EFLC vs a specific
+/// game build). Profiles are scoped to a variant.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct GameVariant
+{
+    pub(crate) id: String,
+    pub(crate) display_name: String,
+    pub(crate) executables: Vec<String>,
+    pub(crate) episodes: Vec<String>,
+    pub(crate) strategies: StrategySelection,
+    pub(crate) evidence: Vec<String>,
+}
+
+/// A discovered game installation. One install may expose several variants
+/// (for example GTA IV CE and its EFLC episode data).
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct GameInstall
+{
+    pub(crate) id: String,
+    pub(crate) adapter: GameAdapterId,
+    pub(crate) display_name: String,
+    pub(crate) root: String,
+    pub(crate) variants: Vec<GameVariant>,
+    pub(crate) evidence: Vec<String>,
+}
+
+/// Inspect one directory as a game root (or a Steam wrapper containing a nested
+/// game root). Returns `None` when no supported executable is present.
+pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
+{
+    if !root.is_dir()
+    {
+        return None;
+    }
+    if let Some(install) = discover_gta_sa(root)
+    {
+        return Some(install);
+    }
+    if let Some(install) = discover_gta_iv(root)
+    {
+        return Some(install);
+    }
+    if let Some(install) = discover_saints_row(root)
+    {
+        return Some(install);
+    }
+    return None;
+}
+
+fn discover_gta_sa(root: &Path) -> Option<GameInstall>
+{
+    let exe = ["gta_sa.exe", "gta-sa.exe"]
+        .into_iter()
+        .find(|name| root.join(name).is_file())?;
+    return Some(GameInstall {
+        id: install_id(GameAdapterId::GtaSa, root),
+        adapter: GameAdapterId::GtaSa,
+        display_name: GameAdapterId::GtaSa.display_name().to_string(),
+        root: root.display().to_string(),
+        variants: vec![GameVariant {
+            id: "sa-1.0".to_string(),
+            display_name: "GTA SA 1.0".to_string(),
+            executables: vec![exe.to_string()],
+            episodes: Vec::new(),
+            strategies: StrategySelection::sa(),
+            evidence: vec![format!("executable: {exe}")],
+        }],
+        evidence: vec![format!("executable: {exe}")],
+    });
+}
+
+fn discover_gta_iv(root: &Path) -> Option<GameInstall>
+{
+    // Complete Edition may be installed one level below the Steam wrapper.
+    let (game_root, nested) = if root.join("GTAIV.exe").is_file()
+    {
+        (root.to_path_buf(), false)
+    }
+    else if root.join("GTAIV").join("GTAIV.exe").is_file()
+    {
+        (root.join("GTAIV"), true)
+    }
+    else
+    {
+        return None;
+    };
+    let mut variants = Vec::new();
+    let mut episodes = Vec::new();
+    for (folder, label) in [("TLAD", "The Lost and Damned"), ("TBoGT", "The Ballad of Gay Tony")]
+    {
+        if game_root.join(folder).is_dir()
+        {
+            episodes.push(label.to_string());
+        }
+    }
+    let update_marker = fs::read_to_string(game_root.join("update").join("update.txt"))
+        .unwrap_or_default();
+    let complete_edition = update_marker
+        .to_ascii_lowercase()
+        .contains("complete edition");
+    let variant_id = if complete_edition { "iv-ce" } else { "iv-legacy" };
+    let variant_name = if complete_edition
+    {
+        "GTA IV: Complete Edition"
+    }
+    else
+    {
+        "GTA IV (legacy)"
+    };
+    let mut executables = vec!["GTAIV.exe".to_string()];
+    if game_root.join("PlayGTAIV.exe").is_file()
+    {
+        executables.push("PlayGTAIV.exe".to_string());
+    }
+    let mut evidence = vec![format!("executable: {}", game_root.join("GTAIV.exe").display())];
+    if complete_edition
+    {
+        evidence.push("update/update.txt: Complete Edition".to_string());
+    }
+    variants.push(GameVariant {
+        id: variant_id.to_string(),
+        display_name: variant_name.to_string(),
+        executables,
+        episodes: episodes.clone(),
+        strategies: StrategySelection::gta_iv(),
+        evidence,
+    });
+    if game_root.join("EFLC.exe").is_file()
+    {
+        variants.push(GameVariant {
+            id: "eflc".to_string(),
+            display_name: "Episodes from Liberty City".to_string(),
+            executables: vec!["EFLC.exe".to_string()],
+            episodes: episodes.clone(),
+            strategies: StrategySelection::gta_iv(),
+            evidence: vec!["executable: EFLC.exe".to_string()],
+        });
+    }
+    let mut evidence = vec![format!(
+        "executable: {}",
+        game_root.join("GTAIV.exe").display()
+    )];
+    if nested
+    {
+        evidence.push(format!("nested game root under {}", root.display()));
+    }
+    if complete_edition
+    {
+        evidence.push("update/update.txt: Complete Edition".to_string());
+    }
+    return Some(GameInstall {
+        id: install_id(GameAdapterId::GtaIv, &game_root),
+        adapter: GameAdapterId::GtaIv,
+        display_name: GameAdapterId::GtaIv.display_name().to_string(),
+        root: game_root.display().to_string(),
+        variants,
+        evidence,
+    });
+}
+
+fn discover_saints_row(root: &Path) -> Option<GameInstall>
+{
+    let (adapter, exe, variant_id) = if root.join("SR2_pc.exe").is_file()
+    {
+        (GameAdapterId::SaintsRow2, "SR2_pc.exe", "sr2")
+    }
+    else if root.join("SRTTR.exe").is_file()
+    {
+        (
+            GameAdapterId::SaintsRow3Remastered,
+            "SRTTR.exe",
+            "sr3-remastered",
+        )
+    }
+    else if root.join("SaintsRowTheThird.exe").is_file()
+    {
+        (GameAdapterId::SaintsRow3, "SaintsRowTheThird.exe", "sr3")
+    }
+    else
+    {
+        return None;
+    };
+    return Some(GameInstall {
+        id: install_id(adapter, root),
+        adapter,
+        display_name: adapter.display_name().to_string(),
+        root: root.display().to_string(),
+        variants: vec![GameVariant {
+            id: variant_id.to_string(),
+            display_name: adapter.display_name().to_string(),
+            executables: vec![exe.to_string()],
+            episodes: Vec::new(),
+            strategies: StrategySelection::saints_row(),
+            evidence: vec![format!("executable: {exe}")],
+        }],
+        evidence: vec![format!("executable: {exe}")],
+    });
+}
+
+fn install_id(adapter: GameAdapterId, root: &Path) -> String
+{
+    return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));
+}
+
+/// Discover installs directly under each root and one level below it. This is
+/// deliberately bounded: Steam's `common` folder is the intended root, and we
+/// never walk an entire drive.
+pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
+{
+    let mut installs = Vec::new();
+    for root in roots
+    {
+        if let Some(install) = discover_install_at(root)
+        {
+            installs.push(install);
+        }
+        let Ok(entries) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            if !entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
+            {
+                continue;
+            }
+            if let Some(install) = discover_install_at(&entry.path())
+            {
+                installs.push(install);
+            }
+        }
+    }
+    installs.sort_by(|left, right| left.id.cmp(&right.id));
+    installs.dedup_by(|left, right| left.id == right.id);
+    return installs;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-game-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        return root;
+    }
+
+    #[test]
+    fn detects_sa_iv_ce_and_saints_row_fixtures()
+    {
+        let root = temp_root("detect");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let sa = discover_install_at(&root).expect("SA is detected");
+        assert_eq!(sa.adapter, GameAdapterId::GtaSa);
+        assert_eq!(sa.variants[0].id, "sa-1.0");
+
+        let iv_root = root.join("Grand Theft Auto IV");
+        fs::create_dir_all(iv_root.join("GTAIV").join("update")).expect("create fixture");
+        fs::create_dir_all(iv_root.join("GTAIV").join("TLAD")).expect("create fixture");
+        fs::write(iv_root.join("GTAIV").join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(iv_root.join("GTAIV").join("PlayGTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(
+            iv_root.join("GTAIV").join("update").join("update.txt"),
+            "Grand Theft Auto IV: The Complete Edition with Fusion Fix",
+        )
+        .expect("write fixture");
+        let iv = discover_install_at(&iv_root).expect("GTA IV is detected");
+        assert_eq!(iv.adapter, GameAdapterId::GtaIv);
+        assert_eq!(iv.variants[0].id, "iv-ce");
+        assert_eq!(iv.variants[0].episodes, vec!["The Lost and Damned".to_string()]);
+
+        let sr_root = temp_root("sr2");
+        fs::write(sr_root.join("SR2_pc.exe"), b"exe").expect("write fixture");
+        let sr = discover_install_at(&sr_root).expect("SR2 is detected");
+        assert_eq!(sr.adapter, GameAdapterId::SaintsRow2);
+
+        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&sr_root).expect("remove fixture");
+    }
+}

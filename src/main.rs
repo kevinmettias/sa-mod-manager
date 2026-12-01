@@ -1,5 +1,6 @@
 ﻿mod cli;
 mod constants;
+mod game;
 mod game_launch;
 mod logging;
 mod model;
@@ -16,6 +17,10 @@ mod prelude
     pub(crate) use crate::constants::{
         CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
         has_cleo_script_extension,
+    };
+    pub(crate) use crate::game::{
+        GameAdapterId, GameInstall, GameVariant, StrategySelection, discover_install_at,
+        discover_installs,
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, launch_external_tool_from_arguments, launch_game_executable_from_arguments,

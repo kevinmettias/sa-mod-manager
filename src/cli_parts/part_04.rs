@@ -40,6 +40,82 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut roots = Vec::new();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--roots" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--roots requires a path-separated list"));
+                };
+                roots.extend(env::split_paths(&value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    if roots.is_empty()
+    {
+        if let Some(parent) = default_game_root_path().parent()
+        {
+            roots.push(parent.to_path_buf());
+        }
+    }
+    let installs = discover_installs(&roots);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&installs)
+            .map_err(|err| AppError::Tool(format!("serialize game installs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if installs.is_empty()
+    {
+        println!("No supported game installs found. Pass --roots <steam common folder>.");
+        return Ok(());
+    }
+    for install in installs
+    {
+        println!(
+            "{} [{}] {}",
+            install.display_name,
+            install.adapter.as_str(),
+            install.root
+        );
+        for variant in &install.variants
+        {
+            println!(
+                "  {} ({}): {}",
+                variant.display_name,
+                variant.id,
+                variant.executables.join(", ")
+            );
+            if !variant.episodes.is_empty()
+            {
+                println!("    episodes: {}", variant.episodes.join(", "));
+            }
+            println!(
+                "    strategies: placement={} deployment={} load-order={} conflict={} launch={} saves={} bootstrap={}",
+                variant.strategies.placement,
+                variant.strategies.deployment,
+                variant.strategies.load_order,
+                variant.strategies.conflict,
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            );
+        }
+    }
+    return Ok(());
+}
+
 fn handle_bootstrap_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
