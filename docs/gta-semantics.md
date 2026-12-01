@@ -43,8 +43,9 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   wholesale without approval.
 - **Variants** — `iv-ce`, `iv-legacy`, `eflc`; EFLC.exe is a separate launcher
   when present. Profiles may pin a variant; `--variant` overrides for one run.
-- **Saves** — `Documents\Rockstar Games\GTA IV\Profiles\<id>\SGTA4xx`; discovery
-  and snapshots preserve the `Profiles/<id>` subtree.
+- **Saves** — `Documents\Rockstar Games\GTA IV\Profiles\<id>\SGTA4xx` (and
+  `Rockstar Games\EFLC\Profiles` for standalone EFLC); discovery and snapshots
+  preserve the `Profiles/<id>` subtree.
 - **Bootstrap** — FusionFix, combined ASI loader, `common`/`pc`/`update` data
   and DXVK are reported by `bootstrap verify`; they are not installed
   automatically.

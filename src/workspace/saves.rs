@@ -248,7 +248,12 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
     };
     match adapter
     {
-        Some(GameAdapterId::GtaIv) => add(&["Rockstar Games", "GTA IV"]),
+        Some(GameAdapterId::GtaIv) =>
+        {
+            add(&["Rockstar Games", "GTA IV"]);
+            // Episodes from Liberty City keeps its own profile folder.
+            add(&["Rockstar Games", "EFLC"]);
+        }
         Some(GameAdapterId::SaintsRow2)
         | Some(GameAdapterId::SaintsRow3)
         | Some(GameAdapterId::SaintsRow3Remastered) =>

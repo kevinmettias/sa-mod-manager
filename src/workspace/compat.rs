@@ -433,14 +433,38 @@ pub(crate) fn collect_gta_iv_warnings(
         }
     }
     // ASI plugins load only through a proxy loader at the game root.
-    let loader_present = ["dinput8.dll", "dsound.dll"]
-        .iter()
-        .any(|name| game_root.join(name).is_file());
-    if plugin_files > 0 && !loader_present
+    let loader_present = |names: &[&str]| {
+        names.iter().any(|name| {
+            game_root.join(name).is_file()
+                || game_root
+                    .join("plugins")
+                    .join(name)
+                    .is_file()
+        })
+    };
+    if plugin_files > 0 && !loader_present(&["dinput8.dll", "dsound.dll"])
     {
         warnings.push(format!(
             "this profile deploys {plugin_files} file(s) under plugins/ but no ASI loader (dinput8.dll or dsound.dll) is in the game root; none will load"
         ));
+    }
+    // ScriptHookDotNet scripts load only through their loader pair.
+    let net_scripts = index
+        .entries
+        .iter()
+        .filter(|entry| entry.target.to_ascii_lowercase().ends_with(".net.dll"))
+        .count();
+    if net_scripts > 0 && !loader_present(&["ScriptHookDotNet.asi"])
+    {
+        warnings.push(format!(
+            "this profile deploys {net_scripts} ScriptHookDotNet script(s) but ScriptHookDotNet.asi is not in plugins/ or the game root; they will not load"
+        ));
+    }
+    else if net_scripts > 0 && !loader_present(&["ScriptHook.dll"])
+    {
+        warnings.push(
+            "ScriptHook.dll is missing; ScriptHookDotNet scripts will not load".to_string(),
+        );
     }
     if !commandline.is_empty()
     {
@@ -590,6 +614,9 @@ mod tests
         fs::create_dir_all(source_root.join("files")).expect("create fixture");
         fs::create_dir_all(source_root.join("plugin")).expect("create fixture");
         fs::write(source_root.join("plugin").join("My.asi"), b"asi").expect("write fixture");
+        fs::create_dir_all(source_root.join("script")).expect("create fixture");
+        fs::write(source_root.join("script").join("My.net.dll"), b"dll")
+            .expect("write fixture");
         fs::write(
             source_root.join("files").join("commandline.txt"),
             b"-norestrictions",
@@ -603,7 +630,7 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"iv","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}},{{"source":"plugin","target":"plugins","kind":"asi","enabled":true,"optional":false}}]}}"#,
+                r#"{{"version":1,"id":"iv","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}},{{"source":"plugin","target":"plugins","kind":"asi","enabled":true,"optional":false}},{{"source":"script","target":"scripts","kind":"scripts","enabled":true,"optional":false}}]}}"#,
                 source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -622,6 +649,9 @@ mod tests
         assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
         assert!(warnings.iter().any(|line| line.contains("GTAIV.exe")));
         assert!(warnings.iter().any(|line| line.contains("ASI loader")));
+        assert!(warnings
+            .iter()
+            .any(|line| line.contains("ScriptHookDotNet")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
