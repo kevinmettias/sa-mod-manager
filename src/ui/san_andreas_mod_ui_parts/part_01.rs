@@ -105,6 +105,8 @@ pub(super) struct UiInputs
     pub(super) rename_profile: String,
     pub(super) launch_args: String,
     pub(super) launch_executable: String,
+    /// Launch variant to bind to the selected profile; empty clears it.
+    pub(super) profile_variant_input: String,
     pub(super) save_query: String,
     pub(super) adopt_profile: String,
     pub(super) adopt_activate: bool,

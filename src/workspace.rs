@@ -84,6 +84,7 @@ pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,
     load_profile_for_edit, profile_launch_executable, profile_launch_settings, profile_variant,
+    set_profile_variant,
     read_active_profile, rename_profile, set_profile_launch_args, set_profile_launch_executable,
     set_active_profile, set_profile_root_override,
     set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,

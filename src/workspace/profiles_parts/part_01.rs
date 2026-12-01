@@ -545,6 +545,19 @@ pub(crate) fn profile_variant(game_root: &Path, profile_name: &str) -> Result<Op
     return Ok(read_profile_json(&profile_path)?.variant);
 }
 
+/// Bind a profile to a launch variant (for example `eflc`); an empty value
+/// clears it so the install default applies again.
+pub(crate) fn set_profile_variant(
+    game_root: &Path,
+    profile_name: &str,
+    variant: Option<String>,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    profile.variant = variant.filter(|value| !value.trim().is_empty());
+    return write_profile_json(game_root, &profile);
+}
+
 /// Set (or clear) a profile's preferred launcher executable.
 pub(crate) fn set_profile_launch_executable(
     game_root: &Path,

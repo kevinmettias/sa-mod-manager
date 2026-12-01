@@ -233,6 +233,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-all-off" => handle_profile_all_off_command(arguments),
         "profile-all-on" => handle_profile_all_on_command(arguments),
         "profile-args" => handle_profile_args_command(arguments),
+        "profile-variant" => handle_profile_variant_command(arguments),
+        "profile-launcher" => handle_profile_launcher_command(arguments),
         "profile-root" => handle_profile_root_command(arguments),
         "profile-root-target" => handle_profile_root_target_command(arguments),
         "game" => handle_game_command(arguments),

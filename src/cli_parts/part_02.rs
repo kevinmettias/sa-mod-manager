@@ -185,9 +185,46 @@ fn handle_profile_args_command(arguments: Vec<String>) -> Result<(), AppError>
     return set_profile_launch_args(&game_root, &safe_name(&profile), launch_args);
 }
 
-fn handle_profile_root_command(arguments: Vec<String>) -> Result<(), AppError>
+/// Bind a profile to a launch variant; `none` clears it back to the install
+/// default. Launch order: `--variant` > profile variant > install default.
+fn handle_profile_variant_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let variant = cursor.required("variant id (or none to clear)")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    let variant = if variant.eq_ignore_ascii_case("none")
+    {
+        None
+    }
+    else
+    {
+        Some(variant)
+    };
+    return set_profile_variant(&game_root, &safe_name(&profile), variant);
+}
+
+/// Set or clear the launcher executable a profile prefers under the install
+/// root (for example `PlayGTAIV.exe`).
+fn handle_profile_launcher_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let launcher = cursor.required("launcher executable (or none to clear)")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    let launcher = if launcher.eq_ignore_ascii_case("none")
+    {
+        None
+    }
+    else
+    {
+        Some(launcher)
+    };
+    return set_profile_launch_executable(&game_root, &safe_name(&profile), launcher);
+}
+
+fn handle_profile_root_command(arguments: Vec<String>) -> Result<(), AppError>
+{    let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let mod_id = cursor.required("mod id")?;
     let source = cursor.required("install root source")?;

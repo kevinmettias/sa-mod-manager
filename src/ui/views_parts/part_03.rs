@@ -505,16 +505,40 @@ impl SanAndreasModUi
         });
     }
 
-    /// Editor for the profile's launch arguments (space-separated), mirroring the
-    /// CLI `profile-args` verb.
+    /// Editor for the profile's launch arguments (space-separated), launcher,
+    /// and bound variant, mirroring the CLI `profile-args`, `profile-launcher`
+    /// and `profile-variant` verbs.
     fn profile_launch_args_panel(&mut self, ui: &mut egui::Ui)
     {
+        let saved_args = self
+            .state
+            .selected_profile
+            .as_ref()
+            .map(|profile| profile.launch_args.join(" "))
+            .unwrap_or_default();
+        let saved_launcher = self
+            .state
+            .selected_profile
+            .as_ref()
+            .and_then(|profile| profile.launch_executable.clone())
+            .unwrap_or_default();
+        let saved_variant = self
+            .state
+            .selected_profile
+            .as_ref()
+            .and_then(|profile| profile.variant.clone())
+            .unwrap_or_default();
         ui.horizontal(|ui| {
             ui.label("Launch args");
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.launch_args)
-                    .hint_text("-nointro -windowed"),
+                egui::TextEdit::singleline(&mut self.inputs.launch_args).hint_text(
+                    if saved_args.is_empty() {
+                        "-nointro -windowed".to_string()
+                    } else {
+                        format!("saved: {saved_args}")
+                    },
+                ),
             );
             if ui
                 .button("Save args")
@@ -528,8 +552,13 @@ impl SanAndreasModUi
             ui.label("Launcher");
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.launch_executable)
-                    .hint_text("PlayGTAIV.exe (blank = variant default)"),
+                egui::TextEdit::singleline(&mut self.inputs.launch_executable).hint_text(
+                    if saved_launcher.is_empty() {
+                        "PlayGTAIV.exe (blank = variant default)".to_string()
+                    } else {
+                        format!("saved: {saved_launcher}")
+                    },
+                ),
             );
             if ui
                 .button("Save launcher")
@@ -537,6 +566,28 @@ impl SanAndreasModUi
                 .clicked()
             {
                 self.save_launch_executable();
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Variant");
+            ui.add_sized(
+                [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
+                egui::TextEdit::singleline(&mut self.inputs.profile_variant_input).hint_text(
+                    if saved_variant.is_empty() {
+                        "eflc (blank = install default)".to_string()
+                    } else {
+                        format!("saved: {saved_variant}")
+                    },
+                ),
+            );
+            if ui
+                .button("Save variant")
+                .on_hover_text(
+                    "Bind this profile to a launch variant; an explicit --variant at launch still wins",
+                )
+                .clicked()
+            {
+                self.save_profile_variant();
             }
         });
     }

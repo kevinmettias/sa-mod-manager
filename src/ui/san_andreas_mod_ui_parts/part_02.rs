@@ -20,6 +20,7 @@ impl SanAndreasModUi
                 rename_profile: String::new(),
                 launch_args: String::new(),
                 launch_executable: String::new(),
+                profile_variant_input: String::new(),
                 save_query: String::new(),
                 adopt_profile: String::new(),
                 adopt_activate: false,
