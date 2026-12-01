@@ -95,10 +95,12 @@ fn openiv_package(entries: &[PackageEntry]) -> bool
 fn installer_payload(entries: &[PackageEntry]) -> bool
 {
     const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
-    const CONTENT: [&str; 24] = [
+    const CONTENT: [&str; 38] = [
         "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
         "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
-        "esm", "bsa",
+        "esm", "bsa", // audio, video and raw texture payloads are content too
+        "wav", "ogg", "mp3", "flac", "aac", "opus", "wma", "bik", "avi", "mp4", "wmv",
+        "mkv", "dds", "tga",
     ];
     let mut has_installer = false;
     let mut has_content = false;
@@ -370,6 +372,35 @@ mod tests
             size: 1,
             is_dir: false,
         }]));
+    }
+
+    fn entry(path: &str) -> PackageEntry
+    {
+        return PackageEntry {
+            path: path.to_string(),
+            size: 1,
+            is_dir: false,
+        };
+    }
+
+    #[test]
+    fn an_installer_must_lack_mod_content_including_media()
+    {
+        // A setup payload with nothing installable stays refused.
+        assert!(installer_payload(&[
+            entry("Setup.exe"),
+            entry("license.txt"),
+        ]));
+        // A bundled game executable beside audio content is a mod package, not
+        // an installer.
+        assert!(!installer_payload(&[
+            entry("to SA folder/gta_sa.exe"),
+            entry("to modloader/Sounds/bank_001.wav"),
+        ]));
+        assert!(!installer_payload(&[
+            entry("Setup.exe"),
+            entry("data/vehicle.dds"),
+        ]));
     }
 
     #[test]

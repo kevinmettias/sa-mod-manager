@@ -42,7 +42,7 @@ fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallC
     // The ModLoader tree can sit under wrapper folders ("To copy to game
     // folder", an author folder, a locale folder). Find the overlay wherever it
     // starts so its contents are not flattened or nested twice.
-    if let Some(index) = detection.parts.iter().position(|part| *part == "modloader")
+    if let Some(index) = detection.parts.iter().position(|part| is_modloader_segment(part))
     {
         if index == 0
         {
@@ -55,6 +55,20 @@ fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallC
         return Some(modloader_runtime_candidate(detection));
     }
     return None;
+}
+
+/// A folder naming the ModLoader tree may be phrased (`to modloader`, `put in
+/// Mod Loader`), not only be the bare word. A whole-token match keeps unrelated
+/// names such as `ModLoaderAlternative` from being mistaken for the tree.
+fn is_modloader_segment(part: &str) -> bool
+{
+    if part == "modloader"
+    {
+        return true;
+    }
+    return part
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| token == "modloader");
 }
 
 fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandidate

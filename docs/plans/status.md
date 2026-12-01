@@ -302,6 +302,15 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A seventeenth SA batch (RagDollPhysics, remastered-cj-insanity,
+RealVehiclesSoundsII) fixed two detections: a ModLoader folder named as a
+phrase (`to modloader/…`) is recognized as the tree at any depth, and the
+installer-payload heuristic now counts audio/video/raw-texture payloads as
+content, so a real vehicle-sounds package shipping a game executable and 187
+`.wav` files imports instead of being refused as an installer. Both verified
+on the real package; unit tests cover the phrase folder and the heuristic
+boundary.
+
 A sixteenth batch returned to San Andreas (password-protected MixSets,
 SA DirectX 2.0, Atmosphere Interface Pack, Proper Vehicles Retex 2K). Three
 general fixes: quality tiers (`1 - High`, `2 - Medium`, …) are one choice and

@@ -826,3 +826,37 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_modloader_folder_phrase_still_names_the_tree()
+    {
+        let root = test_root("modloader_phrase");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("sounds.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("to modloader/Vehicle Sounds/data/audio.dat", "audio"),
+                ("to SA folder/gta_sa.exe", "exe"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report.install_candidates.iter().any(|candidate| candidate
+                .component_paths
+                .contains(&Component::ModLoaderContent)),
+            "the phrased folder is ModLoader content"
+        );
+        assert!(
+            report
+                .manual_payloads
+                .iter()
+                .any(|payload| payload.path.ends_with("gta_sa.exe")
+                    && payload.tool == "game executable"),
+            "the bundled executable is still a manual step"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

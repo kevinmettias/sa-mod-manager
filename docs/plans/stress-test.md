@@ -46,6 +46,7 @@ The profile is a test fixture; restore the real profile with
 | 14 | GTA IV: `Fusion Fix-234`, `Rivers of blood v 4.3`, `iCEnhancer 3.0 Natural`; `_2026-pack` multi-volume `Installation.through.Fusion.Overloader.part1–3.rar` | 3 imported into the GTA IV `stress-test` profile (OpenIV `.img`/`.wtd` and `.oiv` manual steps). Later volumes are refused with guidance (F31); readme evidence no longer matches generic prose (F32). The 2.3 GB multi-volume set was integrity-tested (`7z t`: 51 files) but not imported — size |
 | 15 | GTA IV: `_2026-pack/Console.HUD.zip` (`update/common/data/hud.dat` + `update/TBoGT/common/data/hud.dat`), `Console.Peds.zip`, `SupremacyArms` (`.asi`-less payload with `Sounds/WEAPONS`, `Sounds/EXPLOSIONS`, `WeaponInfo.xml`) | 3 imported into the GTA IV `stress-test` profile. Base+episode overlay trees are cumulative, not choices (F33); extensionless file names are no longer readme evidence (F34) |
 | 16 | SA: password-protected `SA_-_MixSets_…zip`, `SA DirectX 2.0-Final` (`MTA`/`SAMP`/`Single Player` × quality tiers), `Atmosphere Interface Pack` (CLEO script + author-suffixed config), `Proper Vehicles Retex v2.1 2K` | 4 imported into the SA `stress-test` profile. Password route verified on the real archive; quality tiers are one choice (F35); a script's suffixed config follows it (F36); option contents collapse to one manual step per tier (F37) |
+| 17 | SA: `RagDollPhysics` (`.asi` + matching `.ini`), `remastered-cj-insanity` (wrapper + ModLoader tree), `RealVehiclesSoundsII` (`to modloader/…` phrase + `to SA folder/gta_sa.exe`) | 3 imported into the SA `stress-test` profile. A phrased ModLoader folder is recognized (F38); audio/raw-texture payloads count as content so a bundled game exe no longer makes the package look like an installer (F39) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -623,6 +624,32 @@ folder — one `manual placement` step per tier. Verified on the real package
 (605 → 21: one per tier plus the depth-of-field add-on and fix folder); unit
 test covers the collapse. Adapter-ruled manual payloads inside options (GTA V
 `.rpf`/`.yft`) keep their own precise entries.
+
+### F38. A ModLoader folder named as a phrase was not recognized
+
+`E:/Mods/GTa Sa/1682195427_RealVehiclesSoundsII_SekiroSF_Pack.zip` puts its
+payload in `to modloader/GTA VEHICLE SOUNDS/…`. Detection matched only the bare
+segment `modloader`, so the whole tree was a single `manual placement` entry.
+
+Fix: a path segment whose whole words include `modloader` (`to modloader`,
+`put in Mod Loader`) names the tree, using the same at-any-depth routing as
+the bare folder; `ModLoaderAlternative`-style names still do not match.
+Verified on the real package (187 files become one ModLoader content
+candidate); analysis test covers the phrase.
+
+### F39. Audio-only content made a real mod package look like an installer
+
+The same package (188 files: 187 `.wav` plus `gta_sa.exe`) was refused at
+import as an "executable installer payload", because the content-extension
+list recognized no audio formats and the bundled game executable counted as
+an installer clue. It is a vehicle-sounds mod whose readme says to copy the
+executable manually (F26 already surfaces it).
+
+Fix: the installer heuristic's content list now includes audio, video and raw
+texture payloads (`wav`, `ogg`, `mp3`, `flac`, `aac`, `opus`, `wma`, `bik`,
+`avi`, `mp4`, `wmv`, `mkv`, `dds`, `tga`). A setup executable with only a
+license file is still refused. Unit test covers both sides; verified on the
+real package (imports with 1 manual step, the game executable).
 
 ## Open GTA IV findings
 
