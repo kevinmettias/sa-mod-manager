@@ -153,6 +153,11 @@ A tenth pass added the SR2 executable’s large-address-aware (4GB) check to the
 doctor and to `bootstrap verify` (real install: applied), so a missing 4GB patch
 is visible before memory-heavy mods crash.
 
+An eleventh pass named the newest Juiced log in doctor, and made the
+“Mods/ without Juiced” preflight warning count adopted identity content as well
+as files a run would copy — an adopted profile no longer passes silently when
+Juiced is missing.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
