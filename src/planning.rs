@@ -3,6 +3,7 @@ mod apply;
 mod build;
 mod content;
 mod copy_journal;
+mod hash_cache;
 mod install_lock;
 mod print;
 mod rollback;

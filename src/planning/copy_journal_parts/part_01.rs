@@ -331,7 +331,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(rel);
-    if destination_is_identical(file, &dest)?
+    if destination_is_identical(file, &dest, context.game_root)?
     {
         log_debug!("kept identical: {}", dest.display());
         return Ok(());
@@ -354,8 +354,10 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
 }
 
 /// Whether the destination already holds exactly the source bytes. Size is
-/// checked first so a different-sized file never pays for two hashes.
-fn destination_is_identical(source: &Path, dest: &Path) -> Result<bool, AppError>
+/// checked first so a different-sized file never pays for two hashes. Hashes
+/// come from the size+mtime cache, so an unchanged profile re-stats files
+/// instead of re-reading them.
+fn destination_is_identical(source: &Path, dest: &Path, game_root: &Path) -> Result<bool, AppError>
 {
     if !dest.exists()
     {
@@ -371,7 +373,10 @@ fn destination_is_identical(source: &Path, dest: &Path) -> Result<bool, AppError
     {
         return Ok(false);
     }
-    return Ok(file_hash(source)? == file_hash(dest)?);
+    return Ok(
+        super::hash_cache::cached_content_hash(game_root, source)?
+            == super::hash_cache::cached_content_hash(game_root, dest)?,
+    );
 }
 
 fn journal_destination_state(

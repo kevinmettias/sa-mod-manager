@@ -304,6 +304,10 @@ fn materialize_profile_for_run_inner(
     }
 
     sync_journal(&mut journal)?;
+    if let Err(err) = super::hash_cache::flush_hash_cache(game_root)
+    {
+        log_warn!("could not persist the hash cache: {err}");
+    }
     log_info!("prepared ephemeral run: {profile_name}");
     log_info!("journal: {}", run_state.journal_path.display());
     return Ok(run_state.journal_path);

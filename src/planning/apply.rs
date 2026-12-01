@@ -32,7 +32,13 @@ pub(crate) fn apply_install_plan_with_overrides(
         &install_state.journal_path,
     )?;
     let apply_result = apply_locked_install(package, plan, &install_state, preflight_overrides);
-    return finish_install(&plan.game_root, &install_state, apply_result);
+    let result = finish_install(&plan.game_root, &install_state, apply_result);
+    if result.is_ok()
+        && let Err(err) = super::hash_cache::flush_hash_cache(&plan.game_root)
+    {
+        log_warn!("could not persist the hash cache: {err}");
+    }
+    return result;
 }
 
 fn create_install_state(package: &Path, plan: &InstallPlan) -> Result<InstallApplyState, AppError>
