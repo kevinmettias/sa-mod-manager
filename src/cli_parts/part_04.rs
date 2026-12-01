@@ -40,6 +40,134 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = None;
+    let mut profile = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile = Some(safe_name(&value));
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let findings = check_profile_compat(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&findings)
+            .map_err(|err| AppError::Tool(format!("serialize compatibility findings: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("compat: {profile}");
+    if findings.is_empty()
+    {
+        println!("  no semantic findings");
+    }
+    for finding in findings
+    {
+        println!("[{}] {}: {}", finding.severity, finding.rule, finding.message);
+        for evidence in finding.evidence
+        {
+            println!("  {evidence}");
+        }
+    }
+    return Ok(());
+}
+
+fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = None;
+    let mut profile = None;
+    let mut query = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => query = Some(other.to_string()),
+        }
+    }
+    let Some(query) = query else {
+        return Err(usage_error("explain requires a target or file name"));
+    };
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let explanation = explain_target(&game_root, &profile, &query)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&explanation)
+            .map_err(|err| AppError::Tool(format!("serialize explanation: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("query: {}", explanation.query);
+    println!("profile: {}", explanation.profile);
+    if explanation.matches.is_empty()
+    {
+        println!("no content target matched");
+    }
+    for target in explanation.matches
+    {
+        println!(
+            "{} [{}] winner={} mergeable={}",
+            target.target, target.category, target.winner, target.mergeable
+        );
+        for provider in target.providers
+        {
+            let folder = provider
+                .modloader_folder
+                .as_deref()
+                .unwrap_or("(not modloader)");
+            let priority = provider
+                .modloader_priority
+                .map(|priority| priority.to_string())
+                .unwrap_or_else(|| "-".to_string());
+            println!(
+                "  {} load={} folder={} priority={}",
+                provider.mod_id, provider.load_order, folder, priority
+            );
+        }
+    }
+    return Ok(());
+}
+
 fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

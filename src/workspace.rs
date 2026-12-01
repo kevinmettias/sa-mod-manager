@@ -1,6 +1,7 @@
 ﻿mod adopt;
 mod bootstrap;
 mod cleo_deps;
+mod compat;
 mod cleo_diagnostics;
 mod content_identity;
 mod doctor;
@@ -25,6 +26,10 @@ pub(crate) use adopt::{
 };
 pub(crate) use bootstrap::{
     BootstrapCheck, BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline,
+};
+pub(crate) use compat::{
+    CompatFinding, ExplainedTarget, Explanation, ProviderInfo, check_profile_compat,
+    explain_target,
 };
 pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
 pub(crate) use doctor::{

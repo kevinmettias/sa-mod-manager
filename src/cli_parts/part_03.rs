@@ -12,6 +12,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  games [--json] [--roots a;b]     Discover supported game installs and variants",
+    "  compat [--profile] [--json]      Check semantic SA compatibility rules",
+    "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
     "  profiles [game-root]             List profiles",
