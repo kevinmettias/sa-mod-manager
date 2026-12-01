@@ -270,6 +270,30 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         ))
         .push(&mut findings);
     }
+    let dumps = game_root.join("dumps");
+    if let Ok(entries) = fs::read_dir(&dumps)
+    {
+        let mut names: Vec<String> = entries
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        if !names.is_empty()
+        {
+            let newest = names.last().cloned().unwrap_or_default();
+            FindingDraft::new(
+                "content",
+                "saints-row.crash_dumps",
+                Severity::Info,
+                &format!("{} crash dump(s) found", names.len()),
+            )
+            .detail(format!(
+                "Newest: {newest} in {}; dumps are written after a crash — remove old ones, and check the last-changed mod if crashes are recent.",
+                dumps.display()
+            ))
+            .push(&mut findings);
+        }
+    }
     let mods = game_root.join("mods");
     if mods.is_dir()
     {
@@ -1833,8 +1857,11 @@ mod tests
             unix_now()
         ));
         fs::create_dir_all(root.join("cache")).expect("create fixture");
+        fs::create_dir_all(root.join("dumps")).expect("create fixture");
         fs::write(root.join("SRTTR.exe"), b"exe").expect("write fixture");
         fs::write(root.join("cache").join("characters.vpp_pc"), b"vpp")
+            .expect("write fixture");
+        fs::write(root.join("dumps").join("SRTTR_20260101-000000"), b"dump")
             .expect("write fixture");
 
         let report = collect_doctor_report(&root).expect("doctor report");
@@ -1842,6 +1869,10 @@ mod tests
             finding.id == "saints-row.remastered_archives"
                 && finding.detail.contains("1 .vpp_pc")
         }));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "saints-row.crash_dumps"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

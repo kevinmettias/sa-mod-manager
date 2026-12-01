@@ -123,9 +123,12 @@ Saints Row specifics:
   and `game_launcher.exe` when present, so a profile can pin the DX11 build or
   the launcher; Remastered uses `SRTTR.exe`.
 - **Preflight** — on SR2, warns when a profile deploys `Mods/` content but the
-  Juiced patch is missing (it would never load), and when vanilla `.vpp_pc`
-  archives are replaced wholesale (each is backed up first; changes are
-  all-or-nothing).
+  Juiced patch is missing (it would never load); across all Saints Row games it
+  warns when vanilla `.vpp_pc` archives are replaced wholesale (each is backed up
+  first; changes are all-or-nothing) and when a mod provides `display.ini`
+  (overwriting the game’s video settings).
+- **Crash dumps** — Remastered writes `dumps/SRTTR_*`; `doctor` reports the
+  count and newest dump so a crashing mod is easier to correlate.
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`
   and the `d3d9.dll` proxy; legacy SR3 requires `packfiles/pc`; Remastered
   requires `cache/` (its `.vpp_pc` archives) and reports `videos/` and

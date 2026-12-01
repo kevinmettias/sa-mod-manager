@@ -445,6 +445,7 @@ pub(crate) fn collect_saints_row_warnings(
     let mut warnings = Vec::new();
     let mut mods_files = 0usize;
     let mut archives: Vec<String> = Vec::new();
+    let mut display_ini: Vec<String> = Vec::new();
     for entry in &index.entries
     {
         let target = entry.target.to_ascii_lowercase();
@@ -462,6 +463,10 @@ pub(crate) fn collect_saints_row_warnings(
             // Root archives (SR2) and nested ones (SR3 packfiles/pc, Remastered
             // cache/) are all wholesale replacements.
             archives.push(entry.target.clone());
+        }
+        if target == "display.ini"
+        {
+            display_ini.extend(providers);
         }
     }
     let juiced = game_root.join("Juiced").is_dir()
@@ -485,6 +490,16 @@ pub(crate) fn collect_saints_row_warnings(
             "{} vanilla .vpp_pc archive(s) are replaced wholesale ({}); each is backed up first and changes are all-or-nothing",
             archives.len(),
             sample.join(", ")
+        ));
+    }
+    if !display_ini.is_empty()
+    {
+        display_ini.sort();
+        display_ini.dedup();
+        warnings.push(format!(
+            "{} mod(s) provide display.ini ({}); only the last copied one is used and it overwrites the game's video settings",
+            display_ini.len(),
+            display_ini.join(", ")
         ));
     }
     warnings.sort();
@@ -876,6 +891,8 @@ mod tests
         fs::create_dir_all(source_root.join("arch")).expect("create fixture");
         fs::write(source_root.join("arch").join("anims.vpp_pc"), b"vpp")
             .expect("write fixture");
+        fs::write(source_root.join("arch").join("display.ini"), b"[display]")
+            .expect("write fixture");
         fs::create_dir_all(source_root.join("cache")).expect("create fixture");
         fs::write(source_root.join("cache").join("characters.vpp_pc"), b"vpp")
             .expect("write fixture");
@@ -907,6 +924,7 @@ mod tests
         assert!(warnings
             .iter()
             .any(|line| line.contains("characters.vpp_pc")));
+        assert!(warnings.iter().any(|line| line.contains("display.ini")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
