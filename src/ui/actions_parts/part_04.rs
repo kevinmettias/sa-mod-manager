@@ -222,6 +222,16 @@ fn materialize_and_launch_profile(
     let launcher = crate::settings::selected_launcher()
         .map(str::to_string)
         .or(profile_launch_executable(game_root, profile)?);
+    // Fail before materializing when the chosen variant/launcher cannot resolve;
+    // otherwise the whole profile is copied and only then the launch fails.
+    if game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
+        .is_none()
+    {
+        return Err(AppError::Usage(format!(
+            "game executable not found under {}",
+            game_root.display()
+        )));
+    }
     // Hold the run lock across materialization *and* the game session, matching
     // `prepare-run --launch`. The lock moves into ActiveRun on success.
     let run_lock = acquire_run_lock(game_root)?;

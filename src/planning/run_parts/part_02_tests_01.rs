@@ -1,5 +1,51 @@
-﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, materialize_profile_for_run_preflighted, modloader_run_profile};
+﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, materialize_profile_for_run_preflighted, modloader_run_profile, prepare_run, PrepareRunOptions};
     use crate::prelude::*;
+
+    #[test]
+    fn prepare_run_rejects_an_unknown_variant_before_materializing()
+    {
+        let game_root = test_root("prepare_unknown_variant");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+        set_profile_variant(&game_root, "default", Some("bogus".to_string()))
+            .expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+
+        let err = prepare_run(
+            &game_root,
+            "default",
+            PrepareRunOptions {
+                launch: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("bogus"));
+        // Nothing was copied: the variant is rejected before materialization.
+        assert!(!game_root.join("modloader").exists());
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+    }
 
     #[test]
     fn user_modloader_flags_suppress_our_modprof()

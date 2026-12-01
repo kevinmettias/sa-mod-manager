@@ -52,6 +52,32 @@ pub(crate) fn prepare_run(
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
+    // Resolve the launch target before copying anything: a profile bound to a
+    // variant or launcher this install does not have would otherwise materialize
+    // the whole profile and only then fail to launch. The resolved choice is
+    // reused for the launch below.
+    let launch_target = if options.launch
+    {
+        let variant = crate::settings::selected_variant()
+            .map(str::to_string)
+            .or(profile_variant(game_root, profile_name)?);
+        let launcher = crate::settings::selected_launcher()
+            .map(str::to_string)
+            .or(profile_launch_executable(game_root, profile_name)?);
+        if game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
+            .is_none()
+        {
+            return Err(AppError::Usage(format!(
+                "game executable not found under {}",
+                game_root.display()
+            )));
+        }
+        Some((variant, launcher))
+    }
+    else
+    {
+        None
+    };
     // Hold the run lock across materialization *and* the managed launch, so a
     // second prepare/cleanup cannot touch the game folder while the game runs.
     let _run_lock = acquire_run_lock(game_root)?;
@@ -87,14 +113,8 @@ pub(crate) fn prepare_run(
         }
     }
     let started_unix = unix_now();
-    // A profile may name the variant it was built for; an explicit `--variant`
-    // wins. Without either, the install's first variant is used.
-    let launch_variant = crate::settings::selected_variant()
-        .map(str::to_string)
-        .or(profile_variant(game_root, profile_name)?);
-    let launch_launcher = crate::settings::selected_launcher()
-        .map(str::to_string)
-        .or(profile_launch_executable(game_root, profile_name)?);
+    // The variant and launcher were resolved and validated before materializing.
+    let (launch_variant, launch_launcher) = launch_target.unwrap_or_default();
     let status_result = launch_game_and_wait_from_arguments(
         game_root,
         &launch_args,
