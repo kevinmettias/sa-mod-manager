@@ -490,6 +490,95 @@ impl SanAndreasModUi
     }
 
     /// Run the same review/compat preflight as the CLI and show the result.
+    pub(super) fn create_baseline_now(&mut self)
+    {
+        let game_root = self.game_root();
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| create_baseline(&game_root));
+        match result
+        {
+            Ok((path, count)) => {
+                self.last_error = None;
+                self.baseline_summary =
+                    Some(format!("baseline captured: {count} file(s) ({})", path.display()));
+                self.status = "baseline captured".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn check_baseline_now(&mut self)
+    {
+        let game_root = self.game_root();
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| diff_baseline(&game_root));
+        match result
+        {
+            Ok(Some(diff)) => {
+                self.last_error = None;
+                let mut text = format!(
+                    "baseline: {} unchanged, {} changed, {} missing",
+                    diff.unchanged,
+                    diff.changed.len(),
+                    diff.missing.len()
+                );
+                for path in diff.changed.iter().take(10)
+                {
+                    text.push_str(&format!("\nchanged {path}"));
+                }
+                for path in diff.missing.iter().take(10)
+                {
+                    text.push_str(&format!("\nmissing {path}"));
+                }
+                self.baseline_summary = Some(text);
+            }
+            Ok(None) => {
+                self.baseline_summary = Some("no baseline yet".to_string());
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_prune_modloader(&mut self)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Prune ModLoader profiles".to_string(),
+            message: "Remove [Profiles.SAMM_*] sections for profiles that no longer exist? The edit is journaled and reversible.".to_string(),
+            confirm_label: "Prune".to_string(),
+            action: ConfirmAction::PruneModloaderProfiles,
+        });
+    }
+
+    pub(super) fn prune_modloader_profiles(&mut self)
+    {
+        let game_root = self.game_root();
+        let result = acquire_run_lock(&game_root).and_then(|_lock| {
+            let prune = prune_stale_managed_profiles(&game_root)?;
+            let Some(content) = prune.rendered else {
+                return Ok(None);
+            };
+            let ini = game_root.join("modloader").join("modloader.ini");
+            let journal = rewrite_game_file_journaled(
+                &game_root,
+                &ini,
+                &content,
+                "modloader-prune",
+            )?;
+            Ok(Some(journal))
+        });
+        match result
+        {
+            Ok(Some(journal)) => {
+                self.last_error = None;
+                self.status = format!("pruned ModLoader profiles; restore with {}", journal.display());
+            }
+            Ok(None) => {
+                self.status = "no stale ModLoader profiles".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn record_saves_now(&mut self)
     {
         let Some(policy) = self.save_policy.clone() else {

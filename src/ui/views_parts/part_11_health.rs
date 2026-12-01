@@ -25,6 +25,25 @@ impl SanAndreasModUi
             {
                 self.collect_old_runs();
             }
+            if ui
+                .button("Prune ModLoader profiles")
+                .on_hover_text("Journaled removal of stale [Profiles.SAMM_*] sections")
+                .clicked()
+            {
+                self.request_prune_modloader();
+            }
+            if ui.button("Create baseline").clicked()
+            {
+                self.create_baseline_now();
+            }
+            if ui.button("Check baseline").clicked()
+            {
+                self.check_baseline_now();
+            }
+            if let Some(summary) = self.baseline_summary.clone()
+            {
+                ui.monospace(summary);
+            }
             if let Some(report) = &self.bootstrap_report
             {
                 ui.label(format!(

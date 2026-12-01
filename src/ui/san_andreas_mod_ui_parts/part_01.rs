@@ -178,6 +178,8 @@ pub(super) struct SanAndreasModUi
     pub(super) preflight_summary: Option<String>,
     /// Last save-reconstruction result, shown in the Saves panel.
     pub(super) reconstruction_summary: Option<String>,
+    /// Last baseline create/diff result, shown in Health.
+    pub(super) baseline_summary: Option<String>,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,
@@ -230,6 +232,7 @@ pub(super) enum ConfirmAction
 {
     RemoveMod(String),
     RemoveLibraryMod(String),
+    PruneModloaderProfiles,
     CleanSelectedRun,
     CleanRunRecord(PendingRunRecord),
     CleanFinishedRuns,
