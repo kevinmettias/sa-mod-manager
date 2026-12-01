@@ -340,15 +340,13 @@ fn classify_entries(report: &mut PackageReport)
 {
     let mut roots: BTreeMap<String, InstallCandidate> = BTreeMap::new();
     let mut state = EntryClassificationState::default();
-    // GTA IV keeps ScriptHookDotNet content under scripts/; everything under that
-    // folder forms one root so the plan routes it intact.
-    let gta_iv = discover_install_at(&report.game_root)
-        .map(|install| install.adapter == GameAdapterId::GtaIv)
-        .unwrap_or(false);
+    // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
+    // Mods/ trees for Saints Row.
+    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
 
     for entry in &report.entries
     {
-        classify_package_entry(entry, &mut roots, &mut state, gta_iv);
+        classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
 
     report.readmes = state.readmes;
@@ -363,7 +361,7 @@ fn classify_package_entry(
     entry: &PackageEntry,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
-    gta_iv: bool,
+    adapter: Option<GameAdapterId>,
 )
 {
     let path = normalize_path(&entry.path);
@@ -379,7 +377,7 @@ fn classify_package_entry(
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
     classify_risk(&lower, &mut state.risks);
-    classify_install_candidate(entry, &path, roots, state, gta_iv);
+    classify_install_candidate(entry, &path, roots, state, adapter);
 }
 
 fn classify_install_candidate(
@@ -387,7 +385,7 @@ fn classify_install_candidate(
     path: &str,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
-    gta_iv: bool,
+    adapter: Option<GameAdapterId>,
 )
 {
     if entry.is_dir
@@ -400,14 +398,18 @@ fn classify_install_candidate(
     }
 
     let lower = path.to_ascii_lowercase();
-    if gta_iv && (lower == "scripts" || lower.starts_with("scripts/"))
+    let gta_scripts = matches!(
+        adapter,
+        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+    );
+    if gta_scripts && (lower == "scripts" || lower.starts_with("scripts/"))
     {
         // One scripts root, regardless of file type, so the whole folder lands in
         // scripts/ instead of being classified as ModLoader content.
         let mut component_paths = BTreeSet::new();
         component_paths.insert(Component::Scripts);
         let mut notes = BTreeSet::new();
-        notes.insert("GTA IV scripts load from the scripts/ folder".to_string());
+        notes.insert("GTA scripts load from the scripts/ folder".to_string());
         merge_install_candidate(
             roots,
             InstallCandidate {
@@ -421,11 +423,47 @@ fn classify_install_candidate(
         );
         return;
     }
+    let saints_row = matches!(
+        adapter,
+        Some(GameAdapterId::SaintsRow2)
+            | Some(GameAdapterId::SaintsRow3)
+            | Some(GameAdapterId::SaintsRow3Remastered)
+    );
+    if saints_row && (lower == "mods" || lower.starts_with("mods/"))
+    {
+        // SR2's Juiced patch loads each Mods/<folder> as one mod; keep that root
+        // so a package's Mods tree is preserved.
+        let mut notes = BTreeSet::new();
+        notes.insert("Saints Row mods load from Mods/<mod>".to_string());
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root: mods_source_root(path),
+                target_strategy: "mods folder".to_string(),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths: BTreeSet::new(),
+                notes,
+            },
+        );
+        return;
+    }
 
     if let Some(candidate) = detect_install_candidate(path, entry.size)
     {
         merge_install_candidate(roots, candidate);
     }
+}
+
+/// `Mods/<mod>` for a path under the game's Mods folder, preserving case.
+fn mods_source_root(path: &str) -> String
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    if parts.len() >= 2
+    {
+        return format!("{}/{}", parts[0], parts[1]);
+    }
+    return parts.first().copied().unwrap_or("Mods").to_string();
 }
 
 fn merge_install_candidate(

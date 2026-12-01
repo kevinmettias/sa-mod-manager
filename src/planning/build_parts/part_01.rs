@@ -545,11 +545,24 @@ fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
     {
         GameAdapterId::GtaIv => gta_iv_overlay_target(game_root, source),
         GameAdapterId::GtaV => gta_v_overlay_target(game_root, source),
-        GameAdapterId::GtaSa
-        | GameAdapterId::SaintsRow2
+        GameAdapterId::SaintsRow2
         | GameAdapterId::SaintsRow3
-        | GameAdapterId::SaintsRow3Remastered => None,
+        | GameAdapterId::SaintsRow3Remastered => saints_row_overlay_target(game_root, source),
+        GameAdapterId::GtaSa => None,
     };
+}
+
+/// A Saints Row package that carries a `Mods/` (or `packfiles/`) tree keeps that
+/// tree; `Mods/<mod>` is how SR2's Juiced patch discovers its mods.
+fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    let normalized = normalize_path(source);
+    let first = normalized.split('/').next()?.to_ascii_lowercase();
+    if first != "mods" && first != "packfiles"
+    {
+        return None;
+    }
+    return Some(game_root.join(&normalized));
 }
 
 /// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,

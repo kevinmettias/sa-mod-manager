@@ -800,3 +800,67 @@ fn saints_row2_adopt_cli_creates_identity_roots()
     assert!(!targets.iter().any(|target| target.starts_with("modloader/")));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// An SR2 package carrying Mods/<mod>/ must keep that tree so Juiced loads it.
+#[test]
+fn saints_row2_mods_archive_keeps_the_mods_tree()
+{
+    let root = temp_root("sr2-mods");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("mods-mod.zip");
+    write_zip(
+        &package,
+        &[
+            ("Mods/MyMod/textures/a.xtbl", b"x"),
+            ("Mods/MyMod/readme.txt", b"readme"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("Mods")
+        .join("MyMod")
+        .join("textures")
+        .join("a.xtbl");
+    assert!(expected.is_file(), "SR2 Mods tree was not preserved");
+    assert!(!root.join("textures").join("a.xtbl").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
