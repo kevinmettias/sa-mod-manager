@@ -14,6 +14,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 - [x] `bootstrap verify` + Health bootstrap section.
 - [x] Semantic SA `compat` checks and `explain <file>`.
 - [x] Game install/variant discovery (`games`) with SA, GTA IV CE, SR2, SR3R.
+- [x] Safety hardening follow-ups: shared `preflight` (review + compat) gating every materialize path and permanent install, with `--force` overrides journaled; priority-constraint solver (Proper Fixes above RoSA, stable/cyclic-detecting); run lock and atomic profile/mod/import writes; `gc` retention and `mod remove`; save→profile recording and timestamp reconstruction; re-import merges user edits; `--all-options` import selection; size+mtime hash cache; OIV content filtering; zero-warning build plus `tests/smoke_runs.rs`; per-profile/variant/CLI launcher selection.
 
 ## Decisions
 
@@ -43,6 +44,8 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 All planned workstreams are implemented and verified. Follow-ups, in priority order:
 
 1. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
-2. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
-3. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
-4. Keep `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.
+2. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
+3. Episode-specific profile presets (TLAD/TBoGT) and GTA IV conflict rules.
+4. Wire preflight/gc/mod-remove into the UI where a surface is still missing (CLI is complete).
+5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
+6. Keep `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.

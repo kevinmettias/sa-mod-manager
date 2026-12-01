@@ -41,6 +41,14 @@ cargo run -- saves discover
 cargo run -- saves policy
 cargo run -- saves snapshot
 cargo run -- saves history
+cargo run -- profile-for-save GTASAsf2.b
+cargo run -- reconstruct --save "<save path>" --mod-roots "E:\Mods\GTa Sa"
+
+# Preflight and maintenance
+cargo run -- preflight <profile>
+cargo run -- gc --dry-run
+cargo run -- mod remove <mod-id> --dry-run
+cargo run -- mod remove <mod-id> --yes
 
 # Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, Saints Row)
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
@@ -80,6 +88,24 @@ cargo run -- cleanup-run "<journal>" --keep-ini
 `prepare-run` now skips files whose destination already matches the source, so a second
 materialization of a large profile only writes real changes.
 
+`prepare-run` materializes a profile only after a preflight: unapproved
+direct/IMG/RPF/installer shapes and error-level compatibility findings block the
+run (each is listed by `preflight`). `--force` overrides them, and every override
+is recorded in the run journal. `prepare-run --launch` holds a run lock across
+the game session; profiles, `mod.json`, and import manifests are written through
+an atomic temp-file/rename path. `--all-options` imports every detected option
+group, and a profile's launcher (`PlayGTAIV.exe` etc.) can be set in its JSON,
+with the Run panel, or with `--launcher`.
+
+`gc [--keep N]` prunes old journals/backups (newest 20 by default), stale
+staging folders, and orphaned `.pending-source-*`/`.replaced-source-*` folders;
+cleanup prunes automatically. `mod remove <id>` drops a mod's config/library and
+every profile entry (`--dry-run`, `--keep-library`).
+
+`profile-for-save` answers which recorded run produced a save; `reconstruct`
+ranks archives by modification time around the save and labels the result as
+timestamp inference, never as a record.
+
 Encrypted archives are read through 7-Zip. Pass the secret with `--password-file <path>`
 or `--password-env <VAR>`; `--password <value>` is accepted but is visible in the process
 list, so prefer the file/env forms. The password is process-local and never persisted or
@@ -116,8 +142,9 @@ auto-enabled.
 
 `oiv export <mod-id> --archive <file.rpf> --dest <folder>` builds an OpenIV package
 directory (copied `files/`, `assembly.xml`, `plan.json`, `README.txt`) from a mod's
-imported source. The manager never edits RPF archives itself; review and apply the
-package in OpenIV, then re-run `doctor` and launch.
+imported source. Content extensions are packaged by default; add `--include <ext>`
+or `--all-files` for readmes/other files. The manager never edits RPF archives
+itself; review and apply the package in OpenIV, then re-run `doctor` and launch.
 
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile
