@@ -340,6 +340,54 @@ impl SanAndreasModUi
                 }
             });
         });
+        let winners: Vec<(String, String)> = self
+            .state
+            .selected_profile
+            .as_ref()
+            .and_then(|profile| profile.extra.get("winners"))
+            .and_then(serde_json::Value::as_object)
+            .map(|object| {
+                object
+                    .iter()
+                    .filter_map(|(pattern, winner)| {
+                        winner.as_str().map(|winner| (pattern.clone(), winner.to_string()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        ui.collapsing("Per-file winners", |ui| {
+            let mut remove: Option<String> = None;
+            for (pattern, winner) in &winners
+            {
+                ui.horizontal(|ui| {
+                    ui.monospace(format!("{pattern} = {winner}"));
+                    if ui.small_button("remove").clicked()
+                    {
+                        remove = Some(pattern.clone());
+                    }
+                });
+            }
+            if let Some(pattern) = remove
+            {
+                self.remove_file_winner(&pattern);
+            }
+            ui.horizontal(|ui| {
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.winner_pattern)
+                        .hint_text("modloader/Mod/file.dat"),
+                );
+                ui.add_sized(
+                    [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.winner_mod)
+                        .hint_text("mod-id"),
+                );
+                if ui.button("Set winner").clicked()
+                {
+                    self.add_file_winner();
+                }
+            });
+        });
         ui.horizontal(|ui| {
             if ui
                 .button("Clean selected")

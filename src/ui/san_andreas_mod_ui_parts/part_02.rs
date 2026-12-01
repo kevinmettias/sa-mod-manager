@@ -29,6 +29,8 @@ impl SanAndreasModUi
                 save_root_input: String::new(),
                 save_backup_dir_input: String::new(),
                 save_retention_input: String::new(),
+                winner_pattern: String::new(),
+                winner_mod: String::new(),
             },
             selected_profile,
             status: String::new(),

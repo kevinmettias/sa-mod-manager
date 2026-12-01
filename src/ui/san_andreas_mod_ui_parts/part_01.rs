@@ -114,6 +114,8 @@ pub(super) struct UiInputs
     pub(super) save_root_input: String,
     pub(super) save_backup_dir_input: String,
     pub(super) save_retention_input: String,
+    pub(super) winner_pattern: String,
+    pub(super) winner_mod: String,
 }
 
 
