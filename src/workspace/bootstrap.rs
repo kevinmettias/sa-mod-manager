@@ -242,6 +242,26 @@ fn collect_saints_row_bootstrap(
                 false,
                 &mut checks,
             );
+            // Memory-heavy mods crash without the 4GB/LAA patch that Juiced sets.
+            if let Some(laa) = pe_large_address_aware(&game_root.join("SR2_pc.exe"))
+            {
+                checks.push(BootstrapCheck {
+                    id: "laa".to_string(),
+                    label: "4GB / large-address-aware patch".to_string(),
+                    path: "SR2_pc.exe".to_string(),
+                    required: false,
+                    present: laa,
+                    ok: laa,
+                    detail: if laa
+                    {
+                        "large-address-aware".to_string()
+                    }
+                    else
+                    {
+                        "not large-address-aware (apply the 4GB patch via Juiced)".to_string()
+                    },
+                });
+            }
         }
         GameAdapterId::SaintsRow3 =>
         {

@@ -150,8 +150,8 @@ to already-imported mod ids so adoption reuses configs instead of duplicating
 them.
 
 A tenth pass added the SR2 executable’s large-address-aware (4GB) check to the
-doctor (real install: applied), so a missing 4GB patch is visible before
-memory-heavy mods crash.
+doctor and to `bootstrap verify` (real install: applied), so a missing 4GB patch
+is visible before memory-heavy mods crash.
 
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
