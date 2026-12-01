@@ -56,6 +56,7 @@ cargo run -- mod remove <mod-id> --yes
 # Library inspection and portable packaging
 cargo run -- mod list
 cargo run -- mod info <mod-id>
+cargo run -- plan-run <profile>
 cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
 
 # Vanilla baseline, conflicts, and ModLoader housekeeping
