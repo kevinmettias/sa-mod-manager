@@ -7,6 +7,13 @@ pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result
     ensure_gta_install(&options.game_root)?;
     ensure_state(&options.game_root)?;
     let report = analyze_package(package, &options.game_root)?;
+    if installer_payload(&report.entries)
+    {
+        return Err(AppError::Usage(format!(
+            "{} is an executable installer payload, not a mod archive; run its installer manually and import the extracted mod folder instead",
+            package.display()
+        )));
+    }
     let plan = build_install_plan(&report, options);
     let package_id = plan.package_id.clone();
     let library_root = state_directory(&options.game_root)
@@ -23,6 +30,32 @@ pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
     return Ok(());
+}
+
+/// A package whose only payload is an installer executable. Importing it would
+/// copy the installer into the game instead of installing the mod; refuse and
+/// require the user to run it and import the extracted result.
+fn installer_payload(entries: &[PackageEntry]) -> bool
+{
+    const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
+    const CONTENT: [&str; 24] = [
+        "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
+        "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
+        "esm", "bsa",
+    ];
+    let mut has_installer = false;
+    let mut has_content = false;
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let extension = Path::new(&entry.path)
+            .extension()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        has_installer |= INSTALLER.contains(&extension.as_str());
+        has_content |= CONTENT.contains(&extension.as_str());
+    }
+    return has_installer && !has_content;
 }
 
 fn stage_import_source(
@@ -327,6 +360,26 @@ mod tests
         );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn installer_only_payload_is_refused_but_installer_plus_mod_content_is_not()
+    {
+        let entry = |path: &str| PackageEntry {
+            path: path.to_string(),
+            size: 0,
+            is_dir: false,
+        };
+        assert!(installer_payload(&[
+            entry("10034-dyrki-ot-pul.exe"),
+            entry("10034-dyrki-ot-pul.mmrc"),
+        ]));
+        assert!(!installer_payload(&[
+            entry("setup.exe"),
+            entry("Readme (or die).txt"),
+            entry("mod/CLEO/script.cs"),
+        ]));
+        assert!(!installer_payload(&[entry("modloader/Example/a.dff")]));
     }
 
     fn test_root(name: &str) -> PathBuf
