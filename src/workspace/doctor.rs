@@ -195,6 +195,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
+    collect_save_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
         game_root,
@@ -289,6 +290,40 @@ fn format_dump_timestamp(name: &str) -> Option<String>
         return Some(format(&format!("{date}{time}")));
     }
     return None;
+}
+
+/// Report the resolved save folder and how many saves it holds. Silent when no
+/// folder can be resolved (the game may never have been launched).
+fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
+    let Some(root) = &policy.save_root else {
+        return;
+    };
+    let Ok(saves) = scan_saves_for_adapter(root, policy.adapter) else {
+        return;
+    };
+    if saves.is_empty()
+    {
+        FindingDraft::new(
+            "saves",
+            "saves.empty",
+            Severity::Info,
+            "Save folder found but no saves yet",
+        )
+        .detail(root.display().to_string())
+        .push(findings);
+        return;
+    }
+    FindingDraft::new(
+        "saves",
+        "saves.found",
+        Severity::Info,
+        &format!("{} save file(s) found", saves.len()),
+    )
+    .detail(root.display().to_string())
+    .push(findings);
 }
 
 fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
@@ -510,6 +545,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
+    collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -728,6 +764,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         "gta-v",
         &mut findings,
     );
+    collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -902,6 +939,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
