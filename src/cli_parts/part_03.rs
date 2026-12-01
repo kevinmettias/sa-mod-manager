@@ -12,6 +12,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  modloader prune [--dry-run]      Journaled cleanup of stale [Profiles.SAMM_*] sections",
     "  baseline [create|diff] [--json]   Snapshot or verify vanilla game files (exe/data/models/text)",
     "  trash [list|restore <batch>|empty --yes]   Inspect, restore, or permanently clear trashed state",
+    "  mod list [--json]                List imported mods, shapes, reviews and profile membership",
+    "  mod info <id> [--json]           Show one imported mod's config, roots and import size",
     "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",
     "  preflight [profile] [--force] [--verify] [--json]  Check review/compat/library blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",

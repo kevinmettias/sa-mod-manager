@@ -1044,17 +1044,153 @@ fn parse_size(value: &str) -> Result<u64, AppError>
     return Ok((parsed * multiplier as f64) as u64);
 }
 
+fn handle_mod_list_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let mods = list_imported_mods(&game_root)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&mods)
+            .map_err(|err| AppError::Tool(format!("serialize mods: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if mods.is_empty()
+    {
+        println!("no imported mods");
+        return Ok(());
+    }
+    for item in mods
+    {
+        println!(
+            "{:<40} {:<16} {:<10} {} root(s)  {}",
+            item.id,
+            item.shape.as_deref().unwrap_or("-"),
+            item.review.as_deref().unwrap_or("-"),
+            item.roots.len(),
+            if item.profiles.is_empty() {
+                "(no profile)".to_string()
+            } else {
+                item.profiles.join(", ")
+            }
+        );
+    }
+    return Ok(());
+}
+
+fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut id: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if id.is_some()
+                {
+                    return Err(usage_error("mod info takes one mod id"));
+                }
+                id = Some(other.to_string());
+            }
+        }
+    }
+    let id = id.ok_or_else(|| usage_error("mod info needs a mod id"))?;
+    let Some(item) = inspect_imported_mod(&game_root, &id)? else {
+        return Err(AppError::Usage(format!("no imported mod `{id}`")));
+    };
+    if json
+    {
+        let text = serde_json::to_string_pretty(&item)
+            .map_err(|err| AppError::Tool(format!("serialize mod: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("id      : {}", item.id);
+    println!("package : {}", item.package);
+    if let Some(source) = &item.source_root
+    {
+        println!("library : {source}");
+    }
+    println!("shape   : {}", item.shape.as_deref().unwrap_or("(unknown)"));
+    println!("review  : {}", item.review.as_deref().unwrap_or("(none)"));
+    if let Some(files) = item.import_files
+    {
+        println!(
+            "import  : {files} file(s), {}",
+            item.import_bytes
+                .map(human_bytes)
+                .unwrap_or_else(|| "unknown".to_string())
+        );
+    }
+    println!(
+        "profiles: {}",
+        if item.profiles.is_empty() {
+            "(none)".to_string()
+        } else {
+            item.profiles.join(", ")
+        }
+    );
+    for root in &item.roots
+    {
+        println!(
+            "  {} -> {} ({}; {}{})",
+            root.source,
+            root.target,
+            root.kind,
+            if root.enabled { "enabled" } else { "disabled" },
+            if root.optional { ", optional" } else { "" }
+        );
+    }
+    return Ok(());
+}
+
 fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
     let subcommand = iter
         .next()
-        .ok_or_else(|| usage_error("mod needs a subcommand; try `mod remove <id>`"))?;
-    if subcommand != "remove"
+        .ok_or_else(|| usage_error("mod needs a subcommand; try `mod list`"))?;
+    match subcommand.as_str()
     {
-        return Err(usage_error(&format!(
-            "unknown mod subcommand `{subcommand}`; expected `remove`"
-        )));
+        "list" => return handle_mod_list_command(iter.collect()),
+        "info" => return handle_mod_info_command(iter.collect()),
+        "remove" => {}
+        other => {
+            return Err(usage_error(&format!(
+                "unknown mod subcommand `{other}`; expected list, info, or remove"
+            )));
+        }
     }
     let mut id: Option<String> = None;
     let mut yes = false;

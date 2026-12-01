@@ -96,6 +96,7 @@ mod prelude
         register_installs, resolve_instance_root, preflight_profile, preflight_profile_verified,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
+        inspect_imported_mod, list_imported_mods,
         set_mod_config_review,
         discover_save_root_for_adapter, observe_saves_for_journal,
         prune_save_snapshots, resolve_save_policy, save_history, scan_roots, scan_saves,
