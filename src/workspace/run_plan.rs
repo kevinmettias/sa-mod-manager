@@ -26,6 +26,9 @@ pub(crate) struct RunPlan
     pub(crate) skipped_files: usize,
     /// Files a per-destination `winners` override suppresses.
     pub(crate) suppressed_files: usize,
+    /// Files whose source already is the destination (adopted identity roots);
+    /// the copy engine skips identical files, so these are not copies.
+    pub(crate) already_present_files: usize,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -78,6 +81,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
         missing_sources: Vec::new(),
         skipped_files: 0,
         suppressed_files: 0,
+        already_present_files: 0,
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
     for entry in profile.mods
@@ -133,12 +137,20 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             };
             files.retain(|file| {
                 let relative = file.strip_prefix(&source).unwrap_or(file);
+                let destination = target_root.join(relative);
+                if paths_equal_ignore_case(file, &destination)
+                {
+                    // Adopted identity root: the source already is the
+                    // destination, so materialization skips it as identical.
+                    plan.already_present_files += 1;
+                    return false;
+                }
                 if should_skip_file(&skip_files, relative)
                 {
                     plan.skipped_files += 1;
                     return false;
                 }
-                if !destination_winner_allows(&policy, &target_root.join(relative), game_root)
+                if !destination_winner_allows(&policy, &destination, game_root)
                 {
                     plan.suppressed_files += 1;
                     return false;
@@ -188,10 +200,61 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
     return Ok(plan);
 }
 
+fn paths_equal_ignore_case(left: &Path, right: &Path) -> bool
+{
+    let left = left.to_string_lossy().replace('\\', "/");
+    let right = right.to_string_lossy().replace('\\', "/");
+    return left.eq_ignore_ascii_case(&right);
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn identity_roots_are_reported_as_already_present()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-run-plan-identity-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(root.join("Mods").join("MyMod")).expect("create fixture");
+        fs::write(root.join("Mods").join("MyMod").join("a.xtbl"), b"x")
+            .expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("live")).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("live").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"live","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"Mods/MyMod","target":"Mods/MyMod","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
+                root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"live","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                state
+                    .join("mods")
+                    .join("live")
+                    .join("mod.json")
+                    .display()
+                    .to_string()
+                    .replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let plan = collect_run_plan(&root, "p").expect("plan");
+        assert_eq!(plan.total_files, 0);
+        assert_eq!(plan.already_present_files, 1);
+        assert_eq!(plan.roots[0].files, 0);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn run_plan_counts_files_and_detects_overwrites()

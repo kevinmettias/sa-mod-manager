@@ -799,6 +799,13 @@ impl SanAndreasModUi
                         plan.skipped_files, plan.suppressed_files
                     ));
                 }
+                if plan.already_present_files > 0
+                {
+                    text.push_str(&format!(
+                        "\nalready in place: {} file(s) from adopted identity root(s)",
+                        plan.already_present_files
+                    ));
+                }
                 self.last_error = None;
                 self.run_plan_summary = Some(text);
             }

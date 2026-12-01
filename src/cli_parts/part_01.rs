@@ -576,6 +576,13 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
             plan.skipped_files, plan.suppressed_files
         );
     }
+    if plan.already_present_files > 0
+    {
+        println!(
+            "already in place: {} file(s) from adopted identity root(s)",
+            plan.already_present_files
+        );
+    }
     for root in &plan.roots
     {
         println!(
