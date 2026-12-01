@@ -32,10 +32,129 @@ pub(crate) fn write_mod_config_json_with_source(
     writeln!(file, "}}")?;
     let text = String::from_utf8(file)
         .map_err(|err| AppError::Tool(format!("mod json is not valid UTF-8: {err}")))?;
-    write_text_atomic(&config_path, &text)?;
+    let generated: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Tool(format!("generated mod json is invalid: {err}")))?;
+    let existing = fs::read_to_string(&config_path)
+        .ok()
+        .and_then(|existing| serde_json::from_str::<serde_json::Value>(&existing).ok());
+    let final_text = match existing
+    {
+        Some(existing) => {
+            let (merged, notes) = merge_mod_config(&existing, generated);
+            for note in &notes
+            {
+                println!("preserved: {note}");
+            }
+            serde_json::to_string_pretty(&merged)
+                .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?
+        }
+        None => text,
+    };
+    write_text_atomic(&config_path, &format!("{final_text}\n"))?;
 
     println!("mod json: {}", config_path.display());
     return Ok(());
+}
+
+/// Fields a human owns after import: re-importing a newer package must not
+/// silently reset them. Unknown keys are also preserved so hand-added metadata
+/// (requires/conflicts/source_url) survives.
+const USER_OWNED_MOD_KEYS: [&str; 12] = [
+    "enabled",
+    "default_load_order",
+    "review",
+    "source_url",
+    "requires",
+    "conflicts",
+    "priority_above",
+    "removals",
+    "package_id",
+    "version",
+    "notes",
+    "available_options",
+];
+
+fn merge_mod_config(
+    existing: &serde_json::Value,
+    generated: serde_json::Value,
+) -> (serde_json::Value, Vec<String>)
+{
+    let mut notes = Vec::new();
+    let (Some(old), Some(new)) = (existing.as_object(), generated.as_object()) else {
+        return (generated, notes);
+    };
+    let mut merged = new.clone();
+    let shape_changed = old.get("shape") != new.get("shape");
+    for key in USER_OWNED_MOD_KEYS
+    {
+        if key == "review" && shape_changed
+        {
+            notes.push("package shape changed; review state reset".to_string());
+            continue;
+        }
+        if let Some(value) = old.get(key)
+        {
+            merged.insert(key.to_string(), value.clone());
+        }
+    }
+    for (key, value) in old
+    {
+        if !merged.contains_key(key)
+        {
+            merged.insert(key.clone(), value.clone());
+        }
+    }
+
+    // Merge install roots by source: the analysis owns which sources exist, but
+    // the user owns each root's target/kind/enabled/optional.
+    let old_roots: BTreeMap<String, &serde_json::Value> = old
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| {
+            roots
+                .iter()
+                .filter_map(|root| {
+                    root.get("source")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|source| (source.to_string(), root))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(roots) = merged
+        .get_mut("install_roots")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for root in roots.iter_mut()
+        {
+            let Some(object) = root.as_object_mut() else {
+                continue;
+            };
+            let Some(source) = object
+                .get("source")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            let Some(old_root) = old_roots.get(&source) else {
+                continue;
+            };
+            for field in ["target", "kind", "enabled", "optional", "notes"]
+            {
+                if let Some(value) = old_root.get(field)
+                {
+                    let changed = object.get(field) != Some(value);
+                    object.insert(field.to_string(), value.clone());
+                    if changed
+                    {
+                        notes.push(format!("{source}.{field} kept from the previous import"));
+                    }
+                }
+            }
+        }
+    }
+    return (serde_json::Value::Object(merged), notes);
 }
 
 fn write_mod_config_header(
@@ -315,6 +434,77 @@ fn is_install_root_match(existing: &serde_json::Value, root: &ModInstallRootJson
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn reimport_preserves_user_fields_and_root_edits()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "shape": "cleo-package",
+            "review": "approved",
+            "enabled": false,
+            "custom_field": "keep me",
+            "install_roots": [{
+                "source": "files/CLEO",
+                "target": "CLEO_custom",
+                "kind": "cleo",
+                "enabled": false,
+                "optional": true
+            }]
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "shape": "cleo-package",
+            "review": "auto",
+            "enabled": true,
+            "install_roots": [{
+                "source": "files/CLEO",
+                "target": "CLEO",
+                "kind": "cleo",
+                "enabled": true,
+                "optional": false
+            }],
+            "notes": ["fresh analysis"]
+        });
+        let (merged, notes) = merge_mod_config(&existing, generated);
+        assert_eq!(merged.get("review").and_then(serde_json::Value::as_str), Some("approved"));
+        assert_eq!(merged.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
+        assert_eq!(
+            merged.get("custom_field").and_then(serde_json::Value::as_str),
+            Some("keep me")
+        );
+        let root = &merged["install_roots"][0];
+        assert_eq!(root.get("target").and_then(serde_json::Value::as_str), Some("CLEO_custom"));
+        assert_eq!(root.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
+        assert!(!notes.is_empty(), "preserved changes are reported");
+    }
+
+    #[test]
+    fn review_resets_when_shape_changes()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "shape": "cleo-package",
+            "review": "approved",
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "shape": "direct-game-tree",
+            "review": "needs-review",
+            "install_roots": []
+        });
+        let (merged, notes) = merge_mod_config(&existing, generated);
+        assert_eq!(
+            merged.get("review").and_then(serde_json::Value::as_str),
+            Some("needs-review")
+        );
+        assert!(notes.iter().any(|note| note.contains("shape changed")));
+    }
 
     #[test]
     fn set_review_updates_only_review_and_preserves_fields()
