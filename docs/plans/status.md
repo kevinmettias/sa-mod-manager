@@ -114,6 +114,14 @@ folder (previously flattened into the root), and `bootstrap verify`/
 real install). Smoke coverage: SR3 packfiles placement and the SR3R cache path,
 both through the review gate.
 
+A sixth `/loop` pass continued SR3 work: nested `.vpp_pc` replacements
+(`packfiles/`, `cache/`) are now covered by the wholesale-archive preflight
+warning, mod-provided `display.ini` is flagged (video settings), doctor reports
+Remastered crash dumps — count, newest dump and its UTF-16 build id — and
+Saints Row 3/Remastered cloud-save snapshots are covered by a restore test.
+The missing-save-folder error now says the game may not have been launched yet,
+and Steam userdata discovery probes `ProgramW6432` too.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
