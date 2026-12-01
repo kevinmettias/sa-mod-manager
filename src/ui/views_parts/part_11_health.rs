@@ -46,6 +46,26 @@ impl SanAndreasModUi
             {
                 self.apply_doctor_fixes();
             }
+            let interrupted_install = self
+                .doctor
+                .as_ref()
+                .map(|report| {
+                    report
+                        .findings
+                        .iter()
+                        .any(|finding| finding.id == "install.interrupted")
+                })
+                .unwrap_or(false);
+            if interrupted_install
+                && ui
+                    .button("Recover interrupted install")
+                    .on_hover_text(
+                        "Roll back the crashed install from its journal and clear the install lock",
+                    )
+                    .clicked()
+            {
+                self.request_recover_install();
+            }
             if ui.button("Create baseline").clicked()
             {
                 self.create_baseline_now();

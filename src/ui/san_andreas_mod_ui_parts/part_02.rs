@@ -317,6 +317,7 @@ impl SanAndreasModUi
             ConfirmAction::DeleteProfile(name) => self.delete_selected_profile(&name),
             ConfirmAction::RestoreTrash(name) => self.restore_trash_batch(&name),
             ConfirmAction::EmptyTrash => self.empty_trash_now(),
+            ConfirmAction::RecoverInstall => self.recover_install_now(),
         }
     }
 }

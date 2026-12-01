@@ -266,6 +266,7 @@ pub(super) enum ConfirmAction
     DeleteProfile(String),
     RestoreTrash(String),
     EmptyTrash,
+    RecoverInstall,
 }
 
 /// A long-running operation executing off the UI thread. The UI polls
