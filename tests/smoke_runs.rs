@@ -755,12 +755,19 @@ fn saints_row2_adopt_cli_creates_identity_roots()
     fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
     let game = root.display().to_string();
     run(&root, &["init", "--game", &game]);
-    fs::create_dir_all(root.join("Mods").join("Juiced Textures")).expect("create mods");
+    fs::create_dir_all(root.join("Mods").join("MyTextureMod")).expect("create mods");
     fs::write(
-        root.join("Mods").join("Juiced Textures").join("a.xtbl"),
+        root.join("Mods").join("MyTextureMod").join("a.xtbl"),
         b"x",
     )
     .expect("write mod file");
+    // Juiced core content is patch data, not an adoptable user mod.
+    fs::create_dir_all(root.join("Mods").join("JUICED - Textures")).expect("create core");
+    fs::write(
+        root.join("Mods").join("JUICED - Textures").join("core.xtbl"),
+        b"core",
+    )
+    .expect("write core file");
 
     run(
         &root,
@@ -796,7 +803,11 @@ fn saints_row2_adopt_cli_creates_identity_roots()
     }
     assert!(targets
         .iter()
-        .any(|target| target == "Mods/Juiced Textures"));
+        .any(|target| target == "Mods/MyTextureMod"));
+    // Juiced core folders stay out of the adopted profile.
+    assert!(!targets
+        .iter()
+        .any(|target| target.starts_with("Mods/JUICED")));
     assert!(!targets.iter().any(|target| target.starts_with("modloader/")));
     fs::remove_dir_all(&root).expect("remove fixture");
 }

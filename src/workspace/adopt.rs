@@ -126,6 +126,7 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
         .and_then(|path| path.file_name())
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| "Mods".to_string());
+    let mut juiced_core: Vec<String> = Vec::new();
     if let Some(mods_root) = mods_root
         && let Ok(entries) = fs::read_dir(&mods_root)
     {
@@ -140,6 +141,14 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
             let files = collect_files_recursive(&path).unwrap_or_default();
             if files.is_empty()
             {
+                continue;
+            }
+            // "JUICED - ..." folders are the patch's own core content, not user
+            // mods; listing them as adoptable mods would flood the profile.
+            if install.adapter == GameAdapterId::SaintsRow2
+                && name.to_ascii_lowercase().starts_with("juiced")
+            {
+                juiced_core.push(format!("{prefix}/{name}"));
                 continue;
             }
             let bytes = files
@@ -185,6 +194,23 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
             bootstrap.push(format!("{label}: {relative}"));
         }
     }
+    for folder in &juiced_core
+    {
+        bootstrap.push(format!("Juiced core mod: {folder}"));
+    }
+    let mut warnings = vec![
+        format!("adapter: {}", install.adapter.as_str()),
+        "Adopted mod folders are referenced in place; nothing is copied.".to_string(),
+        "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
+            .to_string(),
+    ];
+    if candidates.is_empty() && !juiced_core.is_empty()
+    {
+        warnings.push(
+            "Only Juiced core content was found under Mods/; there is nothing to adopt."
+                .to_string(),
+        );
+    }
     return AdoptReport {
         version: 1,
         game_root: game_root.display().to_string(),
@@ -194,12 +220,7 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
         root_asis: Vec::new(),
         cleo_files: 0,
         direct_changes: Vec::new(),
-        warnings: vec![
-            format!("adapter: {}", install.adapter.as_str()),
-            "Adopted mod folders are referenced in place; nothing is copied.".to_string(),
-            "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
-                .to_string(),
-        ],
+        warnings,
     };
 }
 
