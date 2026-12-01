@@ -100,7 +100,8 @@ the profile's fields > the settings file > the install's default.
     {
       "path": "update/Ash_HiRes_Misc/Ash_HiRes_Misc_IV.img",
       "tool": "OpenIV",
-      "reason": "game archive content must be inserted with OpenIV; the manager does not edit archives"
+      "reason": "game archive content must be inserted with OpenIV; the manager does not edit archives",
+      "readme_evidence": "Readme.txt line 4: Ash_HiRes_Misc_IV.img => high-resolution map and radar"
     }
   ],
   "generated_roots": [
@@ -127,7 +128,9 @@ the profile's fields > the settings file > the install's default.
   assets, binary patches and other artifacts applied by an external tool
   (`OpenIV`, a compatible patcher). It is regenerated on import, and entries
   covered by an accepted install root are filtered out. `analyze`, `mod info`
-  and preflight surface them as manual steps.
+  and preflight surface them as manual steps. `readme_evidence` (optional) is
+  the readme line that names the file or its folder, so a step carries the
+  author's own description of what the payload is or which variant to pick.
 - `generated_roots` is the manager's snapshot of what the last import planned.
   On re-import a root whose `target`/`kind` still matches this snapshot is
   planner-owned and may be corrected (the change is reported as “refreshed by

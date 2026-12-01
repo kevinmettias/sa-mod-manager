@@ -61,6 +61,7 @@ pub(crate) fn analyze_package_with_options(
         &report.install_candidates,
         &report.manual_payloads,
     ));
+    attach_readme_payload_evidence(&mut report);
     collect_wrap_manifest_roots(&mut report)?;
     collect_readme_insights(&mut report);
     if options.deep
@@ -386,6 +387,69 @@ fn empty_package_report(
         shape: None,
         nested: Vec::new(),
     };
+}
+
+/// A readme often describes what each shipped file is (`RSE5.3_StandardFull.oiv
+/// => Full Mod`, `Fivem Files Folder => server files`). That prose was only
+/// used for install instructions, so a manual step lost the author's own
+/// description. Attach the first readme line naming the payload's file (or its
+/// parent folder) as evidence.
+fn attach_readme_payload_evidence(report: &mut PackageReport)
+{
+    for payload in &mut report.manual_payloads
+    {
+        let keys = payload_evidence_keys(&payload.path);
+        payload.readme_evidence = find_readme_line(&report.readme_documents, &keys);
+    }
+}
+
+fn payload_evidence_keys(path: &str) -> Vec<String>
+{
+    let lower = path.to_ascii_lowercase();
+    let parts: Vec<&str> = lower.split('/').filter(|part| !part.is_empty()).collect();
+    let mut keys = Vec::new();
+    let Some(name) = parts.last() else {
+        return keys;
+    };
+    keys.push((*name).to_string());
+    if parts.len() >= 2
+    {
+        let parent = parts[parts.len() - 2];
+        // Generic folder names would match almost any readme sentence.
+        let generic = [
+            "files", "file", "data", "folder", "mods", "add-on", "addon", "replace",
+        ];
+        if parent.len() >= 5 && !generic.contains(&parent)
+        {
+            keys.push(parent.to_string());
+        }
+    }
+    return keys;
+}
+
+fn find_readme_line(documents: &[ReadmeDocument], keys: &[String]) -> Option<String>
+{
+    for document in documents
+    {
+        let found = document.text.lines().enumerate().find_map(|(index, raw)| {
+            let line = raw.trim();
+            if line.is_empty()
+            {
+                return None;
+            }
+            let lower = line.to_ascii_lowercase();
+            if !keys.iter().any(|key| lower.contains(key))
+            {
+                return None;
+            }
+            return Some(format!("{} line {}: {line}", document.path, index + 1));
+        });
+        if found.is_some()
+        {
+            return found;
+        }
+    }
+    return None;
 }
 
 fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>

@@ -433,11 +433,20 @@ fn write_mod_config_manual_payloads(
     {
         write!(
             file,
-            "    {{\"path\": \"{}\", \"tool\": \"{}\", \"reason\": \"{}\"}}",
+            "    {{\"path\": \"{}\", \"tool\": \"{}\", \"reason\": \"{}\"",
             json_escape(&payload.path),
             json_escape(&payload.tool),
             json_escape(&payload.reason)
         )?;
+        if let Some(evidence) = &payload.readme_evidence
+        {
+            write!(
+                file,
+                ", \"readme_evidence\": \"{}\"",
+                json_escape(evidence)
+            )?;
+        }
+        write!(file, "}}")?;
         write_json_comma_or_newline(file, idx, total)?;
     }
     writeln!(file, "  ],")?;

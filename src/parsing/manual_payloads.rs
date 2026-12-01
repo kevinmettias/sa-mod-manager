@@ -36,6 +36,7 @@ pub(crate) fn collect_manual_payloads(
                 tool: "game saves".to_string(),
                 reason: "player save/profile data belongs in the user's save folder; back it up or restore it there, do not install it into the game root"
                     .to_string(),
+                readme_evidence: None,
             });
             continue;
         }
@@ -59,6 +60,7 @@ pub(crate) fn collect_manual_payloads(
             path,
             tool: tool.to_string(),
             reason,
+            readme_evidence: None,
         });
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
@@ -180,6 +182,7 @@ pub(crate) fn synthesize_unrecognized_payloads(
                 "no install rule recognises this file; follow the mod's instructions or place it manually"
                     .to_string()
             },
+            readme_evidence: None,
         });
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
@@ -326,6 +329,7 @@ mod tests
             path: "Realistic Euphoria Reactions 1.2.oiv".to_string(),
             tool: "OpenIV".to_string(),
             reason: "OpenIV package".to_string(),
+            readme_evidence: None,
         }];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();

@@ -1491,6 +1491,10 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
         for payload in &item.manual_payloads
         {
             println!("  {} [{}] — {}", payload.path, payload.tool, payload.reason);
+            if let Some(evidence) = &payload.readme_evidence
+            {
+                println!("    readme: {evidence}");
+            }
         }
     }
     for root in &item.roots

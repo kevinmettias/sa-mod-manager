@@ -449,3 +449,46 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn readme_lines_describing_payloads_are_attached_as_evidence()
+    {
+        let root = test_root("payload_evidence");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("sound-pack.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("RSE5.3_StandardFull.oiv", "archive"),
+                ("Fivem Files/RESIDENT.rpf", "archive"),
+                ("Other Files/thing.dat", "data"),
+                (
+                    "Readme.txt",
+                    "RSE5.3_StandardFull.oiv => Full Mod\n\
+                     Fivem Files Folder => Files necessary for operation in Fivem\n",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let evidence = |suffix: &str| {
+            report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(suffix))
+                .unwrap_or_else(|| panic!("payload {suffix} is listed"))
+                .readme_evidence
+                .clone()
+        };
+        let full_mod = evidence("RSE5.3_StandardFull.oiv").expect("the oiv has evidence");
+        assert!(full_mod.contains("Full Mod"), "evidence: {full_mod}");
+        let fivem = evidence("RESIDENT.rpf").expect("the folder description applies");
+        assert!(fivem.contains("Fivem"), "evidence: {fivem}");
+        assert!(
+            evidence("thing.dat").is_none(),
+            "an undescribed payload gets no evidence"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

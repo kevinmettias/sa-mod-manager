@@ -12,4 +12,8 @@ pub(crate) struct ManualPayload
     /// External tool that applies it, e.g. `OpenIV`.
     pub(crate) tool: String,
     pub(crate) reason: String,
+    /// The readme line that names this payload (with its line number), when the
+    /// author documented what the file is or which variant to choose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) readme_evidence: Option<String>,
 }

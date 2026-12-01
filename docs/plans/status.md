@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A fifth GTA V batch (the RSE5.3 sound pack) added readme-to-payload evidence:
+a readme line naming a payload's file or parent folder is attached to that
+manual step (`readme_evidence`, shown by `analyze` and `mod info`), so
+descriptions like "Full Mod" / "Only Sound Version" and the FiveM-runtime note
+reach the user instead of being dropped as prose. The field is persisted in
+mod.json and documented in `state-schema.md`; analysis test covers file-name
+and folder matches and the no-evidence case.
+
 A fourth GTA V batch (a wrapped nested-`.oiv` car plus a link-only placeholder
 archive) added one guard: `import` now refuses a documentation-only package
 (no install candidates, no manual payloads, no option groups) instead of

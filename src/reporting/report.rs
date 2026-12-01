@@ -56,6 +56,10 @@ fn print_report_manual_payloads(report: &PackageReport)
     {
         println!("  {} [{}]", payload.path, payload.tool);
         println!("    {}", payload.reason);
+        if let Some(evidence) = &payload.readme_evidence
+        {
+            println!("    readme: {evidence}");
+        }
     }
 }
 

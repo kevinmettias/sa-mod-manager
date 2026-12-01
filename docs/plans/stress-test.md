@@ -40,6 +40,7 @@ The profile is a test fixture; restore the real profile with
 | 8 | GTA V: More Gore 3.1.4.1 (`Readme.rtf` only), Ferrari Enzo add-on (`enzo02/dlc.rpf`), RER 1.2 (two nested `.oiv` + `pedhealth.meta`); RBFX 1.7 and RHS 1.1 bare `.oiv` packages | 3 imported into the GTA V `stress-test` profile (all payloads manual); bare `.oiv` import refused. RTF readme extraction and uncovered-payload naming fixed (F16, F17); dlclist and `.oiv` message recorded (F18, F19) |
 | 9 | GTA V cars: Pagani Huayra BC (`[Add-On]`/`[Replace]`), Mercedes 300SL Gullwing (`Add-on`/`Replace` under a wrapper), Ford GT (`ADD-ON`/`REPLACE` under a wrapper + `INSTRUCTION.txt`) | 3 imported into the GTA V `stress-test` profile. Add-on/replace choices detected at any depth, documentation filtered from payload naming, and `dlcpacks/<name>/dlc.rpf` gives the registration guidance (F20-F22) |
 | 10 | GTA V cars: Lamborghini Veneno (wrapper + single `.oiv`); `465626-LINK.zip` (a `.txt` link placeholder) | Veneno imported (nested `.oiv` is a manual OpenIV package). LINK.zip surveyed: it parses as an empty package, which the import now refuses (F23) |
+| 11 | GTA V sounds: `RSE5.3_Full` (two `.oiv` variants, four `Fivem Files/*.rpf`, a readme table describing each) | Imported into the GTA V `stress-test` profile: 6 manual steps, each now carrying its readme description as evidence (F24) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -394,6 +395,30 @@ structural (any documentation-only package, any game); a package whose only
 content is inside detected option groups is still importable. Covered by a
 CLI smoke test (a link-only zip is refused and no library entry appears) and
 verified on the real `LINK.zip`.
+
+### F24. A readme describing each payload was not attached to it
+
+`E:/Mods/Gta 5/Sounds/e951f0-RSE5.3_Full.rar` ships two `.oiv` variants and a
+`Fivem Files/` set. Its whole readme is a table:
+
+```
+RSE5.3_StandardFull.oiv => Full Mod
+RSE5.3_OnlySound_NoMeta.oiv => Only Sound Version (no meta files edit)
+Fivem Files Folder => Files necessary for the operation in Fivem
+```
+
+The manager recorded six manual steps but none of the author's descriptions —
+readme prose was only used for install instructions, so the user could not see
+which `.oiv` is the full mod, which is sound-only, or that the `Fivem Files`
+archives are for the FiveM server runtime.
+
+Fix (package-manager layer, any game): after synthesis, each manual payload is
+matched against the readme documents by its file name and by its parent folder
+name (generic names such as `files`, `data`, `mods` are ignored). The first
+matching line, with its file and line number, is stored as the payload's
+`readme_evidence` and shown by `analyze` and `mod info`. Verified on the real
+package (every step names its line); an undescribed payload is left without
+evidence. Analysis test covers file-name and folder-description matches.
 
 ## Open GTA IV findings
 
