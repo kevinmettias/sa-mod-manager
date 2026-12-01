@@ -449,14 +449,16 @@ pub(crate) fn collect_saints_row_warnings(
     for entry in &index.entries
     {
         let target = entry.target.to_ascii_lowercase();
+        if target.starts_with("mods/")
+        {
+            // Identity (adopted) Mods content also needs Juiced to load, so the
+            // Juiced check counts every provider, not just copying ones.
+            mods_files += 1;
+        }
         let providers = copying_providers(entry);
         if providers.is_empty()
         {
             continue;
-        }
-        if target.starts_with("mods/")
-        {
-            mods_files += 1;
         }
         if target.ends_with(".vpp_pc")
         {
