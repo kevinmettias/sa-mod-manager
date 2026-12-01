@@ -480,6 +480,28 @@ impl SanAndreasModUi
                     self.rename_selected_profile();
                 }
             });
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Export bundle…")
+                    .on_hover_text(
+                        "Save this profile and its mod configs as a portable JSON bundle \
+                         (mod sources stay behind; re-import those packages where you load it)",
+                    )
+                    .clicked()
+                {
+                    self.export_profile_bundle_from_ui();
+                }
+                if ui
+                    .button("Import bundle…")
+                    .on_hover_text(
+                        "Load a profile bundle exported elsewhere; an existing profile of the \
+                         same name is not overwritten",
+                    )
+                    .clicked()
+                {
+                    self.import_profile_bundle_from_ui();
+                }
+            });
         });
     }
 
