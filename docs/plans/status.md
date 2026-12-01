@@ -103,6 +103,17 @@ wholesale `.vpp_pc` replacements, and a reviewed `.vpp_pc` package is deployed
 as a journaled/backed-up archive copy (previously it silently copied nothing).
 Smoke coverage: SR2 Mods archives, SR2 adopt, and the vpp review gate.
 
+A fifth `/loop` pass targeted Saints Row 3 and was again checked against the
+real installs: the `sr3` variant lists `SaintsRowTheThird_DX11.exe` and
+`game_launcher.exe` as launch targets, the wholesale `.vpp_pc` preflight hazard
+now applies to every Saints Row adapter (Juiced warnings stay SR2-only),
+legacy SR3 `packfiles/pc/...` archives are review-gated and keep their tree
+when materialized, Remastered `cache/*.vpp_pc` replacements keep the `cache/`
+folder (previously flattened into the root), and `bootstrap verify`/
+`doctor` now require and inventory Remastered’s `cache/` archives (44 on the
+real install). Smoke coverage: SR3 packfiles placement and the SR3R cache path,
+both through the review gate.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
