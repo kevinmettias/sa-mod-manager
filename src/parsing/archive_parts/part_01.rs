@@ -323,7 +323,80 @@ fn extract_with_seven_zip(
     {
         return Err(seven_zip_extract_error(package, &output.stderr));
     }
+    reject_reparse_points(target)?;
     return Ok(());
+}
+
+/// 7-Zip has no per-entry hook for symlinks/reparse points. After extraction,
+/// reject and remove any link entry so a hostile archive cannot make later
+/// manager writes escape the game folder.
+fn reject_reparse_points(root: &Path) -> Result<(), AppError>
+{
+    let mut found = Vec::new();
+    collect_reparse_points(root, &mut found)?;
+    if found.is_empty()
+    {
+        return Ok(());
+    }
+    for path in &found
+    {
+        if path.is_dir()
+        {
+            let _ = fs::remove_dir_all(path);
+        }
+        else
+        {
+            let _ = fs::remove_file(path);
+        }
+    }
+    return Err(AppError::Tool(format!(
+        "archive extracted {} reparse point(s) (symlink/junction); removed them and refused the package: {}",
+        found.len(),
+        found
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    )));
+}
+
+fn collect_reparse_points(root: &Path, found: &mut Vec<PathBuf>) -> Result<(), AppError>
+{
+    let Ok(entries) = fs::read_dir(root) else {
+        return Ok(());
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let path = entry.path();
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(_) => continue,
+        };
+        if is_reparse_point(&metadata)
+        {
+            found.push(path);
+            continue;
+        }
+        if metadata.is_dir()
+        {
+            collect_reparse_points(&path, found)?;
+        }
+    }
+    return Ok(());
+}
+
+#[cfg(windows)]
+fn is_reparse_point(metadata: &fs::Metadata) -> bool
+{
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    return metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+}
+
+#[cfg(not(windows))]
+fn is_reparse_point(metadata: &fs::Metadata) -> bool
+{
+    return metadata.file_type().is_symlink();
 }
 
 /// List a `.7z`/`.rar` before extraction, enforcing the same guarantees the

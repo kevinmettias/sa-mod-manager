@@ -88,7 +88,7 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     if let Some(path) = output
     {
-        fs::write(&path, format!("{text}\n"))
+        write_text_atomic(&path, &format!("{text}\n"))
             .with_context(|| format!("write state report {}", path.display()))?;
         println!("report: {}", path.display());
         return Ok(());

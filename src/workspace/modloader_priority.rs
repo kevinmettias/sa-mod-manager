@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// Per-profile ModLoader priority overrides (folder name â†’ priority), so two
 /// manager profiles can share the same mods but order them differently inside
@@ -46,7 +46,7 @@ pub(crate) fn write_modloader_overrides(
     let mut text = serde_json::to_string_pretty(&file)
         .map_err(|err| AppError::Usage(format!("serialize modloader priorities: {err}")))?;
     text.push('\n');
-    fs::write(&path, text)
+    write_text_atomic(&path, &text)
         .with_context(|| format!("write modloader priorities {}", path.display()))?;
     return Ok(());
 }
@@ -215,7 +215,7 @@ pub(crate) fn apply_modloader_priorities(
         limit: limit,
         overrides: overrides,
     });
-    fs::write(&path, updated).with_context(|| format!("write {}", path.display()))?;
+    write_text_atomic(&path, &updated).with_context(|| format!("write {}", path.display()))?;
     return Ok(());
 }
 fn overrides_path(state_root: &Path, profile: &str) -> PathBuf

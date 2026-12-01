@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// A user-configured run target (MO2's "executables"): an external tool the
 /// manager can launch directly â€” a map editor, IMG tool, CLEO debugger, or the
@@ -62,7 +62,7 @@ pub(crate) fn write_executables(
         .map_err(|err| AppError::Usage(format!("serialize executables: {err}")))?;
     text.push('\n');
     let path = executables_path(state_root);
-    fs::write(&path, text).with_context(|| format!("write executables {}", path.display()))?;
+    write_text_atomic(&path, &text).with_context(|| format!("write executables {}", path.display()))?;
     return Ok(());
 }
 

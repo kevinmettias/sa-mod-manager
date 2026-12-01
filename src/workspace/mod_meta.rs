@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// User annotations for a single library mod (MO2's categories / color / notes):
 /// freeform, separate from the mod's own `mod.json`, so they are the manager
@@ -64,7 +64,7 @@ pub(crate) fn write_mod_meta(
         .map_err(|err| AppError::Usage(format!("serialize mod metadata: {err}")))?;
     text.push('\n');
     let path = mod_meta_path(state_root);
-    fs::write(&path, text).with_context(|| format!("write mod metadata {}", path.display()))?;
+    write_text_atomic(&path, &text).with_context(|| format!("write mod metadata {}", path.display()))?;
     return Ok(());
 }
 

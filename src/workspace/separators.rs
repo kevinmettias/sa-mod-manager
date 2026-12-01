@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 
 /// A labeled divider row in a profile's load-order list (MO2's separators). It is
 /// purely organizational: `position` is a *display slot* â€” the separator renders
@@ -57,7 +57,7 @@ pub(crate) fn write_separators(
     let mut text = serde_json::to_string_pretty(&file)
         .map_err(|err| AppError::Usage(format!("serialize separators: {err}")))?;
     text.push('\n');
-    fs::write(&path, text).with_context(|| format!("write separators {}", path.display()))?;
+    write_text_atomic(&path, &text).with_context(|| format!("write separators {}", path.display()))?;
     return Ok(());
 }
 

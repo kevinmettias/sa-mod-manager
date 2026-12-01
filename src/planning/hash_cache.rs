@@ -105,6 +105,13 @@ pub(crate) fn flush_hash_cache(game_root: &Path) -> Result<(), AppError>
     {
         return Ok(());
     }
+    persist_state(state)?;
+    state.dirty = false;
+    return Ok(());
+}
+
+fn persist_state(state: &CacheState) -> Result<(), AppError>
+{
     let file = CacheFile {
         version: 1,
         entries: state.entries.clone(),
@@ -112,7 +119,6 @@ pub(crate) fn flush_hash_cache(game_root: &Path) -> Result<(), AppError>
     let text = serde_json::to_string_pretty(&file)
         .map_err(|err| AppError::Tool(format!("serialize hash cache: {err}")))?;
     write_text_atomic(&cache_path(&state.game_root), &format!("{text}\n"))?;
-    state.dirty = false;
     return Ok(());
 }
 
@@ -122,6 +128,14 @@ fn ensure_loaded(guard: &mut Option<CacheState>, game_root: &Path)
         && state.game_root == game_root
     {
         return;
+    }
+    // Switching between game roots within one process: flush the previous
+    // root's dirty entries before replacing the cache state.
+    if let Some(state) = guard.as_ref()
+        && state.dirty
+        && let Err(err) = persist_state(state)
+    {
+        log_warn!("could not flush hash cache for {}: {err}", state.game_root.display());
     }
     let entries = fs::read_to_string(cache_path(game_root))
         .ok()

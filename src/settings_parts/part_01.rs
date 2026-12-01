@@ -1,4 +1,4 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use std::sync::OnceLock;
 
 /// User-overridable settings, resolved once per process from (in precedence
@@ -462,7 +462,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
-    fs::write(&path, format!("{text}\n"))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
     return Ok(path);
 }
 
