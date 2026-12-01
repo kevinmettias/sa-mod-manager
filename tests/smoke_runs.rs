@@ -60,9 +60,20 @@ fn latest_journal(root: &Path) -> PathBuf
 
 fn write_profile(root: &Path, name: &str, mod_id: &str, config: &Path)
 {
+    write_profile_with_skip(root, name, mod_id, config, &[]);
+}
+
+fn write_profile_with_skip(
+    root: &Path,
+    name: &str,
+    mod_id: &str,
+    config: &Path,
+    skip_files: &[&str],
+)
+{
     let profiles = root.join(".sa-mod-manager").join("profiles");
     fs::create_dir_all(&profiles).expect("create profiles");
-    let document = serde_json::json!({
+    let mut document = serde_json::json!({
         "version": 1,
         "name": name,
         "game_root": root.display().to_string(),
@@ -73,6 +84,10 @@ fn write_profile(root: &Path, name: &str, mod_id: &str, config: &Path)
             "config": config.display().to_string(),
         }]
     });
+    if !skip_files.is_empty()
+    {
+        document["skip_files"] = serde_json::json!(skip_files);
+    }
     fs::write(
         profiles.join(format!("{name}.json")),
         serde_json::to_string_pretty(&document).expect("serialize profile"),
@@ -191,6 +206,45 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
         "cleanup must restore modloader.ini byte-for-byte"
     );
     assert!(!root.join("modloader").join("SmokeMod").join("smoke.txt").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn skipped_files_are_not_materialized()
+{
+    let root = temp_root("skip");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source = root.join("sources").join("skip");
+    make_payload(&source, "keep.txt");
+    fs::write(source.join("payload").join("skip.txt"), b"skip").expect("write payload");
+    write_mod_config(&root, "skip", &source, "modloader/SkipMod", "modloader");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("skip")
+        .join("mod.json");
+    write_profile_with_skip(&root, "skip", "skip", &config, &["skip.txt"]);
+
+    run(
+        &root,
+        &["prepare-run", "skip", "--game", &root.display().to_string()],
+    );
+    let target = root.join("modloader").join("SkipMod");
+    assert!(target.join("keep.txt").is_file());
+    assert!(!target.join("skip.txt").exists(), "skipped file was copied");
+    let journal_path = latest_journal(&root);
+    let journal = fs::read_to_string(&journal_path).expect("read journal");
+    assert!(journal.contains("skip_file=skip.txt"));
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal_path.display().to_string(),
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
