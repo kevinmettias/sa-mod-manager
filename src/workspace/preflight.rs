@@ -148,6 +148,20 @@ pub(crate) fn preflight_profile_verified(
                 _ => {}
             }
         }
+        if let Ok(conflicts) = super::compat::collect_profile_conflicts(game_root, profile_name)
+            && !conflicts.is_empty()
+        {
+            let sample: Vec<String> = conflicts
+                .iter()
+                .take(5)
+                .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
+                .collect();
+            outcome.warnings.push(format!(
+                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
+                conflicts.len(),
+                sample.join(", ")
+            ));
+        }
     }
 
     outcome.blockers.sort();

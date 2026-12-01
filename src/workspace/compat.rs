@@ -208,6 +208,43 @@ fn record_fix(game_root: &Path, profile_name: &str, fixed: &[String]) -> Result<
     return Ok(());
 }
 
+/// One target claimed by more than one enabled mod, with the winner.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileConflict
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+    pub(crate) winner: String,
+    pub(crate) mergeable: bool,
+}
+
+/// Files overwritten by later mods in this profile. Used by preflight so a run
+/// reports what it will overwrite before copying anything.
+pub(crate) fn collect_profile_conflicts(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<ProfileConflict>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let mut conflicts = Vec::new();
+    for entry in &index.entries
+    {
+        if entry.providers.len() < 2
+        {
+            continue;
+        }
+        conflicts.push(ProfileConflict {
+            target: entry.target.clone(),
+            providers: entry.providers.clone(),
+            winner: entry.winner().to_string(),
+            mergeable: is_mergeable_game_resource_file(&entry.target),
+        });
+    }
+    conflicts.sort_by(|left, right| left.target.cmp(&right.target));
+    return Ok(conflicts);
+}
+
 fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
 {
     if rule.when.is_empty()
