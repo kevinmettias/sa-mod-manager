@@ -23,6 +23,50 @@ impl SanAndreasModUi
         self.bootstrap_report = Some(collect_bootstrap_report(&self.game_root()));
     }
 
+    /// Apply the same safe fixes as `doctor --fix`: prune stale managed
+    /// ModLoader profiles (journaled) and apply catalog fixes (IgnoreFiles and
+    /// priority constraints) to the active profile. Never deletes mod files.
+    pub(super) fn apply_doctor_fixes(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = read_active_profile(&game_root);
+        let result = (|| -> Result<Vec<String>, AppError> {
+            let _run_lock = acquire_run_lock(&game_root)?;
+            let mut notes = Vec::new();
+            let prune = prune_stale_managed_profiles(&game_root)?;
+            if let Some(content) = prune.rendered
+            {
+                let ini = game_root.join("modloader").join("modloader.ini");
+                let journal = rewrite_game_file_journaled(
+                    &game_root,
+                    &ini,
+                    &content,
+                    "modloader-prune",
+                )?;
+                notes.push(format!(
+                    "pruned stale ModLoader profiles (journal {})",
+                    journal.display()
+                ));
+            }
+            notes.extend(apply_compat_fixes(&game_root, &profile)?);
+            return Ok(notes);
+        })();
+        match result
+        {
+            Ok(notes) => {
+                self.last_error = None;
+                self.status = if notes.is_empty() {
+                    "no safe doctor fixes were needed".to_string()
+                } else {
+                    format!("fixed {}: {}", profile, notes.join("; "))
+                };
+                self.refresh();
+                self.refresh_doctor();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Load restorable trash batches for the Health tab. Reads only manifests and
     /// sizes, so it can run on demand rather than every frame.
     pub(super) fn refresh_trash(&mut self)

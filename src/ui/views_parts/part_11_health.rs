@@ -35,6 +35,17 @@ impl SanAndreasModUi
             {
                 self.request_prune_modloader();
             }
+            if ui
+                .button("Apply safe fixes")
+                .on_hover_text(
+                    "Like `doctor --fix`: prune stale ModLoader profiles and apply catalog fixes \
+                     (IgnoreFiles + priorities) to the active profile. Journaled; never deletes \
+                     mod files.",
+                )
+                .clicked()
+            {
+                self.apply_doctor_fixes();
+            }
             if ui.button("Create baseline").clicked()
             {
                 self.create_baseline_now();
