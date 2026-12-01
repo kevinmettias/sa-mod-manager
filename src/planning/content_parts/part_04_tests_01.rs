@@ -23,6 +23,52 @@
     }
 
     #[test]
+    fn single_file_roots_index_their_file_names()
+    {
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-content-single-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let a = base.join("a");
+        let b = base.join("b");
+        write_file(&a.join("EarShot.dll"), "a");
+        write_file(&b.join("d3d9.dll"), "b");
+        let mods = vec![
+            IndexedMod {
+                id: "a".to_string(),
+                source_root: a.clone(),
+                roots: vec![install_root_fixture(TestInstallRoot {
+                    source: "EarShot.dll",
+                    target: ".",
+                    kind: "direct",
+                })],
+            },
+            IndexedMod {
+                id: "b".to_string(),
+                source_root: b.clone(),
+                roots: vec![install_root_fixture(TestInstallRoot {
+                    source: "d3d9.dll",
+                    target: ".",
+                    kind: "direct",
+                })],
+            },
+        ];
+
+        let index = build_content_index(&mods);
+        // Two different single-file roots at the game root are distinct targets,
+        // never one empty path shared by both.
+        assert!(!index.entries.iter().any(|entry| entry.target.is_empty()));
+        assert!(index.entries.iter().any(|entry| entry.target == "EarShot.dll"));
+        assert!(index.entries.iter().any(|entry| entry.target == "d3d9.dll"));
+        assert!(!index
+            .entries
+            .iter()
+            .any(|entry| entry.providers.len() > 1));
+        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn later_mod_wins_a_conflicting_target_and_is_flagged()
     {
         let base = env::temp_dir().join(format!(

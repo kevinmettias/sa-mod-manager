@@ -442,7 +442,16 @@ fn index_content_file(
 fn target_path_for(source_abs: &Path, file: &Path, target_root: &str) -> Option<String>
 {
     let relative = file.strip_prefix(source_abs).ok()?;
-    let relative_str = relative.to_string_lossy().replace('\\', "/");
+    // A single-file root (for example a root DLL/ASI) has no relative part; the
+    // file's own name is the target, not an empty path.
+    let relative_str = if relative.as_os_str().is_empty()
+    {
+        file.file_name().and_then(OsStr::to_str)?.to_string()
+    }
+    else
+    {
+        relative.to_string_lossy().replace('\\', "/")
+    };
     let base = normalize_path(target_root);
     let combined = if base.is_empty() || base == "."
     {
