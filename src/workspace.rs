@@ -96,7 +96,7 @@ pub(crate) use saves::{
     SaveFile, SavePolicyOverrides, SaveSnapshotSummary, discover_save_root_for_adapter,
     list_save_snapshots, observe_saves_for_journal, profile_for_save, prune_save_snapshots,
     record_current_saves, reconstruct_save, resolve_save_policy, restore_save_snapshot,
-    save_history, scan_saves, scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
+    save_history, scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};

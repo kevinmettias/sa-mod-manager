@@ -133,18 +133,21 @@ impl SanAndreasModUi
             ui.label(format!("• {line}"));
         }
 
-        ui.separator();
-        ui.collapsing("Dependencies", |ui| {
-            for status in collect_dependency_status(&self.game_root())
-            {
-                let state = if status.found { "present" } else { "missing" };
-                ui.monospace(format!(
-                    "[{state}] {}{}",
-                    status.name,
-                    if status.optional { " (optional)" } else { "" }
-                ));
-            }
-        });
+        if install.adapter == GameAdapterId::GtaSa
+        {
+            ui.separator();
+            ui.collapsing("Dependencies (SA catalog)", |ui| {
+                for status in collect_dependency_status(&self.game_root())
+                {
+                    let state = if status.found { "present" } else { "missing" };
+                    ui.monospace(format!(
+                        "[{state}] {}{}",
+                        status.name,
+                        if status.optional { " (optional)" } else { "" }
+                    ));
+                }
+            });
+        }
     }
 }
 

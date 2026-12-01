@@ -84,7 +84,15 @@ impl SanAndreasModUi
         }
         // Body runs only while the section is open, so the catalog check is not
         // repeated every frame.
-        ui.collapsing("Dependencies", |ui| {
+        ui.collapsing("Dependencies (SA catalog)", |ui| {
+            let is_sa = discover_install_at(&self.game_root())
+                .map(|install| install.adapter == GameAdapterId::GtaSa)
+                .unwrap_or(false);
+            if !is_sa
+            {
+                ui.weak("The dependency catalog covers GTA SA only.");
+                return;
+            }
             for status in collect_dependency_status(&self.game_root())
             {
                 let state = if status.found { "present" } else { "missing" };
