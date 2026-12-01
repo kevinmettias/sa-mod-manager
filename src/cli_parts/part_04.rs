@@ -577,14 +577,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
                 "  [{}] {} ({}) {source}",
                 difference.role, difference.mod_id, difference.comparison
             );
-            for line in &difference.winner_lines
-            {
-                println!("    winner sets L{}: {}", line.line, line.text);
-            }
-            for line in &difference.loser_lines
-            {
-                println!("    overridden L{}: {}", line.line, line.text);
-            }
+            print_line_differences(&difference.winner_lines, &difference.loser_lines);
             if difference.comparison == "text"
                 && difference.winner_lines.is_empty()
                 && difference.loser_lines.is_empty()
@@ -1706,6 +1699,42 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let statuses = collect_dependency_status(&game_root);
     return print_dependencies(&statuses, json);
+}
+
+/// Print keyed line differences: a record on both sides reads as one override
+/// with both line numbers; one-sided lines are labelled as added or omitted.
+fn print_line_differences(winner_lines: &[LineAt], loser_lines: &[LineAt])
+{
+    for pair in pair_lines_by_key(winner_lines, loser_lines)
+    {
+        print_line_pair(&pair);
+    }
+}
+
+fn print_line_pair(pair: &LinePair)
+{
+    match (&pair.winner, &pair.loser)
+    {
+        (Some(winner), Some(loser)) =>
+        {
+            println!(
+                "    override `{}`: winner L{}: {}",
+                pair.key, winner.line, winner.text
+            );
+            println!("                      loser  L{}: {}", loser.line, loser.text);
+        }
+        (Some(winner), None) => {
+            println!("    winner adds L{}: {}", winner.line, winner.text);
+        }
+        (None, Some(loser)) => {
+            println!(
+                "    loser only L{} (not in the winner): {}",
+                loser.line, loser.text
+            );
+        }
+        (None, None) =>
+        {}
+    }
 }
 
 fn print_declared_requirements(

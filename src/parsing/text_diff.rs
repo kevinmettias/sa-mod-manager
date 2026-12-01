@@ -63,6 +63,84 @@ fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
     return unique;
 }
 
+/// One changed line from each side, paired by key when both sides carry it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinePair
+{
+    pub(crate) key: String,
+    pub(crate) winner: Option<LineAt>,
+    pub(crate) loser: Option<LineAt>,
+}
+
+/// Pair changed lines by their key: the text before `=`/`:` when present,
+/// otherwise the first whitespace-separated token. Config records (`APC 13000.0
+/// ...`) and settings (`format=float32`) then read as "winner overrides this
+/// record" instead of two unrelated line numbers a reader must match by eye.
+pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<LinePair>
+{
+    let mut loser_by_key: BTreeMap<String, &LineAt> = BTreeMap::new();
+    for line in loser
+    {
+        loser_by_key.entry(line_key(&line.text)).or_insert(line);
+    }
+    let winner_keys: BTreeSet<String> =
+        winner.iter().map(|line| line_key(&line.text)).collect();
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    let mut pairs = Vec::new();
+    for line in winner
+    {
+        let key = line_key(&line.text);
+        let paired = loser_by_key
+            .get(&key)
+            .filter(|_| !used.contains(&key))
+            .map(|other| (*other).clone());
+        if paired.is_some()
+        {
+            used.insert(key.clone());
+        }
+        pairs.push(LinePair {
+            key,
+            winner: Some(line.clone()),
+            loser: paired,
+        });
+    }
+    for line in loser
+    {
+        let key = line_key(&line.text);
+        if winner_keys.contains(&key)
+        {
+            continue;
+        }
+        pairs.push(LinePair {
+            key,
+            winner: None,
+            loser: Some(line.clone()),
+        });
+    }
+    return pairs;
+}
+
+fn line_key(text: &str) -> String
+{
+    let trimmed = text.trim();
+    for separator in ['=', ':']
+    {
+        if let Some((key, _)) = trimmed.split_once(separator)
+        {
+            let key = key.trim();
+            if !key.is_empty()
+            {
+                return key.to_string();
+            }
+        }
+    }
+    return trimmed
+        .split_whitespace()
+        .next()
+        .unwrap_or(trimmed)
+        .to_string();
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -90,6 +168,51 @@ mod tests
         assert_eq!(unique.len(), 1);
         assert_eq!(unique[0].text, "format=float32");
         assert_eq!(unique[0].line, 3);
+    }
+
+    #[test]
+    fn changed_records_pair_by_their_key()
+    {
+        let winner = "APC 13000.0 4.5\nAVAN 6500.0 3.6\nNEWCAR 1.0\n";
+        let loser = "APC 13000.0 2.5\nAVAN 8000.0 3.0\nOLDCAR 9.0\n";
+        let pairs = pair_lines_by_key(&lines_unique_to(winner, loser), &lines_unique_to(loser, winner));
+        let apc = pairs
+            .iter()
+            .find(|pair| pair.key == "APC")
+            .expect("APC is one override");
+        assert_eq!(apc.winner.as_ref().expect("winner line").line, 1);
+        assert_eq!(apc.loser.as_ref().expect("loser line").line, 1);
+        let added = pairs
+            .iter()
+            .find(|pair| pair.key == "NEWCAR")
+            .expect("NEWCAR is winner-only");
+        assert!(added.loser.is_none());
+        let removed = pairs
+            .iter()
+            .find(|pair| pair.key == "OLDCAR")
+            .expect("OLDCAR is loser-only");
+        assert!(removed.winner.is_none());
+    }
+
+    #[test]
+    fn settings_pair_by_the_text_before_the_equals_sign()
+    {
+        let winner = "format=float32\nenable=yes\n";
+        let loser = "format=int16\n";
+        let pairs = pair_lines_by_key(
+            &config_lines_unique_to(winner, loser),
+            &config_lines_unique_to(loser, winner),
+        );
+        let format = pairs
+            .iter()
+            .find(|pair| pair.key == "format")
+            .expect("format is paired");
+        assert!(format.winner.is_some() && format.loser.is_some());
+        let enable = pairs
+            .iter()
+            .find(|pair| pair.key == "enable")
+            .expect("enable is winner-only");
+        assert!(enable.loser.is_none());
     }
 
     #[test]

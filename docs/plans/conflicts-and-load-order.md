@@ -146,7 +146,12 @@ patch:
 ## Roadmap (in dependency order)
 
 1. **Done**: `explain --diff` per-provider source + text/INI line differences;
-   winner/skip/ignore remain the automatic controls.
+   winner/skip/ignore remain the automatic controls. Changed lines on the two
+   sides are paired by key — the text before `=`/`:` when present, otherwise
+   the first whitespace-separated token — so a config record reads as one
+   `override \`APC\`: winner L89 … / loser L92 …` block (verified on the live
+   GTA IV `handling.dat` conflict), with winner-only and loser-only lines
+   labelled separately.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]

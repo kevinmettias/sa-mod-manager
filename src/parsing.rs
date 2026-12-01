@@ -31,7 +31,9 @@ pub(crate) use path::{
     backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,
     find_reparse_points, path_from_package_root,
 };
-pub(crate) use text_diff::{LineAt, config_lines_unique_to, lines_unique_to};
+pub(crate) use text_diff::{
+    LineAt, LinePair, config_lines_unique_to, lines_unique_to, pair_lines_by_key,
+};
 pub(crate) use text_encoding::{
     decode_text_with_encoding, encode_text, read_text_any_encoding,
     read_text_keeping_lines,

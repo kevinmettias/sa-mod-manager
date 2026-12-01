@@ -58,7 +58,7 @@ mod prelude
         read_package_bytes_file, read_package_text_file, read_profile_json, read_text_any_encoding, read_text_keeping_lines,
         decode_text_with_encoding, encode_text,
         write_package_manifest,
-        config_lines_unique_to, lines_unique_to, ExtractBudget, LineAt,
+        config_lines_unique_to, lines_unique_to, pair_lines_by_key, ExtractBudget, LineAt, LinePair,
     };
     pub(crate) use crate::planning::{
         ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,

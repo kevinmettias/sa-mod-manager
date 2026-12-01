@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+An explain-diff legibility pass paired the winner's and loser's changed lines
+by key (text before `=`/`:` or the first whitespace token), so a config record
+is one `override` block with both line numbers instead of two lists a reader
+had to match by eye. Verified on the live GTA IV `handling.dat` conflict
+(APC, AVAN, BUFFALO, … each paired); unit tests cover keyed records and
+INI-style settings.
+
 A fifth GTA V batch (the RSE5.3 sound pack) added readme-to-payload evidence:
 a readme line naming a payload's file or parent folder is attached to that
 manual step (`readme_evidence`, shown by `analyze` and `mod info`), so
