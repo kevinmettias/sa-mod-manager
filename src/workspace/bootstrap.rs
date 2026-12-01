@@ -1,0 +1,237 @@
+use crate::prelude::*;
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapCheck
+{
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: String,
+    pub(crate) required: bool,
+    pub(crate) present: bool,
+    pub(crate) ok: bool,
+    pub(crate) detail: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapReport
+{
+    pub(crate) version: u32,
+    pub(crate) game_root: String,
+    pub(crate) checks: Vec<BootstrapCheck>,
+    pub(crate) errors: usize,
+    pub(crate) warnings: usize,
+}
+
+pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
+{
+    let mut checks = Vec::new();
+    check_executable(game_root, &mut checks);
+    check_file(game_root, "silent-asi", "Silent ASI loader", "vorbisFile.dll", true, &mut checks);
+    check_file(game_root, "modloader-asi", "ModLoader ASI", "modloader.asi", true, &mut checks);
+    check_dir(game_root, "modloader", "ModLoader folder", "modloader", true, &mut checks);
+    check_file(game_root, "cleo-asi", "CLEO ASI", "CLEO.asi", true, &mut checks);
+    check_dir(game_root, "cleo", "CLEO folder", "CLEO", true, &mut checks);
+    check_file(game_root, "ola-asi", "Open Limit Adjuster ASI", "modloader/Open Limit Adjuster/III.VC.SA.LimitAdjuster.asi", false, &mut checks);
+    check_file(game_root, "crashinfo", "CrashInfo", "CrashInfo.SA.asi", false, &mut checks);
+    check_file(game_root, "nodep", "NoDEP", "_noDEP.asi", false, &mut checks);
+    check_essentials(game_root, &mut checks);
+    let errors = checks
+        .iter()
+        .filter(|check| check.required && !check.ok)
+        .count();
+    let warnings = checks
+        .iter()
+        .filter(|check| !check.required && !check.ok)
+        .count();
+    return BootstrapReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        checks,
+        errors,
+        warnings,
+    };
+}
+
+fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
+{
+    let exe = ["gta_sa.exe", "gta-sa.exe"]
+        .into_iter()
+        .map(|name| game_root.join(name))
+        .find(|path| path.is_file());
+    let Some(exe) = exe else {
+        checks.push(BootstrapCheck {
+            id: "exe".to_string(),
+            label: "Game executable".to_string(),
+            path: "gta_sa.exe | gta-sa.exe".to_string(),
+            required: true,
+            present: false,
+            ok: false,
+            detail: "No executable found".to_string(),
+        });
+        return;
+    };
+    let version = detect_game_version(&exe);
+    let laa = pe_large_address_aware(&exe);
+    let ok = version.is_cleo_supported() && laa.unwrap_or(false);
+    checks.push(BootstrapCheck {
+        id: "exe".to_string(),
+        label: "Game executable".to_string(),
+        path: exe.display().to_string(),
+        required: true,
+        present: true,
+        ok,
+        detail: format!(
+            "version {version}; LAA {}",
+            match laa
+            {
+                Some(true) => "yes",
+                Some(false) => "NO",
+                None => "unknown",
+            }
+        ),
+    });
+}
+
+fn check_file(
+    game_root: &Path,
+    id: &str,
+    label: &str,
+    relative: &str,
+    required: bool,
+    checks: &mut Vec<BootstrapCheck>,
+)
+{
+    let path = game_root.join(relative);
+    let present = path.is_file();
+    checks.push(BootstrapCheck {
+        id: id.to_string(),
+        label: label.to_string(),
+        path: relative.to_string(),
+        required,
+        present,
+        ok: present,
+        detail: if present { "present".to_string() } else { "missing".to_string() },
+    });
+}
+
+fn check_dir(
+    game_root: &Path,
+    id: &str,
+    label: &str,
+    relative: &str,
+    required: bool,
+    checks: &mut Vec<BootstrapCheck>,
+)
+{
+    let path = game_root.join(relative);
+    let present = path.is_dir();
+    checks.push(BootstrapCheck {
+        id: id.to_string(),
+        label: label.to_string(),
+        path: relative.to_string(),
+        required,
+        present,
+        ok: present,
+        detail: if present { "present".to_string() } else { "missing".to_string() },
+    });
+}
+
+fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
+{
+    const SUBMODS: [&str; 6] = [
+        "SilentPatch",
+        "Widescreen Fix by ThirteenAG",
+        "Windowed Mode",
+        "FramerateVigilante",
+        "RepairGTA",
+        "RunDLL32 Fix",
+    ];
+    let root = game_root.join("modloader").join("_ESSENTIALS");
+    for submod in SUBMODS
+    {
+        let present = root.join(submod).is_dir();
+        checks.push(BootstrapCheck {
+            id: format!("essentials.{submod}"),
+            label: format!("Essentials: {submod}"),
+            path: format!("modloader/_ESSENTIALS/{submod}"),
+            required: false,
+            present,
+            ok: present,
+            detail: if present { "present".to_string() } else { "missing".to_string() },
+        });
+    }
+}
+
+fn pe_large_address_aware(path: &Path) -> Option<bool>
+{
+    let bytes = fs::read(path).ok()?;
+    if bytes.len() < 0x40
+    {
+        return None;
+    }
+    let lfanew = u32::from_le_bytes(bytes[0x3C..0x40].try_into().ok()?) as usize;
+    if lfanew.saturating_add(24) > bytes.len()
+    {
+        return None;
+    }
+    if &bytes[lfanew..lfanew + 4] != b"PE\0\0"
+    {
+        return None;
+    }
+    let characteristics = u16::from_le_bytes(
+        bytes[lfanew + 4 + 18..lfanew + 4 + 20].try_into().ok()?,
+    );
+    return Some(characteristics & 0x0020 != 0);
+}
+
+/// Persist the observed sizes/hashes of present components as the local
+/// known-good baseline. Explicit and local; never used as publisher trust.
+pub(crate) fn learn_bootstrap_baseline(game_root: &Path) -> Result<PathBuf, AppError>
+{
+    let report = collect_bootstrap_report(game_root);
+    let mut observations = Vec::new();
+    for check in report.checks.iter().filter(|check| check.present)
+    {
+        let path = game_root.join(&check.path);
+        if !path.is_file()
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        observations.push(serde_json::json!({
+            "id": check.id,
+            "path": check.path,
+            "bytes": metadata.len(),
+            "sha256": sha256_file(&path)?,
+        }));
+    }
+    let path = state_directory(game_root).join("bootstrap-observed.json");
+    let text = serde_json::to_string_pretty(&serde_json::json!({
+        "version": 1,
+        "observations": observations,
+    }))
+    .map_err(|err| AppError::Tool(format!("serialize bootstrap baseline: {err}")))?;
+    fs::write(&path, format!("{text}\n"))?;
+    return Ok(path);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn missing_required_bootstrap_is_an_error()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        let report = collect_bootstrap_report(&root);
+        assert!(report.errors > 0);
+        assert!(report.checks.iter().any(|check| check.id == "exe" && !check.ok));
+        fs::remove_dir_all(&root).expect("remove the test fixture");
+    }
+}

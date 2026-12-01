@@ -188,6 +188,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "saves" => handle_saves_command(arguments),
         "save-history" => handle_saves_command(arguments),
         "adopt" => handle_adopt_command(arguments),
+        "bootstrap" => handle_bootstrap_command(arguments),
         "logs" => handle_logs_command(arguments),
         HELP_COMMAND | HELP_FLAG | HELP_SHORT_FLAG => {
             match arguments.first()

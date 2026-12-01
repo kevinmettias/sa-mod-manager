@@ -62,6 +62,7 @@ impl SanAndreasModUi
             save_files: Vec::new(),
             save_provenance: Vec::new(),
             adopt_report: None,
+            bootstrap_report: None,
             mod_meta: BTreeMap::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),

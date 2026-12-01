@@ -1,4 +1,5 @@
 ﻿mod adopt;
+mod bootstrap;
 mod cleo_deps;
 mod cleo_diagnostics;
 mod content_identity;
@@ -21,6 +22,9 @@ mod state;
 
 pub(crate) use adopt::{
     AdoptCandidate, AdoptReport, DirectChange, collect_adopt_report,
+};
+pub(crate) use bootstrap::{
+    BootstrapCheck, BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline,
 };
 pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
 pub(crate) use doctor::{

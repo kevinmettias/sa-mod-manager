@@ -19,6 +19,11 @@ impl SanAndreasModUi
         }
     }
 
+    pub(super) fn refresh_bootstrap(&mut self)
+    {
+        self.bootstrap_report = Some(collect_bootstrap_report(&self.game_root()));
+    }
+
     pub(super) fn refresh_adopt(&mut self)
     {
         match collect_adopt_report(&self.game_root())

@@ -174,6 +174,8 @@ pub(super) struct SanAndreasModUi
     pub(super) save_provenance: Vec<serde_json::Value>,
     /// Read-only discovery of the installed game for the Import tab.
     pub(super) adopt_report: Option<AdoptReport>,
+    /// On-demand runtime-layer verification for the Health tab.
+    pub(super) bootstrap_report: Option<BootstrapReport>,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,

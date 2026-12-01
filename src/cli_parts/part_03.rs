@@ -10,6 +10,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
+    "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
     "  profiles [game-root]             List profiles",

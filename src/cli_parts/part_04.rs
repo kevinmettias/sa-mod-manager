@@ -40,6 +40,74 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_bootstrap_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut learn = false;
+    let mut game_root = None;
+    let mut subcommand = "verify".to_string();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--learn" => learn = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => subcommand = other.to_string(),
+        }
+    }
+    if subcommand != "verify"
+    {
+        return Err(AppError::Usage(format!(
+            "unknown bootstrap subcommand `{subcommand}`; expected verify"
+        )));
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let report = collect_bootstrap_report(&game_root);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize bootstrap report: {err}")))?;
+        println!("{text}");
+    }
+    else
+    {
+        println!("bootstrap: {}", report.game_root);
+        for check in &report.checks
+        {
+            let status = if check.ok { "ok" } else if check.required { "MISSING" } else { "warn" };
+            println!("[{status}] {}: {}", check.label, check.detail);
+            if !check.ok
+            {
+                println!("  path: {}", check.path);
+            }
+        }
+        println!(
+            "summary: {} required error(s), {} optional warning(s)",
+            report.errors, report.warnings
+        );
+    }
+    if learn
+    {
+        let path = learn_bootstrap_baseline(&game_root)?;
+        println!("baseline: {}", path.display());
+    }
+    if report.errors > 0
+    {
+        std::process::exit(1);
+    }
+    return Ok(());
+}
+
 fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

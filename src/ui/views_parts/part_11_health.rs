@@ -14,6 +14,35 @@ impl SanAndreasModUi
             }
             ui.checkbox(&mut self.doctor_show_suppressed, "Show suppressed");
         });
+        ui.horizontal(|ui| {
+            if ui.button("Verify bootstrap").clicked()
+            {
+                self.refresh_bootstrap();
+            }
+            if let Some(report) = &self.bootstrap_report
+            {
+                ui.label(format!(
+                    "bootstrap: {} required error(s), {} optional warning(s)",
+                    report.errors, report.warnings
+                ));
+            }
+        });
+        if let Some(report) = &self.bootstrap_report
+        {
+            ui.collapsing("Bootstrap components", |ui| {
+                for check in &report.checks
+                {
+                    let status = if check.ok {
+                        "ok"
+                    } else if check.required {
+                        "MISSING"
+                    } else {
+                        "warn"
+                    };
+                    ui.monospace(format!("[{status}] {}: {}", check.label, check.detail));
+                }
+            });
+        }
         let Some(report) = &self.doctor else {
             ui.label("No doctor report yet.");
             return;
