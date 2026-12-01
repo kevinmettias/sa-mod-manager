@@ -25,6 +25,7 @@ pub(crate) use content::{
     modloader_conflicts, modloader_managed_profile_name, per_mod_flags, read_modloader_log,
     read_modloader_priorities,
 };
+pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
 pub(crate) use print::print_install_plan;
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};

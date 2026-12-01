@@ -410,7 +410,18 @@ mod tests
             "same"
         );
 
-        fs::remove_dir_all(&game_root)
-            .expect("the test fixture is created before this assertion reads it");
+        // Windows can transiently report DirectoryNotEmpty while a just-written
+        // backup/hardlink is still being finalized by the filesystem or AV.
+        let mut removed = false;
+        for _ in 0..5
+        {
+            if fs::remove_dir_all(&game_root).is_ok()
+            {
+                removed = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(removed, "test fixture directory could not be removed");
     }
 }

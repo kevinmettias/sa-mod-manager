@@ -188,6 +188,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     let activated_profile = collect_modloader_ini_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_dependency_findings(game_root, &mut findings);
+    collect_baseline_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
@@ -499,6 +500,34 @@ fn print_journal_mods(journal: &str)
     {
         println!("mods in run: {}", mods.join(", "));
     }
+}
+
+/// Report vanilla game files that no longer match the user's baseline.
+fn collect_baseline_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Ok(Some(diff)) = super::baseline::diff_baseline(game_root) else {
+        return;
+    };
+    if diff.is_clean()
+    {
+        return;
+    }
+    let mut evidence: Vec<String> = diff.changed.iter().take(8).cloned().collect();
+    evidence.extend(diff.missing.iter().take(8).cloned());
+    FindingDraft::new(
+        "baseline",
+        "baseline.drift",
+        Severity::Warning,
+        &format!(
+            "{} game file(s) differ from the baseline, {} missing",
+            diff.changed.len(),
+            diff.missing.len()
+        ),
+    )
+    .detail("The baseline captures the vanilla executable, data/config, IMG and GXT files.")
+    .evidence(evidence)
+    .fix("Review the changes; if intentional, run `baseline create` to accept them.")
+    .push(findings);
 }
 
 /// Report imported mods whose library source no longer matches its import

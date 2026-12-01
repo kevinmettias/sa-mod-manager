@@ -1,4 +1,5 @@
 ﻿mod adopt;
+mod baseline;
 mod bootstrap;
 mod cleo_deps;
 mod compat;
@@ -32,6 +33,7 @@ mod state_report;
 mod trash;
 
 pub(crate) use adopt::{AdoptReport, collect_adopt_report};
+pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_profile_conflicts, explain_target,
