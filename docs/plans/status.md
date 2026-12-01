@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A nineteenth batch finished the GTA IV `_2026-pack` Console set (six members:
+Anims, Clothing, Fences, Loading Screens, TBoGT Hud Colors, Vegetation),
+imported into the GTA IV `stress-test` profile with no new findings — the
+episode-only package routes as a normal ModLoader root, confirming the F33
+cumulative-variant rule on real data; remaining manual steps are OpenIV
+texture/`.wad` content.
+
 A doctor/adopt audit on the live SA stress profile found 0 errors and 0
 warnings, but the suggested `adopt --merge` for three unmanaged ModLoader
 folders is a no-op: each matches an already-imported mod whose roots target the
