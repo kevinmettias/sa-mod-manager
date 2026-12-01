@@ -573,6 +573,35 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             )
             .push(&mut findings);
         }
+        // The 4GB/LAA flag matters for memory-heavy mods; Juiced usually sets it.
+        if let Some(laa) = super::bootstrap::pe_large_address_aware(&game_root.join("SR2_pc.exe"))
+        {
+            if laa
+            {
+                FindingDraft::new(
+                    "bootstrap",
+                    "saints-row.laa",
+                    Severity::Info,
+                    "SR2_pc.exe is large-address-aware",
+                )
+                .detail("The 4GB address-space patch is applied.")
+                .push(&mut findings);
+            }
+            else
+            {
+                FindingDraft::new(
+                    "bootstrap",
+                    "saints-row.laa_missing",
+                    Severity::Warning,
+                    "SR2_pc.exe is not large-address-aware",
+                )
+                .detail(
+                    "Memory-heavy mods may crash without the 4GB patch; Juiced or a LAA patcher enables it.",
+                )
+                .fix("Apply the 4GB/LAA patch with the game's own tool; the manager never patches the executable.")
+                .push(&mut findings);
+            }
+        }
         if mods.is_dir() && !juiced && count_files(&mods) > 0
         {
             FindingDraft::new(

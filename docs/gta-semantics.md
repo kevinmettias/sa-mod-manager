@@ -117,9 +117,10 @@ Saints Row specifics:
   as bootstrap/patch content rather than adoptable mods. `doctor` reports the
   Mods inventory (file/folder counts and how many are Juiced core) and, on SR2,
   detects Juiced, the unpatched executable backup (`SR2_pc.exe.bak` /
-  `sr2_pc_unpatched.exe`), the `patches/` xdelta assets and any missing-Juiced
-  condition. Packages containing `.vcdiff`/`.xdelta` are flagged as manual
-  patcher work; the manager never edits the executable or applies patches.
+  `sr2_pc_unpatched.exe`), the `patches/` xdelta assets, the executable’s
+  large-address-aware (4GB) flag and any missing-Juiced condition. Packages
+  containing `.vcdiff`/`.xdelta` are flagged as manual patcher work; the manager
+  never edits the executable or applies patches.
 - **Saves** — SR2: `%LOCALAPPDATA%\THQ\Saints Row 2` (`*.bbsave`,
   `profile.dat`, `settings.dat`). SR3/Remastered: Steam cloud
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a

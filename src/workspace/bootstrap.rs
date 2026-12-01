@@ -182,7 +182,7 @@ fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
     }
 }
 
-fn pe_large_address_aware(path: &Path) -> Option<bool>
+pub(crate) fn pe_large_address_aware(path: &Path) -> Option<bool>
 {
     let bytes = fs::read(path).ok()?;
     if bytes.len() < 0x40
