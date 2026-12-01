@@ -137,7 +137,15 @@ fn write_mod_config_install_root(
         "      \"source\": \"{}\",",
         json_escape(&op.source_root)
     )?;
-    let target = target_template(&op.target_kind, &plan.package_id);
+    // Record the target the plan actually resolved (it is adapter-aware: GTA IV
+    // routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
+    // back to the template only if the root is outside the game root, which
+    // should not happen for a valid plan.
+    let target = match op.target_root.strip_prefix(&plan.game_root) {
+        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
+        Ok(relative) => normalize_path(&relative.display().to_string()),
+        Err(_) => target_template(&op.target_kind, &plan.package_id),
+    };
     writeln!(file, "      \"target\": \"{}\",", json_escape(&target))?;
     writeln!(file, "      \"kind\": \"{}\",", op.target_kind)?;
     writeln!(file, "      \"enabled\": true,")?;

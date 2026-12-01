@@ -42,7 +42,56 @@ impl SanAndreasModUi
         ui.separator();
         self.workflow_panel(ui);
         ui.separator();
+        self.game_descriptor_panel(ui);
+        ui.separator();
         self.recent_signal_panel(ui);
+    }
+
+    /// Adapter/strategy information for the selected install, rendered from the
+    /// same descriptor the CLI uses (no SA-only assumptions on this page).
+    fn game_descriptor_panel(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(install) = discover_install_at(&self.game_root()) else {
+            ui.weak("No supported game install detected at the selected folder.");
+            return;
+        };
+        ui.strong("Game");
+        ui.label(format!(
+            "{} [{}]",
+            install.display_name,
+            install.adapter.as_str()
+        ));
+        ui.weak(&install.root);
+        for variant in &install.variants
+        {
+            ui.label(format!("{} ({})", variant.display_name, variant.id));
+            ui.weak(format!(
+                "placement {} · launch {} · saves {} · bootstrap {}",
+                variant.strategies.placement,
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            ));
+            if !variant.episodes.is_empty()
+            {
+                ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
+            }
+        }
+    }
+}
+
+/// A compact descriptor for non-SA installs, whose layout is not the
+/// ModLoader/CLEO/ASI set the SA infrastructure list checks.
+fn game_descriptor_summary(ui: &mut egui::Ui, install: &GameInstall)
+{
+    ui.label(&install.display_name);
+    for variant in &install.variants
+    {
+        ui.weak(format!("{} ({})", variant.display_name, variant.id));
+        ui.weak(format!(
+            "plugins: {} · saves: {}",
+            variant.strategies.placement, variant.strategies.saves
+        ));
     }
 }
 

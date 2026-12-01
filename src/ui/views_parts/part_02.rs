@@ -7,7 +7,14 @@ impl SanAndreasModUi
     {
         ui.add_space(UI_SMALL_GAP);
         ui.strong("Game Setup");
-        game_setup_summary(ui, &self.state.infrastructure);
+        let install = discover_install_at(&self.game_root());
+        match &install
+        {
+            Some(install) if install.adapter != GameAdapterId::GtaSa => {
+                game_descriptor_summary(ui, install);
+            }
+            _ => game_setup_summary(ui, &self.state.infrastructure),
+        }
         ui.separator();
         ui.strong("Filters");
         ui.separator();
