@@ -536,6 +536,9 @@ fn create_local_package(
         .map(|install| install.adapter == GameAdapterId::GtaIv)
         .unwrap_or(false);
     let (target, kind) = local_package_root(candidate, gta_iv);
+    // "modloader-folder" is an SA shape; an adopted GTA IV folder is a mixed
+    // tree of plugins/scripts/update content.
+    let shape = if gta_iv { "mixed" } else { "modloader-folder" };
     let config = serde_json::json!({
         "version": 1,
         "id": id,
@@ -543,7 +546,7 @@ fn create_local_package(
         "package": candidate.path,
         "source_root": candidate.path,
         "enabled": true,
-        "shape": "modloader-folder",
+        "shape": shape,
         "review": "auto",
         "install_roots": [{
             "source": ".",
@@ -606,6 +609,7 @@ mod tests
         for entry in &profile.mods
         {
             let config = read_mod_config_json(&entry.config).expect("mod config was written");
+            assert_eq!(config.shape.as_deref(), Some("mixed"));
             for root in &config.install_roots
             {
                 // GTA IV has no modloader folder; adopted roots point at the
