@@ -53,6 +53,15 @@ cargo run -- trash restore <batch>
 cargo run -- trash empty --yes
 cargo run -- mod remove <mod-id> --yes
 
+# Vanilla baseline, conflicts, and ModLoader housekeeping
+cargo run -- baseline create
+cargo run -- baseline diff
+cargo run -- conflicts <profile>
+cargo run -- modloader prune --dry-run
+cargo run -- doctor --fix
+cargo run -- profile-ignore <profile> weapon.dat
+cargo run -- profile-priority <profile> "Proper Fixes" 80
+
 # Save policy, snapshots, and provenance
 cargo run -- saves discover
 cargo run -- saves policy
