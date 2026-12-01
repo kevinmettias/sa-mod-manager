@@ -23,6 +23,97 @@ impl SanAndreasModUi
         self.bootstrap_report = Some(collect_bootstrap_report(&self.game_root()));
     }
 
+    /// Load restorable trash batches for the Health tab. Reads only manifests and
+    /// sizes, so it can run on demand rather than every frame.
+    pub(super) fn refresh_trash(&mut self)
+    {
+        self.trash_checked = true;
+        match list_trash(&self.game_root())
+        {
+            Ok(batches) => {
+                self.trash_batches = batches;
+                self.last_error = None;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_restore_trash(&mut self, batch_name: &str)
+    {
+        let Some(batch) = self
+            .trash_batches
+            .iter()
+            .find(|batch| batch.name == batch_name)
+        else {
+            return;
+        };
+        let count = batch.entries.len();
+        let replace = if self.force_trash_restore
+        {
+            ", replacing files that exist now"
+        }
+        else
+        {
+            ""
+        };
+        self.request_confirm(PendingConfirm {
+            title: "Restore trash".to_string(),
+            message: format!(
+                "Restore {count} item(s) from trash batch `{batch_name}` to their original locations{replace}?"
+            ),
+            confirm_label: "Restore".to_string(),
+            action: ConfirmAction::RestoreTrash(batch_name.to_string()),
+        });
+    }
+
+    pub(super) fn restore_trash_batch(&mut self, batch_name: &str)
+    {
+        let game_root = self.game_root();
+        let force = self.force_trash_restore;
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| restore_trash(&game_root, batch_name, force));
+        match result
+        {
+            Ok(restored) => {
+                self.last_error = None;
+                self.status = format!("restored {restored} item(s) from trash");
+                self.refresh();
+                self.refresh_trash();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_empty_trash(&mut self)
+    {
+        let count = self.trash_batches.len();
+        self.request_confirm(PendingConfirm {
+            title: "Empty trash".to_string(),
+            message: format!(
+                "Permanently delete {count} trash batch(es)? This cannot be undone."
+            ),
+            confirm_label: "Delete".to_string(),
+            action: ConfirmAction::EmptyTrash,
+        });
+    }
+
+    pub(super) fn empty_trash_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match empty_trash(&game_root, None)
+        {
+            Ok((batches, bytes)) => {
+                self.last_error = None;
+                self.status = format!(
+                    "emptied {batches} trash batch(es), freed {}",
+                    human_bytes(bytes)
+                );
+                self.refresh_trash();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn refresh_adopt(&mut self)
     {
         match collect_adopt_report(&self.game_root())

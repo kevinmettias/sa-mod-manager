@@ -85,6 +85,9 @@ impl SanAndreasModUi
             save_provenance: Vec::new(),
             adopt_report: None,
             bootstrap_report: None,
+            trash_batches: Vec::new(),
+            trash_checked: false,
+            force_trash_restore: false,
             mod_meta: BTreeMap::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),
@@ -310,6 +313,8 @@ impl SanAndreasModUi
             ConfirmAction::CleanRunRecord(record) => self.cleanup_pending_run_record(record),
             ConfirmAction::CleanFinishedRuns => self.cleanup_stale_pending_runs(),
             ConfirmAction::DeleteProfile(name) => self.delete_selected_profile(&name),
+            ConfirmAction::RestoreTrash(name) => self.restore_trash_batch(&name),
+            ConfirmAction::EmptyTrash => self.empty_trash_now(),
         }
     }
 }

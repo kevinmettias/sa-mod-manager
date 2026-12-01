@@ -206,6 +206,12 @@ pub(super) struct SanAndreasModUi
     pub(super) adopt_report: Option<AdoptReport>,
     /// On-demand runtime-layer verification for the Health tab.
     pub(super) bootstrap_report: Option<BootstrapReport>,
+    /// Restorable trash batches, loaded on demand for the Health tab.
+    pub(super) trash_batches: Vec<TrashBatch>,
+    /// Whether the trash list has been loaded at least once this session.
+    pub(super) trash_checked: bool,
+    /// Allow a trash restore to replace files that exist at the original path.
+    pub(super) force_trash_restore: bool,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,
@@ -253,6 +259,8 @@ pub(super) enum ConfirmAction
     CleanRunRecord(PendingRunRecord),
     CleanFinishedRuns,
     DeleteProfile(String),
+    RestoreTrash(String),
+    EmptyTrash,
 }
 
 /// A long-running operation executing off the UI thread. The UI polls

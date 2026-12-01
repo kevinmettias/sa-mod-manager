@@ -102,5 +102,5 @@ pub(crate) use state::{ensure_state, init_state};
 pub(crate) use run_plan::collect_run_plan;
 pub(crate) use rules::priority_constraints;
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
-pub(crate) use trash::{empty_trash, list_trash, restore_trash};
+pub(crate) use trash::{TrashBatch, empty_trash, list_trash, restore_trash};
 pub(crate) use wrap::export_wrap;

@@ -484,6 +484,7 @@ impl SanAndreasModUi
                     }
                 );
                 self.refresh();
+                self.refresh_trash();
             }
             Err(err) => self.record_error(err),
         }
@@ -794,6 +795,7 @@ impl SanAndreasModUi
                 self.last_error = None;
                 self.status = format!("collect: {}", report.summary());
                 self.refresh();
+                self.refresh_trash();
             }
             Err(err) => self.record_error(err),
         }

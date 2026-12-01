@@ -1,4 +1,7 @@
 
+/// Trash batches listed in the Health tab before the list is truncated.
+const TRASH_VISIBLE_BATCHES: usize = 20;
+
 impl SanAndreasModUi
 {
     /// The Health tab: the same findings as `doctor`, with explicit refresh so no
@@ -118,6 +121,67 @@ impl SanAndreasModUi
                         ui.weak("no fetch source configured in the dependency catalog");
                     }
                 }
+            }
+        });
+        ui.collapsing("Trash", |ui| {
+            if !self.trash_checked
+            {
+                self.refresh_trash();
+            }
+            ui.label(
+                "Removed mods, old journals/backups and stale ModLoader sections move to a \
+                 restorable trash batch instead of being deleted.",
+            );
+            ui.horizontal(|ui| {
+                if ui.button("Refresh").clicked()
+                {
+                    self.refresh_trash();
+                }
+                ui.checkbox(&mut self.force_trash_restore, "Replace files that exist now")
+                    .on_hover_text(
+                        "Without this, a restore refuses before moving anything when an original \
+                         path already exists.",
+                    );
+            });
+            if self.trash_batches.is_empty()
+            {
+                ui.weak("Trash is empty.");
+                return;
+            }
+            let mut restore: Option<String> = None;
+            for batch in self.trash_batches.iter().take(TRASH_VISIBLE_BATCHES)
+            {
+                ui.horizontal(|ui| {
+                    ui.monospace(&batch.name);
+                    ui.weak(format!(
+                        "{} item(s), {} — {}",
+                        batch.entries.len(),
+                        human_bytes(batch.bytes),
+                        human_datetime(batch.created_unix)
+                    ));
+                    if ui.small_button("restore").clicked()
+                    {
+                        restore = Some(batch.name.clone());
+                    }
+                });
+            }
+            if self.trash_batches.len() > TRASH_VISIBLE_BATCHES
+            {
+                ui.weak(format!(
+                    "{} more batch(es) not shown",
+                    self.trash_batches.len() - TRASH_VISIBLE_BATCHES
+                ));
+            }
+            if let Some(name) = restore
+            {
+                self.request_restore_trash(&name);
+            }
+            if ui
+                .button("Empty all trash")
+                .on_hover_text("Permanently delete every trash batch; cannot be undone")
+                .clicked()
+            {
+                self.request_empty_trash();
             }
         });
         let Some(report) = &self.doctor else {
