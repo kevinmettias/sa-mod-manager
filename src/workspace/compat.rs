@@ -398,6 +398,49 @@ pub(crate) fn winner_override_problems(
     return Ok(problems);
 }
 
+/// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
+/// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
+/// and whole-file `update.rpf` replacements (no merge with loose overlays).
+pub(crate) fn collect_gta_iv_warnings(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let mut warnings = Vec::new();
+    let mut commandline: Vec<String> = Vec::new();
+    for entry in &index.entries
+    {
+        match entry.target.to_ascii_lowercase().as_str()
+        {
+            "commandline.txt" => commandline.extend(entry.providers.iter().cloned()),
+            "gtaiv.exe" => warnings.push(format!(
+                "{} replaces GTAIV.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades",
+                entry.providers.join(", ")
+            )),
+            "update/update.rpf" => warnings.push(format!(
+                "{} replaces update/update.rpf wholesale; loose update/ overlays (FusionFix etc.) and other mods' edits inside the archive will not merge",
+                entry.providers.join(", ")
+            )),
+            _ => {}
+        }
+    }
+    if !commandline.is_empty()
+    {
+        commandline.sort();
+        commandline.dedup();
+        warnings.push(format!(
+            "{} mod(s) provide commandline.txt ({}); only the last copied one is used and it overrides the launch flags this profile sets",
+            commandline.len(),
+            commandline.join(", ")
+        ));
+    }
+    warnings.sort();
+    warnings.dedup();
+    return Ok(warnings);
+}
+
 fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
 {
     if rule.when.is_empty()
@@ -516,6 +559,51 @@ mod tests
             ),
             None
         );
+    }
+
+    #[test]
+    fn gta_iv_content_hazards_are_reported()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gta-iv-hazards-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source_root = state.join("library").join("iv").join("source");
+        fs::create_dir_all(source_root.join("files")).expect("create fixture");
+        fs::write(
+            source_root.join("files").join("commandline.txt"),
+            b"-norestrictions",
+        )
+        .expect("write fixture");
+        fs::write(source_root.join("files").join("GTAIV.exe"), b"exe")
+            .expect("write fixture");
+        let config_dir = state.join("mods").join("iv");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"iv","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                source_root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"iv","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let warnings = collect_gta_iv_warnings(&root, "p").expect("warnings");
+        assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
+        assert!(warnings.iter().any(|line| line.contains("GTAIV.exe")));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

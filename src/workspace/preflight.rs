@@ -236,6 +236,20 @@ pub(crate) fn preflight_profile_verified(
             }
         }
     }
+    // GTA IV content hazards that need no compatibility catalog: replaced
+    // executables/archives and a mod-provided commandline.txt.
+    if discover_install_at(game_root)
+        .map(|install| install.adapter == GameAdapterId::GtaIv)
+        .unwrap_or(false)
+    {
+        match super::compat::collect_gta_iv_warnings(game_root, profile_name)
+        {
+            Ok(warnings) => outcome.warnings.extend(warnings),
+            Err(err) => outcome.warnings.push(format!(
+                "GTA IV content hazards could not be checked against profile content: {err}"
+            )),
+        }
+    }
     // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
     // Row loose files conflict the same way), so it runs for every install.
     match super::compat::collect_profile_conflicts(game_root, profile_name)
