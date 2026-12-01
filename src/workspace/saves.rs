@@ -310,6 +310,7 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             }
         }
     };
+    let mut sr2_local = false;
     match adapter
     {
         Some(GameAdapterId::GtaIv) =>
@@ -319,8 +320,13 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             add(&["Rockstar Games", "EFLC"]);
         }
         Some(GameAdapterId::GtaV) => add(&["Rockstar Games", "GTA V"]),
-        Some(GameAdapterId::SaintsRow2)
-        | Some(GameAdapterId::SaintsRow3)
+        Some(GameAdapterId::SaintsRow2) =>
+        {
+            // SR2 keeps saves and settings beside its local game data.
+            sr2_local = true;
+            add(&["My Games", "Saints Row 2"]);
+        }
+        Some(GameAdapterId::SaintsRow3)
         | Some(GameAdapterId::SaintsRow3Remastered) =>
         {
             add(&["My Games", "Saints Row"]);
@@ -330,6 +336,17 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             add(&["GTA San Andreas User Files"]);
             add(&["Rockstar Games", "GTA IV"]);
         }
+    }
+    if sr2_local
+        && let Some(local) = env::var_os("LOCALAPPDATA")
+    {
+        // Preferred over the Documents fallback.
+        candidates.insert(
+            0,
+            PathBuf::from(local)
+                .join("THQ")
+                .join("Saints Row 2"),
+        );
     }
     // USERPROFILE\OneDrive and the OneDrive env var often resolve to the same
     // folder; deduplicate so the ambiguity check does not warn about one path
@@ -382,9 +399,40 @@ pub(crate) fn scan_saves_for_adapter(
     {
         Some(GameAdapterId::GtaIv) => return scan_rstar_saves(root, "sgta4"),
         Some(GameAdapterId::GtaV) => return scan_rstar_saves(root, "sgta5"),
+        Some(GameAdapterId::SaintsRow2) => return scan_saints_row2_saves(root),
         _ => {}
     }
     return scan_saves(root);
+}
+
+/// Saints Row 2 saves are `*.bbsave` files beside `profile.dat`/`settings.dat`
+/// under `%LOCALAPPDATA%\THQ\Saints Row 2`.
+fn scan_saints_row2_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let files = collect_files_recursive(root)?;
+    let mut saves = Vec::new();
+    for path in files
+    {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        if !name.to_ascii_lowercase().ends_with(".bbsave")
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        saves.push(SaveFile {
+            slot: None,
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(saves);
 }
 
 /// Rockstar profile saves: `SGTA4xx` (GTA IV/EFLC) and `SGTA5xxx` (GTA V) live
@@ -540,6 +588,21 @@ fn snapshot_candidates_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<PathBuf>, AppError>
 {
+    if adapter == Some(GameAdapterId::SaintsRow2)
+    {
+        let files = collect_files_recursive(root)?;
+        return Ok(files
+            .into_iter()
+            .filter(|path| {
+                let name = path
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
+            })
+            .collect());
+    }
     if matches!(
         adapter,
         Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
@@ -1292,6 +1355,26 @@ mod tests
             .to_string_lossy()
             .to_ascii_lowercase()
             .contains("gta iv"));
+    }
+
+    #[test]
+    fn saints_row2_bbsave_saves_are_found()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-sr2-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("_100.bbsave"), b"one").expect("write fixture");
+        fs::write(root.join("_101.bbsave"), b"two").expect("write fixture");
+        fs::write(root.join("settings.dat"), b"settings").expect("write fixture");
+
+        let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow2))
+            .expect("scan");
+        assert_eq!(saves.len(), 2);
+        assert!(saves.iter().all(|save| save.slot.is_none()));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

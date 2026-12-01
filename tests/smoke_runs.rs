@@ -745,3 +745,58 @@ fn gta_v_lml_overlay_keeps_its_tree()
     assert!(!expected.exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// Saints Row 2 mods live under the game-root Mods/ folder; adoption must
+/// reference those folders in place.
+#[test]
+fn saints_row2_adopt_cli_creates_identity_roots()
+{
+    let root = temp_root("sr2-adopt");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    fs::create_dir_all(root.join("Mods").join("Juiced Textures")).expect("create mods");
+    fs::write(
+        root.join("Mods").join("Juiced Textures").join("a.xtbl"),
+        b"x",
+    )
+    .expect("write mod file");
+
+    run(
+        &root,
+        &[
+            "adopt",
+            "--apply",
+            "--profile",
+            "adopted-sr2",
+            "--game",
+            &game,
+        ],
+    );
+
+    let profile_path = root
+        .join(".sa-mod-manager")
+        .join("profiles")
+        .join("adopted-sr2.json");
+    let profile: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
+            .expect("parse profile");
+    let mut targets: Vec<String> = Vec::new();
+    for entry in profile["mods"].as_array().expect("profile mods")
+    {
+        let config_path = entry["config"].as_str().expect("config path");
+        let config: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(config_path).expect("read mod config"))
+                .expect("parse mod config");
+        for root in config["install_roots"].as_array().expect("install roots")
+        {
+            assert_ne!(root["kind"].as_str(), Some("modloader"));
+            targets.push(root["target"].as_str().unwrap_or_default().to_string());
+        }
+    }
+    assert!(targets
+        .iter()
+        .any(|target| target == "Mods/Juiced Textures"));
+    assert!(!targets.iter().any(|target| target.starts_with("modloader/")));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

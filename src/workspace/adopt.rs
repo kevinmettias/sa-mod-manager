@@ -64,8 +64,10 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                     &["mods", "scripts", "lml", "plugins"],
                 ));
             }
+            GameAdapterId::SaintsRow2 => {
+                return Ok(collect_saints_row2_adopt(game_root, &install));
+            }
             GameAdapterId::GtaSa
-            | GameAdapterId::SaintsRow2
             | GameAdapterId::SaintsRow3
             | GameAdapterId::SaintsRow3Remastered => {}
         }
@@ -108,6 +110,74 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
         direct_changes,
         warnings,
     });
+}
+
+/// Saints Row 2 mods live as folders under the game-root `Mods/` directory,
+/// loaded by the Juiced patch. Each subfolder becomes one identity root.
+fn collect_saints_row2_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
+{
+    let mut candidates = Vec::new();
+    let mods_root = game_root.join("Mods");
+    if let Ok(entries) = fs::read_dir(&mods_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            if !path.is_dir()
+            {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            let files = collect_files_recursive(&path).unwrap_or_default();
+            if files.is_empty()
+            {
+                continue;
+            }
+            let bytes = files
+                .iter()
+                .filter_map(|file| fs::metadata(file).ok())
+                .map(|metadata| metadata.len())
+                .sum();
+            candidates.push(AdoptCandidate {
+                folder: format!("Mods/{name}"),
+                path: path.display().to_string(),
+                files: files.len(),
+                bytes,
+                matched_mod: None,
+                confidence: 0.0,
+                evidence: vec![format!("Mods/{name}/ tree")],
+            });
+        }
+    }
+    candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
+    let mut bootstrap = Vec::new();
+    for (label, relative) in [
+        ("SR2_pc.exe", "SR2_pc.exe"),
+        ("Patched exe backup", "SR2_pc.exe.bak"),
+        ("Juiced patch", "Juiced"),
+        ("Juiced launcher", "JuicedSteamXDel.bat"),
+    ] {
+        if game_root.join(relative).exists()
+        {
+            bootstrap.push(format!("{label}: {relative}"));
+        }
+    }
+    return AdoptReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        profile: read_active_profile(game_root),
+        candidates,
+        bootstrap,
+        root_asis: Vec::new(),
+        cleo_files: 0,
+        direct_changes: Vec::new(),
+        warnings: vec![
+            format!("adapter: {}", install.adapter.as_str()),
+            "Adopted Mods/ folders are referenced in place; nothing is copied.".to_string(),
+            "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
+                .to_string(),
+        ],
+    };
 }
 
 fn collect_loose_adopt(
@@ -572,7 +642,9 @@ fn create_local_package(
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let identity = matches!(
         adapter,
-        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+        Some(GameAdapterId::GtaIv)
+            | Some(GameAdapterId::GtaV)
+            | Some(GameAdapterId::SaintsRow2)
     );
     let (target, kind) = local_package_root(candidate, identity);
     // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.

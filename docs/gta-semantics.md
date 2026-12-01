@@ -99,3 +99,16 @@ already in a package keeps its relative layout. VPP/xdelta/Juiced archive editin
 not implemented — packages containing `.vpp_pc` are classified `img-pack` and require
 review, and `doctor` reports packed archives as manual work. Use the game's own
 mod loader or the packer's tool, then import the loose result.
+
+Saints Row 2 specifics:
+
+- **Mods folder** — SR2 mods are folders under the game-root `Mods/` directory,
+  loaded by the Juiced patch (`Juiced/`, `JuicedSteamXDel.bat`). `adopt` lists each
+  `Mods/<folder>` as an identity root (referenced in place, nothing copied);
+  `doctor` reports the Mods inventory, detects Juiced and a patched
+  `SR2_pc.exe.bak`, and warns when Mods content exists without Juiced.
+- **Saves** — `%LOCALAPPDATA%\THQ\Saints Row 2`: `*.bbsave` files plus
+  `profile.dat`/`settings.dat`; discovery and snapshots use that folder first,
+  with `Documents\My Games\Saints Row 2` as a fallback.
+- **Packed archives** — `.vpp_pc` edits stay manual; the manager gates and
+  reports them rather than writing untested formats.
