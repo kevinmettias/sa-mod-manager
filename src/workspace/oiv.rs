@@ -11,7 +11,17 @@ pub(crate) struct OivExportRequest<'a>
     pub(crate) destination: &'a str,
     pub(crate) source_subdir: Option<&'a str>,
     pub(crate) output: Option<&'a Path>,
+    /// Extra extensions or file names to include beyond the content defaults.
+    pub(crate) includes: &'a [String],
+    pub(crate) all_files: bool,
 }
+
+/// Content extensions packaged by default. Readmes, URLs and images are not
+/// RPF payloads and only bloat the scaffold; `--all-files` overrides this.
+const DEFAULT_OIV_EXTENSIONS: [&str; 22] = [
+    "asi", "dll", "wdr", "wdd", "wtd", "wft", "dff", "txd", "col", "ide", "ipl",
+    "dat", "tbl", "xtbl", "gxt", "lua", "cs", "sco", "ini", "xml", "json", "wpl",
+];
 
 pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppError>
 {
@@ -40,6 +50,8 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
         request.archive,
         request.destination,
         &output,
+        request.includes,
+        request.all_files,
     );
 }
 
@@ -50,6 +62,8 @@ pub(crate) fn build_oiv_package(
     archive: &str,
     destination: &str,
     output: &Path,
+    includes: &[String],
+    all_files: bool,
 ) -> Result<PathBuf, AppError>
 {
     let archive_rel = validate_relative_path(archive, "archive")?;
@@ -71,6 +85,10 @@ pub(crate) fn build_oiv_package(
     let mut additions: Vec<(String, String)> = Vec::new();
     for file in collect_files_recursive(source_dir)?
     {
+        if !all_files && !oiv_file_is_content(&file, includes)
+        {
+            continue;
+        }
         let relative = file.strip_prefix(source_dir).unwrap_or(&file);
         let relative_text = relative
             .components()
@@ -102,6 +120,28 @@ pub(crate) fn build_oiv_package(
     write_oiv_readme(output, &archive_rel, &destination_rel, &additions)?;
     write_oiv_plan(output, &archive_rel, &destination_rel, &additions)?;
     return Ok(output.to_path_buf());
+}
+
+fn oiv_file_is_content(file: &Path, includes: &[String]) -> bool
+{
+    let name = file
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let extension = file
+        .extension()
+        .and_then(OsStr::to_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if DEFAULT_OIV_EXTENSIONS.contains(&extension.as_str())
+    {
+        return true;
+    }
+    return includes.iter().any(|include| {
+        let token = include.trim().trim_start_matches('.').to_ascii_lowercase();
+        !token.is_empty() && (token == extension || token == name)
+    });
 }
 
 fn mod_source_root(game_root: &Path, mod_id: &str) -> Result<PathBuf, AppError>
@@ -259,23 +299,47 @@ mod tests
     }
 
     #[test]
-    fn builds_assembly_and_copies_files_into_the_package()
+    fn builds_assembly_and_copies_content_files_only()
     {
         let root = test_root("build");
         let source = root.join("source");
         fs::create_dir_all(source.join("models")).expect("create fixture");
         fs::write(source.join("models/car.wdr"), b"wdr").expect("write fixture");
+        fs::write(source.join("README.txt"), b"readme").expect("write fixture");
         let output = root.join("pkg");
 
-        build_oiv_package(&source, "update/update.rpf", "common/data", &output)
-            .expect("package builds");
+        build_oiv_package(
+            &source,
+            "update/update.rpf",
+            "common/data",
+            &output,
+            &[],
+            false,
+        )
+        .expect("package builds");
 
         assert!(output.join("files/models/car.wdr").is_file());
+        assert!(!output.join("files/README.txt").exists(), "readme is not RPF content");
         let assembly = fs::read_to_string(output.join("assembly.xml")).expect("read assembly");
         assert!(assembly.contains("<archive path=\"update/update.rpf\">"));
         assert!(assembly.contains("source=\"files/models/car.wdr\">common/data/models/car.wdr<"));
+        assert!(!assembly.contains("README.txt"));
         assert!(output.join("plan.json").is_file());
         assert!(output.join("README.txt").is_file());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn all_files_includes_non_content()
+    {
+        let root = test_root("all_files");
+        let source = root.join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("notes.txt"), b"notes").expect("write fixture");
+        let output = root.join("pkg");
+        build_oiv_package(&source, "update/update.rpf", "data", &output, &[], true)
+            .expect("package builds");
+        assert!(output.join("files/notes.txt").is_file());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -287,17 +351,17 @@ mod tests
         fs::create_dir_all(&source).expect("create fixture");
         fs::write(source.join("a.txt"), b"a").expect("write fixture");
 
-        let non_rpf = build_oiv_package(&source, "update/update.img", "data", &root.join("p1"))
+        let non_rpf = build_oiv_package(&source, "update/update.img", "data", &root.join("p1"), &[], false)
             .expect_err("non-rpf archive refused")
             .to_string();
         assert!(non_rpf.contains(".rpf"));
 
-        let escape = build_oiv_package(&source, "../outside.rpf", "data", &root.join("p2"))
+        let escape = build_oiv_package(&source, "../outside.rpf", "data", &root.join("p2"), &[], false)
             .expect_err("archive escape refused")
             .to_string();
         assert!(escape.contains("invalid archive path"));
 
-        let escape_dest = build_oiv_package(&source, "update/update.rpf", "../data", &root.join("p3"))
+        let escape_dest = build_oiv_package(&source, "update/update.rpf", "../data", &root.join("p3"), &[], false)
             .expect_err("destination escape refused")
             .to_string();
         assert!(escape_dest.contains("invalid destination"));

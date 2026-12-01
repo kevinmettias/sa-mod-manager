@@ -243,6 +243,8 @@ fn handle_oiv_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut destination = String::new();
     let mut source_subdir: Option<String> = None;
     let mut output: Option<PathBuf> = None;
+    let mut includes: Vec<String> = Vec::new();
+    let mut all_files = false;
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
     {
@@ -271,6 +273,13 @@ fn handle_oiv_command(arguments: Vec<String>) -> Result<(), AppError>
                         .ok_or_else(|| usage_error("--output requires a folder"))?,
                 ));
             }
+            "--include" => {
+                includes.push(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--include requires an extension or file name"))?,
+                );
+            }
+            "--all-files" => all_files = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -298,6 +307,8 @@ fn handle_oiv_command(arguments: Vec<String>) -> Result<(), AppError>
         destination: &destination,
         source_subdir: source_subdir.as_deref(),
         output: output.as_deref(),
+        includes: &includes,
+        all_files,
     })?;
     println!("oiv package: {}", path.display());
     println!("apply it manually in OpenIV; the manager did not touch the game.");
