@@ -87,7 +87,7 @@ mod prelude
         collect_dependency_status, export_oiv, fetch_dependency,
         print_dependencies, OivExportRequest, write_catalog_template, run_gc, run_gc_with,
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash,
-        plan_mod_removal, remove_mod,
+        plan_mod_removal, remove_mod, export_wrap,
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
         import_package_with_options,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,

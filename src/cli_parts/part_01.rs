@@ -245,6 +245,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "baseline" => handle_baseline_command(arguments),
         "modloader" => handle_modloader_command(arguments),
         "mod" => handle_mod_command(arguments),
+        "wrap" => handle_wrap_command(arguments),
         "profile-for-save" => handle_profile_for_save_command(arguments),
         "reconstruct" => handle_reconstruct_command(arguments),
         "compat" => handle_compat_command(arguments),

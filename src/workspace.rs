@@ -33,6 +33,7 @@ mod separators;
 mod state;
 mod state_report;
 mod trash;
+mod wrap;
 
 pub(crate) use adopt::{AdoptReport, collect_adopt_report};
 pub(crate) use baseline::{create_baseline, diff_baseline};
@@ -97,3 +98,4 @@ pub(crate) use state::{ensure_state, init_state};
 pub(crate) use rules::priority_constraints;
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
 pub(crate) use trash::{empty_trash, list_trash, restore_trash};
+pub(crate) use wrap::export_wrap;
