@@ -1281,11 +1281,15 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile = None;
     let mut overrides = SavePolicyOverrides::default();
     let mut positional = Vec::new();
+    let mut force = false;
+    let mut yes = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
+            "--force" => force = true,
+            "--yes" => yes = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -1352,6 +1356,30 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
             return Ok(());
         }
         "history" => return print_saves_history(&game_root),
+        "record" => {
+            let recorded = record_current_saves(&game_root, &profile, &policy)?;
+            println!("recorded {recorded} save(s) for profile {profile}");
+            return Ok(());
+        }
+        "restore" => {
+            let selector = positional.get(1).ok_or_else(|| {
+                usage_error("saves restore needs a snapshot id or directory")
+            })?;
+            if !yes
+            {
+                return Err(usage_error(
+                    "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
+                ));
+            }
+            let result = restore_save_snapshot(&game_root, &policy, selector, force)?;
+            println!("restored snapshot: {}", result.snapshot);
+            println!("files restored   : {}", result.restored);
+            if let Some(safety) = &result.safety_snapshot
+            {
+                println!("pre-restore copy : {safety}");
+            }
+            return Ok(());
+        }
         "prune" => {
             prune_save_snapshots(&policy)?;
             println!("pruned: {}", policy.backup_dir.display());
@@ -1374,7 +1402,7 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         other => {
             return Err(AppError::Usage(format!(
-                "unknown saves subcommand `{other}`; expected discover, snapshot, history, prune, or policy"
+                "unknown saves subcommand `{other}`; expected discover, snapshot, history, record, restore, prune, or policy"
             )));
         }
     }

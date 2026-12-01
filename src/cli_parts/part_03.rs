@@ -13,7 +13,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",
     "  preflight [profile] [--force] [--verify] [--json]  Check review/compat/library blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
-    "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
+    "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
     "  profile-for-save <save> [--json]  Which recorded profile/run produced a save",
     "  reconstruct --save <save> [--mod-roots a;b] [--json]  Rank archives by mtime near the save (inference)",
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",

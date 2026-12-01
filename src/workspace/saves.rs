@@ -766,6 +766,146 @@ fn save_reference_mtime(
     )));
 }
 
+/// Result of restoring one snapshot.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveRestoreResult
+{
+    pub(crate) snapshot: String,
+    pub(crate) restored: usize,
+    pub(crate) safety_snapshot: Option<String>,
+}
+
+/// Restore a named snapshot (directory name or full path) into the save root.
+/// Refuses when a live save is newer than the snapshot unless `force`.
+pub(crate) fn restore_save_snapshot(
+    game_root: &Path,
+    policy: &ResolvedSavePolicy,
+    selector: &str,
+    force: bool,
+) -> Result<SaveRestoreResult, AppError>
+{
+    let Some(save_root) = &policy.save_root else {
+        return Err(AppError::Usage(
+            "no save root resolved; set save_root or pass --save-root".to_string(),
+        ));
+    };
+    let path = Path::new(selector);
+    let directory = if path.is_dir() {
+        path.to_path_buf()
+    } else {
+        policy.backup_dir.join(selector)
+    };
+    let manifest_path = directory.join("snapshot.json");
+    let text = read_capped(&manifest_path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read snapshot {}", manifest_path.display()))?;
+    let snapshot: SaveSnapshot = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid snapshot manifest: {err}")))?;
+
+    if !force
+    {
+        for file in &snapshot.files
+        {
+            let live = save_root.join(&file.name);
+            let Ok(metadata) = fs::metadata(&live) else {
+                continue;
+            };
+            let live_mtime = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            if live_mtime > snapshot.created_unix
+            {
+                return Err(AppError::Usage(format!(
+                    "save `{}` is newer than snapshot {}; stop the game and pass --force to overwrite it",
+                    file.name, snapshot.id
+                )));
+            }
+        }
+    }
+
+    // Keep a safety copy of whatever is live right now before overwriting it.
+    let safety = snapshot_saves(game_root, &snapshot.profile, policy, "pre-restore")
+        .ok()
+        .flatten()
+        .map(|snapshot| snapshot.id);
+    let mut restored = 0;
+    for file in &snapshot.files
+    {
+        let source = directory.join(&file.name);
+        if !source.is_file()
+        {
+            continue;
+        }
+        let destination = save_root.join(&file.name);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(&source, &destination).with_context(|| {
+            format!(
+                "restore {} to {}",
+                source.display(),
+                destination.display()
+            )
+        })?;
+        restored += 1;
+    }
+    append_jsonl(
+        &provenance_path(game_root, "restores.jsonl"),
+        &serde_json::json!({
+            "version": 1,
+            "snapshot": snapshot.id,
+            "profile": snapshot.profile,
+            "restored": restored,
+            "safety_snapshot": safety,
+            "restored_unix": unix_now(),
+        }),
+    )?;
+    return Ok(SaveRestoreResult {
+        snapshot: snapshot.id,
+        restored,
+        safety_snapshot: safety,
+    });
+}
+
+/// Record the current save files for a profile without a run. This makes a
+/// manual launch (followed by `saves record`) answerable by `profile-for-save`.
+pub(crate) fn record_current_saves(
+    game_root: &Path,
+    profile: &str,
+    policy: &ResolvedSavePolicy,
+) -> Result<usize, AppError>
+{
+    let Some(save_root) = &policy.save_root else {
+        return Err(AppError::Usage(
+            "no save root resolved; set save_root or pass --save-root".to_string(),
+        ));
+    };
+    let saves = scan_saves_for_adapter(save_root, policy.adapter)?;
+    let path = provenance_path(game_root, "saves.jsonl");
+    let mut recorded = 0;
+    for save in saves
+    {
+        append_jsonl(
+            &path,
+            &serde_json::json!({
+                "version": 1,
+                "kind": "recorded",
+                "save": save.name,
+                "slot": save.slot,
+                "size": save.size,
+                "mtime_unix": save.mtime_unix,
+                "profile": profile,
+                "journal": "",
+            }),
+        )?;
+        recorded += 1;
+    }
+    return Ok(recorded);
+}
+
 fn provenance_path(game_root: &Path, name: &str) -> PathBuf
 {
     return state_directory(game_root).join("provenance").join(name);
@@ -894,6 +1034,71 @@ mod tests
                 .iter()
                 .all(|candidate| candidate.confidence == "high")
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_newer_saves_and_records_safety_snapshot()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-restore-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("saves");
+        let backup_root = root.join("backups");
+        fs::create_dir_all(&save_root).expect("create fixture");
+        let save = save_root.join("GTASAsf1.b");
+        fs::write(&save, b"original").expect("write fixture");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(save_root.clone()),
+            backup_dir: backup_root.clone(),
+            retention: 10,
+        };
+        let snapshot = snapshot_saves(&root, "p", &policy, "test")
+            .expect("snapshot")
+            .expect("a snapshot exists");
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        fs::write(&save, b"newer").expect("write newer save");
+
+        let refused = restore_save_snapshot(&root, &policy, &snapshot.id, false)
+            .expect_err("newer save is protected");
+        assert!(refused.to_string().contains("newer"));
+
+        let restored = restore_save_snapshot(&root, &policy, &snapshot.id, true)
+            .expect("forced restore");
+        assert_eq!(restored.restored, 1);
+        assert!(restored.safety_snapshot.is_some());
+        assert_eq!(fs::read(&save).expect("read restored"), b"original");
+        assert!(state_directory(&root).join("provenance").join("restores.jsonl").is_file());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn record_current_saves_makes_manual_launches_answerable()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-record-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("saves");
+        fs::create_dir_all(&save_root).expect("create fixture");
+        fs::write(save_root.join("GTASAsf2.b"), b"save").expect("write fixture");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Off,
+            save_root: Some(save_root),
+            backup_dir: root.join("backups"),
+            retention: 1,
+        };
+        let recorded = record_current_saves(&root, "manual-profile", &policy)
+            .expect("record saves");
+        assert_eq!(recorded, 1);
+        let record = profile_for_save(&root, "GTASAsf2.b").expect("record is found");
+        assert_eq!(record.profile, "manual-profile");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

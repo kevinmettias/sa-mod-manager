@@ -14,6 +14,13 @@ impl SanAndreasModUi
             {
                 self.snapshot_saves_now();
             }
+            if ui
+                .button("Record current saves")
+                .on_hover_text("Record current saves under the selected profile (for manual launches)")
+                .clicked()
+            {
+                self.record_saves_now();
+            }
         });
         let Some(policy) = &self.save_policy else {
             ui.label("No save policy resolved yet.");
