@@ -25,9 +25,9 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 
 ## Remaining
 
-1. [ ] Game-aware read-only support for GTA IV/EFLC/CE: `doctor`, `bootstrap verify`, `saves discover`, `adopt` must select the adapter instead of assuming SA.
+1. [x] Game-aware read-only support for GTA IV/EFLC/CE: `doctor`, `bootstrap verify`, `saves discover`, `adopt` select the adapter; GTA IV save discovery/snapshotting works.
 2. [ ] Game registry/state: instances, profiles scoped to variant, launch targets, CLI `--install`/`--variant`, UI game selector and descriptor-driven pages.
-3. [ ] GTA IV deployment: `plugins/`, `update/<episode>` overlay, `common/`/`pc/`, episodes; copy/hardlink; CE/legacy/EFLC bootstrap and conflict rules.
+3. [~] GTA IV deployment: generic `prepare-run`/`cleanup-run` now deploys and restores `plugins/` (proved on a synthetic GTA IV fixture); `update/<episode>` overlay, `common/`/`pc/`, episode targets, CE/legacy/EFLC profiles and conflict rules remain.
 4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
 5. [ ] Archive passwords, deep nested inspection, installer-payload refusal.
 6. [ ] Package-shape classification and review gating.

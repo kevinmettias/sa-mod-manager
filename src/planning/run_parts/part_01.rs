@@ -209,21 +209,27 @@ pub(crate) fn materialize_profile_for_run_with_options(
     // sandboxed modloader mods, copy order into distinct folders decides nothing.
     // Journaled like any other write, so an ephemeral run's rollback restores the
     // prior modloader.ini.
-    let priority_context = ModLoaderPriorityRunContext {
-        entries: &profile.mods,
-        profile_name,
-        game_root,
-        backup_root: &run_state.backup_root,
-        activate,
-    };
-    if let Err(err) = write_modloader_priorities_for_run(priority_context, &mut journal)
+    // ModLoader priorities are an SA-specific runtime mechanism; other games use
+    // their own load-order/overlay strategies.
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    if adapter == Some(GameAdapterId::GtaSa)
     {
-        return Err(rollback_failed_materialization(
+        let priority_context = ModLoaderPriorityRunContext {
+            entries: &profile.mods,
+            profile_name,
             game_root,
-            &run_state.journal_path,
-            journal,
-            err,
-        ));
+            backup_root: &run_state.backup_root,
+            activate,
+        };
+        if let Err(err) = write_modloader_priorities_for_run(priority_context, &mut journal)
+        {
+            return Err(rollback_failed_materialization(
+                game_root,
+                &run_state.journal_path,
+                journal,
+                err,
+            ));
+        }
     }
 
     sync_journal(&mut journal)?;

@@ -51,18 +51,33 @@ pub(crate) fn launch_external_tool_from_arguments(
 /// unrelated directory.
 pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
 {
-    if game_executable_path(game_root).is_some()
+    if crate::game::discover_install_at(game_root).is_some()
     {
         return Ok(());
     }
     return Err(AppError::Usage(format!(
-        "`{}` does not look like a GTA San Andreas install (expected gta_sa.exe or gta-sa.exe); point --game or the game folder at the real install",
+        "`{}` does not look like a supported game install (no GTA SA, GTA IV/EFLC or Saints Row executable); point --game or the game folder at the real install",
         game_root.display()
     )));
 }
 
 pub(crate) fn game_executable_path(game_root: &Path) -> Option<PathBuf>
 {
+    if let Some(install) = crate::game::discover_install_at(game_root)
+    {
+        let install_root = PathBuf::from(&install.root);
+        for variant in &install.variants
+        {
+            for name in &variant.executables
+            {
+                let candidate = install_root.join(name);
+                if candidate.exists()
+                {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
     for name in ["gta_sa.exe", "gta-sa.exe"]
     {
         let candidate = game_root.join(name);
@@ -248,7 +263,7 @@ mod tests
     {
         let root = temporary_root("ensure_gta_missing");
         let err = ensure_gta_install(&root).unwrap_err().to_string();
-        assert!(err.contains("does not look like a GTA San Andreas install"));
+        assert!(err.contains("does not look like a supported game install"));
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
