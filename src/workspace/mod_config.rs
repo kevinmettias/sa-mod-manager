@@ -408,12 +408,21 @@ fn write_mod_config_manual_payloads(
         .manual_payloads
         .iter()
         .filter(|payload| {
+            // Save data is never materialized by an operation (copy-time guard),
+            // so it stays a manual step even when a readme root names the folder.
+            if payload.tool == "game saves"
+            {
+                return true;
+            }
             let path = normalize_path(&payload.path).to_ascii_lowercase();
             !plan.operations.iter().any(|operation| {
                 let source = normalize_path(&operation.source_root).to_ascii_lowercase();
                 source == "."
                     || path == source
                     || path.starts_with(&format!("{source}/"))
+                    // A synthesized folder entry is covered when the plan
+                    // installs some path inside it.
+                    || source.starts_with(&format!("{path}/"))
             })
         })
         .collect();

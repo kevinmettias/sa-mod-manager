@@ -995,6 +995,8 @@ fn make_install_plan(
 ) -> InstallPlan
 {
     let mut operations = parts.operations;
+    let mut warnings = parts.warnings;
+    drop_user_data_operations(report, options, &mut operations, &mut warnings);
     dedupe_operations(&mut operations);
     return InstallPlan {
         package_id: parts.package_id,
@@ -1003,8 +1005,71 @@ fn make_install_plan(
         profile: options.profile.clone(),
         operations,
         skipped_options: skipped_options(report, options),
-        warnings: parts.warnings,
+        warnings,
     };
+}
+
+/// A package of game saves and the user-profile files written beside them has
+/// nothing to install into the game; the save folder (and the save commands)
+/// own that data. Drop such operations so the plan is empty and the manual
+/// payloads explain what to do instead. A stray save in a real mod package is
+/// not enough: the source must contain a save *and* no non-document file that
+/// is not user data.
+fn drop_user_data_operations(
+    report: &PackageReport,
+    options: &CommandOptions,
+    operations: &mut Vec<InstallOperation>,
+    warnings: &mut Vec<String>,
+)
+{
+    let Some(adapter) = discover_install_at(&options.game_root).map(|install| install.adapter) else {
+        return;
+    };
+    operations.retain(|operation| {
+        let source = normalize_path(&operation.source_root).to_ascii_lowercase();
+        let names: Vec<&str> = report
+            .entries
+            .iter()
+            .filter(|entry| !entry.is_dir)
+            .filter(|entry| {
+                let path = normalize_path(&entry.path).to_ascii_lowercase();
+                source == "."
+                    || path == source
+                    || path.starts_with(&format!("{source}/"))
+            })
+            .filter_map(|entry| entry.path.rsplit('/').next())
+            .filter(|name| !is_documentation_file_name(name))
+            .collect();
+        let has_save = names.iter().any(|name| adapter.is_save_file_name(name));
+        let user_data_only = has_save
+            && names
+                .iter()
+                .all(|name| adapter.is_user_data_file_name(name));
+        if user_data_only
+        {
+            warnings.push(format!(
+                "user-data source skipped: {} (use the save folder, not the game root)",
+                operation.source_root
+            ));
+        }
+        return !user_data_only;
+    });
+}
+
+fn is_documentation_file_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    if is_readme_name(&lower)
+    {
+        return true;
+    }
+    let Some((_, extension)) = lower.rsplit_once('.') else {
+        return false;
+    };
+    return matches!(
+        extension,
+        "txt" | "md" | "html" | "htm" | "url" | "lnk" | "jpg" | "jpeg" | "png" | "nfo"
+    );
 }
 // literal: allow UI tuning threshold is local to this control
 fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<String>

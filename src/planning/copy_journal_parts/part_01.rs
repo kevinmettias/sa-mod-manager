@@ -151,17 +151,20 @@ fn apply_single_file_with_journal(
         ))
     })?;
     let dest = target_root.join(name);
-    if is_protected_runtime_file(source_abs)
+    if let Some(kind) = protected_file_kind(source_abs, context.game_root)
     {
         writeln!(
             context.journal,
-            "blocked_bootstrap={}|{}",
+            "{}={}|{}",
+            kind.journal_prefix(),
             escape_value(&name.to_string_lossy()),
             escape_value(&dest.display().to_string())
         )?;
         log_warn!(
-            "blocked runtime-layer file {}; install the bootstrap explicitly",
-            source_abs.display()
+            "blocked {} file {}; {}",
+            kind.label(),
+            source_abs.display(),
+            kind.remedy()
         );
         return Ok(());
     }
@@ -192,6 +195,64 @@ fn apply_single_file_with_journal(
     let copied_hash = copy_and_hash(source_abs, &dest)?;
     write_copy_line(&journal, source_abs, &dest, &copied_hash)?;
     return Ok(());
+}
+
+#[derive(Clone, Copy)]
+enum ProtectedFileKind
+{
+    RuntimeLayer,
+    SaveData,
+}
+
+impl ProtectedFileKind
+{
+    fn journal_prefix(self) -> &'static str
+    {
+        return match self
+        {
+            ProtectedFileKind::RuntimeLayer => "blocked_bootstrap",
+            ProtectedFileKind::SaveData => "blocked_save",
+        };
+    }
+
+    fn label(self) -> &'static str
+    {
+        return match self
+        {
+            ProtectedFileKind::RuntimeLayer => "runtime-layer",
+            ProtectedFileKind::SaveData => "save",
+        };
+    }
+
+    fn remedy(self) -> &'static str
+    {
+        return match self
+        {
+            ProtectedFileKind::RuntimeLayer => "install the bootstrap explicitly",
+            ProtectedFileKind::SaveData => {
+                "restore or back it up through the save folder, not the game root"
+            }
+        };
+    }
+}
+
+/// Files that must never be materialized by an ordinary mod copy, whatever
+/// install root they arrive through: the runtime layer (a loader DLL beside a
+/// trainer ASI) and game saves (which belong in the user's save folder).
+fn protected_file_kind(file: &Path, game_root: &Path) -> Option<ProtectedFileKind>
+{
+    if is_protected_runtime_file(file)
+    {
+        return Some(ProtectedFileKind::RuntimeLayer);
+    }
+    let name = file.file_name().and_then(OsStr::to_str)?;
+    let save = discover_install_at(game_root)
+        .is_some_and(|install| install.adapter.is_save_file_name(name));
+    return if save {
+        Some(ProtectedFileKind::SaveData)
+    } else {
+        None
+    };
 }
 
 /// Runtime-layer files must never be materialized by an ordinary mod copy,
@@ -525,7 +586,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(rel);
-    if is_protected_runtime_file(file)
+    if let Some(kind) = protected_file_kind(file, context.game_root)
     {
         let relative = rel.to_string_lossy().replace('\\', "/");
         let mut journal = context
@@ -534,13 +595,16 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         writeln!(
             journal,
-            "blocked_bootstrap={}|{}",
+            "{}={}|{}",
+            kind.journal_prefix(),
             escape_value(&relative),
             escape_value(&dest.display().to_string())
         )?;
         drop(journal);
         log_warn!(
-            "blocked runtime-layer file {relative}; install the bootstrap explicitly"
+            "blocked {} file {relative}; {}",
+            kind.label(),
+            kind.remedy()
         );
         return Ok(());
     }

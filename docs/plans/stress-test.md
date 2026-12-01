@@ -36,6 +36,7 @@ The profile is a test fixture; restore the real profile with
 | 4 | GTA IV: NoCursorEscape, Sprint In Interiors, Bullet Penetration, Beaten & Bruised, Improved Animations, LibertyTweaks, Responsive Plus, ExtraOptions, map/radar, Hi-Res Misc, Trilogy HD Protagonists, Allagga, Radio Restorer, Realistic Handling & Physics | 14 in the GTA IV `stress-test` profile; overlay routing and alternative-folder detection fixed (F10, F11) |
 | 5 | GTA V: WeaponLimitsAdjuster, HeapAdjuster, ExtendedCameraSettings, ResourceAdjuster, PackfileLimitAdjuster, MenyooSP, ScriptHookV, Lively World Expansion, ReShade GI preset, one add-on car | 10 in the GTA V `stress-test` profile; option-segment, folder-preservation, runtime-file guard and .oiv manual fixes (F13) |
 | 6 | Saints Row 2: No-Intro fix, Gentlemen of the Row, FullModPack, Female Nude standalone (Resolution Fix refused as an installer) | 4 in the SR2 `stress-test` profile; readme path containment, nested alternatives and unrecognised-payload safety net (F14) |
+| 7 | Saints Row 3: Female Nude, 100 Percent Save; SA `GTASAsf.zip` and GTA IV `IVSAVEGAMES.rar` save packages | save/user-data packages no longer install into the game root; archive listing header no longer counted as an entry (F15) |
 
 ## Findings and fixes
 
@@ -250,6 +251,27 @@ does install are filtered out, so a readme-driven root is never double-listed.
   paths covered by an accepted install root are filtered at import. The same
   change closes the ReShade preset case in the GTA V profile.
 - `Resolution Fix` is correctly refused as an executable installer payload.
+
+### F15. Save packages installed into the game root, and a phantom entry
+
+- `GTASAsf.zip`, `SR3 100 Percent Save` and `IVSAVEGAMES` produced readme
+  roots copying save files into the game. Saves and the user-profile files
+  written beside them (`.set`, `CINFO.BIN`, `Adjustable.cfg`, `stream.ini`,
+  Fastman92 config/log for SA) are now **user data**: every file in such a
+  package is a manual payload (`game saves`) and any operation whose source
+  contains a save and only user-data files is dropped with a warning. A
+  copy-time guard also refuses save files from any root (journal
+  `blocked_save`), so a readme or folder root can never write them into the
+  game.
+- The 7-Zip `-slt` header (which names the archive itself) was being counted
+  as an archive entry. That is why the SR3 texture package showed a bogus
+  `E:` manual payload and every archive listed one entry too many. Absolute
+  paths are no longer entries; extraction already refused them.
+- SR3 Female Nude still imports through a readme root
+  (`SR3_Female_Nude_V.2/Pubic Hair -> .`); its `.xtbl`/`.str2_pc` payload and
+  the `Waxed` alternative are not yet modelled as structured roots. The
+  synthesized folder payload is filtered when an operation installs inside it,
+  leaving a clean root but no alternative choice.
 
 ## Open GTA IV findings
 

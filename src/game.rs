@@ -90,6 +90,54 @@ impl GameAdapterId
         };
     }
 
+    /// Whether a file name is a game save. Saves belong in the user's save
+    /// folder, never in the game root, so a package carrying them is not mod
+    /// content to copy.
+    pub(crate) fn is_save_file_name(self, name: &str) -> bool
+    {
+        let lower = name.to_ascii_lowercase();
+        return match self
+        {
+            GameAdapterId::GtaSa => lower.starts_with("gtasasf") && lower.ends_with(".b"),
+            GameAdapterId::GtaIv => lower.starts_with("sgta4"),
+            GameAdapterId::GtaV => lower.starts_with("sgta5"),
+            GameAdapterId::SaintsRow2 => lower.ends_with(".bbsave"),
+            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
+            {
+                lower.ends_with(".sr3s_pc")
+            }
+        };
+    }
+
+    /// Whether a file name belongs to the player's profile/user-data folder
+    /// (settings, caches written beside saves). Only treated as user data when
+    /// the package also carries a save, so an ordinary mod shipping one config
+    /// is not reclassified.
+    pub(crate) fn is_user_data_file_name(self, name: &str) -> bool
+    {
+        if self.is_save_file_name(name)
+        {
+            return true;
+        }
+        let lower = name.to_ascii_lowercase();
+        return match self
+        {
+            GameAdapterId::GtaSa => {
+                lower.ends_with(".set")
+                    || matches!(
+                        lower.as_str(),
+                        "cinfo.bin" | "adjustable.cfg" | "stream.ini"
+                    )
+                    || lower.starts_with("fastman92limitadjuster")
+            }
+            GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => false,
+        };
+    }
+
     /// Folder names that select a game variant or episode rather than a
     /// separate payload. A package shipping `IV/` and `EFLC/` trees needs both
     /// trees installed for that install; they are not interchangeable
@@ -518,6 +566,19 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn save_and_user_data_file_names_are_adapter_specific()
+    {
+        assert!(GameAdapterId::GtaSa.is_user_data_file_name("GTASAsf2.b"));
+        assert!(GameAdapterId::GtaSa.is_user_data_file_name("gta_sa.set"));
+        assert!(GameAdapterId::GtaSa.is_user_data_file_name("CINFO.BIN"));
+        assert!(GameAdapterId::GtaSa.is_user_data_file_name("stream.ini"));
+        assert!(!GameAdapterId::GtaSa.is_user_data_file_name("data/handling.cfg"));
+        assert!(GameAdapterId::SaintsRow3.is_user_data_file_name("sr3save_02.sr3s_pc"));
+        // Only GTA SA has the extra profile files today.
+        assert!(!GameAdapterId::GtaV.is_user_data_file_name("cinfo.bin"));
     }
 
     #[test]

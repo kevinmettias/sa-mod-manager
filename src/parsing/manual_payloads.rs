@@ -17,10 +17,28 @@ pub(crate) fn collect_manual_payloads(
         .flat_map(|candidate| candidate.file_paths.iter())
         .map(|path| normalize_path(path).to_ascii_lowercase())
         .collect();
+    let has_save = entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
+        .any(|name| adapter.is_save_file_name(&name));
     let mut payloads: Vec<ManualPayload> = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
+        let name = path.rsplit('/').next().unwrap_or(&path);
+        let user_data = adapter.is_save_file_name(name)
+            || (has_save && adapter.is_user_data_file_name(name));
+        if user_data
+        {
+            payloads.push(ManualPayload {
+                path,
+                tool: "game saves".to_string(),
+                reason: "player save/profile data belongs in the user's save folder; back it up or restore it there, do not install it into the game root"
+                    .to_string(),
+            });
+            continue;
+        }
         if covered.contains(&path.to_ascii_lowercase())
         {
             continue;
@@ -157,6 +175,34 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["hud.wtd", "radar.img"]);
         assert!(payloads.iter().all(|payload| payload.tool == "OpenIV"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn game_saves_are_identified_per_adapter()
+    {
+        assert!(GameAdapterId::GtaSa.is_save_file_name("GTASAsf1.b"));
+        assert!(!GameAdapterId::GtaSa.is_save_file_name("scripts/GTASAsf1.cs"));
+        assert!(GameAdapterId::GtaIv.is_save_file_name("SGTA400"));
+        assert!(GameAdapterId::GtaV.is_save_file_name("SGTA50015"));
+        assert!(GameAdapterId::SaintsRow2.is_save_file_name("slot1.bbsave"));
+        assert!(GameAdapterId::SaintsRow3.is_save_file_name("sr3save_01.sr3s_pc"));
+    }
+
+    #[test]
+    fn save_packages_are_manual_save_data_not_game_files()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let payloads = collect_manual_payloads(&root, &[entry("SGTA400")], &[]);
+        assert_eq!(payloads.len(), 1);
+        assert_eq!(payloads[0].tool, "game saves");
+        assert!(payloads[0].reason.contains("save folder"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

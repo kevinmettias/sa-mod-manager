@@ -248,3 +248,11 @@ imports as 24 options and zero roots), and packages with no candidates and no
 manual artifacts name their top-level payload paths as `manual placement`
 instead of importing empty (SR2 videos, ReShade Shaders/Textures). Resolution
 Fix is refused as an installer payload.
+
+A Saints Row 3/save-data pass closed a cross-game data-placement hole and an
+archive-listing bug: save packages (SA GTASAsf, SR3 100%, GTA IV saves) and
+the profile files written beside saves are now user data — manual payloads,
+never install roots, with a copy-time `blocked_save` guard — and the 7-Zip
+listing header (the archive's own absolute path) is no longer counted as an
+archive entry, which also removes the bogus `E:` manual payload. SR3 female
+nude imports as a readme root; its remaining structured-root gap is recorded.
