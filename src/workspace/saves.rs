@@ -96,6 +96,10 @@ pub(crate) fn resolve_save_policy(
         policy.retention = Some(retention);
     }
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    // An EFLC-bound profile prefers the standalone EFLC save folder.
+    let variant = crate::settings::selected_variant()
+        .map(str::to_string)
+        .or_else(|| profile_variant(game_root, profile_name).ok().flatten());
     let backup_dir = policy
         .backup_dir
         .clone()
@@ -104,10 +108,9 @@ pub(crate) fn resolve_save_policy(
     return ResolvedSavePolicy {
         adapter,
         mode: policy.mode,
-        save_root: policy
-            .save_root
-            .clone()
-            .or_else(|| discover_save_root_for_adapter(adapter, None).ok()),
+        save_root: policy.save_root.clone().or_else(|| {
+            discover_save_root_for_variant(adapter, variant.as_deref(), None).ok()
+        }),
         backup_dir,
         retention,
     };
@@ -204,19 +207,50 @@ pub(crate) fn discover_save_root_for_adapter(
     explicit: Option<&Path>,
 ) -> Result<PathBuf, AppError>
 {
+    return discover_save_root_for_variant(adapter, None, explicit);
+}
+
+/// Same discovery, but an `eflc` variant prefers `Rockstar Games\EFLC` over the
+/// GTA IV folder when both exist (standalone Episodes installs keep their own).
+pub(crate) fn discover_save_root_for_variant(
+    adapter: Option<GameAdapterId>,
+    variant: Option<&str>,
+    explicit: Option<&Path>,
+) -> Result<PathBuf, AppError>
+{
     if let Some(root) = explicit
     {
         return Ok(root.to_path_buf());
     }
-    let candidates = save_root_candidates(adapter);
-    for candidate in candidates.iter().filter(|candidate| candidate.is_dir())
+    let prefer_eflc = adapter == Some(GameAdapterId::GtaIv)
+        && variant
+            .map(|id| id.eq_ignore_ascii_case("eflc"))
+            .unwrap_or(false);
+    let candidates = ordered_save_candidates(adapter, prefer_eflc);
+    let with_saves: Vec<&PathBuf> = candidates
+        .iter()
+        .filter(|candidate| candidate.is_dir())
+        .filter(|candidate| {
+            scan_saves_for_adapter(candidate, adapter)
+                .map(|saves| !saves.is_empty())
+                .unwrap_or(false)
+        })
+        .collect();
+    if let Some(first) = with_saves.first()
     {
-        if scan_saves_for_adapter(candidate, adapter)
-            .map(|saves| !saves.is_empty())
-            .unwrap_or(false)
+        if with_saves.len() > 1
         {
-            return Ok(candidate.clone());
+            log_warn!(
+                "several save folders contain saves ({}); using {} — set save_root to choose",
+                with_saves
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                first.display()
+            );
         }
+        return Ok((*first).clone());
     }
     if let Some(existing) = candidates.iter().find(|candidate| candidate.is_dir())
     {
@@ -226,6 +260,21 @@ pub(crate) fn discover_save_root_for_adapter(
         "could not find the game's save folder; set save_root in the config or pass --save-root"
             .to_string(),
     ));
+}
+
+fn ordered_save_candidates(adapter: Option<GameAdapterId>, prefer_eflc: bool) -> Vec<PathBuf>
+{
+    let mut candidates = save_root_candidates(adapter);
+    if prefer_eflc
+    {
+        candidates.sort_by_key(|path| {
+            !path
+                .to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with("eflc")
+        });
+    }
+    return candidates;
 }
 
 fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
@@ -1180,6 +1229,26 @@ mod tests
                 .all(|candidate| candidate.confidence == "high")
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn eflc_variant_prefers_the_eflc_save_folder()
+    {
+        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaIv), true);
+        if candidates.is_empty()
+        {
+            // No USERPROFILE on this platform; nothing to order.
+            return;
+        }
+        assert!(candidates[0]
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .ends_with("eflc"));
+        let default = ordered_save_candidates(Some(GameAdapterId::GtaIv), false);
+        assert!(default[0]
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("gta iv"));
     }
 
     #[test]
