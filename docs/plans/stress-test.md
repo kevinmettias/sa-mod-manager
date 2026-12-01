@@ -47,6 +47,7 @@ The profile is a test fixture; restore the real profile with
 | 15 | GTA IV: `_2026-pack/Console.HUD.zip` (`update/common/data/hud.dat` + `update/TBoGT/common/data/hud.dat`), `Console.Peds.zip`, `SupremacyArms` (`.asi`-less payload with `Sounds/WEAPONS`, `Sounds/EXPLOSIONS`, `WeaponInfo.xml`) | 3 imported into the GTA IV `stress-test` profile. Base+episode overlay trees are cumulative, not choices (F33); extensionless file names are no longer readme evidence (F34) |
 | 16 | SA: password-protected `SA_-_MixSets_…zip`, `SA DirectX 2.0-Final` (`MTA`/`SAMP`/`Single Player` × quality tiers), `Atmosphere Interface Pack` (CLEO script + author-suffixed config), `Proper Vehicles Retex v2.1 2K` | 4 imported into the SA `stress-test` profile. Password route verified on the real archive; quality tiers are one choice (F35); a script's suffixed config follows it (F36); option contents collapse to one manual step per tier (F37) |
 | 17 | SA: `RagDollPhysics` (`.asi` + matching `.ini`), `remastered-cj-insanity` (wrapper + ModLoader tree), `RealVehiclesSoundsII` (`to modloader/…` phrase + `to SA folder/gta_sa.exe`) | 3 imported into the SA `stress-test` profile. A phrased ModLoader folder is recognized (F38); audio/raw-texture payloads count as content so a bundled game exe no longer makes the package look like an installer (F39) |
+| 18 | SA: `HD Ten Green Bottles` (`Mobile/HD Version`, `Mobile/SD Version`), `90s Atmosphere Weapons Pack Reborn` (ships `desktop.ini`), `Willowfield Retextured` (conditional folder named as a sentence), `HD CJ` | 4 imported into the SA `stress-test` profile. HD/SD are one choice (F40); filesystem metadata is never payload (F41); the conditional-folder class recorded (F42) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -650,6 +651,38 @@ texture payloads (`wav`, `ogg`, `mp3`, `flac`, `aac`, `opus`, `wma`, `bik`,
 `avi`, `mp4`, `wmv`, `mkv`, `dds`, `tga`). A setup executable with only a
 license file is still refused. Unit test covers both sides; verified on the
 real package (imports with 1 manual step, the game executable).
+
+### F40. HD and SD versions were not treated as a choice
+
+`E:/Mods/GTa Sa/1673904510_HD Ten Green Bottles.rar` ships
+`Mobile/HD Version` beside `Mobile/SD Version`. HD/SD were not resolution
+markers, so both were manual payloads installable over each other.
+
+Fix: `hd` and `sd` join the resolution markers; the remaining words form the
+family key, so `HD Version` and `SD Version` group as one choice. Verified on
+the real package (both option groups detected).
+
+### F41. Filesystem metadata was reported as payload
+
+`E:/Mods/GTa Sa/90s_Atmosphere_Weapons_Pack_Reborn.7z` carries
+`desktop.ini` files (and some packages ship `Thumbs.db`/`.DS_Store`); they were
+listed as `manual placement` payloads, and a `desktop.ini` beside a planned
+root could be copied.
+
+Fix: a system-metadata name list (`desktop.ini`, `Thumbs.db`, `.DS_Store`,
+`.gitkeep`, `.keep`) is non-payload, applied through the same predicate used
+for documentation (candidates, manual payloads and synthesized names). Verified
+on the real package (no payloads); unit test covers the planned-root case.
+
+### F42. Conditional/support folders named as sentences (open)
+
+`E:/Mods/GTa Sa/1536094768_WillowfieldRetextured.rar` ships a folder named
+`If you also use 'K-Retexture El Corona' add this ->` containing a 23 MB
+texture set. It imports as an ordinary root, so that content installs
+unconditionally even though the name says it applies only with another mod.
+Proposed layer: folder names beginning `if ` or containing `add this if` are
+conditionals — mark them optional (option root) with the folder name as
+evidence, rather than installing by default.
 
 ## Open GTA IV findings
 

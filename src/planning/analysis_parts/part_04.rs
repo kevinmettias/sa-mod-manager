@@ -514,7 +514,7 @@ fn variant_family_key(folder: &str) -> Option<String>
     let is_resolution = |token: &str| {
         let digits = token.strip_suffix('p').unwrap_or("");
         (!digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit()))
-            || matches!(token, "2k" | "4k" | "8k")
+            || matches!(token, "2k" | "4k" | "8k" | "hd" | "sd")
     };
     if tokens.iter().any(|token| is_resolution(token))
     {

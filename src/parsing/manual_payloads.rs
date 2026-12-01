@@ -253,7 +253,7 @@ pub(crate) fn is_documentation_path(path: &str) -> bool
     let Some(name) = parts.last() else {
         return false;
     };
-    if is_documentation_name(name)
+    if is_documentation_name(name) || is_system_metadata_name(name)
     {
         return true;
     }
@@ -548,5 +548,26 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["SA DirectX/1 - High", "SA DirectX/2 - Medium"]);
         assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
+    }
+
+    #[test]
+    fn filesystem_metadata_is_not_payload()
+    {
+        let entries = vec![
+            entry("90s Pack/Tool.asi"),
+            entry("90s Pack/desktop.ini"),
+            entry("90s Pack/Thumbs.db"),
+        ];
+        let payloads = synthesize_unrecognized_payloads(
+            &entries,
+            &[candidate("90s Pack/Tool.asi")],
+            &[],
+            &[],
+        );
+        assert!(
+            payloads.is_empty(),
+            "metadata files are not payloads: {:?}",
+            payloads.iter().map(|payload| payload.path.as_str()).collect::<Vec<_>>()
+        );
     }
 }

@@ -302,6 +302,15 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+An eighteenth SA batch (HD Ten Green Bottles, 90s Atmosphere Weapons,
+Willowfield Retextured, HD CJ) added two general rules: `hd`/`sd` join the
+resolution variant markers, so HD/SD deliveries of the same content are one
+choice; and filesystem metadata (`desktop.ini`, `Thumbs.db`, `.DS_Store`,
+`.gitkeep`, `.keep`) is never payload, through the same predicate as
+documentation. A conditional support folder named as a sentence
+("If you also use … add this ->") is recorded as an open class (F42). Both
+fixes verified on the real packages; tests cover each.
+
 An inspection pass surfaced the data the planner already records: `mod info`
 now prints a mod's detected `option groups` (with the `--include` hint) and
 its `notes` (risks, context hints, readme insights), both previously written to

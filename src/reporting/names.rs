@@ -40,6 +40,17 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || name.ends_with(".url");
 }
 
+/// Filesystem metadata a package happens to carry (Windows folder settings,
+/// thumbnails, macOS markers). Never payload and never documentation.
+pub(crate) fn is_system_metadata_name(name: &str) -> bool
+{
+    let lower = name.trim().to_ascii_lowercase();
+    return matches!(
+        lower.as_str(),
+        "desktop.ini" | "thumbs.db" | ".ds_store" | ".gitkeep" | ".keep"
+    );
+}
+
 /// Folder names whose contents are documentation or examples rather than
 /// installable payload. Whole tokens are matched, so a real mod folder such as
 /// `ExampleMod` is not caught but `advanced_plugin_management_example` is.

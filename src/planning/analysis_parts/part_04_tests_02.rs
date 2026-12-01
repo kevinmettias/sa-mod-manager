@@ -860,3 +860,32 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn hd_and_sd_versions_are_options()
+    {
+        let root = test_root("hd_sd_options");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("bottles.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Bottles/Mobile/HD Version/bottle.dff", "model"),
+                ("Bottles/Mobile/SD Version/bottle.dff", "model"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("HD Version")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("SD Version")),
+            "options: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
