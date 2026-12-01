@@ -198,3 +198,12 @@ An explain-diff pass made file conflicts legible at line level: `explain
 lines the winner adds or overrides, ignoring comment-only noise. Load-order
 and external-tool strategy (LOOT, MO2, Fabric/Forge metadata, patch layer) is
 recorded in `docs/plans/conflicts-and-load-order.md`.
+
+A load-order pass made ordering rules executable and visible: a generic
+constraint solver (`planning/load_order.rs`) is fed by SA catalog
+`priority_above` rules and per-mod `priority_above` lists, `load-order
+[--json] [--apply]` reports the proposed order with every constraint's
+evidence and status, and the Profile view gained a "Solve load order" button.
+Rule tokens now match mod id, name and install-root paths, so folder-named
+catalog rules find id-named imports; on the stress profile the RoSA/Proper
+Fixes rule is applied instead of silently missing.

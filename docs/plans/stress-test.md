@@ -150,6 +150,18 @@ The design for constraint-based load order, external tool integration (LOOT,
 MO2, Fabric/Forge metadata) and a fine-grained patch layer is in
 `docs/plans/conflicts-and-load-order.md`.
 
+### F9. Load-order rules named folders, not imported mods
+
+The SA catalog says “Proper Fixes above RoSA Project Evolved”, authored
+against ModLoader folder names. On the stress profile the rule silently
+matched nothing (`rosa project evolved` vs id `rosa_evolved_june`), so the
+order violated it. A generic solver now matches a rule token against the mod
+id, display name and every install root's source/target with `_`/`-`/`.`
+normalized to spaces. The same profile now resolves the rule to the two real
+mods, proposes RoSA at 30 and Proper Fixes at 31, and reports the constraint
+as applied with its catalog rule id. `load-order --apply` writes the solved
+order; cycles are refused with the participating mods named.
+
 ## Observed requirements not yet generalized
 
 - Essentials ships `gta_sa.exe` and a `.pdb`. The executable is flagged as a

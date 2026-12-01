@@ -264,6 +264,15 @@ impl SanAndreasModUi
             {
                 self.add_separator(0);
             }
+            if ui
+                .button("Solve load order")
+                .on_hover_text(
+                    "Apply ordering rules (catalog priority_above and each mod's priority_above) and write the result to this profile",
+                )
+                .clicked()
+            {
+                self.solve_load_order();
+            }
         });
         let visible = self.compute_visible_mods(&entries);
         self.profile_mod_order_list(ui, &entries, visible.as_ref());

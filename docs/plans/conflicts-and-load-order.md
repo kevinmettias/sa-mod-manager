@@ -147,9 +147,16 @@ patch:
 
 1. **Done**: `explain --diff` per-provider source + text/INI line differences;
    winner/skip/ignore remain the automatic controls.
-2. **Next**: `LoadOrderConstraint` model + solver, fed first by existing
-   `priority_above` and profile order; `load-order check`/`--json` reporting
-   cycles and unsatisfied requirements. Adapter-neutral.
+2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
+   (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
+   and each mod config's `priority_above` list. `load-order [profile]
+   [--json] [--apply]` reports the proposed order, every constraint with its
+   evidence and status (`applied`, `in-cycle`, `missing-mod`), and a cycle
+   error; `--apply` writes the order and the Profile view has a "Solve load
+   order" button. Rule tokens match a mod's id, name and install-root
+   sources/targets with separator normalization, so folder-named catalog rules
+   find id-named imports. Readme `load after` instructions are the next edge
+   source.
 3. **Readme → constraints**: existing readme `LoadAfter`/`Requires`/
    `Conflict` instructions become constraint evidence (they already carry
    line numbers and confidence).

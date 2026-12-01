@@ -292,6 +292,109 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut apply = false;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--apply" => apply = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("load-order takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let report = if apply
+    {
+        apply_load_order(&game_root, &profile)?
+    }
+    else
+    {
+        plan_load_order(&game_root, &profile)?
+    };
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize load order: {err}")))?;
+        println!("{text}");
+    }
+    else
+    {
+        println!("profile: {}", report.profile);
+        if report.order.is_empty()
+        {
+            println!("no enabled mods");
+        }
+        else
+        {
+            println!("order ({} mod(s)):", report.order.len());
+            for entry in &report.order
+            {
+                let moved = if entry.current_order == entry.suggested_order {
+                    String::new()
+                } else {
+                    format!(" (was {})", entry.current_order)
+                };
+                println!("  {:>3}  {}{moved}", entry.suggested_order, entry.id);
+            }
+        }
+        if !report.constraints.is_empty()
+        {
+            println!("constraints:");
+            for constraint in &report.constraints
+            {
+                println!(
+                    "  [{}] {} before {} — {} ({}; {})",
+                    constraint.status,
+                    constraint.before,
+                    constraint.after,
+                    constraint.reason,
+                    constraint.source,
+                    constraint.evidence
+                );
+            }
+        }
+        if !report.cycle.is_empty()
+        {
+            println!("cycle: {}", report.cycle.join(", "));
+        }
+    }
+    if !report.cycle.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "load order has an unsatisfiable cycle involving {}",
+            report.cycle.join(", ")
+        )));
+    }
+    return Ok(());
+}
+
 fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

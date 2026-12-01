@@ -190,6 +190,7 @@ mod tests
         .expect("write manifest");
         let config = ModConfigJson {
             id: "probe".to_string(),
+            name: None,
             package: PathBuf::from("x"),
             source_root: Some(source.clone()),
             enabled: true,
@@ -197,6 +198,7 @@ mod tests
             review: None,
             requires: Vec::new(),
             conflicts: Vec::new(),
+            priority_above: Vec::new(),
             install_roots: Vec::new(),
         };
 

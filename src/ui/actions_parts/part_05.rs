@@ -1,6 +1,36 @@
 
 impl SanAndreasModUi
 {
+    /// Solve the profile's ordering constraints (catalog + per-mod
+    /// `priority_above`) and write the result. Mirrors `load-order --apply`;
+    /// the constraint evidence stays in the CLI/JSON report.
+    pub(super) fn solve_load_order(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match apply_load_order(&game_root, &profile)
+        {
+            Ok(report) => {
+                self.last_error = None;
+                let moved = report
+                    .order
+                    .iter()
+                    .filter(|entry| entry.current_order != entry.suggested_order)
+                    .count();
+                let applied = report
+                    .constraints
+                    .iter()
+                    .filter(|constraint| constraint.status == "applied")
+                    .count();
+                self.status = format!(
+                    "{profile}: load order solved ({moved} moved, {applied} constraint(s) applied)"
+                );
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Recompute the doctor report on demand. The Health tab calls this when it is
     /// opened or when the user presses Refresh; other views never pay the cost.
     pub(super) fn refresh_doctor(&mut self)

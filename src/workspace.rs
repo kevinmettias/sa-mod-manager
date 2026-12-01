@@ -16,6 +16,7 @@ mod import;
 mod infrastructure;
 mod instances;
 mod integrity;
+mod load_order;
 mod membership;
 mod mod_config;
 mod mod_inspect;
@@ -39,6 +40,9 @@ mod trash;
 mod wrap;
 
 pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
+pub(crate) use load_order::{
+    apply_load_order, plan_load_order,
+};
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use compat::{

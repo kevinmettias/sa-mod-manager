@@ -31,6 +31,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes",
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
+    "  load-order [profile] [--json] [--apply]   Solve ordering constraints (catalog priority rules, mod priority_above); --apply writes the order",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",

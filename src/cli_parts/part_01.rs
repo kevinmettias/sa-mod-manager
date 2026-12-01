@@ -261,6 +261,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "conflicts" => handle_conflicts_command(arguments),
+        "load-order" => handle_load_order_command(arguments),
         "report" => handle_report_command(arguments),
         "logs" => handle_logs_command(arguments),
         HELP_COMMAND | HELP_FLAG | HELP_SHORT_FLAG => {

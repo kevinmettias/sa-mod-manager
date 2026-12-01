@@ -5,6 +5,7 @@ mod content;
 mod copy_journal;
 mod hash_cache;
 mod install_lock;
+mod load_order;
 mod manual_edit;
 mod print;
 mod rollback;
@@ -32,6 +33,7 @@ pub(crate) use copy_journal::{
 };
 pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
+pub(crate) use load_order::{LoadOrderConstraint, solve_load_order};
 pub(crate) use manual_edit::rewrite_game_file_journaled;
 pub(crate) use print::print_install_plan;
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};

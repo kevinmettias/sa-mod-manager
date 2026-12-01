@@ -208,6 +208,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
     });
     return Ok(ModConfigJson {
         id,
+        name: raw.name,
         package,
         source_root,
         enabled,
@@ -215,6 +216,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         review,
         requires: raw.requires,
         conflicts: raw.conflicts,
+        priority_above: raw.priority_above,
         install_roots,
     });
 }
@@ -224,6 +226,7 @@ struct ModConfigJsonFile
 {
     version: Option<u32>,
     id: Option<String>,
+    name: Option<String>,
     package: Option<PathBuf>,
     source_root: Option<PathBuf>,
     enabled: Option<bool>,
@@ -233,6 +236,8 @@ struct ModConfigJsonFile
     requires: Vec<String>,
     #[serde(default)]
     conflicts: Vec<String>,
+    #[serde(default)]
+    priority_above: Vec<String>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }
