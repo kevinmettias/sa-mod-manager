@@ -9,7 +9,7 @@ mod rollback;
 mod run;
 mod run_outcome;
 
-pub(crate) use analysis::analyze_package;
+pub(crate) use analysis::{AnalyzeOptions, analyze_package, analyze_package_with_options};
 pub(crate) use apply::apply_install_plan;
 pub(crate) use build::{
     ReadmeCopyInstallRoot, build_install_plan, readme_copy_install_root, sort_operations_for_apply,

@@ -17,4 +17,5 @@ pub(crate) struct Report
     pub(crate) context_hints: BTreeSet<String>,
     pub(crate) risks: BTreeSet<String>,
     pub(crate) shape: Option<PackageShape>,
+    pub(crate) nested: Vec<NestedArchiveInfo>,
 }

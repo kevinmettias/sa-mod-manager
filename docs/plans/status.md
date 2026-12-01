@@ -29,7 +29,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 2. [ ] Game registry/state: instances, profiles scoped to variant, launch targets, CLI `--install`/`--variant`, UI game selector and descriptor-driven pages.
 3. [~] GTA IV deployment: generic `prepare-run`/`cleanup-run` now deploys and restores `plugins/` (proved on a synthetic GTA IV fixture); `update/<episode>` overlay, `common/`/`pc/`, episode targets, CE/legacy/EFLC profiles and conflict rules remain.
 4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
-5. [~] Archive passwords, deep nested inspection, installer-payload refusal. Installer-only `.exe`/`.mmrc` payloads are refused; password routing through 7-Zip works (`--password-file`, `--password-env`, `--password`); deep nested inspection remains.
+5. [x] Archive passwords, deep nested inspection, installer-payload refusal. Installer-only `.exe`/`.mmrc` payloads are refused; password routing through 7-Zip works (`--password-file`, `--password-env`, `--password`); `analyze --deep` (and the UI deep-inspect toggle) reports nested archive shapes within depth/budget.
 6. [~] Package-shape classification and review gating. Shapes are classified and written to `mod.json`; direct/IMG/installer shapes require review and are blocked from a run until `"review": "approved"` is set. Root synthesis by shape and UI review controls remain.
 7. [~] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation. `report state` is implemented (Markdown/JSON); dependency catalog, fetch and crash correlation remain.
 8. [ ] Adversarial journal/archive test matrix, architecture docs, full real-game e2e of activation/incremental/cleanup.

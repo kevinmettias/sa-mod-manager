@@ -12,7 +12,7 @@ impl ExtractBudget
             .map_err(|err| too_many_entries_error(package).context(format!("update archive entry budget: {err:?}")));
     }
 
-    fn take_bytes(&self, count: u64, package: &Path) -> Result<(), AppError>
+    pub(crate) fn take_bytes(&self, count: u64, package: &Path) -> Result<(), AppError>
     {
         return self.remaining_bytes
             // atomic-ordering: allow: the byte budget is only an atomic allowance counter
@@ -54,7 +54,7 @@ impl ExtractBudget
             .ok();
     }
 
-    fn new() -> Self
+    pub(crate) fn new() -> Self
     {
         return Self::with_limits(MAX_EXTRACT_BYTES, MAX_EXTRACT_ENTRIES);
     }

@@ -75,6 +75,73 @@ fn find_inner_archives(root: &Path) -> Result<Vec<PathBuf>, AppError>
     return Ok(archives);
 }
 
+/// Whether a package entry path names an archive the manager can inspect.
+pub(crate) fn is_nested_archive_entry(path: &str) -> bool
+{
+    return package_extension(Path::new(path))
+        .map(|ext| NESTED_ARCHIVE_EXTENSIONS.contains(&ext.as_str()))
+        .unwrap_or(false);
+}
+
+/// Extract one archive entry to a standalone file so it can be listed again.
+/// Used by deep analysis, which inspects nested archives without unpacking the
+/// whole package; the destination stays inside a caller-owned temp directory.
+pub(crate) fn extract_archive_entry_to_file(
+    package: &Path,
+    entry_path: &str,
+    destination: &Path,
+    budget: &ExtractBudget,
+) -> Result<(), AppError>
+{
+    if package.is_dir()
+    {
+        let source = package.join(path_from_package_root(entry_path)?);
+        let mut input = fs::File::open(&source)?;
+        let mut out = fs::File::create(destination)?;
+        let limit = budget.remaining_bytes().saturating_add(1);
+        let written = io::copy(&mut std::io::Read::by_ref(&mut input).take(limit), &mut out)?;
+        budget.take_bytes(written, package)?;
+        return Ok(());
+    }
+    if is_native_zip_supported(package)
+    {
+        let mut archive = open_zip(package)?;
+        let mut entry = archive
+            .by_name(entry_path)
+            .map_err(|err| zip_entry_error(package, &err))?;
+        let mut out = fs::File::create(destination)?;
+        let limit = budget.remaining_bytes().saturating_add(1);
+        let written = io::copy(&mut entry.by_ref().take(limit), &mut out)?;
+        budget.take_bytes(written, package)?;
+        return Ok(());
+    }
+
+    let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
+    let mut child = Command::new(seven_zip)
+        .arg("e")
+        .arg("-so")
+        .arg(format!("-p{}", archive_password().unwrap_or("")))
+        .arg(package)
+        .arg(entry_path)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut out = fs::File::create(destination)?;
+    let limit = budget.remaining_bytes().saturating_add(1);
+    let written = match child.stdout.take()
+    {
+        Some(stdout) => io::copy(&mut stdout.take(limit), &mut out)?,
+        None => 0,
+    };
+    budget.take_bytes(written, package)?;
+    let output = child.wait_with_output()?;
+    if !output.status.success()
+    {
+        return Err(seven_zip_extract_error(package, &output.stderr));
+    }
+    return Ok(());
+}
+
 pub(crate) fn list_archive_entries_native(
     package: &Path,
 ) -> Result<Option<Vec<PackageEntry>>, AppError>
@@ -433,7 +500,7 @@ const PARALLEL_ZIP_TEST_DIRECTORY_MODULUS: usize = 3;
 
 /// Atomic so it can be shared (`&self`) across parallel extraction workers; the
 /// cap is enforced globally even though per-entry byte limits read approximately.
-struct ExtractBudget
+pub(crate) struct ExtractBudget
 {
     remaining_bytes: AtomicU64,
     remaining_entries: AtomicUsize,

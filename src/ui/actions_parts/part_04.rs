@@ -11,9 +11,16 @@ impl SanAndreasModUi
             return;
         }
         let game_root = self.game_root();
+        let deep = self.inputs.deep_inspect;
         // Listing/reading an archive can be slow; run it off the UI thread.
         self.spawn_task(ctx, "reviewing package", move || {
-            let analysis_result = analyze_package(&package, &game_root);
+            let analysis_result = analyze_package_with_options(
+                &package,
+                &game_root,
+                AnalyzeOptions {
+                    deep,
+                },
+            );
             TaskResult::Analyze(analysis_result)
         });
     }
@@ -34,20 +41,30 @@ impl SanAndreasModUi
     {
         self.last_error = None;
         self.readme_proposals = readme_proposals_from_report(&report);
+        let nested = if report.nested.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            format!(", {} nested archives", report.nested.len())
+        };
         self.analysis_summary = Some(format!(
-            "{} entries, {} install candidates, {} readmes, {} readme proposals, {} risks",
+            "{} entries, {} install candidates, {} readmes, {} readme proposals, {} risks{}",
             report.entries.len(),
             report.install_candidates.len(),
             report.readmes.len(),
             self.readme_proposals.len(),
-            report.risks.len()
+            report.risks.len(),
+            nested
         ));
         self.status = format!(
-            "{} entries, {} install candidates, {} readmes, {} risks",
+            "{} entries, {} install candidates, {} readmes, {} risks{}",
             report.entries.len(),
             report.install_candidates.len(),
             report.readmes.len(),
-            report.risks.len()
+            report.risks.len(),
+            nested
         );
     }
 }

@@ -3,6 +3,7 @@ mod entry;
 mod entry_classification_state;
 mod kind;
 mod manifest_root;
+mod nested;
 mod readme;
 mod readme_instruction;
 mod reference;
@@ -15,6 +16,7 @@ pub(crate) use entry::Entry as PackageEntry;
 pub(crate) use entry_classification_state::EntryClassificationState;
 pub(crate) use kind::Kind as PackageKind;
 pub(crate) use manifest_root::ManifestInstallRoot;
+pub(crate) use nested::NestedArchiveInfo;
 pub(crate) use readme::ReadmeDocument;
 pub(crate) use readme_instruction::{
     ReadmeAction, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,

@@ -46,6 +46,14 @@ fn print_report_sections(report: &PackageReport)
     print_set("context hints", context_hints);
     let risks = report.risks.iter();
     print_set("risks", risks);
+    if !report.nested.is_empty()
+    {
+        println!("nested archives:");
+        for info in &report.nested
+        {
+            println!("  {}", info.describe());
+        }
+    }
 }
 
 fn print_set<'a, Value, Values>(label: &str, values: Values)

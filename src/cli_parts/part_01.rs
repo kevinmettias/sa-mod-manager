@@ -280,11 +280,20 @@ fn optional_explicit_game_root_from_arguments(arguments: Vec<String>) -> Option<
 
 fn handle_analyze_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let mut arguments = arguments;
+    let deep = arguments.iter().any(|argument| argument == "--deep");
+    arguments.retain(|argument| argument != "--deep");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
-    let report = analyze_package(&package_path, &game_root)?;
+    let report = analyze_package_with_options(
+        &package_path,
+        &game_root,
+        AnalyzeOptions {
+            deep,
+        },
+    )?;
     print_report(&report);
     return Ok(());
 }

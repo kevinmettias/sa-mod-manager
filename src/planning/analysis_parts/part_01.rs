@@ -12,7 +12,26 @@
 }
 
 use crate::prelude::*;
+
+/// Analysis switches. `deep` inspects archives nested inside the package
+/// (bounded by depth and the shared extraction budget) so their shapes are
+/// reported before import.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct AnalyzeOptions
+{
+    pub(crate) deep: bool,
+}
+
 pub(crate) fn analyze_package(package: &Path, game_root: &Path) -> Result<PackageReport, AppError>
+{
+    return analyze_package_with_options(package, game_root, AnalyzeOptions::default());
+}
+
+pub(crate) fn analyze_package_with_options(
+    package: &Path,
+    game_root: &Path,
+    options: AnalyzeOptions,
+) -> Result<PackageReport, AppError>
 {
     let kind = package_kind_or_error(package)?;
     let entries = package_entries(package)?;
@@ -23,7 +42,97 @@ pub(crate) fn analyze_package(package: &Path, game_root: &Path) -> Result<Packag
     collect_readme_instructions(&mut report);
     collect_wrap_manifest_roots(&mut report)?;
     collect_readme_insights(&mut report);
+    if options.deep
+    {
+        collect_nested_archive_inspections(&mut report)?;
+    }
     return Ok(report);
+}
+
+/// Depth cap for deep inspection; matches the extractor's nested-archive cap.
+const DEEP_INSPECT_MAX_DEPTH: usize = 3;
+
+fn collect_nested_archive_inspections(report: &mut PackageReport) -> Result<(), AppError>
+{
+    let work = state_directory(&report.game_root)
+        .join("tmp")
+        .join(format!("deep-{}", std::process::id()));
+    if work.exists()
+    {
+        fs::remove_dir_all(&work)?;
+    }
+    fs::create_dir_all(&work)?;
+    let budget = ExtractBudget::new();
+    let package = report.package.clone();
+    let mut nested = Vec::new();
+    let outcome = inspect_nested_entries(
+        &package,
+        &report.entries,
+        1,
+        &work,
+        &budget,
+        &mut nested,
+    );
+    // The temp tree is scratch: remove it whether or not inspection succeeded.
+    if let Err(err) = fs::remove_dir_all(&work)
+    {
+        log_warn!("could not remove deep-inspection scratch {}: {err}", work.display());
+    }
+    report.nested = nested;
+    return outcome;
+}
+
+fn inspect_nested_entries(
+    package: &Path,
+    entries: &[PackageEntry],
+    depth: usize,
+    work: &Path,
+    budget: &ExtractBudget,
+    out: &mut Vec<NestedArchiveInfo>,
+) -> Result<(), AppError>
+{
+    if depth > DEEP_INSPECT_MAX_DEPTH
+    {
+        return Ok(());
+    }
+    for (index, entry) in entries
+        .iter()
+        .filter(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path))
+        .enumerate()
+    {
+        let Some(file_name) = Path::new(&entry.path).file_name() else {
+            continue;
+        };
+        let dir = work.join(format!("d{depth}-{index}"));
+        if let Err(err) = fs::create_dir_all(&dir)
+        {
+            log_warn!("could not prepare deep-inspection dir for {}: {err}", entry.path);
+            continue;
+        }
+        let inner_file = dir.join(file_name);
+        if let Err(err) = extract_archive_entry_to_file(package, &entry.path, &inner_file, budget)
+        {
+            log_warn!("deep inspection skipped {}: {err}", entry.path);
+            continue;
+        }
+        let inner_entries = match list_archive_entries(&inner_file)
+        {
+            Ok(entries) => entries,
+            Err(err) => {
+                log_warn!("deep inspection could not list {}: {err}", entry.path);
+                continue;
+            }
+        };
+        out.push(NestedArchiveInfo {
+            path: entry.path.clone(),
+            depth,
+            shape: classify_package_shape(&inner_entries),
+            entry_count: inner_entries.len(),
+            bytes: entry.size,
+        });
+        inspect_nested_entries(&inner_file, &inner_entries, depth + 1, &dir, budget, out)?;
+    }
+    return Ok(());
 }
 
 fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
@@ -235,6 +344,7 @@ fn empty_package_report(
         context_hints: BTreeSet::new(),
         risks: BTreeSet::new(),
         shape: None,
+        nested: Vec::new(),
     };
 }
 

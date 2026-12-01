@@ -82,6 +82,35 @@
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn deep_analysis_reports_nested_archive_shape()
+    {
+        let root = test_root("deep_nested_shape");
+        let inner = root.join("inner.zip");
+        write_zip_package(&inner, &[("CLEO/nested.cs", "script")]);
+        let inner_bytes = fs::read(&inner).expect("the test fixture is created before this assertion reads it");
+        let outer = root.join("outer.zip");
+        write_zip_package_bytes(&outer, &[("mods/inner.zip", &inner_bytes)]);
+
+        let shallow = analyze_package(&outer, &root).expect("the test fixture is created before this assertion reads it");
+        assert!(shallow.nested.is_empty());
+
+        let deep = analyze_package_with_options(
+            &outer,
+            &root,
+            AnalyzeOptions {
+                deep: true,
+            },
+        )
+        .expect("the test fixture is created before this assertion reads it");
+        assert_eq!(deep.nested.len(), 1);
+        assert_eq!(deep.nested[0].path, "mods/inner.zip");
+        assert_eq!(deep.nested[0].depth, 1);
+        assert_eq!(deep.nested[0].shape, PackageShape::CleoPackage);
+        assert_eq!(deep.nested[0].entry_count, 1);
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn analyze_package_error(package: &Path, root: &Path) -> AppError
     {
         return analyze_package(package, root)
@@ -98,6 +127,19 @@
         {
             zip.start_file(*name, options).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
             zip.write_all(text.as_bytes()).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        }
+        zip.finish().expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+    }
+
+    fn write_zip_package_bytes(path: &Path, entries: &[(&str, &[u8])])
+    {
+        let file = fs::File::create(path).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let mut zip = zip::ZipWriter::new(file);
+        let options = SimpleFileOptions::default();
+        for (name, bytes) in entries
+        {
+            zip.start_file(*name, options).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+            zip.write_all(bytes).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
         }
         zip.finish().expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
     }

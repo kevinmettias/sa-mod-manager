@@ -377,6 +377,11 @@ impl SanAndreasModUi
             }
         });
         ui.label("Tip: you can also drag a package or your GTA folder onto this window.");
+        ui.checkbox(
+            &mut self.inputs.deep_inspect,
+            "Deep inspect nested archives",
+        )
+        .on_hover_text("List archives inside the package and report their shapes (bounded by depth and size)");
         let idle = !self.is_busy();
         ui.horizontal(|ui| {
             if ui

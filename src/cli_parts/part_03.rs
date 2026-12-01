@@ -27,7 +27,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-root <name> <mod> <src> on|off  Toggle a mod's install root for a profile",
     "  profile-root-target <name> <mod> <src> <target>  Retarget a mod's install root for a profile",
     "  scan [mod-root ...]              Inventory archives and folders",
-    "  analyze <archive-or-folder>      Detect install roots, options, risks, and compatibility hints",
+    "  analyze <archive-or-folder>      Detect install roots, options, risks, and compatibility hints
+                                  (--deep also inspects nested archives)",
     "  dry-install <package> [options]  Build a no-write install plan",
     "  install <package> --permanent    Apply plan with backups and a journal",
     "  config-new <package> [options]   Write human-editable mod JSON config",

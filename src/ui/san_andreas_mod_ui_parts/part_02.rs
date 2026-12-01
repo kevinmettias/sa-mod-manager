@@ -12,6 +12,7 @@ impl SanAndreasModUi
             inputs: UiInputs {
                 game_root: game_root.display().to_string(),
                 import_path: String::new(),
+                deep_inspect: false,
                 new_profile: String::new(),
                 copy_profile: String::new(),
                 rename_profile: String::new(),

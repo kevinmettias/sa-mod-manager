@@ -95,6 +95,7 @@ pub(super) struct UiInputs
 {
     pub(super) game_root: String,
     pub(super) import_path: String,
+    pub(super) deep_inspect: bool,
     pub(super) new_profile: String,
     pub(super) copy_profile: String,
     pub(super) rename_profile: String,
