@@ -50,4 +50,19 @@ All planned workstreams are implemented and verified. Follow-ups, in priority or
 3. [x] Per-file conflict winner overrides in the UI (Play panel list/edit; a mod's Conflicts tab reports the effective winner, and the Content tab labels its column as the load-order winner) and in reports: `conflicts` and `explain` now name the override winner (or `none` when an override suppresses every copy), and preflight blocks overrides whose winner provides none of the matched files or whose patterns disagree.
 4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
 5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
-6. Keep `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.
+6. Keep `docs/state-schema.md`, `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.
+
+## Autonomous loop status
+
+The `/loop 1m` improvement run stopped here (last commit before the stop note).
+Its scope is complete: the full phase plan is implemented, the suite is green
+(267 unit + 4 smoke), and the CLI/UI parity gaps found along the way are closed
+(winner overrides everywhere, trash and interrupted-install recovery in Health,
+profile bundles, `.wrap`, state report, archive passwords, OpenIV builder,
+profile variant/launcher persistence, adapter-aware saves and dependency
+panels, atomic instance registry with forget/register/last-used sync).
+
+Further progress needs the owner: items 1, 4 and 5 above. Restart the loop
+anytime with `/loop 1m continue to find ways to improve the san andreas
+modding functionality, flexibility, reliability, security, and user experience
+of the manager.`
