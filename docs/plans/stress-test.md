@@ -34,6 +34,7 @@ The profile is a test fixture; restore the real profile with
 | 2 | Re-import of the five affected packages with `--refresh-roots` after the fixes below | roots deduplicated and re-routed |
 | 3 | Ethmods Graphics Preset, Real Weapon Sounds Sekiro, Loadscreens 4K, Mobile Font (PT-BR), ENB Series 0.430 | imported; variant folders became option groups (see F7) |
 | 4 | GTA IV: NoCursorEscape, Sprint In Interiors, Bullet Penetration, Beaten & Bruised, Improved Animations, LibertyTweaks, Responsive Plus, ExtraOptions, map/radar, Hi-Res Misc, Trilogy HD Protagonists, Allagga, Radio Restorer, Realistic Handling & Physics | 14 in the GTA IV `stress-test` profile; overlay routing and alternative-folder detection fixed (F10, F11) |
+| 5 | GTA V: WeaponLimitsAdjuster, HeapAdjuster, ExtendedCameraSettings, ResourceAdjuster, PackfileLimitAdjuster, MenyooSP, ScriptHookV, Lively World Expansion, ReShade GI preset, one add-on car | 10 in the GTA V `stress-test` profile; option-segment, folder-preservation, runtime-file guard and .oiv manual fixes (F13) |
 
 ## Findings and fixes
 
@@ -206,6 +207,27 @@ patches only, since `.vpp_pc` archives are copied directly). Each entry keeps
 the package path, tool and reason in `mod.json`, `analyze`, `mod info` and a
 preflight warning (`N manual step(s) with OpenIV`). Files a planned operation
 does install are filtered out, so a readme-driven root is never double-listed.
+
+### F13. GTA V batch: three planning bugs and a safety gap
+
+- `ExtendedCameraSettings.asi` was classified as an **option**, not payload:
+  optional-source detection matched the word `settings` anywhere in a path,
+  including file names. It now matches whole path segments only (plus detected
+  option groups). `ExtendedCameraSettings` installs to the game root again.
+- An unrecognised top-level payload folder in GTA IV/V (`menyooStuff/`) was
+  flattened into the game root. Adapters without a ModLoader overlay now keep
+  the folder name under the game root, unless the source is a single file.
+- `ScriptHookV`'s `bin/` root contains `dinput8.dll` and `ScriptHookV.dll`,
+  but only the trainer ASI was a candidate, so the operation would have copied
+  the runtime layer as ordinary content. A copy-time invariant now blocks any
+  file whose name is a known loader/proxy DLL or game executable, whatever
+  root it arrives through, journaling `blocked_bootstrap` and warning
+  (defence in depth alongside bootstrap roots).
+- Lively World Expansion ships nested `.oiv` packages; `.oiv` is now a manual
+  payload (`OpenIV`), so the package no longer imports empty.
+- ReShade presets (`Shaders/`, `Textures/`, a license) still have no detector
+  and no manual rule: they remain an open case for the unrecognised-payload
+  safety net.
 
 ## Open GTA IV findings
 

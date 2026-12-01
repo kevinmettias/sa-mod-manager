@@ -60,6 +60,23 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
     ];
 }
 
+/// Game executables that a package must never overwrite through an ordinary
+/// copy: replacing one is a bootstrap action, not mod content.
+pub(crate) fn game_executable_names() -> &'static [&'static str]
+{
+    return &[
+        "gta_sa.exe",
+        "gta-sa.exe",
+        "gtaiv.exe",
+        "eflc.exe",
+        "gta5.exe",
+        "gta5_enhanced.exe",
+        "sr2_pc.exe",
+        "sr3_pc.exe",
+        "saintsrowthethird.exe",
+    ];
+}
+
 /// The built-in component-classification rules. Users can add more via the
 /// config file; those are appended to these (see [`crate::settings`]).
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>

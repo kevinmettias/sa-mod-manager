@@ -208,6 +208,60 @@ mod tests
     }
 
     #[test]
+    fn option_detection_matches_path_segments_not_file_names()
+    {
+        assert!(!is_optional_source("ExtendedCameraSettings.asi", &[]));
+        assert!(!is_optional_source("Extras/trainer.exe", &[]));
+        assert!(is_optional_source("Optional/extra.dll", &[]));
+        assert!(is_optional_source("Bonus/content", &[]));
+        assert!(is_optional_source("720p", &["720p".to_string()]));
+    }
+
+    #[test]
+    fn payloads_with_runtime_files_are_bootstrap_roots()
+    {
+        let mut loader = candidate_with(Component::Asi);
+        loader.file_paths = vec!["bin/dinput8.dll".to_string()];
+        assert_eq!(target_kind(&loader), TargetKind::Bootstrap);
+
+        let mut executable = candidate_with(Component::Asi);
+        executable.file_paths = vec!["GTA5.exe".to_string()];
+        assert_eq!(target_kind(&executable), TargetKind::Bootstrap);
+
+        let ordinary = candidate_with(Component::Asi);
+        assert_eq!(target_kind(&ordinary), TargetKind::Asi);
+    }
+
+    #[test]
+    fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gtav-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let mut folder = candidate_with(Component::ModLoaderContent);
+        folder.source_root = "menyooStuff".to_string();
+        folder.file_paths = vec!["menyooStuff/config.xml".to_string()];
+        assert_eq!(
+            adapter_unknown_folder_target(&root, "menyooStuff", &folder),
+            Some(root.join("menyooStuff"))
+        );
+
+        let mut file = candidate_with(Component::Asi);
+        file.source_root = "plugin.asi".to_string();
+        file.file_paths = vec!["plugin.asi".to_string()];
+        assert_eq!(
+            adapter_unknown_folder_target(&root, "plugin.asi", &file),
+            None
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn same_target_root_ignores_case_and_separator_spelling()
     {
         let game = Path::new("/game");

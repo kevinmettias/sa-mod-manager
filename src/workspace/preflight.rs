@@ -205,10 +205,16 @@ pub(crate) fn preflight_profile_verified(
             .source_root
             .clone()
             .unwrap_or_else(|| config.package.clone());
+        let mut bootstrap_roots = 0usize;
         for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
         {
             if !root.enabled || root.optional
             {
+                continue;
+            }
+            if root.kind.eq_ignore_ascii_case("bootstrap")
+            {
+                bootstrap_roots += 1;
                 continue;
             }
             let Ok(relative) = path_from_package_root(&root.source) else {
@@ -231,6 +237,13 @@ pub(crate) fn preflight_profile_verified(
                     source.display()
                 ));
             }
+        }
+        if bootstrap_roots > 0
+        {
+            outcome.warnings.push(format!(
+                "{} has {bootstrap_roots} bootstrap root(s); runs skip them, so install that runtime layer explicitly",
+                config.id
+            ));
         }
     }
 

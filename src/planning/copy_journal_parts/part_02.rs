@@ -71,6 +71,16 @@ mod tests
     use super::*;
 
     #[test]
+    fn runtime_layer_files_are_protected_at_copy_time()
+    {
+        assert!(is_protected_runtime_file(Path::new("bin/dinput8.dll")));
+        assert!(is_protected_runtime_file(Path::new("ScriptHookV/vorbisFile.dll")));
+        assert!(is_protected_runtime_file(Path::new("GTA5.exe")));
+        assert!(!is_protected_runtime_file(Path::new("NativeTrainer.asi")));
+        assert!(!is_protected_runtime_file(Path::new("menyooStuff/config.xml")));
+    }
+
+    #[test]
     fn winner_overrides_suppress_losing_mods()
     {
         let root = env::temp_dir().join(format!(

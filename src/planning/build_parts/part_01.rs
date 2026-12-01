@@ -613,6 +613,16 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
 
     let target_kind = target_kind(candidate);
     let target_root = adapter_overlay_target(&context.options.game_root, &source)
+        .or_else(|| {
+            if target_kind == TargetKind::ModLoader
+            {
+                adapter_unknown_folder_target(&context.options.game_root, &source, candidate)
+            }
+            else
+            {
+                None
+            }
+        })
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
     let stats = if source == normalize_path(&candidate.source_root) {
         SourceStats {
@@ -677,21 +687,30 @@ fn common_top_folder(entries: &[PackageEntry]) -> Option<String>
 fn is_optional_source(source: &str, option_groups: &[String]) -> bool
 {
     let source_lower = source.to_ascii_lowercase();
-    return option_groups.iter().any(|option| {
+    if option_groups.iter().any(|option| {
         let option = normalize_path(option).to_ascii_lowercase();
         source_lower == option
             || source_lower.starts_with(&(option.clone() + "/"))
             || option.starts_with(&(source_lower.clone() + "/"))
-    }) || source_lower.contains("optional")
-        || source_lower.contains("bonus")
-        || source_lower.contains("recommended")
-        || source_lower.contains("settings");
+    })
+    {
+        return true;
+    }
+    // Fall back to path *segments*, never arbitrary substrings: a file named
+    // `ExtendedCameraSettings.asi` is payload, not an option folder.
+    return source_lower.split('/').any(|segment| {
+        matches!(
+            segment,
+            "optional" | "optionals" | "optional files" | "bonus" | "recommended" | "settings"
+        )
+    });
 }
 
 fn target_kind(candidate: &InstallCandidate) -> TargetKind
 {
     return if candidate.component_paths.contains(&Component::ModLoader)
         || candidate.target_strategy == "game root"
+        || candidate_is_bootstrap_payload(candidate)
     {
         TargetKind::Bootstrap
     }
@@ -731,6 +750,48 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
     {
         TargetKind::DirectManaged
     };
+}
+
+/// GTA IV/V have no ModLoader, so an unrecognised top-level payload folder
+/// keeps its own name under the game root (`menyooStuff/` for Menyoo). Without
+/// this its contents would be flattened into the root.
+fn adapter_unknown_folder_target(
+    game_root: &Path,
+    source: &str,
+    candidate: &InstallCandidate,
+) -> Option<PathBuf>
+{
+    if !matches!(plan_adapter(game_root), GameAdapterId::GtaIv | GameAdapterId::GtaV)
+    {
+        return None;
+    }
+    let source = normalize_path(source);
+    let is_file = candidate
+        .file_paths
+        .iter()
+        .any(|path| normalize_path(path).eq_ignore_ascii_case(&source));
+    if is_file || source.is_empty() || source == "."
+    {
+        return None;
+    }
+    return Some(game_root.join(&source));
+}
+
+/// A payload that contains a runtime loader/proxy DLL or a game executable is
+/// a bootstrap action as a whole: copying it as ordinary mod content would
+/// replace the runtime layer without approval.
+fn candidate_is_bootstrap_payload(candidate: &InstallCandidate) -> bool
+{
+    let loaders = crate::constants::loader_proxy_file_names();
+    let executables = crate::constants::game_executable_names();
+    return candidate.file_paths.iter().any(|path| {
+        let name = path
+            .rsplit('/')
+            .next()
+            .unwrap_or(path)
+            .to_ascii_lowercase();
+        loaders.iter().any(|known| *known == name) || executables.iter().any(|known| *known == name)
+    });
 }
 
 fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf

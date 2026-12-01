@@ -228,3 +228,14 @@ preflight warning. Files a planned root installs are filtered out. On the GTA
 IV stress profile the map/radar, Hi-Res misc, LibertyTweaks, Improved
 Animations and Beaten & Bruised packages now report 3-28 manual steps instead
 of importing empty.
+
+A GTA V stress batch (10 mods, `stress-test` on the GTA V install) fixed
+three generic planning bugs and closed a safety gap: option detection matches
+path segments rather than words inside file names (ExtendedCameraSettings is
+payload again), unknown top-level payload folders in GTA IV/V keep their name
+under the game root (menyooStuff), and a copy-time invariant blocks any known
+loader/proxy DLL or game executable from being materialized by an ordinary
+root (ScriptHookV's bin no longer copies dinput8.dll/ScriptHookV.dll silently;
+the journal records blocked_bootstrap). Nested .oiv packages are manual
+payloads (OpenIV). ReShade-style resource packs remain an open "unrecognised
+payload" case.

@@ -59,11 +59,16 @@ impl GameAdapterId
             "xdelta3-compatible patcher",
             "binary patch must be applied by the game's patcher, not copied",
         );
+        let openiv_package = (
+            "OpenIV",
+            "OpenIV package (.oiv); apply it in OpenIV, not as loose files",
+        );
         return match self
         {
             GameAdapterId::GtaSa => match extension
             {
                 "img" | "rpf" => Some(openiv),
+                "oiv" => Some(openiv_package),
                 "vcdiff" | "xdelta" => Some(patcher),
                 _ => None,
             },
@@ -71,6 +76,7 @@ impl GameAdapterId
             {
                 "img" | "rpf" | "wtd" | "wad" | "dff" | "txd" | "dat" | "wdr" | "wft" | "wbn"
                 | "ydr" | "yft" | "ydd" | "ymap" => Some(openiv),
+                "oiv" => Some(openiv_package),
                 "vcdiff" | "xdelta" => Some(patcher),
                 _ => None,
             },

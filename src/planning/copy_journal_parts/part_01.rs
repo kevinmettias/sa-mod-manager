@@ -151,6 +151,20 @@ fn apply_single_file_with_journal(
         ))
     })?;
     let dest = target_root.join(name);
+    if is_protected_runtime_file(source_abs)
+    {
+        writeln!(
+            context.journal,
+            "blocked_bootstrap={}|{}",
+            escape_value(&name.to_string_lossy()),
+            escape_value(&dest.display().to_string())
+        )?;
+        log_warn!(
+            "blocked runtime-layer file {}; install the bootstrap explicitly",
+            source_abs.display()
+        );
+        return Ok(());
+    }
     if let Some(policy) = policy
         && should_skip_file(policy.skip, Path::new(name))
     {
@@ -178,6 +192,25 @@ fn apply_single_file_with_journal(
     let copied_hash = copy_and_hash(source_abs, &dest)?;
     write_copy_line(&journal, source_abs, &dest, &copied_hash)?;
     return Ok(());
+}
+
+/// Runtime-layer files must never be materialized by an ordinary mod copy,
+/// whatever install root they arrive through. A folder root can include files
+/// no detector classified individually (a loader DLL beside a trainer ASI), so
+/// this guard is the invariant; the planner's bootstrap roots are only the
+/// coarse first line of defence.
+fn is_protected_runtime_file(file: &Path) -> bool
+{
+    let Some(name) = file.file_name().and_then(OsStr::to_str) else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
+    return crate::constants::loader_proxy_file_names()
+        .iter()
+        .any(|known| *known == name)
+        || crate::constants::game_executable_names()
+            .iter()
+            .any(|known| *known == name);
 }
 
 /// Whether a profile `skip_files` pattern matches this relative source path.
@@ -492,6 +525,25 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(rel);
+    if is_protected_runtime_file(file)
+    {
+        let relative = rel.to_string_lossy().replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(
+            journal,
+            "blocked_bootstrap={}|{}",
+            escape_value(&relative),
+            escape_value(&dest.display().to_string())
+        )?;
+        drop(journal);
+        log_warn!(
+            "blocked runtime-layer file {relative}; install the bootstrap explicitly"
+        );
+        return Ok(());
+    }
     if let Some(policy) = context.policy
         && should_skip_file(policy.skip, rel)
     {
