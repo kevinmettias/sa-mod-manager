@@ -11,10 +11,10 @@ rewriting the install engine.
 |---|---|---|
 | CLI | `src/cli_parts`, `src/cli.rs` | Argument parsing, global flags, dispatch, usage text |
 | UI | `src/ui` | `eframe` desktop front end; calls the same domain functions as the CLI |
-| Planning | `src/planning` | Package analysis, install plans, journals, rollback, ephemeral runs, content index, compatibility rules |
-| Parsing | `src/parsing` | Archive backends (native zip, 7-Zip), listings, extraction, config readers |
-| Model | `src/model` | Plain data: package reports/shapes, profiles, install plans, save policy |
-| Workspace | `src/workspace` | Longer-lived behaviour: import, profiles, doctor, bootstrap, saves, adopt, instances, dependencies, state report |
+| Planning | `src/planning` | Package analysis, option families, install plans, journals, rollback, ephemeral runs, content index, compatibility rules, load-order solver, line/key patch engine |
+| Parsing | `src/parsing` | Archive backends (native zip, 7-Zip), listings, extraction, config readers, documentation (RTF/HTML) extraction, manual-payload classification, external-tool formats (LOOT) |
+| Model | `src/model` | Plain data: package reports/shapes, profiles, install plans, save policy, load-order constraints |
+| Workspace | `src/workspace` | Longer-lived behaviour: import, profiles, doctor, bootstrap, saves, adopt, instances, dependencies (catalog and declared), patches (edit/preview/portable), load-order import, state report |
 | Game | `src/game.rs`, `src/game_launch.rs` | Install/variant discovery, strategy selection ids, executable resolution |
 
 ## Game adapter seam
@@ -46,6 +46,14 @@ Strategy selection is consumed by doctor, bootstrap, saves, adopt, plan target
 routing and launch. It is not yet a trait-object registry; the string ids are the
 stable seam a later extraction can map onto implementations.
 
+Adapters also supply data the package layer consults without naming a mod:
+declared executables (a bundled game executable becomes an explicit manual
+step), external-tool extensions (`.img`/`.rpf` → OpenIV, `.xdelta` → patcher,
+`.vpp_pc` → the game's own tools), overlay folder prefixes and root aliases,
+variant/episode folder tokens (cumulative, never alternatives), and the known
+game-directory vocabulary — which is SA-shaped, so a top-level `data/` does not
+count as a game tree for GTA IV/V.
+
 ## Instances and variants
 
 `games --register` writes `%APPDATA%\sa-mod-manager\instances.json` (or the
@@ -65,7 +73,9 @@ natural instance boundary, so one install cannot overwrite another's state.
 Under `<game-root>/.sa-mod-manager/`:
 
 - `profiles/<name>.json` — mod membership, load order, launch args/env, variant.
-- `mods/<id>/mod.json` — install roots, shape, review state.
+- `mods/<id>/mod.json` — install roots, shape, review state, manual payloads,
+  package metadata, detected `available_options` with the planner's
+  `generated_options` snapshot and `generated_roots` snapshot, notes.
 - `library/<id>/source` + `import.json` — extracted package source, hashes.
 - `journals/<txid>.journal`, `backups/<txid>/` — run/install transactions.
 - `pending-runs/`, `staging/`, `tmp/` — transient run state and deep-inspection scratch.
@@ -96,6 +106,12 @@ Under `<game-root>/.sa-mod-manager/`:
    pending-run tracking.
 10. `[Folder.Config] Profile` is user-owned unless the user activates a managed
     profile for a run.
+11. Import refuses before staging: installer-only payloads, OpenIV packages
+    (`assembly.xml`), known external containers (`.oiv`/`.rpf`/`.img`/
+    `.vpp_pc`, naming the tool), later volumes of a `…partN` split archive,
+    documentation-only packages, and standalone tools (a root-level non-game
+    executable with no install rule). A bundled game executable is represented
+    as an explicit manual step, never copied.
 
 ## Package pipeline
 
@@ -107,9 +123,27 @@ Under `<game-root>/.sa-mod-manager/`:
   `installer-payload`, `mixed`. `direct-game-tree`, `img-pack` (`.img`/`.rpf`)
   and `installer-payload` require review before a run.
 - `readmes`, `readme_documents`, `readme_instructions`, `readme_insights`.
+  Documentation is converted to text first (`parsing/documents.rs`: RTF control
+  words and HTML tags), so instructions in Word/HTML notes are analysed like
+  `.txt`. A readme line naming a payload's file or distinctive folder becomes
+  that manual payload's `readme_evidence`.
 - `manifest_roots` from `.wrap` manifests.
 - `install_candidates`, `option_groups`, `context_hints`, `risks`.
+- `manual_payloads` — files the manager must not copy (external tool, saves,
+  uncovered payloads), each with tool, reason and optional readme evidence.
+- `package_metadata` — dependency/ordering declarations read from the package's
+  own manifests (Fabric JSON, Forge/NeoForge TOML, Bethesda plugin headers,
+  `pack.mcmeta`).
 - `nested` — archives found by `analyze --deep` (depth- and budget-bounded).
+
+Option groups are detected structurally and adapter-neutrally: variant markers
+(resolution incl. `hd`/`sd`, version/edition/preset), architecture
+(`x64`/`x86`/…), quality tiers, distribution modes (add-on/replace,
+FiveM/SP/MP, wrapper/injector), shared-file alternative folders, conditional
+sentence folders ("If you also use X add this"), and readme choice tables.
+Groups are skipped unless chosen at import; their contents collapse to one
+manual step per choice. Docs/example/template folders and filesystem metadata
+(`desktop.ini`, `Thumbs.db`) are never payload.
 
 `build_install_plan` turns a report into `InstallOperation`s. Target routing is
 adapter-aware: SA uses ModLoader/CLEO bootstrap destinations; GTA IV routes
@@ -125,6 +159,34 @@ fetching is catalog/URL-explicit and hash-verified.
 The UI mirrors the descriptors: the Game tab renders the discovered adapter,
 variants, strategy ids, placement rules and dependency status; the ModLoader tab
 only appears for GTA SA installs.
+
+## Dependencies, load order, patches
+
+- **Dependency status** has two sources at different layers. The adapter/user
+  *catalog* (`deps`, `fetch`) detects runtime files and folders. The
+  *package-metadata* model (`deps --declared`, `deps --satisfy`) evaluates each
+  enabled mod's declared `requires`/`conflicts` against the imported library
+  with the same id/name/root/metadata matcher the solver uses, and enables
+  imported providers on request. Preflight blocks a missing mandatory provider
+  or declared conflict for every adapter.
+- **Load order** is a generic graph over `LoadOrderConstraint {before, after,
+  reason, evidence, source}`. Edges come from the SA catalog's
+  `priority_above`, a mod config's `priority_above`, package metadata
+  (`ordering = BEFORE|AFTER`, Bethesda `MAST`), and imported external lists:
+  MO2 `modlist.txt`, Bethesda `plugins.txt`, and the ordering subset of a LOOT
+  userlist/masterlist (`load-order --import-list` / `--import-loot`). The
+  solver is a stable topological sort; cycles are reported, never silently
+  broken, and `--apply` refuses them.
+- **Patches** are profile data: ordered line operations (replace/remove/
+  insert-after/append) and key operations (`set-key`/`remove-key`, which
+  understand `key=value`, `key: value` and token tables with optional
+  `[Section]` scope). They run after every copy of a run, preserve encoding,
+  journal applied/unmatched/missing edits, and are restored by `cleanup-run`.
+  `profile-patches --preview` applies them in memory; export/import move them
+  between profiles as portable JSON files.
+- `explain --diff` resolves every provider's source and prints the settings
+  lines each copy changes; changed lines are paired by record key so an
+  override reads as one block with both line numbers.
 
 ## Compatibility and integrity
 
