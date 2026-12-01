@@ -136,7 +136,10 @@ impl SanAndreasModUi
             ui.label(format!("• {line}"));
         }
 
-        if install.adapter == GameAdapterId::GtaIv
+        if matches!(
+            install.adapter,
+            GameAdapterId::GtaIv | GameAdapterId::GtaV
+        )
         {
             ui.separator();
             ui.strong("OpenIV package (.oiv)");

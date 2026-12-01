@@ -641,3 +641,49 @@ fn gta_v_scripts_archive_installs_into_scripts_folder()
     assert!(!scripts.join("MyScript.net.dll").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A loose GTA V .asi plugin lands at the game root (ScriptHookV loads there).
+#[test]
+fn gta_v_root_asi_lands_at_the_game_root()
+{
+    let root = temp_root("gta-v-asi");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("asi-mod.zip");
+    write_zip(&package, &[("Mod.asi", b"asi")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(root.join("Mod.asi").is_file());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!root.join("Mod.asi").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -27,7 +27,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  deps [--json] [--write-catalog <path>]   Report dependencies; write a fill-in catalog template",
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
-    "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold (manual apply)",
+    "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
