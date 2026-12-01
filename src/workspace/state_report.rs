@@ -201,7 +201,7 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         out.push_str(&format!("- Latest journal: `{journal}`\n"));
     }
     out.push_str(
-        "\n## Mods\n\n| Order | Mod | Enabled | Targets | Declared metadata |\n|---|---|---|---|---|\n",
+        "\n## Mods\n\n| Order | Mod | Enabled | Targets | Declared metadata | Manual steps |\n|---|---|---|---|---|---|\n",
     );
     for module in &report.mods
     {
@@ -218,12 +218,13 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
             .collect::<Vec<_>>()
             .join("<br>");
         out.push_str(&format!(
-            "| {} | `{}` | {} | {} | {} |\n",
+            "| {} | `{}` | {} | {} | {} | {} |\n",
             module.load_order,
             module.id,
             if module.enabled { "yes" } else { "no" },
             module.targets.join("<br>"),
-            metadata
+            metadata,
+            module.manual_steps
         ));
     }
     if !report.priorities.is_empty()
