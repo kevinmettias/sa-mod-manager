@@ -1,0 +1,312 @@
+use crate::prelude::*;
+
+/// Generate an OpenIV `.oiv` package scaffold from an imported mod's source.
+/// This writes files and `assembly.xml` only; it never touches the game or an
+/// RPF. The user reviews/applies it in OpenIV.
+pub(crate) struct OivExportRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) mod_id: &'a str,
+    pub(crate) archive: &'a str,
+    pub(crate) destination: &'a str,
+    pub(crate) source_subdir: Option<&'a str>,
+    pub(crate) output: Option<&'a Path>,
+}
+
+pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppError>
+{
+    let source_root = mod_source_root(request.game_root, request.mod_id)?;
+    let source_dir = match request.source_subdir
+    {
+        Some(subdir) => source_root.join(path_from_package_root(subdir)?),
+        None => source_root,
+    };
+    if !source_dir.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "mod source folder not found: {}",
+            source_dir.display()
+        )));
+    }
+    let output = match request.output
+    {
+        Some(path) => path.to_path_buf(),
+        None => state_directory(request.game_root)
+            .join("oiv")
+            .join(format!("{}-{}", safe_name(request.mod_id), unix_now())),
+    };
+    return build_oiv_package(
+        &source_dir,
+        request.archive,
+        request.destination,
+        &output,
+    );
+}
+
+/// Core builder, kept independent of manager state so it can be tested against
+/// plain folders.
+pub(crate) fn build_oiv_package(
+    source_dir: &Path,
+    archive: &str,
+    destination: &str,
+    output: &Path,
+) -> Result<PathBuf, AppError>
+{
+    let archive_rel = validate_relative_path(archive, "archive")?;
+    if !archive_rel.to_ascii_lowercase().ends_with(".rpf")
+    {
+        return Err(AppError::Usage(format!(
+            "OpenIV assembly targets an .rpf archive, got `{archive}`"
+        )));
+    }
+    let destination_rel = normalize_relative_destination(destination)?;
+
+    let files_root = output.join("files");
+    if output.exists()
+    {
+        fs::remove_dir_all(output)?;
+    }
+    fs::create_dir_all(&files_root)?;
+
+    let mut additions: Vec<(String, String)> = Vec::new();
+    for file in collect_files_recursive(source_dir)?
+    {
+        let relative = file.strip_prefix(source_dir).unwrap_or(&file);
+        let relative_text = relative
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy().to_string())
+            .collect::<Vec<_>>()
+            .join("/");
+        if relative_text.is_empty()
+        {
+            continue;
+        }
+        let copied = files_root.join(relative);
+        if let Some(parent) = copied.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(&file, &copied)?;
+        additions.push((format!("files/{relative_text}"), format!("{destination_rel}{relative_text}")));
+    }
+    if additions.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "no files to package under {}",
+            source_dir.display()
+        )));
+    }
+    additions.sort_by(|left, right| left.1.cmp(&right.1));
+
+    write_assembly(output, &archive_rel, &additions)?;
+    write_oiv_readme(output, &archive_rel, &destination_rel, &additions)?;
+    write_oiv_plan(output, &archive_rel, &destination_rel, &additions)?;
+    return Ok(output.to_path_buf());
+}
+
+fn mod_source_root(game_root: &Path, mod_id: &str) -> Result<PathBuf, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let Some(source) = value.get("source_root").and_then(serde_json::Value::as_str) else {
+        return Err(AppError::Usage(format!(
+            "mod `{mod_id}` has no source_root; import it first"
+        )));
+    };
+    return Ok(PathBuf::from(source));
+}
+
+/// A game-relative path that must not escape the install root.
+fn validate_relative_path(value: &str, label: &str) -> Result<String, AppError>
+{
+    let path = path_from_package_root(value)
+        .map_err(|err| AppError::Usage(format!("invalid {label} path `{value}`: {err}")))?;
+    let text = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_string())
+        .collect::<Vec<_>>()
+        .join("/");
+    return Ok(text);
+}
+
+fn normalize_relative_destination(value: &str) -> Result<String, AppError>
+{
+    let trimmed = value.trim().replace('\\', "/");
+    if trimmed.is_empty() || trimmed == "."
+    {
+        return Ok(String::new());
+    }
+    let path = path_from_package_root(&trimmed)
+        .map_err(|err| AppError::Usage(format!("invalid destination `{value}`: {err}")))?;
+    let text = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_string())
+        .collect::<Vec<_>>()
+        .join("/");
+    return Ok(if text.is_empty() { String::new() } else { format!("{text}/") });
+}
+
+fn write_assembly(
+    output: &Path,
+    archive: &str,
+    additions: &[(String, String)],
+) -> Result<(), AppError>
+{
+    let mut text = String::new();
+    text.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
+    text.push_str("<package version=\"1.0\" target=\"GTAIV\">\n");
+    text.push_str("  <!-- Generated by sa-mod-manager. Review in OpenIV before applying. -->\n");
+    text.push_str(&format!("  <archive path=\"{}\">\n", xml_escape(archive)));
+    for (source, destination) in additions
+    {
+        text.push_str(&format!(
+            "    <add source=\"{}\">{}</add>\n",
+            xml_escape(source),
+            xml_escape(destination)
+        ));
+    }
+    text.push_str("  </archive>\n");
+    text.push_str("</package>\n");
+    fs::write(output.join("assembly.xml"), text)?;
+    return Ok(());
+}
+
+fn write_oiv_readme(
+    output: &Path,
+    archive: &str,
+    destination: &str,
+    additions: &[(String, String)],
+) -> Result<(), AppError>
+{
+    let mut text = String::new();
+    text.push_str("OpenIV package scaffold\n");
+    text.push_str("======================\n\n");
+    text.push_str("Generated by sa-mod-manager. Nothing has been written to the game.\n\n");
+    text.push_str(&format!("Target archive: {archive}\n"));
+    text.push_str(&format!("Destination:    /{destination}\n"));
+    text.push_str(&format!("Files:          {}\n\n", additions.len()));
+    text.push_str("Steps:\n");
+    text.push_str("1. Back up your game's update.rpf (or use OpenIV's own backup).\n");
+    text.push_str("2. Open OpenIV in edit mode for GTA IV, then File > Open Package and pick this folder's assembly.xml.\n");
+    text.push_str("3. Review the file list OpenIV shows and confirm it matches your intent.\n");
+    text.push_str("4. Apply, then run `sa-mod-manager doctor` (or launch) to verify the game starts.\n\n");
+    text.push_str("The manager never edits RPF archives itself; this scaffold is the manual hand-off.\n");
+    fs::write(output.join("README.txt"), text)?;
+    return Ok(());
+}
+
+fn write_oiv_plan(
+    output: &Path,
+    archive: &str,
+    destination: &str,
+    additions: &[(String, String)],
+) -> Result<(), AppError>
+{
+    let files: Vec<serde_json::Value> = additions
+        .iter()
+        .map(|(source, target)| {
+            serde_json::json!({
+                "source": source,
+                "target": target,
+            })
+        })
+        .collect();
+    let plan = serde_json::json!({
+        "version": 1,
+        "archive": archive,
+        "destination": destination,
+        "files": files,
+    });
+    let text = serde_json::to_string_pretty(&plan)
+        .map_err(|err| AppError::Tool(format!("serialize oiv plan: {err}")))?;
+    fs::write(output.join("plan.json"), format!("{text}\n"))?;
+    return Ok(());
+}
+
+fn xml_escape(value: &str) -> String
+{
+    return value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;");
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn test_root(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-oiv-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("create fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+
+    #[test]
+    fn builds_assembly_and_copies_files_into_the_package()
+    {
+        let root = test_root("build");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("models")).expect("create fixture");
+        fs::write(source.join("models/car.wdr"), b"wdr").expect("write fixture");
+        let output = root.join("pkg");
+
+        build_oiv_package(&source, "update/update.rpf", "common/data", &output)
+            .expect("package builds");
+
+        assert!(output.join("files/models/car.wdr").is_file());
+        let assembly = fs::read_to_string(output.join("assembly.xml")).expect("read assembly");
+        assert!(assembly.contains("<archive path=\"update/update.rpf\">"));
+        assert!(assembly.contains("source=\"files/models/car.wdr\">common/data/models/car.wdr<"));
+        assert!(output.join("plan.json").is_file());
+        assert!(output.join("README.txt").is_file());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn rejects_non_rpf_archive_and_traversal_paths()
+    {
+        let root = test_root("reject");
+        let source = root.join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("a.txt"), b"a").expect("write fixture");
+
+        let non_rpf = build_oiv_package(&source, "update/update.img", "data", &root.join("p1"))
+            .expect_err("non-rpf archive refused")
+            .to_string();
+        assert!(non_rpf.contains(".rpf"));
+
+        let escape = build_oiv_package(&source, "../outside.rpf", "data", &root.join("p2"))
+            .expect_err("archive escape refused")
+            .to_string();
+        assert!(escape.contains("invalid archive path"));
+
+        let escape_dest = build_oiv_package(&source, "update/update.rpf", "../data", &root.join("p3"))
+            .expect_err("destination escape refused")
+            .to_string();
+        assert!(escape_dest.contains("invalid destination"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn xml_escapes_file_names()
+    {
+        assert_eq!(xml_escape("a&b<c>\"d\""), "a&amp;b&lt;c&gt;&quot;d&quot;");
+    }
+}

@@ -460,9 +460,15 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
 
 fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
 {
-    if plan_adapter(game_root) == GameAdapterId::GtaIv
+    match plan_adapter(game_root)
     {
-        return gta_iv_target_root(kind, game_root);
+        GameAdapterId::GtaIv => return gta_iv_target_root(kind, game_root),
+        // Saints Row mods are loose files relative to the game root; there is no
+        // ModLoader/CLEO structure to route into.
+        GameAdapterId::SaintsRow2
+        | GameAdapterId::SaintsRow3
+        | GameAdapterId::SaintsRow3Remastered => return game_root.to_path_buf(),
+        GameAdapterId::GtaSa => {}
     }
     return match kind
     {

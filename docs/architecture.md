@@ -70,6 +70,7 @@ Under `<game-root>/.sa-mod-manager/`:
 - `save-backups/` — snapshots (configurable elsewhere).
 - `local-packages/` — adopted in-place manifests (no copies).
 - `downloads/` — explicit fetch staging and results.
+- `oiv/` — generated OpenIV package scaffolds (never applied automatically).
 - `logs/sa-mod-manager.log`.
 - `instances.json` (per-user, outside the game root) — registered installs.
 
@@ -108,7 +109,16 @@ Under `<game-root>/.sa-mod-manager/`:
 adapter-aware: SA uses ModLoader/CLEO bootstrap destinations; GTA IV routes
 ASI/plugin content to `plugins/`, script content to `scripts/`, proxy DLLs to
 the root, and preserves package trees that start with `update/`, `common`,
-`pc`, `platform`, `TLAD`, `TBoGT`, `EFLC`, `GTAIV`, `plugins` or `scripts`.
+`pc`, `platform`, `TLAD`, `TBoGT`, `EFLC`, `GTAIV`, `plugins` or `scripts`;
+Saints Row content is loose under the game root.
+
+Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
+package scaffold from a mod's source and never edits the game; dependency
+fetching is catalog/URL-explicit and hash-verified.
+
+The UI mirrors the descriptors: the Game tab renders the discovered adapter,
+variants, strategy ids, placement rules and dependency status; the ModLoader tab
+only appears for GTA SA installs.
 
 ## XVPE boundary
 

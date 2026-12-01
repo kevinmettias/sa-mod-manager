@@ -16,6 +16,7 @@ mod membership;
 mod mod_config;
 mod mod_meta;
 mod modloader_priority;
+mod oiv;
 mod overwrite;
 mod profiles;
 mod saves;
@@ -37,7 +38,7 @@ pub(crate) use compat::{
 pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
 pub(crate) use dependencies::{
     Dependency, DependencyStatus, builtin_dependencies, collect_dependency_status,
-    dependency_catalog, fetch_dependency, print_dependencies,
+    dependency_catalog, fetch_dependency, print_dependencies, write_catalog_template,
 };
 pub(crate) use doctor::{
     DoctorReport, DoctorSummary, Finding, Severity, collect_doctor_report, print_last_run,
@@ -66,6 +67,7 @@ pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };
+pub(crate) use oiv::{OivExportRequest, export_oiv};
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,

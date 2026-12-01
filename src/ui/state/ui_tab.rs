@@ -11,6 +11,7 @@ pub(crate) enum UiTab
     Telemetry,
     Health,
     Saves,
+    Game,
 }
 
 impl UiTab
@@ -29,6 +30,7 @@ impl UiTab
             UiTab::Telemetry => "telemetry",
             UiTab::Health => "health",
             UiTab::Saves => "saves",
+            UiTab::Game => "game",
         };
     }
 
@@ -46,6 +48,7 @@ impl UiTab
             "telemetry" => Some(UiTab::Telemetry),
             "health" => Some(UiTab::Health),
             "saves" => Some(UiTab::Saves),
+            "game" => Some(UiTab::Game),
             _ => None,
         };
     }

@@ -226,6 +226,84 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_oiv_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("oiv needs a subcommand; try `oiv export <mod-id> --archive <rpf> --dest <path>`"))?;
+    if subcommand != "export"
+    {
+        return Err(usage_error(&format!(
+            "unknown oiv subcommand `{subcommand}`; expected `export`"
+        )));
+    }
+    let mut mod_id: Option<String> = None;
+    let mut archive: Option<String> = None;
+    let mut destination = String::new();
+    let mut source_subdir: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut game_root = default_game_root_path();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--archive" => {
+                archive = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--archive requires an .rpf path"))?,
+                );
+            }
+            "--dest" => {
+                destination = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--dest requires a path inside the archive"))?;
+            }
+            "--source" => {
+                source_subdir = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--source requires a mod-relative folder"))?,
+                );
+            }
+            "--output" => {
+                output = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--output requires a folder"))?,
+                ));
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if mod_id.is_some()
+                {
+                    return Err(usage_error("oiv export takes exactly one mod id"));
+                }
+                mod_id = Some(other.to_string());
+            }
+        }
+    }
+    let mod_id = mod_id.ok_or_else(|| usage_error("oiv export needs a mod id"))?;
+    let archive = archive.ok_or_else(|| usage_error("oiv export needs --archive <path.rpf>"))?;
+    let path = export_oiv(OivExportRequest {
+        game_root: &game_root,
+        mod_id: &mod_id,
+        archive: &archive,
+        destination: &destination,
+        source_subdir: source_subdir.as_deref(),
+        output: output.as_deref(),
+    })?;
+    println!("oiv package: {}", path.display());
+    println!("apply it manually in OpenIV; the manager did not touch the game.");
+    return Ok(());
+}
+
 fn handle_review_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
@@ -279,12 +357,19 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut game_root = default_game_root_path();
+    let mut write_catalog: Option<PathBuf> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            "--write-catalog" => {
+                write_catalog = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--write-catalog requires a path"))?,
+                ));
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -296,6 +381,12 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
+    if let Some(path) = write_catalog
+    {
+        write_catalog_template(&path)?;
+        println!("wrote dependency catalog template: {}", path.display());
+        println!("fill in source.url and source.sha256, then set `dependency_catalog` to this path");
+    }
     let statuses = collect_dependency_status(&game_root);
     return print_dependencies(&statuses, json);
 }
@@ -304,6 +395,8 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut confirmed = false;
     let mut allow_unverified = false;
+    let mut url: Option<String> = None;
+    let mut sha256: Option<String> = None;
     let mut id: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
@@ -313,6 +406,18 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--yes" => confirmed = true,
             "--allow-unverified" => allow_unverified = true,
+            "--url" => {
+                url = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--url requires an https URL"))?,
+                );
+            }
+            "--sha256" => {
+                sha256 = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--sha256 requires a hex digest"))?,
+                );
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -332,7 +437,14 @@ fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let id = id.ok_or_else(|| usage_error("fetch needs a dependency id; run `deps` to list ids"))?;
-    let path = fetch_dependency(&game_root, &id, confirmed, allow_unverified)?;
+    let path = fetch_dependency(
+        &game_root,
+        &id,
+        confirmed,
+        allow_unverified,
+        url.as_deref(),
+        sha256.as_deref(),
+    )?;
     println!("downloaded: {}", path.display());
     return Ok(());
 }

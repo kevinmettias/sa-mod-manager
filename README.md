@@ -57,7 +57,12 @@ cargo run -- explain weapon.dat --profile <profile>
 # Dependency catalog and explicit opt-in fetch
 cargo run -- deps
 cargo run -- deps --json
+cargo run -- deps --write-catalog dependencies.json
 cargo run -- fetch pedfuncs --yes
+cargo run -- fetch pedfuncs --yes --url https://example.com/pedfuncs.zip --sha256 <hex>
+
+# Build an OpenIV package scaffold for an RPF edit (manual apply in OpenIV)
+cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
 
 # Discover the installed game without copying anything
 cargo run -- adopt --json
@@ -103,8 +108,16 @@ sources:
 
 `fetch <id> --yes` downloads only HTTPS sources, writes `.part` then renames atomically,
 verifies the catalog SHA-256, and appends a record to
-`.sa-mod-manager/provenance/fetch.jsonl`. An entry without a hash requires
-`--allow-unverified`. Nothing is auto-imported or auto-enabled.
+`.sa-mod-manager/provenance/fetch.jsonl`. A one-off source can be supplied with
+`--url` and `--sha256`; an entry without a hash requires `--allow-unverified`.
+`deps --write-catalog <path>` writes a starter catalog with every built-in
+detection entry and empty `source` fields to fill in. Nothing is auto-imported or
+auto-enabled.
+
+`oiv export <mod-id> --archive <file.rpf> --dest <folder>` builds an OpenIV package
+directory (copied `files/`, `assembly.xml`, `plan.json`, `README.txt`) from a mod's
+imported source. The manager never edits RPF archives itself; review and apply the
+package in OpenIV, then re-run `doctor` and launch.
 
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile

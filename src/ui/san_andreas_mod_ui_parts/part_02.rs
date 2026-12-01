@@ -306,7 +306,7 @@ impl SanAndreasModUi
         ctx.set_visuals(visuals);
     }
 
-    /// Keyboard access to the core navigation: Ctrl/Cmd+1..6 jump to a tab,
+    /// Keyboard access: Ctrl/Cmd+1..9 jump to a tab,
     /// Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     fn handle_shortcuts(&mut self, ctx: &egui::Context)
@@ -328,7 +328,7 @@ impl SanAndreasModUi
             return;
         }
         // Detail-pane tabs, matching the strip order in `detail_panel`.
-        const TAB_KEYS: [(Key, UiTab); 8] = [
+        const TAB_KEYS: [(Key, UiTab); 9] = [
             (Key::Num1, UiTab::Content),
             (Key::Num2, UiTab::Import),
             (Key::Num3, UiTab::Run),
@@ -337,6 +337,7 @@ impl SanAndreasModUi
             (Key::Num6, UiTab::Home),
             (Key::Num7, UiTab::Health),
             (Key::Num8, UiTab::Saves),
+            (Key::Num9, UiTab::Game),
         ];
         for (key, tab) in TAB_KEYS
         {

@@ -283,15 +283,26 @@ impl SanAndreasModUi
             self.refresh_saves();
         }
         ui.add_space(UI_TINY_GAP);
+        let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
+        // ModLoader is San Andreas-only; a persisted tab on another install
+        // would render SA diagnostics against a GTA IV/Saints Row folder.
+        if self.tab == UiTab::ModLoader && adapter != Some(GameAdapterId::GtaSa)
+        {
+            self.tab = UiTab::Game;
+        }
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
-            ui.selectable_value(&mut self.tab, UiTab::ModLoader, "ModLoader");
+            if adapter == Some(GameAdapterId::GtaSa)
+            {
+                ui.selectable_value(&mut self.tab, UiTab::ModLoader, "ModLoader");
+            }
             ui.selectable_value(&mut self.tab, UiTab::Import, "Import");
             ui.selectable_value(&mut self.tab, UiTab::Run, "Play");
             ui.selectable_value(&mut self.tab, UiTab::Mods, "Library");
             ui.selectable_value(&mut self.tab, UiTab::Telemetry, "Telemetry");
             ui.selectable_value(&mut self.tab, UiTab::Health, "Health");
             ui.selectable_value(&mut self.tab, UiTab::Saves, "Saves");
+            ui.selectable_value(&mut self.tab, UiTab::Game, "Game");
             ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
         });
         ui.separator();
@@ -312,6 +323,7 @@ impl SanAndreasModUi
                         UiTab::Telemetry => self.telemetry_panel(ui),
                         UiTab::Health => self.health_panel(ui),
                         UiTab::Saves => self.saves_panel(ui),
+                        UiTab::Game => self.game_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),
                     });

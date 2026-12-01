@@ -95,7 +95,7 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
     }
     if entries.iter().any(|entry| {
         let lower = entry.path.to_ascii_lowercase();
-        lower.ends_with(".img") || lower.ends_with(".rpf")
+        lower.ends_with(".img") || lower.ends_with(".rpf") || lower.ends_with(".vpp_pc")
     })
     {
         return PackageShape::ImgPack;
@@ -148,6 +148,10 @@ mod tests
         );
         assert_eq!(
             classify_package_shape(&[entry("update/update.rpf")]),
+            PackageShape::ImgPack
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("packfiles/pc/customize.vpp_pc")]),
             PackageShape::ImgPack
         );
         assert_eq!(

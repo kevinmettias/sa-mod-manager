@@ -69,7 +69,7 @@ impl SanAndreasModUi
                             {
                                 self.pending_fetch = None;
                                 let game_root = self.game_root();
-                                match fetch_dependency(&game_root, &status.id, true, false)
+                                match fetch_dependency(&game_root, &status.id, true, false, None, None)
                                 {
                                     Ok(path) => {
                                         self.last_error = None;

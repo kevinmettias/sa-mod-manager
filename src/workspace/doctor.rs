@@ -168,9 +168,17 @@ impl DoctorReport
 pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
 {
     if let Some(install) = discover_install_at(game_root)
-        && install.adapter == GameAdapterId::GtaIv
     {
-        return Ok(collect_gta_iv_doctor(game_root, &install));
+        match install.adapter
+        {
+            GameAdapterId::GtaIv => return Ok(collect_gta_iv_doctor(game_root, &install)),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => {
+                return Ok(collect_saints_row_doctor(game_root, &install));
+            }
+            GameAdapterId::GtaSa => {}
+        }
     }
     let mut findings = Vec::new();
     collect_infrastructure_findings(game_root, &mut findings);
@@ -189,6 +197,80 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         latest_journal,
         last_run,
     ));
+}
+
+fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
+{
+    let mut findings = Vec::new();
+    for variant in &install.variants
+    {
+        for executable in &variant.executables
+        {
+            let path = PathBuf::from(&install.root).join(executable);
+            if path.is_file()
+            {
+                FindingDraft::new(
+                    "bootstrap",
+                    &format!("saints-row.{executable}"),
+                    Severity::Info,
+                    &format!("{executable} found"),
+                )
+                .detail(path.display().to_string())
+                .push(&mut findings);
+            }
+        }
+    }
+    let packfiles = game_root.join("packfiles").join("pc");
+    if packfiles.is_dir()
+    {
+        FindingDraft::new(
+            "content",
+            "saints-row.packfiles",
+            Severity::Info,
+            "Packed game archives found",
+        )
+        .detail(format!(
+            "{} files under {}; the manager does not edit VPP/xdelta archives — import loose results instead",
+            count_files(&packfiles),
+            packfiles.display()
+        ))
+        .push(&mut findings);
+    }
+    let mods = game_root.join("mods");
+    if mods.is_dir()
+    {
+        FindingDraft::new(
+            "content",
+            "saints-row.mods",
+            Severity::Info,
+            "Loose mods folder found",
+        )
+        .detail(format!("{} file(s) under {}", count_files(&mods), mods.display()))
+        .push(&mut findings);
+    }
+    for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
+    {
+        if game_root.join(proxy).is_file()
+        {
+            FindingDraft::new(
+                "bootstrap",
+                &format!("saints-row.{proxy}"),
+                Severity::Info,
+                &format!("{proxy} present (proxy/loader)"),
+            )
+            .detail("Treated as a bootstrap file; the manager will not overwrite it automatically.")
+            .push(&mut findings);
+        }
+    }
+    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    return DoctorReport::new(
+        game_root,
+        read_active_profile(game_root),
+        None,
+        findings,
+        latest_journal,
+        last_run,
+    );
 }
 
 fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport

@@ -252,6 +252,44 @@ pub(crate) fn collect_dependency_status(game_root: &Path) -> Vec<DependencyStatu
     return statuses;
 }
 
+/// Write a starter catalog with every built-in detection entry and an empty
+/// `source`, so a user can fill in a URL/hash without hand-writing the schema.
+pub(crate) fn write_catalog_template(path: &Path) -> Result<(), AppError>
+{
+    let dependencies: Vec<serde_json::Value> = builtin_dependencies()
+        .into_iter()
+        .map(|dependency| {
+            serde_json::json!({
+                "id": dependency.id,
+                "name": dependency.name,
+                "detect": {
+                    "files": dependency.files,
+                    "folders": dependency.folders,
+                },
+                "source": {
+                    "url": null,
+                    "sha256": null,
+                },
+                "optional": dependency.optional,
+                "required_by": dependency.required_by,
+                "notes": dependency.notes,
+            })
+        })
+        .collect();
+    let document = serde_json::json!({
+        "version": 1,
+        "dependencies": dependencies,
+    });
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize dependency catalog: {err}")))?;
+    fs::write(path, format!("{text}\n"))?;
+    return Ok(());
+}
+
 /// Explicit opt-in fetch. `confirmed` must be true (the CLI requires `--yes`);
 /// the URL must be HTTPS and the result must match the catalog hash unless the
 /// caller passed `allow_unverified` for a catalog entry without a hash.
@@ -260,6 +298,8 @@ pub(crate) fn fetch_dependency(
     id: &str,
     confirmed: bool,
     allow_unverified: bool,
+    url_override: Option<&str>,
+    sha_override: Option<&str>,
 ) -> Result<PathBuf, AppError>
 {
     let Some(dependency) = dependency_catalog().into_iter().find(|item| item.id == safe_name(id))
@@ -268,9 +308,15 @@ pub(crate) fn fetch_dependency(
             "unknown dependency `{id}`; run `deps` to list catalog ids"
         )));
     };
-    let Some(url) = dependency.url.clone() else {
+    let url = url_override
+        .map(str::to_string)
+        .or_else(|| dependency.url.clone());
+    let sha256 = sha_override
+        .map(str::to_string)
+        .or_else(|| dependency.sha256.clone());
+    let Some(url) = url else {
         return Err(AppError::Usage(format!(
-            "`{}` has no source URL; add one in the dependency catalog (config `dependency_catalog`)",
+            "`{}` has no source URL; pass --url <https://...> or add one in the dependency catalog (config `dependency_catalog`)",
             dependency.id
         )));
     };
@@ -281,10 +327,10 @@ pub(crate) fn fetch_dependency(
             dependency.id
         )));
     }
-    if dependency.sha256.is_none() && !allow_unverified
+    if sha256.is_none() && !allow_unverified
     {
         return Err(AppError::Usage(format!(
-            "`{}` has no SHA-256 in the catalog; pass --allow-unverified to fetch it anyway",
+            "`{}` has no SHA-256; pass --sha256 <hex> or --allow-unverified to fetch it anyway",
             dependency.id
         )));
     }
@@ -293,7 +339,7 @@ pub(crate) fn fetch_dependency(
         return Err(AppError::Usage(format!(
             "refusing to download {} from {url}; re-run with --yes to confirm (expected sha256: {})",
             dependency.name,
-            dependency.sha256.as_deref().unwrap_or("not pinned")
+            sha256.as_deref().unwrap_or("not pinned")
         )));
     }
 
@@ -356,7 +402,7 @@ pub(crate) fn fetch_dependency(
     drop(out);
 
     let actual = format!("sha256:{}", hex_lower(&hasher.finalize()));
-    if let Some(expected) = &dependency.sha256
+    if let Some(expected) = &sha256
     {
         let expected = normalize_hash(expected);
         if !actual.eq_ignore_ascii_case(&expected)
@@ -547,6 +593,77 @@ mod tests
         assert_eq!(pedfuncs.required_by, vec!["custom".to_string()]);
         // An unlisted builtin remains untouched.
         assert!(catalog.iter().any(|item| item.id == "cleo-plus"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn catalog_template_lists_detection_entries_with_empty_sources()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-deptemplate-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let path = root.join("dependencies.json");
+        write_catalog_template(&path).expect("template writes");
+        let value: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&path).expect("read template"),
+        )
+        .expect("template is valid json");
+        let entries = value
+            .get("dependencies")
+            .and_then(serde_json::Value::as_array)
+            .expect("dependencies array");
+        assert_eq!(entries.len(), builtin_dependencies().len());
+        assert!(entries.iter().all(|entry| {
+            entry
+                .get("source")
+                .and_then(|source| source.get("url"))
+                .map(serde_json::Value::is_null)
+                .unwrap_or(false)
+        }));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn fetch_refuses_unsafe_inputs_before_any_network_access()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-fetchguard-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+
+        let non_https = fetch_dependency(&root, "pedfuncs", true, false, Some("http://x/y.zip"), None)
+            .expect_err("http refused")
+            .to_string();
+        assert!(non_https.contains("non-HTTPS"));
+
+        let unpinned = fetch_dependency(
+            &root,
+            "pedfuncs",
+            true,
+            false,
+            Some("https://example.invalid/y.zip"),
+            None,
+        )
+        .expect_err("unpinned refused")
+        .to_string();
+        assert!(unpinned.contains("--sha256"));
+
+        let unconfirmed = fetch_dependency(
+            &root,
+            "pedfuncs",
+            false,
+            true,
+            Some("https://example.invalid/y.zip"),
+            None,
+        )
+        .expect_err("unconfirmed refused")
+        .to_string();
+        assert!(unconfirmed.contains("--yes"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

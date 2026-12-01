@@ -46,9 +46,12 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   and DXVK are reported by `bootstrap verify`; they are not installed
   automatically.
 
-## Saints Row (later)
+## Saints Row
 
-Detection is implemented (`SR2_pc.exe`, `SaintsRowTheThird.exe`, `SRTTR.exe`).
-Loosely placed files are copied like GTA IV; VPP/xdelta packaging (SR2) and
-Juiced patches are not implemented and must stay behind a strategy that refuses
-until it exists.
+Detection is implemented (`SR2_pc.exe`, `SaintsRowTheThird.exe`, `SRTTR.exe`), along
+with instances, profiles, saves and launch selection. Placement is loose: files are
+copied to the game root through the normal journal/backup path, and a `mods/` tree
+already in a package keeps its relative layout. VPP/xdelta/Juiced archive editing is
+not implemented — packages containing `.vpp_pc` are classified `img-pack` and require
+review, and `doctor` reports packed archives as manual work. Use the game's own
+mod loader or the packer's tool, then import the loose result.

@@ -1,0 +1,139 @@
+use crate::prelude::*;
+
+impl SanAndreasModUi
+{
+    /// Descriptor-driven Game page: the selected install, its variants, the
+    /// placement rules currently in force, and known installs to switch to.
+    pub(super) fn game_panel(&mut self, ui: &mut egui::Ui)
+    {
+        ui.heading("Game");
+        ui.label("The selected install, its launch variants, and the placement rules the manager applies.");
+        ui.separator();
+
+        let current_root = self.inputs.game_root.trim().to_string();
+        let instances = load_instances();
+        if !instances.is_empty()
+        {
+            ui.strong("Known installs");
+            for instance in &instances
+            {
+                let selected = instance.root == current_root;
+                if ui
+                    .selectable_label(
+                        selected,
+                        format!("{}  ({})", instance.display_name, instance.root),
+                    )
+                    .clicked()
+                {
+                    self.inputs.game_root = instance.root.clone();
+                    self.inputs.variant.clear();
+                    self.refresh();
+                }
+            }
+            ui.separator();
+        }
+
+        let Some(install) = discover_install_at(&self.game_root()) else {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                "No supported game install detected at the selected folder.",
+            );
+            ui.label("Pick the install folder above, or record installs with `games --register`.");
+            return;
+        };
+
+        ui.strong(&install.display_name);
+        ui.monospace(format!("adapter: {}", install.adapter.as_str()));
+        ui.monospace(format!("root   : {}", install.root));
+        for evidence in &install.evidence
+        {
+            ui.weak(evidence);
+        }
+
+        ui.separator();
+        ui.strong("Variants");
+        for variant in &install.variants
+        {
+            let active = if self.inputs.variant.is_empty()
+            {
+                "default"
+            }
+            else if self.inputs.variant == variant.id
+            {
+                "selected"
+            }
+            else
+            {
+                ""
+            };
+            ui.label(format!(
+                "{} ({}) {}",
+                variant.display_name, variant.id, active
+            ));
+            ui.weak(format!("executables: {}", variant.executables.join(", ")));
+            ui.weak(format!(
+                "placement {} · deployment {} · load order {} · conflict {}",
+                variant.strategies.placement,
+                variant.strategies.deployment,
+                variant.strategies.load_order,
+                variant.strategies.conflict
+            ));
+            ui.weak(format!(
+                "launch {} · saves {} · bootstrap {}",
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            ));
+            if !variant.episodes.is_empty()
+            {
+                ui.weak(format!("episodes: {}", variant.episodes.join(", ")));
+            }
+        }
+        ui.weak("Use the Variant selector in the header to change the launch target.");
+
+        ui.separator();
+        ui.strong("Placement");
+        for line in placement_rules(install.adapter)
+        {
+            ui.label(format!("• {line}"));
+        }
+
+        ui.separator();
+        ui.collapsing("Dependencies", |ui| {
+            for status in collect_dependency_status(&self.game_root())
+            {
+                let state = if status.found { "present" } else { "missing" };
+                ui.monospace(format!(
+                    "[{state}] {}{}",
+                    status.name,
+                    if status.optional { " (optional)" } else { "" }
+                ));
+            }
+        });
+    }
+}
+
+/// What the manager does with content for each adapter. The strings mirror
+/// `docs/gta-semantics.md`; the strategies themselves are in `src/game.rs`.
+fn placement_rules(adapter: GameAdapterId) -> &'static [&'static str]
+{
+    return match adapter
+    {
+        GameAdapterId::GtaSa => &[
+            "Mod Loader content goes to modloader/<priority>_<mod>.",
+            "CLEO scripts and their text/modules live under CLEO/.",
+            "Root ASI and proxy DLLs are bootstrap actions and are never auto-applied.",
+            "gta3.img edits are written through Mod Loader mirrors.",
+        ],
+        GameAdapterId::GtaIv => &[
+            "ASI/plugins go to plugins/; scripts go to scripts/.",
+            "Packages carrying update/, common/, pc/, platform/, TLAD/, TBoGT/, EFLC/ keep that tree.",
+            "Proxy DLLs (dinput8, d3d9/vulkan) stay at the game root.",
+            "RPF/IMG packages are gated for review; edit them with OpenIV, then import loose results.",
+        ],
+        GameAdapterId::SaintsRow2 | GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered => &[
+            "Loose files are copied to the game root with a journal and backup.",
+            "VPP/xdelta/Juiced archive edits are not automated; packages containing them are gated for review.",
+        ],
+    };
+}

@@ -229,6 +229,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "deps" | "dependencies" => handle_deps_command(arguments),
         "fetch" => handle_fetch_command(arguments),
         "review" => handle_review_command(arguments),
+        "oiv" => handle_oiv_command(arguments),
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "report" => handle_report_command(arguments),
