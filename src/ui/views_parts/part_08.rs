@@ -348,6 +348,24 @@ impl SanAndreasModUi
                     ui.label(format!("Direct candidates: {}", report.direct_changes.len()));
                 },
             );
+            ui.horizontal(|ui| {
+                ui.label("Adopt profile name");
+                ui.add_sized(
+                    [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.adopt_profile)
+                        .hint_text("adopted"),
+                );
+                ui.checkbox(&mut self.inputs.adopt_activate, "Activate");
+                if ui
+                    .button("Adopt as profile")
+                    .on_hover_text(
+                        "Create a profile from installed modloader folders; unmatched folders become local packages that reference the live game folder",
+                    )
+                    .clicked()
+                {
+                    self.adopt_installed_state();
+                }
+            });
         }
         ui.separator();
         ui.horizontal(|ui| {

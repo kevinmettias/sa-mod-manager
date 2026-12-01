@@ -21,6 +21,8 @@ impl SanAndreasModUi
                 launch_args: String::new(),
                 launch_executable: String::new(),
                 save_query: String::new(),
+                adopt_profile: String::new(),
+                adopt_activate: false,
             },
             selected_profile,
             status: String::new(),

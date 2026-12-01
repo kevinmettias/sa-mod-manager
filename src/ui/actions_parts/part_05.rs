@@ -90,6 +90,36 @@ impl SanAndreasModUi
         }
     }
 
+    pub(super) fn adopt_installed_state(&mut self)
+    {
+        let game_root = self.game_root();
+        let name = self.inputs.adopt_profile.trim().to_string();
+        let name = if name.is_empty() {
+            format!("adopted-{}", unix_now())
+        } else {
+            name
+        };
+        let activate = self.inputs.adopt_activate;
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| apply_adopt(&game_root, &name, activate));
+        match result
+        {
+            Ok(result) => {
+                self.last_error = None;
+                self.inputs.adopt_profile = result.profile.clone();
+                self.status = format!(
+                    "adopted {} into profile {} ({} local package(s))",
+                    result.matched + result.local,
+                    result.profile,
+                    result.local
+                );
+                self.selected_profile = result.profile;
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn snapshot_saves_now(&mut self)
     {
         self.refresh_saves();

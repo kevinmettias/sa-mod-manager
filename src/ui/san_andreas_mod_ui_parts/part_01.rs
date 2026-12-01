@@ -106,6 +106,8 @@ pub(super) struct UiInputs
     pub(super) launch_args: String,
     pub(super) launch_executable: String,
     pub(super) save_query: String,
+    pub(super) adopt_profile: String,
+    pub(super) adopt_activate: bool,
 }
 
 
