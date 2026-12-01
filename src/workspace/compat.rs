@@ -407,6 +407,115 @@ pub(crate) fn winner_override_problems(
     return Ok(problems);
 }
 
+/// Adopted mods point at the live game folders; their files already are the
+/// destination, so they never copy and cannot "replace" anything in a run.
+/// Manager libraries also live under the game root, so the state dir is excluded.
+fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> BTreeSet<&'a str>
+{
+    let state = state_directory(game_root);
+    return mods
+        .iter()
+        .filter(|indexed| {
+            indexed.source_root.starts_with(game_root)
+                && !indexed.source_root.starts_with(&state)
+        })
+        .map(|indexed| indexed.id.as_str())
+        .collect();
+}
+
+/// GTA V hazards visible from content alone: replaced executables or the update
+/// archive, and mod content whose ScriptHookV/dotnet loaders are missing.
+pub(crate) fn collect_gta_v_warnings(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let identity = identity_mod_ids(&mods, game_root);
+    let copying_providers = |entry: &ContentEntry| -> Vec<String> {
+        entry
+            .providers
+            .iter()
+            .filter(|id| !identity.contains(id.as_str()))
+            .cloned()
+            .collect()
+    };
+    let mut warnings = Vec::new();
+    let mut asi_files = 0usize;
+    let mut net_scripts = 0usize;
+    for entry in &index.entries
+    {
+        let target = entry.target.to_ascii_lowercase();
+        if target.ends_with(".asi")
+        {
+            asi_files += 1;
+        }
+        if target.ends_with(".net.dll")
+        {
+            net_scripts += 1;
+        }
+        let providers = copying_providers(entry);
+        if providers.is_empty()
+        {
+            continue;
+        }
+        match target.as_str()
+        {
+            "gta5.exe" => warnings.push(format!(
+                "{} replaces GTA5.exe; the run backs it up and cleanup restores it, but a version manager is safer for downgrades",
+                providers.join(", ")
+            )),
+            "gta5_enhanced.exe" => warnings.push(format!(
+                "{} replaces GTA5_Enhanced.exe; the run backs it up and cleanup restores it",
+                providers.join(", ")
+            )),
+            "update/update.rpf" => warnings.push(format!(
+                "{} replaces update/update.rpf wholesale; loose update/ overlays and other edits inside the archive will not merge",
+                providers.join(", ")
+            )),
+            _ => {}
+        }
+    }
+    if asi_files > 0 && !game_root.join("dinput8.dll").is_file()
+    {
+        warnings.push(format!(
+            "this profile deploys {asi_files} .asi file(s) but dinput8.dll ASI loader is missing from the game root; ScriptHookV and .asi mods will not load"
+        ));
+    }
+    if asi_files > 0 && !game_root.join("ScriptHookV.dll").is_file()
+    {
+        warnings.push(
+            "ScriptHookV.dll is missing; .asi mods and ScriptHookVDotNet scripts will not load"
+                .to_string(),
+        );
+    }
+    if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
+    {
+        warnings.push(format!(
+            "this profile deploys {net_scripts} ScriptHookVDotNet script(s) but ScriptHookVDotNet.asi is not in the game root; they will not load"
+        ));
+    }
+    let targets: BTreeSet<String> = index
+        .entries
+        .iter()
+        .map(|entry| entry.target.to_ascii_lowercase())
+        .collect();
+    let layered = layered_overlay_conflicts(&targets);
+    if !layered.is_empty()
+    {
+        let sample: Vec<String> = layered.iter().take(3).cloned().collect();
+        warnings.push(format!(
+            "{} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {})",
+            layered.len(),
+            sample.join(", ")
+        ));
+    }
+    warnings.sort();
+    warnings.dedup();
+    return Ok(warnings);
+}
+
 /// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
 /// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
 /// and whole-file `update.rpf` replacements (no merge with loose overlays).
@@ -419,16 +528,7 @@ pub(crate) fn collect_gta_iv_warnings(
     let index = build_content_index(&mods);
     // Adopted mods point at the live game folders; their files already are the
     // destination, so they never copy and cannot "replace" anything in a run.
-    // Manager libraries also live under the game root, so exclude the state dir.
-    let state = state_directory(game_root);
-    let identity: BTreeSet<&str> = mods
-        .iter()
-        .filter(|indexed| {
-            indexed.source_root.starts_with(game_root)
-                && !indexed.source_root.starts_with(&state)
-        })
-        .map(|indexed| indexed.id.as_str())
-        .collect();
+    let identity = identity_mod_ids(&mods, game_root);
     let copying_providers = |entry: &ContentEntry| -> Vec<String> {
         entry
             .providers
@@ -675,6 +775,55 @@ mod tests
             ),
             None
         );
+    }
+
+    #[test]
+    fn gta_v_content_hazards_are_reported()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gta-v-hazards-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source_root = state.join("library").join("v").join("source");
+        for (dir, name, bytes) in [
+            ("files", "Root.asi", b"asi".as_slice()),
+            ("script", "My.net.dll", b"dll".as_slice()),
+            ("upd", "update.rpf", b"rpf".as_slice()),
+        ] {
+            fs::create_dir_all(source_root.join(dir)).expect("create fixture");
+            fs::write(source_root.join(dir).join(name), bytes).expect("write fixture");
+        }
+        let config_dir = state.join("mods").join("v");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"v","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}},{{"source":"script","target":"scripts","kind":"scripts","enabled":true,"optional":false}},{{"source":"upd","target":"update","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
+                source_root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"v","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let warnings = collect_gta_v_warnings(&root, "p").expect("warnings");
+        assert!(warnings.iter().any(|line| line.contains("ASI loader")));
+        assert!(warnings.iter().any(|line| line.contains("ScriptHookV.dll")));
+        assert!(warnings
+            .iter()
+            .any(|line| line.contains("ScriptHookVDotNet")));
+        assert!(warnings.iter().any(|line| line.contains("update.rpf")));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

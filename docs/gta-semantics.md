@@ -74,8 +74,11 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   `ScriptHookV.dll`, `update/`, `common/`, `platform/`, `scripts/` and `mods/`;
   nothing is installed automatically. `doctor` reads
   `ScriptHookV.log`/`ScriptHookVDotNet.log` and warns about missing loaders.
-- **Not yet** — GTA V folder adoption, and mod-id-keyed compatibility rules;
-  both need evidence from a real install.
+- **Adoption** — installed `mods/`, `scripts/`, `lml/`, `update/` and `plugins/`
+  folders can be adopted as identity roots (referenced in place, nothing copied),
+  with a `mixed` shape.
+- **Not yet** — Smoke-testing a full GTA V deployment against a real install,
+  and mod-id-keyed compatibility rules; both need evidence from that install.
 
 ## Saints Row
 

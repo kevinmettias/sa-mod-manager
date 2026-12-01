@@ -47,9 +47,28 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
         )));
     }
     if let Some(install) = discover_install_at(game_root)
-        && install.adapter == GameAdapterId::GtaIv
     {
-        return Ok(collect_gta_iv_adopt(game_root, &install));
+        match install.adapter
+        {
+            GameAdapterId::GtaIv => {
+                return Ok(collect_loose_adopt(
+                    game_root,
+                    &install,
+                    &["plugins", "scripts", "update"],
+                ));
+            }
+            GameAdapterId::GtaV => {
+                return Ok(collect_loose_adopt(
+                    game_root,
+                    &install,
+                    &["mods", "scripts", "lml", "update", "plugins"],
+                ));
+            }
+            GameAdapterId::GtaSa
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => {}
+        }
     }
     let profile = read_active_profile(game_root);
     let known_folders = manager_mod_folders(game_root);
@@ -91,14 +110,15 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     });
 }
 
-fn collect_gta_iv_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
+fn collect_loose_adopt(
+    game_root: &Path,
+    install: &GameInstall,
+    folders: &[&str],
+) -> AdoptReport
 {
     let mut candidates = Vec::new();
-    for (relative, label) in [
-        ("plugins", "plugins"),
-        ("scripts", "scripts"),
-        ("update", "update"),
-    ] {
+    for relative in folders
+    {
         let root = game_root.join(relative);
         let files = collect_files_recursive(&root).unwrap_or_default();
         if files.is_empty()
@@ -111,7 +131,7 @@ fn collect_gta_iv_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
             .map(|metadata| metadata.len())
             .sum();
         candidates.push(AdoptCandidate {
-            folder: label.to_string(),
+            folder: relative.to_string(),
             path: root.display().to_string(),
             files: files.len(),
             bytes,
@@ -121,16 +141,29 @@ fn collect_gta_iv_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
         });
     }
     let mut bootstrap = Vec::new();
-    for (label, relative) in [
-        ("GTAIV.exe", "GTAIV.exe"),
-        ("PlayGTAIV.exe", "PlayGTAIV.exe"),
-        ("ASI loader", "dinput8.dll"),
-        ("FusionFix", "plugins/GTAIV.EFLC.FusionFix.asi"),
-        ("DXVK d3d9", "d3d9.dll"),
-        ("DXVK vulkan", "vulkan.dll"),
-        ("TLAD", "TLAD"),
-        ("TBoGT", "TBoGT"),
-    ] {
+    let bootstrap_items: &[(&str, &str)] = match install.adapter
+    {
+        GameAdapterId::GtaIv => &[
+            ("GTAIV.exe", "GTAIV.exe"),
+            ("PlayGTAIV.exe", "PlayGTAIV.exe"),
+            ("ASI loader", "dinput8.dll"),
+            ("FusionFix", "plugins/GTAIV.EFLC.FusionFix.asi"),
+            ("DXVK d3d9", "d3d9.dll"),
+            ("DXVK vulkan", "vulkan.dll"),
+            ("TLAD", "TLAD"),
+            ("TBoGT", "TBoGT"),
+        ],
+        GameAdapterId::GtaV => &[
+            ("GTA5.exe", "GTA5.exe"),
+            ("GTA5_Enhanced.exe", "GTA5_Enhanced.exe"),
+            ("PlayGTAV.exe", "PlayGTAV.exe"),
+            ("ASI loader", "dinput8.dll"),
+            ("ScriptHookV", "ScriptHookV.dll"),
+        ],
+        _ => &[],
+    };
+    for (label, relative) in bootstrap_items
+    {
         if game_root.join(relative).exists()
         {
             bootstrap.push(format!("{label}: {relative}"));
@@ -152,16 +185,16 @@ fn collect_gta_iv_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
     return AdoptReport {
         version: 1,
         game_root: game_root.display().to_string(),
-        profile: "(gta-iv, not managed yet)".to_string(),
+        profile: read_active_profile(game_root),
         candidates,
         bootstrap,
         root_asis,
         cleo_files: 0,
         direct_changes: Vec::new(),
         warnings: vec![
-            "GTA IV discovery is read-only; profile/deployment support is the next phase."
-                .to_string(),
+            format!("adapter: {}", install.adapter.as_str()),
             format!("variants: {}", install.variants.len()),
+            "Adopted folders are referenced in place; nothing is copied.".to_string(),
         ],
     };
 }
@@ -399,7 +432,7 @@ pub(crate) fn apply_adopt(
     if report.candidates.is_empty()
     {
         return Err(AppError::Usage(
-            "nothing to adopt: no modloader folders found".to_string(),
+            "nothing to adopt: no managed mod folders found".to_string(),
         ));
     }
     let profile_name = safe_name(profile_name);
@@ -481,9 +514,9 @@ pub(crate) fn apply_adopt(
 /// Where an adopted live folder should materialize. It is an identity root (the
 /// source already is the destination), so a run skips identical files instead
 /// of copying them.
-fn local_package_root(candidate: &AdoptCandidate, gta_iv: bool) -> (String, &'static str)
+fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> (String, &'static str)
 {
-    if gta_iv
+    if identity
     {
         let kind = match candidate.folder.as_str()
         {
@@ -529,16 +562,17 @@ fn create_local_package(
 
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
-    // Adopted roots keep pointing at the live folder. On GTA IV that is the
-    // folder itself (`plugins/`, `scripts/`, `update/`), not a ModLoader
-    // sandbox that does not exist there.
-    let gta_iv = discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::GtaIv)
-        .unwrap_or(false);
-    let (target, kind) = local_package_root(candidate, gta_iv);
-    // "modloader-folder" is an SA shape; an adopted GTA IV folder is a mixed
-    // tree of plugins/scripts/update content.
-    let shape = if gta_iv { "mixed" } else { "modloader-folder" };
+    // Adopted roots keep pointing at the live folder. On the GTA IV/V adapters
+    // that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
+    // `update/`), not a ModLoader sandbox that does not exist there.
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let identity = matches!(
+        adapter,
+        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+    );
+    let (target, kind) = local_package_root(candidate, identity);
+    // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
+    let shape = if identity { "mixed" } else { "modloader-folder" };
     let config = serde_json::json!({
         "version": 1,
         "id": id,
