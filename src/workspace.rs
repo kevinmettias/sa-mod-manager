@@ -28,6 +28,7 @@ mod oiv;
 mod overwrite;
 mod preflight;
 mod profile_bundle;
+mod profile_patch;
 mod profiles;
 mod rules;
 mod run_plan;
@@ -40,6 +41,9 @@ mod trash;
 mod wrap;
 
 pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
+pub(crate) use profile_patch::{
+    AddProfilePatch, add_profile_patch, clear_profile_patches, list_profile_patches,
+};
 pub(crate) use load_order::{
     apply_load_order, plan_load_order,
 };

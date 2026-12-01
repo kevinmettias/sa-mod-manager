@@ -6,8 +6,8 @@ use super::content::{
     set_folder_config_profile, spread_priority,
 };
 use super::copy_journal::{
-    CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_file_with_journal,
-    sync_journal,
+    CopyPolicy, apply_copy_tree_with_journal_and_policy, apply_generated_bytes_with_journal,
+    apply_generated_file_with_journal, sync_journal,
 };
 use super::rollback::rollback_journal;
 
@@ -311,6 +311,24 @@ fn materialize_profile_for_run_inner(
         ));
     }
 
+    // Profile line patches run after every mod copy, so they edit the file that
+    // actually won. The write is journaled like any other materialization.
+    let patch_result = apply_profile_patches_for_run(
+        &profile.extra,
+        game_root,
+        &run_state.backup_root,
+        &mut journal,
+    );
+    if let Err(err) = patch_result
+    {
+        return Err(rollback_failed_materialization(
+            game_root,
+            &run_state.journal_path,
+            journal,
+            err,
+        ));
+    }
+
     // Reflect the profile's load order into ModLoader's own per-folder priority,
     // so the order the user set actually governs which mod wins at runtime â€” for
     // sandboxed modloader mods, copy order into distinct folders decides nothing.
@@ -347,6 +365,65 @@ fn materialize_profile_for_run_inner(
     log_info!("prepared ephemeral run: {profile_name}");
     log_info!("journal: {}", run_state.journal_path.display());
     return Ok(run_state.journal_path);
+}
+
+/// Apply the profile's line patches to the materialized files. Patches are
+/// adapter-neutral: a target path plus ordered line operations. Encoding is
+/// preserved (a UTF-16 config stays UTF-16), unmatched matches are journaled,
+/// and the edit goes through the same backup/journal path as a copy so cleanup
+/// restores the pre-run file.
+fn apply_profile_patches_for_run(
+    profile_extra: &BTreeMap<String, serde_json::Value>,
+    game_root: &Path,
+    backup_root: &Path,
+    journal: &mut fs::File,
+) -> Result<(), AppError>
+{
+    let patches = parse_profile_patches(profile_extra)?;
+    for (target, operations) in patches
+    {
+        let relative = path_from_package_root(&target)?;
+        let dest = game_root.join(&relative);
+        if !dest.is_file()
+        {
+            writeln!(journal, "patch_missing={}", escape_value(&target))?;
+            log_warn!("patch target missing, skipped: {target}");
+            continue;
+        }
+        let bytes = fs::read(&dest)
+            .with_context(|| format!("read patch target {}", dest.display()))?;
+        let (text, encoding) = decode_text_with_encoding(&bytes);
+        let outcome = apply_line_patches(&text, &operations);
+        for unmatched in &outcome.unmatched
+        {
+            writeln!(
+                journal,
+                "patch_unmatched={}|{}",
+                escape_value(&target),
+                escape_value(unmatched)
+            )?;
+            log_warn!("patch matched nothing in {target}: {unmatched}");
+        }
+        if outcome.text == text
+        {
+            continue;
+        }
+        let content = encode_text(&outcome.text, encoding);
+        let mut context = CopyJournalContext {
+            game_root,
+            backup_root,
+            journal,
+        };
+        apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
+        writeln!(
+            journal,
+            "patch_applied={}|{}",
+            escape_value(&target),
+            outcome.applied
+        )?;
+        log_info!("patched {target}: {} line edit(s)", outcome.applied);
+    }
+    return Ok(());
 }
 
 fn read_enabled_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>

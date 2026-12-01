@@ -54,6 +54,7 @@ mod prelude
         synthesize_unrecognized_payloads,
         read_mod_config_json,
         read_package_text_file, read_profile_json, read_text_any_encoding, read_text_keeping_lines,
+        decode_text_with_encoding, encode_text,
         write_package_manifest,
         config_lines_unique_to, lines_unique_to, ExtractBudget, LineAt,
     };
@@ -74,6 +75,7 @@ mod prelude
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
+        apply_line_patches, parse_profile_patches,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
@@ -92,7 +94,9 @@ mod prelude
         apply_compat_fixes, collect_profile_conflicts, create_baseline, diff_baseline,
         pick_effective_winner, profile_winner_map,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
-        apply_load_order, plan_load_order, create_profile, delete_profile,
+        apply_load_order, plan_load_order,
+        AddProfilePatch, add_profile_patch, clear_profile_patches, list_profile_patches,
+        create_profile, delete_profile,
         explain_target_with_diff, learn_bootstrap_baseline,
         collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,
         print_dependencies, OivExportRequest, write_catalog_template, run_gc, run_gc_with,

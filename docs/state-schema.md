@@ -61,6 +61,7 @@ manager uses these keys:
 | `ignore_files` | `["pattern", ...]`; ModLoader `IgnoreFiles` entries for this profile. |
 | `winners` | `{"<game-relative destination>": "<mod-id>"}`; only that mod copies the destination. A pattern may be a bare file name. Runtime, `conflicts`, `explain`, `plan-run`, preflight and `doctor` all use the same matcher. |
 | `save_policy` | `{ "mode": "off\|snapshot\|prompt", "save_root": ..., "backup_dir": ..., "retention": N }`; falls back to settings, then the built-in default. |
+| `patches` | `{"<game-relative target>": [line operations]}` applied after every mod copy of a run. Operations: `{"op":"replace-line","match":"substr","line":"..."}`, `remove-line` (`match`), `insert-after` (`match`, `line`), `append-line` (`line`). Each applies to every matching line; an unmatched match is journaled (`patch_unmatched`) and reported, not fatal. Encoding is preserved (UTF-16 stays UTF-16) and the write is journaled like a copy, so `cleanup-run` restores the pre-run bytes. Targets may not be absolute or contain `..`. Managed with `profile-patch`, `profile-patches`, `profile-unpatch`. |
 
 `separators/<profile>.json` holds a profile's load-order group dividers (UI/list
 organization); they are separate from the profile file.
@@ -155,6 +156,11 @@ action it describes. Prefixes the readers understand:
 | `copy=<source>\|<dest>\|<hash>` | Materialized copy. |
 | `skip_file=<relative>` | Held back by a `skip_files` pattern. |
 | `skip_winner=<relative>\|<mod>` | Suppressed by a `winners` override. |
+| `patch_applied=<target>\|<edits>` | A profile line patch wrote the target after copying. |
+| `patch_unmatched=<target>\|<match>` | A patch operation matched no line; reported, not fatal. |
+| `patch_missing=<target>` | The patch target was absent after copying; reported, skipped. |
+| `blocked_bootstrap=<relative>\|<dest>` | A runtime-layer file (loader/proxy DLL or game exe) was refused by a copy. |
+| `blocked_save=<relative>\|<dest>` | Game save/profile data was refused by a copy. |
 | `blocked_review=<id>\|<shape>` | Skipped because the package still needs review. |
 | `preflight_override=<reason>` | A `--force` run recorded its overridden blocker. |
 

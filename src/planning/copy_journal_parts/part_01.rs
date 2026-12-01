@@ -505,13 +505,24 @@ pub(super) fn apply_generated_file_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    return apply_generated_bytes_with_journal(content.as_bytes(), dest, context);
+}
+
+/// Byte-exact variant for content whose encoding must be preserved (a patched
+/// UTF-16 config cannot be written as a UTF-8 string).
+pub(super) fn apply_generated_bytes_with_journal(
+    content: &[u8],
+    dest: &Path,
+    context: &mut CopyJournalContext,
+) -> Result<(), AppError>
+{
     // An unchanged generated file (the common case on a second prepare) needs no
     // backup, journal entry or write.
     if dest.exists()
     {
         let existing = fs::read(dest)
             .with_context(|| format!("read existing generated file {}", dest.display()))?;
-        if existing == content.as_bytes()
+        if existing == content
         {
             log_debug!("kept identical generated file: {}", dest.display());
             return Ok(());
@@ -527,7 +538,7 @@ pub(super) fn apply_generated_file_with_journal(
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     journal_destination_state(dest, game_root, backup_root, &journal)?;
     sync_shared_journal(&journal)?;
-    let written_hash = write_and_hash(content.as_bytes(), dest)?;
+    let written_hash = write_and_hash(content, dest)?;
     // The synthetic "source" field is only journal metadata (rollback keys on the
     // destination); naming the dest keeps the line self-describing.
     write_copy_line(&journal, dest, dest, &written_hash)?;

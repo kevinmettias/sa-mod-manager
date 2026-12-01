@@ -26,4 +26,7 @@ pub(crate) use path::{
     find_reparse_points, path_from_package_root,
 };
 pub(crate) use text_diff::{LineAt, config_lines_unique_to, lines_unique_to};
-pub(crate) use text_encoding::{read_text_any_encoding, read_text_keeping_lines};
+pub(crate) use text_encoding::{
+    TextEncoding, decode_text_with_encoding, encode_text, read_text_any_encoding,
+    read_text_keeping_lines,
+};

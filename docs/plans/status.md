@@ -256,3 +256,12 @@ never install roots, with a copy-time `blocked_save` guard — and the 7-Zip
 listing header (the archive's own absolute path) is no longer counted as an
 archive entry, which also removes the bogus `E:` manual payload. SR3 female
 nude imports as a readme root; its remaining structured-root gap is recorded.
+
+A patch-layer pass turned fine-grained edits into data: profiles can carry a
+`patches` map of game-relative targets and ordered line operations
+(replace/remove/insert-after/append). Patches run after every mod copy, keep
+the file's encoding (UTF-16 stays UTF-16), journal applied/unmatched/missing
+edits, and participate in run cleanup so the pre-run bytes are restored.
+`profile-patch`, `profile-patches` and `profile-unpatch` manage them; a smoke
+test proves apply-and-restore end to end. Remaining patch work: format-aware
+key operations, UI editor, portable patch files.

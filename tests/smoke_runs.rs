@@ -224,6 +224,82 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
 }
 
 #[test]
+fn profile_line_patches_apply_after_copy_and_cleanup_restores()
+{
+    let root = temp_root("line-patch");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let modloader = root.join("modloader");
+    fs::create_dir_all(&modloader).expect("create modloader");
+    fs::write(
+        modloader.join("modloader.ini"),
+        b"[Folder.Config]\nProfile = Default\n",
+    )
+    .expect("write ini");
+    fs::create_dir_all(root.join("data")).expect("create data");
+    let target = root.join("data").join("settings.ini");
+    let original = b"[health]\nmax=100\narmor=100\n";
+    fs::write(&target, original).expect("write target");
+
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    run(
+        &root,
+        &["profile-new", "patched", "--game", &root.display().to_string()],
+    );
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "replace-line",
+            "--match",
+            "max=",
+            "--line",
+            "max=999",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    let listed = run(
+        &root,
+        &[
+            "profile-patches",
+            "patched",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("max=999"));
+
+    run(
+        &root,
+        &[
+            "prepare-run",
+            "patched",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    let patched = fs::read_to_string(&target).expect("read patched file");
+    assert_eq!(patched, "[health]\nmax=999\narmor=100\n");
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    let restored = fs::read(&target).expect("read restored file");
+    assert_eq!(restored, original, "cleanup restores the pre-run bytes");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn skipped_files_are_not_materialized()
 {
     let root = temp_root("skip");

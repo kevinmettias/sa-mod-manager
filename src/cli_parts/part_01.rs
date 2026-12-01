@@ -206,6 +206,9 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-enable" => handle_profile_enable_command(arguments),
         "profile-disable" => handle_profile_disable_command(arguments),
         "profile-order" => handle_profile_order_command(arguments),
+        "profile-patch" => handle_profile_patch_command(arguments),
+        "profile-patches" => handle_profile_patches_command(arguments),
+        "profile-unpatch" => handle_profile_unpatch_command(arguments),
         "profile-ignore" => handle_profile_ignore_command(arguments, true),
         "profile-unignore" => handle_profile_ignore_command(arguments, false),
         "profile-skip" => handle_profile_skip_command(arguments, true),
@@ -510,6 +513,185 @@ fn handle_profile_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile_name = safe_name(&profile);
     let safe_mod_id = safe_name(&mod_id);
     return set_profile_mod_order(&game_root, ProfileModSelection { profile_name: &profile_name, mod_id: &safe_mod_id }, order);
+}
+
+fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut target: Option<String> = None;
+    let mut operation: Option<String> = None;
+    let mut match_text: Option<String> = None;
+    let mut line: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            "--op" => operation = iter.next(),
+            "--match" => match_text = iter.next(),
+            "--line" => line = iter.next(),
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_none()
+                {
+                    profile = Some(safe_name(other));
+                }
+                else if target.is_none()
+                {
+                    target = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "profile-patch takes a profile and one target path",
+                    ));
+                }
+            }
+        }
+    }
+    let profile = profile.ok_or_else(|| usage_error("profile-patch needs a profile name"))?;
+    let target = target.ok_or_else(|| usage_error("profile-patch needs a target path"))?;
+    let operation = operation.ok_or_else(|| {
+        usage_error("profile-patch needs --op replace-line|remove-line|insert-after|append-line")
+    })?;
+    return add_profile_patch(AddProfilePatch {
+        game_root: &game_root,
+        profile_name: &profile,
+        target: &target,
+        operation: &operation,
+        match_text: match_text.as_deref(),
+        line: line.as_deref(),
+    });
+}
+
+fn handle_profile_patches_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("profile-patches takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let patches = list_profile_patches(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&patches)
+            .map_err(|err| AppError::Tool(format!("serialize patches: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("profile: {profile}");
+    if patches.is_empty()
+    {
+        println!("no line patches");
+        return Ok(());
+    }
+    for (target, operations) in patches
+    {
+        println!("{target}:");
+        for operation in operations.as_array().into_iter().flatten()
+        {
+            let op = operation
+                .get("op")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("?");
+            let match_text = operation
+                .get("match")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            let line = operation
+                .get("line")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            if line.is_empty()
+            {
+                println!("  {op} `{match_text}`");
+            }
+            else if match_text.is_empty()
+            {
+                println!("  {op} `{line}`");
+            }
+            else
+            {
+                println!("  {op} `{match_text}` -> `{line}`");
+            }
+        }
+    }
+    return Ok(());
+}
+
+fn handle_profile_unpatch_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut target: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_none()
+                {
+                    profile = Some(safe_name(other));
+                }
+                else if target.is_none()
+                {
+                    target = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "profile-unpatch takes a profile and at most one target",
+                    ));
+                }
+            }
+        }
+    }
+    let profile = profile.ok_or_else(|| usage_error("profile-unpatch needs a profile name"))?;
+    let removed = clear_profile_patches(&game_root, &profile, target.as_deref())?;
+    println!("removed {removed} patch operation(s) from profile `{profile}`");
+    return Ok(());
 }
 
 fn parse_load_order(value: &str) -> Result<i32, AppError>

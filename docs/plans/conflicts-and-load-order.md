@@ -166,9 +166,15 @@ patch:
    being hand-written.
 5. **External import**: LOOT user rules/masterlist and MO2 `modlist.txt`
    importers behind an explicit command; no network by default.
-6. **Patch layer**: profile patch entries with `set-key`/`remove-key`/
-   `replace-lines`, applied journaled after winner selection; UI and CLI
-   parity.
+6. **Patch layer (first slice done)**: profile `patches` applies ordered
+   line operations (`replace-line`, `remove-line`, `insert-after`,
+   `append-line`) to a game-relative target after every mod copy of a run.
+   Encoding is preserved, writes are journaled (`patch_applied`,
+   `patch_unmatched`, `patch_missing`) and `cleanup-run` restores the pre-run
+   bytes. Managed by `profile-patch` / `profile-patches` / `profile-unpatch`;
+   the smoke suite proves apply-and-restore end to end. Still to come:
+   format-aware `set-key`/`remove-key` operations, a UI editor, and expressing
+   patches as portable files for manual application.
 
 ## Non-goals
 
