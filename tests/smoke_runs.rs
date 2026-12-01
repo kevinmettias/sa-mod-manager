@@ -768,6 +768,10 @@ fn saints_row2_adopt_cli_creates_identity_roots()
         b"core",
     )
     .expect("write core file");
+    // A user mod whose name merely starts with "Juiced" is still a mod.
+    fs::create_dir_all(root.join("Mods").join("JuicedFix")).expect("create mods");
+    fs::write(root.join("Mods").join("JuicedFix").join("fix.xtbl"), b"fix")
+        .expect("write mod file");
 
     run(
         &root,
@@ -804,6 +808,7 @@ fn saints_row2_adopt_cli_creates_identity_roots()
     assert!(targets
         .iter()
         .any(|target| target == "Mods/MyTextureMod"));
+    assert!(targets.iter().any(|target| target == "Mods/JuicedFix"));
     // Juiced core folders stay out of the adopted profile.
     assert!(!targets
         .iter()

@@ -144,9 +144,13 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
                 continue;
             }
             // "JUICED - ..." folders are the patch's own core content, not user
-            // mods; listing them as adoptable mods would flood the profile.
-            if install.adapter == GameAdapterId::SaintsRow2
-                && name.to_ascii_lowercase().starts_with("juiced")
+            // mods. Match the exact patch naming so a user mod like
+            // "JuicedFix" is still adoptable.
+            let lower = name.to_ascii_lowercase();
+            let juiced_core_folder = lower == "juiced"
+                || lower.starts_with("juiced - ")
+                || lower.starts_with("juiced-");
+            if install.adapter == GameAdapterId::SaintsRow2 && juiced_core_folder
             {
                 juiced_core.push(format!("{prefix}/{name}"));
                 continue;
