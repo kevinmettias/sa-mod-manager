@@ -4,6 +4,7 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut strict = false;
     let mut show_suppressed = false;
+    let mut fix = false;
     let mut game_root = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -13,6 +14,7 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--strict" => strict = true,
             "--show-suppressed" => show_suppressed = true,
+            "--fix" => fix = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -25,6 +27,32 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
+    if fix
+    {
+        let _run_lock = acquire_run_lock(&game_root)?;
+        let prune = prune_stale_managed_profiles(&game_root)?;
+        if let Some(content) = prune.rendered
+        {
+            let ini = game_root.join("modloader").join("modloader.ini");
+            let journal = rewrite_game_file_journaled(
+                &game_root,
+                &ini,
+                &content,
+                "modloader-prune",
+            )?;
+            println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
+        }
+        let profile = read_active_profile(&game_root);
+        let fixed = apply_compat_fixes(&game_root, &profile)?;
+        if fixed.is_empty() && prune.removed_profiles.is_empty()
+        {
+            println!("no safe doctor fixes were needed");
+        }
+        for line in fixed
+        {
+            println!("fixed: {line}");
+        }
+    }
     let report = collect_doctor_report(&game_root)?;
     if json
     {
