@@ -492,8 +492,21 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
             print_journal_mods(journal);
         }
     }
-    print_tail(&game_root.join("modloader").join("modloader.log"), "modloader.log", 30);
-    print_tail(&game_root.join("cleo.log"), "cleo.log", 20);
+    // Log tails differ by runtime: ModLoader/CLEO on SA, ScriptHook and the ASI
+    // loader on GTA IV.
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    if adapter == Some(GameAdapterId::GtaIv)
+    {
+        for name in ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"]
+        {
+            print_tail(&game_root.join(name), name, 30);
+        }
+    }
+    else
+    {
+        print_tail(&game_root.join("modloader").join("modloader.log"), "modloader.log", 30);
+        print_tail(&game_root.join("cleo.log"), "cleo.log", 20);
+    }
     for name in ["CrashInfo.log", "crashinfo.log"]
     {
         let path = game_root.join(name);
