@@ -208,8 +208,6 @@ const MANIFEST_README_MAX_BYTES: usize = 64 * 1024;
 const REVIEW_CONFIDENCE_ASSERTION: f32 = 0.85;
 const BASIC_COPY_PROPOSAL_CONFIDENCE: f32 = 0.78;
 const STRONG_COPY_PROPOSAL_CONFIDENCE: f32 = 0.90;
-#[cfg(test)]
-const MIN_PLAN_NOTE_COUNT: usize = 2;
 fn list_archive_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
 {
     if let Some(entries) = list_archive_entries_native(package)?

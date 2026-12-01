@@ -38,6 +38,7 @@ pub(crate) enum ReadmeInsightKind
     Language,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReadmeAction
 {
     Copy,

@@ -8,6 +8,7 @@ pub(crate) fn import_package_with_options(
     package: &Path,
     options: &CommandOptions,
     include_all_options: bool,
+    refresh_roots: bool,
 ) -> Result<(), AppError>
 {
     ensure_gta_install(&options.game_root)?;
@@ -50,7 +51,7 @@ pub(crate) fn import_package_with_options(
     replace_import_source(&source_root, &staged_source, &package_id)?;
 
     write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
-    write_mod_config_json_with_source(&report, &plan, Some(&source_root))?;
+    write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
     return Ok(());

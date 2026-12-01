@@ -419,6 +419,7 @@ fn classify_install_candidate(
                 total_bytes: entry.size,
                 component_paths,
                 notes,
+                file_paths: vec![path.to_string()],
             },
         );
         return;
@@ -444,6 +445,7 @@ fn classify_install_candidate(
                 total_bytes: entry.size,
                 component_paths: BTreeSet::new(),
                 notes,
+                file_paths: vec![path.to_string()],
             },
         );
         return;
@@ -471,7 +473,12 @@ fn merge_install_candidate(
     candidate: InstallCandidate,
 )
 {
-    let key = candidate.source_root.clone();
+    // Keyed by source *and* destination: two detectors can classify different
+    // files inside one folder toward different places (a CLEO script beside
+    // CLEO text, an ASI beside its root-level config). Collapsing those by
+    // source alone loses the finer destination and strands files in the wrong
+    // root.
+    let key = format!("{}\u{1f}{}", candidate.source_root, candidate.target_strategy);
     roots
         .entry(key)
         .and_modify(|existing| {
@@ -481,6 +488,7 @@ fn merge_install_candidate(
             existing.component_paths.extend(component_paths);
             let notes = candidate.notes.clone();
             existing.notes.extend(notes);
+            existing.file_paths.extend(candidate.file_paths.iter().cloned());
         })
         .or_insert(candidate);
 }

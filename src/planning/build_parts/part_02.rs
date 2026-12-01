@@ -134,6 +134,7 @@ mod tests
             total_bytes: 1,
             component_paths: BTreeSet::from([component]),
             notes: BTreeSet::new(),
+            file_paths: vec!["pkg/file".to_string()],
         };
     }
 
@@ -160,6 +161,56 @@ mod tests
             index.stats("."),
             SourceStats { file_count: EXPECTED_ROOT_ENTRY_COUNT, total_bytes: EXPECTED_ROOT_BYTES }
         );
+    }
+
+    #[test]
+    fn source_overlap_is_segment_aware_and_root_covers_everything()
+    {
+        assert!(sources_overlap("modloader", "modloader/.data"));
+        assert!(sources_overlap("modloader/.data", "modloader"));
+        assert!(sources_overlap(".", "CLEO"));
+        assert!(sources_overlap("CLEO", "CLEO"));
+        assert!(!sources_overlap("CLEO", "CLEOPlus"));
+        assert!(!sources_overlap("modloader", "modloader2"));
+    }
+
+    #[test]
+    fn dedupe_operations_collapses_identical_roots_but_keeps_distinct_targets()
+    {
+        let game = Path::new("/game");
+        let mut operations = vec![
+            test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
+            test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
+            test_operation("CLEO", game.join("CLEO"), TargetKind::Cleo),
+        ];
+        dedupe_operations(&mut operations);
+        assert_eq!(operations.len(), 2);
+        assert_eq!(operations[0].source_root, "modloader");
+        assert_eq!(operations[1].target_kind, TargetKind::Cleo);
+    }
+
+    #[test]
+    fn same_target_root_ignores_case_and_separator_spelling()
+    {
+        let game = Path::new("/game");
+        assert!(same_target_root(
+            &game.join("modloader").join("SomeMod"),
+            &game.join("modloader\\someMod")
+        ));
+        assert!(!same_target_root(&game.join("modloader"), &game.join("CLEO")));
+    }
+
+    fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: source.to_string(),
+            target_kind: kind,
+            target_root: target,
+            file_count: 1,
+            total_bytes: 1,
+            notes: Vec::new(),
+            optional: false,
+        };
     }
 
     fn index_of(paths: &[(&str, u64)]) -> SourceStatsIndex

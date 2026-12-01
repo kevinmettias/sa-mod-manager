@@ -175,3 +175,14 @@ testing — especially mod-id-keyed compatibility rules, which need evidence fro
 a modded install). Restart any loop anytime with `/loop 1m continue to find ways
 to improve the <game> modding functionality, flexibility, reliability,
 security, and user experience of the manager.`
+
+A stress-test pass turned real mod archives into design input instead of
+guessing: readme prose is now layered onto the package plan and reconciled by
+specificity (generic "how to install" guidance and negated "cannot be
+installed" sentences no longer become install roots), identical operations are
+deduplicated, folders that mix component destinations are split into per-file
+operations, ModLoader trees are found under wrapper folders, loader/proxy DLLs
+become explicit bootstrap candidates, and `generated_roots` +
+`import --refresh-roots` let corrected planner routing reach already-imported
+packages while preserving hand edits. Details and the open requirements are in
+`docs/plans/stress-test.md`.

@@ -439,13 +439,20 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut arguments = arguments;
     let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
     arguments.retain(|arg| arg != "--all-options");
+    let refresh_roots = arguments.iter().any(|arg| arg == "--refresh-roots");
+    arguments.retain(|arg| arg != "--refresh-roots");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     // Serialize imports with runs/cleanup so library and game state cannot race.
     let _run_lock = acquire_run_lock(&options.game_root)?;
-    return import_package_with_options(&package_path, &options, include_all_options);
+    return import_package_with_options(
+        &package_path,
+        &options,
+        include_all_options,
+        refresh_roots,
+    );
 }
 
 fn handle_profile_json_command(arguments: Vec<String>) -> Result<(), AppError>

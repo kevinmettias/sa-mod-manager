@@ -55,17 +55,24 @@ pub(crate) fn build_install_plan_with(
     if !report.manifest_roots.is_empty()
     {
         add_manifest_operations(report, &index, options, &mut collections);
-    } else if add_readme_operations(
-        PlanReadmeContext {
-            report,
-            index: &index,
-            options,
-            auto_confidence: thresholds.auto,
-        },
-        &mut collections,
-    ) == 0
+    }
+    else
     {
+        // The package's own layout is authoritative: its candidates describe
+        // where every file actually sits. Readme prose is layered on top only
+        // for sources the candidate set does not already place, so generic
+        // "how to install a CLEO mod" guidance cannot rewrite the plan for a
+        // self-describing package.
         add_candidate_operations(report, options, &package_id, &mut collections);
+        add_readme_operations(
+            PlanReadmeContext {
+                report,
+                index: &index,
+                options,
+                auto_confidence: thresholds.auto,
+            },
+            &mut collections,
+        );
     }
 
     warnings.sort();
@@ -204,6 +211,16 @@ fn should_push_readme_operation(
         }
     };
     let stats = context.index.stats(&source);
+    if stats.file_count == 0
+    {
+        // A sentence can name a folder the readme talks about without that
+        // folder being part of this package; never plan a copy of nothing.
+        collections.warnings.push(format!(
+            "readme instruction skipped: no package files under {source}: {}",
+            instruction.text
+        ));
+        return false;
+    }
     let mut notes = vec![format!("readme evidence: {}", instruction.text)];
     notes.extend(
         instruction
@@ -211,6 +228,83 @@ fn should_push_readme_operation(
             .iter()
             .map(|reason| format!("readme confidence: {reason}")),
     );
+    // Reconcile the instruction with the package-derived operations. When the
+    // readme confirms the same source/target the package layout already
+    // implies, keep one operation and attach the readme as evidence. When it
+    // disagrees, the package layout wins and the disagreement is reported:
+    // prose like "CLEO mods can also go inside modloader" is generic guidance,
+    // not a placement decision for this package.
+    let overlapping: Vec<usize> = collections
+        .operations
+        .iter()
+        .enumerate()
+        .filter(|(_, operation)| sources_overlap(&operation.source_root, &source))
+        .map(|(index, _)| index)
+        .collect();
+    if !overlapping.is_empty()
+    {
+        // The readme confirms an existing root: keep one operation and attach
+        // the prose as evidence.
+        if let Some(existing) = collections.operations.iter_mut().find(|operation| {
+            same_source_root(&operation.source_root, &source)
+                && operation.target_kind == target_kind
+                && same_target_root(&operation.target_root, &target_root)
+        })
+        {
+            existing.notes.extend(notes);
+            collections.warnings.push(format!(
+                "readme instruction confirms package layout: {}",
+                instruction.text
+            ));
+            return true;
+        }
+        // Package detection is finer than the sentence ("copy modloader",
+        // "extract everything"): the specific roots keep their destinations.
+        if overlapping.iter().any(|index| {
+            source_strictly_contains(&source, &collections.operations[*index].source_root)
+        })
+        {
+            collections.warnings.push(format!(
+                "readme instruction skipped: package layout is more specific than {source}: {}",
+                instruction.text
+            ));
+            return false;
+        }
+        // The readme is finer than the package's coarse guess ("copy the
+        // models folder into gta3.img"): the sentence refines the plan, so the
+        // coarse root it replaces is dropped rather than installed twice.
+        let refined: Vec<usize> = overlapping
+            .iter()
+            .copied()
+            .filter(|index| {
+                source_strictly_contains(&collections.operations[*index].source_root, &source)
+            })
+            .collect();
+        if !refined.is_empty()
+        {
+            drop_refined_operations(
+                collections.operations,
+                collections.warnings,
+                &refined,
+                &format!("{source} -> {target}"),
+            );
+        }
+        else
+        {
+            // Same source, different destination: trust the package's
+            // component routing over prose.
+            let placed = collections.operations[overlapping[0]].target_root.clone();
+            let placed = placed
+                .strip_prefix(&context.options.game_root)
+                .map(|relative| relative.display().to_string())
+                .unwrap_or_else(|_| placed.display().to_string());
+            collections.warnings.push(format!(
+                "readme instruction skipped: package layout sends {source} to {placed} instead of {target}: {}",
+                instruction.text
+            ));
+            return false;
+        }
+    }
     collections.operations.push(InstallOperation {
         source_root: source,
         target_kind,
@@ -224,6 +318,94 @@ fn should_push_readme_operation(
         .warnings
         .push(format!("readme instruction applied: {}", instruction.text));
     return true;
+}
+
+/// True when two package-relative sources cover any of the same files: equal
+/// paths, a parent/child pair, or either source naming the whole package.
+fn sources_overlap(left: &str, right: &str) -> bool
+{
+    let left = normalize_path(left).trim_end_matches('/').to_ascii_lowercase();
+    let right = normalize_path(right).trim_end_matches('/').to_ascii_lowercase();
+    let root_covers_everything = |source: &str| source.is_empty() || source == ".";
+    if root_covers_everything(&left) || root_covers_everything(&right)
+    {
+        return true;
+    }
+    return left == right
+        || left.starts_with(&format!("{right}/"))
+        || right.starts_with(&format!("{left}/"));
+}
+
+/// Remove the coarse operations a more specific readme instruction replaces,
+/// reporting each removal so the plan explains why it changed.
+fn drop_refined_operations(
+    operations: &mut Vec<InstallOperation>,
+    warnings: &mut Vec<String>,
+    refined: &[usize],
+    relationship: &str,
+)
+{
+    let mut kept = Vec::with_capacity(operations.len());
+    for (index, operation) in std::mem::take(operations).into_iter().enumerate()
+    {
+        if refined.contains(&index)
+        {
+            warnings.push(format!(
+                "readme instruction refines {} with {relationship}",
+                operation.source_root
+            ));
+            continue;
+        }
+        kept.push(operation);
+    }
+    *operations = kept;
+}
+
+fn same_source_root(left: &str, right: &str) -> bool
+{
+    let left = normalize_path(left).trim_end_matches('/').to_ascii_lowercase();
+    let right = normalize_path(right).trim_end_matches('/').to_ascii_lowercase();
+    return left == right;
+}
+
+/// True when `parent` names a folder that contains `child` and is not equal to
+/// it. The package root (".") contains every other source.
+fn source_strictly_contains(parent: &str, child: &str) -> bool
+{
+    let parent = normalize_path(parent).trim_end_matches('/').to_ascii_lowercase();
+    let child = normalize_path(child).trim_end_matches('/').to_ascii_lowercase();
+    if parent == child
+    {
+        return false;
+    }
+    if parent == "." || parent.is_empty()
+    {
+        return !child.is_empty() && child != ".";
+    }
+    return child.starts_with(&format!("{parent}/"));
+}
+
+fn same_target_root(left: &Path, right: &Path) -> bool
+{
+    let left = normalize_path(&left.display().to_string()).to_ascii_lowercase();
+    let right = normalize_path(&right.display().to_string()).to_ascii_lowercase();
+    return left == right;
+}
+
+/// Collapse operations that install the same source to the same place with
+/// the same semantics. Several detection passes (and readme sentences) can
+/// legitimately point at one root; only one copy should be planned for it.
+fn dedupe_operations(operations: &mut Vec<InstallOperation>)
+{
+    let mut seen: BTreeSet<(String, String, String)> = BTreeSet::new();
+    operations.retain(|operation| {
+        let key = (
+            normalize_path(&operation.source_root).to_ascii_lowercase(),
+            normalize_path(&operation.target_root.display().to_string()).to_ascii_lowercase(),
+            operation.target_kind.to_string(),
+        );
+        return seen.insert(key);
+    });
 }
 
 /// Per-source (file count, total bytes) over a package's file entries,
@@ -315,9 +497,86 @@ fn add_candidate_operations(
         operations: collections.operations,
         warnings: collections.warnings,
     };
+    // A source folder can produce more than one candidate when its files
+    // belong in different places. Copying the whole folder to each of those
+    // targets would duplicate files (and put them where they do not load), so
+    // in that case install each candidate's files individually.
+    let mut kinds_by_source: BTreeMap<String, BTreeSet<TargetKind>> = BTreeMap::new();
     for candidate in &report.install_candidates
     {
-        push_plan_operation(candidate, &mut context);
+        let source = wrapper_stripped_source(
+            normalize_path(&candidate.source_root),
+            report.shape,
+            &report.entries,
+        );
+        kinds_by_source
+            .entry(source)
+            .or_default()
+            .insert(target_kind(candidate));
+    }
+    for candidate in &report.install_candidates
+    {
+        let source = wrapper_stripped_source(
+            normalize_path(&candidate.source_root),
+            report.shape,
+            &report.entries,
+        );
+        let split = kinds_by_source
+            .get(&source)
+            .map(|kinds| kinds.len() > 1)
+            .unwrap_or(false);
+        if split && !candidate.file_paths.is_empty()
+        {
+            push_split_operations(candidate, &source, &mut context);
+        }
+        else
+        {
+            push_plan_operation(candidate, &mut context);
+        }
+    }
+}
+
+fn push_split_operations(
+    candidate: &InstallCandidate,
+    source: &str,
+    context: &mut PlanBuildContext<'_>,
+)
+{
+    let optional = is_optional_source(source, &context.report.option_groups);
+    if optional && !context.options.includes.contains(source)
+    {
+        context
+            .warnings
+            .push(format!("optional source skipped: {source}"));
+        return;
+    }
+    let target_kind = target_kind(candidate);
+    let target_root = adapter_overlay_target(&context.options.game_root, source)
+        .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let index = SourceStatsIndex::new(context.report);
+    for file in &candidate.file_paths
+    {
+        let file = normalize_path(file);
+        if context.options.excludes.contains(&file)
+        {
+            continue;
+        }
+        let stats = index.stats(&file);
+        if stats.file_count == 0
+        {
+            continue;
+        }
+        let mut notes: Vec<String> = candidate.notes.iter().cloned().collect();
+        notes.push(format!("split install of {source}: {file}"));
+        context.operations.push(InstallOperation {
+            source_root: file,
+            target_kind,
+            target_root: target_root.clone(),
+            file_count: stats.file_count,
+            total_bytes: stats.total_bytes,
+            notes,
+            optional,
+        });
     }
 }
 
@@ -609,12 +868,14 @@ fn make_install_plan(
     parts: CompletedPlanParts,
 ) -> InstallPlan
 {
+    let mut operations = parts.operations;
+    dedupe_operations(&mut operations);
     return InstallPlan {
         package_id: parts.package_id,
         package: report.package.clone(),
         game_root: options.game_root.clone(),
         profile: options.profile.clone(),
-        operations: parts.operations,
+        operations,
         skipped_options: skipped_options(report, options),
         warnings: parts.warnings,
     };

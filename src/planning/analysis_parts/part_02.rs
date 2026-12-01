@@ -315,6 +315,10 @@ fn readme_instruction_from_line(
         text: trimmed,
         normalized_text: &evidence_context,
     };
+    if has_generic_install_guidance(lower)
+    {
+        return None;
+    }
     if has_skip_install_marker(lower)
     {
         return Some(readme_instruction(

@@ -434,6 +434,31 @@ fn has_skip_install_marker(line: &str) -> bool
         || line.contains("dont install")
         || line.contains("do not copy")
         || line.contains("dont copy")
+        // Negated placement: "cannot be installed on ModLoader" states where a
+        // file must NOT go and must never become a copy root.
+        || line.contains("cant be installed")
+        || line.contains("can't be installed")
+        || line.contains("cannot be installed")
+        || line.contains("should not be installed")
+        || line.contains("nao pode ser instalado")
+        || line.contains("não pode ser instalado")
+}
+
+/// Generic modding guidance ("how to install a CLEO mod", "CLEO mods can be
+/// installed in either place") describes possibilities, not this package's
+/// layout. Treating it as an instruction rewrites real plans, so it is not an
+/// instruction at all.
+fn has_generic_install_guidance(line: &str) -> bool
+{
+    return line.contains("how to install")
+        || line.contains("como instalar")
+        || line.contains("when installing a")
+        || line.contains("ao instalar")
+        || line.contains("can be installed in")
+        || line.contains("pode ser instalado")
+        || line.contains("prefer to include")
+        || line.contains("prefira incluir")
+        || line.contains("preferably install")
 }
 
 fn top_level_or_parent_source(path: &str) -> String

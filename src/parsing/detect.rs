@@ -17,26 +17,38 @@ pub(crate) fn detect_install_candidate(path: &str, size: u64) -> Option<InstallC
         original_parts: &original_parts,
         size,
     };
-    return detect_modloader_candidate(&detection)
+    let mut candidate = detect_modloader_candidate(&detection)
         .or_else(|| detect_cleo_plugin_candidate(&detection))
         .or_else(|| detect_cleo_modules_candidate(&detection))
         .or_else(|| detect_cleo_saves_candidate(&detection))
         .or_else(|| detect_cleo_text_candidate(&detection))
         .or_else(|| detect_cleo_candidate(&detection))
         .or_else(|| detect_asi_candidate(&detection))
+        .or_else(|| detect_loader_proxy_candidate(&detection))
         .or_else(|| detect_scripts_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))
         .or_else(|| detect_game_directory_candidate(&detection))
         .or_else(|| detect_img_candidate(&detection))
-        .or_else(|| detect_script_candidate(&detection));
+        .or_else(|| detect_script_candidate(&detection))?;
+    // Recorded here, once, so every detector contributes its file to the
+    // candidate without each constructor repeating the plumbing.
+    candidate.file_paths.push(path.to_string());
+    return Some(candidate);
 }
 
 fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if detection.parts[0] == "modloader"
+    // The ModLoader tree can sit under wrapper folders ("To copy to game
+    // folder", an author folder, a locale folder). Find the overlay wherever it
+    // starts so its contents are not flattened or nested twice.
+    if let Some(index) = detection.parts.iter().position(|part| *part == "modloader")
     {
-        return Some(modloader_content_candidate(detection));
+        if index == 0
+        {
+            return Some(modloader_content_candidate(detection));
+        }
+        return Some(nested_modloader_content_candidate(detection, index));
     }
     if detection.lower.ends_with(".asi") && detection.lower.contains("modloader")
     {
@@ -51,6 +63,30 @@ fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandida
     component_paths.insert(Component::ModLoaderContent);
     let notes = BTreeSet::new();
     let source_root = modloader_content_source_root(detection);
+    let metadata = CandidateMetadata { component_paths, notes };
+    return install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "modloader content",
+        },
+        detection.size,
+        metadata,
+    );
+}
+
+fn nested_modloader_content_candidate(
+    detection: &CandidateDetection,
+    index: usize,
+) -> InstallCandidate
+{
+    let mut component_paths = BTreeSet::new();
+    component_paths.insert(Component::ModLoaderContent);
+    let notes = BTreeSet::new();
+    // Keep the mod folder immediately under `modloader` when there is one; the
+    // planner prefixes its own package folder, so the mod lands as
+    // modloader/<package>/<contents>.
+    let end = (index + 2).min(detection.original_parts.len());
+    let source_root = detection.original_parts[..end].join("/");
     let metadata = CandidateMetadata { component_paths, notes };
     return install_candidate_from_detection(
         DetectedInstallTarget {
@@ -84,11 +120,20 @@ fn modloader_runtime_candidate(detection: &CandidateDetection) -> InstallCandida
     let mut component_paths = BTreeSet::new();
     component_paths.insert(Component::ModLoader);
     let notes = BTreeSet::new();
-    let source_root = detection
-        .original_parts
-        .first()
-        .copied()
-        .unwrap_or(detection.path);
+    // The runtime candidate is the .asi file itself, even inside a wrapper
+    // folder; copying the wrapper to the game root would move unrelated files.
+    let source_root = if detection.original_parts.len() > 1
+    {
+        detection.path
+    }
+    else
+    {
+        detection
+            .original_parts
+            .first()
+            .copied()
+            .unwrap_or(detection.path)
+    };
     let metadata = CandidateMetadata { component_paths, notes };
     return install_candidate_from_detection(
         DetectedInstallTarget {
@@ -257,6 +302,41 @@ fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandida
         ));
     }
     return None;
+}
+
+/// A loader or proxy DLL shipped at the package root is the runtime layer, not
+/// mod content. Surfacing it as its own candidate (target strategy "game root"
+/// => bootstrap kind) keeps it out of ordinary materialization while still
+/// reporting that the package needs an explicit bootstrap step.
+fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    if detection.parts.len() != 1
+    {
+        return None;
+    }
+    let name = detection.parts[0];
+    if !crate::constants::loader_proxy_file_names()
+        .iter()
+        .any(|known| *known == name)
+    {
+        return None;
+    }
+    let mut component_paths = BTreeSet::new();
+    component_paths.insert(Component::Asi);
+    let mut notes = BTreeSet::new();
+    notes.insert(
+        "Loader/proxy DLL is part of the game runtime; install it only as an explicit bootstrap step"
+            .to_string(),
+    );
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: detection.path,
+            target: "game root",
+        },
+        detection.size,
+        metadata,
+    ));
 }
 
 /// ScriptHookDotNet scripts (`MyScript.net.dll`) load from the game's script
@@ -520,6 +600,7 @@ fn install_candidate_from_detection(
         total_bytes: size,
         component_paths: metadata.component_paths,
         notes: metadata.notes,
+        file_paths: Vec::new(),
     };
 }
 

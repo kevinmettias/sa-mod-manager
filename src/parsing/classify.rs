@@ -96,7 +96,10 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
         let risk = "contains full IMG archive replacement".to_string();
         risks.insert(risk);
     }
-    if lower.contains("vorbis") || lower.contains("dinput8.dll")
+    let file_name = lower.rsplit('/').next().unwrap_or(lower);
+    if crate::constants::loader_proxy_file_names()
+        .iter()
+        .any(|name| *name == file_name)
     {
         let risk = "contains loader/proxy DLL files".to_string();
         risks.insert(risk);

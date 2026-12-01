@@ -1,0 +1,139 @@
+# Stress test: real mods as design input
+
+Goal: import every installed mod for every supported game into a stress-test
+profile, read each package's readme/metadata/docs, and turn the recurring
+requirements into **generalized** manager capabilities. No per-mod hardcoding:
+a fix is only kept when it is a rule about package structure, file classes or
+readme phrasing that any package could exercise.
+
+Working state: San Andreas install
+`F:/SteamLibrary/steamapps/common/Grand Theft Auto San Andreas`, profile
+`stress-test` (46 imported mods from `E:/Mods/GTa Sa` and earlier sessions).
+The profile is a test fixture; restore the real profile with
+`profile-use save-july-2026` when the run ends.
+
+## Method
+
+1. Inventory the archives on disk (`E:/Mods/<game>` and earlier download
+   folders) and compare with `mod list`.
+2. Import each package into the stress profile, collecting readmes and
+   metadata.
+3. For every genuinely new package construct, inspect the generated
+   `install_roots`, then `dry-install` the package so the plan (not just the
+   config) can be judged against the extracted tree.
+4. Generalize the finding, add a regression test, and re-import the affected
+   packages with `--refresh-roots`.
+5. Record anything that needs real play testing or external tools instead of
+   guessing.
+
+## Batches
+
+| Batch | Packages | Outcome |
+|---|---|---|
+| 1 | SA Essentials Pack, Open Limit Adjuster, Improved Streaming, SkyGfx Extended, Prop Vehicles, Missing Lampposts Fix, Silent's ASI Loader, Mod Loader 0.3.7 | 8 imported; `SAv2tov1.rar` refused as an installer payload |
+| 2 | Re-import of the five affected packages with `--refresh-roots` after the fixes below | roots deduplicated and re-routed |
+
+## Findings and fixes
+
+### F1. Readme prose overrode the package's own layout
+
+`SA_-_Essentials_Pack.zip` produced eight roots: four identical
+`modloader -> CLEO`, two `modloader -> modloader` and a catch-all `. -> .`.
+They came from generic readme sentences:
+
+- "How to install CLEO mods: … can be installed in the CLEO folder or inside
+  modloader." (four separate lines became four roots)
+- "Can't be installed on ModLoader, as this mod needs to be loaded first."
+  (a **negation** became a placement root)
+
+Once any readme instruction passed the confidence threshold the plan was built
+from readme operations *instead of* the package-derived operations, so the
+real payload (CLEO plugins, ASIs, ModLoader runtime, loader DLLs) never
+reached the plan.
+
+Fixes, all general:
+
+- Generic guidance (`how to install`, `como instalar`, `when installing a`,
+  `ao instalar`, `can be installed in`, `prefer/prefira …`) is not an
+  instruction at all.
+- Negated placement (`can't/cannot/cant be installed`, `should not be
+  installed`, Portuguese variants) is a `do-not-install` note, never a copy.
+- A readme instruction is **layered onto** the package plan and reconciled by
+  specificity: it confirms an existing root (evidence attached), is skipped
+  when the package has a finer layout, refines and replaces a coarser
+  catch-all root when it is more specific, and is skipped with a warning when
+  it disagrees at the same level.
+- Readme operations whose source has no package files are skipped.
+
+### F2. Duplicate roots
+
+Several detectors can land on one root. `mod.json` wrote one root per
+operation, so `Prop Vehicles`/`Missing Lampposts` had four identical roots,
+Mod Loader had eleven. `make_install_plan` now deduplicates operations by
+(source, resolved target, kind) before anything else consumes them.
+
+### F3. Mixed folders were collapsed into one destination
+
+Candidates were merged by source root alone. A folder containing both CLEO
+scripts (`.cs`) and CLEO text (`.fxt`) merged into a single candidate whose
+kind depended on component precedence — both file classes ended up in
+`CLEO/cleo_text`. Candidates are now keyed by source **and** destination and
+record the files that produced them; when one source root yields different
+destinations the planner emits per-file operations, so each file lands where
+its component loads.
+
+### F4. Overlay trees hidden under wrapper folders
+
+`233008-prop-vehicles-project-gtasa/To copy to game folder/modloader/…` was
+not recognised as ModLoader content because detection only checked the first
+path segment; the planner copied the wrapper into `modloader/` (nested
+`modloader/modloader`). Detection now finds a `modloader` segment at any depth
+and installs from the mod folder beneath it. A nested `modloader.asi` is a
+bootstrap candidate for that file, not for the wrapper.
+
+### F5. Loader/proxy DLLs disappeared from the plan
+
+Silent's ASI Loader shipped `vorbisFile.dll` and `vorbisHooked.dll`; neither
+was a candidate, so the package imported as a stray `scripts/global.ini`
+direct copy. A data-driven list of loader/proxy DLL names now produces
+`bootstrap` candidates at the package root; the risk classifier uses the same
+list (previously a `vorbis`/`dinput8.dll` substring check). Bootstrap roots
+remain blocked from ordinary materialization.
+
+### F6. Re-import could not adopt corrected routing
+
+Root `target`/`kind` were always preserved from the previous import, so a
+planner fix never reached an already-imported package. `mod.json` now records
+`generated_roots` (the planner's snapshot). On re-import, a root that still
+matches the snapshot is planner-owned and is corrected (reported as
+“refreshed by the planner”); anything else is a hand edit and is kept.
+`import --refresh-roots` adopts corrected routing everywhere, for files that
+predate the snapshot.
+
+## Observed requirements not yet generalized
+
+- Essentials ships `gta_sa.exe` and a `.pdb`. The executable is flagged as a
+  risk but produces no operation, so it silently vanishes from the plan. It
+  should surface as an explicit bootstrap/manual payload that the user can
+  acknowledge, not as an absence.
+- `silents_asi_loader_13` ships an `advanced_plugin_management_example/`
+  folder and a `scripts/global.ini`; the readme-derived root copies the folder
+  as direct content. Example/template folders are a general “documentation,
+  not payload” class worth modelling.
+- Multilingual readmes contribute the same instruction several times in
+  different languages; deduplication now hides it in the plan, but the
+  evidence list still carries all translations.
+- Option groups represented as sibling folders (`EN/`, language packs,
+  presets) are imported as roots; the option machinery exists but packages
+  that expose options only through readme tables still need manual
+  `--include`.
+
+## Verification
+
+- `cargo test`: 306 unit + 16 smoke tests green, zero warnings.
+- `dry-install` on the affected packages: no duplicate roots; Prop Vehicles
+  becomes one `modloader/<pkg>` operation; Essentials becomes ten precise
+  roots (CLEO plugins, four ASIs, ModLoader runtime, two loader DLLs as
+  bootstrap).
+- Live re-import with `--refresh-roots` updated the five affected configs;
+  `generated_roots` is present in each.

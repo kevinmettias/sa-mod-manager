@@ -93,10 +93,24 @@ the profile's fields > the settings file > the install's default.
       "enabled": true,
       "optional": false
     }
+  ],
+  "generated_roots": [
+    {
+      "source": "files",
+      "target": "modloader/RoSA Project Evolved",
+      "kind": "modloader"
+    }
   ]
 }
 ```
 
+- `generated_roots` is the manager's snapshot of what the last import planned.
+  On re-import a root whose `target`/`kind` still matches this snapshot is
+  planner-owned and may be corrected (the change is reported as “refreshed by
+  the planner”); a root that differs — or a file that predates the snapshot —
+  is treated as a hand edit and kept. `import --refresh-roots` is the explicit
+  opt-in for adopting corrected routing in either case. `enabled`, `optional`
+  and `notes` are always user-owned.
 - `shape` is a `PackageShape` id; `direct-game-tree`, `img-pack` and
   `installer-payload` also require `review: "approved"` before a run.
 - `requires` / `conflicts` are matched against enabled mod ids and the dependency

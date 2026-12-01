@@ -69,6 +69,41 @@ mod tests
         }
     }
 
+    #[test]
+    fn modloader_tree_is_found_below_wrapper_folders()
+    {
+        let candidate = detect_install_candidate(
+            "Author Pack/To copy to game folder/modloader/My Mod/data/handling.cfg",
+            100, // literal: allow test fixture value is the specimen under judgment
+        )
+        .expect("a nested modloader tree is still ModLoader content");
+        assert_eq!(
+            candidate.source_root,
+            "Author Pack/To copy to game folder/modloader/My Mod"
+        );
+        assert_eq!(candidate.target_strategy, "modloader content");
+        assert!(candidate.component_paths.contains(&Component::ModLoaderContent));
+    }
+
+    #[test]
+    fn loader_proxy_dll_at_the_package_root_is_a_bootstrap_candidate()
+    {
+        let candidate = detect_install_candidate("vorbisFile.dll", 100)
+            .expect("a known loader DLL is detected");
+        assert_eq!(candidate.source_root, "vorbisFile.dll");
+        assert_eq!(candidate.target_strategy, "game root");
+
+        // A DLL inside a subfolder is not the root loader and must not be
+        // promoted to a game-root bootstrap step.
+        let nested = detect_install_candidate("wrapper/vorbisFile.dll", 100);
+        assert!(
+            nested
+                .map(|candidate| candidate.target_strategy != "game root")
+                .unwrap_or(true),
+            "a nested DLL must not claim the game root"
+        );
+    }
+
     fn component_paths(path: &str) -> BTreeSet<Component>
     {
         return detect_install_candidate(path, 100) // literal: allow test fixture value is the specimen under judgment

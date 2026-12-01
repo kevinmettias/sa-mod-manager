@@ -49,7 +49,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  dry-install <package> [options]  Build a no-write install plan",
     "  install <package> --permanent [--force]   Apply plan with backups and a journal",
     "  config-new <package> [options]   Write human-editable mod JSON config",
-    "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects detected option groups)",
+    "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects option groups; --refresh-roots adopts planner-corrected roots)",
     "  profile-json <name> [game-root]  Write human-editable profile JSON",
     "  profile-export <name> [--output path]   Export a profile plus mod configs as a portable bundle",
     "  profile-import <bundle> [--name n] [--activate] [--force]   Import a profile bundle",

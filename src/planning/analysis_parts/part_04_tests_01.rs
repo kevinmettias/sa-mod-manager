@@ -1,4 +1,4 @@
-﻿    use super::{MIN_PLAN_NOTE_COUNT, REVIEW_CONFIDENCE_ASSERTION, is_streaming_nodes, has_readme_injectable_table};
+﻿    use super::{REVIEW_CONFIDENCE_ASSERTION, is_streaming_nodes, has_readme_injectable_table};
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
 
@@ -291,6 +291,75 @@
     }
 
     #[test]
+    fn generic_install_guidance_is_not_a_copy_instruction()
+    {
+        let root = test_root("readme_generic_guidance");
+        let package = root.join("generic.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "How to install CLEO mods:\n\
+                     The CLEO mods can be installed in the CLEO folder or inside modloader.",
+                ),
+                ("CLEO/gravityfix.cs", "script"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .all(|instruction| instruction.action != ReadmeAction::Copy),
+            "generic how-to prose must not become a placement instruction"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn negated_placement_is_not_a_copy_instruction()
+    {
+        let root = test_root("readme_negated_placement");
+        let package = root.join("negated.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "Extract the files to your GTA SA folder.\n\
+                     Can't be installed on ModLoader, as this mod needs to be loaded first.",
+                ),
+                ("CrashInfo.SA.asi", "asi"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+
+        let negated = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.contains("Can't be installed"))
+            .expect("the negation line is still captured as a do-not-install note");
+        assert_eq!(negated.action, ReadmeAction::DoNotInstall);
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .all(|instruction| instruction.action != ReadmeAction::Copy
+                    || !instruction.text.contains("Can't be installed")),
+            "a negated placement must never become a copy root"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn readme_infers_missing_cleo_source_from_package_contents()
     {
         let root = test_root("readme_infer_cleo_source");
@@ -330,10 +399,29 @@
                 .iter()
                 .any(|reason| reason.contains("package contents"))
         );
-        assert_eq!(plan.operations.len(), 1);
-        assert_eq!(plan.operations[0].source_root, "scripts");
-        assert_eq!(plan.operations[0].target_root, root.join("CLEO"));
-        assert!(plan.operations[0].notes.len() >= MIN_PLAN_NOTE_COUNT);
+        // The instruction names "scripts" as a whole, but the package mixes a
+        // CLEO script with CLEO text. Each file keeps its own destination
+        // instead of both being copied into one folder.
+        assert_eq!(plan.operations.len(), 2);
+        let script = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.ends_with("gravityfix.cs"))
+            .expect("the CLEO script gets its own operation");
+        assert_eq!(script.target_root, root.join("CLEO"));
+        let text = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.ends_with("gravityfix.fxt"))
+            .expect("the CLEO text gets its own operation");
+        assert_eq!(text.target_root, root.join("CLEO").join("cleo_text"));
+        assert!(
+            script
+                .notes
+                .iter()
+                .any(|note| note.contains("split install")),
+            "the split is explained on the operation"
+        );
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 

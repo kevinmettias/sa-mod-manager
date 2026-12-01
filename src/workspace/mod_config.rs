@@ -5,13 +5,18 @@ pub(crate) fn write_mod_config_json(
     plan: &InstallPlan,
 ) -> Result<(), AppError>
 {
-    return write_mod_config_json_with_source(report, plan, None);
+    return write_mod_config_json_with_source_mode(report, plan, None, false);
 }
 
-pub(crate) fn write_mod_config_json_with_source(
+/// `refresh_roots` re-applies the planner's targets/kinds even to roots that do
+/// not match the recorded planner snapshot (including files written before the
+/// snapshot existed). It is the explicit opt-in for adopting corrected routing;
+/// enabled/optional/notes are still preserved.
+pub(crate) fn write_mod_config_json_with_source_mode(
     report: &PackageReport,
     plan: &InstallPlan,
     source_root: Option<&Path>,
+    refresh_roots: bool,
 ) -> Result<(), AppError>
 {
     ensure_state(&plan.game_root)?;
@@ -25,6 +30,9 @@ pub(crate) fn write_mod_config_json_with_source(
     write_mod_config_header(&mut file, report, plan, source_root)?;
     write_mod_config_install_roots(&mut file, plan)?;
     writeln!(file, "  ],")?;
+    // Snapshot of what the planner generated, so a later import can tell a
+    // planner-owned root from a hand-edited one and refresh only the former.
+    write_mod_config_generated_roots(&mut file, plan)?;
     write_mod_config_options(&mut file, report)?;
     writeln!(file, "  ],")?;
     write_mod_config_notes(&mut file, report)?;
@@ -40,7 +48,7 @@ pub(crate) fn write_mod_config_json_with_source(
     let final_text = match existing
     {
         Some(existing) => {
-            let (merged, notes) = merge_mod_config(&existing, generated);
+            let (merged, notes) = merge_mod_config(&existing, generated, refresh_roots);
             for note in &notes
             {
                 println!("preserved: {note}");
@@ -74,9 +82,77 @@ const USER_OWNED_MOD_KEYS: [&str; 12] = [
     "available_options",
 ];
 
+/// Merge one field of one install root. Routing fields (`target`, `kind`) are
+/// planner-owned while they still match the previous planner snapshot (or when
+/// the caller explicitly refreshes); everything else, and any hand edit, is
+/// kept and reported.
+struct RootMergeContext<'a>
+{
+    source: &'a str,
+    planner_snapshot: Option<&'a serde_json::Value>,
+    refresh_roots: bool,
+    notes: &'a mut Vec<String>,
+}
+
+fn merge_root_field(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    old_root: &serde_json::Value,
+    field: &str,
+    context: &mut RootMergeContext<'_>,
+)
+{
+    let Some(value) = old_root.get(field) else {
+        return;
+    };
+    let snapshot_matches = context
+        .planner_snapshot
+        .and_then(|generated| generated.get(field))
+        .map(|generated| generated == value)
+        .unwrap_or(false);
+    if context.refresh_roots || snapshot_matches
+    {
+        if object.get(field) != Some(value)
+        {
+            context
+                .notes
+                .push(format!("{}.{field} refreshed by the planner", context.source));
+        }
+        return;
+    }
+    let changed = object.get(field) != Some(value);
+    object.insert(field.to_string(), value.clone());
+    if changed
+    {
+        context.notes.push(format!(
+            "{}.{field} kept from the previous import",
+            context.source
+        ));
+    }
+}
+
+fn root_map<'a>(
+    roots: Option<&'a serde_json::Value>,
+) -> BTreeMap<String, &'a serde_json::Value>
+{
+    return roots
+        .and_then(serde_json::Value::as_array)
+        .map(|roots| {
+            roots
+                .iter()
+                .filter_map(|root| {
+                    root.get("source")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|source| (source.to_string(), root))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+}
+
 fn merge_mod_config(
     existing: &serde_json::Value,
     generated: serde_json::Value,
+    refresh_roots: bool,
 ) -> (serde_json::Value, Vec<String>)
 {
     let mut notes = Vec::new();
@@ -107,20 +183,12 @@ fn merge_mod_config(
 
     // Merge install roots by source: the analysis owns which sources exist, but
     // the user owns each root's target/kind/enabled/optional.
-    let old_roots: BTreeMap<String, &serde_json::Value> = old
-        .get("install_roots")
-        .and_then(serde_json::Value::as_array)
-        .map(|roots| {
-            roots
-                .iter()
-                .filter_map(|root| {
-                    root.get("source")
-                        .and_then(serde_json::Value::as_str)
-                        .map(|source| (source.to_string(), root))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let old_roots = root_map(old.get("install_roots"));
+    // The previous import recorded what the planner generated. A root that
+    // still matches that snapshot is planner-owned, so a corrected planner may
+    // refresh it; anything else (an older file without the snapshot, or a
+    // hand-edited target/kind) stays exactly as the user left it.
+    let old_generated = root_map(old.get("generated_roots"));
     if let Some(roots) = merged
         .get_mut("install_roots")
         .and_then(serde_json::Value::as_array_mut)
@@ -137,20 +205,23 @@ fn merge_mod_config(
             else {
                 continue;
             };
-            let Some(old_root) = old_roots.get(&source) else {
+            let Some(old_root) = old_roots.get(&source).copied() else {
                 continue;
             };
-            for field in ["target", "kind", "enabled", "optional", "notes"]
+            let mut context = RootMergeContext {
+                source: &source,
+                planner_snapshot: old_generated.get(&source).copied(),
+                refresh_roots: false,
+                notes: &mut notes,
+            };
+            for field in ["enabled", "optional", "notes"]
             {
-                if let Some(value) = old_root.get(field)
-                {
-                    let changed = object.get(field) != Some(value);
-                    object.insert(field.to_string(), value.clone());
-                    if changed
-                    {
-                        notes.push(format!("{source}.{field} kept from the previous import"));
-                    }
-                }
+                merge_root_field(object, old_root, field, &mut context);
+            }
+            for field in ["target", "kind"]
+            {
+                context.refresh_roots = refresh_roots;
+                merge_root_field(object, old_root, field, &mut context);
             }
         }
     }
@@ -259,15 +330,7 @@ fn write_mod_config_install_root(
         "      \"source\": \"{}\",",
         json_escape(&op.source_root)
     )?;
-    // Record the target the plan actually resolved (it is adapter-aware: GTA IV
-    // routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
-    // back to the template only if the root is outside the game root, which
-    // should not happen for a valid plan.
-    let target = match op.target_root.strip_prefix(&plan.game_root) {
-        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
-        Ok(relative) => normalize_path(&relative.display().to_string()),
-        Err(_) => target_template(&op.target_kind, &plan.package_id),
-    };
+    let target = install_root_target(plan, op);
     writeln!(file, "      \"target\": \"{}\",", json_escape(&target))?;
     writeln!(file, "      \"kind\": \"{}\",", op.target_kind)?;
     writeln!(file, "      \"enabled\": true,")?;
@@ -275,6 +338,42 @@ fn write_mod_config_install_root(
     write!(file, "    }}")?;
     let total_operations = plan.operations.len();
     return write_json_comma_or_newline(file, idx, total_operations);
+}
+
+/// Record the target the plan actually resolved (it is adapter-aware: GTA IV
+/// routes ASI content to `plugins/`, overlays keep their folder, ...). Fall
+/// back to the template only if the root is outside the game root, which
+/// should not happen for a valid plan.
+fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> String
+{
+    return match op.target_root.strip_prefix(&plan.game_root) {
+        Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
+        Ok(relative) => normalize_path(&relative.display().to_string()),
+        Err(_) => target_template(&op.target_kind, &plan.package_id),
+    };
+}
+
+fn write_mod_config_generated_roots(
+    file: &mut Vec<u8>,
+    plan: &InstallPlan,
+) -> Result<(), AppError>
+{
+    writeln!(file, "  \"generated_roots\": [")?;
+    let total = plan.operations.len();
+    for (idx, op) in plan.operations.iter().enumerate()
+    {
+        let target = install_root_target(plan, op);
+        write!(
+            file,
+            "    {{\"source\": \"{}\", \"target\": \"{}\", \"kind\": \"{}\"}}",
+            json_escape(&op.source_root),
+            json_escape(&target),
+            op.target_kind
+        )?;
+        write_json_comma_or_newline(file, idx, total)?;
+    }
+    writeln!(file, "  ],")?;
+    return Ok(());
 }
 
 fn write_json_comma_or_newline(
@@ -468,7 +567,7 @@ mod tests
             }],
             "notes": ["fresh analysis"]
         });
-        let (merged, notes) = merge_mod_config(&existing, generated);
+        let (merged, notes) = merge_mod_config(&existing, generated, false);
         assert_eq!(merged.get("review").and_then(serde_json::Value::as_str), Some("approved"));
         assert_eq!(merged.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
         assert_eq!(
@@ -479,6 +578,52 @@ mod tests
         assert_eq!(root.get("target").and_then(serde_json::Value::as_str), Some("CLEO_custom"));
         assert_eq!(root.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
         assert!(!notes.is_empty(), "preserved changes are reported");
+    }
+
+    #[test]
+    fn reimport_refreshes_planner_owned_roots_but_keeps_hand_edits()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo",
+                 "enabled": true, "optional": false},
+                {"source": "models", "target": "models/custom", "kind": "direct_managed",
+                 "enabled": true, "optional": false}
+            ],
+            "generated_roots": [
+                {"source": "CLEO", "target": "CLEO", "kind": "cleo"},
+                {"source": "models", "target": "models", "kind": "direct_managed"}
+            ]
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "install_roots": [
+                {"source": "CLEO", "target": "CLEO/cleo_plugins", "kind": "cleo_plugin"},
+                {"source": "models", "target": "models", "kind": "direct_managed"}
+            ],
+            "generated_roots": [
+                {"source": "CLEO", "target": "CLEO/cleo_plugins", "kind": "cleo_plugin"},
+                {"source": "models", "target": "models", "kind": "direct_managed"}
+            ]
+        });
+        let (merged, notes) = merge_mod_config(&existing, generated, false);
+        assert_eq!(
+            merged["install_roots"][0]["target"],
+            serde_json::json!("CLEO/cleo_plugins"),
+            "a planner-owned root adopts the corrected routing"
+        );
+        assert_eq!(
+            merged["install_roots"][1]["target"],
+            serde_json::json!("models/custom"),
+            "a hand-edited root stays where the user put it"
+        );
+        assert!(
+            notes.iter().any(|note| note.contains("refreshed by the planner")),
+            "the refresh is reported"
+        );
     }
 
     #[test]
@@ -498,7 +643,7 @@ mod tests
             "review": "needs-review",
             "install_roots": []
         });
-        let (merged, notes) = merge_mod_config(&existing, generated);
+        let (merged, notes) = merge_mod_config(&existing, generated, false);
         assert_eq!(
             merged.get("review").and_then(serde_json::Value::as_str),
             Some("needs-review")

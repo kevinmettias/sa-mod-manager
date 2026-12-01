@@ -35,6 +35,31 @@ pub(crate) fn cleo_script_suffixes() -> Vec<String>
         .collect();
 }
 
+/// DLL names that ARE the runtime layer (an ASI loader or a proxy shim the
+/// executable loads) rather than mod content. They belong at the game root and
+/// are installed only as an explicit bootstrap step, never as ordinary mod
+/// files. Compared case-insensitively against the file name.
+pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
+{
+    return &[
+        "vorbisfile.dll",
+        "vorbishooked.dll",
+        "dinput8.dll",
+        "dsound.dll",
+        "version.dll",
+        "winmm.dll",
+        "d3d8.dll",
+        "d3d9.dll",
+        "d3d11.dll",
+        "ddraw.dll",
+        "binkw32.dll",
+        "bink2w64.dll",
+        "msacm32.dll",
+        "mss32.dll",
+        "xliveless.dll",
+    ];
+}
+
 /// The built-in component-classification rules. Users can add more via the
 /// config file; those are appended to these (see [`crate::settings`]).
 pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
