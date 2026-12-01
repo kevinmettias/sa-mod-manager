@@ -296,6 +296,8 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut apply = false;
+    let mut mo2 = false;
+    let mut import_list: Option<PathBuf> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -305,6 +307,13 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--apply" => apply = true,
+            "--mo2" => mo2 = true,
+            "--import-list" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--import-list needs a path"))?;
+                import_list = Some(PathBuf::from(value));
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -330,6 +339,31 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if let Some(path) = import_list
+    {
+        let imported = import_profile_order(&game_root, &profile, &path, mo2)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&serde_json::json!({
+                "profile": profile,
+                "matched": imported.matched,
+                "unmatched": imported.unmatched,
+            }))
+            .map_err(|err| AppError::Tool(format!("serialize import: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        println!(
+            "profile `{profile}`: {} listed mod(s) applied, {} name(s) unmatched",
+            imported.matched.len(),
+            imported.unmatched.len()
+        );
+        for name in imported.unmatched
+        {
+            println!("  unmatched: {name}");
+        }
+        return Ok(());
+    }
     let report = if apply
     {
         apply_load_order(&game_root, &profile)?

@@ -282,3 +282,10 @@ master recorded as an `after` ordering declaration (master loads first).
 Forge/NeoForge/Bethesda ordering now feeds the same load-order solver, and the
 import smoke test covers Fabric JSON plus a synthetic plugin header round-trip.
 Remaining integration: pack.mcmeta, LOOT user rules/masterlist, MO2 modlist.
+
+An external-tool integration pass added MO2-compatible ordering import:
+`load-order --import-list <file> [--mo2]` applies a modlist.txt (top =
+highest priority, reversed) or a plain ordered list to the profile, reports
+unmatched names, and keeps unlisted mods in their current order. Verified on
+the SR3 stress profile. SR3's stress profile now has its two imported mods
+added.

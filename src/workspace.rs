@@ -45,7 +45,7 @@ pub(crate) use profile_patch::{
     AddProfilePatch, add_profile_patch, clear_profile_patches, list_profile_patches,
 };
 pub(crate) use load_order::{
-    apply_load_order, plan_load_order,
+    ImportedOrder, apply_load_order, import_profile_order, parse_import_list, plan_load_order,
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};

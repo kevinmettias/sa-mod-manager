@@ -118,6 +118,103 @@ pub(crate) fn plan_load_order(
     });
 }
 
+/// Names from a mature tool's ordered list. MO2 `modlist.txt` marks enabled
+/// entries with `+` (top = highest priority, so callers reverse it), disabled
+/// with `-` and separators with `*`. A plain list is load order first-to-last.
+pub(crate) fn parse_import_list(text: &str, mo2: bool) -> Vec<String>
+{
+    let mut names = Vec::new();
+    for raw in text.lines()
+    {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#')
+        {
+            continue;
+        }
+        let line = if mo2
+        {
+            let mut chars = line.chars();
+            match chars.next()
+            {
+                Some('+') => chars.as_str().trim(),
+                Some('-') | Some('*') => continue,
+                _ => line,
+            }
+        }
+        else
+        {
+            line
+        };
+        let name = line.trim().trim_matches('"').trim();
+        if !name.is_empty()
+        {
+            names.push(name.to_string());
+        }
+    }
+    return names;
+}
+
+pub(crate) struct ImportedOrder
+{
+    pub(crate) matched: Vec<String>,
+    pub(crate) unmatched: Vec<String>,
+}
+
+/// Apply an external ordered list (MO2 `modlist.txt`, a LOOT-style export or a
+/// plain list) to the profile. Listed enabled mods come first in file order
+/// (reversed for MO2's top-is-highest convention); unlisted enabled mods keep
+/// their current relative order after them. Unmatched names are reported.
+pub(crate) fn import_profile_order(
+    game_root: &Path,
+    profile_name: &str,
+    path: &Path,
+    mo2: bool,
+) -> Result<ImportedOrder, AppError>
+{
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read import list {}", path.display()))?;
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&profile_path)?;
+    let mut enabled: Vec<&ProfileModEntry> =
+        profile.mods.iter().filter(|entry| entry.enabled).collect();
+    enabled.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let matchable = matchable_mods(game_root, &enabled);
+    let mut matched = Vec::new();
+    let mut unmatched = Vec::new();
+    for name in parse_import_list(&text, mo2)
+    {
+        let candidates = match_enabled_ids(&matchable, &name);
+        let Some(id) = candidates.first().cloned() else {
+            unmatched.push(name);
+            continue;
+        };
+        if !matched.contains(&id)
+        {
+            matched.push(id);
+        }
+    }
+    if mo2
+    {
+        matched.reverse();
+    }
+    let mut order = matched.clone();
+    for entry in &enabled
+    {
+        if !order.contains(&entry.id)
+        {
+            order.push(entry.id.clone());
+        }
+    }
+    set_profile_mod_order_list(game_root, profile_name, &order)?;
+    return Ok(ImportedOrder { matched, unmatched });
+}
+
 /// Persist the proposed order, refusing when the constraints contain a cycle:
 /// there is no defensible order to write in that case.
 pub(crate) fn apply_load_order(
@@ -429,6 +526,19 @@ mod tests
                 haystack: normalize_match_text(value),
             })
             .collect();
+    }
+
+    #[test]
+    fn external_lists_parse_plain_and_mo2_formats()
+    {
+        assert_eq!(
+            parse_import_list("first\n# comment\n\n\"second\"\n", false),
+            vec!["first".to_string(), "second".to_string()]
+        );
+        assert_eq!(
+            parse_import_list("+HighPriority\n-Skipped\n*Separator\n+LowPriority\n", true),
+            vec!["HighPriority".to_string(), "LowPriority".to_string()]
+        );
     }
 
     #[test]
