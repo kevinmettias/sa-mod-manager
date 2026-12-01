@@ -362,6 +362,9 @@
             .unwrap_err()
             .to_string();
 
-        assert!(err.contains("references missing mod config"));
+        // Preflight now blocks an enabled mod with an unreadable config before
+        // materialization starts, instead of aborting mid-copy.
+        assert!(err.contains("no readable mod.json"));
+        assert!(!game_root.join("modloader").join("missing").exists());
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }

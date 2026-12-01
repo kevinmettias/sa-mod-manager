@@ -110,9 +110,12 @@ pub(crate) fn preflight_profile_verified(
         // it matches, or two patterns that disagree on one target, also leaves
         // files uncopied. Tolerate an unreadable config here the same way the
         // loop below does.
-        if let Ok(problems) = super::compat::winner_override_problems(game_root, profile_name)
+        match super::compat::winner_override_problems(game_root, profile_name)
         {
-            outcome.blockers.extend(problems);
+            Ok(problems) => outcome.blockers.extend(problems),
+            Err(err) => outcome.warnings.push(format!(
+                "winner overrides could not be checked against profile content: {err}"
+            )),
         }
     }
     let dependencies = super::dependencies::collect_dependency_status(game_root);
@@ -120,8 +123,13 @@ pub(crate) fn preflight_profile_verified(
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
         let Ok(config) = read_mod_config_json(&entry.config) else {
-            // materialize reports a missing config with its own message; do not
-            // duplicate it here.
+            // Materialization would abort on this mod and roll everything back;
+            // fail before any copying instead.
+            outcome.blockers.push(format!(
+                "{} has no readable mod.json ({}); re-import it or disable it in this profile",
+                entry.id,
+                entry.config.display()
+            ));
             continue;
         };
         let mut review_blocked = false;
@@ -194,19 +202,24 @@ pub(crate) fn preflight_profile_verified(
                 _ => {}
             }
         }
-        if let Ok(conflicts) = super::compat::collect_profile_conflicts(game_root, profile_name)
-            && !conflicts.is_empty()
+        match super::compat::collect_profile_conflicts(game_root, profile_name)
         {
-            let sample: Vec<String> = conflicts
-                .iter()
-                .take(5)
-                .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
-                .collect();
-            outcome.warnings.push(format!(
-                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
-                conflicts.len(),
-                sample.join(", ")
-            ));
+            Ok(conflicts) if !conflicts.is_empty() => {
+                let sample: Vec<String> = conflicts
+                    .iter()
+                    .take(5)
+                    .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
+                    .collect();
+                outcome.warnings.push(format!(
+                    "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
+                    conflicts.len(),
+                    sample.join(", ")
+                ));
+            }
+            Ok(_) => {}
+            Err(err) => outcome.warnings.push(format!(
+                "file conflicts could not be checked against profile content: {err}"
+            )),
         }
     }
 
@@ -281,6 +294,38 @@ mod tests
         let forced = preflight_profile(&root, "risky", true).expect("preflight runs");
         assert!(!forced.is_blocked());
         assert_eq!(forced.overrides.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn enabled_mod_with_a_missing_config_blocks_before_copying()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-config-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profile_dir = state.join("profiles");
+        fs::create_dir_all(&profile_dir).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let missing = state.join("mods").join("gone").join("mod.json");
+        fs::write(
+            profile_dir.join("m.json"),
+            format!(
+                r#"{{"version":1,"name":"m","game_root":"{}","mods":[{{"id":"gone","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                root.display().to_string().replace('\\', "\\\\"),
+                missing.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let outcome = preflight_profile(&root, "m", false).expect("preflight runs");
+        assert!(outcome.is_blocked());
+        assert!(outcome
+            .blockers
+            .iter()
+            .any(|line| line.contains("no readable mod.json") && line.contains("gone")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
