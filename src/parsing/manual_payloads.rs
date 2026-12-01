@@ -50,15 +50,47 @@ pub(crate) fn collect_manual_payloads(
         let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else {
             continue;
         };
+        let reason = match adapter
+        {
+            GameAdapterId::GtaV => addon_package_reason(&path).unwrap_or_else(|| reason.to_string()),
+            _ => reason.to_string(),
+        };
         payloads.push(ManualPayload {
             path,
             tool: tool.to_string(),
-            reason: reason.to_string(),
+            reason,
         });
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
     payloads.dedup_by(|left, right| left.path.eq_ignore_ascii_case(&right.path));
     return payloads;
+}
+
+/// GTA V add-on content ships as `<folder>/dlc.rpf`; installing it means
+/// copying the folder into the dlcpacks tree (or inserting the archive) and
+/// registering the folder in `dlclist.xml`, which lives inside an archive the
+/// manager cannot patch. The rule is structural — any package with this layout
+/// gets the same guidance — not tied to a particular mod.
+fn addon_package_reason(path: &str) -> Option<String>
+{
+    let mut segments = path.split('/');
+    let folder = segments.next()?;
+    let archive = segments.next()?;
+    let has_extra_segments = segments.next().is_some();
+    let is_addon_archive = archive.eq_ignore_ascii_case("dlc.rpf");
+    if has_extra_segments || !is_addon_archive
+    {
+        return None;
+    }
+    if folder.eq_ignore_ascii_case("mods") || folder.eq_ignore_ascii_case("update")
+    {
+        return None;
+    }
+    return Some(format!(
+        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert \
+         `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to \
+         dlclist.xml with OpenIV"
+    ));
 }
 
 /// Files and folders no install candidate claims become `manual placement`
@@ -274,6 +306,38 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["pedhealth.meta"]);
         assert_eq!(payloads[0].tool, "manual placement");
+    }
+
+    #[test]
+    fn addon_package_archives_are_given_registration_guidance()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-addon-guidance-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
+        let entries = vec![
+            entry("enzo02/dlc.rpf"),
+            entry("dlc.rpf"),
+            entry("readme.txt"),
+        ];
+        let payloads = collect_manual_payloads(&root, &entries, &[]);
+        let addon = payloads
+            .iter()
+            .find(|payload| payload.path == "enzo02/dlc.rpf")
+            .expect("the add-on archive is a manual payload");
+        assert_eq!(addon.tool, "OpenIV");
+        assert!(addon.reason.contains("dlclist.xml"));
+        assert!(addon.reason.contains("enzo02"));
+        // A loose archive has no folder to register.
+        let loose = payloads
+            .iter()
+            .find(|payload| payload.path == "dlc.rpf")
+            .expect("the loose archive is a manual payload");
+        assert!(!loose.reason.contains("dlclist.xml"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

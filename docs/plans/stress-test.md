@@ -309,14 +309,23 @@ files are excluded. `mod info 23a564-rer_1.2` now reports three manual steps,
 including `pedhealth.meta [manual placement]`. Unit tests cover the
 no-plan, partially-planned and uncovered-beside-manual cases.
 
-### F18. Add-on DLC cars need a `dlclist.xml` entry inside an RPF (open)
+### F18. Add-on DLC cars need a `dlclist.xml` entry inside an RPF (fixed)
 
 `E:/Mods/Gta 5/Cars/05c1cc-2002 Ferrari Enzo.zip` reports `enzo02/dlc.rpf` as
 a manual OpenIV step (correct; the manager does not edit archives). The
 add-on also needs `<item>dlcpacks:/enzo02/</item>` in `dlclist.xml`, which
-lives inside `update.rpf`/`update/update.rpf`. Proposed layer: a preflight /
-readme-insight note naming the dlclist entry as part of the manual step; it is
-not a profile patch because the target is archive content.
+lives inside `update.rpf`/`update/update.rpf`. The package's own readme has no
+installation section, so this cannot be read from its documentation.
+
+The layout is a format convention, not a per-mod fact: GTA V add-on content
+ships as `<folder>/dlc.rpf`. The adapter now recognizes that shape in
+`collect_manual_payloads` and attaches the registration guidance to the
+archive's manual step — copy the folder under `mods/update/x64/dlcpacks/` (or
+insert the archive) and add the `dlcpacks:/<folder>/` item to `dlclist.xml`.
+Verified on the real package (`mod info 05c1cc-2002_ferrari_enzo`); a loose
+`dlc.rpf` without a folder keeps the generic OpenIV reason. Unit test covers
+both. It remains a manual step, not a profile patch: the target is archive
+content.
 
 ### F19. Bare `.oiv` packages are refused without OpenIV wording (fixed)
 

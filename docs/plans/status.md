@@ -311,11 +311,13 @@ are no longer invisible), and the unknown-payload safety net now always runs
 RER's `pedhealth.meta` is no longer silently dropped). All Saints Row archives
 under `E:/Mods/sr2`/`sr3` are imported; the SR3 stress profile lives on the
 legacy G: install. Open findings recorded in `stress-test.md`: the add-on car's
-`dlclist.xml` entry (inside an RPF). A follow-up closed the other open item:
-the package-kind gate now refuses known external containers with the tool
-named (`.oiv`, `.rpf`, `.img` → OpenIV; `.vpp_pc` → the game's packfile
-tools) instead of "unsupported package type", and the install-discovery error
-lists GTA V among supported games.
+`dlclist.xml` entry (inside an RPF). Two follow-ups closed both: the
+package-kind gate now refuses known external containers with the tool named
+(`.oiv`, `.rpf`, `.img` → OpenIV; `.vpp_pc` → the game's packfile tools)
+instead of "unsupported package type", the install-discovery error lists GTA V
+among supported games, and GTA V add-on content (`<folder>/dlc.rpf`) now
+carries the dlcpacks registration guidance on its manual step. No GTA V
+findings remain open.
 
 A patch-layer pass added format-aware key operations beside the line
 operations: `set-key`/`remove-key` parse `key=value`, `key: value` (colon only
