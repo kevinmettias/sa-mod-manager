@@ -100,6 +100,7 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut fix = false;
     let mut game_root = None;
     let mut profile = None;
     let mut iter = arguments.into_iter();
@@ -108,6 +109,7 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--fix" => fix = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -127,6 +129,19 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if fix
+    {
+        let fixed = apply_compat_fixes(&game_root, &profile)?;
+        if fixed.is_empty()
+        {
+            println!("no safe compatibility fixes to apply");
+        }
+        for line in fixed
+        {
+            println!("fixed: {line}");
+        }
+        return Ok(());
+    }
     let findings = check_profile_compat(&game_root, &profile)?;
     if json
     {

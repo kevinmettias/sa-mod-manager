@@ -1,12 +1,20 @@
 use crate::prelude::*;
 
 #[derive(Clone, Debug, Serialize)]
+pub(crate) struct CompatFix
+{
+    pub(crate) kind: String,
+    pub(crate) file: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct CompatFinding
 {
     pub(crate) rule: String,
     pub(crate) severity: String,
     pub(crate) message: String,
     pub(crate) evidence: Vec<String>,
+    pub(crate) fix: Option<CompatFix>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -36,7 +44,8 @@ pub(crate) struct Explanation
     pub(crate) matches: Vec<ExplainedTarget>,
 }
 
-/// SA-specific semantic checks that are not simple file collisions.
+/// SA-specific semantic checks driven by the bundled/user compatibility catalog.
+/// A rule's `when` tokens all have to match enabled ids; `unless` tokens must not.
 pub(crate) fn check_profile_compat(
     game_root: &Path,
     profile_name: &str,
@@ -44,95 +53,300 @@ pub(crate) fn check_profile_compat(
 {
     let ids = profile_ids(game_root, profile_name)?;
     let mut findings = Vec::new();
-    if ids.contains("storyline_improvement-2952-v1-1766614258")
-        && ids.contains("proper_fixes_for_rosa_evolved")
+    for rule in super::rules::compat_rules()
     {
-        findings.push(CompatFinding {
-            rule: "storyline-proper-fixes".to_string(),
-            severity: "error".to_string(),
-            message: "Storyline Improvement and Proper Fixes both replace the mission script; do not enable both."
-                .to_string(),
-            evidence: vec![
-                "Storyline replaces main.scm/script.img".to_string(),
-                "Proper Fixes is built for the original mission script".to_string(),
-            ],
-        });
-    }
-    if ids.contains("immersive_weapons_pack-2888-2-1-1773709759")
-        && ids.contains("rosa_evolved_june")
-    {
-        let rosa_weapon_present = collect_files_recursive(
-            &state_directory(game_root)
-                .join("library")
-                .join("rosa_evolved_june")
-                .join("source"),
-        )
-        .map(|files| {
-            files
-                .iter()
-                .any(|path| path.file_name().and_then(OsStr::to_str) == Some("weapon.dat"))
-        })
-        .unwrap_or(false);
-        let ini = read_capped(&game_root.join("modloader").join("modloader.ini"), MAX_CONTROL_FILE_BYTES)
-            .unwrap_or_default();
-        if rosa_weapon_present && !ini.to_ascii_lowercase().contains("weapon.dat")
+        if !rule_matches(&rule, &ids)
         {
-            findings.push(CompatFinding {
-                rule: "immersive-weapons-rosa-weapon-dat".to_string(),
-                severity: "warning".to_string(),
-                message: "Immersive Weapons requires RoSA's weapon.dat to be ignored/removed."
-                    .to_string(),
-                evidence: vec!["modloader.ini has no weapon.dat IgnoreFiles entry".to_string()],
-            });
+            continue;
         }
-    }
-    if ids.contains("proper_fixes_for_rosa_evolved") && !ids.contains("rosa_evolved_june")
-    {
-        findings.push(CompatFinding {
-            rule: "proper-fixes-rosa-without-rosa".to_string(),
-            severity: "warning".to_string(),
-            message: "The RoSA-adapted Proper Fixes is enabled without RoSA Evolved."
-                .to_string(),
-            evidence: vec!["Use the standard Proper Fixes for a non-RoSA profile".to_string()],
-        });
-    }
-    if let Some(priorities) = read_modloader_priorities(game_root)
-    {
-        let proper = priorities.by_folder.get("proper fixes");
-        let rosa = priorities.by_folder.get("rosa project evolved");
-        if let (Some(proper), Some(rosa)) = (proper, rosa)
-            && proper <= rosa
+        match rule.kind.as_str()
         {
-            findings.push(CompatFinding {
-                rule: "proper-fixes-priority-above-rosa".to_string(),
-                severity: "error".to_string(),
-                message: "Proper Fixes must have higher ModLoader priority than RoSA Evolved."
-                    .to_string(),
-                evidence: vec![format!("Proper Fixes={proper}, RoSA={rosa}")],
-            });
+            "conflict" => findings.push(rule_finding(&rule, rule.evidence.clone())),
+            "warning" => findings.push(rule_finding(&rule, rule.evidence.clone())),
+            "ignore_file" => {
+                let Some(file) = rule.file.as_deref() else {
+                    continue;
+                };
+                let targets: Vec<String> = ids
+                    .iter()
+                    .filter(|id| rule.target.iter().any(|token| id_matches(id, token)))
+                    .cloned()
+                    .collect();
+                let present = targets.iter().any(|id| {
+                    library_contains_file(game_root, id, file)
+                });
+                if present && !profile_ignores_file(game_root, profile_name, file)
+                {
+                    let mut evidence = rule.evidence.clone();
+                    evidence.push(format!("{} is not in IgnoreFiles for this profile", file));
+                    findings.push(rule_finding(&rule, evidence));
+                }
+            }
+            "requires" => {
+                let Some(required) = rule.requires.as_deref() else {
+                    continue;
+                };
+                let satisfied_by_mod = ids.iter().any(|id| id_matches(id, required));
+                let satisfied_by_dependency = super::dependencies::collect_dependency_status(game_root)
+                    .into_iter()
+                    .any(|status| status.id == required && status.found);
+                if !satisfied_by_mod && !satisfied_by_dependency
+                {
+                    let mut evidence = rule.evidence.clone();
+                    evidence.push(format!("missing dependency: {required}"));
+                    findings.push(rule_finding(&rule, evidence));
+                }
+            }
+            "priority_above" => {
+                let Some(above) = rule.above.as_deref() else {
+                    continue;
+                };
+                let Some(below) = rule.below.as_deref() else {
+                    continue;
+                };
+                if let Some(priorities) = read_modloader_priorities(game_root)
+                {
+                    let above_priority = priorities
+                        .by_folder
+                        .iter()
+                        .find(|(folder, _)| folder.to_ascii_lowercase().contains(above))
+                        .map(|(_, value)| *value);
+                    let below_priority = priorities
+                        .by_folder
+                        .iter()
+                        .find(|(folder, _)| folder.to_ascii_lowercase().contains(below))
+                        .map(|(_, value)| *value);
+                    if let (Some(above_priority), Some(below_priority)) =
+                        (above_priority, below_priority)
+                        && above_priority <= below_priority
+                    {
+                        let mut evidence = rule.evidence.clone();
+                        evidence.push(format!(
+                            "{above}={above_priority}, {below}={below_priority}"
+                        ));
+                        findings.push(rule_finding(&rule, evidence));
+                    }
+                }
+            }
+            _ => {}
         }
-    }
-    if ids.contains("first_person_mod_fixed")
-    {
-        findings.push(CompatFinding {
-            rule: "first-person-direct-root".to_string(),
-            severity: "info".to_string(),
-            message: "First Person is installed directly into the game root; it is not ModLoader-compatible."
-                .to_string(),
-            evidence: vec!["See First Person readme".to_string()],
-        });
-    }
-    if ids.contains("hd_carl_johnson_main_file-2483-latest-1584399292")
-    {
-        findings.push(CompatFinding {
-            rule: "hd-cj-direct-player-img".to_string(),
-            severity: "info".to_string(),
-            message: "HD Carl Johnson replaces models/player.img and several data/text files directly."
-                .to_string(),
-            evidence: vec!["Run backups are required before switching CJ packs".to_string()],
-        });
     }
     return Ok(findings);
+}
+
+/// Apply every rule fix that can be expressed safely in the profile: currently
+/// `ignore_file` entries land in the profile's `ignore_files` list, which is
+/// rendered into ModLoader's `IgnoreFiles` on the next run.
+pub(crate) fn apply_compat_fixes(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let findings = check_profile_compat(game_root, profile_name)?;
+    let mut fixed = Vec::new();
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let mut changed = false;
+    let mut profile = read_profile_json(&path)?;
+    for finding in &findings
+    {
+        let Some(fix) = &finding.fix else {
+            continue;
+        };
+        if fix.kind != "ignore_file"
+        {
+            continue;
+        }
+        let Some(file) = &fix.file else {
+            continue;
+        };
+        let entry = profile
+            .extra
+            .entry("ignore_files".to_string())
+            .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+        let Some(items) = entry.as_array_mut() else {
+            continue;
+        };
+        let present = items
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .any(|value| value.eq_ignore_ascii_case(file));
+        if !present
+        {
+            items.push(serde_json::Value::String(file.clone()));
+            fixed.push(format!("ignore {file} ({})", finding.rule));
+            changed = true;
+        }
+    }
+    if changed
+    {
+        write_profile_json_file(&path, game_root, &profile)?;
+        record_fix(game_root, profile_name, &fixed)?;
+    }
+    return Ok(fixed);
+}
+
+fn record_fix(game_root: &Path, profile_name: &str, fixed: &[String]) -> Result<(), AppError>
+{
+    let provenance = state_directory(game_root).join("provenance");
+    fs::create_dir_all(&provenance)?;
+    let record = serde_json::json!({
+        "version": 1,
+        "profile": profile_name,
+        "fixes": fixed,
+        "applied_unix": unix_now(),
+    });
+    let line = serde_json::to_string(&record)
+        .map_err(|err| AppError::Tool(format!("serialize compat fix: {err}")))?;
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(provenance.join("fixes.jsonl"))?;
+    writeln!(file, "{line}")?;
+    file.sync_all()?;
+    return Ok(());
+}
+
+fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
+{
+    if rule.when.is_empty()
+    {
+        return false;
+    }
+    let all_when = rule.when.iter().all(|token| {
+        ids.iter().any(|id| id_matches(id, token))
+    });
+    if !all_when
+    {
+        return false;
+    }
+    return !rule.unless.iter().any(|token| {
+        ids.iter().any(|id| id_matches(id, token))
+    });
+}
+
+fn id_matches(id: &str, token: &str) -> bool
+{
+    return id.to_ascii_lowercase().contains(&token.to_ascii_lowercase());
+}
+
+fn rule_finding(rule: &super::rules::CompatRule, evidence: Vec<String>) -> CompatFinding
+{
+    return CompatFinding {
+        rule: rule.id.clone(),
+        severity: rule.severity.clone(),
+        message: rule.message.clone(),
+        evidence,
+        fix: rule.fix.as_ref().map(|fix| CompatFix {
+            kind: fix.kind.clone(),
+            file: fix.file.clone(),
+        }),
+    };
+}
+
+fn library_contains_file(game_root: &Path, mod_id: &str, file: &str) -> bool
+{
+    let source = state_directory(game_root)
+        .join("library")
+        .join(mod_id)
+        .join("source");
+    return collect_files_recursive(&source)
+        .map(|files| {
+            files.iter().any(|path| {
+                path.file_name()
+                    .and_then(OsStr::to_str)
+                    .map(|name| name.eq_ignore_ascii_case(file))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false);
+}
+
+fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> bool {
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    if let Ok(profile) = read_profile_json(&profile_path)
+    {
+        let listed = profile
+            .extra
+            .get("ignore_files")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .any(|value| value.eq_ignore_ascii_case(file))
+            })
+            .unwrap_or(false);
+        if listed
+        {
+            return true;
+        }
+    }
+    let ini = read_capped(
+        &game_root.join("modloader").join("modloader.ini"),
+        MAX_CONTROL_FILE_BYTES,
+    )
+    .unwrap_or_default();
+    return ini.to_ascii_lowercase().contains(&file.to_ascii_lowercase());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn ignore_file_rule_fires_and_fix_writes_profile_list()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-compat-fix-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let rosa_source = state
+            .join("library")
+            .join("rosa_evolved_june")
+            .join("source");
+        fs::create_dir_all(&rosa_source).expect("create fixture");
+        fs::write(rosa_source.join("weapon.dat"), b"weapon").expect("write fixture");
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let profile = serde_json::json!({
+            "version": 1,
+            "name": "p",
+            "mods": [
+                {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": 100, "config": "immersive/mod.json"},
+                {"id": "rosa_evolved_june", "enabled": true, "load_order": 90, "config": "rosa/mod.json"}
+            ]
+        });
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::to_string(&profile).expect("serialize"),
+        )
+        .expect("write fixture");
+
+        let findings = check_profile_compat(&root, "p").expect("check");
+        assert!(findings.iter().any(|finding| finding.rule == "immersive-weapons-rosa-weapon-dat"));
+
+        let fixed = apply_compat_fixes(&root, "p").expect("fix");
+        assert_eq!(fixed.len(), 1);
+        let after = read_profile_json(&profiles.join("p.json")).expect("read profile");
+        let ignored = after
+            .extra
+            .get("ignore_files")
+            .and_then(serde_json::Value::as_array)
+            .expect("ignore_files array");
+        assert!(ignored.iter().any(|value| value.as_str() == Some("weapon.dat")));
+        assert!(check_profile_compat(&root, "p")
+            .expect("recheck")
+            .iter()
+            .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }
 
 /// Explain every content target that matches `query`, in load order, including

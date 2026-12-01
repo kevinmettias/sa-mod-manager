@@ -35,6 +35,8 @@ pub(crate) struct Settings
     /// Optional user dependency catalog that supplements the built-in detection
     /// rules and supplies source URLs/hashes for explicit fetches.
     dependency_catalog: Option<PathBuf>,
+    /// Optional user compatibility-rule catalog (replaces bundled rules by id).
+    compatibility_rules: Option<PathBuf>,
     /// Preferred launcher executable under the install root (e.g. PlayGTAIV.exe).
     launcher: Option<String>,
     /// Where the resolved game root came from (`config`, `env`, `instance`,
@@ -229,6 +231,11 @@ pub(crate) fn configured_dependency_catalog() -> Option<PathBuf>
     return settings().dependency_catalog.clone();
 }
 
+pub(crate) fn configured_compat_rules() -> Option<PathBuf>
+{
+    return settings().compatibility_rules.clone();
+}
+
 /// The fallback game root when nothing was explicitly configured: the last
 /// registered game instance, then the install found by walking up from our own
 /// executable/working directory, then the working directory. Running the manager
@@ -329,6 +336,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "seven_zip": settings.seven_zip.as_ref().map(|path| path.display().to_string()),
         "launcher": settings.launcher,
         "dependency_catalog": settings.dependency_catalog.as_ref().map(|path| path.display().to_string()),
+        "compatibility_rules": settings.compatibility_rules.as_ref().map(|path| path.display().to_string()),
         "default_profile": settings.default_profile,
         "readme_auto_confidence": settings.readme_auto_confidence,
         "readme_review_confidence": settings.readme_review_confidence,
@@ -449,6 +457,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         save_backup_dir: None,
         save_retention: Some(DEFAULT_SAVE_RETENTION),
         dependency_catalog: None,
+        compatibility_rules: None,
         launcher: None,
     };
     let text = serde_json::to_string_pretty(&example)
@@ -605,6 +614,8 @@ struct SettingsFile
     #[serde(default, skip_serializing_if = "Option::is_none")]
     dependency_catalog: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    compatibility_rules: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     launcher: Option<String>,
 }
 
@@ -645,5 +656,6 @@ struct EnvironmentOverrides
     save_backup_dir: Option<PathBuf>,
     save_retention: Option<usize>,
     dependency_catalog: Option<PathBuf>,
+    compatibility_rules: Option<PathBuf>,
     launcher: Option<String>,
 }

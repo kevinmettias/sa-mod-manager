@@ -9,5 +9,7 @@ pub(crate) struct ModConfigJson
     pub(crate) enabled: bool,
     pub(crate) shape: Option<String>,
     pub(crate) review: Option<String>,
+    pub(crate) requires: Vec<String>,
+    pub(crate) conflicts: Vec<String>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
 }

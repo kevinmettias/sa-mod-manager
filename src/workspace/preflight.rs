@@ -33,6 +33,13 @@ fn shape_requires_review(shape: &str) -> bool
     return matches!(shape, "direct-game-tree" | "img-pack" | "installer-payload");
 }
 
+fn id_matches_token(id: &str, token: &str) -> bool
+{
+    return id
+        .to_ascii_lowercase()
+        .contains(&token.trim().to_ascii_lowercase());
+}
+
 pub(crate) fn preflight_profile(
     game_root: &Path,
     profile_name: &str,
@@ -56,6 +63,13 @@ pub(crate) fn preflight_profile_verified(
         .join("profiles")
         .join(format!("{profile_name}.json"));
     let profile = read_profile_json(&path)?;
+    let enabled_ids: BTreeSet<String> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .map(|entry| entry.id.clone())
+        .collect();
+    let dependencies = super::dependencies::collect_dependency_status(game_root);
 
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
@@ -89,6 +103,32 @@ pub(crate) fn preflight_profile_verified(
                 "{}; re-import the package (or restore from trash) before running",
                 drift.summary()
             ));
+        }
+        for required in &config.requires
+        {
+            let satisfied_by_mod = enabled_ids
+                .iter()
+                .any(|id| id_matches_token(id, required));
+            let satisfied_by_dependency = dependencies
+                .iter()
+                .any(|status| status.found && status.id.eq_ignore_ascii_case(required));
+            if !satisfied_by_mod && !satisfied_by_dependency
+            {
+                outcome.blockers.push(format!(
+                    "{} requires `{required}`, which is neither enabled nor detected",
+                    config.id
+                ));
+            }
+        }
+        for conflict in &config.conflicts
+        {
+            if enabled_ids.iter().any(|id| id_matches_token(id, conflict))
+            {
+                outcome.blockers.push(format!(
+                    "{} conflicts with enabled mod matching `{conflict}`",
+                    config.id
+                ));
+            }
         }
     }
 

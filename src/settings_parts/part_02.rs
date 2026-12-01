@@ -15,6 +15,8 @@ fn environment_overrides() -> EnvironmentOverrides
             .and_then(|value| value.parse::<usize>().ok()),
         dependency_catalog: environment_variable_nonempty("SA_MOD_MANAGER_DEPENDENCIES")
             .map(PathBuf::from),
+        compatibility_rules: environment_variable_nonempty("SA_MOD_MANAGER_COMPAT_RULES")
+            .map(PathBuf::from),
         launcher: environment_variable_nonempty("SA_MOD_MANAGER_LAUNCHER"),
     };
 }
@@ -125,6 +127,9 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
     let dependency_catalog = env
         .dependency_catalog
         .or_else(|| file.dependency_catalog.as_deref().map(PathBuf::from));
+    let compatibility_rules = env
+        .compatibility_rules
+        .or_else(|| file.compatibility_rules.as_deref().map(PathBuf::from));
     let launcher = env.launcher.or(file.launcher);
 
     return Settings {
@@ -157,6 +162,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         save_backup_dir,
         save_retention,
         dependency_catalog,
+        compatibility_rules,
         launcher,
         game_root_source,
     };
@@ -390,6 +396,7 @@ mod tests
             save_backup_dir: Some("B".to_string()),
             save_retention: Some(7),
             dependency_catalog: Some("D".to_string()),
+            compatibility_rules: None,
             launcher: Some("PlayGTAIV.exe".to_string()),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
@@ -469,6 +476,7 @@ mod tests
             save_backup_dir: None,
             save_retention: None,
             dependency_catalog: None,
+            compatibility_rules: None,
             launcher: None,
         };
     }

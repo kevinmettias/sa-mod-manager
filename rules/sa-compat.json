@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "storyline-proper-fixes",
+      "kind": "conflict",
+      "when": ["storyline_improvement", "proper_fixes_for_rosa_evolved"],
+      "severity": "error",
+      "message": "Storyline Improvement and Proper Fixes both replace the mission script; do not enable both.",
+      "evidence": [
+        "Storyline replaces main.scm/script.img",
+        "Proper Fixes is built for the original mission script"
+      ]
+    },
+    {
+      "id": "immersive-weapons-rosa-weapon-dat",
+      "kind": "ignore_file",
+      "when": ["immersive_weapons"],
+      "target": ["rosa_evolved"],
+      "file": "weapon.dat",
+      "severity": "error",
+      "message": "Immersive Weapons requires RoSA's weapon.dat to be ignored.",
+      "evidence": ["RoSA ships weapon.dat; Immersive Weapons must win"],
+      "fix": { "kind": "ignore_file", "file": "weapon.dat" }
+    },
+    {
+      "id": "proper-fixes-rosa-without-rosa",
+      "kind": "warning",
+      "when": ["proper_fixes_for_rosa_evolved"],
+      "unless": ["rosa_evolved"],
+      "severity": "warning",
+      "message": "The RoSA-adapted Proper Fixes is enabled without RoSA Evolved.",
+      "evidence": ["Use the standard Proper Fixes for a non-RoSA profile"]
+    },
+    {
+      "id": "first-person-direct-root",
+      "kind": "warning",
+      "when": ["first_person_mod_fixed"],
+      "severity": "info",
+      "message": "First Person is installed directly into the game root; it is not ModLoader-compatible.",
+      "evidence": ["See First Person readme"]
+    },
+    {
+      "id": "hd-cj-direct-player-img",
+      "kind": "warning",
+      "when": ["hd_carl_johnson"],
+      "severity": "info",
+      "message": "HD Carl Johnson replaces models/player.img and several data/text files directly.",
+      "evidence": ["Run backups are required before switching CJ packs"]
+    },
+    {
+      "id": "esrgan-requires-pedfuncs",
+      "kind": "requires",
+      "when": ["esrgan"],
+      "requires": "pedfuncs",
+      "severity": "warning",
+      "message": "ESRGAN peds need PedFuncs installed.",
+      "evidence": ["PedFuncs provides the upgraded ped models"]
+    },
+    {
+      "id": "priority-proper-fixes-above-rosa",
+      "kind": "priority_above",
+      "when": ["proper_fixes_for_rosa_evolved", "rosa_evolved"],
+      "above": "proper fixes",
+      "below": "rosa project evolved",
+      "severity": "error",
+      "message": "Proper Fixes must load after RoSA Evolved.",
+      "evidence": ["ModLoader priority order decides which fix wins"]
+    }
+  ]
+}

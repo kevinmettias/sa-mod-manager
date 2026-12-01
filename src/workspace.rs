@@ -23,6 +23,7 @@ mod oiv;
 mod overwrite;
 mod preflight;
 mod profiles;
+mod rules;
 mod saves;
 mod scan;
 mod separators;
@@ -32,7 +33,7 @@ mod trash;
 
 pub(crate) use adopt::{AdoptReport, collect_adopt_report};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
-pub(crate) use compat::{check_profile_compat, explain_target};
+pub(crate) use compat::{apply_compat_fixes, check_profile_compat, explain_target};
 pub(crate) use content_identity::{hash_tree, sha256_file};
 pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,

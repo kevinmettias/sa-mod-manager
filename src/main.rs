@@ -79,6 +79,7 @@ mod prelude
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
         apply_modloader_priorities, collect_cleo_diagnostics, collect_overwrite_files,
         AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
+        apply_compat_fixes,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         create_profile, delete_profile, explain_target, learn_bootstrap_baseline,
         collect_dependency_status, export_oiv, fetch_dependency,

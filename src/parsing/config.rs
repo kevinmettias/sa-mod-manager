@@ -173,6 +173,8 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         enabled,
         shape: raw.shape,
         review: raw.review,
+        requires: raw.requires,
+        conflicts: raw.conflicts,
         install_roots,
     });
 }
@@ -186,6 +188,10 @@ struct ModConfigJsonFile
     enabled: Option<bool>,
     shape: Option<String>,
     review: Option<String>,
+    #[serde(default)]
+    requires: Vec<String>,
+    #[serde(default)]
+    conflicts: Vec<String>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }

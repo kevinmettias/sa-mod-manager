@@ -23,7 +23,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold (manual apply)",
-    "  compat [--profile] [--json]      Check semantic SA compatibility rules",
+    "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",

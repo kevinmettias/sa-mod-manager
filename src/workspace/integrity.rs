@@ -195,6 +195,8 @@ mod tests
             enabled: true,
             shape: None,
             review: None,
+            requires: Vec::new(),
+            conflicts: Vec::new(),
             install_roots: Vec::new(),
         };
 
