@@ -112,6 +112,75 @@ pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppE
     return Ok(());
 }
 
+/// What a profile's patches for one target would do to the current file,
+/// computed in memory: no run, no write, no backup.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PatchPreview
+{
+    pub(crate) profile: String,
+    pub(crate) target: String,
+    pub(crate) file: String,
+    /// False when the file is not on disk yet; a run would journal
+    /// `patch_missing` and skip it.
+    pub(crate) exists: bool,
+    pub(crate) operations: usize,
+    pub(crate) applied: usize,
+    pub(crate) unmatched: Vec<String>,
+    /// Lines the patched file would contain that the current file does not.
+    pub(crate) added: Vec<LineAt>,
+    /// Lines the current file has that the patched file would not.
+    pub(crate) removed: Vec<LineAt>,
+}
+
+/// Apply the profile's patches for one target to the file's current content
+/// and report the result. Same parser, patch engine and text decoding as a
+/// run, so the preview cannot disagree with what a run would write.
+pub(crate) fn preview_profile_patch(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+) -> Result<PatchPreview, AppError>
+{
+    let target = normalize_path(target);
+    if target.is_empty()
+    {
+        return Err(AppError::Usage("patch target must not be empty".to_string()));
+    }
+    let relative = path_from_package_root(&target)?;
+    let profile = read_profile(game_root, profile_name)?;
+    let patches = parse_profile_patches(&profile.extra)?;
+    let Some(operations) = patches.get(&target) else {
+        return Err(AppError::Usage(format!(
+            "profile `{profile_name}` has no patches for `{target}`"
+        )));
+    };
+    let dest = game_root.join(&relative);
+    let mut preview = PatchPreview {
+        profile: profile_name.to_string(),
+        target,
+        file: dest.display().to_string(),
+        exists: dest.is_file(),
+        operations: operations.len(),
+        applied: 0,
+        unmatched: Vec::new(),
+        added: Vec::new(),
+        removed: Vec::new(),
+    };
+    if !preview.exists
+    {
+        return Ok(preview);
+    }
+    let bytes =
+        fs::read(&dest).with_context(|| format!("read patch target {}", dest.display()))?;
+    let (text, _) = decode_text_with_encoding(&bytes);
+    let outcome = apply_line_patches(&text, operations);
+    preview.applied = outcome.applied;
+    preview.unmatched = outcome.unmatched;
+    preview.added = lines_unique_to(&outcome.text, &text);
+    preview.removed = lines_unique_to(&text, &outcome.text);
+    return Ok(preview);
+}
+
 /// Remove every operation for one target, or the whole patch map when no
 /// target is named. Returns the number of operations removed.
 pub(crate) fn clear_profile_patches(
@@ -246,6 +315,51 @@ mod tests
             })
             .is_err()
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn patch_preview_applies_in_memory_without_writing()
+    {
+        let root = fixture("preview");
+        fs::create_dir_all(root.join("data")).expect("create data dir");
+        let target = root.join("data").join("settings.ini");
+        let original = "[health]
+max=100
+armor=100
+";
+        fs::write(&target, original).expect("write target");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "data/settings.ini",
+            operation: "set-key",
+            match_text: None,
+            line: None,
+            key: Some("max"),
+            value: Some("777"),
+            section: Some("health"),
+        })
+        .expect("add patch");
+        let preview =
+            preview_profile_patch(&root, "stress", "data/settings.ini").expect("preview");
+        assert!(preview.exists);
+        assert_eq!(preview.operations, 1);
+        assert_eq!(preview.applied, 1);
+        assert!(
+            preview.added.iter().any(|line| line.text.contains("max=777")),
+            "preview shows the new value: {:?}",
+            preview.added
+        );
+        assert!(
+            preview.removed.iter().any(|line| line.text.contains("max=100")),
+            "preview shows the overridden value: {:?}",
+            preview.removed
+        );
+        // The preview never writes.
+        assert_eq!(fs::read_to_string(&target).expect("read target"), original);
+        // A target with no patches is a usage error.
+        assert!(preview_profile_patch(&root, "stress", "data/other.ini").is_err());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

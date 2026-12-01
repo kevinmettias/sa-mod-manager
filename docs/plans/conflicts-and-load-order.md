@@ -215,7 +215,11 @@ patch:
    `remove-key` removes every matching line and reports an unmatched key.
    `profile-patch … --op set-key --key K --value V [--section S]` writes them;
    unit tests cover INI sections, token tables and parsing, and a smoke test
-   proves apply-and-restore. **The editor is in the profile/Play panel**
+   proves apply-and-restore. `profile-patches <profile> --preview <target>`
+   applies the profile's patches for that target in memory (same parser,
+   engine and encoding) and reports operations, applied/unmatched counts and
+   the lines that would be added, changed or removed — no run, no write.
+   **The editor is in the profile/Play panel**
    ("Profile patches (applied after copies)"): it lists each target with its
    operation count and per-target removal, and an operation picker plus target,
    match, line, key, value and section fields add operations through the same

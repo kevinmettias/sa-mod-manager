@@ -64,7 +64,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-skip <profile> <file>    Do not copy a file/pattern during runs (* and ? allowed)",
     "  profile-unskip <profile> <file>  Remove a file from the skip list",
     "  profile-patch <profile> <target> --op replace-line|remove-line|insert-after|append-line|set-key|remove-key [--match text] [--line text] [--key text --value text [--section name]]   Add a patch applied after a run's copies (key ops understand key=value, key: value and token tables, with optional [Section] scope)",
-    "  profile-patches <profile> [--json]   List a profile's line patches",
+    "  profile-patches <profile> [--json] [--preview <target>]   List a profile's line patches; --preview applies them in memory to the current file and reports added/removed lines without running",
     "  profile-unpatch <profile> [target]   Remove one target's patches, or all of them",
     "  profile-winner <profile> <dest-pattern> <mod-id>   Force a destination's file winner",
     "  profile-unwinner <profile> <dest-pattern>   Clear a winner override",

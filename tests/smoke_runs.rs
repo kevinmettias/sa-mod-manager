@@ -1453,6 +1453,29 @@ fn profile_key_patches_set_and_remove_keys_end_to_end()
             &game,
         ],
     );
+    // The preview applies the same patches in memory and never writes.
+    let preview = run(
+        &root,
+        &[
+            "profile-patches",
+            "patched",
+            "--preview",
+            "data/settings.ini",
+            "--game",
+            &game,
+        ],
+    );
+    let preview_text = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview_text.contains("max=777"),
+        "preview shows the new value: {preview_text}"
+    );
+    assert_eq!(
+        fs::read(&target).expect("read preview target"),
+        original,
+        "the preview does not write"
+    );
+
     run(&root, &["prepare-run", "patched", "--game", &game]);
     let patched = fs::read_to_string(&target).expect("read patched file");
     assert_eq!(patched, "[health]\nmax=777\n[audio]\nmax=1\n");

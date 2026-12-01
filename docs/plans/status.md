@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A patch-preview pass added a read-only check for fine-grained patches:
+`profile-patches <profile> --preview <target>` applies the profile's patches
+for that target in memory using the same parser, engine and text decoding as
+a run, and reports operations, applied/unmatched counts and the lines that
+would be added, changed or removed — without writing or journaling. Unit test
+proves the file is untouched and a target without patches is refused; the
+key-patch smoke test now previews before it runs.
+
 A twelfth GTA V batch (a car shipped as FiveM server assets, a loose
 `dlc.rpf` and an `.oiv`) extended the install-mode family to distribution
 targets (`FiveM`, `SP`, `MP`, single-/multi-player spellings), so the same
