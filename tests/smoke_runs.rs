@@ -249,6 +249,69 @@ fn skipped_files_are_not_materialized()
 }
 
 #[test]
+fn file_winner_override_beats_later_load_order()
+{
+    let root = temp_root("winner");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for (source, content) in [(&source_a, "from-a"), (&source_b, "from-b")]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::write(source.join("payload").join("same.txt"), content).expect("write payload");
+    }
+    write_mod_config(&root, "a", &source_a, "modloader/WinMod", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/WinMod", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "winner",
+        "game_root": root.display().to_string(),
+        "winners": {"modloader/WinMod/same.txt": "a"},
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("winner.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+
+    run(
+        &root,
+        &["prepare-run", "winner", "--game", &root.display().to_string()],
+    );
+    let copied = fs::read_to_string(root.join("modloader").join("WinMod").join("same.txt"))
+        .expect("read copied file");
+    assert_eq!(copied, "from-a", "winner override must beat load order");
+    let journal = fs::read_to_string(latest_journal(&root)).expect("read journal");
+    assert!(journal.contains("skip_winner="));
+    let journal_path = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal_path.display().to_string(),
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn gta_iv_plugin_deploy_and_cleanup()
 {
     let root = temp_root("gtaiv");
