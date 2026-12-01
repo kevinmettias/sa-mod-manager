@@ -477,10 +477,11 @@ pub(crate) fn collect_gta_v_warnings(
             _ => {}
         }
     }
-    if asi_files > 0 && !game_root.join("dinput8.dll").is_file()
+    let asi_loader = game_root.join("dinput8.dll").is_file() || game_root.join("version.dll").is_file();
+    if asi_files > 0 && !asi_loader
     {
         warnings.push(format!(
-            "this profile deploys {asi_files} .asi file(s) but dinput8.dll ASI loader is missing from the game root; ScriptHookV and .asi mods will not load"
+            "this profile deploys {asi_files} .asi file(s) but no ASI loader (dinput8.dll or version.dll) is in the game root; ScriptHookV and .asi mods will not load"
         ));
     }
     if asi_files > 0 && !game_root.join("ScriptHookV.dll").is_file()

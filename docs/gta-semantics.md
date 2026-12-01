@@ -72,12 +72,12 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   OpenIV `assembly.xml` is refused at import.
 - **Saves** — `Documents\Rockstar Games\GTA V\Profiles\<id>\SGTA5xxxx`;
   discovery, snapshots and restore preserve the `Profiles/<id>` subtree.
-- **Bootstrap** — `bootstrap verify` reports the executable, `dinput8.dll`,
-  `ScriptHookV.dll`, `update/`, `common/`, `platform/`, `scripts/` and `mods/`;
-  nothing is installed automatically. `doctor` reads
-  `ScriptHookV.log`/`ScriptHookVDotNet.log`, warns about missing loaders
-  (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), and reports whether
-  `mods/update/update.rpf` is active.
+- **Bootstrap** — `bootstrap verify` reports the executable, `dinput8.dll`
+  (or `version.dll` proxy), `ScriptHookV.dll`, `update/`, `common/`,
+  `platform/`, `scripts/` and `mods/`; nothing is installed automatically.
+  `doctor` reads `ScriptHookV.log`/`ScriptHookVDotNet.log`, warns about missing
+  loaders (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), and reports
+  whether `mods/update/update.rpf` is active.
 - **Adoption** — installed `mods/`, `scripts/`, `lml/`, `update/` and `plugins/`
   folders can be adopted as identity roots (referenced in place, nothing copied),
   with a `mixed` shape.

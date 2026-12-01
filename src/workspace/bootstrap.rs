@@ -227,6 +227,14 @@ fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
     );
     check_file(
         game_root,
+        "asi-loader-version",
+        "version.dll ASI loader",
+        "version.dll",
+        false,
+        &mut checks,
+    );
+    check_file(
+        game_root,
         "scripthookv",
         "ScriptHookV",
         "ScriptHookV.dll",

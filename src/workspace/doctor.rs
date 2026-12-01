@@ -321,27 +321,32 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         .detail("Expected the GTA V executable in the selected game root.")
         .push(&mut findings);
     }
-    if game_root.join("dinput8.dll").is_file()
+    let asi_loader = ["dinput8.dll", "version.dll"]
+        .into_iter()
+        .map(|name| game_root.join(name))
+        .find(|path| path.is_file());
+    match asi_loader
     {
-        FindingDraft::new(
-            "bootstrap",
-            "gta-v.asi_loader",
-            Severity::Info,
-            "dinput8.dll ASI loader found",
-        )
-        .detail(game_root.join("dinput8.dll").display().to_string())
-        .push(&mut findings);
-    }
-    else
-    {
-        FindingDraft::new(
-            "bootstrap",
-            "gta-v.asi_loader_missing",
-            Severity::Warning,
-            "dinput8.dll ASI loader is missing",
-        )
-        .detail("ScriptHookV and .asi mods will not load without the dinput8 proxy loader.")
-        .push(&mut findings);
+        Some(path) => {
+            FindingDraft::new(
+                "bootstrap",
+                "gta-v.asi_loader",
+                Severity::Info,
+                "ASI loader found",
+            )
+            .detail(path.display().to_string())
+            .push(&mut findings);
+        }
+        None => {
+            FindingDraft::new(
+                "bootstrap",
+                "gta-v.asi_loader_missing",
+                Severity::Warning,
+                "No dinput8.dll or version.dll ASI loader found",
+            )
+            .detail("ScriptHookV and .asi mods will not load without a proxy loader.")
+            .push(&mut findings);
+        }
     }
     if game_root.join("ScriptHookV.dll").is_file()
     {
