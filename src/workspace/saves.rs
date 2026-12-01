@@ -257,7 +257,7 @@ pub(crate) fn discover_save_root_for_variant(
         return Ok(existing.clone());
     }
     return Err(AppError::Usage(
-        "could not find the game's save folder; set save_root in the config or pass --save-root"
+        "could not find the game's save folder (the game may not have been launched yet); set save_root in the config or pass --save-root"
             .to_string(),
     ));
 }
@@ -1512,6 +1512,40 @@ mod tests
         let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).expect("scan");
         assert_eq!(saves.len(), 2);
         assert_eq!(saves[0].slot, Some(1));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn saints_row3_snapshots_restore_remote_saves()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-sr3-snapshot-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("remote");
+        fs::create_dir_all(&save_root).expect("create fixture");
+        let save = save_root.join("sr3save_00.sr3s_pc");
+        fs::write(&save, b"save-data").expect("write fixture");
+        fs::write(save_root.join("savedir.sr3d_pc"), b"dir").expect("write fixture");
+        let policy = ResolvedSavePolicy {
+            adapter: Some(GameAdapterId::SaintsRow3Remastered),
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(save_root.clone()),
+            backup_dir: state_directory(&root).join("save-backups"),
+            retention: 5,
+        };
+        let snapshot = snapshot_saves(&root, "p", &policy, "test")
+            .expect("snapshot")
+            .expect("a Saints Row 3 snapshot exists");
+        assert!(snapshot
+            .files
+            .iter()
+            .any(|file| file.name == "sr3save_00.sr3s_pc"));
+
+        fs::write(&save, b"changed").expect("change save");
+        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
