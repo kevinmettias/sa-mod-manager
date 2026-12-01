@@ -35,6 +35,25 @@ impl PackageShape
         };
     }
 
+    /// Parse a persisted shape string. Unknown values return `None` so a typo or
+    /// a newer shape cannot silently gate (or un-gate) a package.
+    pub(crate) fn from_str(value: &str) -> Option<Self>
+    {
+        return match value
+        {
+            "modloader-archive-root" => Some(PackageShape::ModLoaderArchiveRoot),
+            "modloader-folder" => Some(PackageShape::ModLoaderFolder),
+            "cleo-package" => Some(PackageShape::CleoPackage),
+            "root-asi" => Some(PackageShape::RootAsi),
+            "direct-game-tree" => Some(PackageShape::DirectGameTree),
+            "img-pack" => Some(PackageShape::ImgPack),
+            "wrapper-folder" => Some(PackageShape::WrapperFolder),
+            "installer-payload" => Some(PackageShape::InstallerPayload),
+            "mixed" => Some(PackageShape::Mixed),
+            _ => None,
+        };
+    }
+
     /// Direct game-tree, IMG and installer packages need a human to confirm the
     /// roots before they are allowed into a run.
     pub(crate) fn needs_review(self) -> bool

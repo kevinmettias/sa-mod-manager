@@ -3,6 +3,9 @@
 /// Highest profile-format version this manager can read. A profile stamped with
 /// a higher version is rejected rather than silently misinterpreted.
 const CURRENT_PROFILE_VERSION: u32 = 1;
+/// Highest mod-config format this manager can read. Versionless legacy configs
+/// load as version 1.
+const CURRENT_MOD_CONFIG_VERSION: u32 = 1;
 
 pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
 {
@@ -155,6 +158,14 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
     let raw: ModConfigJsonFile = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    if let Some(version) = raw.version
+        && version > CURRENT_MOD_CONFIG_VERSION
+    {
+        return Err(AppError::Usage(format!(
+            "mod config {} is format version {version}, newer than this manager supports (max {CURRENT_MOD_CONFIG_VERSION}); update sa-mod-manager",
+            path.display()
+        )));
+    }
     let id = raw.id.unwrap_or_else(|| mod_id_from_path(path));
     let package = raw.package.ok_or_else(|| {
         AppError::Usage(format!("mod config missing package: {}", path.display()))
@@ -166,13 +177,42 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         .into_iter()
         .map(mod_install_root_from_json)
         .collect();
+    let shape = raw.shape.and_then(|shape| {
+        let parsed = PackageShape::from_str(shape.trim());
+        if parsed.is_none()
+        {
+            log_warn!(
+                "mod config {} has unknown shape `{shape}`; treating it as unclassified",
+                path.display()
+            );
+        }
+        parsed.map(|shape| shape.as_str().to_string())
+    });
+    let review = raw.review.and_then(|review| {
+        let normalized = review.trim().to_ascii_lowercase();
+        if matches!(
+            normalized.as_str(),
+            "approved" | "needs-review" | "auto"
+        )
+        {
+            Some(normalized)
+        }
+        else
+        {
+            log_warn!(
+                "mod config {} has unknown review state `{review}`; ignoring it",
+                path.display()
+            );
+            None
+        }
+    });
     return Ok(ModConfigJson {
         id,
         package,
         source_root,
         enabled,
-        shape: raw.shape,
-        review: raw.review,
+        shape,
+        review,
         requires: raw.requires,
         conflicts: raw.conflicts,
         install_roots,
@@ -182,6 +222,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
 #[derive(Deserialize)]
 struct ModConfigJsonFile
 {
+    version: Option<u32>,
     id: Option<String>,
     package: Option<PathBuf>,
     source_root: Option<PathBuf>,
@@ -301,6 +342,48 @@ mod tests
                 .expect("the test fixture is created before this assertion reads it"),
         )
         .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn mod_config_rejects_newer_versions_and_normalizes_shape_review()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modcfg-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let path = root.join("mod.json");
+        fs::write(
+            &path,
+            r#"{"version":2,"id":"m","package":"x","install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        let err = match read_mod_config_json(&path)
+        {
+            Ok(_) => panic!("newer version must be refused"),
+            Err(err) => err.to_string(),
+        };
+        assert!(err.contains("format version 2"));
+
+        fs::write(
+            &path,
+            r#"{"version":1,"id":"m","package":"x","shape":"cleo-package","review":"approved","install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        let config = read_mod_config_json(&path).expect("read config");
+        assert_eq!(config.shape.as_deref(), Some("cleo-package"));
+        assert_eq!(config.review.as_deref(), Some("approved"));
+
+        fs::write(
+            &path,
+            r#"{"version":1,"id":"m","package":"x","shape":"future-shape","review":"maybe","install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        let config = read_mod_config_json(&path).expect("read config");
+        assert!(config.shape.is_none(), "unknown shape is not trusted");
+        assert!(config.review.is_none(), "unknown review is not trusted");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     fn temporary_profile(profile: TemporaryProfile<'_>) -> PathBuf
