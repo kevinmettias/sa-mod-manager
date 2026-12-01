@@ -100,15 +100,18 @@ not implemented — packages containing `.vpp_pc` are classified `img-pack` and 
 review, and `doctor` reports packed archives as manual work. Use the game's own
 mod loader or the packer's tool, then import the loose result.
 
-Saints Row 2 specifics:
+Saints Row specifics:
 
 - **Mods folder** — SR2 mods are folders under the game-root `Mods/` directory,
   loaded by the Juiced patch (`Juiced/`, `JuicedSteamXDel.bat`). `adopt` lists each
   `Mods/<folder>` as an identity root (referenced in place, nothing copied);
   `doctor` reports the Mods inventory, detects Juiced and a patched
   `SR2_pc.exe.bak`, and warns when Mods content exists without Juiced.
-- **Saves** — `%LOCALAPPDATA%\THQ\Saints Row 2`: `*.bbsave` files plus
-  `profile.dat`/`settings.dat`; discovery and snapshots use that folder first,
-  with `Documents\My Games\Saints Row 2` as a fallback.
-- **Packed archives** — `.vpp_pc` edits stay manual; the manager gates and
-  reports them rather than writing untested formats.
+- **Saves** — SR2: `%LOCALAPPDATA%\THQ\Saints Row 2` (`*.bbsave`,
+  `profile.dat`, `settings.dat`). SR3/Remastered: Steam cloud
+  `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a
+  `Documents\My Games` fallback. Both are scanned and snapshotted by the
+  adapter.
+- **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`
+  and the `d3d9.dll` proxy; legacy SR3 requires `packfiles/pc`; Remastered
+  reports `videos/` and `steam_api64.dll`. Nothing is installed automatically.

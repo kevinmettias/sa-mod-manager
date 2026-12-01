@@ -34,6 +34,16 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     {
         return collect_gta_v_bootstrap(game_root);
     }
+    if let Some(install) = discover_install_at(game_root)
+        && matches!(
+            install.adapter,
+            GameAdapterId::SaintsRow2
+                | GameAdapterId::SaintsRow3
+                | GameAdapterId::SaintsRow3Remastered
+        )
+    {
+        return collect_saints_row_bootstrap(game_root, install.adapter);
+    }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
     check_file(game_root, "silent-asi", "Silent ASI loader", "vorbisFile.dll", true, &mut checks);
@@ -192,6 +202,59 @@ fn pe_large_address_aware(path: &Path) -> Option<bool>
         bytes[lfanew + 4 + 18..lfanew + 4 + 20].try_into().ok()?,
     );
     return Some(characteristics & 0x0020 != 0);
+}
+
+fn collect_saints_row_bootstrap(
+    game_root: &Path,
+    adapter: GameAdapterId,
+) -> BootstrapReport
+{
+    let mut checks = Vec::new();
+    let exe = match adapter
+    {
+        GameAdapterId::SaintsRow2 => "SR2_pc.exe",
+        GameAdapterId::SaintsRow3 => "SaintsRowTheThird.exe",
+        GameAdapterId::SaintsRow3Remastered => "SRTTR.exe",
+        _ => "game.exe",
+    };
+    check_file(game_root, "exe", "Saints Row executable", exe, true, &mut checks);
+    match adapter
+    {
+        GameAdapterId::SaintsRow2 =>
+        {
+            // Juiced is the community patch that loads Mods/<folder> content.
+            check_dir(game_root, "juiced", "Juiced patch", "Juiced", false, &mut checks);
+            check_dir(game_root, "mods", "Loose mods folder", "Mods", false, &mut checks);
+            check_file(game_root, "d3d9", "d3d9.dll (proxy/loader)", "d3d9.dll", false, &mut checks);
+        }
+        GameAdapterId::SaintsRow3 =>
+        {
+            // Legacy SR3 keeps its packed data under packfiles/pc.
+            check_dir(game_root, "packfiles", "packfiles/pc data", "packfiles/pc", true, &mut checks);
+        }
+        GameAdapterId::SaintsRow3Remastered =>
+        {
+            // Remastered has no packfiles/ tree; its data ships in its own layout.
+            check_dir(game_root, "videos", "Game videos", "videos", false, &mut checks);
+            check_file(game_root, "steam-api", "steam_api64.dll", "steam_api64.dll", false, &mut checks);
+        }
+        _ => {}
+    }
+    let errors = checks
+        .iter()
+        .filter(|check| check.required && !check.ok)
+        .count();
+    let warnings = checks
+        .iter()
+        .filter(|check| !check.required && !check.ok)
+        .count();
+    return BootstrapReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        checks,
+        errors,
+        warnings,
+    };
 }
 
 fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
@@ -361,6 +424,52 @@ pub(crate) fn learn_bootstrap_baseline(game_root: &Path) -> Result<PathBuf, AppE
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn saints_row_bootstrap_uses_each_games_layout()
+    {
+        let sr2 = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-sr2-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&sr2).expect("create fixture");
+        fs::write(sr2.join("SR2_pc.exe"), b"exe").expect("write fixture");
+        let report = collect_bootstrap_report(&sr2);
+        assert_eq!(report.errors, 0);
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.id == "exe" && check.ok));
+        fs::remove_dir_all(&sr2).expect("remove fixture");
+
+        // Legacy SR3 keeps its packed data under packfiles/pc.
+        let sr3 = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-sr3-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&sr3).expect("create fixture");
+        fs::write(sr3.join("SaintsRowTheThird.exe"), b"exe").expect("write fixture");
+        let missing = collect_bootstrap_report(&sr3);
+        assert!(missing.errors >= 1);
+        fs::create_dir_all(sr3.join("packfiles").join("pc")).expect("create fixture");
+        let complete = collect_bootstrap_report(&sr3);
+        assert_eq!(complete.errors, 0);
+        fs::remove_dir_all(&sr3).expect("remove fixture");
+
+        // Remastered has no packfiles/ tree.
+        let remastered = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-sr3r-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&remastered).expect("create fixture");
+        fs::write(remastered.join("SRTTR.exe"), b"exe").expect("write fixture");
+        let report = collect_bootstrap_report(&remastered);
+        assert_eq!(report.errors, 0);
+        fs::remove_dir_all(&remastered).expect("remove fixture");
+    }
 
     #[test]
     fn gta_v_bootstrap_requires_update_and_x64_data()

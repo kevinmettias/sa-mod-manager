@@ -311,6 +311,7 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
         }
     };
     let mut sr2_local = false;
+    let mut steam_app_id: Option<&str> = None;
     match adapter
     {
         Some(GameAdapterId::GtaIv) =>
@@ -326,16 +327,29 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             sr2_local = true;
             add(&["My Games", "Saints Row 2"]);
         }
-        Some(GameAdapterId::SaintsRow3)
-        | Some(GameAdapterId::SaintsRow3Remastered) =>
+        Some(GameAdapterId::SaintsRow3) =>
         {
-            add(&["My Games", "Saints Row"]);
+            // SR3 stores saves in Steam cloud; keep a Documents fallback.
+            steam_app_id = Some("55230");
+            add(&["My Games", "Saints Row The Third"]);
+        }
+        Some(GameAdapterId::SaintsRow3Remastered) =>
+        {
+            // Remastered saves live in Steam cloud under app id 978300.
+            steam_app_id = Some("978300");
+            add(&["My Games", "Saints Row The Third Remastered"]);
         }
         Some(GameAdapterId::GtaSa) | None =>
         {
             add(&["GTA San Andreas User Files"]);
             add(&["Rockstar Games", "GTA IV"]);
         }
+    }
+    if let Some(app_id) = steam_app_id
+    {
+        let mut steam = steam_userdata_remote_candidates(app_id);
+        steam.append(&mut candidates);
+        candidates = steam;
     }
     if sr2_local
         && let Some(local) = env::var_os("LOCALAPPDATA")
@@ -360,6 +374,39 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
         )
     });
     return candidates;
+}
+
+/// Steam cloud save folders for one app id: `<Steam>\userdata\<uid>\<app>\remote`.
+/// Steam keeps userdata beside the client even when games live on other drives,
+/// so the usual install locations are probed; only folders that exist are
+/// returned.
+fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
+{
+    let mut paths = Vec::new();
+    for key in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
+    {
+        let Some(root) = env::var_os(key) else {
+            continue;
+        };
+        let userdata = PathBuf::from(root).join("Steam").join("userdata");
+        let Ok(entries) = fs::read_dir(&userdata) else {
+            continue;
+        };
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_digit())
+            {
+                continue;
+            }
+            let remote = entry.path().join(app_id).join("remote");
+            if remote.is_dir()
+            {
+                paths.push(remote);
+            }
+        }
+    }
+    return paths;
 }
 
 /// Save slots under `root` (`GTASAsf*.b`), sorted by name.
@@ -400,9 +447,43 @@ pub(crate) fn scan_saves_for_adapter(
         Some(GameAdapterId::GtaIv) => return scan_rstar_saves(root, "sgta4"),
         Some(GameAdapterId::GtaV) => return scan_rstar_saves(root, "sgta5"),
         Some(GameAdapterId::SaintsRow2) => return scan_saints_row2_saves(root),
+        Some(GameAdapterId::SaintsRow3) | Some(GameAdapterId::SaintsRow3Remastered) => {
+            return scan_saints_row3_saves(root)
+        }
         _ => {}
     }
     return scan_saves(root);
+}
+
+/// Saints Row 3/Remastered saves are `*.sr3s_pc` (Remastered) or `*.sr3s`
+/// files inside the Steam cloud `remote` folder.
+fn scan_saints_row3_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let files = collect_files_recursive(root)?;
+    let mut saves = Vec::new();
+    for path in files
+    {
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        let lower = name.to_ascii_lowercase();
+        if !(lower.ends_with(".sr3s_pc") || lower.ends_with(".sr3s"))
+        {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        saves.push(SaveFile {
+            slot: None,
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(saves);
 }
 
 /// Saints Row 2 saves are `*.bbsave` files beside `profile.dat`/`settings.dat`
@@ -600,6 +681,24 @@ fn snapshot_candidates_for_adapter(
                     .unwrap_or("")
                     .to_ascii_lowercase();
                 name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
+            })
+            .collect());
+    }
+    if matches!(
+        adapter,
+        Some(GameAdapterId::SaintsRow3) | Some(GameAdapterId::SaintsRow3Remastered)
+    )
+    {
+        let files = collect_files_recursive(root)?;
+        return Ok(files
+            .into_iter()
+            .filter(|path| {
+                let name = path
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                name.ends_with(".sr3s_pc") || name.ends_with(".sr3s")
             })
             .collect());
     }
@@ -1355,6 +1454,25 @@ mod tests
             .to_string_lossy()
             .to_ascii_lowercase()
             .contains("gta iv"));
+    }
+
+    #[test]
+    fn saints_row3_remastered_saves_are_found_in_steam_remote()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-sr3-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("sr3save_00.sr3s_pc"), b"one").expect("write fixture");
+        fs::write(root.join("sr3save_01.sr3s_pc"), b"two").expect("write fixture");
+        fs::write(root.join("savedir.sr3d_pc"), b"dir").expect("write fixture");
+
+        let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow3Remastered))
+            .expect("scan");
+        assert_eq!(saves.len(), 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
