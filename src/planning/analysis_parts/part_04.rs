@@ -370,28 +370,44 @@ fn classify_entries(report: &mut PackageReport)
 /// option group: skipped unless explicitly included.
 fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassificationState)
 {
-    // Work from the archive's top-level folders, not only from detected
-    // candidates: an alternative runtime can consist of files no detector
-    // recognises, and it is still the other half of a choice.
-    let mut top_folders: BTreeSet<&str> = BTreeSet::new();
+    // Work from every folder, not only detected candidates: an alternative can
+    // consist of files no detector recognises and still be the other half of a
+    // choice. Siblings are compared under their shared parent, so a choice
+    // nested below a wrapper folder (`Mod/Add-on` beside `Mod/Replace`) is
+    // found too.
+    let mut families: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
     for entry in entries
     {
-        if let Some((folder, _)) = entry.path.split_once('/')
-            && !folder.is_empty()
-        {
-            top_folders.insert(folder);
-        }
-    }
-    let mut families: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for folder in top_folders
-    {
-        let Some(key) = variant_family_key(folder) else {
-            continue;
+        let parts: Vec<&str> = entry
+            .path
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .collect();
+        let folder_count = if entry.is_dir {
+            parts.len()
+        } else {
+            parts.len().saturating_sub(1)
         };
-        families
-            .entry(key)
-            .or_default()
-            .insert(folder.to_string());
+        for index in 0..folder_count
+        {
+            let folder = parts[index];
+            let Some(key) = variant_family_key(folder) else {
+                continue;
+            };
+            let parent = parts[..index].join("/");
+            let full = if parent.is_empty()
+            {
+                folder.to_string()
+            }
+            else
+            {
+                format!("{parent}/{folder}")
+            };
+            families
+                .entry((parent, key))
+                .or_default()
+                .insert(full);
+        }
     }
     for folders in families.values()
     {
@@ -503,6 +519,17 @@ fn variant_family_key(folder: &str) -> Option<String>
         } else {
             remaining.join(" ")
         });
+    }
+    // Additive and replacement payloads are one distribution choice, however
+    // the folder spells it (`[Add-On]`, `Add-on`, `ADD-ON`, `Replace`).
+    let is_add_on = tokens.windows(2).any(|pair| pair == ["add", "on"])
+        || tokens.iter().any(|token| *token == "addon");
+    let is_replace = tokens
+        .iter()
+        .any(|token| *token == "replace" || *token == "replacement");
+    if is_add_on || is_replace
+    {
+        return Some("kind:install-mode".to_string());
     }
     for marker in ["version", "edition", "variant", "preset", "alternative"]
     {

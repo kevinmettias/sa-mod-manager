@@ -302,6 +302,16 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A third GTA V batch (three add-on/replace car packages) drove three more
+generalizations: the variant-folder vocabulary now treats add-on and replace
+distributions as one mutually exclusive choice, and sibling comparison runs at
+any depth under a shared parent, so choices under a wrapper folder are found;
+the uncovered-payload safety net filters documentation by the file's own name,
+not only its top-level folder; and the dlc-pack registration guidance reads the
+pack name from `dlcpacks/<name>/dlc.rpf` as well as a bare `<folder>/dlc.rpf`.
+Verified on the real packages (options detected for all three; manual steps
+10/15/5 after documentation filtering; `bc`/`300sl` registration guidance).
+
 A second GTA V stress batch (3 mods plus two refused bare `.oiv` packages)
 drove two generalized readme/payload fixes: documentation files are converted
 to plain text before readme analysis (`parsing/documents.rs` turns `.rtf`

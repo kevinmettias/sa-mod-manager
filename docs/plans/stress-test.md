@@ -38,6 +38,7 @@ The profile is a test fixture; restore the real profile with
 | 6 | Saints Row 2: No-Intro fix, Gentlemen of the Row, FullModPack, Female Nude standalone (Resolution Fix refused as an installer) | 4 in the SR2 `stress-test` profile; readme path containment, nested alternatives and unrecognised-payload safety net (F14) |
 | 7 | Saints Row 3: Female Nude, 100 Percent Save; SA `GTASAsf.zip` and GTA IV `IVSAVEGAMES.rar` save packages | save/user-data packages no longer install into the game root; archive listing header no longer counted as an entry (F15) |
 | 8 | GTA V: More Gore 3.1.4.1 (`Readme.rtf` only), Ferrari Enzo add-on (`enzo02/dlc.rpf`), RER 1.2 (two nested `.oiv` + `pedhealth.meta`); RBFX 1.7 and RHS 1.1 bare `.oiv` packages | 3 imported into the GTA V `stress-test` profile (all payloads manual); bare `.oiv` import refused. RTF readme extraction and uncovered-payload naming fixed (F16, F17); dlclist and `.oiv` message recorded (F18, F19) |
+| 9 | GTA V cars: Pagani Huayra BC (`[Add-On]`/`[Replace]`), Mercedes 300SL Gullwing (`Add-on`/`Replace` under a wrapper), Ford GT (`ADD-ON`/`REPLACE` under a wrapper + `INSTRUCTION.txt`) | 3 imported into the GTA V `stress-test` profile. Add-on/replace choices detected at any depth, documentation filtered from payload naming, and `dlcpacks/<name>/dlc.rpf` gives the registration guidance (F20-F22) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -340,6 +341,42 @@ OpenIV…; import it with OpenIV on the game install instead". The install
 discovery error also stopped omitting GTA V from its list of supported
 executables. Covered by a unit test (`external_container`) and a CLI smoke
 test (bare `.oiv` import refuses with OpenIV guidance).
+
+### F20. Add-on and replace payloads were not treated as a choice
+
+`E:/Mods/Gta 5/Cars/844709-2016 Pagani Huayra BC [Aero Flaps].rar` ships
+`[Add-On]/` and `[Replace]/`; the 300SL and Ford GT packages ship `Add-on` /
+`Replace` and `ADD-ON` / `REPLACE` one level under a wrapper folder. These are
+mutually exclusive distributions (one adds a dlc pack, the other overwrites
+vanilla assets), but no option group was detected, so nothing told the user to
+pick one.
+
+Fix: the variant-folder marker vocabulary gained the add-on/replace
+distribution modes (`[Add-On]`, `Add-on`, `ADD-ON`, `Replace`, `Replacement`
+map to one `install-mode` family), and sibling comparison now runs at **any
+depth under a shared parent** rather than only at the archive top level, so
+choices inside a wrapper folder are found. Verified on all three packages;
+unit tests cover the top-level and wrapped shapes.
+
+### F21. Documentation inside a planned top-level became manual payloads
+
+When the uncovered-payload safety net names a file precisely (because its
+top-level is already part of the plan), it filtered documentation only by the
+top-level folder name. `[Add-On]/ENG Readme.txt`, `Template.png`, and `.url`
+files were therefore reported as `manual placement` payloads. The filter now
+checks the file's own name as well; the same three packages dropped from
+14/19/10 manual steps to 10/15/5 with no real payload lost.
+
+### F22. Registering an add-on pack missed prefixed `dlcpacks` layouts
+
+The F18 rule only recognized `<folder>/dlc.rpf` at the package root, so
+`[Add-On]/update/x64/dlcpacks/bc/dlc.rpf` and
+`.../Add-on/x64/dlcpacks/300sl/dlc.rpf` fell back to the generic OpenIV reason.
+The adapter now reads the dlc pack name from a `dlcpacks/<name>/dlc.rpf`
+suffix as well (and still from a bare `<folder>/dlc.rpf`), so Huayra reports
+folder `bc` and the 300SL reports `300sl` with the `dlclist.xml` entry. A
+generic `Files/dlc.rpf` names no pack and deliberately keeps the generic
+reason instead of inventing one.
 
 ## Open GTA IV findings
 

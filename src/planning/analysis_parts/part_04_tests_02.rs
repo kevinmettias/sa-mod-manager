@@ -368,3 +368,84 @@
         }
         return Ok(());
     }
+
+    #[test]
+    fn add_on_and_replace_choices_are_mutually_exclusive_options()
+    {
+        let root = test_root("addon_replace_options");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("car.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf", "archive"),
+                ("[Add-On]/Readme.txt", "notes"),
+                ("[Replace]/osiris.yft", "model"),
+                ("[Replace]/ENG Readme.txt", "notes"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.contains("Add-On")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.contains("Replace")),
+            "options: {options:?}"
+        );
+        let archive = report
+            .manual_payloads
+            .iter()
+            .find(|payload| payload.path.ends_with("bc/dlc.rpf"))
+            .expect("the add-on archive is a manual payload");
+        assert!(archive.reason.contains("dlclist.xml"));
+        // Documentation inside a choice folder is not a payload.
+        assert!(
+            !report
+                .manual_payloads
+                .iter()
+                .any(|payload| payload.path.to_ascii_lowercase().ends_with("readme.txt"))
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn wrapped_add_on_and_replace_folders_are_options()
+    {
+        let root = test_root("wrapped_addon_options");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("wrapped-car.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("2017 Ford GT/ADD-ON/Files/dlc.rpf", "archive"),
+                ("2017 Ford GT/REPLACE/Files/bullet.yft", "model"),
+                ("2017 Ford GT/TEMPLATE/template.jpg", "image"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("ADD-ON")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("REPLACE")),
+            "options: {options:?}"
+        );
+        // The image in TEMPLATE is documentation, not a payload.
+        assert!(
+            !report
+                .manual_payloads
+                .iter()
+                .any(|payload| payload.path.to_ascii_lowercase().ends_with(".jpg"))
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

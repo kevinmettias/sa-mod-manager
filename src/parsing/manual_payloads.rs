@@ -73,24 +73,43 @@ pub(crate) fn collect_manual_payloads(
 /// gets the same guidance — not tied to a particular mod.
 fn addon_package_reason(path: &str) -> Option<String>
 {
-    let mut segments = path.split('/');
-    let folder = segments.next()?;
-    let archive = segments.next()?;
-    let has_extra_segments = segments.next().is_some();
-    let is_addon_archive = archive.eq_ignore_ascii_case("dlc.rpf");
-    if has_extra_segments || !is_addon_archive
-    {
-        return None;
-    }
-    if folder.eq_ignore_ascii_case("mods") || folder.eq_ignore_ascii_case("update")
-    {
-        return None;
-    }
+    let folder = addon_package_folder(path)?;
     return Some(format!(
         "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert \
          `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to \
          dlclist.xml with OpenIV"
     ));
+}
+
+/// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
+/// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so
+/// it gets no registration guidance.
+fn addon_package_folder(path: &str) -> Option<String>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let archive = parts.last()?;
+    if !archive.eq_ignore_ascii_case("dlc.rpf")
+    {
+        return None;
+    }
+    let folder = parts.get(parts.len().checked_sub(2)?)?;
+    let placeholders = ["files", "mods", "update", "x64", "dlcpacks"];
+    if placeholders
+        .iter()
+        .any(|placeholder| folder.eq_ignore_ascii_case(placeholder))
+    {
+        return None;
+    }
+    let is_under_dlcpacks = parts
+        .len()
+        .checked_sub(3)
+        .and_then(|index| parts.get(index))
+        .is_some_and(|parent| parent.eq_ignore_ascii_case("dlcpacks"));
+    if parts.len() == 2 || is_under_dlcpacks
+    {
+        return Some(folder.to_string());
+    }
+    return None;
 }
 
 /// Files and folders no install candidate claims become `manual placement`
@@ -129,7 +148,13 @@ pub(crate) fn synthesize_unrecognized_payloads(
             continue;
         }
         let top = path.split('/').next().unwrap_or(&path).to_string();
-        if top.is_empty() || is_documentation_name(&top)
+        let name = path.rsplit('/').next().unwrap_or(&path);
+        // Documentation is never payload, whether it names the top folder or is
+        // one file inside an otherwise-planned folder.
+        let is_documentation = top.is_empty()
+            || is_documentation_name(&top)
+            || is_documentation_name(name);
+        if is_documentation
         {
             continue;
         }
@@ -320,6 +345,9 @@ mod tests
         fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
         let entries = vec![
             entry("enzo02/dlc.rpf"),
+            entry("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf"),
+            entry("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf"),
+            entry("2017 Ford GT/ADD-ON/Files/dlc.rpf"),
             entry("dlc.rpf"),
             entry("readme.txt"),
         ];
@@ -331,6 +359,23 @@ mod tests
         assert_eq!(addon.tool, "OpenIV");
         assert!(addon.reason.contains("dlclist.xml"));
         assert!(addon.reason.contains("enzo02"));
+        for (path, folder) in [
+            ("[Add-On]/update/x64/dlcpacks/bc/dlc.rpf", "bc"),
+            ("1955 Gullwing/Add-on/x64/dlcpacks/300sl/dlc.rpf", "300sl"),
+        ]
+        {
+            let payload = payloads
+                .iter()
+                .find(|payload| payload.path == path)
+                .expect("the add-on archive is a manual payload");
+            assert!(payload.reason.contains(folder), "{}", payload.reason);
+            assert!(payload.reason.contains("dlclist.xml"));
+        }
+        let generic = payloads
+            .iter()
+            .find(|payload| payload.path == "2017 Ford GT/ADD-ON/Files/dlc.rpf")
+            .expect("the archive is still a manual payload");
+        assert!(!generic.reason.contains("dlclist.xml"));
         // A loose archive has no folder to register.
         let loose = payloads
             .iter()
