@@ -36,7 +36,7 @@ mod prelude
         CopyJournalContext, EntryClassificationState, ErrorContext, InstallApplyState,
         InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
         DeclaredDependency, ManualPayload, ModInstallRootJson, NestedArchiveInfo, PackageEntry,
-        PackageKind, PackageMetadata, PackageRef,
+        PackageKind, PackageMetadata, PackageRef, external_container,
         PackageReport,
         PackageShape, PackageSummary, classify_package_shape,
         PlanBuildCollections, PlanBuildContext, ProfileJson, ProfileModActivation, ProfileModEntry,
