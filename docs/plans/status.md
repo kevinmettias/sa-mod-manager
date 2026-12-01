@@ -6,7 +6,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 
 - [x] Baseline hardening: prepare-run materialize-only, BOM stripping, tolerant rollback, single-file roots, backup dedup.
 - [x] Content identity: SHA-256 file/tree manifests; import manifest hashes.
-- [x] `doctor` / `last-run` + Health tab; known-benign SA log classification.
+- [x] `doctor` / `last-run` + Health tab; known-benign SA log classification; pending-cleanup findings say when the run was prepared.
 - [x] Explicit profile activation (`prepare-run --activate`) and `cleanup-run --keep-ini`.
 - [x] Incremental materialization: identical destination files are skipped; no-op journals accepted.
 - [x] Save policy, snapshots, provenance, Saves tab, `saves` command. GTA IV and GTA V `Profiles/<id>` subtrees, Saints Row 2 `*.bbsave`/settings files, and Saints Row 3/Remastered `*.sr3s_pc` cloud saves are captured and restored (separator normalization), an `eflc`-bound profile prefers the EFLC save folder (discovery warns when several folders hold saves), and snapshot ids include a process-unique sequence so two snapshots in one second cannot overwrite each other. Doctor reports the resolved save folder and save count for every adapter.

@@ -1996,13 +1996,25 @@ fn collect_run_findings(
         }
         None =>
         {
+            let prepared = read_capped(&journal, MAX_CONTROL_FILE_BYTES)
+                .ok()
+                .and_then(|text| {
+                    text.lines().find_map(|line| {
+                        line.strip_prefix("created_unix=")
+                            .and_then(|value| value.trim().parse::<u64>().ok())
+                    })
+                })
+                .map(|created| format!(" (prepared {})", human_datetime(created)))
+                .unwrap_or_default();
             FindingDraft::new(
                 "run",
                 "run.pending_cleanup",
                 Severity::Info,
                 "A materialized run is pending cleanup",
             )
-            .detail("The journal has no recorded launch outcome.")
+            .detail(format!(
+                "The journal has no recorded launch outcome{prepared}."
+            ))
             .evidence(vec![journal_text.clone()])
             .fix("Clean up with `cleanup-run <journal>` when finished playing.")
             .push(findings);
