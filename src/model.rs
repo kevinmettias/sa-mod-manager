@@ -14,8 +14,8 @@ pub(crate) use install::{
 };
 pub(crate) use package::{
     ArchiveEntryFields, EntryClassificationState, ManifestInstallRoot, PackageEntry, PackageKind,
-    PackageRef, PackageReport, PackageSummary, ReadmeAction, ReadmeDocument, ReadmeInsight,
-    ReadmeInsightKind, ReadmeInstruction,
+    PackageRef, PackageReport, PackageShape, PackageSummary, ReadmeAction, ReadmeDocument,
+    ReadmeInsight, ReadmeInsightKind, ReadmeInstruction, classify_package_shape,
 };
 pub(crate) use profile::{
     CommandOptions, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileRootOverride,

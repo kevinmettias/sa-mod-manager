@@ -359,6 +359,21 @@ fn apply_profile_mod_for_run(
 ) -> Result<(), AppError>
 {
     let config = read_mod_config_json(&entry.config)?;
+    if config.review.as_deref() == Some("needs-review")
+    {
+        writeln!(
+            journal,
+            "blocked_review={}|{}",
+            escape_value(&config.id),
+            escape_value(config.shape.as_deref().unwrap_or("unknown"))
+        )?;
+        log_warn!(
+            "skipped {}: package shape {} requires review before it can run",
+            config.id,
+            config.shape.as_deref().unwrap_or("unknown")
+        );
+        return Ok(());
+    }
     if !config.enabled
     {
         return Ok(());

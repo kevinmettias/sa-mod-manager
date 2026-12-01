@@ -1,0 +1,163 @@
+use crate::prelude::*;
+
+/// A coarse classification of a package's layout. The shape drives the default
+/// placement strategy and whether the user must review the roots before a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum PackageShape
+{
+    ModLoaderArchiveRoot,
+    ModLoaderFolder,
+    CleoPackage,
+    RootAsi,
+    DirectGameTree,
+    ImgPack,
+    WrapperFolder,
+    InstallerPayload,
+    Mixed,
+}
+
+impl PackageShape
+{
+    pub(crate) fn as_str(self) -> &'static str
+    {
+        return match self
+        {
+            PackageShape::ModLoaderArchiveRoot => "modloader-archive-root",
+            PackageShape::ModLoaderFolder => "modloader-folder",
+            PackageShape::CleoPackage => "cleo-package",
+            PackageShape::RootAsi => "root-asi",
+            PackageShape::DirectGameTree => "direct-game-tree",
+            PackageShape::ImgPack => "img-pack",
+            PackageShape::WrapperFolder => "wrapper-folder",
+            PackageShape::InstallerPayload => "installer-payload",
+            PackageShape::Mixed => "mixed",
+        };
+    }
+
+    /// Direct game-tree, IMG and installer packages need a human to confirm the
+    /// roots before they are allowed into a run.
+    pub(crate) fn needs_review(self) -> bool
+    {
+        return matches!(
+            self,
+            PackageShape::DirectGameTree | PackageShape::ImgPack | PackageShape::InstallerPayload
+        );
+    }
+}
+
+/// Classify package entries by their top-level layout. This is intentionally
+/// conservative: an unknown shape stays `Mixed` and does not gate the package.
+pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
+{
+    const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
+    const CONTENT: [&str; 24] = [
+        "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
+        "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
+        "esm", "bsa",
+    ];
+    let mut installer = false;
+    let mut content = false;
+    let mut top_level: BTreeSet<String> = BTreeSet::new();
+    let mut root_asi = false;
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let normalized = entry.path.replace('\\', "/");
+        let first = normalized.split('/').next().unwrap_or("").to_ascii_lowercase();
+        top_level.insert(first.clone());
+        let extension = Path::new(&normalized)
+            .extension()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        installer |= INSTALLER.contains(&extension.as_str());
+        content |= CONTENT.contains(&extension.as_str());
+        if !normalized.contains('/') && extension == "asi"
+        {
+            root_asi = true;
+        }
+    }
+    if installer && !content
+    {
+        return PackageShape::InstallerPayload;
+    }
+    if top_level.contains("modloader")
+    {
+        return PackageShape::ModLoaderArchiveRoot;
+    }
+    if top_level.contains("cleo")
+    {
+        return PackageShape::CleoPackage;
+    }
+    if root_asi
+    {
+        return PackageShape::RootAsi;
+    }
+    if entries
+        .iter()
+        .any(|entry| entry.path.to_ascii_lowercase().ends_with(".img"))
+    {
+        return PackageShape::ImgPack;
+    }
+    if ["data", "models", "text", "anim", "audio"]
+        .iter()
+        .any(|folder| top_level.contains(*folder))
+    {
+        return PackageShape::DirectGameTree;
+    }
+    if top_level.len() == 1
+    {
+        return PackageShape::WrapperFolder;
+    }
+    return PackageShape::Mixed;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn entry(path: &str) -> PackageEntry
+    {
+        return PackageEntry {
+            path: path.to_string(),
+            size: 0,
+            is_dir: false,
+        };
+    }
+
+    #[test]
+    fn classifies_observed_package_shapes()
+    {
+        assert_eq!(
+            classify_package_shape(&[entry("modloader/Mod/a.dff")]),
+            PackageShape::ModLoaderArchiveRoot
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("CLEO/script.cs")]),
+            PackageShape::CleoPackage
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("plugin.asi"), entry("plugin.ini")]),
+            PackageShape::RootAsi
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("models/player.img")]),
+            PackageShape::ImgPack
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("data/handling.cfg")]),
+            PackageShape::DirectGameTree
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("Wrapper/readme.txt")]),
+            PackageShape::WrapperFolder
+        );
+        assert_eq!(
+            classify_package_shape(&[entry("setup.exe"), entry("setup.mmrc")]),
+            PackageShape::InstallerPayload
+        );
+        assert!(PackageShape::InstallerPayload.needs_review());
+        assert!(!PackageShape::ModLoaderArchiveRoot.needs_review());
+    }
+}

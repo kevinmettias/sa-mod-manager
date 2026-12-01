@@ -7,6 +7,7 @@ mod readme;
 mod readme_instruction;
 mod reference;
 mod report;
+mod shape;
 mod summary;
 
 pub(crate) use archive_entry_fields::ArchiveEntryFields;
@@ -20,4 +21,5 @@ pub(crate) use readme_instruction::{
 };
 pub(crate) use reference::Reference as PackageRef;
 pub(crate) use report::Report as PackageReport;
+pub(crate) use shape::{PackageShape, classify_package_shape};
 pub(crate) use summary::Summary as PackageSummary;

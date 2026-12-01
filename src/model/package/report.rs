@@ -16,4 +16,5 @@ pub(crate) struct Report
     pub(crate) option_groups: Vec<String>,
     pub(crate) context_hints: BTreeSet<String>,
     pub(crate) risks: BTreeSet<String>,
+    pub(crate) shape: Option<PackageShape>,
 }

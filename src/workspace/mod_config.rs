@@ -65,6 +65,19 @@ fn write_mod_config_header(
     }
     writeln!(file, "  \"enabled\": true,")?;
     writeln!(file, "  \"default_load_order\": 100,")?;
+    if let Some(shape) = report.shape
+    {
+        writeln!(file, "  \"shape\": \"{}\",", shape.as_str())?;
+        writeln!(
+            file,
+            "  \"review\": \"{}\",",
+            if shape.needs_review() {
+                "needs-review"
+            } else {
+                "auto"
+            }
+        )?;
+    }
     writeln!(file, "  \"install_roots\": [")?;
     return Ok(());
 }
