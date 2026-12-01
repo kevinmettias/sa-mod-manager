@@ -656,6 +656,23 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     // Legacy SR3 is 32-bit too; both launch targets benefit from the 4GB flag.
     if install.adapter == GameAdapterId::SaintsRow3
     {
+        let changelist = read_capped(
+            &game_root.join("changelist.txt"),
+            MAX_CONTROL_FILE_BYTES,
+        )
+        .map(|text| text.trim().to_string())
+        .unwrap_or_default();
+        if !changelist.is_empty() && changelist.chars().all(|c| c.is_ascii_digit())
+        {
+            FindingDraft::new(
+                "bootstrap",
+                "saints-row.changelist",
+                Severity::Info,
+                &format!("Steam changelist {changelist}"),
+            )
+            .detail("Build marker shipped beside SaintsRowTheThird.exe.")
+            .push(&mut findings);
+        }
         for exe in ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"]
         {
             let path = game_root.join(exe);
@@ -2195,6 +2212,25 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.asi_loader_duplicate"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn saints_row3_doctor_reports_changelist()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-sr3-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("changelist.txt"), "985785\n").expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.changelist" && finding.title.contains("985785")
+        }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

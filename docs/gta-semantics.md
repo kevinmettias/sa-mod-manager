@@ -135,6 +135,8 @@ Saints Row specifics:
   warns when vanilla `.vpp_pc` archives are replaced wholesale (each is backed up
   first; changes are all-or-nothing) and when a mod provides `display.ini`
   (overwriting the game’s video settings).
+- **Build marker** — legacy SR3 ships `changelist.txt`; `doctor` reports the
+  Steam changelist so a modded build can be compared with a known-good one.
 - **Crash dumps and logs** — Remastered writes `dumps/SRTTR_*` and Juiced writes
   `Juiced/CrashDumps/sr2_pc.exe.*` and `Juiced/logs/`; `doctor` reports the
   counts, the newest dump with its parsed timestamp (and Remastered's game build
