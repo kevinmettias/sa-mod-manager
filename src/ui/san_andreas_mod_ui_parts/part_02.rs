@@ -24,6 +24,7 @@ impl SanAndreasModUi
                 adopt_profile: String::new(),
                 adopt_activate: false,
                 skip_pattern: String::new(),
+                ignore_pattern: String::new(),
             },
             selected_profile,
             status: String::new(),

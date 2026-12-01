@@ -109,6 +109,7 @@ pub(super) struct UiInputs
     pub(super) adopt_profile: String,
     pub(super) adopt_activate: bool,
     pub(super) skip_pattern: String,
+    pub(super) ignore_pattern: String,
 }
 
 

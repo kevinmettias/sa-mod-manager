@@ -490,6 +490,43 @@ impl SanAndreasModUi
     }
 
     /// Run the same review/compat preflight as the CLI and show the result.
+    pub(super) fn add_ignore_pattern(&mut self)
+    {
+        let pattern = self.inputs.ignore_pattern.trim().to_string();
+        if pattern.is_empty()
+        {
+            self.status = "enter a file pattern to ignore".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_ignore_file(&game_root, &profile, &pattern, true)
+        {
+            Ok(()) => {
+                self.inputs.ignore_pattern.clear();
+                self.last_error = None;
+                self.status = format!("{profile}: ignore {pattern}");
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn remove_ignore_pattern(&mut self, pattern: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_profile_ignore_file(&game_root, &profile, pattern, false)
+        {
+            Ok(()) => {
+                self.last_error = None;
+                self.status = format!("{profile}: no longer ignore {pattern}");
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn add_skip_pattern(&mut self)
     {
         let pattern = self.inputs.skip_pattern.trim().to_string();
