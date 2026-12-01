@@ -72,6 +72,9 @@ cargo run -- profile-priority <profile> "Proper Fixes" 80
 cargo run -- profile-skip <profile> "*.cs"      # do not materialize these files
 cargo run -- profile-winner <profile> "CLEO/shared.cs" <mod-id>  # force a file winner
 cargo run -- profile-save-policy <profile> --mode snapshot --retention 10
+cargo run -- profile-variant <profile> eflc          # bind a profile to a launch variant
+cargo run -- profile-launcher <profile> PlayGTAIV.exe
+cargo run -- profile-variant <profile> none          # clear back to the install default
 
 # Save policy, snapshots, and provenance
 cargo run -- saves discover
@@ -94,6 +97,7 @@ cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
 cargo run -- games --json
 # Remember them so later commands can select one by id
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
+cargo run -- games --forget <instance-id>        # drop a registered install (files untouched)
 cargo run -- --install <instance-id> game
 cargo run -- --install <instance-id> --variant eflc prepare-run <profile>
 

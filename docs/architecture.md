@@ -49,10 +49,13 @@ stable seam a later extraction can map onto implementations.
 ## Instances and variants
 
 `games --register` writes `%APPDATA%\sa-mod-manager\instances.json` (or the
-configured config directory). `--install <id|path>` resolves a registered
-instance to a game root and wins over every other root source; `--variant <id>`
-picks the executable. Profiles may name a `variant`; an explicit `--variant`
-wins, then the profile, then the install's first variant.
+configured config directory); the file is replaced atomically and
+`games --forget <id>` drops a stale record. `--install <id|path>` resolves a
+registered instance to a game root and wins over every other root source;
+`--variant <id>` picks the executable. Profiles may name a `variant`
+(`profile-variant`); an explicit `--variant` wins, then the profile, then the
+install's first variant. Launch resolution happens before materialization, so an
+unknown variant fails without copying anything.
 
 Profiles stay under `<game-root>/.sa-mod-manager/profiles`. The game root is the
 natural instance boundary, so one install cannot overwrite another's state.
