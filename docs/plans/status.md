@@ -274,3 +274,11 @@ analyze/mod info/report state, and Forge ordering declarations feed the
 generic load-order solver as `mod-metadata` edges. Remaining integration work
 is recorded in docs/plans/conflicts-and-load-order.md: Bethesda master lists,
 pack.mcmeta, LOOT/MO2 importers.
+
+A Bethesda metadata pass extended declared-metadata reading beyond Minecraft
+ecosystems: .esp/.esm/.esl plugin headers are parsed (TES4 record, HEDR
+version, MAST master files) through a new binary package reader, with each
+master recorded as an `after` ordering declaration (master loads first).
+Forge/NeoForge/Bethesda ordering now feeds the same load-order solver, and the
+import smoke test covers Fabric JSON plus a synthetic plugin header round-trip.
+Remaining integration: pack.mcmeta, LOOT user rules/masterlist, MO2 modlist.

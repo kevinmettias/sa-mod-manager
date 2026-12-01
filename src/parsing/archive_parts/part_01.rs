@@ -220,6 +220,25 @@ pub(crate) fn read_package_text_file(
     return read_external_archive_text_file(package, entry_path, max_bytes);
 }
 
+/// Binary variant of [`read_package_text_file`] for formats that must not be
+/// decoded as text (plugin headers, save metadata tables).
+pub(crate) fn read_package_bytes_file(
+    package: &Path,
+    entry_path: &str,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, AppError>
+{
+    if package.is_dir()
+    {
+        return read_folder_bytes_file(package, entry_path, max_bytes);
+    }
+    if archive_backend(package) == ArchiveBackend::NativeZip
+    {
+        return read_zip_bytes_file(package, entry_path, max_bytes);
+    }
+    return read_external_archive_bytes_file(package, entry_path, max_bytes);
+}
+
 pub(crate) fn missing_7zip_error_for_package(package: &Path) -> AppError
 {
     return AppError::Tool(seven_zip_missing_message(&package.display().to_string()));

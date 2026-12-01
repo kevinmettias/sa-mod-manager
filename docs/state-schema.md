@@ -114,12 +114,14 @@ the profile's fields > the settings file > the install's default.
 ```
 
 - `package_metadata` records dependency/ordering metadata declared by the
-  package itself in a well-known format (`fabric.mod.json`,
-  `META-INF/mods.toml`, `META-INF/neoforge.mods.toml`): format, id, name,
-  version, and dependencies tagged `requires`, `conflicts`, `suggests`,
-  `before` or `after`. Forge/NeoForge `ordering` declarations feed the
-  load-order solver as `mod-metadata` edges; everything is surfaced by
-  `analyze`, `mod info` and `report state`.
+  package itself in a well-known format: `fabric.mod.json`,
+  `META-INF/mods.toml`, `META-INF/neoforge.mods.toml`, or a Bethesda plugin
+  header (`.esp`/`.esm`/`.esl`, `TES4` record). Each entry carries format,
+  id, name, version, and dependencies tagged `requires`, `conflicts`,
+  `suggests`, `before` or `after`. A Bethesda plugin's `MAST` master files are
+  `after` declarations (the master loads first). Forge/NeoForge/Bethesda
+  ordering declarations feed the load-order solver as `mod-metadata` edges;
+  everything is surfaced by `analyze`, `mod info` and `report state`.
 - `manual_payloads` lists files the manager must not copy: archive-bound
   assets, binary patches and other artifacts applied by an external tool
   (`OpenIV`, a compatible patcher). It is regenerated on import, and entries

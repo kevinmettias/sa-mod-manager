@@ -1,6 +1,83 @@
 use crate::prelude::*;
 
 const MAX_METADATA_BYTES: usize = 256 * 1024;
+const MAX_PLUGIN_HEADER_BYTES: usize = 1024 * 1024;
+const MAX_BETHESDA_PLUGINS: usize = 32;
+
+/// Bethesda plugin headers declare their master files. A master must load
+/// before the plugin that needs it, so each master becomes an `after`
+/// declaration (this plugin loads after that file).
+fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
+{
+    if bytes.len() < 24 || &bytes[0..4] != b"TES4"
+    {
+        return None;
+    }
+    let data_size = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
+    let flags = u32::from_le_bytes(bytes[8..12].try_into().ok()?);
+    // Compressed header data (rare) is not decoded here; report nothing rather
+    // than guessing at the master list.
+    if flags & 0x0004_0000 != 0
+    {
+        return None;
+    }
+    let mut offset = 24usize;
+    let end = 24usize.saturating_add(data_size).min(bytes.len());
+    let mut masters = Vec::new();
+    let mut version = None;
+    while offset + 6 <= end
+    {
+        let kind = &bytes[offset..offset + 4];
+        let size = u16::from_le_bytes([bytes[offset + 4], bytes[offset + 5]]) as usize;
+        let start = offset + 6;
+        let Some(data) = bytes.get(start..start.saturating_add(size)) else {
+            break;
+        };
+        if kind == b"MAST"
+        {
+            let name = String::from_utf8_lossy(data)
+                .trim_matches('\0')
+                .trim()
+                .to_string();
+            if !name.is_empty()
+            {
+                masters.push(name);
+            }
+        }
+        else if kind == b"HEDR" && data.len() >= 4
+        {
+            let value = f32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+            version = Some(format!("{value}"));
+        }
+        offset = start.saturating_add(size);
+    }
+    let file_name = source.rsplit('/').next().unwrap_or(source);
+    let id = file_name
+        .rsplit_once('.')
+        .map(|(stem, _)| stem.to_string())
+        .unwrap_or_else(|| file_name.to_string());
+    let dependencies = masters
+        .into_iter()
+        .map(|master| DeclaredDependency {
+            id: master,
+            version: None,
+            kind: "after".to_string(),
+            mandatory: true,
+        })
+        .collect::<Vec<_>>();
+    if dependencies.is_empty() && version.is_none()
+    {
+        return None;
+    }
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "bethesda".to_string(),
+        id: Some(id),
+        name: Some(file_name.to_string()),
+        version,
+        dependencies,
+    });
+}
 
 /// Read dependency/ordering metadata from the package's own manifests. These
 /// are the well-known formats modding ecosystems already publish; reading them
@@ -15,6 +92,29 @@ pub(crate) fn collect_package_metadata(
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let lower = entry.path.to_ascii_lowercase();
+        if lower.ends_with(".esp") || lower.ends_with(".esm") || lower.ends_with(".esl")
+        {
+            if metadata
+                .iter()
+                .filter(|parsed: &&PackageMetadata| parsed.format == "bethesda")
+                .count()
+                >= MAX_BETHESDA_PLUGINS
+            {
+                continue;
+            }
+            match read_package_bytes_file(package, &entry.path, MAX_PLUGIN_HEADER_BYTES)
+            {
+                Ok(Some(bytes)) => {
+                    if let Some(parsed) = parse_bethesda_plugin(&bytes, &entry.path)
+                    {
+                        metadata.push(parsed);
+                    }
+                }
+                Ok(None) => {}
+                Err(err) => log_warn!("could not read plugin {}: {err}", entry.path),
+            }
+            continue;
+        }
         let format = if lower.ends_with("fabric.mod.json")
         {
             "fabric"
@@ -261,6 +361,54 @@ fn unquote_toml(value: &str) -> String
 mod tests
 {
     use super::*;
+
+    fn subrecord(kind: &[u8; 4], data: &[u8]) -> Vec<u8>
+    {
+        let mut bytes = kind.to_vec();
+        bytes.extend_from_slice(&(data.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(data);
+        return bytes;
+    }
+
+    fn bethesda_plugin(masters: &[&str]) -> Vec<u8>
+    {
+        let mut data = Vec::new();
+        let mut hedr = 1.7f32.to_le_bytes().to_vec();
+        hedr.extend_from_slice(&[0u8; 8]);
+        data.extend(subrecord(b"HEDR", &hedr));
+        for master in masters
+        {
+            let mut name = master.as_bytes().to_vec();
+            name.push(0);
+            data.extend(subrecord(b"MAST", &name));
+        }
+        let mut header = b"TES4".to_vec();
+        header.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        header.extend_from_slice(&0u32.to_le_bytes());
+        header.extend_from_slice(&[0u8; 12]);
+        header.extend_from_slice(&data);
+        return header;
+    }
+
+    #[test]
+    fn bethesda_plugin_masters_become_ordering_declarations()
+    {
+        let bytes = bethesda_plugin(&["Skyrim.esm", "Update.esm"]);
+        let metadata = parse_bethesda_plugin(&bytes, "Mods/Example.esp").expect("parse plugin");
+        assert_eq!(metadata.format, "bethesda");
+        assert_eq!(metadata.id.as_deref(), Some("Example"));
+        assert_eq!(metadata.version.as_deref(), Some("1.7"));
+        let ids: Vec<&str> = metadata
+            .dependencies
+            .iter()
+            .map(|dependency| dependency.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["Skyrim.esm", "Update.esm"]);
+        assert!(metadata
+            .dependencies
+            .iter()
+            .all(|dependency| dependency.kind == "after" && dependency.mandatory));
+    }
 
     #[test]
     fn fabric_manifests_supply_ids_and_dependencies()

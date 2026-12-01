@@ -444,6 +444,21 @@ fn declared_metadata_round_trips_through_import()
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
     let game = root.display().to_string();
     run(&root, &["init", "--game", &game]);
+    let mut plugin_data = Vec::new();
+    for master in ["Skyrim.esm"]
+    {
+        plugin_data.extend_from_slice(b"MAST");
+        let mut name = master.as_bytes().to_vec();
+        name.push(0);
+        plugin_data.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        plugin_data.extend_from_slice(&name);
+    }
+    let mut plugin = b"TES4".to_vec();
+    plugin.extend_from_slice(&(plugin_data.len() as u32).to_le_bytes());
+    plugin.extend_from_slice(&0u32.to_le_bytes());
+    plugin.extend_from_slice(&[0u8; 12]);
+    plugin.extend_from_slice(&plugin_data);
+
     let package = root.join("fabric-mod.zip");
     write_zip(
         &package,
@@ -453,6 +468,7 @@ fn declared_metadata_round_trips_through_import()
                 br#"{"id":"examplemod","name":"Example","version":"1.2.3","depends":{"fabric-api":"*"}}"#,
             ),
             ("example/data.txt", b"payload"),
+            ("Mods/Example.esp", &plugin),
         ],
     );
 
@@ -469,6 +485,8 @@ fn declared_metadata_round_trips_through_import()
     assert!(text.contains("\"package_metadata\""));
     assert!(text.contains("examplemod"));
     assert!(text.contains("fabric-api"));
+    assert!(text.contains("bethesda"));
+    assert!(text.contains("Skyrim.esm"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

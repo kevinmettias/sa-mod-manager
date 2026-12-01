@@ -160,13 +160,15 @@ patch:
 3. **Readme → constraints**: existing readme `LoadAfter`/`Requires`/
    `Conflict` instructions become constraint evidence (they already carry
    line numbers and confidence).
-4. **Metadata readers (partial)**: Fabric `fabric.mod.json` and
-   Forge/NeoForge `META-INF/mods.toml` are read into `package_metadata`
-   (id/name/version, requires/conflicts/suggests, `ordering = BEFORE|AFTER`).
+4. **Metadata readers (partial)**: Fabric `fabric.mod.json`,
+   Forge/NeoForge `META-INF/mods.toml` and Bethesda `.esp`/`.esm`/`.esl`
+   plugin headers are read into `package_metadata`: id/name/version,
+   requires/conflicts/suggests, `ordering = BEFORE|AFTER`, and a plugin's
+   `MAST` master files as `after` declarations (a master loads first).
    Ordering declarations feed the load-order solver as `mod-metadata` edges;
-   the rest is evidence for preflight and `mod info`. Still to come: Bethesda
-   `.esp` master lists (header-only), `pack.mcmeta`, and using declared
-   dependencies to auto-satisfy requirements.
+   the rest is evidence for preflight and `mod info`. Still to come:
+   `pack.mcmeta`, LOOT masterlist/user-rule import, MO2 `modlist.txt` import,
+   and using declared dependencies to auto-satisfy requirements.
 5. **External import**: LOOT user rules/masterlist and MO2 `modlist.txt`
    importers behind an explicit command; no network by default.
 6. **Patch layer (first slice done)**: profile `patches` applies ordered

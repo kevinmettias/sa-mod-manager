@@ -260,6 +260,18 @@ fn read_folder_text_file(
     max_bytes: usize,
 ) -> Result<Option<String>, AppError>
 {
+    let Some(bytes) = read_folder_bytes_file(package, entry_path, max_bytes)? else {
+        return Ok(None);
+    };
+    return Ok(Some(text_from_bytes(&bytes, max_bytes)));
+}
+
+pub(crate) fn read_folder_bytes_file(
+    package: &Path,
+    entry_path: &str,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, AppError>
+{
     let rel = path_from_package_root(entry_path)?;
     let path = package.join(rel);
     if !path.exists() || !path.is_file()
@@ -270,7 +282,7 @@ fn read_folder_text_file(
     let file = fs::File::open(&path)?;
     let mut bytes = Vec::new();
     file.take(max_bytes as u64).read_to_end(&mut bytes)?;
-    return Ok(Some(text_from_bytes(&bytes, max_bytes)));
+    return Ok(Some(bytes));
 }
 
 fn read_zip_text_file(
@@ -278,6 +290,18 @@ fn read_zip_text_file(
     entry_path: &str,
     max_bytes: usize,
 ) -> Result<Option<String>, AppError>
+{
+    let Some(bytes) = read_zip_bytes_file(package, entry_path, max_bytes)? else {
+        return Ok(None);
+    };
+    return Ok(Some(text_from_bytes(&bytes, max_bytes)));
+}
+
+fn read_zip_bytes_file(
+    package: &Path,
+    entry_path: &str,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, AppError>
 {
     let file = fs::File::open(package)?;
     let mut archive = zip::ZipArchive::new(file).map_err(|err| {
@@ -294,7 +318,7 @@ fn read_zip_text_file(
     let mut bytes = Vec::new();
     let limit = max_bytes.saturating_add(1) as u64;
     entry.by_ref().take(limit).read_to_end(&mut bytes)?;
-    return Ok(Some(text_from_bytes(&bytes, max_bytes)));
+    return Ok(Some(bytes));
 }
 
 fn read_external_archive_text_file(
@@ -302,6 +326,18 @@ fn read_external_archive_text_file(
     entry_path: &str,
     max_bytes: usize,
 ) -> Result<Option<String>, AppError>
+{
+    let Some(bytes) = read_external_archive_bytes_file(package, entry_path, max_bytes)? else {
+        return Ok(None);
+    };
+    return Ok(Some(text_from_bytes(&bytes, max_bytes)));
+}
+
+fn read_external_archive_bytes_file(
+    package: &Path,
+    entry_path: &str,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, AppError>
 {
     let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
     let mut child = Command::new(seven_zip)
@@ -340,7 +376,7 @@ fn read_external_archive_text_file(
     }
     else
     {
-        Ok(Some(text_from_bytes(&buffer, max_bytes)))
+        Ok(Some(buffer))
     };
 }
 
