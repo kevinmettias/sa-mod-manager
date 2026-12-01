@@ -26,14 +26,16 @@ pub(crate) struct GtaIvLogSummary
     pub(crate) evidence: Vec<String>,
 }
 
-/// Summarize the ScriptHook / ScriptHookDotNet / ASI-loader logs beside the GTA
-/// IV executable. Missing logs are simply absent; names are fixed, so a log a
-/// script writes elsewhere is not guessed at.
-pub(crate) fn collect_gta_iv_log_summary(game_root: &Path) -> GtaIvLogSummary
+/// Summarize script-loader logs beside a GTA executable. Missing logs are simply
+/// absent; names are fixed per adapter, so a log written elsewhere is not guessed
+/// at.
+pub(crate) fn collect_scripthook_log_summary(
+    game_root: &Path,
+    names: &[&str],
+) -> GtaIvLogSummary
 {
-    let candidates = ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"];
     let mut summary = GtaIvLogSummary::default();
-    for name in candidates
+    for name in names
     {
         let path = game_root.join(name);
         if !path.is_file()
@@ -68,6 +70,14 @@ pub(crate) fn collect_gta_iv_log_summary(game_root: &Path) -> GtaIvLogSummary
     return summary;
 }
 
+/// Summarize the ScriptHook / ScriptHookDotNet / ASI-loader logs beside the GTA
+/// IV executable. Kept as a named helper for the module tests.
+#[cfg(test)]
+fn gta_iv_log_names() -> [&'static str; 3]
+{
+    return ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"];
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -93,7 +103,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let summary = collect_gta_iv_log_summary(&root);
+        let summary = collect_scripthook_log_summary(&root, &gta_iv_log_names());
         assert_eq!(summary.files.len(), 2);
         assert_eq!(summary.error_lines, 2);
         assert!(summary

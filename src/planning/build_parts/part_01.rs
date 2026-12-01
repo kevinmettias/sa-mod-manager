@@ -342,7 +342,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
     }
 
     let target_kind = target_kind(candidate);
-    let target_root = gta_iv_overlay_target(&context.options.game_root, &source)
+    let target_root = adapter_overlay_target(&context.options.game_root, &source)
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
     let stats = if source == normalize_path(&candidate.source_root) {
         SourceStats {
@@ -468,6 +468,7 @@ fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> Pat
     match plan_adapter(game_root)
     {
         GameAdapterId::GtaIv => return gta_iv_target_root(kind, game_root),
+        GameAdapterId::GtaV => return gta_v_target_root(kind, game_root),
         // Saints Row mods are loose files relative to the game root; there is no
         // ModLoader/CLEO structure to route into.
         GameAdapterId::SaintsRow2
@@ -517,6 +518,53 @@ fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
         TargetKind::Scripts => game_root.join("scripts"),
         TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
     };
+}
+
+/// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
+/// scripts load from `scripts/`, and packages that already carry a game tree
+/// keep it.
+fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
+{
+    return match kind
+    {
+        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves | TargetKind::Scripts => {
+            game_root.join("scripts")
+        }
+        TargetKind::ModLoader
+        | TargetKind::CleoPlugin
+        | TargetKind::CleoModules
+        | TargetKind::Asi
+        | TargetKind::Bootstrap
+        | TargetKind::DirectManaged => game_root.to_path_buf(),
+    };
+}
+
+fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    return match plan_adapter(game_root)
+    {
+        GameAdapterId::GtaIv => gta_iv_overlay_target(game_root, source),
+        GameAdapterId::GtaV => gta_v_overlay_target(game_root, source),
+        GameAdapterId::GtaSa
+        | GameAdapterId::SaintsRow2
+        | GameAdapterId::SaintsRow3
+        | GameAdapterId::SaintsRow3Remastered => None,
+    };
+}
+
+/// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
+/// `lml/`, ...) keeps the whole overlay-relative prefix.
+fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    const OVERLAY_FOLDERS: [&str; 10] = [
+        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "GTAV", "battleye",
+    ];
+    let normalized = normalize_path(source);
+    let first = normalized.split('/').next()?.to_ascii_lowercase();
+    OVERLAY_FOLDERS
+        .iter()
+        .find(|folder| folder.eq_ignore_ascii_case(&first))?;
+    return Some(game_root.join(&normalized));
 }
 
 /// A package that already carries a GTA IV game-folder tree (`update/`,

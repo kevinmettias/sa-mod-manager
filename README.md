@@ -92,7 +92,7 @@ cargo run -- gc --dry-run
 cargo run -- mod remove <mod-id> --dry-run
 cargo run -- mod remove <mod-id> --yes
 
-# Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, Saints Row)
+# Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, GTA V, Saints Row)
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
 cargo run -- games --json
 # Remember them so later commands can select one by id

@@ -9,6 +9,7 @@ pub(crate) enum GameAdapterId
 {
     GtaSa,
     GtaIv,
+    GtaV,
     SaintsRow2,
     SaintsRow3,
     SaintsRow3Remastered,
@@ -22,6 +23,7 @@ impl GameAdapterId
         {
             GameAdapterId::GtaSa => "gta-sa",
             GameAdapterId::GtaIv => "gta-iv",
+            GameAdapterId::GtaV => "gta-v",
             GameAdapterId::SaintsRow2 => "saints-row-2",
             GameAdapterId::SaintsRow3 => "saints-row-3",
             GameAdapterId::SaintsRow3Remastered => "saints-row-3-remastered",
@@ -34,6 +36,7 @@ impl GameAdapterId
         {
             GameAdapterId::GtaSa => "GTA San Andreas",
             GameAdapterId::GtaIv => "GTA IV / EFLC",
+            GameAdapterId::GtaV => "GTA V",
             GameAdapterId::SaintsRow2 => "Saints Row 2",
             GameAdapterId::SaintsRow3 => "Saints Row: The Third",
             GameAdapterId::SaintsRow3Remastered => "Saints Row: The Third Remastered",
@@ -96,6 +99,19 @@ impl StrategySelection
             bootstrap: "saints-row".to_string(),
         };
     }
+
+    fn gta_v() -> Self
+    {
+        return Self {
+            placement: "gta-v-loose".to_string(),
+            deployment: "copy".to_string(),
+            load_order: "asi-alpha".to_string(),
+            conflict: "path".to_string(),
+            launch: "exe".to_string(),
+            saves: "gta-v".to_string(),
+            bootstrap: "gta-v".to_string(),
+        };
+    }
 }
 
 /// One launchable configuration inside an install (IV vs EFLC vs a specific
@@ -137,6 +153,10 @@ pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
         return Some(install);
     }
     if let Some(install) = discover_gta_iv(root)
+    {
+        return Some(install);
+    }
+    if let Some(install) = discover_gta_v(root)
     {
         return Some(install);
     }
@@ -258,6 +278,78 @@ fn discover_gta_iv(root: &Path) -> Option<GameInstall>
     });
 }
 
+fn discover_gta_v(root: &Path) -> Option<GameInstall>
+{
+    let mut variants = Vec::new();
+    let mut evidence = Vec::new();
+    let legacy = root.join("GTA5.exe").is_file();
+    let enhanced = root.join("GTA5_Enhanced.exe").is_file();
+    let launcher = root.join("PlayGTAV.exe").is_file();
+    if legacy
+    {
+        let mut executables = vec!["GTA5.exe".to_string()];
+        if launcher
+        {
+            executables.push("PlayGTAV.exe".to_string());
+        }
+        variants.push(GameVariant {
+            id: "gtav-legacy".to_string(),
+            display_name: "GTA V (Legacy)".to_string(),
+            executables,
+            episodes: Vec::new(),
+            strategies: StrategySelection::gta_v(),
+            evidence: vec![format!(
+                "executable: {}",
+                root.join("GTA5.exe").display()
+            )],
+        });
+        evidence.push(format!("executable: {}", root.join("GTA5.exe").display()));
+    }
+    if enhanced
+    {
+        let mut executables = vec!["GTA5_Enhanced.exe".to_string()];
+        if launcher
+        {
+            executables.push("PlayGTAV.exe".to_string());
+        }
+        variants.push(GameVariant {
+            id: "gtav-enhanced".to_string(),
+            display_name: "GTA V Enhanced".to_string(),
+            executables,
+            episodes: Vec::new(),
+            strategies: StrategySelection::gta_v(),
+            evidence: vec![format!(
+                "executable: {}",
+                root.join("GTA5_Enhanced.exe").display()
+            )],
+        });
+        evidence.push(format!(
+            "executable: {}",
+            root.join("GTA5_Enhanced.exe").display()
+        ));
+    }
+    if variants.is_empty()
+    {
+        return None;
+    }
+    if root.join("update").is_dir()
+    {
+        evidence.push("update/ overlay present".to_string());
+    }
+    if launcher
+    {
+        evidence.push("PlayGTAV.exe launcher present".to_string());
+    }
+    return Some(GameInstall {
+        id: install_id(GameAdapterId::GtaV, root),
+        adapter: GameAdapterId::GtaV,
+        display_name: GameAdapterId::GtaV.display_name().to_string(),
+        root: root.display().to_string(),
+        variants,
+        evidence,
+    });
+}
+
 fn discover_saints_row(root: &Path) -> Option<GameInstall>
 {
     let (adapter, exe, variant_id) = if root.join("SR2_pc.exe").is_file()
@@ -348,6 +440,31 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn detects_gta_v_legacy_and_enhanced_variants()
+    {
+        let root = temp_root("gta-v");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("PlayGTAV.exe"), b"exe").expect("write fixture");
+        let install = discover_install_at(&root).expect("GTA V is detected");
+        assert_eq!(install.adapter, GameAdapterId::GtaV);
+        let legacy = install
+            .variants
+            .iter()
+            .find(|variant| variant.id == "gtav-legacy")
+            .expect("legacy variant");
+        assert!(legacy.executables.contains(&"GTA5.exe".to_string()));
+        assert!(legacy.executables.contains(&"PlayGTAV.exe".to_string()));
+
+        fs::write(root.join("GTA5_Enhanced.exe"), b"exe").expect("write fixture");
+        let install = discover_install_at(&root).expect("GTA V Enhanced is detected");
+        assert!(install
+            .variants
+            .iter()
+            .any(|variant| variant.id == "gtav-enhanced"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

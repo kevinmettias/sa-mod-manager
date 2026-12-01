@@ -40,6 +40,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 8. [x] Adversarial journal/archive test matrix, architecture docs, real-game e2e. Journal rollback/malformed/containment tests are green; added nested depth-cap and wrapper-shape coverage. `docs/architecture.md`, `docs/gta-semantics.md` and `docs/state-schema.md` are written. Real-game e2e on the live SA install: `prepare-run --activate` wrote `Profile = SAMM_...`, cleanup restored `modloader.ini` byte-identically; a one-mod profile materialized, a second run copied nothing (incremental), and cleanup left the pre-existing mod files intact. Test profile/journals were removed afterward.
 9. [x] Naming-debt cleanup and UI polish. Removed the `*_from_arguments`/`remove_profile_fixture` naming debt (including the `profile-remove_profile_fixture` command, now `profile-remove`); added instance/variant selectors and review approval to the UI.
 10. [x] Saints Row 2/3 adapters. Detection, instance/variant registration, saves, launch, loose-file placement (targets the game root with journal/backup), `.vpp_pc` review gating, and adapter doctor findings (executable, `packfiles/pc`, `mods/`, proxy loaders) are implemented. VPP/xdelta/Juiced editing remains manual by design; the manager gates and reports it rather than writing untested archive formats.
+11. [x] GTA V adapter (first slice). Detection of `GTA5.exe` (Legacy) and `GTA5_Enhanced.exe` (Enhanced) as separate variants with `PlayGTAV.exe` as launcher, strategy ids (`gta-v-loose` placement, `asi-alpha` order, `path` conflict, `gta-v` saves/bootstrap), launch resolution, registration, placement (`plugins/`/ASI at the root, `*.net.dll` to `scripts/`, overlays keep `update/`, `common/`, `platform/`, `x64/`, `mods/`, `lml/` prefixes), saves under `Documents\Rockstar Games\GTA V\Profiles\<id>\SGTA5xxxx` with snapshots, GTA V bootstrap checks, and a GTA V doctor (executable, ASI loader, ScriptHookV, `scripts/`/`mods/` inventory, ScriptHookV log errors, run/library/winner/launch findings). Adoption and mod-id catalog rules are not implemented yet.
 
 ## Next action
 
@@ -50,7 +51,8 @@ All planned workstreams are implemented and verified. Follow-ups, in priority or
 3. [x] Per-file conflict winner overrides in the UI (Play panel list/edit; a mod's Conflicts tab reports the effective winner, and the Content tab labels its column as the load-order winner) and in reports: `conflicts` and `explain` now name the override winner (or `none` when an override suppresses every copy), and preflight blocks overrides whose winner provides none of the matched files or whose patterns disagree.
 4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
 5. Watch GTA IV/Saints Row real use for strategy gaps before extracting shared primitives toward XVPE.
-6. Keep `docs/state-schema.md`, `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.
+6. GTA V next slices: adopt installed `mods/`/`scripts/`/`lml/` content, verify deployment against a real install, and add OpenIV `.oiv` validation alongside item 1.
+7. Keep `docs/state-schema.md`, `docs/architecture.md` and `docs/gta-semantics.md` current as schemas change.
 
 ## Autonomous loop status
 

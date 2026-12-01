@@ -55,6 +55,28 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   automatically. FusionFix is required only for Complete Edition (a legacy
   install without it is a warning, not an error).
 
+## GTA V (Legacy and Enhanced)
+
+- **Layout** — `GTA5.exe` (Legacy) and/or `GTA5_Enhanced.exe` (Enhanced),
+  `PlayGTAV.exe` launcher, `update/`, `common/`, `platform/`, `x64*.rpf`,
+  `mods/` (OpenIV), `lml/` (Lenny's Mod Loader). Both executables may coexist;
+  each becomes a variant (`gtav-legacy`, `gtav-enhanced`).
+- **Loose placement** — ASI plugins and ScriptHookV loaders (`ScriptHookV.dll`,
+  `dinput8.dll`) stay at the game root; ScriptHookVDotNet `*.net.dll` scripts go
+  to `scripts/`; packages carrying `update/`, `common/`, `platform/`, `x64/`,
+  `mods/`, `lml/`, `scripts/`, `plugins/` keep the whole overlay-relative prefix.
+- **RPF/DLC edits** — `update.rpf` and `dlcpacks` content is review-gated and
+  never edited by the manager; use OpenIV (or an `.oiv`) manually. A package
+  with an OpenIV `assembly.xml` is refused at import.
+- **Saves** — `Documents\Rockstar Games\GTA V\Profiles\<id>\SGTA5xxxx`;
+  discovery, snapshots and restore preserve the `Profiles/<id>` subtree.
+- **Bootstrap** — `bootstrap verify` reports the executable, `dinput8.dll`,
+  `ScriptHookV.dll`, `update/`, `common/`, `platform/`, `scripts/` and `mods/`;
+  nothing is installed automatically. `doctor` reads
+  `ScriptHookV.log`/`ScriptHookVDotNet.log` and warns about missing loaders.
+- **Not yet** — GTA V folder adoption, and mod-id-keyed compatibility rules;
+  both need evidence from a real install.
+
 ## Saints Row
 
 Detection is implemented (`SR2_pc.exe`, `SaintsRowTheThird.exe`, `SRTTR.exe`), along

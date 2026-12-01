@@ -172,6 +172,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         match install.adapter
         {
             GameAdapterId::GtaIv => return Ok(collect_gta_iv_doctor(game_root, &install)),
+            GameAdapterId::GtaV => return Ok(collect_gta_v_doctor(game_root, &install)),
             GameAdapterId::SaintsRow2
             | GameAdapterId::SaintsRow3
             | GameAdapterId::SaintsRow3Remastered => {
@@ -272,6 +273,142 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
+    return DoctorReport::new(
+        game_root,
+        read_active_profile(game_root),
+        None,
+        findings,
+        latest_journal,
+        last_run,
+    );
+}
+
+fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorReport
+{
+    let mut findings = Vec::new();
+    let legacy = game_root.join("GTA5.exe").is_file();
+    let enhanced = game_root.join("GTA5_Enhanced.exe").is_file();
+    if legacy
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.exe",
+            Severity::Info,
+            "GTA V (Legacy) executable found",
+        )
+        .detail(game_root.join("GTA5.exe").display().to_string())
+        .push(&mut findings);
+    }
+    if enhanced
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.enhanced_exe",
+            Severity::Info,
+            "GTA V Enhanced executable found",
+        )
+        .detail(game_root.join("GTA5_Enhanced.exe").display().to_string())
+        .push(&mut findings);
+    }
+    if !legacy && !enhanced
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.exe_missing",
+            Severity::Error,
+            "No GTA5.exe or GTA5_Enhanced.exe found",
+        )
+        .detail("Expected the GTA V executable in the selected game root.")
+        .push(&mut findings);
+    }
+    if game_root.join("dinput8.dll").is_file()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.asi_loader",
+            Severity::Info,
+            "dinput8.dll ASI loader found",
+        )
+        .detail(game_root.join("dinput8.dll").display().to_string())
+        .push(&mut findings);
+    }
+    else
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.asi_loader_missing",
+            Severity::Warning,
+            "dinput8.dll ASI loader is missing",
+        )
+        .detail("ScriptHookV and .asi mods will not load without the dinput8 proxy loader.")
+        .push(&mut findings);
+    }
+    if game_root.join("ScriptHookV.dll").is_file()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.scripthookv",
+            Severity::Info,
+            "ScriptHookV.dll found",
+        )
+        .detail(game_root.join("ScriptHookV.dll").display().to_string())
+        .push(&mut findings);
+    }
+    else
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.scripthookv_missing",
+            Severity::Warning,
+            "ScriptHookV.dll is missing",
+        )
+        .detail(".asi mods need ScriptHookV; install it beside GTA5.exe.")
+        .push(&mut findings);
+    }
+    let script_files = collect_files_recursive(&game_root.join("scripts")).unwrap_or_default();
+    if !script_files.is_empty()
+    {
+        FindingDraft::new(
+            "scripts",
+            "gta-v.scripts.inventory",
+            Severity::Info,
+            &format!("{} file(s) under scripts/", script_files.len()),
+        )
+        .detail(game_root.join("scripts").display().to_string())
+        .push(&mut findings);
+    }
+    if game_root.join("mods").is_dir()
+    {
+        FindingDraft::new(
+            "layout",
+            "gta-v.mods_folder",
+            Severity::Info,
+            "mods/ folder present",
+        )
+        .detail("OpenIV mods folder; RPF content there is applied by the game/OpenIV, not by the manager.")
+        .push(&mut findings);
+    }
+    if game_root.join("update").is_dir()
+    {
+        FindingDraft::new(
+            "layout",
+            "gta-v.update_overlay",
+            Severity::Info,
+            "update/ overlay present",
+        )
+        .detail(game_root.join("update").display().to_string())
+        .push(&mut findings);
+    }
+    collect_library_findings(game_root, &mut findings);
+    collect_winner_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, &mut findings);
+    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    collect_scripthook_log_findings(
+        game_root,
+        &["ScriptHookV.log", "ScriptHookVDotNet.log"],
+        "gta-v",
+        &mut findings,
+    );
     return DoctorReport::new(
         game_root,
         read_active_profile(game_root),
@@ -498,6 +635,13 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
     if adapter == Some(GameAdapterId::GtaIv)
     {
         for name in ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"]
+        {
+            print_tail(&game_root.join(name), name, 30);
+        }
+    }
+    else if adapter == Some(GameAdapterId::GtaV)
+    {
+        for name in ["ScriptHookV.log", "ScriptHookVDotNet.log"]
         {
             print_tail(&game_root.join(name), name, 30);
         }
@@ -756,17 +900,22 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
     }
 }
 
-/// Report GTA IV script-loader logs: presence is informational, error/exception
-/// lines are warnings with the offending lines as evidence.
-fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+/// Report script-loader logs: presence is informational, error/exception lines
+/// are warnings with the offending lines as evidence.
+fn collect_scripthook_log_findings(
+    game_root: &Path,
+    names: &[&str],
+    id_prefix: &str,
+    findings: &mut Vec<Finding>,
+)
 {
-    let summary = collect_gta_iv_log_summary(game_root);
+    let summary = collect_scripthook_log_summary(game_root, names);
     for file in &summary.files
     {
         FindingDraft::new(
             "scripts",
             &format!(
-                "gta-iv.log.{}",
+                "{id_prefix}.log.{}",
                 file.name.trim_end_matches(".log").to_ascii_lowercase()
             ),
             Severity::Info,
@@ -779,10 +928,10 @@ fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
     {
         FindingDraft::new(
             "scripts",
-            "gta-iv.log.errors",
+            &format!("{id_prefix}.log.errors"),
             Severity::Warning,
             &format!(
-                "GTA IV script logs report {} error/exception line(s)",
+                "Script logs report {} error/exception line(s)",
                 summary.error_lines
             ),
         )
@@ -791,9 +940,15 @@ fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
              lines name the script to fix or remove.",
         )
         .evidence(summary.evidence)
-        .fix("Fix or remove the named script under scripts/ or plugins/, then relaunch.")
+        .fix("Fix or remove the named script under scripts/, then relaunch.")
         .push(findings);
     }
+}
+
+fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let names = ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"];
+    collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }
 
 /// Report `winners` overrides that would stop a destination from being copied

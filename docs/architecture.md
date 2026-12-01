@@ -21,7 +21,7 @@ rewriting the install engine.
 
 `discover_install_at(root)` returns a `GameInstall`:
 
-- `adapter` — `gta-sa`, `gta-iv`, `saints-row-2`, `saints-row-3`,
+- `adapter` — `gta-sa`, `gta-iv`, `gta-v`, `saints-row-2`, `saints-row-3`,
   `saints-row-3-remastered`.
 - `root` — the real install root (GTA IV CE is detected one level below the
   Steam wrapper).
@@ -33,14 +33,14 @@ rewriting the install engine.
 conflict handling, launch, saves and bootstrap. Ids are strings at the boundary
 so a profile can override one without recompiling. Current implementations:
 
-| Concern | SA | GTA IV | Saints Row |
-|---|---|---|---|
-| placement | `modloader` | `gta-iv-loose` | `saints-row-loose` |
-| deployment | `copy` (journaled) | `copy` | `copy` |
-| load order | `modloader-priority` | `asi-alpha` | `none` |
-| conflict | `modloader-virtual` | `path` | `path` |
-| saves | `gta-sa` | `gta-iv` | `saints-row` |
-| bootstrap | `gta-sa` | `gta-iv` | `saints-row` |
+| Concern | SA | GTA IV | GTA V | Saints Row |
+|---|---|---|---|---|
+| placement | `modloader` | `gta-iv-loose` | `gta-v-loose` | `saints-row-loose` |
+| deployment | `copy` (journaled) | `copy` | `copy` | `copy` |
+| load order | `modloader-priority` | `asi-alpha` | `asi-alpha` | `none` |
+| conflict | `modloader-virtual` | `path` | `path` | `path` |
+| saves | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
+| bootstrap | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
 
 Strategy selection is consumed by doctor, bootstrap, saves, adopt, plan target
 routing and launch. It is not yet a trait-object registry; the string ids are the

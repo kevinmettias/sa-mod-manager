@@ -318,6 +318,7 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             // Episodes from Liberty City keeps its own profile folder.
             add(&["Rockstar Games", "EFLC"]);
         }
+        Some(GameAdapterId::GtaV) => add(&["Rockstar Games", "GTA V"]),
         Some(GameAdapterId::SaintsRow2)
         | Some(GameAdapterId::SaintsRow3)
         | Some(GameAdapterId::SaintsRow3Remastered) =>
@@ -366,14 +367,18 @@ pub(crate) fn scan_saves_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<SaveFile>, AppError>
 {
-    if adapter == Some(GameAdapterId::GtaIv)
+    match adapter
     {
-        return scan_gta_iv_saves(root);
+        Some(GameAdapterId::GtaIv) => return scan_rstar_saves(root, "sgta4"),
+        Some(GameAdapterId::GtaV) => return scan_rstar_saves(root, "sgta5"),
+        _ => {}
     }
     return scan_saves(root);
 }
 
-fn scan_gta_iv_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+/// Rockstar profile saves: `SGTA4xx` (GTA IV/EFLC) and `SGTA5xxx` (GTA V) live
+/// under `Profiles/<id>/`, so the scan is recursive.
+fn scan_rstar_saves(root: &Path, prefix: &str) -> Result<Vec<SaveFile>, AppError>
 {
     let files = collect_files_recursive(root)?;
     let mut saves = Vec::new();
@@ -384,13 +389,13 @@ fn scan_gta_iv_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
             .and_then(OsStr::to_str)
             .unwrap_or("")
             .to_string();
-        if !is_gta_iv_save_name(&name)
+        if !is_rstar_save_name(&name, prefix)
         {
             continue;
         }
         let metadata = fs::metadata(&path)?;
         saves.push(SaveFile {
-            slot: gta_iv_save_slot(&name),
+            slot: rstar_save_slot(&name, prefix),
             name,
             path: path.display().to_string(),
             size: metadata.len(),
@@ -401,16 +406,18 @@ fn scan_gta_iv_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
     return Ok(saves);
 }
 
-fn is_gta_iv_save_name(name: &str) -> bool
+fn is_rstar_save_name(name: &str, prefix: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    return lower.starts_with("sgta4") && lower.len() > 5;
+    return lower.starts_with(prefix)
+        && lower.len() > prefix.len()
+        && lower[prefix.len()..].chars().all(|c| c.is_ascii_digit());
 }
 
-fn gta_iv_save_slot(name: &str) -> Option<u32>
+fn rstar_save_slot(name: &str, prefix: &str) -> Option<u32>
 {
     let lower = name.to_ascii_lowercase();
-    let digits = lower.strip_prefix("sgta4")?;
+    let digits = lower.strip_prefix(prefix)?;
     return digits.parse::<u32>().ok();
 }
 
@@ -522,7 +529,10 @@ fn snapshot_candidates_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<PathBuf>, AppError>
 {
-    if adapter == Some(GameAdapterId::GtaIv)
+    if matches!(
+        adapter,
+        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
+    )
     {
         let files = collect_files_recursive(root)?;
         return Ok(files
@@ -1249,6 +1259,26 @@ mod tests
             .to_string_lossy()
             .to_ascii_lowercase()
             .contains("gta iv"));
+    }
+
+    #[test]
+    fn gta_v_saves_are_found_under_profiles()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gta-v-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profiles = root.join("Profiles").join("abc123");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(profiles.join("SGTA50001"), b"save-one").expect("write fixture");
+        fs::write(profiles.join("SGTA50002"), b"save-two").expect("write fixture");
+        fs::write(profiles.join("cfg.dat"), b"settings").expect("write fixture");
+
+        let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).expect("scan");
+        assert_eq!(saves.len(), 2);
+        assert_eq!(saves[0].slot, Some(1));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

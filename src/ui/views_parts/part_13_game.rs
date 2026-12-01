@@ -235,6 +235,12 @@ fn placement_rules(adapter: GameAdapterId) -> &'static [&'static str]
             "Proxy DLLs (dinput8, d3d9/vulkan) stay at the game root.",
             "RPF/IMG packages are gated for review; edit them with OpenIV, then import loose results.",
         ],
+        GameAdapterId::GtaV => &[
+            "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
+            "ScriptHookVDotNet scripts (.net.dll) go to scripts/.",
+            "Packages carrying update/, common/, platform/, x64/, mods/, lml/ keep that tree.",
+            "RPF/DLC edits (update.rpf, dlcpacks) are gated for review; build a .oiv scaffold and apply it in OpenIV.",
+        ],
         GameAdapterId::SaintsRow2 | GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered => &[
             "Loose files are copied to the game root with a journal and backup.",
             "VPP/xdelta/Juiced archive edits are not automated; packages containing them are gated for review.",

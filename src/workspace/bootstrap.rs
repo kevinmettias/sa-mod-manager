@@ -29,6 +29,11 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     {
         return collect_gta_iv_bootstrap(game_root);
     }
+    if let Some(install) = discover_install_at(game_root)
+        && install.adapter == GameAdapterId::GtaV
+    {
+        return collect_gta_v_bootstrap(game_root);
+    }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
     check_file(game_root, "silent-asi", "Silent ASI loader", "vorbisFile.dll", true, &mut checks);
@@ -187,6 +192,67 @@ fn pe_large_address_aware(path: &Path) -> Option<bool>
         bytes[lfanew + 4 + 18..lfanew + 4 + 20].try_into().ok()?,
     );
     return Some(characteristics & 0x0020 != 0);
+}
+
+fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
+{
+    let mut checks = Vec::new();
+    let executables: Vec<&str> = ["GTA5.exe", "GTA5_Enhanced.exe"]
+        .into_iter()
+        .filter(|name| game_root.join(name).is_file())
+        .collect();
+    checks.push(BootstrapCheck {
+        id: "exe".to_string(),
+        label: "GTA V executable".to_string(),
+        path: "GTA5.exe | GTA5_Enhanced.exe".to_string(),
+        required: true,
+        present: !executables.is_empty(),
+        ok: !executables.is_empty(),
+        detail: if executables.is_empty()
+        {
+            "missing".to_string()
+        }
+        else
+        {
+            format!("{} present", executables.join(", "))
+        },
+    });
+    check_file(
+        game_root,
+        "asi-loader",
+        "dinput8.dll ASI loader",
+        "dinput8.dll",
+        false,
+        &mut checks,
+    );
+    check_file(
+        game_root,
+        "scripthookv",
+        "ScriptHookV",
+        "ScriptHookV.dll",
+        false,
+        &mut checks,
+    );
+    check_dir(game_root, "update", "Update overlay", "update", false, &mut checks);
+    check_dir(game_root, "common", "GTA V common data", "common", false, &mut checks);
+    check_dir(game_root, "platform", "GTA V platform data", "platform", false, &mut checks);
+    check_dir(game_root, "scripts", "Scripts folder", "scripts", false, &mut checks);
+    check_dir(game_root, "mods", "OpenIV mods folder", "mods", false, &mut checks);
+    let errors = checks
+        .iter()
+        .filter(|check| check.required && !check.ok)
+        .count();
+    let warnings = checks
+        .iter()
+        .filter(|check| !check.required && !check.ok)
+        .count();
+    return BootstrapReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        checks,
+        errors,
+        warnings,
+    };
 }
 
 fn collect_gta_iv_bootstrap(game_root: &Path) -> BootstrapReport
