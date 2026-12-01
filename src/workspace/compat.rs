@@ -423,6 +423,70 @@ fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> BTreeSet<&'
         .collect();
 }
 
+/// Saints Row 2 hazards visible from content alone: `Mods/` content that Juiced
+/// is not installed to load, and wholesale vanilla `.vpp_pc` replacements (huge
+/// backups, all-or-nothing changes).
+pub(crate) fn collect_saints_row2_warnings(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let identity = identity_mod_ids(&mods, game_root);
+    let copying_providers = |entry: &ContentEntry| -> Vec<String> {
+        entry
+            .providers
+            .iter()
+            .filter(|id| !identity.contains(id.as_str()))
+            .cloned()
+            .collect()
+    };
+    let mut warnings = Vec::new();
+    let mut mods_files = 0usize;
+    let mut archives: Vec<String> = Vec::new();
+    for entry in &index.entries
+    {
+        let target = entry.target.to_ascii_lowercase();
+        let providers = copying_providers(entry);
+        if providers.is_empty()
+        {
+            continue;
+        }
+        if target.starts_with("mods/")
+        {
+            mods_files += 1;
+        }
+        if target.ends_with(".vpp_pc") && !target.contains('/')
+        {
+            archives.push(entry.target.clone());
+        }
+    }
+    let juiced = game_root.join("Juiced").is_dir()
+        || game_root.join("JuicedPatch.exe").is_file()
+        || game_root.join("JuicedSteamXDel.bat").is_file();
+    if mods_files > 0 && !juiced
+    {
+        warnings.push(format!(
+            "this profile deploys {mods_files} file(s) under Mods/ but the Juiced patch was not found; SR2 will not load them"
+        ));
+    }
+    if !archives.is_empty()
+    {
+        archives.sort();
+        archives.dedup();
+        let sample: Vec<String> = archives.iter().take(3).cloned().collect();
+        warnings.push(format!(
+            "{} vanilla .vpp_pc archive(s) are replaced wholesale ({}); each is backed up first and changes are all-or-nothing",
+            archives.len(),
+            sample.join(", ")
+        ));
+    }
+    warnings.sort();
+    warnings.dedup();
+    return Ok(warnings);
+}
+
 /// GTA V hazards visible from content alone: replaced executables or the update
 /// archive, and mod content whose ScriptHookV/dotnet loaders are missing.
 pub(crate) fn collect_gta_v_warnings(
@@ -788,6 +852,48 @@ mod tests
             ),
             None
         );
+    }
+
+    #[test]
+    fn saints_row2_content_hazards_are_reported()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-sr2-hazards-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source_root = state.join("library").join("sr").join("source");
+        fs::create_dir_all(source_root.join("mods")).expect("create fixture");
+        fs::write(source_root.join("mods").join("a.xtbl"), b"x").expect("write fixture");
+        fs::create_dir_all(source_root.join("arch")).expect("create fixture");
+        fs::write(source_root.join("arch").join("anims.vpp_pc"), b"vpp")
+            .expect("write fixture");
+        let config_dir = state.join("mods").join("sr");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"sr","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"mods","target":"Mods/MyMod","kind":"direct_managed","enabled":true,"optional":false}},{{"source":"arch","target":".","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
+                source_root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"sr","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let warnings = collect_saints_row2_warnings(&root, "p").expect("warnings");
+        assert!(warnings.iter().any(|line| line.contains("Juiced")));
+        assert!(warnings.iter().any(|line| line.contains(".vpp_pc")));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

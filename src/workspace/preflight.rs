@@ -264,6 +264,19 @@ pub(crate) fn preflight_profile_verified(
             )),
         }
     }
+    // Saints Row 2: Mods/ content without Juiced, and wholesale vpp replacements.
+    if discover_install_at(game_root)
+        .map(|install| install.adapter == GameAdapterId::SaintsRow2)
+        .unwrap_or(false)
+    {
+        match super::compat::collect_saints_row2_warnings(game_root, profile_name)
+        {
+            Ok(warnings) => outcome.warnings.extend(warnings),
+            Err(err) => outcome.warnings.push(format!(
+                "Saints Row 2 content hazards could not be checked against profile content: {err}"
+            )),
+        }
+    }
     // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
     // Row loose files conflict the same way), so it runs for every install.
     match super::compat::collect_profile_conflicts(game_root, profile_name)

@@ -115,6 +115,10 @@ Saints Row specifics:
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a
   `Documents\My Games` fallback. Both are scanned and snapshotted by the
   adapter.
+- **Preflight** — on SR2, warns when a profile deploys `Mods/` content but the
+  Juiced patch is missing (it would never load), and when vanilla `.vpp_pc`
+  archives are replaced wholesale (each is backed up first; changes are
+  all-or-nothing).
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`
   and the `d3d9.dll` proxy; legacy SR3 requires `packfiles/pc`; Remastered
   reports `videos/` and `steam_api64.dll`. Nothing is installed automatically.
