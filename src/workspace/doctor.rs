@@ -353,13 +353,26 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     let mods = game_root.join("mods");
     if mods.is_dir()
     {
+        let mod_folders = fs::read_dir(&mods)
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok())
+                    .filter(|entry| entry.path().is_dir())
+                    .count()
+            })
+            .unwrap_or(0);
         FindingDraft::new(
             "content",
             "saints-row.mods",
             Severity::Info,
             "Loose mods folder found",
         )
-        .detail(format!("{} file(s) under {}", count_files(&mods), mods.display()))
+        .detail(format!(
+            "{} file(s) across {} folder(s) under {}",
+            count_files(&mods),
+            mod_folders,
+            mods.display()
+        ))
         .push(&mut findings);
     }
     // Juiced is the SR2 patch that loads Mods/<folder> content.
@@ -2003,7 +2016,8 @@ mod tests
         assert!(report
             .findings
             .iter()
-            .any(|finding| finding.id == "saints-row.mods"));
+            .any(|finding| finding.id == "saints-row.mods"
+                && finding.detail.contains("1 folder(s)")));
         assert!(report
             .findings
             .iter()

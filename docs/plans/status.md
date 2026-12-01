@@ -122,6 +122,14 @@ Saints Row 3/Remastered cloud-save snapshots are covered by a restore test.
 The missing-save-folder error now says the game may not have been launched yet,
 and Steam userdata discovery probes `ProgramW6432` too.
 
+A seventh `/loop` pass returned to SR2: Juiced crash dumps under
+`Juiced/CrashDumps/` are reported (count + newest), Juiced's own `JUICED - …`
+Mods folders are classified as bootstrap/patch content instead of adoptable
+mods, and doctor’s Mods inventory now reports files and folder counts (real
+install: 313 files across 9 folders). Adoption on the real install now lists
+those nine core folders under bootstrap and explains that there is nothing to
+adopt.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
