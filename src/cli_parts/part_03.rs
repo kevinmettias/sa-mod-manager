@@ -7,6 +7,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  config-init                      Write an example user config (paths, detection rules, readme thresholds, watch interval, modloader prefix)",
     "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
     "  doctor [--json] [--strict] [--show-suppressed] [--game]  Diagnose the installed game and manager state",
+    "  gc [--keep N] [--dry-run] [--json]   Prune old journals/backups, stale staging and orphan sources",
+    "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",
     "  preflight [profile] [--force] [--json]  Check review/compat blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",

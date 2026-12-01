@@ -99,13 +99,24 @@ fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     {
         log_warn!("could not record save provenance (continuing): {err}");
     }
-    return rollback_journal_with_options(
+    let result = rollback_journal_with_options(
         &journal_path,
         &game_root,
         RollbackOptions {
             keep_modloader_ini,
         },
     );
+    if result.is_ok()
+    {
+        // Successful cleanup is the safe point to prune old transaction state.
+        match run_gc(&game_root, DEFAULT_GC_KEEP, false)
+        {
+            Ok(report) if !report.is_empty() => log_info!("pruned old runs: {}", report.summary()),
+            Ok(_) => {}
+            Err(err) => log_warn!("could not prune old runs: {err}"),
+        }
+    }
+    return result;
 }
 
 fn handle_extract_stage_command(arguments: Vec<String>) -> Result<(), AppError>

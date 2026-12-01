@@ -388,6 +388,160 @@ fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut keep = DEFAULT_GC_KEEP;
+    let mut dry_run = false;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--keep" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--keep requires a count"))?;
+                keep = value
+                    .parse::<usize>()
+                    .map_err(|_| usage_error("--keep requires a non-negative integer"))?;
+            }
+            "--dry-run" => dry_run = true,
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let report = run_gc(&game_root, keep, dry_run)?;
+    if json
+    {
+        let document = serde_json::json!({
+            "dry_run": dry_run,
+            "keep": keep,
+            "journals": report.journals.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "backups": report.backups.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "staging": report.staging.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "orphan_sources": report.orphan_sources.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "freed_bytes": report.freed_bytes,
+        });
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize gc: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if report.is_empty()
+    {
+        println!("nothing to collect");
+    }
+    else
+    {
+        println!("{}: {}", if dry_run { "would free" } else { "freed" }, report.summary());
+        for path in &report.journals
+        {
+            println!("  journal {}", path.display());
+        }
+        for path in &report.backups
+        {
+            println!("  backup  {}", path.display());
+        }
+        for path in &report.staging
+        {
+            println!("  staging {}", path.display());
+        }
+        for path in &report.orphan_sources
+        {
+            println!("  source  {}", path.display());
+        }
+    }
+    return Ok(());
+}
+
+fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("mod needs a subcommand; try `mod remove <id>`"))?;
+    if subcommand != "remove"
+    {
+        return Err(usage_error(&format!(
+            "unknown mod subcommand `{subcommand}`; expected `remove`"
+        )));
+    }
+    let mut id: Option<String> = None;
+    let mut yes = false;
+    let mut dry_run = false;
+    let mut keep_library = false;
+    let mut game_root = default_game_root_path();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--yes" => yes = true,
+            "--dry-run" => dry_run = true,
+            "--keep-library" => keep_library = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if id.is_some()
+                {
+                    return Err(usage_error("mod remove takes exactly one mod id"));
+                }
+                id = Some(other.to_string());
+            }
+        }
+    }
+    let id = id.ok_or_else(|| usage_error("mod remove needs a mod id"))?;
+    let plan = plan_mod_removal(&game_root, &id)?;
+    println!("mod: {}", plan.id);
+    if let Some(path) = &plan.config_dir
+    {
+        println!("  config : {}", path.display());
+    }
+    if let Some(path) = &plan.library_dir
+    {
+        println!(
+            "  library: {}{}",
+            path.display(),
+            if keep_library { " (kept)" } else { "" }
+        );
+    }
+    if !plan.profiles.is_empty()
+    {
+        println!("  profiles: {}", plan.profiles.join(", "));
+    }
+    println!("  bytes  : {}", human_bytes(plan.bytes));
+    if dry_run
+    {
+        println!("dry run: nothing removed");
+        return Ok(());
+    }
+    if !yes
+    {
+        return Err(usage_error(
+            "mod remove is destructive; re-run with --yes (or --dry-run to preview)",
+        ));
+    }
+    let removal = remove_mod(&game_root, &id, keep_library)?;
+    println!("removed mod: {}", removal.id);
+    return Ok(());
+}
+
 fn handle_review_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);

@@ -9,12 +9,14 @@ mod doctor;
 mod executables;
 mod game;
 mod game_version;
+mod gc;
 mod import;
 mod infrastructure;
 mod instances;
 mod membership;
 mod mod_config;
 mod mod_meta;
+mod mod_remove;
 mod modloader_priority;
 mod oiv;
 mod overwrite;
@@ -49,6 +51,7 @@ pub(crate) use game::{
     CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
 };
 pub(crate) use game_version::{GameVersion, detect_game_version};
+pub(crate) use gc::{DEFAULT_GC_KEEP, GcReport, collect_gc, run_gc};
 pub(crate) use infrastructure::{InfrastructureItem, inspect_infrastructure};
 pub(crate) use import::{import_package, read_import_manifest, target_template};
 pub(crate) use instances::{
@@ -65,6 +68,7 @@ pub(crate) use mod_config::{
     write_mod_config_json, write_mod_config_json_with_source,
 };
 pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
+pub(crate) use mod_remove::{ModRemoval, plan_mod_removal, remove_mod};
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };

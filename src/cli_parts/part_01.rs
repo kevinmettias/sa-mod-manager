@@ -231,6 +231,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "review" => handle_review_command(arguments),
         "oiv" => handle_oiv_command(arguments),
         "preflight" => handle_preflight_command(arguments),
+        "gc" => handle_gc_command(arguments),
+        "mod" => handle_mod_command(arguments),
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "report" => handle_report_command(arguments),
