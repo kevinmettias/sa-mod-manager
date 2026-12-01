@@ -456,7 +456,12 @@ fn mark_shared_payload_options(
                 .iter()
                 .any(|token| token.eq_ignore_ascii_case(segment))
         });
-        if has_variant_segment
+        // A conditional add-on is optional on its own; it must not turn the
+        // main payload into the "other" alternative.
+        let has_conditional_segment = source
+            .split('/')
+            .any(is_conditional_folder_name);
+        if has_variant_segment || has_conditional_segment
         {
             continue;
         }

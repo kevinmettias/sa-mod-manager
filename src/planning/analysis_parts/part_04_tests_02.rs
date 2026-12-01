@@ -889,3 +889,43 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn conditional_sentence_folders_are_options()
+    {
+        let root = test_root("conditional_folders");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        // A folder package lists its directories, which is what option
+        // detection reads; a zip fixture in this test helper lists files only.
+        let package = root.join("retexture");
+        fs::create_dir_all(package.join("Willowfield/modloader/Willowfield"))
+            .expect("create payload dir");
+        fs::write(
+            package.join("Willowfield/modloader/Willowfield/ground.dff"),
+            b"model",
+        )
+        .expect("write payload");
+        let conditional = package.join("Willowfield/If you also use 'Other Mod' add this");
+        fs::create_dir_all(conditional.join("modloader/Extra"))
+            .expect("create conditional modloader dir");
+        fs::write(conditional.join("modloader/Extra/ground.dff"), b"model")
+            .expect("write conditional payload");
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options
+                .iter()
+                .any(|group| group.contains("If you also use 'Other Mod' add this")),
+            "options: {options:?}"
+        );
+        assert!(
+            !options
+                .iter()
+                .any(|group| group.contains("modloader/Willowfield")),
+            "the main payload is not an alternative: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

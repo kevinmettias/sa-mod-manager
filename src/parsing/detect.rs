@@ -557,13 +557,25 @@ fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCand
     return None;
 }
 
+/// Sentence-style conditional folders ("If you also use X add this ->") ship
+/// content that applies only with another mod; it must never install by
+/// default, and it is not an alternative to the main payload.
+pub(crate) fn is_conditional_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower.starts_with("if ")
+        || lower.contains("add this if")
+        || lower.contains("only if");
+}
+
 pub(crate) fn detect_option_group(path: &str) -> Option<String>
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     for (idx, part) in parts.iter().enumerate()
     {
         let lower = part.to_ascii_lowercase();
-        let is_option = lower.contains("option")
+        let is_option = is_conditional_folder_name(&lower)
+            || lower.contains("option")
             || lower.contains("settings")
             || lower.contains("recommended")
             || lower.contains("bonus")

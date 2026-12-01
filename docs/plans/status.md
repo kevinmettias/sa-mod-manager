@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+The F42 follow-up made sentence-style conditional folders ("If you also use X
+add this") optional options instead of unconditional roots, and excludes them
+from shared-file alternative grouping so the condition's own file names do not
+make the main payload the "other alternative" — verified on the real
+Willowfield package (only the conditional is optional; the main tree installs
+normally). Tests cover both behaviours.
+
 An eighteenth SA batch (HD Ten Green Bottles, 90s Atmosphere Weapons,
 Willowfield Retextured, HD CJ) added two general rules: `hd`/`sd` join the
 resolution variant markers, so HD/SD deliveries of the same content are one

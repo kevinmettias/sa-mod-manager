@@ -674,15 +674,22 @@ Fix: a system-metadata name list (`desktop.ini`, `Thumbs.db`, `.DS_Store`,
 for documentation (candidates, manual payloads and synthesized names). Verified
 on the real package (no payloads); unit test covers the planned-root case.
 
-### F42. Conditional/support folders named as sentences (open)
+### F42. Conditional/support folders named as sentences (fixed)
 
 `E:/Mods/GTa Sa/1536094768_WillowfieldRetextured.rar` ships a folder named
 `If you also use 'K-Retexture El Corona' add this ->` containing a 23 MB
-texture set. It imports as an ordinary root, so that content installs
+texture set. It imported as an ordinary root, so that content installed
 unconditionally even though the name says it applies only with another mod.
-Proposed layer: folder names beginning `if ` or containing `add this if` are
-conditionals — mark them optional (option root) with the folder name as
-evidence, rather than installing by default.
+
+Fix: a folder whose name starts `if ` or contains `add this if` / `only if`
+is a conditional option — never installed unless explicitly included, with
+the folder name as the option evidence (the extractor's sanitized name is
+what records). Conditional folders are also excluded from shared-file
+alternative grouping: the real package's add-on duplicates file names with the
+main ModLoader tree, and without that exclusion the *main* payload became the
+"other alternative" (nothing would install). Verified on the real package —
+only the conditional is optional and the main tree stays a normal root; tests
+cover the option and the alternative exclusion.
 
 ## Open GTA IV findings
 
