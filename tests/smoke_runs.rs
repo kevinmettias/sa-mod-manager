@@ -484,3 +484,52 @@ fn gta_iv_update_overlay_keeps_its_subtree()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// Adopting a GTA IV install must reference the live folders, never invent a
+/// modloader/ path.
+#[test]
+fn gta_iv_adopt_cli_creates_identity_roots()
+{
+    let root = temp_root("gtaiv-adopt");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    fs::create_dir_all(root.join("plugins")).expect("create plugins");
+    fs::write(root.join("plugins").join("Mod.asi"), b"asi").expect("write plugin");
+
+    run(
+        &root,
+        &[
+            "adopt",
+            "--apply",
+            "--profile",
+            "adopted-iv",
+            "--game",
+            &game,
+        ],
+    );
+
+    let profile_path = root
+        .join(".sa-mod-manager")
+        .join("profiles")
+        .join("adopted-iv.json");
+    let profile: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
+            .expect("parse profile");
+    let mut targets: Vec<String> = Vec::new();
+    for entry in profile["mods"].as_array().expect("profile mods")
+    {
+        let config_path = entry["config"].as_str().expect("config path");
+        let config: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(config_path).expect("read mod config"))
+                .expect("parse mod config");
+        for root in config["install_roots"].as_array().expect("install roots")
+        {
+            assert_ne!(root["kind"].as_str(), Some("modloader"));
+            targets.push(root["target"].as_str().unwrap_or_default().to_string());
+        }
+    }
+    assert!(targets.iter().any(|target| target == "plugins"));
+    assert!(!targets.iter().any(|target| target.starts_with("modloader/")));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
