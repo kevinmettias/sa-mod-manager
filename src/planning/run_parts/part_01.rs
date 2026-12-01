@@ -191,6 +191,7 @@ fn interpret_launch_status(status_result: Result<ExitStatus, AppError>) -> Resul
     };
 }
 
+#[cfg(test)]
 pub(crate) fn materialize_profile_for_run(
     game_root: &Path,
     profile_name: &str,

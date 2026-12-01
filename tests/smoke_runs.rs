@@ -1,0 +1,230 @@
+//! End-to-end smoke tests for the mutating run path. They use the real binary
+//! against temporary game folders, so activation/journal/cleanup regressions are
+//! caught without touching a real install.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn binary() -> &'static str
+{
+    return env!("CARGO_BIN_EXE_sa-mod-manager");
+}
+
+fn temp_root(name: &str) -> PathBuf
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-smoke-{name}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    ));
+    if root.exists()
+    {
+        fs::remove_dir_all(&root).expect("clear fixture");
+    }
+    fs::create_dir_all(&root).expect("create fixture");
+    return root;
+}
+
+fn run(root: &Path, args: &[&str]) -> Output
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.args(args);
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        output.status.success(),
+        "command {:?} failed\nstdout:\n{}\nstderr:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    return output;
+}
+
+fn latest_journal(root: &Path) -> PathBuf
+{
+    let journals = root.join(".sa-mod-manager").join("journals");
+    let mut paths: Vec<PathBuf> = fs::read_dir(&journals)
+        .expect("read journals")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("journal"))
+        .collect();
+    paths.sort();
+    return paths.pop().expect("a journal was written");
+}
+
+fn write_profile(root: &Path, name: &str, mod_id: &str, config: &Path)
+{
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let document = serde_json::json!({
+        "version": 1,
+        "name": name,
+        "game_root": root.display().to_string(),
+        "mods": [{
+            "id": mod_id,
+            "enabled": true,
+            "load_order": 100,
+            "config": config.display().to_string(),
+        }]
+    });
+    fs::write(
+        profiles.join(format!("{name}.json")),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+}
+
+fn write_mod_config(
+    root: &Path,
+    mod_id: &str,
+    source: &Path,
+    target: &str,
+    kind: &str,
+)
+{
+    let dir = root.join(".sa-mod-manager").join("mods").join(mod_id);
+    fs::create_dir_all(&dir).expect("create mod dir");
+    let document = serde_json::json!({
+        "version": 1,
+        "id": mod_id,
+        "package": source.display().to_string(),
+        "source_root": source.display().to_string(),
+        "enabled": true,
+        "install_roots": [{
+            "source": "payload",
+            "target": target,
+            "kind": kind,
+            "enabled": true,
+            "optional": false
+        }]
+    });
+    fs::write(
+        dir.join("mod.json"),
+        serde_json::to_string_pretty(&document).expect("serialize mod"),
+    )
+    .expect("write mod config");
+}
+
+fn make_payload(source: &Path, file_name: &str)
+{
+    fs::create_dir_all(source.join("payload")).expect("create source");
+    fs::write(source.join("payload").join(file_name), b"payload").expect("write payload");
+}
+
+#[test]
+fn sa_activation_incremental_and_cleanup_are_reversible()
+{
+    let root = temp_root("sa");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let modloader = root.join("modloader");
+    fs::create_dir_all(&modloader).expect("create modloader");
+    let ini = modloader.join("modloader.ini");
+    let original_ini = b"[Folder.Config]\nProfile = Default\n".to_vec();
+    fs::write(&ini, &original_ini).expect("write ini");
+
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source = root.join("sources").join("smoke");
+    make_payload(&source, "smoke.txt");
+    write_mod_config(&root, "smoke", &source, "modloader/SmokeMod", "modloader");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("smoke")
+        .join("mod.json");
+    write_profile(&root, "smoke", "smoke", &config);
+
+    run(
+        &root,
+        &[
+            "prepare-run",
+            "smoke",
+            "--activate",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    let activated = fs::read_to_string(&ini).expect("read activated ini");
+    assert!(activated.contains("Profile = SAMM_smoke"));
+    assert!(root.join("modloader").join("SmokeMod").join("smoke.txt").is_file());
+
+    // Journal txids are second-granular; separate the two runs.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    // A second materialization must not copy anything again.
+    run(
+        &root,
+        &["prepare-run", "smoke", "--game", &root.display().to_string()],
+    );
+    let second = fs::read_to_string(latest_journal(&root)).expect("read second journal");
+    assert!(
+        !second.lines().any(|line| line.starts_with("copy=") || line.starts_with("new=")),
+        "incremental run copied files: {second}"
+    );
+
+    // Clean newest first, then the activation run.
+    let mut journals: Vec<PathBuf> = fs::read_dir(root.join(".sa-mod-manager").join("journals"))
+        .expect("journals")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .collect();
+    journals.sort();
+    for journal in journals.iter().rev()
+    {
+        run(
+            &root,
+            &[
+                "cleanup-run",
+                &journal.display().to_string(),
+                "--game",
+                &root.display().to_string(),
+            ],
+        );
+    }
+    assert_eq!(
+        fs::read(&ini).expect("read restored ini"),
+        original_ini,
+        "cleanup must restore modloader.ini byte-for-byte"
+    );
+    assert!(!root.join("modloader").join("SmokeMod").join("smoke.txt").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn gta_iv_plugin_deploy_and_cleanup()
+{
+    let root = temp_root("gtaiv");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source = root.join("sources").join("probe");
+    make_payload(&source, "Probe.asi");
+    write_mod_config(&root, "probe", &source, "plugins", "asi");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("probe")
+        .join("mod.json");
+    write_profile(&root, "smoke", "probe", &config);
+
+    run(
+        &root,
+        &["prepare-run", "smoke", "--game", &root.display().to_string()],
+    );
+    assert!(root.join("plugins").join("Probe.asi").is_file());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    assert!(!root.join("plugins").join("Probe.asi").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

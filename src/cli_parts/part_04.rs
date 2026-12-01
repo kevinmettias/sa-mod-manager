@@ -1,4 +1,3 @@
-use crate::prelude::*;
 
 fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
 {

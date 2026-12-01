@@ -204,9 +204,11 @@ const MAX_TARGET_PATH_DEPTH: usize = 3;
 const MIN_SOURCE_NAME_LEN: usize = 2;
 const SHORT_LINE_WORD_LIMIT: usize = 3;
 const MANIFEST_README_MAX_BYTES: usize = 64 * 1024;
+#[cfg(test)]
 const REVIEW_CONFIDENCE_ASSERTION: f32 = 0.85;
 const BASIC_COPY_PROPOSAL_CONFIDENCE: f32 = 0.78;
 const STRONG_COPY_PROPOSAL_CONFIDENCE: f32 = 0.90;
+#[cfg(test)]
 const MIN_PLAN_NOTE_COUNT: usize = 2;
 fn list_archive_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
 {

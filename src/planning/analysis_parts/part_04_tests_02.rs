@@ -115,7 +115,7 @@
     fn deep_analysis_stops_at_the_depth_cap()
     {
         let root = test_root("deep_depth_cap");
-        let mut payload_zip = root.join("leaf.zip");
+        let payload_zip = root.join("leaf.zip");
         write_zip_package(&payload_zip, &[("CLEO/leaf.cs", "script")]);
         let mut payload = fs::read(&payload_zip).expect("the test fixture is created before this assertion reads it");
         for level in 0..5

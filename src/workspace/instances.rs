@@ -182,7 +182,8 @@ fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
     return Ok(());
 }
 
-/// Render the registry for humans (used by `games --register`).
+/// Render the registry for humans (used by tests).
+#[cfg(test)]
 pub(crate) fn render_instances(instances: &[GameInstance]) -> String
 {
     let mut out = String::new();

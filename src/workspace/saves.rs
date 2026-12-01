@@ -128,14 +128,10 @@ fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolic
     return serde_json::from_value(value.clone()).ok();
 }
 
-/// Find `GTA San Andreas User Files`. Explicit wins; otherwise check the
+/// Find the save root for a specific adapter, or `GTA San Andreas User Files`
+/// when no adapter is known. Explicit wins; otherwise check the
 /// OneDrive/Documents locations this machine actually uses, preferring one that
 /// already contains a save. Returns an error only when nothing exists.
-pub(crate) fn discover_save_root(explicit: Option<&Path>) -> Result<PathBuf, AppError>
-{
-    return discover_save_root_for_adapter(Some(GameAdapterId::GtaSa), explicit);
-}
-
 pub(crate) fn discover_save_root_for_adapter(
     adapter: Option<GameAdapterId>,
     explicit: Option<&Path>,

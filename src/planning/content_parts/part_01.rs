@@ -2,20 +2,31 @@
 const CONTENT_CATEGORY_COUNT: usize = 11;
 const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
 const MODLOADER_PRIORITY_MIN: i32 = 1;
+#[cfg(test)]
 const MODLOADER_PRIORITY_PAIR_COUNT: usize = 2;
+#[cfg(test)]
 const MODLOADER_PRIORITY_TRIPLE_COUNT: usize = 3;
 const MODLOADER_PRIORITY_PAIR_DIVISOR_I32: i32 = 2;
 const MODLOADER_PRIORITY_PAIR_DIVISOR_I64: i64 = 2;
+#[cfg(test)]
 const MODLOADER_TEST_LIMIT: i32 = 100;
+#[cfg(test)]
 const MODLOADER_TEST_DEFAULT_PRIORITY: i32 = 60;
+#[cfg(test)]
 const MODLOADER_TEST_LOW_PRIORITY: i32 = 30;
+#[cfg(test)]
 const MODLOADER_TEST_HIGH_PRIORITY: i32 = 80;
+#[cfg(test)]
 const MODLOADER_TEST_MID_PRIORITY: i32 = 51;
+#[cfg(test)]
 const MODLOADER_TEST_EXTENDED_LIMIT: i32 = 200;
 const SANDBOXED_ASSET_MIN_SEGMENTS: usize = 2;
 const CONFLICT_MIN_CONTENDERS: usize = 2;
+#[cfg(test)]
 const EXPECTED_HANDLING_FILE_COUNT: usize = 2;
+#[cfg(test)]
 const EXPECTED_GROUP_ENTRY_COUNT: usize = 2;
+#[cfg(test)]
 const EXPECTED_LOG_ERROR_COUNT: usize = 2;
 
 /// The San-Andreas-native content buckets a materialized file can fall into.

@@ -2,11 +2,6 @@
 
 const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
-pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result<(), AppError>
-{
-    return import_package_with_options(package, options, false);
-}
-
 /// Import a package, optionally selecting every detected option group. The
 /// chosen roots are persisted in `mod.json`, so the option decision survives.
 pub(crate) fn import_package_with_options(

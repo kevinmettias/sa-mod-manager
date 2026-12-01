@@ -19,17 +19,13 @@ mod prelude
         CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
         has_cleo_script_extension,
     };
-    pub(crate) use crate::archive_password::{
-        apply_seven_zip_password, archive_password, set_archive_password,
-    };
+    pub(crate) use crate::archive_password::{archive_password, set_archive_password};
     pub(crate) use crate::game::{
-        GameAdapterId, GameInstall, GameVariant, StrategySelection, discover_install_at,
-        discover_installs,
+        GameAdapterId, GameInstall, GameVariant, discover_install_at, discover_installs,
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_variant,
         launch_external_tool_from_arguments, launch_game_executable_for_variant,
-        launch_game_executable_from_arguments,
     };
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
     pub(crate) use crate::model::{
@@ -59,16 +55,16 @@ mod prelude
         ModLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
         RunOutcome, AnalyzeOptions, analyze_package, analyze_package_with_options,
         detected_option_sources,
-        apply_install_plan, apply_install_plan_with_overrides, asi_view, build_content_index,
+        apply_install_plan_with_overrides, asi_view, build_content_index,
         build_install_plan, cleo_view, effective_install_roots, group_entries, interrupted_install,
         is_mergeable_game_resource_file,
-        materialize_profile_for_run, materialize_profile_for_run_with_options,
+        materialize_profile_for_run_with_options,
         modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         print_install_plan, read_modloader_log, read_modloader_priorities,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
-        write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
+        write_run_outcome, RollbackOptions, acquire_run_lock,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
@@ -82,29 +78,26 @@ mod prelude
     pub(crate) use crate::workspace::{
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
         apply_modloader_priorities, collect_cleo_diagnostics, collect_overwrite_files,
-        AdoptCandidate, AdoptReport, BootstrapCheck, BootstrapReport, CleoRuntime, CompatFinding,
-        DirectChange, DoctorReport, DoctorSummary, ExplainedTarget, Explanation, Finding,
-        GameVersion, InfrastructureItem, ProviderInfo, Severity, check_profile_compat,
+        AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         create_profile, delete_profile, explain_target, learn_bootstrap_baseline,
-        collect_dependency_status, dependency_catalog, export_oiv, fetch_dependency,
-        print_dependencies, OivExportRequest, write_catalog_template, run_gc, collect_gc,
-        DEFAULT_GC_KEEP, GcReport, plan_mod_removal, remove_mod, ModRemoval,
-        detect_cleo_runtime, detect_game_version, ensure_state, hash_tree, import_package,
+        collect_dependency_status, export_oiv, fetch_dependency,
+        print_dependencies, OivExportRequest, write_catalog_template, run_gc,
+        DEFAULT_GC_KEEP, plan_mod_removal, remove_mod,
+        detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
         import_package_with_options,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
         load_profile_for_edit, print_last_run, profile_launch_settings, profile_variant,
-        register_installs, resolve_instance_root, preflight_profile, PreflightOutcome,
+        register_installs, resolve_instance_root, preflight_profile,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
         set_mod_config_review,
-        discover_save_root, discover_save_root_for_adapter, observe_saves_for_journal,
+        discover_save_root_for_adapter, observe_saves_for_journal,
         prune_save_snapshots, resolve_save_policy, save_history, scan_roots, scan_saves,
-        profile_for_save, reconstruct_save, SaveProfileRecord, SaveReconstruction,
-        ReconstructionCandidate,
+        profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
-        sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshot, StateMod,
-        StateReport, collect_state_report, render_state_report_markdown,
+        sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides,
+        collect_state_report, render_state_report_markdown,
         set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,
         set_profile_root_override, set_profile_root_target, show_profile_json, target_template,
         update_mod_config_install_root, write_executables, write_mod_config_json,

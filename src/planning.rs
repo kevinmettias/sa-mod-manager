@@ -14,7 +14,7 @@ mod run_outcome;
 pub(crate) use analysis::{
     AnalyzeOptions, analyze_package, analyze_package_with_options, detected_option_sources,
 };
-pub(crate) use apply::{apply_install_plan, apply_install_plan_with_overrides};
+pub(crate) use apply::apply_install_plan_with_overrides;
 pub(crate) use build::{
     ReadmeCopyInstallRoot, build_install_plan, readme_copy_install_root, sort_operations_for_apply,
 };
@@ -28,11 +28,8 @@ pub(crate) use content::{
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
 pub(crate) use print::print_install_plan;
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
-pub(crate) use run_lock::{RunLock, acquire_run_lock};
-pub(crate) use run::{
-    materialize_profile_for_run, materialize_profile_for_run_with_options, prepare_run,
-    PrepareRunOptions,
-};
+pub(crate) use run_lock::acquire_run_lock;
+pub(crate) use run::{materialize_profile_for_run_with_options, prepare_run, PrepareRunOptions};
 pub(crate) use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,
     read_run_outcome_for_journal, txid_from_journal, write_run_outcome,

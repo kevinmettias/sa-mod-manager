@@ -1,19 +1,5 @@
 ﻿use crate::prelude::*;
 
-pub(crate) fn launch_game_executable_from_arguments(
-    game_root: &Path,
-    args: &[String],
-    env: &BTreeMap<String, String>,
-) -> Result<std::process::Child, AppError>
-{
-    return launch_game_executable_for_variant(
-        game_root,
-        crate::settings::selected_variant(),
-        args,
-        env,
-    );
-}
-
 /// Launch the executable for a specific variant (the install's default when
 /// `variant` is `None`).
 pub(crate) fn launch_game_executable_for_variant(
