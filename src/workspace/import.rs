@@ -28,6 +28,20 @@ pub(crate) fn import_package_with_options(
             package.display()
         )));
     }
+    // A package of documents alone (a download link, a readme pointing at the
+    // real file) has nothing a profile could install; importing it would add an
+    // empty mod to the library and hide that the payload was never downloaded.
+    let has_plan = !report.install_candidates.is_empty()
+        || !report.manual_payloads.is_empty()
+        || !report.option_groups.is_empty();
+    if !has_plan
+    {
+        let file_count = report.entries.iter().filter(|entry| !entry.is_dir).count();
+        return Err(AppError::Usage(format!(
+            "{} has no installable content ({file_count} file(s), documentation only); download the real package or import the extracted mod folder instead",
+            package.display()
+        )));
+    }
     let mut effective_options = options.clone();
     if include_all_options
     {

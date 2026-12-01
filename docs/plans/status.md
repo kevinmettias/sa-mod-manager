@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A fourth GTA V batch (a wrapped nested-`.oiv` car plus a link-only placeholder
+archive) added one guard: `import` now refuses a documentation-only package
+(no install candidates, no manual payloads, no option groups) instead of
+creating an empty mod, with a smoke test and verification on the real
+`LINK.zip`. The Veneno package imported correctly as a nested OpenIV manual
+step.
+
 A third GTA V batch (three add-on/replace car packages) drove three more
 generalizations: the variant-folder vocabulary now treats add-on and replace
 distributions as one mutually exclusive choice, and sibling comparison runs at

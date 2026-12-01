@@ -39,6 +39,7 @@ The profile is a test fixture; restore the real profile with
 | 7 | Saints Row 3: Female Nude, 100 Percent Save; SA `GTASAsf.zip` and GTA IV `IVSAVEGAMES.rar` save packages | save/user-data packages no longer install into the game root; archive listing header no longer counted as an entry (F15) |
 | 8 | GTA V: More Gore 3.1.4.1 (`Readme.rtf` only), Ferrari Enzo add-on (`enzo02/dlc.rpf`), RER 1.2 (two nested `.oiv` + `pedhealth.meta`); RBFX 1.7 and RHS 1.1 bare `.oiv` packages | 3 imported into the GTA V `stress-test` profile (all payloads manual); bare `.oiv` import refused. RTF readme extraction and uncovered-payload naming fixed (F16, F17); dlclist and `.oiv` message recorded (F18, F19) |
 | 9 | GTA V cars: Pagani Huayra BC (`[Add-On]`/`[Replace]`), Mercedes 300SL Gullwing (`Add-on`/`Replace` under a wrapper), Ford GT (`ADD-ON`/`REPLACE` under a wrapper + `INSTRUCTION.txt`) | 3 imported into the GTA V `stress-test` profile. Add-on/replace choices detected at any depth, documentation filtered from payload naming, and `dlcpacks/<name>/dlc.rpf` gives the registration guidance (F20-F22) |
+| 10 | GTA V cars: Lamborghini Veneno (wrapper + single `.oiv`); `465626-LINK.zip` (a `.txt` link placeholder) | Veneno imported (nested `.oiv` is a manual OpenIV package). LINK.zip surveyed: it parses as an empty package, which the import now refuses (F23) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -377,6 +378,22 @@ suffix as well (and still from a bare `<folder>/dlc.rpf`), so Huayra reports
 folder `bc` and the 300SL reports `300sl` with the `dlclist.xml` entry. A
 generic `Files/dlc.rpf` names no pack and deliberately keeps the generic
 reason instead of inventing one.
+
+### F23. Documentation-only packages imported as empty mods
+
+`E:/Mods/Gta 5/Cars/465626-LINK.zip` contains a single `LINK.txt` whose whole
+content is a download URL. Analysis correctly found no candidates and no
+manual payloads (the text is documentation), but `import` still created a
+library entry and a mod config with no roots — an empty mod that hides the
+fact that the real payload was never downloaded.
+
+Fix: `import` refuses a package with no install candidates, no manual
+payloads and no option groups, naming the file count and telling the user to
+download the real package or import the extracted folder. The guard is
+structural (any documentation-only package, any game); a package whose only
+content is inside detected option groups is still importable. Covered by a
+CLI smoke test (a link-only zip is refused and no library entry appears) and
+verified on the real `LINK.zip`.
 
 ## Open GTA IV findings
 
