@@ -45,6 +45,16 @@ impl SanAndreasModUi
             {
                 self.export_telemetry();
             }
+            if ui
+                .button("Export state report…")
+                .on_hover_text(
+                    "Write `report state` (profile, mods, preflight, conflicts, dependencies, \
+                     baseline, trash) as Markdown or JSON",
+                )
+                .clicked()
+            {
+                self.export_state_report();
+            }
         });
         ui.separator();
         ui.heading("Recent Activity");
