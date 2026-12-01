@@ -18,6 +18,14 @@ const GAME_ROOT_FIELD_WIDTH: f32 = 340.0;
 const RUNNING_STATUS_RED: u8 = 120;
 const RUNNING_STATUS_GREEN: u8 = 190;
 const RUNNING_STATUS_BLUE: u8 = 120;
+const PATCH_OPERATIONS: [&str; 6] = [
+    "set-key",
+    "remove-key",
+    "replace-line",
+    "remove-line",
+    "insert-after",
+    "append-line",
+];
 const DETAILS_PANEL_MAX_HEIGHT: f32 = 360.0;
 const DETAIL_ROW_GAP: f32 = 8.0;
 const COMPACT_FIELD_WIDTH: f32 = 140.0;

@@ -310,7 +310,10 @@ missing key with the file's inferred separator (creating the section when
 needed), and report an unmatched remove. `profile-patch` gained `--key`,
 `--value` and `--section`; unit tests cover INI sections and token tables and a
 smoke test proves set/remove apply after a run and cleanup restores the
-original bytes. Remaining patch work: a UI editor and portable patch files.
+original bytes. The profile/Play panel now has the patch editor: it lists each
+target with its operation count and per-target removal, and adds operations
+(including key ops) through the picker and argument fields using the same
+validated add path as the CLI. Remaining patch work: portable patch files.
 
 A declared-dependency pass turned package metadata into an actionable
 dependency model (`workspace/declared_dependencies.rs`), general across games:

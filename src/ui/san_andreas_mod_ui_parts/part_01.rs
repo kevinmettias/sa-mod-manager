@@ -124,6 +124,14 @@ pub(super) struct UiInputs
     pub(super) save_retention_input: String,
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
+    /// Profile-patch editor: target path, operation and its arguments.
+    pub(super) patch_target: String,
+    pub(super) patch_operation: String,
+    pub(super) patch_match: String,
+    pub(super) patch_line: String,
+    pub(super) patch_key: String,
+    pub(super) patch_value: String,
+    pub(super) patch_section: String,
     /// OpenIV package builder inputs (GTA IV): chosen mod, target .rpf and the
     /// destination folder inside that archive.
     pub(super) oiv_mod_id: String,

@@ -210,8 +210,12 @@ patch:
    `remove-key` removes every matching line and reports an unmatched key.
    `profile-patch … --op set-key --key K --value V [--section S]` writes them;
    unit tests cover INI sections, token tables and parsing, and a smoke test
-   proves apply-and-restore. Still to come: a UI editor and expressing patches
-   as portable files for manual application.
+   proves apply-and-restore. **The editor is in the profile/Play panel**
+   ("Profile patches (applied after copies)"): it lists each target with its
+   operation count and per-target removal, and an operation picker plus target,
+   match, line, key, value and section fields add operations through the same
+   validated `add_profile_patch` path as the CLI. Still to come: expressing
+   patches as portable files for manual application.
 7. **Done: declared-dependency satisfaction.** `deps --declared [--profile
    name]` evaluates every enabled mod's package metadata `requires`/`conflicts`
    against the imported library through the same id/name/install-root/metadata

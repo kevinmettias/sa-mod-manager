@@ -632,6 +632,82 @@ impl SanAndreasModUi
         }
     }
 
+    /// Append one patch operation from the editor fields. Same validation as
+    /// the CLI: `add_profile_patch` parses the operation before saving it.
+    pub(super) fn add_profile_patch_from_inputs(&mut self)
+    {
+        let target = self.inputs.patch_target.trim().to_string();
+        if target.is_empty()
+        {
+            self.status = "enter a target path for the patch".to_string();
+            return;
+        }
+        let non_empty = |value: &str| {
+            let trimmed = value.trim();
+            return if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            };
+        };
+        let operation = self.inputs.patch_operation.clone();
+        let match_text = non_empty(&self.inputs.patch_match);
+        let line = non_empty(&self.inputs.patch_line);
+        let key = non_empty(&self.inputs.patch_key);
+        let value = non_empty(&self.inputs.patch_value);
+        let section = non_empty(&self.inputs.patch_section);
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match add_profile_patch(AddProfilePatch {
+            game_root: &game_root,
+            profile_name: &profile,
+            target: &target,
+            operation: &operation,
+            match_text: match_text.as_deref(),
+            line: line.as_deref(),
+            key: key.as_deref(),
+            value: value.as_deref(),
+            section: section.as_deref(),
+        })
+        {
+            Ok(()) => self.profile_patch_added(&profile, &operation, &target),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    fn profile_patch_added(&mut self, profile: &str, operation: &str, target: &str)
+    {
+        self.inputs.patch_match.clear();
+        self.inputs.patch_line.clear();
+        self.inputs.patch_key.clear();
+        self.inputs.patch_value.clear();
+        self.inputs.patch_section.clear();
+        self.last_error = None;
+        self.status = format!("{profile}: added {operation} patch for {target}");
+        self.refresh();
+    }
+
+    /// Remove every patch operation for one target (the target stays in the
+    /// editor so another operation can be added to it).
+    pub(super) fn remove_profile_patches_for_target(&mut self, target: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match clear_profile_patches(&game_root, &profile, Some(target))
+        {
+            Ok(removed) => self.profile_patches_removed(&profile, target, removed),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    fn profile_patches_removed(&mut self, profile: &str, target: &str, removed: usize)
+    {
+        self.inputs.patch_target = target.to_string();
+        self.last_error = None;
+        self.status = format!("{profile}: removed {removed} patch op(s) for {target}");
+        self.refresh();
+    }
+
     /// Create a profile already bound to a launch variant (for example `eflc`).
     /// The name comes from the New profile box, or the variant id, with a
     /// numeric suffix when taken. The variant is also selected for this session.
