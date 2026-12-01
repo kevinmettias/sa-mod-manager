@@ -52,7 +52,8 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   contain saves, and snapshots preserve the `Profiles/<id>` subtree.
 - **Bootstrap** — FusionFix, combined ASI loader, `common`/`pc`/`update` data
   and DXVK are reported by `bootstrap verify`; they are not installed
-  automatically.
+  automatically. FusionFix is required only for Complete Edition (a legacy
+  install without it is a warning, not an error).
 
 ## Saints Row
 

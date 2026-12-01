@@ -201,12 +201,17 @@ fn collect_gta_iv_bootstrap(game_root: &Path) -> BootstrapReport
         false,
         &mut checks,
     );
+    // Complete Edition effectively requires FusionFix; a legacy install can run
+    // without it, so a missing copy there is only a warning.
+    let complete_edition = fs::read_to_string(game_root.join("update").join("update.txt"))
+        .map(|text| text.to_ascii_lowercase().contains("complete edition"))
+        .unwrap_or(false);
     check_file(
         game_root,
         "fusionfix",
         "GTAIV.EFLC.FusionFix",
         "plugins/GTAIV.EFLC.FusionFix.asi",
-        true,
+        complete_edition,
         &mut checks,
     );
     let loader = ["dinput8.dll", "dsound.dll"]
@@ -283,6 +288,45 @@ pub(crate) fn learn_bootstrap_baseline(game_root: &Path) -> Result<PathBuf, AppE
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn gta_iv_fusionfix_is_required_only_for_complete_edition()
+    {
+        let legacy = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-iv-legacy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(legacy.join("common")).expect("create fixture");
+        fs::create_dir_all(legacy.join("pc")).expect("create fixture");
+        fs::write(legacy.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let legacy_report = collect_bootstrap_report(&legacy);
+        assert_eq!(legacy_report.errors, 0);
+        assert!(legacy_report
+            .checks
+            .iter()
+            .any(|check| check.id == "fusionfix" && !check.present));
+        fs::remove_dir_all(&legacy).expect("remove fixture");
+
+        let ce = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-iv-ce-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(ce.join("common")).expect("create fixture");
+        fs::create_dir_all(ce.join("pc")).expect("create fixture");
+        fs::create_dir_all(ce.join("update")).expect("create fixture");
+        fs::write(ce.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(ce.join("update").join("update.txt"), "Complete Edition")
+            .expect("write fixture");
+        let ce_report = collect_bootstrap_report(&ce);
+        assert!(ce_report.errors >= 1);
+        assert!(ce_report
+            .checks
+            .iter()
+            .any(|check| check.id == "fusionfix" && check.required && !check.ok));
+        fs::remove_dir_all(&ce).expect("remove fixture");
+    }
 
     #[test]
     fn missing_required_bootstrap_is_an_error()
