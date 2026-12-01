@@ -138,6 +138,13 @@ adopted identity files as “already in place” in `plan-run`/preview instead o
 counting them as copies, and added a doctor `saves` finding (resolved folder +
 save count) across every adapter — on the real SR2 install: 3 saves.
 
+A ninth pass recognised Juiced’s full patch shape (unpatched backup
+`SR2_pc.exe.bak`/`sr2_pc_unpatched.exe`, `patches/xdelta3.exe` assets, `.vcdiff`
+packages flagged as manual patcher work), scanned `Juiced/logs/` for failing
+`Mods/` entries (placeholders ignored), and matched adopted `Mods/<name>` folders
+to already-imported mod ids so adoption reuses configs instead of duplicating
+them.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
