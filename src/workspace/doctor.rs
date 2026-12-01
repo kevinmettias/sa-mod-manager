@@ -179,6 +179,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_modloader_log_findings(game_root, &mut findings);
     let activated_profile = collect_modloader_ini_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    collect_dependency_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
         game_root,
@@ -371,9 +372,82 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
         ),
         None => println!("outcome: none (materialized run or no run recorded)"),
     }
+    if let Some(outcome) = &report.last_run
+        && outcome.result != RUN_RESULT_SUCCESS
+    {
+        println!("failed run profile: {}", outcome.profile);
+        if let Some(journal) = &report.latest_journal
+        {
+            print_journal_mods(journal);
+        }
+    }
     print_tail(&game_root.join("modloader").join("modloader.log"), "modloader.log", 30);
     print_tail(&game_root.join("cleo.log"), "cleo.log", 20);
+    for name in ["CrashInfo.log", "crashinfo.log"]
+    {
+        let path = game_root.join(name);
+        if path.is_file()
+        {
+            print_tail(&path, name, 30);
+            break;
+        }
+    }
     return Ok(());
+}
+
+/// The mods a run applied, read from its journal, so a failed launch can be
+/// narrowed to the profile it ran under.
+fn print_journal_mods(journal: &str)
+{
+    let Ok(text) = fs::read_to_string(journal) else {
+        return;
+    };
+    let mut mods: Vec<String> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("profile_mod="))
+        .filter_map(|value| value.split('|').next())
+        .map(ToString::to_string)
+        .collect();
+    mods.sort();
+    mods.dedup();
+    if !mods.is_empty()
+    {
+        println!("mods in run: {}", mods.join(", "));
+    }
+}
+
+/// Report catalog dependencies that are expected but absent. Optional entries
+/// stay silent so a disabled optional mod does not turn into a warning.
+fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    for status in super::dependencies::collect_dependency_status(game_root)
+    {
+        if status.found || status.optional
+        {
+            continue;
+        }
+        let mut draft = FindingDraft::new(
+            "dependencies",
+            &format!("dependency.{}.missing", status.id),
+            Severity::Info,
+            &format!("{} is not installed", status.name),
+        )
+        .detail(if status.required_by.is_empty()
+        {
+            "Listed in the dependency catalog and not detected in this install.".to_string()
+        } else
+        {
+            format!("Required by: {}", status.required_by.join(", "))
+        });
+        if status.has_source
+        {
+            draft = draft.fix(&format!(
+                "Fetch it explicitly with `fetch {} --yes`",
+                status.id
+            ));
+        }
+        draft.push(findings);
+    }
 }
 
 fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>)
