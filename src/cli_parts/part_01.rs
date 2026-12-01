@@ -192,6 +192,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "games" => handle_games_command(arguments),
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
+        "report" => handle_report_command(arguments),
         "logs" => handle_logs_command(arguments),
         HELP_COMMAND | HELP_FLAG | HELP_SHORT_FLAG => {
             match arguments.first()

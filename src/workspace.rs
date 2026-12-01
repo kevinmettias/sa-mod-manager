@@ -20,6 +20,7 @@ mod saves;
 mod scan;
 mod separators;
 mod state;
+mod state_report;
 
 pub(crate) use adopt::{
     AdoptCandidate, AdoptReport, DirectChange, collect_adopt_report,
@@ -71,3 +72,6 @@ pub(crate) use saves::{
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
+pub(crate) use state_report::{
+    StateMod, StateReport, collect_state_report, render_state_report_markdown,
+};

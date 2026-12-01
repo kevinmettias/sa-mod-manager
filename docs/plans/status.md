@@ -31,7 +31,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
 5. [ ] Archive passwords, deep nested inspection, installer-payload refusal.
 6. [ ] Package-shape classification and review gating.
-7. [ ] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation.
+7. [~] Dependency catalog, explicit opt-in fetch, `report state`, deeper crash correlation. `report state` is implemented (Markdown/JSON); dependency catalog, fetch and crash correlation remain.
 8. [ ] Adversarial journal/archive test matrix, architecture docs, full real-game e2e of activation/incremental/cleanup.
 9. [ ] Naming-debt cleanup and UI polish.
 10. [ ] Saints Row 2/3 adapters (VPP/xdelta/Juiced) after GTA IV proves the seam.

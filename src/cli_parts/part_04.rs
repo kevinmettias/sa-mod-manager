@@ -40,6 +40,64 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = None;
+    let mut output = None;
+    let mut subcommand = "state".to_string();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => subcommand = other.to_string(),
+        }
+    }
+    if subcommand != "state"
+    {
+        return Err(AppError::Usage(format!(
+            "unknown report subcommand `{subcommand}`; expected state"
+        )));
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let report = collect_state_report(&game_root)?;
+    let text = if json
+    {
+        serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize state report: {err}")))?
+    }
+    else
+    {
+        render_state_report_markdown(&report)
+    };
+    if let Some(path) = output
+    {
+        fs::write(&path, format!("{text}\n"))
+            .with_context(|| format!("write state report {}", path.display()))?;
+        println!("report: {}", path.display());
+        return Ok(());
+    }
+    println!("{text}");
+    return Ok(());
+}
+
 fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
