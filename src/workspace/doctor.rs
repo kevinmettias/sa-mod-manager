@@ -326,6 +326,65 @@ fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
     .push(findings);
 }
 
+/// Juiced appends to `Juiced/logs/`; placeholder files there have no extension.
+/// Real logs are scanned for error/failure/exception lines so a failing
+/// `Mods/<folder>` entry is visible without digging through the files.
+fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let logs = game_root.join("Juiced").join("logs");
+    let files = collect_files_recursive(&logs).unwrap_or_default();
+    let mut log_files: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|path| path.extension().is_some())
+        .collect();
+    if log_files.is_empty()
+    {
+        return;
+    }
+    log_files.sort();
+    let mut error_lines = 0usize;
+    let mut evidence = Vec::new();
+    for file in &log_files
+    {
+        let Ok(text) = read_capped(file, MAX_LOG_TAIL_BYTES) else {
+            continue;
+        };
+        for line in text.lines()
+        {
+            let lower = line.to_ascii_lowercase();
+            if lower.contains("error") || lower.contains("failed") || lower.contains("exception")
+            {
+                error_lines += 1;
+                if evidence.len() < 3
+                {
+                    let name = file.file_name().and_then(OsStr::to_str).unwrap_or("log");
+                    evidence.push(format!("{name}: {}", line.trim()));
+                }
+            }
+        }
+    }
+    FindingDraft::new(
+        "content",
+        "saints-row.juiced_logs",
+        Severity::Info,
+        &format!("{} Juiced log file(s) found", log_files.len()),
+    )
+    .detail(logs.display().to_string())
+    .push(findings);
+    if error_lines > 0
+    {
+        FindingDraft::new(
+            "content",
+            "saints-row.juiced_log_errors",
+            Severity::Warning,
+            &format!("Juiced logs report {error_lines} error line(s)"),
+        )
+        .detail("A failing Mods/<folder> entry usually appears in these lines.")
+        .evidence(evidence)
+        .push(findings);
+    }
+}
+
 fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorReport
 {
     let mut findings = Vec::new();
@@ -544,6 +603,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
                 .push(&mut findings);
             }
         }
+        collect_saints_row_juiced_log_findings(game_root, &mut findings);
     }
     for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
     {
@@ -2114,6 +2174,14 @@ mod tests
         fs::create_dir_all(root.join("patches")).expect("create fixture");
         fs::write(root.join("patches").join("xdelta3.exe"), b"exe")
             .expect("write fixture");
+        fs::create_dir_all(root.join("Juiced").join("logs")).expect("create fixture");
+        fs::write(root.join("Juiced").join("logs").join("LOGSHERE"), b"placeholder")
+            .expect("write fixture");
+        fs::write(
+            root.join("Juiced").join("logs").join("game.log"),
+            "loaded mods\nERROR: SomeMod failed to load\n",
+        )
+        .expect("write fixture");
         fs::write(root.join("Mods").join("SomeMod").join("a.xtbl"), b"x")
             .expect("write fixture");
 
@@ -2136,6 +2204,17 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "saints-row.patch_assets"));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "saints-row.juiced_logs"));
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.juiced_log_errors"
+                && finding
+                    .evidence
+                    .iter()
+                    .any(|line| line.contains("SomeMod failed"))
+        }));
         assert!(!report
             .findings
             .iter()
