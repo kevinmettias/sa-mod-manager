@@ -70,6 +70,7 @@ cargo run -- doctor --fix
 cargo run -- profile-ignore <profile> weapon.dat
 cargo run -- profile-priority <profile> "Proper Fixes" 80
 cargo run -- profile-skip <profile> "*.cs"      # do not materialize these files
+cargo run -- profile-winner <profile> "CLEO/shared.cs" <mod-id>  # force a file winner
 
 # Save policy, snapshots, and provenance
 cargo run -- saves discover
