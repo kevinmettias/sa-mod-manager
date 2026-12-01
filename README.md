@@ -26,6 +26,38 @@ cargo run -- dry-install "E:\Mods\GTa Sa\Improved_Streaming.zip" --profile vanil
 cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
 ```
 
+## Diagnostics, saves, adoption, and activation
+
+The current development branch adds SA-specific capabilities on top of the existing install model:
+
+```powershell
+# Read-only health report (logs, CLEO, bootstrap, ModLoader priorities, last run)
+cargo run -- doctor --game "F:\SteamLibrary\steamapps\common\Grand Theft Auto San Andreas"
+cargo run -- doctor --json --strict
+cargo run -- last-run
+
+# Save policy, snapshots, and provenance
+cargo run -- saves discover
+cargo run -- saves policy
+cargo run -- saves snapshot
+cargo run -- saves history
+
+# Discover the installed game without copying anything
+cargo run -- adopt --json
+
+# Verify the clean 1.0/LAA exe, Silent ASI, ModLoader, CLEO, Essentials, OLA
+cargo run -- bootstrap verify
+cargo run -- bootstrap verify --learn
+
+# Activate the managed ModLoader profile for a plain Steam launch
+cargo run -- prepare-run <profile> --activate
+# Restore everything except a ModLoader-rewritten modloader.ini
+cargo run -- cleanup-run "<journal>" --keep-ini
+```
+
+`prepare-run` now skips files whose destination already matches the source, so a second
+materialization of a large profile only writes real changes.
+
 `ui` opens the native desktop manager. It currently covers manager initialization, profile selection
 and creation, imported mod library review, package analysis/import, profile membership, per-profile
 enable/disable toggles, load order editing, infrastructure status, ephemeral launch, and cleanup from
@@ -34,7 +66,7 @@ the generated journal.
 `install` exists, but use `dry-install` first. It extracts to `.sa-mod-manager/staging`, copies only planned roots, backs up overwritten files, and writes a transaction journal.
 
 ```powershell
-cargo run -- install "E:\Mods\GTa Sa\New\Gravity_Fix.7z" --profile vanilla-plus
+cargo run -- install "E:\Mods\GTa Sa\New\Gravity_Fix.7z" --profile vanilla-plus --permanent
 cargo run -- rollback ".sa-mod-manager\journals\<transaction>.journal"
 ```
 
