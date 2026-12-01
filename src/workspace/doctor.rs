@@ -434,6 +434,28 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         .detail(game_root.join("update").display().to_string())
         .push(&mut findings);
     }
+    if game_root.join("x64").is_dir()
+    {
+        FindingDraft::new(
+            "layout",
+            "gta-v.x64",
+            Severity::Info,
+            "x64/ data folder present",
+        )
+        .detail(game_root.join("x64").display().to_string())
+        .push(&mut findings);
+    }
+    else
+    {
+        FindingDraft::new(
+            "layout",
+            "gta-v.x64_missing",
+            Severity::Warning,
+            "x64/ data folder is missing",
+        )
+        .detail("A normal GTA V install has an x64/ folder beside the executable.")
+        .push(&mut findings);
+    }
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);

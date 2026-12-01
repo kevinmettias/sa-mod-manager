@@ -58,13 +58,15 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
 ## GTA V (Legacy and Enhanced)
 
 - **Layout** — `GTA5.exe` (Legacy) and/or `GTA5_Enhanced.exe` (Enhanced),
-  `PlayGTAV.exe` launcher, `update/`, `common/`, `platform/`, `x64*.rpf`,
-  `mods/` (OpenIV), `lml/` (Lenny's Mod Loader). Both executables may coexist;
-  each becomes a variant (`gtav-legacy`, `gtav-enhanced`).
+  `PlayGTAV.exe` launcher, `update/`, `x64/`, root `*.rpf` archives
+  (`common.rpf`, ...), `mods/` (OpenIV), `lml/` (Lenny's Mod Loader), and
+  `BattlEye/` when anti-cheat is enabled. Both executables may coexist; each
+  becomes a variant (`gtav-legacy`, `gtav-enhanced`).
 - **Loose placement** — ASI plugins and ScriptHookV loaders (`ScriptHookV.dll`,
-  `dinput8.dll`) stay at the game root; ScriptHookVDotNet `*.net.dll` scripts go
-  to `scripts/`; packages carrying `update/`, `common/`, `platform/`, `x64/`,
-  `mods/`, `lml/`, `scripts/`, `plugins/` keep the whole overlay-relative prefix.
+  `dinput8.dll` or `version.dll`) stay at the game root; ScriptHookVDotNet
+  `*.net.dll` scripts go to `scripts/`; packages carrying `update/`, `x64/`,
+  `mods/`, `lml/`, `scripts/`, `plugins/` keep the whole overlay-relative
+  prefix.
 - **RPF/DLC edits** — `update.rpf` and `dlcpacks` content is review-gated and
   never edited by the manager; use OpenIV (or an `.oiv`) manually. Build the
   package with `oiv export` or the Game tab’s OIV builder, apply it in OpenIV,
@@ -73,8 +75,8 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
 - **Saves** — `Documents\Rockstar Games\GTA V\Profiles\<id>\SGTA5xxxx`;
   discovery, snapshots and restore preserve the `Profiles/<id>` subtree.
 - **Bootstrap** — `bootstrap verify` reports the executable, `dinput8.dll`
-  (or `version.dll` proxy), `ScriptHookV.dll`, `update/`, `common/`,
-  `platform/`, `scripts/` and `mods/`; nothing is installed automatically.
+  (or `version.dll` proxy), `ScriptHookV.dll`, `update/` and `x64/` (required),
+  plus optional `scripts/` and `mods/`; nothing is installed automatically.
   `doctor` reads `ScriptHookV.log`/`ScriptHookVDotNet.log`, warns about missing
   loaders (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), and reports
   whether `mods/update/update.rpf` is active.

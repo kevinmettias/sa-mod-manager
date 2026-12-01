@@ -241,9 +241,8 @@ fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
         false,
         &mut checks,
     );
-    check_dir(game_root, "update", "Update overlay", "update", false, &mut checks);
-    check_dir(game_root, "common", "GTA V common data", "common", false, &mut checks);
-    check_dir(game_root, "platform", "GTA V platform data", "platform", false, &mut checks);
+    check_dir(game_root, "update", "Update overlay", "update", true, &mut checks);
+    check_dir(game_root, "x64", "GTA V x64 data", "x64", true, &mut checks);
     check_dir(game_root, "scripts", "Scripts folder", "scripts", false, &mut checks);
     check_dir(game_root, "mods", "OpenIV mods folder", "mods", false, &mut checks);
     let errors = checks
@@ -362,6 +361,37 @@ pub(crate) fn learn_bootstrap_baseline(game_root: &Path) -> Result<PathBuf, AppE
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn gta_v_bootstrap_requires_update_and_x64_data()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-v-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("update")).expect("create fixture");
+        fs::create_dir_all(root.join("x64")).expect("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
+        let report = collect_bootstrap_report(&root);
+        assert_eq!(report.errors, 0);
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.id == "update" && check.ok));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.id == "x64" && check.ok));
+        fs::remove_dir_all(root.join("x64")).expect("remove fixture");
+        let missing = collect_bootstrap_report(&root);
+        assert!(missing.errors >= 1);
+        assert!(missing
+            .checks
+            .iter()
+            .any(|check| check.id == "x64" && check.required && !check.ok));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn gta_iv_fusionfix_is_required_only_for_complete_edition()
