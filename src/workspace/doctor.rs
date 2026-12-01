@@ -256,41 +256,46 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         .push(&mut findings);
     }
     // Juiced is the SR2 patch that loads Mods/<folder> content.
-    let juiced = game_root.join("Juiced").is_dir()
-        || game_root.join("JuicedPatch.exe").is_file()
-        || game_root.join("JuicedSteamXDel.bat").is_file();
-    if juiced
+    if install.adapter == GameAdapterId::SaintsRow2
     {
-        FindingDraft::new(
-            "bootstrap",
-            "saints-row.juiced",
-            Severity::Info,
-            "Juiced patch detected",
-        )
-        .detail("SR2 loads Mods/<folder> content through Juiced.")
-        .push(&mut findings);
-    }
-    if game_root.join("SR2_pc.exe.bak").is_file()
-    {
-        FindingDraft::new(
-            "bootstrap",
-            "saints-row.patched_exe_backup",
-            Severity::Info,
-            "Patched executable backup present (SR2_pc.exe.bak)",
-        )
-        .detail("A patch replaced SR2_pc.exe and kept the original beside it.")
-        .push(&mut findings);
-    }
-    if mods.is_dir() && !juiced && count_files(&mods) > 0
-    {
-        FindingDraft::new(
-            "content",
-            "saints-row.mods_without_juiced",
-            Severity::Warning,
-            "Mods/ has content but the Juiced patch was not found",
-        )
-        .detail("SR2 does not load Mods/ folders on its own; those mods will not load without Juiced.")
-        .push(&mut findings);
+        let juiced = game_root.join("Juiced").is_dir()
+            || game_root.join("JuicedPatch.exe").is_file()
+            || game_root.join("JuicedSteamXDel.bat").is_file();
+        if juiced
+        {
+            FindingDraft::new(
+                "bootstrap",
+                "saints-row.juiced",
+                Severity::Info,
+                "Juiced patch detected",
+            )
+            .detail("SR2 loads Mods/<folder> content through Juiced.")
+            .push(&mut findings);
+        }
+        if game_root.join("SR2_pc.exe.bak").is_file()
+        {
+            FindingDraft::new(
+                "bootstrap",
+                "saints-row.patched_exe_backup",
+                Severity::Info,
+                "Patched executable backup present (SR2_pc.exe.bak)",
+            )
+            .detail("A patch replaced SR2_pc.exe and kept the original beside it.")
+            .push(&mut findings);
+        }
+        if mods.is_dir() && !juiced && count_files(&mods) > 0
+        {
+            FindingDraft::new(
+                "content",
+                "saints-row.mods_without_juiced",
+                Severity::Warning,
+                "Mods/ has content but the Juiced patch was not found",
+            )
+            .detail(
+                "SR2 does not load Mods/ folders on its own; those mods will not load without Juiced.",
+            )
+            .push(&mut findings);
+        }
     }
     for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
     {

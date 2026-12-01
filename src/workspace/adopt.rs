@@ -64,12 +64,12 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                     &["mods", "scripts", "lml", "plugins"],
                 ));
             }
-            GameAdapterId::SaintsRow2 => {
-                return Ok(collect_saints_row2_adopt(game_root, &install));
-            }
-            GameAdapterId::GtaSa
+            GameAdapterId::SaintsRow2
             | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered => {}
+            | GameAdapterId::SaintsRow3Remastered => {
+                return Ok(collect_saints_row_adopt(game_root, &install));
+            }
+            GameAdapterId::GtaSa => {}
         }
     }
     let profile = read_active_profile(game_root);
@@ -112,13 +112,22 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     });
 }
 
-/// Saints Row 2 mods live as folders under the game-root `Mods/` directory,
-/// loaded by the Juiced patch. Each subfolder becomes one identity root.
-fn collect_saints_row2_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
+/// Saints Row mods live as folders under the game-root `Mods/` directory (loaded
+/// by Juiced on SR2). Each subfolder becomes one identity root.
+fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptReport
 {
     let mut candidates = Vec::new();
-    let mods_root = game_root.join("Mods");
-    if let Ok(entries) = fs::read_dir(&mods_root)
+    let mods_root = ["Mods", "mods"]
+        .iter()
+        .map(|name| game_root.join(name))
+        .find(|path| path.is_dir());
+    let prefix = mods_root
+        .as_ref()
+        .and_then(|path| path.file_name())
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Mods".to_string());
+    if let Some(mods_root) = mods_root
+        && let Ok(entries) = fs::read_dir(&mods_root)
     {
         for entry in entries.filter_map(|entry| entry.ok())
         {
@@ -139,24 +148,38 @@ fn collect_saints_row2_adopt(game_root: &Path, install: &GameInstall) -> AdoptRe
                 .map(|metadata| metadata.len())
                 .sum();
             candidates.push(AdoptCandidate {
-                folder: format!("Mods/{name}"),
+                folder: format!("{prefix}/{name}"),
                 path: path.display().to_string(),
                 files: files.len(),
                 bytes,
                 matched_mod: None,
                 confidence: 0.0,
-                evidence: vec![format!("Mods/{name}/ tree")],
+                evidence: vec![format!("{prefix}/{name}/ tree")],
             });
         }
     }
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
     let mut bootstrap = Vec::new();
-    for (label, relative) in [
-        ("SR2_pc.exe", "SR2_pc.exe"),
-        ("Patched exe backup", "SR2_pc.exe.bak"),
-        ("Juiced patch", "Juiced"),
-        ("Juiced launcher", "JuicedSteamXDel.bat"),
-    ] {
+    let bootstrap_items: &[(&str, &str)] = match install.adapter
+    {
+        GameAdapterId::SaintsRow2 => &[
+            ("SR2_pc.exe", "SR2_pc.exe"),
+            ("Patched exe backup", "SR2_pc.exe.bak"),
+            ("Juiced patch", "Juiced"),
+            ("Juiced launcher", "JuicedSteamXDel.bat"),
+        ],
+        GameAdapterId::SaintsRow3 => &[
+            ("SaintsRowTheThird.exe", "SaintsRowTheThird.exe"),
+            ("packfiles/pc", "packfiles/pc"),
+        ],
+        GameAdapterId::SaintsRow3Remastered => &[
+            ("SRTTR.exe", "SRTTR.exe"),
+            ("steam_api64.dll", "steam_api64.dll"),
+        ],
+        _ => &[],
+    };
+    for (label, relative) in bootstrap_items
+    {
         if game_root.join(relative).exists()
         {
             bootstrap.push(format!("{label}: {relative}"));
@@ -173,7 +196,7 @@ fn collect_saints_row2_adopt(game_root: &Path, install: &GameInstall) -> AdoptRe
         direct_changes: Vec::new(),
         warnings: vec![
             format!("adapter: {}", install.adapter.as_str()),
-            "Adopted Mods/ folders are referenced in place; nothing is copied.".to_string(),
+            "Adopted mod folders are referenced in place; nothing is copied.".to_string(),
             "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
                 .to_string(),
         ],

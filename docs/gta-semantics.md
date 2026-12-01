@@ -104,11 +104,12 @@ mod loader or the packer's tool, then import the loose result.
 
 Saints Row specifics:
 
-- **Mods folder** — SR2 mods are folders under the game-root `Mods/` directory,
-  loaded by the Juiced patch (`Juiced/`, `JuicedSteamXDel.bat`). `adopt` lists each
-  `Mods/<folder>` as an identity root (referenced in place, nothing copied);
-  `doctor` reports the Mods inventory, detects Juiced and a patched
-  `SR2_pc.exe.bak`, and warns when Mods content exists without Juiced.
+- **Mods folder** — SR mods are folders under the game-root `Mods/` directory
+  (Juiced loads them on SR2; SR3/Remastered use the same folder name where mods
+  are loose). `adopt` lists each `Mods/<folder>` as an identity root (referenced
+  in place, nothing copied); `doctor` reports the Mods inventory and, on SR2,
+  detects Juiced and a patched `SR2_pc.exe.bak` and warns when Mods content
+  exists without Juiced.
 - **Saves** — SR2: `%LOCALAPPDATA%\THQ\Saints Row 2` (`*.bbsave`,
   `profile.dat`, `settings.dat`). SR3/Remastered: Steam cloud
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a
