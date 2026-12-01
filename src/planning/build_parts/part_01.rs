@@ -552,13 +552,14 @@ fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
     };
 }
 
-/// A Saints Row package that carries a `Mods/` (or `packfiles/`) tree keeps that
-/// tree; `Mods/<mod>` is how SR2's Juiced patch discovers its mods.
+/// A Saints Row package that carries a `Mods/`, `packfiles/` or (Remastered)
+/// `cache/` tree keeps that tree; `Mods/<mod>` is how SR2's Juiced patch
+/// discovers its mods, and Remastered keeps its `.vpp_pc` archives in `cache/`.
 fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     let normalized = normalize_path(source);
     let first = normalized.split('/').next()?.to_ascii_lowercase();
-    if first != "mods" && first != "packfiles"
+    if first != "mods" && first != "packfiles" && first != "cache"
     {
         return None;
     }

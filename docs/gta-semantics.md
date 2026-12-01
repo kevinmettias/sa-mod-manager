@@ -94,8 +94,9 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
 
 Detection is implemented (`SR2_pc.exe`, `SaintsRowTheThird.exe`, `SRTTR.exe`), along
 with instances, profiles, saves and launch selection. Placement is loose: files are
-copied to the game root through the normal journal/backup path, and a `Mods/` (or
-`packfiles/`) tree already in a package keeps its relative layout — an SR2 package
+copied to the game root through the normal journal/backup path, and a `Mods/`,
+`packfiles/` (legacy SR3) or `cache/` (Remastered archives) tree already in a
+package keeps its relative layout — an SR2 package
 carrying `Mods/<mod>/…` materializes exactly there, which is what Juiced loads.
 VPP/xdelta/Juiced archive editing is
 not implemented — packages containing `.vpp_pc` are classified `img-pack` and require
