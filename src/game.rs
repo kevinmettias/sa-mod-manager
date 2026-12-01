@@ -372,6 +372,20 @@ fn discover_saints_row(root: &Path) -> Option<GameInstall>
     {
         return None;
     };
+    // Alternate launch targets that ship beside the main executable.
+    let mut executables = vec![exe.to_string()];
+    let alternates: &[&str] = match adapter
+    {
+        GameAdapterId::SaintsRow3 => &["SaintsRowTheThird_DX11.exe", "game_launcher.exe"],
+        _ => &[],
+    };
+    for alternate in alternates
+    {
+        if root.join(alternate).is_file()
+        {
+            executables.push(alternate.to_string());
+        }
+    }
     return Some(GameInstall {
         id: install_id(adapter, root),
         adapter,
@@ -380,7 +394,7 @@ fn discover_saints_row(root: &Path) -> Option<GameInstall>
         variants: vec![GameVariant {
             id: variant_id.to_string(),
             display_name: adapter.display_name().to_string(),
-            executables: vec![exe.to_string()],
+            executables,
             episodes: Vec::new(),
             strategies: StrategySelection::saints_row(),
             evidence: vec![format!("executable: {exe}")],
@@ -440,6 +454,22 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn saints_row3_lists_alternate_launchers()
+    {
+        let root = temp_root("sr3-exes");
+        fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("SaintsRowTheThird_DX11.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("game_launcher.exe"), b"exe").expect("write fixture");
+        let install = discover_install_at(&root).expect("SR3 is detected");
+        assert_eq!(install.adapter, GameAdapterId::SaintsRow3);
+        let executables = &install.variants[0].executables;
+        assert!(executables.contains(&"SaintsRowTheThird.exe".to_string()));
+        assert!(executables.contains(&"SaintsRowTheThird_DX11.exe".to_string()));
+        assert!(executables.contains(&"game_launcher.exe".to_string()));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

@@ -118,6 +118,9 @@ Saints Row specifics:
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a
   `Documents\My Games` fallback. Both are scanned and snapshotted by the
   adapter.
+- **Launch** — SR3 exposes `SaintsRowTheThird.exe` plus `SaintsRowTheThird_DX11.exe`
+  and `game_launcher.exe` when present, so a profile can pin the DX11 build or
+  the launcher; Remastered uses `SRTTR.exe`.
 - **Preflight** — on SR2, warns when a profile deploys `Mods/` content but the
   Juiced patch is missing (it would never load), and when vanilla `.vpp_pc`
   archives are replaced wholesale (each is backed up first; changes are

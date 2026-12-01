@@ -423,10 +423,10 @@ fn identity_mod_ids<'a>(mods: &'a [IndexedMod], game_root: &Path) -> BTreeSet<&'
         .collect();
 }
 
-/// Saints Row 2 hazards visible from content alone: `Mods/` content that Juiced
-/// is not installed to load, and wholesale vanilla `.vpp_pc` replacements (huge
-/// backups, all-or-nothing changes).
-pub(crate) fn collect_saints_row2_warnings(
+/// Saints Row hazards visible from content alone: SR2 `Mods/` content that
+/// Juiced is not installed to load, and wholesale vanilla `.vpp_pc` replacements
+/// (huge backups, all-or-nothing changes).
+pub(crate) fn collect_saints_row_warnings(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<Vec<String>, AppError>
@@ -465,7 +465,10 @@ pub(crate) fn collect_saints_row2_warnings(
     let juiced = game_root.join("Juiced").is_dir()
         || game_root.join("JuicedPatch.exe").is_file()
         || game_root.join("JuicedSteamXDel.bat").is_file();
-    if mods_files > 0 && !juiced
+    let sr2 = discover_install_at(game_root)
+        .map(|install| install.adapter == GameAdapterId::SaintsRow2)
+        .unwrap_or(false);
+    if sr2 && mods_files > 0 && !juiced
     {
         warnings.push(format!(
             "this profile deploys {mods_files} file(s) under Mods/ but the Juiced patch was not found; SR2 will not load them"
@@ -862,6 +865,8 @@ mod tests
             std::process::id(),
             unix_now()
         ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("SR2_pc.exe"), b"exe").expect("write fixture");
         let state = state_directory(&root);
         let source_root = state.join("library").join("sr").join("source");
         fs::create_dir_all(source_root.join("mods")).expect("create fixture");
@@ -890,7 +895,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let warnings = collect_saints_row2_warnings(&root, "p").expect("warnings");
+        let warnings = collect_saints_row_warnings(&root, "p").expect("warnings");
         assert!(warnings.iter().any(|line| line.contains("Juiced")));
         assert!(warnings.iter().any(|line| line.contains(".vpp_pc")));
         fs::remove_dir_all(&root).expect("remove fixture");

@@ -264,16 +264,24 @@ pub(crate) fn preflight_profile_verified(
             )),
         }
     }
-    // Saints Row 2: Mods/ content without Juiced, and wholesale vpp replacements.
+    // Saints Row: Mods/ content without Juiced (SR2), and wholesale vpp
+    // replacements (all Saints Row games).
     if discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::SaintsRow2)
+        .map(|install| {
+            matches!(
+                install.adapter,
+                GameAdapterId::SaintsRow2
+                    | GameAdapterId::SaintsRow3
+                    | GameAdapterId::SaintsRow3Remastered
+            )
+        })
         .unwrap_or(false)
     {
-        match super::compat::collect_saints_row2_warnings(game_root, profile_name)
+        match super::compat::collect_saints_row_warnings(game_root, profile_name)
         {
             Ok(warnings) => outcome.warnings.extend(warnings),
             Err(err) => outcome.warnings.push(format!(
-                "Saints Row 2 content hazards could not be checked against profile content: {err}"
+                "Saints Row content hazards could not be checked against profile content: {err}"
             )),
         }
     }
