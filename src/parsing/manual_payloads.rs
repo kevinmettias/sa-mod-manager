@@ -40,7 +40,7 @@ pub(crate) fn collect_manual_payloads(
             });
             continue;
         }
-        if covered.contains(&path.to_ascii_lowercase())
+        if is_documentation_path(&path) || covered.contains(&path.to_ascii_lowercase())
         {
             continue;
         }
@@ -150,13 +150,9 @@ pub(crate) fn synthesize_unrecognized_payloads(
             continue;
         }
         let top = path.split('/').next().unwrap_or(&path).to_string();
-        let name = path.rsplit('/').next().unwrap_or(&path);
-        // Documentation is never payload, whether it names the top folder or is
-        // one file inside an otherwise-planned folder.
-        let is_documentation = top.is_empty()
-            || is_documentation_name(&top)
-            || is_documentation_name(name);
-        if is_documentation
+        // Documentation is never payload: a documentation file, or anything
+        // under an example/template/docs folder.
+        if top.is_empty() || is_documentation_path(&path)
         {
             continue;
         }
@@ -187,6 +183,27 @@ pub(crate) fn synthesize_unrecognized_payloads(
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
     return payloads;
+}
+
+/// Whether a package path is documentation rather than installable payload:
+/// a documentation file name, or any folder segment named as an example,
+/// sample, template or docs folder.
+pub(crate) fn is_documentation_path(path: &str) -> bool
+{
+    let parts: Vec<&str> = path
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    let Some(name) = parts.last() else {
+        return false;
+    };
+    if is_documentation_name(name)
+    {
+        return true;
+    }
+    return parts[..parts.len().saturating_sub(1)]
+        .iter()
+        .any(|folder| is_documentation_folder_name(folder));
 }
 
 fn is_documentation_name(name: &str) -> bool
@@ -402,6 +419,41 @@ mod tests
         let payloads = collect_manual_payloads(&root, &[entry("update/fix.xdelta")], &[]);
         assert_eq!(payloads.len(), 1);
         assert!(payloads[0].tool.contains("xdelta"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn example_template_and_documentation_folders_are_not_payloads()
+    {
+        let entries = vec![
+            entry("advanced_plugin_management_example/settings.ini"),
+            entry("templates/thing.dat"),
+            entry("docs/notes.txt"),
+            entry("ExampleMod/data/thing.dat"),
+            entry("scripts/global.ini"),
+        ];
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[]);
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["ExampleMod", "scripts"]);
+    }
+
+    #[test]
+    fn adapter_rules_skip_files_under_example_folders()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doc-folders-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write fixture");
+        let entries = vec![
+            entry("examples/Realistic Euphoria Reactions.oiv"),
+            entry("Realistic Euphoria Reactions.oiv"),
+        ];
+        let payloads = collect_manual_payloads(&root, &entries, &[]);
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["Realistic Euphoria Reactions.oiv"]);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -40,6 +40,29 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || name.ends_with(".url");
 }
 
+/// Folder names whose contents are documentation or examples rather than
+/// installable payload. Whole tokens are matched, so a real mod folder such as
+/// `ExampleMod` is not caught but `advanced_plugin_management_example` is.
+pub(crate) fn is_documentation_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| {
+            matches!(
+                token,
+                "example"
+                    | "examples"
+                    | "sample"
+                    | "samples"
+                    | "template"
+                    | "templates"
+                    | "docs"
+                    | "documentation"
+            )
+        });
+}
+
 /// Format a Unix timestamp (seconds) as a readable UTC datetime. Returns an
 /// em dash for a zero/unknown timestamp.
 pub(crate) fn human_datetime(unix_secs: u64) -> String

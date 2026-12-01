@@ -420,6 +420,24 @@ matching line, with its file and line number, is stored as the payload's
 package (every step names its line); an undescribed payload is left without
 evidence. Analysis test covers file-name and folder-description matches.
 
+### F25. Example and template folders were treated as payload
+
+`E:/Mods/GTa Sa/silents_asi_loader_13.zip` ships
+`advanced_plugin_management_example/settings.ini`; its own readme says
+"ignore only some of the plugins - see 'advanced_plugin_management_example'
+for more info", which the readme-evidence pass attached to the payload —
+proving the folder is reference material. It still arrived as a
+`manual placement` payload (and a readme root could install such a folder).
+
+Fix (package-manager layer, any game): a documentation-path predicate now
+treats any file under a folder whose name has an `example`/`sample`/
+`template`/`docs` token as documentation, alongside documentation file names.
+It is applied to candidate classification, manual-payload collection and
+synthesized payload naming. Tokens are whole-separator matches, so a real mod
+folder named `ExampleMod` keeps its payload (unit test). Verified on the real
+package: the example folder no longer appears as a manual step, and the three
+real roots (two proxy DLLs, `scripts/`) are unchanged.
+
 ## Open GTA IV findings
 
 - Operations created from GTA IV overlay trees still record `kind:
@@ -435,10 +453,10 @@ evidence. Analysis test covers file-name and folder-description matches.
   risk but produces no operation, so it silently vanishes from the plan. It
   should surface as an explicit bootstrap/manual payload that the user can
   acknowledge, not as an absence.
-- `silents_asi_loader_13` ships an `advanced_plugin_management_example/`
-  folder and a `scripts/global.ini`; the readme-derived root copies the folder
-  as direct content. Example/template folders are a general “documentation,
-  not payload” class worth modelling.
+- ~~`silents_asi_loader_13` ships an `advanced_plugin_management_example/`
+  folder; example/template folders are a general “documentation, not payload”
+  class.~~ **Done (F25)**: example/sample/template/docs folders are excluded
+  from candidates, manual payloads and synthesized payload names.
 - Multilingual readmes contribute the same instruction several times in
   different languages; deduplication now hides it in the plan, but the
   evidence list still carries all translations.

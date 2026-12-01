@@ -574,6 +574,12 @@ fn classify_install_candidate(
     adapter: Option<GameAdapterId>,
 )
 {
+    // Example/template/docs folders carry reference material, not payload; a
+    // readme root or detector must not install them.
+    if is_documentation_path(path)
+    {
+        return;
+    }
     if entry.is_dir
     {
         if let Some(option) = detect_option_group(path)

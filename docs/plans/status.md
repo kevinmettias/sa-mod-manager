@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A documentation-class pass acted on a recorded SA stress finding: files under
+folders named as examples, samples, templates or docs are documentation, not
+payload — the predicate excludes them from install candidates, manual
+payloads and synthesized payload names, while whole-token matching keeps a
+real `ExampleMod` folder installable. Verified on `silents_asi_loader_13`
+(the `advanced_plugin_management_example` folder is no longer a manual step;
+its three real roots are unchanged); unit tests cover both sides.
+
 An explain-diff legibility pass paired the winner's and loser's changed lines
 by key (text before `=`/`:` or the first whitespace token), so a config record
 is one `override` block with both line numbers instead of two lists a reader

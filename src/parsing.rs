@@ -25,7 +25,7 @@ pub(crate) use loot::{LootRules, parse_loot_rules};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::collect_package_metadata;
 pub(crate) use manual_payloads::{
-    collect_manual_payloads, synthesize_unrecognized_payloads,
+    collect_manual_payloads, is_documentation_path, synthesize_unrecognized_payloads,
 };
 pub(crate) use path::{
     backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,
