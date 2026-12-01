@@ -1481,6 +1481,7 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut register = false;
+    let mut forget: Option<String> = None;
     let mut roots = Vec::new();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -1489,6 +1490,12 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--register" => register = true,
+            "--forget" => {
+                forget = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--forget requires an instance id"))?,
+                );
+            }
             "--roots" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--roots requires a path-separated list"));
@@ -1499,6 +1506,18 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
                 return Err(AppError::Usage(format!("unexpected argument `{other}`")));
             }
         }
+    }
+    if let Some(id) = forget
+    {
+        if unregister_instance(&id)?
+        {
+            println!("forgot registered instance {id}");
+        }
+        else
+        {
+            println!("no registered instance {id}");
+        }
+        return Ok(());
     }
     if roots.is_empty()
     {

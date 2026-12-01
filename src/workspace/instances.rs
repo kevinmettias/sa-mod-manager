@@ -189,14 +189,44 @@ fn read_registry_file(path: &Path) -> RegistryFile
 
 fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
 {
-    if let Some(parent) = path.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
     let text = serde_json::to_string_pretty(file)
         .map_err(|err| AppError::Tool(format!("failed to serialize instance registry: {err}")))?;
-    fs::write(path, format!("{text}\n"))?;
+    // Atomic replace: a crash mid-write must not corrupt the registry that every
+    // later launch reads to find the selected install.
+    write_text_atomic(path, &format!("{text}\n"))?;
     return Ok(());
+}
+
+/// Drop one recorded instance by id. Clears `last_used` when it pointed at the
+/// removed record, and reports whether anything was removed.
+fn remove_instance_from_registry(file: &mut RegistryFile, id: &str) -> bool
+{
+    let before = file.instances.len();
+    file.instances.retain(|item| item.id != id);
+    if file.instances.len() == before
+    {
+        return false;
+    }
+    if file.last_used.as_deref() == Some(id)
+    {
+        file.last_used = file.instances.first().map(|item| item.id.clone());
+    }
+    return true;
+}
+
+/// Remove an instance from the registry (the files on disk are untouched).
+pub(crate) fn unregister_instance(id: &str) -> Result<bool, AppError>
+{
+    let Some(path) = instance_registry_path() else {
+        return Ok(false);
+    };
+    let mut file = read_registry_file(&path);
+    if !remove_instance_from_registry(&mut file, id)
+    {
+        return Ok(false);
+    }
+    write_registry_file(&path, &file)?;
+    return Ok(true);
 }
 
 /// Render the registry for humans (used by tests).
@@ -241,6 +271,28 @@ mod tests
         let text = render_instances(&instances);
         assert!(text.contains("gta-iv-x"));
         assert!(text.contains("iv-ce, eflc"));
+    }
+
+    #[test]
+    fn removing_an_instance_clears_last_used()
+    {
+        let mut file = RegistryFile::default();
+        for id in ["a", "b"]
+        {
+            file.instances.push(GameInstance {
+                id: id.to_string(),
+                adapter: "gta-sa".to_string(),
+                root: format!("F:/{id}"),
+                display_name: id.to_string(),
+                variants: Vec::new(),
+                last_seen_unix: 0,
+            });
+        }
+        file.last_used = Some("b".to_string());
+        assert!(!remove_instance_from_registry(&mut file, "missing"));
+        assert!(remove_instance_from_registry(&mut file, "b"));
+        assert_eq!(file.instances.len(), 1);
+        assert_eq!(file.last_used.as_deref(), Some("a"));
     }
 
     #[test]

@@ -23,7 +23,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  reconstruct --save <save> [--mod-roots a;b] [--json]  Rank archives by mtime near the save (inference)",
     "  adopt [--json] [--apply] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from modloader folders",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
-    "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants",
+    "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
     "  deps [--json] [--write-catalog <path>]   Report dependencies; write a fill-in catalog template",
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",

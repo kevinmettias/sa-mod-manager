@@ -14,20 +14,36 @@ impl SanAndreasModUi
         if !instances.is_empty()
         {
             ui.strong("Known installs");
+            let mut forget: Option<String> = None;
             for instance in &instances
             {
                 let selected = instance.root == current_root;
-                if ui
-                    .selectable_label(
-                        selected,
-                        format!("{}  ({})", instance.display_name, instance.root),
-                    )
-                    .clicked()
-                {
-                    self.inputs.game_root = instance.root.clone();
-                    self.inputs.variant.clear();
-                    self.refresh();
-                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .selectable_label(
+                            selected,
+                            format!("{}  ({})", instance.display_name, instance.root),
+                        )
+                        .clicked()
+                    {
+                        self.inputs.game_root = instance.root.clone();
+                        self.inputs.variant.clear();
+                        self.refresh();
+                    }
+                    if ui
+                        .small_button("forget")
+                        .on_hover_text(
+                            "Remove this install from the registry; the game files are untouched",
+                        )
+                        .clicked()
+                    {
+                        forget = Some(instance.id.clone());
+                    }
+                });
+            }
+            if let Some(id) = forget
+            {
+                self.forget_instance(&id);
             }
             ui.separator();
         }

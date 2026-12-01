@@ -58,6 +58,7 @@ pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{
     last_used_instance_root, load_instances, register_installs, resolve_instance_root,
+    unregister_instance,
 };
 pub(crate) use integrity::profile_manifest_hash;
 pub(crate) use membership::ProfileModSelection;

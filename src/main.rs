@@ -97,7 +97,7 @@ mod prelude
         load_profile_for_edit, print_last_run, profile_launch_executable,
         profile_launch_settings, profile_variant, export_profile_bundle, import_profile_bundle, set_profile_launch_executable,
         set_profile_variant,
-        register_installs, resolve_instance_root, preflight_profile, preflight_profile_verified,
+        register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
         inspect_imported_mod, list_imported_mods,
