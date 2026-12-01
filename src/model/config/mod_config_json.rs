@@ -21,5 +21,10 @@ pub(crate) struct ModConfigJson
     pub(crate) manual_payloads: Vec<ManualPayload>,
     /// Dependency/ordering metadata declared by the package itself.
     pub(crate) package_metadata: Vec<PackageMetadata>,
+    /// Detected option groups (quality tiers, variants, distributions) a user
+    /// may include; hand-added options are preserved on re-import.
+    pub(crate) available_options: Vec<String>,
+    /// Analysis notes, risks and readme insights recorded at import.
+    pub(crate) notes: Vec<String>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
 }

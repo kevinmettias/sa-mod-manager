@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+An inspection pass surfaced the data the planner already records: `mod info`
+now prints a mod's detected `option groups` (with the `--include` hint) and
+its `notes` (risks, context hints, readme insights), both previously written to
+mod.json but invisible. `ModConfigJson` gained `available_options`/`notes`
+fields (serde-defaulted, so existing configs load unchanged); verified on
+SA_DirectX, whose 13 quality tiers and notes now show in `mod info`; parsing
+unit test covers the fields.
+
 A seventeenth SA batch (RagDollPhysics, remastered-cj-insanity,
 RealVehiclesSoundsII) fixed two detections: a ModLoader folder named as a
 phrase (`to modloader/…`) is recognized as the tree at any depth, and the

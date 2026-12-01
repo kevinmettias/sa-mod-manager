@@ -1478,6 +1478,26 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
             metadata.dependencies.len()
         );
     }
+    if !item.available_options.is_empty()
+    {
+        println!("option groups (include one with `--include`):");
+        for option in &item.available_options
+        {
+            println!("  {option}");
+        }
+    }
+    if !item.notes.is_empty()
+    {
+        println!("notes:");
+        for note in item.notes.iter().take(MOD_INFO_NOTE_LIMIT)
+        {
+            println!("  {note}");
+        }
+        if item.notes.len() > MOD_INFO_NOTE_LIMIT
+        {
+            println!("  ... and {} more", item.notes.len() - MOD_INFO_NOTE_LIMIT);
+        }
+    }
     if !item.manual_payloads.is_empty()
     {
         println!("manual steps:");
@@ -1503,6 +1523,8 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return Ok(());
 }
+
+const MOD_INFO_NOTE_LIMIT: usize = 20;
 
 fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
 {

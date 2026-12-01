@@ -201,6 +201,8 @@ mod tests
             priority_above: Vec::new(),
             manual_payloads: Vec::new(),
             package_metadata: Vec::new(),
+            available_options: Vec::new(),
+            notes: Vec::new(),
             install_roots: Vec::new(),
         };
 

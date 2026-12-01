@@ -219,6 +219,8 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         priority_above: raw.priority_above,
         manual_payloads: raw.manual_payloads,
         package_metadata: raw.package_metadata,
+        available_options: raw.available_options,
+        notes: raw.notes,
         install_roots,
     });
 }
@@ -244,6 +246,10 @@ struct ModConfigJsonFile
     manual_payloads: Vec<ManualPayload>,
     #[serde(default)]
     package_metadata: Vec<PackageMetadata>,
+    #[serde(default)]
+    available_options: Vec<String>,
+    #[serde(default)]
+    notes: Vec<String>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }
@@ -418,5 +424,27 @@ mod tests
         fs::write(&path, contents)
             .expect("the test fixture is created before this assertion reads it");
         return path;
+    }
+
+    #[test]
+    fn reads_available_options_and_notes_from_mod_config()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modconfig-options-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let dir = root.join("mods").join("m");
+        fs::create_dir_all(&dir).expect("create fixture");
+        fs::write(
+            dir.join("mod.json"),
+            r#"{"version":1,"id":"m","package":"C:/pkg.zip","available_options":["1 - High","2 - Medium"],"notes":["readme option-set 78%"]}"#,
+        )
+        .expect("write fixture");
+        let config =
+            read_mod_config_json(&dir.join("mod.json")).expect("read mod config");
+        assert_eq!(config.available_options, vec!["1 - High", "2 - Medium"]);
+        assert_eq!(config.notes, vec!["readme option-set 78%"]);
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
