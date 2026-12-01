@@ -709,6 +709,34 @@ main ModLoader tree, and without that exclusion the *main* payload became the
 only the conditional is optional and the main tree stays a normal root; tests
 cover the option and the alternative exclusion.
 
+### F43. Doctor's adopt suggestion cannot model a matched live folder (open)
+
+Doctor on the live SA stress profile reports three unmanaged ModLoader folders
+— `Immersive Weapons Pack`, `LivelyTrailers`, `Open Limit Adjuster` — and
+suggests `adopt --merge --apply --profile stress-test`. Running exactly that
+adopts nothing for them: `adopt` matches each folder to an already-imported mod
+(60% folder-name match) and reports "already in profile: 32". The live folders
+stay unmanaged because those mods' roots target the game root:
+
+```
+immersive_weapons_pack…  roots: [("To the GTA root folder", ".", "direct")]
+livelytrailers           roots: [("Trailers", ".", "direct")]
+open_limit_adjuster      roots: [("Open Limit Adjuster", ".", "asi")]
+```
+
+Doctor's ownership test reads only `install_roots[].target` values starting
+`modloader/`, so a mod whose roots target `.` never owns its live ModLoader
+folder, and adopt refuses to add a local package for a folder whose name
+matches an existing mod.
+
+Proposed layer: the profile/adopt layer should model a matched live folder as
+a per-profile identity root (`source = modloader/<folder>`, target =
+`modloader/<folder>`) when the imported mod's roots do not already own it, or
+doctor should say that adoption cannot change the folder and why (roots target
+the game root), instead of suggesting a command that is a no-op. Not
+implemented here: changing a matched mod's roots affects every profile using
+it, so the decision belongs to the owner.
+
 ## Open GTA IV findings
 
 - Operations created from GTA IV overlay trees still record `kind:
