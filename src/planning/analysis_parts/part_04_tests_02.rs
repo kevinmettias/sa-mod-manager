@@ -1,5 +1,44 @@
 ﻿
     #[test]
+    fn folders_shipping_the_same_file_names_are_alternatives()
+    {
+        let mut roots = BTreeMap::new();
+        let mut add = |key: &str, source: &str| {
+            roots.insert(
+                key.to_string(),
+                InstallCandidate {
+                    source_root: source.to_string(),
+                    target_strategy: "modloader/<mod>".to_string(),
+                    file_count: 1,
+                    total_bytes: 1,
+                    component_paths: BTreeSet::new(),
+                    notes: BTreeSet::new(),
+                    file_paths: vec![format!("{source}/handling.cfg")],
+                },
+            );
+        };
+        add("a", "Main Files/common");
+        add("b", "Minimal Edition/common");
+        add("c", "IV/common");
+
+        let mut state = EntryClassificationState::default();
+        super::mark_shared_payload_options(&roots, &["iv"], &mut state);
+
+        assert!(state.option_roots.contains("Main Files"));
+        assert!(state.option_roots.contains("Minimal Edition"));
+        assert!(
+            !state.option_roots.contains("IV"),
+            "adapter variant folders are cumulative, not alternatives"
+        );
+        assert!(
+            state
+                .context_hints
+                .iter()
+                .any(|hint| hint.contains("alternatives"))
+        );
+    }
+
+    #[test]
     fn sibling_resolution_folders_are_mutually_exclusive_options()
     {
         let root = test_root("variant_resolution_folders");

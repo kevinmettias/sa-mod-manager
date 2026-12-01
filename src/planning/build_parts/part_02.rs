@@ -116,6 +116,24 @@ mod tests
         );
         assert_eq!(gta_iv_overlay_target(&game, "plugins"), Some(game.join("plugins")));
         assert_eq!(gta_iv_overlay_target(&game, "docs"), None);
+        // Wrapper prefixes do not hide the game tree.
+        assert_eq!(
+            gta_iv_overlay_target(&game, "Some Mod/Main Files/common"),
+            Some(game.join("common"))
+        );
+        // Install-container aliases are stripped, not nested.
+        assert_eq!(
+            gta_iv_overlay_target(&game, "GTAIV/pc"),
+            Some(game.join("pc"))
+        );
+        assert_eq!(
+            gta_iv_overlay_target(&game, "EFLC/TBoGT/common"),
+            Some(game.join("TBoGT").join("common"))
+        );
+        assert_eq!(
+            gta_iv_overlay_target(&game, "Responsive Plus/IV/common"),
+            Some(game.join("common"))
+        );
 
         // ScriptHookDotNet scripts are classified as script-folder content.
         let mut components = BTreeSet::new();

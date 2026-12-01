@@ -837,40 +837,77 @@ fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 }
 
 /// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
-/// `lml/`, ...) keeps the whole overlay-relative prefix.
+/// `lml/`, ...) keeps the whole overlay-relative prefix, whether the tree sits
+/// at the archive root or under an author/locale wrapper folder.
 fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
-    const OVERLAY_FOLDERS: [&str; 10] = [
-        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "GTAV", "battleye",
+    const OVERLAY_FOLDERS: [&str; 9] = [
+        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye",
     ];
-    let normalized = normalize_path(source);
-    let first = normalized.split('/').next()?.to_ascii_lowercase();
-    OVERLAY_FOLDERS
-        .iter()
-        .find(|folder| folder.eq_ignore_ascii_case(&first))?;
-    return Some(game_root.join(&normalized));
+    const ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
+    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
 }
 
 /// A package that already carries a GTA IV game-folder tree (`update/`,
 /// `common/`, `plugins/`, ...) keeps that tree: its contents are copied into the
-/// matching folder rather than flattened into the game root. The whole
-/// overlay-relative prefix is preserved, so `update/common` lands in
-/// `update/common`, not flattened into `update`.
+/// matching folder rather than flattened into the game root.
+///
+/// `GTAIV`, `IV` and `EFLC` are *container* names for the install itself (or an
+/// episode set stored at the install root), so they are stripped: `GTAIV/pc`
+/// means `pc`, and `EFLC/TBoGT/common` means `TBoGT/common`. Wrapper prefixes
+/// before either kind of folder (`Some Mod/Main Files/common`) do not matter;
+/// the tree is found at any depth.
 fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
-    const OVERLAY_FOLDERS: [&str; 10] = [
-        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT", "EFLC", "GTAIV",
+    const OVERLAY_FOLDERS: [&str; 8] = [
+        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
     ];
+    const ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
     if plan_adapter(game_root) != GameAdapterId::GtaIv
     {
         return None;
     }
+    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
+}
+
+/// Find the first path segment that names an overlay folder or a root alias.
+/// An overlay folder keeps everything from that segment onward; a root alias is
+/// dropped, leaving the install-relative suffix. Wrapper segments before the
+/// match are ignored, so `Author/Main Files/common` is the `common` tree.
+fn nested_overlay_target(
+    game_root: &Path,
+    source: &str,
+    root_aliases: &[&str],
+    overlay_folders: &[&str],
+) -> Option<PathBuf>
+{
     let normalized = normalize_path(source);
-    let first = normalized.split('/').next()?.to_ascii_lowercase();
-    OVERLAY_FOLDERS
-        .iter()
-        .find(|folder| folder.eq_ignore_ascii_case(&first))?;
-    return Some(game_root.join(&normalized));
+    let parts: Vec<&str> = normalized
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    for (index, part) in parts.iter().enumerate()
+    {
+        let lower = part.to_ascii_lowercase();
+        if root_aliases
+            .iter()
+            .any(|alias| alias.eq_ignore_ascii_case(&lower))
+        {
+            let suffix = parts[index + 1..].join("/");
+            if suffix.is_empty()
+            {
+                return Some(game_root.to_path_buf());
+            }
+            return Some(game_root.join(suffix));
+        }
+        if overlay_folders
+            .iter()
+            .any(|folder| folder.eq_ignore_ascii_case(&lower))
+        {
+            return Some(game_root.join(parts[index..].join("/")));
+        }
+    }
+    return None;
 }
 
 fn make_install_plan(

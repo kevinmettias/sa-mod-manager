@@ -207,3 +207,15 @@ evidence and status, and the Profile view gained a "Solve load order" button.
 Rule tokens now match mod id, name and install-root paths, so folder-named
 catalog rules find id-named imports; on the stress profile the RoSA/Proper
 Fixes rule is applied instead of silently missing.
+
+A GTA IV stress batch (14 mods, profile `stress-test` on the GTA IV install)
+drove two generalizations recorded with the SA work: overlay trees are found
+at any depth with adapter-declared root aliases stripped (`GTAIV/pc` -> `pc`,
+`Some Mod/Main Files/common` -> `common`), and sibling payload folders that
+ship the same file names (Main Files / Minimal Edition / Backups) are treated
+as mutually exclusive options. Adapter variant folders (IV/EFLC/TBoGT/TLAD,
+GTA V legacy/enhanced) are explicitly cumulative. Preflight on that profile
+reports real cross-mod conflicts (handling.dat, playerped.rpf), update-overlay
+duplication, and review blockers; `explain --diff` resolves GTA IV providers
+too. Remaining gap: IMG/RPF-only packages import with no operations and should
+become explicit manual payloads.

@@ -42,6 +42,23 @@ impl GameAdapterId
             GameAdapterId::SaintsRow3Remastered => "Saints Row: The Third Remastered",
         };
     }
+
+    /// Folder names that select a game variant or episode rather than a
+    /// separate payload. A package shipping `IV/` and `EFLC/` trees needs both
+    /// trees installed for that install; they are not interchangeable
+    /// alternatives, so package-structure heuristics must leave them alone.
+    pub(crate) fn variant_folder_tokens(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => &["iv", "eflc", "tbogt", "tlad"],
+            GameAdapterId::GtaV => &["legacy", "enhanced"],
+            GameAdapterId::GtaSa
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
 }
 
 /// Strategy ids selected for a variant. Ids are intentionally strings at this

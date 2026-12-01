@@ -349,6 +349,10 @@ fn classify_entries(report: &mut PackageReport)
         classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
     mark_variant_option_groups(&report.entries, &mut state);
+    let variant_tokens = adapter
+        .map(GameAdapterId::variant_folder_tokens)
+        .unwrap_or(&[]);
+    mark_shared_payload_options(&roots, variant_tokens, &mut state);
 
     report.readmes = state.readmes;
     report.component_paths = state.component_paths;
@@ -400,6 +404,68 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
             "mutually exclusive variant folders detected; include one with --include or the profile option list".to_string(),
         );
     }
+}
+
+/// Packages often ship several complete payloads — `Main Files/` and
+/// `Minimal Edition/`, an HD and an SD texture set, extras and backups — with
+/// the same file names inside. Installing all of them overwrites one complete
+/// choice with another. When two or more top-level payload folders contain the
+/// same file name, they are alternatives: each becomes an option group and is
+/// skipped until one is explicitly included.
+///
+/// Folder names the adapter reserves for game variants/episodes (`IV/`,
+/// `EFLC/`, `TBoGT/`, ...) are excluded: those are cumulative parts of one
+/// install, not a choice.
+fn mark_shared_payload_options(
+    roots: &BTreeMap<String, InstallCandidate>,
+    variant_tokens: &[&str],
+    state: &mut EntryClassificationState,
+)
+{
+    let mut owners: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for candidate in roots.values()
+    {
+        let Some((top, _)) = candidate.source_root.split_once('/') else {
+            continue;
+        };
+        if variant_tokens
+            .iter()
+            .any(|token| token.eq_ignore_ascii_case(top))
+        {
+            continue;
+        }
+        for file in &candidate.file_paths
+        {
+            let Some(name) = file.rsplit('/').next() else {
+                continue;
+            };
+            let name = name.to_ascii_lowercase();
+            if name.is_empty()
+            {
+                continue;
+            }
+            owners.entry(name).or_default().insert(top.to_string());
+        }
+    }
+    let mut alternatives: BTreeSet<String> = BTreeSet::new();
+    for tops in owners.values()
+    {
+        if tops.len() >= 2
+        {
+            alternatives.extend(tops.iter().cloned());
+        }
+    }
+    if alternatives.is_empty()
+    {
+        return;
+    }
+    for folder in alternatives
+    {
+        state.option_roots.insert(folder);
+    }
+    state.context_hints.insert(
+        "folders ship the same file names; treated as alternatives — include one".to_string(),
+    );
 }
 
 /// Name key shared by sibling variant folders. `None` when the folder carries

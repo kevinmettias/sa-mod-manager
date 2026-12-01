@@ -33,6 +33,7 @@ The profile is a test fixture; restore the real profile with
 | 1 | SA Essentials Pack, Open Limit Adjuster, Improved Streaming, SkyGfx Extended, Prop Vehicles, Missing Lampposts Fix, Silent's ASI Loader, Mod Loader 0.3.7 | 8 imported; `SAv2tov1.rar` refused as an installer payload |
 | 2 | Re-import of the five affected packages with `--refresh-roots` after the fixes below | roots deduplicated and re-routed |
 | 3 | Ethmods Graphics Preset, Real Weapon Sounds Sekiro, Loadscreens 4K, Mobile Font (PT-BR), ENB Series 0.430 | imported; variant folders became option groups (see F7) |
+| 4 | GTA IV: NoCursorEscape, Sprint In Interiors, Bullet Penetration, Beaten & Bruised, Improved Animations, LibertyTweaks, Responsive Plus, ExtraOptions, map/radar, Hi-Res Misc, Trilogy HD Protagonists, Allagga, Radio Restorer, Realistic Handling & Physics | 14 in the GTA IV `stress-test` profile; overlay routing and alternative-folder detection fixed (F10, F11) |
 
 ## Findings and fixes
 
@@ -161,6 +162,48 @@ normalized to spaces. The same profile now resolves the rule to the two real
 mods, proposes RoSA at 30 and Proper Fixes at 31, and reports the constraint
 as applied with its catalog rule id. `load-order --apply` writes the solved
 order; cycles are refused with the participating mods named.
+
+### F10. GTA IV game trees were hidden by wrapper folders and container names
+
+`Bullet Penetration/Main Files/common`, `Responsive Plus/.../IV/common` and
+`Trilogy HD/GTAIV/pc` were not recognised as game trees: overlay detection
+only looked at the first path segment and treated `GTAIV/`, `IV/`, `EFLC/` as
+folders to preserve. The plans wrote `Main Files/common` to `plugins/` and
+`GTAIV/pc` to `GTAIV/pc` under the game root.
+
+Overlay detection is now depth-any and distinguishes two classes of
+segment, both declared by the adapter: **overlay folders** (`update`,
+`common`, `pc`, `TLAD`, `TBoGT`, …) preserve the segment and everything after
+it; **root aliases** (`GTAIV`, `IV`, `EFLC` for GTA IV; `GTAV`, `GTA V`,
+`Grand Theft Auto V` for GTA V) are stripped because they name the install
+itself. `Some Mod/Main Files/common` now lands in `common/`, `GTAIV/pc` in
+`pc/`, `EFLC/TBoGT/common` in `TBoGT/common/`.
+
+### F11. Complete alternative payloads installed over each other
+
+`Bullet Penetration` ships `Main Files/`, `Minimal Edition/` and
+`Other/Backups/` with the same file names; all three were installed into the
+same targets. Structural detection now treats sibling top-level payload
+folders that contain the same file names as alternatives: each becomes an
+option group, none installs by default, and the choice appears in
+`available_options`. Folder names the adapter reserves for game variants
+(`IV`, `EFLC`, `TBoGT`, `TLAD` for GTA IV; `legacy`/`enhanced` for GTA V) are
+excluded — those are cumulative parts of one install, not alternatives.
+`option`/`options` folder names are also optional now (`Additional options`).
+
+## Open GTA IV findings
+
+- IMG-pack mods (map/radar replacement, Hi-Res misc, LibertyTweaks,
+  Improved Animations) produce **no install operations**: loose `.img`,
+  `.wtd`, `.dat`, `.wad` payloads have no detector, and the manager cannot
+  patch an IMG/RPF. They should surface as explicit **manual payloads**
+  (file + external-tool step) instead of importing as empty packages.
+- Operations created from GTA IV overlay trees still record `kind:
+  modloader` even though no ModLoader exists for IV; placement is correct but
+  the kind vocabulary should map to an adapter-neutral "game tree" kind.
+- Inside an optional `Additional options` tree, `IV/` and `EFLC/` copies
+  target the same base-game paths; choosing the optional tree still needs a
+  variant decision.
 
 ## Observed requirements not yet generalized
 

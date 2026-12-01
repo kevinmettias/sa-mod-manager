@@ -549,7 +549,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
     for (idx, part) in parts.iter().enumerate()
     {
         let lower = part.to_ascii_lowercase();
-        let is_option = lower.contains("optional")
+        let is_option = lower.contains("option")
             || lower.contains("settings")
             || lower.contains("recommended")
             || lower.contains("bonus")
