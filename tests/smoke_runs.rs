@@ -943,3 +943,62 @@ fn saints_row2_vpp_package_requires_review_before_it_runs()
     assert!(!root.join("anims.vpp_pc").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A legacy SR3 package that ships packfiles/pc content keeps that tree and is
+/// review-gated as an archive replacement.
+#[test]
+fn saints_row3_packfiles_archive_keeps_its_tree()
+{
+    let root = temp_root("sr3-packfiles");
+    fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("archive-mod.zip");
+    write_zip(&package, &[("packfiles/pc/cache/mod.vpp_pc", b"vpp")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    run_expect_failure(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(!root.join("packfiles").join("pc").join("cache").join("mod.vpp_pc").exists());
+
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("packfiles")
+        .join("pc")
+        .join("cache")
+        .join("mod.vpp_pc");
+    assert!(expected.is_file(), "SR3 packfiles tree was flattened");
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
