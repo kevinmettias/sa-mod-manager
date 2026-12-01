@@ -10,6 +10,7 @@ mod game;
 mod game_version;
 mod import;
 mod infrastructure;
+mod instances;
 mod membership;
 mod mod_config;
 mod mod_meta;
@@ -43,6 +44,10 @@ pub(crate) use game::{
 pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use infrastructure::{InfrastructureItem, inspect_infrastructure};
 pub(crate) use import::{import_package, read_import_manifest, target_template};
+pub(crate) use instances::{
+    GameInstance, instance_registry_path, load_instances, register_installs, render_instances,
+    resolve_instance_root,
+};
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{
     remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation,
@@ -60,7 +65,7 @@ pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,
-    load_profile_for_edit, profile_launch_settings, read_active_profile, rename_profile,
+    load_profile_for_edit, profile_launch_settings, profile_variant, read_active_profile, rename_profile,
     set_active_profile, set_profile_launch_args, set_profile_root_override,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };

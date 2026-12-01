@@ -229,9 +229,12 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let profile = self.selected_profile.to_owned();
         let activate = self.activate_profile;
+        let variant = self.inputs.variant.trim().to_string();
         // Materialize (extract + copy) can be slow; run it off the UI thread.
         self.spawn_task(ctx, "preparing and launching", move || {
-            let launch_result = materialize_and_launch_profile(&game_root, &profile, activate);
+            let variant = if variant.is_empty() { None } else { Some(variant.as_str()) };
+            let launch_result =
+                materialize_and_launch_profile(&game_root, &profile, activate, variant);
             TaskResult::Play(launch_result)
         });
     }

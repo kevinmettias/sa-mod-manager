@@ -43,6 +43,7 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
         launch_env,
         extra: raw.extra,
         game_root_override,
+        variant: raw.variant,
     });
 }
 
@@ -52,6 +53,8 @@ struct ProfileJsonFile
     version: Option<u32>,
     name: Option<String>,
     game_root: Option<String>,
+    /// Launch variant inside the install (`iv-ce`, `eflc`, ...).
+    variant: Option<String>,
     #[serde(default)]
     mods: Vec<ProfileModEntryFile>,
     launch_args: Option<Vec<String>>,

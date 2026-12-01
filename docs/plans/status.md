@@ -26,7 +26,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 ## Remaining
 
 1. [x] Game-aware read-only support for GTA IV/EFLC/CE: `doctor`, `bootstrap verify`, `saves discover`, `adopt` select the adapter; GTA IV save discovery/snapshotting works.
-2. [ ] Game registry/state: instances, profiles scoped to variant, launch targets, CLI `--install`/`--variant`, UI game selector and descriptor-driven pages.
+2. [~] Game registry/state: registered instances (`%APPDATA%\sa-mod-manager\instances.json`, `games --register`), global `--install <id|path>` / `--variant <id>`, variant-aware executable launch, profile `variant` field (round-trips; CLI wins over profile), UI instance/variant selectors. Descriptor-driven pages per adapter remain (pages are still SA-shaped).
 3. [~] GTA IV deployment: generic `prepare-run`/`cleanup-run` now deploys and restores `plugins/` (proved on a synthetic GTA IV fixture); `update/<episode>` overlay, `common/`/`pc/`, episode targets, CE/legacy/EFLC profiles and conflict rules remain.
 4. [ ] GTA IV RPF/OpenIV strategy: `.oiv` generation, explicit external tool, archive backup, journaled result.
 5. [x] Archive passwords, deep nested inspection, installer-payload refusal. Installer-only `.exe`/`.mmrc` payloads are refused; password routing through 7-Zip works (`--password-file`, `--password-env`, `--password`); `analyze --deep` (and the UI deep-inspect toggle) reports nested archive shapes within depth/budget.

@@ -336,6 +336,12 @@ fn print_global_option_usage()
         "  --mod-roots <a;b>                Scan roots (overrides SA_MOD_MANAGER_MOD_ROOTS); path-separated"
     );
     println!(
+        "  --install <id|path>              Operate on a registered game instance, or a direct install path"
+    );
+    println!(
+        "  --variant <id>                   Launch variant inside the install (e.g. iv-ce, eflc)"
+    );
+    println!(
         "  --password-file <path>           Read an archive password from a file (preferred)"
     );
     println!(

@@ -6,7 +6,24 @@ pub(crate) fn launch_game_executable_from_arguments(
     env: &BTreeMap<String, String>,
 ) -> Result<std::process::Child, AppError>
 {
-    let executable = game_executable_path(game_root).ok_or_else(|| {
+    return launch_game_executable_for_variant(
+        game_root,
+        crate::settings::selected_variant(),
+        args,
+        env,
+    );
+}
+
+/// Launch the executable for a specific variant (the install's default when
+/// `variant` is `None`).
+pub(crate) fn launch_game_executable_for_variant(
+    game_root: &Path,
+    variant: Option<&str>,
+    args: &[String],
+    env: &BTreeMap<String, String>,
+) -> Result<std::process::Child, AppError>
+{
+    let executable = game_executable_path_for_variant(game_root, variant)?.ok_or_else(|| {
         AppError::Usage(format!(
             "game executable not found under {}",
             game_root.display()
@@ -63,19 +80,65 @@ pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
 
 pub(crate) fn game_executable_path(game_root: &Path) -> Option<PathBuf>
 {
+    return game_executable_path_for_variant(game_root, crate::settings::selected_variant())
+        .ok()
+        .flatten();
+}
+
+/// Resolve the executable for a specific variant. When `variant` is given but
+/// the install does not expose it, this is an error naming the available ids
+/// rather than a silent fallback to a different executable.
+pub(crate) fn game_executable_path_for_variant(
+    game_root: &Path,
+    variant: Option<&str>,
+) -> Result<Option<PathBuf>, AppError>
+{
     if let Some(install) = crate::game::discover_install_at(game_root)
     {
         let install_root = PathBuf::from(&install.root);
-        for variant in &install.variants
+        let selected: Vec<&GameVariant> = match variant
         {
-            for name in &variant.executables
-            {
-                let candidate = install_root.join(name);
-                if candidate.exists()
+            Some(id) => {
+                let matched: Vec<&GameVariant> = install
+                    .variants
+                    .iter()
+                    .filter(|candidate| candidate.id == id)
+                    .collect();
+                if matched.is_empty()
                 {
-                    return Some(candidate);
+                    let available: Vec<&str> = install
+                        .variants
+                        .iter()
+                        .map(|candidate| candidate.id.as_str())
+                        .collect();
+                    return Err(AppError::Usage(format!(
+                        "variant `{id}` is not available for {} (known: {})",
+                        install.display_name,
+                        available.join(", ")
+                    )));
+                }
+                matched
+            }
+            None => install.variants.iter().collect(),
+        };
+        for candidate in &selected
+        {
+            for name in &candidate.executables
+            {
+                let path = install_root.join(name);
+                if path.exists()
+                {
+                    return Ok(Some(path));
                 }
             }
+        }
+        if variant.is_some()
+        {
+            return Err(AppError::Usage(format!(
+                "variant `{}` has no executable under {}",
+                variant.unwrap_or_default(),
+                install_root.display()
+            )));
         }
     }
     for name in ["gta_sa.exe", "gta-sa.exe"]
@@ -83,10 +146,10 @@ pub(crate) fn game_executable_path(game_root: &Path) -> Option<PathBuf>
         let candidate = game_root.join(name);
         if candidate.exists()
         {
-            return Some(candidate);
+            return Ok(Some(candidate));
         }
     }
-    return None;
+    return Ok(None);
 }
 
 /// Best-effort check for whether a process id is currently alive.
@@ -280,6 +343,32 @@ mod tests
             fs::remove_dir_all(&root)
                 .expect("the test fixture is created before this assertion reads it");
         }
+    }
+
+    #[test]
+    fn resolves_variant_executable_and_rejects_unknown_variant()
+    {
+        let root = temporary_root("variant_exec");
+        let game = root.join("GTAIV");
+        fs::create_dir_all(game.join("update")).expect("create fixture");
+        fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+        fs::write(game.join("EFLC.exe"), b"exe").expect("write fixture");
+        let install = crate::game::discover_install_at(&root).expect("GTA IV is detected");
+        assert!(install.variants.iter().any(|variant| variant.id == "eflc"));
+
+        let default = game_executable_path_for_variant(&root, None)
+            .expect("default variant resolves")
+            .expect("default executable exists");
+        assert_eq!(default.file_name().and_then(OsStr::to_str), Some("GTAIV.exe"));
+        let eflc = game_executable_path_for_variant(&root, Some("eflc"))
+            .expect("eflc resolves")
+            .expect("eflc executable exists");
+        assert_eq!(eflc.file_name().and_then(OsStr::to_str), Some("EFLC.exe"));
+        let err = game_executable_path_for_variant(&root, Some("bogus"))
+            .expect_err("unknown variant is refused")
+            .to_string();
+        assert!(err.contains("known:"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     fn temporary_root(name: &str) -> PathBuf

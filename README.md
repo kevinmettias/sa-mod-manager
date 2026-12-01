@@ -45,6 +45,10 @@ cargo run -- saves history
 # Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, Saints Row)
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
 cargo run -- games --json
+# Remember them so later commands can select one by id
+cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
+cargo run -- --install <instance-id> game
+cargo run -- --install <instance-id> --variant eflc prepare-run <profile>
 
 # Semantic SA compatibility checks and file ownership
 cargo run -- compat --profile <profile>

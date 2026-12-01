@@ -226,6 +226,7 @@ mod tests
             launch_env,
             extra,
             game_root_override: Some(PathBuf::from("Z:/Custom Install")),
+            variant: Some("iv-ce".to_string()),
         };
 
         write_profile_json(&game_root, &profile).expect("the test fixture is created before this assertion reads it");
@@ -234,6 +235,7 @@ mod tests
         assert_eq!(read.name, profile.name);
         assert_eq!(read.launch_args, profile.launch_args);
         assert_eq!(read.launch_env, profile.launch_env);
+        assert_eq!(read.variant.as_deref(), Some("iv-ce"));
         assert_eq!(read.mods.len(), 1);
         assert_eq!(read.mods[0].id, "cleo");
         assert!(read.mods[0].enabled);

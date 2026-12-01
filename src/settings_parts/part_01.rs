@@ -53,6 +53,36 @@ static CLI_CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
 static CLI_SEVEN_ZIP: OnceLock<PathBuf> = OnceLock::new();
 /// `--mod-roots <a;b>` supplied on the command line; wins over env and config.
 static CLI_MOD_ROOTS: OnceLock<Vec<PathBuf>> = OnceLock::new();
+/// `--install <id|path>` supplied on the command line; wins over every other
+/// game-root source so one invocation can target a registered instance.
+static CLI_GAME_ROOT: OnceLock<PathBuf> = OnceLock::new();
+/// `--variant <id>` supplied on the command line; selects the executable launch
+/// target inside the install (for example `iv-ce` vs `eflc`).
+static CLI_VARIANT: OnceLock<String> = OnceLock::new();
+
+/// Record an `--install` path chosen on the command line; wins over env and config.
+pub(crate) fn set_cli_game_root(path: PathBuf)
+{
+    if CLI_GAME_ROOT.set(path).is_err()
+    {
+        log_warn!("ignored duplicate CLI install path");
+    }
+}
+
+/// Record an `--variant` chosen on the command line.
+pub(crate) fn set_cli_variant(variant: String)
+{
+    if CLI_VARIANT.set(variant).is_err()
+    {
+        log_warn!("ignored duplicate CLI variant");
+    }
+}
+
+/// The variant selected for this invocation, if any.
+pub(crate) fn selected_variant() -> Option<&'static str>
+{
+    return CLI_VARIANT.get().map(String::as_str);
+}
 
 /// Record a `--config` path chosen on the command line. Must be called before the
 /// first settings access; a later call is ignored (settings resolve only once).
@@ -203,7 +233,18 @@ fn game_root_at_or_above(start: &Path) -> Option<PathBuf>
 
 pub(crate) fn default_game_root() -> PathBuf
 {
+    if let Some(root) = CLI_GAME_ROOT.get()
+    {
+        return root.clone();
+    }
     return settings().game_root.clone();
+}
+
+/// The per-user manager configuration directory (`%APPDATA%\sa-mod-manager`),
+/// where cross-install data such as the game instance registry lives.
+pub(crate) fn manager_config_directory() -> Option<PathBuf>
+{
+    return config_file_path().and_then(|path| path.parent().map(Path::to_path_buf));
 }
 
 pub(crate) fn default_mod_roots() -> Vec<PathBuf>

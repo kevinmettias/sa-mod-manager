@@ -1,0 +1,246 @@
+use crate::prelude::*;
+
+/// A game installation remembered across invocations. The registry lets a user
+/// switch between installs (SA, GTA IV, Saints Row) by id instead of retyping a
+/// path, and records which variants the install exposes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GameInstance
+{
+    pub(crate) id: String,
+    pub(crate) adapter: String,
+    pub(crate) root: String,
+    pub(crate) display_name: String,
+    #[serde(default)]
+    pub(crate) variants: Vec<String>,
+    #[serde(default)]
+    pub(crate) last_seen_unix: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+struct RegistryFile
+{
+    #[serde(default = "registry_version")]
+    version: u32,
+    #[serde(default)]
+    instances: Vec<GameInstance>,
+    #[serde(default)]
+    last_used: Option<String>,
+}
+
+fn registry_version() -> u32
+{
+    return 1;
+}
+
+impl Default for RegistryFile
+{
+    fn default() -> Self
+    {
+        return Self {
+            version: registry_version(),
+            instances: Vec::new(),
+            last_used: None,
+        };
+    }
+}
+
+/// Where the instance registry lives: next to the user config file.
+pub(crate) fn instance_registry_path() -> Option<PathBuf>
+{
+    return crate::settings::manager_config_directory().map(|dir| dir.join("instances.json"));
+}
+
+pub(crate) fn load_instances() -> Vec<GameInstance>
+{
+    let Some(path) = instance_registry_path() else {
+        return Vec::new();
+    };
+    let Ok(text) = fs::read_to_string(&path) else {
+        return Vec::new();
+    };
+    let file: RegistryFile = serde_json::from_str(&text).unwrap_or_default();
+    return file.instances;
+}
+
+/// Merge discovered installs into the registry (matched by stable id), stamping
+/// the discovery time. Returns the registry path that was written.
+pub(crate) fn register_installs(installs: &[GameInstall]) -> Result<Option<PathBuf>, AppError>
+{
+    let Some(path) = instance_registry_path() else {
+        return Ok(None);
+    };
+    let mut file = read_registry_file(&path);
+    let now = unix_now();
+    for install in installs
+    {
+        let record = GameInstance {
+            id: install.id.clone(),
+            adapter: install.adapter.as_str().to_string(),
+            root: install.root.clone(),
+            display_name: install.display_name.clone(),
+            variants: install.variants.iter().map(|variant| variant.id.clone()).collect(),
+            last_seen_unix: now,
+        };
+        if let Some(existing) = file.instances.iter_mut().find(|item| item.id == record.id)
+        {
+            *existing = record;
+        }
+        else
+        {
+            file.instances.push(record);
+        }
+    }
+    file.instances.sort_by(|left, right| left.id.cmp(&right.id));
+    if file.last_used.is_none()
+    {
+        file.last_used = file.instances.first().map(|item| item.id.clone());
+    }
+    write_registry_file(&path, &file)?;
+    return Ok(Some(path));
+}
+
+/// Record which instance was most recently selected by id.
+pub(crate) fn mark_instance_used(id: &str)
+{
+    let Some(path) = instance_registry_path() else {
+        return;
+    };
+    let mut file = read_registry_file(&path);
+    file.last_used = Some(id.to_string());
+    if let Some(record) = file.instances.iter_mut().find(|item| item.id == id)
+    {
+        record.last_seen_unix = unix_now();
+    }
+    if let Err(err) = write_registry_file(&path, &file)
+    {
+        log_warn!("could not update the instance registry: {err}");
+    }
+}
+
+/// Resolve `--install <id|path>` to a game root. A directory path is accepted
+/// directly (and must still look like a supported install); a bare value is
+/// matched against registered ids, then display names.
+pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
+{
+    let trimmed = selector.trim();
+    let as_path = PathBuf::from(trimmed);
+    if as_path.exists()
+    {
+        if crate::game::discover_install_at(&as_path).is_some()
+        {
+            return Ok(as_path);
+        }
+        return Err(AppError::Usage(format!(
+            "`{}` is not a supported game install (no GTA SA, GTA IV/EFLC or Saints Row executable)",
+            as_path.display()
+        )));
+    }
+    let instances = load_instances();
+    let matched = instances
+        .iter()
+        .find(|item| item.id == trimmed)
+        .or_else(|| {
+            instances
+                .iter()
+                .find(|item| item.display_name.eq_ignore_ascii_case(trimmed))
+        });
+    let Some(record) = matched else {
+        return Err(AppError::Usage(format!(
+            "unknown game instance `{trimmed}`; run `games --register` to record installs, or pass a path"
+        )));
+    };
+    let root = PathBuf::from(&record.root);
+    if crate::game::discover_install_at(&root).is_none()
+    {
+        return Err(AppError::Usage(format!(
+            "registered instance `{}` no longer points at a supported install ({})",
+            record.id,
+            root.display()
+        )));
+    }
+    mark_instance_used(&record.id);
+    return Ok(root);
+}
+
+fn read_registry_file(path: &Path) -> RegistryFile
+{
+    return fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+}
+
+fn write_registry_file(path: &Path, file: &RegistryFile) -> Result<(), AppError>
+{
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(file)
+        .map_err(|err| AppError::Tool(format!("failed to serialize instance registry: {err}")))?;
+    fs::write(path, format!("{text}\n"))?;
+    return Ok(());
+}
+
+/// Render the registry for humans (used by `games --register`).
+pub(crate) fn render_instances(instances: &[GameInstance]) -> String
+{
+    let mut out = String::new();
+    for instance in instances
+    {
+        let variants = if instance.variants.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            format!(" [{}]", instance.variants.join(", "))
+        };
+        out.push_str(&format!(
+            "{}  {}  {}{}\n",
+            instance.id, instance.adapter, instance.root, variants
+        ));
+    }
+    return out;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn renders_registry_rows()
+    {
+        let instances = vec![GameInstance {
+            id: "gta-iv-x".to_string(),
+            adapter: "gta-iv".to_string(),
+            root: "F:/Games/GTA IV".to_string(),
+            display_name: "GTA IV / EFLC".to_string(),
+            variants: vec!["iv-ce".to_string(), "eflc".to_string()],
+            last_seen_unix: 0,
+        }];
+        let text = render_instances(&instances);
+        assert!(text.contains("gta-iv-x"));
+        assert!(text.contains("iv-ce, eflc"));
+    }
+
+    #[test]
+    fn registry_round_trips()
+    {
+        let mut file = RegistryFile::default();
+        file.instances.push(GameInstance {
+            id: "sa-x".to_string(),
+            adapter: "gta-sa".to_string(),
+            root: "F:/Games/SA".to_string(),
+            display_name: "GTA San Andreas".to_string(),
+            variants: vec!["sa-1.0".to_string()],
+            last_seen_unix: 7,
+        });
+        let text = serde_json::to_string(&file).expect("serialize registry");
+        let read: RegistryFile = serde_json::from_str(&text).expect("read registry");
+        assert_eq!(read.instances.len(), 1);
+        assert_eq!(read.instances[0].root, "F:/Games/SA");
+        assert_eq!(read.version, 1);
+    }
+}

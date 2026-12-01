@@ -200,5 +200,77 @@ impl SanAndreasModUi
                 }
             }
         });
+        self.game_selector_row(ui);
+    }
+}
+
+impl SanAndreasModUi
+{
+    /// Registered game instances and the launch variant for the current install.
+    /// Selecting an instance switches the manager's game folder in one click.
+    fn game_selector_row(&mut self, ui: &mut egui::Ui)
+    {
+        let current_root = self.inputs.game_root.trim().to_string();
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Instance");
+            let selected_label = load_instances()
+                .into_iter()
+                .find(|instance| instance.root == current_root)
+                .map(|instance| instance.display_name)
+                .unwrap_or_else(|| "Choose registered install".to_string());
+            egui::ComboBox::from_id_salt("game-instance")
+                .selected_text(selected_label)
+                .show_ui(ui, |ui| {
+                    let instances = load_instances();
+                    if instances.is_empty()
+                    {
+                        ui.weak("No registered instances; run `games --register`");
+                    }
+                    for instance in instances
+                    {
+                        let selected = instance.root == current_root;
+                        let label = format!("{}  ({})", instance.display_name, instance.root);
+                        if ui.selectable_label(selected, label).clicked()
+                        {
+                            self.inputs.game_root = instance.root.clone();
+                            self.inputs.variant.clear();
+                            self.refresh();
+                        }
+                    }
+                });
+
+            let install = discover_install_at(Path::new(&current_root));
+            if let Some(install) = install
+            {
+                ui.label("Variant");
+                let selected_variant = if self.inputs.variant.is_empty()
+                {
+                    "Install default".to_string()
+                }
+                else
+                {
+                    self.inputs.variant.clone()
+                };
+                egui::ComboBox::from_id_salt("game-variant")
+                    .selected_text(selected_variant)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(self.inputs.variant.is_empty(), "Install default")
+                            .clicked()
+                        {
+                            self.inputs.variant.clear();
+                        }
+                        for variant in &install.variants
+                        {
+                            let selected = self.inputs.variant == variant.id;
+                            let label = format!("{} ({})", variant.display_name, variant.id);
+                            if ui.selectable_label(selected, label).clicked()
+                            {
+                                self.inputs.variant = variant.id.clone();
+                            }
+                        }
+                    });
+            }
+        });
     }
 }

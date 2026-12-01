@@ -4,6 +4,8 @@ use crate::workspace::{ProfileCopyRequest, ProfileModSelection, ProfileRootEnabl
 const CONFIG_FLAG: &str = "--config";
 const SEVEN_ZIP_FLAG: &str = "--7z";
 const MOD_ROOTS_FLAG: &str = "--mod-roots";
+const INSTALL_FLAG: &str = "--install";
+const VARIANT_FLAG: &str = "--variant";
 const PASSWORD_FLAG: &str = "--password";
 const PASSWORD_FILE_FLAG: &str = "--password-file";
 const PASSWORD_ENV_FLAG: &str = "--password-env";
@@ -59,6 +61,18 @@ fn run() -> Result<(), AppError>
             .filter(|path| !path.as_os_str().is_empty())
             .collect();
         crate::settings::set_cli_mod_roots(roots);
+    }
+    // `--install` selects a registered game instance (or a direct path); it wins
+    // over every other game-root source. `--variant` selects the executable
+    // launch target inside that install.
+    if let Some(selector) = extract_flag_value_from_arguments(&mut shell_arguments, INSTALL_FLAG)
+    {
+        let root = resolve_instance_root(&selector)?;
+        crate::settings::set_cli_game_root(root);
+    }
+    if let Some(variant) = extract_flag_value_from_arguments(&mut shell_arguments, VARIANT_FLAG)
+    {
+        crate::settings::set_cli_variant(variant);
     }
     // Archive passwords are process-local and never persisted or logged. Prefer
     // the file/env forms so the secret is not visible in the process list.

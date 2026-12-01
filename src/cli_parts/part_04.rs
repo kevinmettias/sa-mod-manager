@@ -229,6 +229,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut register = false;
     let mut roots = Vec::new();
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -236,6 +237,7 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--register" => register = true,
             "--roots" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--roots requires a path-separated list"));
@@ -267,6 +269,13 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("No supported game installs found. Pass --roots <steam common folder>.");
         return Ok(());
     }
+    if register
+    {
+        match register_installs(&installs)? {
+            Some(path) => println!("registered {} installs in {}", installs.len(), path.display()),
+            None => println!("could not determine a registry location; set a config path"),
+        }
+    }
     for install in installs
     {
         println!(
@@ -275,6 +284,7 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
             install.adapter.as_str(),
             install.root
         );
+        println!("  instance id: {}", install.id);
         for variant in &install.variants
         {
             println!(

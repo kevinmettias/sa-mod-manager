@@ -16,4 +16,7 @@ pub(crate) struct Json
     /// a portable profile's game root survives a manager edit instead of being
     /// overwritten with whatever install the manager is currently operating in.
     pub(crate) game_root_override: Option<PathBuf>,
+    /// The launch variant this profile targets (for example `iv-ce` or `eflc`).
+    /// A profile is scoped to one variant; `--variant` can still override it.
+    pub(crate) variant: Option<String>,
 }

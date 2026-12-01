@@ -94,6 +94,8 @@ pub(super) struct ModDetailsView
 pub(super) struct UiInputs
 {
     pub(super) game_root: String,
+    /// Selected launch variant (`iv-ce`, `eflc`, ...); empty means the install default.
+    pub(super) variant: String,
     pub(super) import_path: String,
     pub(super) deep_inspect: bool,
     pub(super) new_profile: String,

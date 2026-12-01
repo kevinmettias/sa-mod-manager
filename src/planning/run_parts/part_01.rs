@@ -70,7 +70,13 @@ pub(crate) fn prepare_run(
         }
     }
     let started_unix = unix_now();
-    let status_result = launch_game_and_wait_from_arguments(game_root, &launch_args, &launch_env);
+    // A profile may name the variant it was built for; an explicit `--variant`
+    // wins. Without either, the install's first variant is used.
+    let launch_variant = crate::settings::selected_variant()
+        .map(str::to_string)
+        .or(profile_variant(game_root, profile_name)?);
+    let status_result =
+        launch_game_and_wait_from_arguments(game_root, &launch_args, &launch_env, launch_variant.as_deref());
     // Record how the launch actually went before rolling the run back, so a
     // failed launch is distinguishable from a real play session in telemetry.
     let outcome_context = RunOutcomeContext {
@@ -99,14 +105,10 @@ fn launch_game_and_wait_from_arguments(
     game_root: &Path,
     args: &[String],
     env: &BTreeMap<String, String>,
+    variant: Option<&str>,
 ) -> Result<ExitStatus, AppError>
 {
-    let exe = game_executable(game_root).ok_or_else(|| {
-        AppError::Usage(format!(
-            "game executable not found under {}",
-            game_root.display()
-        ))
-    })?;
+    let exe = game_executable(game_root, variant)?;
     let status = Command::new(&exe)
         .current_dir(game_root)
         .args(args)
@@ -115,9 +117,15 @@ fn launch_game_and_wait_from_arguments(
     return Ok(status);
 }
 
-fn game_executable(game_root: &Path) -> Option<PathBuf>
+fn game_executable(game_root: &Path, variant: Option<&str>) -> Result<PathBuf, AppError>
 {
-    return game_executable_path(game_root);
+    return game_executable_path_for_variant(game_root, variant)?
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "game executable not found under {}",
+                game_root.display()
+            ))
+        });
 }
 
 fn record_run_outcome(

@@ -185,13 +185,22 @@ fn materialize_and_launch_profile(
     game_root: &Path,
     profile: &str,
     activate: bool,
+    variant: Option<&str>,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
 {
     let (launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
+    let variant = variant
+        .map(str::to_string)
+        .or(profile_variant(game_root, profile)?);
     let journal = materialize_profile_for_run_with_options(game_root, profile, activate)?;
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
-    return match launch_game_executable_from_arguments(game_root, &launch_args, &launch_env)
+    return match launch_game_executable_for_variant(
+        game_root,
+        variant.as_deref(),
+        &launch_args,
+        &launch_env,
+    )
     {
         Ok(child) => {
             remember_pending_run(game_root, &journal, Some(child.id()))?;

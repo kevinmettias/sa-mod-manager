@@ -11,6 +11,7 @@ impl SanAndreasModUi
         let mut ui = Self {
             inputs: UiInputs {
                 game_root: game_root.display().to_string(),
+                variant: String::new(),
                 import_path: String::new(),
                 deep_inspect: false,
                 new_profile: String::new(),
