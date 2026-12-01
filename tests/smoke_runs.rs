@@ -1469,3 +1469,34 @@ fn profile_key_patches_set_and_remove_keys_end_to_end()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn bare_oiv_import_names_openiv_instead_of_unsupported_type()
+{
+    let root = temp_root("oiv-gate");
+    // Import resolves the game adapter before the package type; a GTA V
+    // executable makes the fixture a discoverable install.
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let package = root.join("RBFX 1.7.oiv");
+    fs::write(&package, b"oiv").expect("write package");
+    let failed = run_expect_failure(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            root.to_str().expect("fixture path"),
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(
+        message.contains("OpenIV"),
+        "the refusal names the tool: {message}"
+    );
+    assert!(!message.contains("unsupported package type"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -61,7 +61,7 @@ pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
         return Ok(());
     }
     return Err(AppError::Usage(format!(
-        "`{}` does not look like a supported game install (no GTA SA, GTA IV/EFLC or Saints Row executable); point --game or the game folder at the real install",
+        "`{}` does not look like a supported game install (no GTA SA, GTA IV/EFLC, GTA V or Saints Row executable); point --game or the game folder at the real install",
         game_root.display()
     )));
 }

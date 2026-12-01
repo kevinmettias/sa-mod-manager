@@ -318,13 +318,19 @@ lives inside `update.rpf`/`update/update.rpf`. Proposed layer: a preflight /
 readme-insight note naming the dlclist entry as part of the manual step; it is
 not a profile patch because the target is archive content.
 
-### F19. Bare `.oiv` packages are refused without OpenIV wording (open)
+### F19. Bare `.oiv` packages are refused without OpenIV wording (fixed)
 
-`RBFX 1.7.oiv` and `RHS_1.1.oiv` directly on disk are refused with
+`RBFX 1.7.oiv` and `RHS_1.1.oiv` directly on disk were refused with
 `unsupported package type; expected folder, .zip, .7z, .rar, or .wrap`. The
-refusal is right, but nested `.oiv` is already recognized as an OpenIV
-package; the import gate should say to apply the package in OpenIV. Proposed
-layer: package-kind classification / import error message.
+refusal is right, but nested `.oiv` was already recognized as an OpenIV
+package; the package-kind gate now names the external tool for known
+containers (`.oiv`, `.rpf`, `.img` → OpenIV; `.vpp_pc` → the game's packfile
+tools) instead of calling them unsupported. Real packages now report e.g.
+"`RBFX 1.7.oiv` is a .oiv package: an OpenIV package is applied inside
+OpenIV…; import it with OpenIV on the game install instead". The install
+discovery error also stopped omitting GTA V from its list of supported
+executables. Covered by a unit test (`external_container`) and a CLI smoke
+test (bare `.oiv` import refuses with OpenIV guidance).
 
 ## Open GTA IV findings
 

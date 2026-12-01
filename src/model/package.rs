@@ -16,7 +16,7 @@ mod summary;
 pub(crate) use archive_entry_fields::ArchiveEntryFields;
 pub(crate) use entry::Entry as PackageEntry;
 pub(crate) use entry_classification_state::EntryClassificationState;
-pub(crate) use kind::Kind as PackageKind;
+pub(crate) use kind::{Kind as PackageKind, external_container};
 pub(crate) use manifest_root::ManifestInstallRoot;
 pub(crate) use manual_payload::ManualPayload;
 pub(crate) use nested::NestedArchiveInfo;

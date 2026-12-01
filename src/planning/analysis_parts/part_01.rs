@@ -158,12 +158,29 @@ fn inspect_nested_entries(
 
 fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
 {
-    return PackageKind::from_path(package).ok_or_else(|| {
-        AppError::Usage(format!(
-            "unsupported package type; expected folder, .zip, .7z, .rar, or .wrap: {}",
-            package.display()
-        ))
-    });
+    if let Some(kind) = PackageKind::from_path(package)
+    {
+        return Ok(kind);
+    }
+    // A known external-tool container is a deliberate hand-off, not an unknown
+    // format: name the tool so the refusal is actionable.
+    let extension = package
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if let Some(container) = external_container(&extension)
+    {
+        return Err(AppError::Usage(format!(
+            "`{}` is a .{extension} package: {}; import it with {} on the game install instead",
+            package.display(),
+            container.guidance,
+            container.tool
+        )));
+    }
+    return Err(AppError::Usage(format!(
+        "unsupported package type; expected folder, .zip, .7z, .rar, or .wrap: {}",
+        package.display()
+    )));
 }
 
 fn package_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
