@@ -410,9 +410,15 @@ pub(crate) fn collect_gta_iv_warnings(
     let index = build_content_index(&mods);
     let mut warnings = Vec::new();
     let mut commandline: Vec<String> = Vec::new();
+    let mut plugin_files = 0usize;
     for entry in &index.entries
     {
-        match entry.target.to_ascii_lowercase().as_str()
+        let target = entry.target.to_ascii_lowercase();
+        if target.starts_with("plugins/")
+        {
+            plugin_files += 1;
+        }
+        match target.as_str()
         {
             "commandline.txt" => commandline.extend(entry.providers.iter().cloned()),
             "gtaiv.exe" => warnings.push(format!(
@@ -425,6 +431,16 @@ pub(crate) fn collect_gta_iv_warnings(
             )),
             _ => {}
         }
+    }
+    // ASI plugins load only through a proxy loader at the game root.
+    let loader_present = ["dinput8.dll", "dsound.dll"]
+        .iter()
+        .any(|name| game_root.join(name).is_file());
+    if plugin_files > 0 && !loader_present
+    {
+        warnings.push(format!(
+            "this profile deploys {plugin_files} file(s) under plugins/ but no ASI loader (dinput8.dll or dsound.dll) is in the game root; none will load"
+        ));
     }
     if !commandline.is_empty()
     {
@@ -572,6 +588,8 @@ mod tests
         let state = state_directory(&root);
         let source_root = state.join("library").join("iv").join("source");
         fs::create_dir_all(source_root.join("files")).expect("create fixture");
+        fs::create_dir_all(source_root.join("plugin")).expect("create fixture");
+        fs::write(source_root.join("plugin").join("My.asi"), b"asi").expect("write fixture");
         fs::write(
             source_root.join("files").join("commandline.txt"),
             b"-norestrictions",
@@ -585,7 +603,7 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"iv","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                r#"{{"version":1,"id":"iv","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":".","kind":"direct","enabled":true,"optional":false}},{{"source":"plugin","target":"plugins","kind":"asi","enabled":true,"optional":false}}]}}"#,
                 source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -603,6 +621,7 @@ mod tests
         let warnings = collect_gta_iv_warnings(&root, "p").expect("warnings");
         assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
         assert!(warnings.iter().any(|line| line.contains("GTAIV.exe")));
+        assert!(warnings.iter().any(|line| line.contains("ASI loader")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
