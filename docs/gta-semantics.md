@@ -78,8 +78,9 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   (or `version.dll` proxy), `ScriptHookV.dll`, `update/` and `x64/` (required),
   plus optional `scripts/` and `mods/`; nothing is installed automatically.
   `doctor` reads `ScriptHookV.log`/`ScriptHookVDotNet.log`, warns about missing
-  loaders (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), and reports
-  whether `mods/update/update.rpf` is active.
+  loaders (`ScriptHookVDotNet.asi` when `.net.dll` scripts exist), reports
+  whether `mods/update/update.rpf` is active, and notes BattlEye’s presence
+  (script/ASI mods are single-player only — using them online risks a ban).
 - **Adoption** — installed `mods/`, `scripts/`, `lml/` and `plugins/` folders
   can be adopted as identity roots (referenced in place, nothing copied), with a
   `mixed` shape. The vanilla `update/` tree (RPFs/DLC packs) is not adopted;

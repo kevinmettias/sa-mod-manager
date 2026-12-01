@@ -321,6 +321,31 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         .detail("Expected the GTA V executable in the selected game root.")
         .push(&mut findings);
     }
+    if game_root.join("BattlEye").is_dir() || game_root.join("GTA5_BE.exe").is_file()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "gta-v.battleye",
+            Severity::Info,
+            "BattlEye anti-cheat is installed",
+        )
+        .detail(
+            "Script and ASI mods are for single-player use; joining GTA Online with mods \
+             enabled risks an account ban.",
+        )
+        .push(&mut findings);
+    }
+    if game_root.join("GTAVLauncher.exe").is_file()
+    {
+        FindingDraft::new(
+            "launch",
+            "gta-v.launcher",
+            Severity::Info,
+            "GTAVLauncher.exe present",
+        )
+        .detail("The Social Club launcher; PlayGTAV.exe/GTA5.exe are used for direct launches.")
+        .push(&mut findings);
+    }
     let asi_loader = ["dinput8.dll", "version.dll"]
         .into_iter()
         .map(|name| game_root.join(name))
@@ -1745,6 +1770,7 @@ mod tests
         fs::create_dir_all(root.join("scripts")).expect("create fixture");
         fs::write(root.join("scripts").join("MyScript.net.dll"), b"dll")
             .expect("write fixture");
+        fs::create_dir_all(root.join("BattlEye")).expect("create fixture");
         fs::create_dir_all(root.join("mods").join("update")).expect("create fixture");
         fs::write(root.join("mods").join("update").join("update.rpf"), b"rpf")
             .expect("write fixture");
@@ -1758,6 +1784,10 @@ mod tests
         assert!(report.findings.iter().any(|finding| {
             finding.id == "gta-v.mods_folder" && finding.detail.contains("active")
         }));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-v.battleye"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
