@@ -180,6 +180,8 @@ pub(super) struct SanAndreasModUi
     pub(super) reconstruction_summary: Option<String>,
     /// Last baseline create/diff result, shown in Health.
     pub(super) baseline_summary: Option<String>,
+    /// Last plan-run preview, shown in the Play panel.
+    pub(super) run_plan_summary: Option<String>,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,

@@ -490,6 +490,40 @@ impl SanAndreasModUi
     }
 
     /// Run the same review/compat preflight as the CLI and show the result.
+    pub(super) fn preview_run_plan(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match collect_run_plan(&game_root, &profile)
+        {
+            Ok(plan) => {
+                let mut text = format!(
+                    "{} file(s), {} across {} root(s)",
+                    plan.total_files,
+                    human_bytes(plan.total_bytes),
+                    plan.roots.len()
+                );
+                if !plan.overwrites.is_empty()
+                {
+                    text.push_str(&format!(
+                        "\n{} destination(s) are overwritten by later load order",
+                        plan.overwrites.len()
+                    ));
+                }
+                if !plan.missing_sources.is_empty()
+                {
+                    text.push_str(&format!(
+                        "\n{} missing source(s)",
+                        plan.missing_sources.len()
+                    ));
+                }
+                self.last_error = None;
+                self.run_plan_summary = Some(text);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn create_baseline_now(&mut self)
     {
         let game_root = self.game_root();

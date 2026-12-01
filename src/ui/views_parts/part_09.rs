@@ -236,12 +236,23 @@ impl SanAndreasModUi
                 .button("Check preflight")
                 .on_hover_text("Review package shapes and semantic compatibility before launching")
                 .clicked();
+            if ui
+                .button("Preview changes")
+                .on_hover_text("Count files, sizes and overwritten destinations without writing")
+                .clicked()
+            {
+                self.preview_run_plan();
+            }
         });
         if check_preflight
         {
             self.check_preflight();
         }
         if let Some(summary) = self.preflight_summary.clone()
+        {
+            ui.monospace(summary);
+        }
+        if let Some(summary) = self.run_plan_summary.clone()
         {
             ui.monospace(summary);
         }

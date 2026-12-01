@@ -66,6 +66,7 @@ impl SanAndreasModUi
             preflight_summary: None,
             reconstruction_summary: None,
             baseline_summary: None,
+            run_plan_summary: None,
             activate_profile: false,
             save_policy: None,
             save_files: Vec::new(),
