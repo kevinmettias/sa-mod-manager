@@ -929,3 +929,25 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn load_after_lines_name_their_target()
+    {
+        assert_eq!(
+            super::load_after_target_from_line("load after Proper Fixes."),
+            Some("Proper Fixes".to_string())
+        );
+        assert_eq!(
+            super::load_after_target_from_line("priority after 'RoSA Project Evolved'"),
+            Some("RoSA Project Evolved".to_string())
+        );
+        assert_eq!(
+            super::load_after_target_from_line("this must load after the game"),
+            None
+        );
+        assert_eq!(super::load_after_target_from_line("load after"), None);
+        assert_eq!(
+            super::load_after_target_from_line("load after all other mods, then start"),
+            None
+        );
+    }
