@@ -132,6 +132,20 @@ fn make_payload(source: &Path, file_name: &str)
     fs::write(source.join("payload").join(file_name), b"payload").expect("write payload");
 }
 
+fn write_zip(path: &Path, entries: &[(&str, &[u8])])
+{
+    use std::io::Write;
+    let file = fs::File::create(path).expect("create package");
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default();
+    for (name, contents) in entries
+    {
+        zip.start_file(*name, options).expect("start zip entry");
+        zip.write_all(contents).expect("write zip entry");
+    }
+    zip.finish().expect("finish package");
+}
+
 #[test]
 fn sa_activation_incremental_and_cleanup_are_reversible()
 {
@@ -343,5 +357,68 @@ fn gta_iv_plugin_deploy_and_cleanup()
         ],
     );
     assert!(!root.join("plugins").join("Probe.asi").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A package carrying `scripts/` content must land in `scripts/` on GTA IV
+/// (ScriptHookDotNet), not get classified as ModLoader content.
+#[test]
+fn gta_iv_scripts_archive_installs_into_scripts_folder()
+{
+    let root = temp_root("gtaiv-scripts");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("script-mod.zip");
+    write_zip(
+        &package,
+        &[
+            ("scripts/MyScript.net.dll", b"dll"),
+            ("scripts/MyScript.ini", b"cfg"),
+        ],
+    );
+
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let scripts = root.join("scripts");
+    assert!(
+        scripts.join("MyScript.net.dll").is_file(),
+        "the .net.dll script was not routed to scripts/"
+    );
+    assert!(scripts.join("MyScript.ini").is_file());
+    // It must not appear where ModLoader content used to be routed.
+    assert!(!root.join("plugins").join("MyScript.net.dll").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!scripts.join("MyScript.net.dll").exists());
+    assert!(!scripts.join("MyScript.ini").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
