@@ -79,6 +79,7 @@ impl SanAndreasModUi
             doctor_show_suppressed: false,
             pending_fetch: None,
             preflight_summary: None,
+            preflight_blocked: false,
             reconstruction_summary: None,
             baseline_summary: None,
             run_plan_summary: None,

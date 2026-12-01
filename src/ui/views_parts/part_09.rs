@@ -259,7 +259,14 @@ impl SanAndreasModUi
         }
         if let Some(summary) = self.preflight_summary.clone()
         {
-            ui.monospace(summary);
+            if self.preflight_blocked
+            {
+                ui.colored_label(ui.visuals().warn_fg_color, summary);
+            }
+            else
+            {
+                ui.monospace(summary);
+            }
         }
         if let Some(summary) = self.run_plan_summary.clone()
         {

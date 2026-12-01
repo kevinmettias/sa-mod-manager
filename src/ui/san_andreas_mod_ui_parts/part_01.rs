@@ -196,6 +196,8 @@ pub(super) struct SanAndreasModUi
     pub(super) pending_fetch: Option<String>,
     /// Last preflight result, shown in the Play panel.
     pub(super) preflight_summary: Option<String>,
+    /// Whether that result blocked the run (drives the summary's colour).
+    pub(super) preflight_blocked: bool,
     /// Last save-reconstruction result, shown in the Saves panel.
     pub(super) reconstruction_summary: Option<String>,
     /// Last baseline create/diff result, shown in Health.

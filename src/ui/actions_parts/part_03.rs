@@ -920,9 +920,23 @@ impl SanAndreasModUi
         match preflight_profile(&game_root, &profile, false)
         {
             Ok(outcome) => {
-                let mut text = if outcome.blockers.is_empty() {
-                    format!("preflight clear for `{profile}`")
-                } else {
+                let blocked = outcome.is_blocked();
+                let mut text = if outcome.blockers.is_empty()
+                {
+                    if outcome.warnings.is_empty()
+                    {
+                        format!("preflight clear for `{profile}`")
+                    }
+                    else
+                    {
+                        format!(
+                            "preflight clear for `{profile}` ({} warning(s))",
+                            outcome.warnings.len()
+                        )
+                    }
+                }
+                else
+                {
                     format!("{} blocker(s) for `{profile}`", outcome.blockers.len())
                 };
                 for blocker in &outcome.blockers
@@ -936,10 +950,12 @@ impl SanAndreasModUi
                     text.push_str(warning);
                 }
                 self.last_error = None;
+                self.preflight_blocked = blocked;
                 self.preflight_summary = Some(text);
             }
             Err(err) => {
                 self.preflight_summary = None;
+                self.preflight_blocked = false;
                 self.record_error(err);
             }
         }
