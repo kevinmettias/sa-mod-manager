@@ -83,8 +83,9 @@ pub(crate) use profiles::{
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };
 pub(crate) use saves::{
-    SaveFile, SavePolicyOverrides, SaveSnapshot, discover_save_root,
-    discover_save_root_for_adapter, observe_saves_for_journal, prune_save_snapshots,
+    SaveFile, SavePolicyOverrides, SaveProfileRecord, SaveReconstruction, SaveSnapshot,
+    ReconstructionCandidate, discover_save_root, discover_save_root_for_adapter,
+    observe_saves_for_journal, profile_for_save, prune_save_snapshots, reconstruct_save,
     resolve_save_policy, save_history, scan_saves, scan_saves_for_adapter, snapshot_saves,
 };
 pub(crate) use scan::scan_roots;

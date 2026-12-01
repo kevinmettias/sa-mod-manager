@@ -565,6 +565,211 @@ pub(crate) fn save_history(game_root: &Path) -> Vec<serde_json::Value>
         .collect();
 }
 
+/// A recorded save→run provenance match.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveProfileRecord
+{
+    pub(crate) save: String,
+    pub(crate) profile: String,
+    pub(crate) journal: String,
+    pub(crate) mtime_unix: u64,
+    pub(crate) snapshot: Option<String>,
+    pub(crate) mods_hash: Option<String>,
+}
+
+/// One archive whose modification time plausibly predates the save. This is
+/// inference from timestamps, not a record of what the save actually saw.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ReconstructionCandidate
+{
+    pub(crate) archive: String,
+    pub(crate) modified_unix: u64,
+    pub(crate) delta_seconds: u64,
+    pub(crate) confidence: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveReconstruction
+{
+    pub(crate) save: String,
+    pub(crate) save_mtime_unix: u64,
+    pub(crate) known_profile: Option<SaveProfileRecord>,
+    pub(crate) candidates: Vec<ReconstructionCandidate>,
+    /// Always true: candidates are timestamp inference, never a saved record.
+    pub(crate) inference: bool,
+}
+
+/// The provenance record for a save, newest match wins. `query` may be a save
+/// file name, a path, or a recorded path suffix.
+pub(crate) fn profile_for_save(game_root: &Path, query: &str) -> Option<SaveProfileRecord>
+{
+    let wanted = query.replace('\\', "/");
+    let wanted_name = Path::new(&wanted)
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or(&wanted)
+        .to_ascii_lowercase();
+    let mut best: Option<SaveProfileRecord> = None;
+    for value in save_history(game_root)
+    {
+        let Some(save) = value.get("save").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let save_normalized = save.replace('\\', "/");
+        let save_name = Path::new(&save_normalized)
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or(&save_normalized)
+            .to_ascii_lowercase();
+        if save_name != wanted_name && !save_normalized.ends_with(&wanted)
+        {
+            continue;
+        }
+        let record = SaveProfileRecord {
+            save: save.to_string(),
+            profile: value
+                .get("profile")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            journal: value
+                .get("journal")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            mtime_unix: value
+                .get("mtime_unix")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0),
+            snapshot: value
+                .get("snapshot")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
+            mods_hash: value
+                .get("mods_hash")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
+        };
+        if best
+            .as_ref()
+            .map(|current| record.mtime_unix >= current.mtime_unix)
+            .unwrap_or(true)
+        {
+            best = Some(record);
+        }
+    }
+    return best;
+}
+
+/// Rank archives under `mod_roots` whose mtime is at or before the save's, by
+/// closeness to the save time. Explicitly labeled inference.
+pub(crate) fn reconstruct_save(
+    game_root: &Path,
+    query: &str,
+    mod_roots: &[PathBuf],
+) -> Result<SaveReconstruction, AppError>
+{
+    let known_profile = profile_for_save(game_root, query);
+    let save_mtime = save_reference_mtime(query, known_profile.as_ref())?;
+    let mut candidates = Vec::new();
+    for root in mod_roots
+    {
+        let Ok(files) = collect_files_recursive(root) else {
+            continue;
+        };
+        for file in files
+        {
+            let Some(extension) = file.extension().and_then(OsStr::to_str) else {
+                continue;
+            };
+            if !matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "zip" | "7z" | "rar" | "wrap"
+            )
+            {
+                continue;
+            }
+            let Ok(metadata) = fs::metadata(&file) else {
+                continue;
+            };
+            let modified_unix = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0);
+            if modified_unix > save_mtime + RECONSTRUCT_FUTURE_SLACK_SECONDS
+            {
+                continue;
+            }
+            let delta_seconds = save_mtime.saturating_sub(modified_unix);
+            candidates.push(ReconstructionCandidate {
+                archive: file.display().to_string(),
+                modified_unix,
+                delta_seconds,
+                confidence: reconstruction_confidence(delta_seconds).to_string(),
+            });
+        }
+    }
+    candidates.sort_by(|left, right| {
+        left.delta_seconds
+            .cmp(&right.delta_seconds)
+            .then_with(|| left.archive.cmp(&right.archive))
+    });
+    candidates.truncate(RECONSTRUCT_MAX_CANDIDATES);
+    return Ok(SaveReconstruction {
+        save: query.to_string(),
+        save_mtime_unix: save_mtime,
+        known_profile,
+        candidates,
+        inference: true,
+    });
+}
+
+const RECONSTRUCT_FUTURE_SLACK_SECONDS: u64 = 5 * 60;
+const RECONSTRUCT_MAX_CANDIDATES: usize = 50;
+const RECONSTRUCT_HIGH_SECONDS: u64 = 6 * 60 * 60;
+const RECONSTRUCT_MEDIUM_SECONDS: u64 = 48 * 60 * 60;
+
+fn reconstruction_confidence(delta_seconds: u64) -> &'static str
+{
+    if delta_seconds <= RECONSTRUCT_HIGH_SECONDS
+    {
+        return "high";
+    }
+    if delta_seconds <= RECONSTRUCT_MEDIUM_SECONDS
+    {
+        return "medium";
+    }
+    return "low";
+}
+
+fn save_reference_mtime(
+    query: &str,
+    known: Option<&SaveProfileRecord>,
+) -> Result<u64, AppError>
+{
+    if let Ok(metadata) = fs::metadata(query)
+        && metadata.is_file()
+    {
+        let modified = metadata
+            .modified()
+            .map_err(|err| AppError::Tool(format!("read save mtime: {err}")))?;
+        return Ok(modified
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0));
+    }
+    if let Some(record) = known
+        && record.mtime_unix > 0
+    {
+        return Ok(record.mtime_unix);
+    }
+    return Err(AppError::Usage(format!(
+        "save `{query}` is neither a file nor a recorded save; pass the save file path"
+    )));
+}
+
 fn provenance_path(game_root: &Path, name: &str) -> PathBuf
 {
     return state_directory(game_root).join("provenance").join(name);
@@ -650,5 +855,49 @@ mod tests
         assert!(PathBuf::from(&second.directory).exists());
 
         fs::remove_dir_all(&root).expect("remove the test fixture");
+    }
+
+    #[test]
+    fn save_profile_record_and_reconstruction_are_labelled_inference()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-reconstruct-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let provenance = state_directory(&root).join("provenance");
+        fs::create_dir_all(&provenance).expect("create fixture");
+        let archives = root.join("mods");
+        fs::create_dir_all(&archives).expect("create fixture");
+        fs::write(archives.join("old.zip"), b"zip").expect("write fixture");
+        let now = unix_now();
+        fs::write(
+            provenance.join("saves.jsonl"),
+            format!(
+                "{{\"version\":1,\"save\":\"GTASAsf2.b\",\"mtime_unix\":{now},\"profile\":\"save-era\",\"journal\":\"run-x.journal\",\"snapshot\":null}}\n"
+            ),
+        )
+        .expect("write fixture");
+
+        let record = profile_for_save(&root, "GTASAsf2.b").expect("record matches");
+        assert_eq!(record.profile, "save-era");
+
+        let reconstruction =
+            reconstruct_save(&root, "GTASAsf2.b", &[archives.clone()]).expect("reconstruct");
+        assert!(reconstruction.inference);
+        assert_eq!(reconstruction.save_mtime_unix, now);
+        assert!(
+            reconstruction
+                .candidates
+                .iter()
+                .any(|candidate| candidate.archive.ends_with("old.zip"))
+        );
+        assert!(
+            reconstruction
+                .candidates
+                .iter()
+                .all(|candidate| candidate.confidence == "high")
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

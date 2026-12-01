@@ -12,6 +12,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  preflight [profile] [--force] [--json]  Check review/compat blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy and provenance",
+    "  profile-for-save <save> [--json]  Which recorded profile/run produced a save",
+    "  reconstruct --save <save> [--mod-roots a;b] [--json]  Rank archives by mtime near the save (inference)",
     "  adopt [--json] [--game]          Discover the installed game and report adoptable state",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  games [--json] [--roots a;b] [--register]   Discover supported game installs and variants",
