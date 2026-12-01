@@ -199,6 +199,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "config-new" => handle_config_new_command(arguments),
         "import" => handle_import_command(arguments),
         "profile-json" => handle_profile_json_command(arguments),
+        "profile-export" => handle_profile_export_command(arguments),
+        "profile-import" => handle_profile_import_command(arguments),
         "profile-add" => handle_profile_add_command(arguments),
         "profile-show" => handle_profile_show_command(arguments),
         "profile-enable" => handle_profile_enable_command(arguments),

@@ -280,6 +280,112 @@ fn handle_init_command(arguments: Vec<String>) -> Result<(), AppError>
     return init_state(&game_root);
 }
 
+fn handle_profile_export_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut profile: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--output" => {
+                output = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--output requires a path"))?,
+                ));
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("profile-export takes one profile name"));
+                }
+                profile = Some(other.to_string());
+            }
+        }
+    }
+    let profile = profile.ok_or_else(|| usage_error("profile-export needs a profile name"))?;
+    let export = export_profile_bundle(&game_root, &profile, output.as_deref())?;
+    println!("profile bundle: {}", export.path);
+    println!("mods           : {}", export.mods);
+    return Ok(());
+}
+
+fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut bundle: Option<String> = None;
+    let mut name: Option<String> = None;
+    let mut activate = false;
+    let mut force = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--name" => {
+                name = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--name requires a profile name"))?,
+                );
+            }
+            "--activate" => activate = true,
+            "--force" => force = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if bundle.is_some()
+                {
+                    return Err(usage_error("profile-import takes one bundle path"));
+                }
+                bundle = Some(other.to_string());
+            }
+        }
+    }
+    let bundle = bundle.ok_or_else(|| usage_error("profile-import needs a bundle path"))?;
+    let _run_lock = acquire_run_lock(&game_root)?;
+    let result = import_profile_bundle(
+        &game_root,
+        Path::new(&bundle),
+        name.as_deref(),
+        force,
+        activate,
+    )?;
+    println!("profile: {}", result.profile);
+    println!(
+        "imported mods: {}, kept existing: {}, missing library source: {}",
+        result.imported_mods,
+        result.kept_existing,
+        result.missing_library.len()
+    );
+    for id in &result.missing_library
+    {
+        println!("  re-import source for: {id}");
+    }
+    if activate
+    {
+        println!("active profile: {}", result.profile);
+    }
+    return Ok(());
+}
+
 fn handle_config_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();

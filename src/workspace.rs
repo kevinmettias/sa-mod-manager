@@ -25,6 +25,7 @@ mod modloader_priority;
 mod oiv;
 mod overwrite;
 mod preflight;
+mod profile_bundle;
 mod profiles;
 mod rules;
 mod run_plan;
@@ -78,6 +79,7 @@ pub(crate) use modloader_priority::{
 pub(crate) use oiv::{OivExportRequest, export_oiv};
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
+pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,

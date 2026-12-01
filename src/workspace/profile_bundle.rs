@@ -1,0 +1,312 @@
+use crate::prelude::*;
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileBundleExport
+{
+    pub(crate) path: String,
+    pub(crate) profile: String,
+    pub(crate) mods: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileBundleImport
+{
+    pub(crate) profile: String,
+    pub(crate) imported_mods: usize,
+    pub(crate) kept_existing: usize,
+    pub(crate) missing_library: Vec<String>,
+}
+
+/// Export a profile plus its mod configs (not sources) as a portable JSON
+/// bundle. Re-importing recreates the profile and rewrites config paths; mod
+/// sources must exist locally (re-import the packages or use `wrap export`).
+pub(crate) fn export_profile_bundle(
+    game_root: &Path,
+    profile_name: &str,
+    output: Option<&Path>,
+) -> Result<ProfileBundleExport, AppError>
+{
+    let profile_name = safe_name(profile_name);
+    let state = state_directory(game_root);
+    let profile_path = state
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile_text = read_capped(&profile_path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read profile {}", profile_path.display()))?;
+    let profile: serde_json::Value = serde_json::from_str(&profile_text)
+        .map_err(|err| AppError::Usage(format!("invalid profile json: {err}")))?;
+    let mut mods = Vec::new();
+    let entries = profile
+        .get("mods")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for entry in entries
+    {
+        let Some(config_path) = entry.get("config").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let path = absolute_config_path(game_root, Path::new(config_path));
+        let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+            .with_context(|| format!("read mod config {}", path.display()))?;
+        let config: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+        mods.push(serde_json::json!({
+            "id": config.get("id").and_then(serde_json::Value::as_str)
+                .unwrap_or_else(|| path.parent().and_then(Path::file_name).and_then(OsStr::to_str).unwrap_or("mod")),
+            "config": config,
+        }));
+    }
+    let bundle = serde_json::json!({
+        "version": 1,
+        "kind": "samm-profile",
+        "exported_unix": unix_now(),
+        "profile": profile,
+        "mods": mods,
+    });
+    let text = serde_json::to_string_pretty(&bundle)
+        .map_err(|err| AppError::Tool(format!("serialize profile bundle: {err}")))?;
+    let output = output.map(Path::to_path_buf).unwrap_or_else(|| {
+        state
+            .join("exports")
+            .join(format!("{profile_name}.samm-profile.json"))
+    });
+    if let Some(parent) = output.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    write_text_atomic(&output, &format!("{text}\n"))?;
+    return Ok(ProfileBundleExport {
+        path: output.display().to_string(),
+        profile: profile_name,
+        mods: mods.len(),
+    });
+}
+
+/// Import a bundle into the target game root.
+pub(crate) fn import_profile_bundle(
+    game_root: &Path,
+    bundle_path: &Path,
+    name_override: Option<&str>,
+    force: bool,
+    activate: bool,
+) -> Result<ProfileBundleImport, AppError>
+{
+    let text = read_capped(bundle_path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read profile bundle {}", bundle_path.display()))?;
+    let bundle: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid profile bundle: {err}")))?;
+    if bundle.get("kind").and_then(serde_json::Value::as_str) != Some("samm-profile")
+    {
+        return Err(AppError::Usage(
+            "not a sa-mod-manager profile bundle".to_string(),
+        ));
+    }
+    if bundle
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0)
+        > 1
+    {
+        return Err(AppError::Usage(
+            "profile bundle is newer than this manager supports".to_string(),
+        ));
+    }
+    let raw_profile = bundle
+        .get("profile")
+        .cloned()
+        .ok_or_else(|| AppError::Usage("bundle has no profile".to_string()))?;
+    let state = state_directory(game_root);
+    let temp = state
+        .join("tmp")
+        .join(format!("bundle-profile-{}.json", unix_now()));
+    if let Some(parent) = temp.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    write_text_atomic(
+        &temp,
+        &serde_json::to_string_pretty(&raw_profile)
+            .map_err(|err| AppError::Tool(format!("serialize bundle profile: {err}")))?,
+    )?;
+    let mut profile = match read_profile_json(&temp)
+    {
+        Ok(profile) => profile,
+        Err(err) => {
+            let _ = fs::remove_file(&temp);
+            return Err(err);
+        }
+    };
+    let _ = fs::remove_file(&temp);
+
+    let name = name_override
+        .map(safe_name)
+        .unwrap_or_else(|| safe_name(&profile.name));
+    let profile_path = state.join("profiles").join(format!("{name}.json"));
+    if profile_path.exists() && !force
+    {
+        return Err(AppError::Usage(format!(
+            "profile `{name}` already exists; pass --force to overwrite it"
+        )));
+    }
+
+    let mut config_paths: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut imported_mods = 0usize;
+    let mut kept_existing = 0usize;
+    let mut missing_library = Vec::new();
+    let entries = bundle
+        .get("mods")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for entry in entries
+    {
+        let id = safe_name(
+            entry
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("mod"),
+        );
+        let Some(mut config) = entry.get("config").cloned() else {
+            continue;
+        };
+        let Some(object) = config.as_object_mut() else {
+            continue;
+        };
+        object.insert(
+            "id".to_string(),
+            serde_json::Value::String(id.clone()),
+        );
+        let local_source = state.join("library").join(&id).join("source");
+        if local_source.is_dir()
+        {
+            object.insert(
+                "source_root".to_string(),
+                serde_json::Value::String(local_source.display().to_string()),
+            );
+        }
+        else
+        {
+            missing_library.push(id.clone());
+        }
+        let config_path = state.join("mods").join(&id).join("mod.json");
+        if config_path.exists() && !force
+        {
+            kept_existing += 1;
+        }
+        else
+        {
+            if let Some(parent) = config_path.parent()
+            {
+                fs::create_dir_all(parent)?;
+            }
+            let config_text = serde_json::to_string_pretty(&config)
+                .map_err(|err| AppError::Tool(format!("serialize mod config: {err}")))?;
+            write_text_atomic(&config_path, &format!("{config_text}\n"))?;
+            imported_mods += 1;
+        }
+        config_paths.insert(id, config_path);
+    }
+
+    for entry in &mut profile.mods
+    {
+        if let Some(path) = config_paths.get(&entry.id)
+        {
+            entry.config = path.clone();
+        }
+    }
+    profile.mods.retain(|entry| config_paths.contains_key(&entry.id));
+    profile.name = name.clone();
+    profile.game_root_override = None;
+    write_profile_json(game_root, &profile)?;
+    if activate
+    {
+        set_active_profile(game_root, &name)?;
+    }
+    return Ok(ProfileBundleImport {
+        profile: name,
+        imported_mods,
+        kept_existing,
+        missing_library,
+    });
+}
+
+fn absolute_config_path(game_root: &Path, path: &Path) -> PathBuf
+{
+    return if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        game_root.join(path)
+    };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn bundle_round_trips_profile_and_mod_config()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-bundle-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("probe").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("probe").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"probe","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":"CLEO","kind":"cleo"}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "portable".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "probe".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: state.join("mods").join("probe").join("mod.json"),
+            root_overrides: BTreeMap::new(),
+        });
+        profile.extra.insert(
+            "skip_files".to_string(),
+            serde_json::json!(["skip.cs"]),
+        );
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+        assert_eq!(export.mods, 1);
+        fs::remove_file(state.join("profiles").join("portable.json")).expect("remove profile");
+        fs::remove_file(state.join("mods").join("probe").join("mod.json"))
+            .expect("remove config");
+
+        let import = import_profile_bundle(
+            &root,
+            Path::new(&export.path),
+            Some("restored"),
+            false,
+            false,
+        )
+        .expect("import");
+        assert_eq!(import.profile, "restored");
+        assert_eq!(import.imported_mods, 1);
+        let read = load_profile_for_edit(&root, "restored").expect("read profile");
+        assert_eq!(read.mods.len(), 1);
+        assert_eq!(
+            read.extra
+                .get("skip_files")
+                .and_then(serde_json::Value::as_array)
+                .map(Vec::len),
+            Some(1)
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

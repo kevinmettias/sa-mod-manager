@@ -1,4 +1,4 @@
-﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, materialize_profile_for_run_preflighted, modloader_run_profile, solve_folder_order};
+﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, materialize_profile_for_run_preflighted, modloader_run_profile};
     use crate::prelude::*;
 
     #[test]
