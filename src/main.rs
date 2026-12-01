@@ -106,7 +106,7 @@ mod prelude
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
         list_save_snapshots,
-        record_current_saves, restore_save_snapshot,
+        record_current_saves, restore_save_snapshot, set_profile_save_policy,
         collect_state_report, render_state_report_markdown,
         profile_manifest_hash,
         set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,

@@ -65,6 +65,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-winner <profile> <dest-pattern> <mod-id>   Force a destination's file winner",
     "  profile-unwinner <profile> <dest-pattern>   Clear a winner override",
     "  profile-priority <profile> <folder> N|off   Set/clear a ModLoader folder priority override",
+    "  profile-save-policy <profile> [--mode] [--save-root] [--backup-dir] [--retention] [--clear]   Set profile save policy",
     "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",

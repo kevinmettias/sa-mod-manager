@@ -118,6 +118,58 @@ fn apply_policy_file(policy: &mut SavePolicy, file: &SavePolicyFile)
     }
 }
 
+/// Persist a profile-level save policy (stored in the profile's `extra` map).
+/// `None` fields fall back to the global config/defaults.
+pub(crate) fn set_profile_save_policy(
+    game_root: &Path,
+    profile_name: &str,
+    policy: &SavePolicyOverrides,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    if policy.mode.is_none()
+        && policy.save_root.is_none()
+        && policy.backup_dir.is_none()
+        && policy.retention.is_none()
+    {
+        profile.extra.remove("save_policy");
+        return write_profile_json(game_root, &profile);
+    }
+    let mut object = serde_json::Map::new();
+    if let Some(mode) = policy.mode
+    {
+        object.insert(
+            "mode".to_string(),
+            serde_json::Value::String(mode.label().to_string()),
+        );
+    }
+    if let Some(root) = &policy.save_root
+    {
+        object.insert(
+            "save_root".to_string(),
+            serde_json::Value::String(root.display().to_string()),
+        );
+    }
+    if let Some(dir) = &policy.backup_dir
+    {
+        object.insert(
+            "backup_dir".to_string(),
+            serde_json::Value::String(dir.display().to_string()),
+        );
+    }
+    if let Some(retention) = policy.retention
+    {
+        object.insert(
+            "retention".to_string(),
+            serde_json::Value::Number(retention.into()),
+        );
+    }
+    profile
+        .extra
+        .insert("save_policy".to_string(), serde_json::Value::Object(object));
+    return write_profile_json(game_root, &profile);
+}
+
 fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolicyFile>
 {
     let path = state_directory(game_root)
@@ -1141,6 +1193,52 @@ mod tests
         assert_eq!(recorded, 1);
         let record = profile_for_save(&root, "GTASAsf2.b").expect("record is found");
         assert_eq!(record.profile, "manual-profile");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn profile_save_policy_round_trips_and_clears()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-save-policy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        write_profile_json(
+            &root,
+            &ProfileJson {
+                name: "p".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("write profile");
+        let overrides = SavePolicyOverrides {
+            mode: Some(SaveBackupMode::Prompt),
+            save_root: Some(PathBuf::from("S:/Saves")),
+            backup_dir: Some(PathBuf::from("B:/Backups")),
+            retention: Some(3),
+        };
+        set_profile_save_policy(&root, "p", &overrides).expect("set policy");
+        let profile = load_profile_for_edit(&root, "p").expect("read profile");
+        let policy = profile
+            .extra
+            .get("save_policy")
+            .expect("save policy stored");
+        assert_eq!(
+            policy.get("mode").and_then(serde_json::Value::as_str),
+            Some("prompt")
+        );
+        assert_eq!(
+            policy.get("retention").and_then(serde_json::Value::as_u64),
+            Some(3)
+        );
+        set_profile_save_policy(&root, "p", &SavePolicyOverrides::default()).expect("clear");
+        assert!(load_profile_for_edit(&root, "p")
+            .expect("read profile")
+            .extra
+            .get("save_policy")
+            .is_none());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

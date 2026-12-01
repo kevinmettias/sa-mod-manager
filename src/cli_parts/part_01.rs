@@ -213,6 +213,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-winner" => handle_profile_winner_command(arguments, true),
         "profile-unwinner" => handle_profile_winner_command(arguments, false),
         "profile-priority" => handle_profile_priority_command(arguments),
+        "profile-save-policy" => handle_profile_save_policy_command(arguments),
         "profile-remove" => handle_profile_remove_command(arguments),
         "prepare-run" => handle_prepare_run_command(arguments),
         "plan-run" => handle_plan_run_command(arguments),

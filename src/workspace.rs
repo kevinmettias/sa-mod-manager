@@ -87,13 +87,14 @@ pub(crate) use profiles::{
     read_active_profile, rename_profile, set_profile_launch_args, set_profile_launch_executable,
     set_active_profile, set_profile_root_override,
     set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
+    set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };
 pub(crate) use saves::{
     SaveFile, SavePolicyOverrides, SaveSnapshotSummary, discover_save_root_for_adapter,
     list_save_snapshots, observe_saves_for_journal, profile_for_save, prune_save_snapshots,
     record_current_saves, reconstruct_save, resolve_save_policy, restore_save_snapshot,
-    save_history, scan_saves, scan_saves_for_adapter, snapshot_saves,
+    save_history, scan_saves, scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
