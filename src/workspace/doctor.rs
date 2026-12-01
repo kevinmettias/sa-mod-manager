@@ -403,6 +403,31 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             )
             .push(&mut findings);
         }
+        let crash_dumps = game_root.join("Juiced").join("CrashDumps");
+        if let Ok(entries) = fs::read_dir(&crash_dumps)
+        {
+            let mut dumps: Vec<String> = entries
+                .filter_map(|entry| entry.ok())
+                .map(|entry| entry.file_name().to_string_lossy().to_string())
+                .filter(|name| name.to_ascii_lowercase().ends_with(".dmp"))
+                .collect();
+            dumps.sort();
+            if !dumps.is_empty()
+            {
+                let newest = dumps.last().cloned().unwrap_or_default();
+                FindingDraft::new(
+                    "content",
+                    "saints-row.juiced_crash_dumps",
+                    Severity::Info,
+                    &format!("{} Juiced crash dump(s) found", dumps.len()),
+                )
+                .detail(format!(
+                    "Newest: {newest} in {}; a crash shortly after installing a Mods/ folder usually points at that mod.",
+                    crash_dumps.display()
+                ))
+                .push(&mut findings);
+            }
+        }
     }
     for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
     {
@@ -1952,6 +1977,19 @@ mod tests
         ));
         fs::create_dir_all(root.join("Mods").join("SomeMod")).expect("create fixture");
         fs::create_dir_all(root.join("Juiced")).expect("create fixture");
+        fs::create_dir_all(root.join("Juiced").join("CrashDumps")).expect("create fixture");
+        fs::write(
+            root.join("Juiced")
+                .join("CrashDumps")
+                .join("sr2_pc.exe.20260101.dmp"),
+            b"dump",
+        )
+        .expect("write fixture");
+        fs::write(
+            root.join("Juiced").join("CrashDumps").join("DMPSHERE"),
+            b"placeholder",
+        )
+        .expect("write fixture");
         fs::write(root.join("SR2_pc.exe"), b"exe").expect("write fixture");
         fs::write(root.join("SR2_pc.exe.bak"), b"exe").expect("write fixture");
         fs::write(root.join("Mods").join("SomeMod").join("a.xtbl"), b"x")
@@ -1974,6 +2012,9 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "saints-row.mods_without_juiced"));
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "saints-row.juiced_crash_dumps" && finding.title.contains("1 Juiced")
+        }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

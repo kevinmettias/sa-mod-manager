@@ -113,7 +113,8 @@ Saints Row specifics:
   are loose). `adopt` lists each `Mods/<folder>` as an identity root (referenced
   in place, nothing copied); `doctor` reports the Mods inventory and, on SR2,
   detects Juiced and a patched `SR2_pc.exe.bak` and warns when Mods content
-  exists without Juiced.
+  exists without Juiced; Juiced crash dumps under `Juiced/CrashDumps/` are
+  reported with the newest dump.
 - **Saves** — SR2: `%LOCALAPPDATA%\THQ\Saints Row 2` (`*.bbsave`,
   `profile.dat`, `settings.dat`). SR3/Remastered: Steam cloud
   `<Steam>\userdata\<uid>\<appid>\remote` (`sr3save_XX.sr3s_pc`), with a
