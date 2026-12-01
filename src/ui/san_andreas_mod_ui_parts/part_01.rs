@@ -121,6 +121,11 @@ pub(super) struct UiInputs
     pub(super) save_retention_input: String,
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
+    /// OpenIV package builder inputs (GTA IV): chosen mod, target .rpf and the
+    /// destination folder inside that archive.
+    pub(super) oiv_mod_id: String,
+    pub(super) oiv_archive: String,
+    pub(super) oiv_destination: String,
 }
 
 

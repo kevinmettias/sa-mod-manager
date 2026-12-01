@@ -136,6 +136,64 @@ impl SanAndreasModUi
             ui.label(format!("• {line}"));
         }
 
+        if install.adapter == GameAdapterId::GtaIv
+        {
+            ui.separator();
+            ui.strong("OpenIV package (.oiv)");
+            ui.label(
+                "RPF/IMG edits stay manual: build a scaffold, apply it in OpenIV, then re-import \
+                 loose results if the manager should track them.",
+            );
+            let mod_ids: Vec<String> = self
+                .state
+                .mods
+                .iter()
+                .map(|item| item.config.id.clone())
+                .collect();
+            ui.horizontal(|ui| {
+                ui.label("Mod");
+                egui::ComboBox::from_id_salt("oiv_mod")
+                    .selected_text(if self.inputs.oiv_mod_id.is_empty() {
+                        "(pick a mod)"
+                    } else {
+                        self.inputs.oiv_mod_id.as_str()
+                    })
+                    .show_ui(ui, |ui| {
+                        for id in &mod_ids
+                        {
+                            ui.selectable_value(
+                                &mut self.inputs.oiv_mod_id,
+                                id.clone(),
+                                id,
+                            );
+                        }
+                    });
+                ui.label("Archive");
+                ui.add_sized(
+                    [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.oiv_archive),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label("Destination");
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.oiv_destination)
+                        .hint_text("folder inside the archive (blank = archive root)"),
+                );
+                if ui
+                    .button("Export .oiv…")
+                    .on_hover_text(
+                        "Writes files/, assembly.xml, plan.json and README.txt under \
+                         .sa-mod-manager/oiv/",
+                    )
+                    .clicked()
+                {
+                    self.export_oiv_from_ui();
+                }
+            });
+        }
+
         if install.adapter == GameAdapterId::GtaSa
         {
             ui.separator();

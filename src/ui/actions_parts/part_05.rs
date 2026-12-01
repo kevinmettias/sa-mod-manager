@@ -23,6 +23,43 @@ impl SanAndreasModUi
         self.bootstrap_report = Some(collect_bootstrap_report(&self.game_root()));
     }
 
+    /// Build an OpenIV package scaffold for a GTA IV mod (the CLI's
+    /// `oiv export`). The manager never edits the RPF itself: the user applies
+    /// the package in OpenIV.
+    pub(super) fn export_oiv_from_ui(&mut self)
+    {
+        let mod_id = self.inputs.oiv_mod_id.trim().to_string();
+        if mod_id.is_empty()
+        {
+            self.status = "pick a mod for the OpenIV package".to_string();
+            return;
+        }
+        let archive = self.inputs.oiv_archive.trim().to_string();
+        let destination = self.inputs.oiv_destination.trim().to_string();
+        let game_root = self.game_root();
+        let request = OivExportRequest {
+            game_root: &game_root,
+            mod_id: &mod_id,
+            archive: &archive,
+            destination: &destination,
+            source_subdir: None,
+            output: None,
+            includes: &[],
+            all_files: false,
+        };
+        match export_oiv(request)
+        {
+            Ok(path) => {
+                self.last_error = None;
+                self.status = format!(
+                    "OpenIV package: {} (apply it manually in OpenIV)",
+                    path.display()
+                );
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Record the selected folder in the instance registry so it can be switched
     /// to by id later (`games --register` from the UI).
     pub(super) fn register_current_install(&mut self)
