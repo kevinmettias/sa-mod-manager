@@ -36,7 +36,6 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     write_mod_config_manual_payloads(&mut file, report, plan)?;
     write_mod_config_package_metadata(&mut file, report)?;
     write_mod_config_options(&mut file, report)?;
-    writeln!(file, "  ],")?;
     write_mod_config_notes(&mut file, report)?;
     writeln!(file, "  ]")?;
     writeln!(file, "}}")?;
@@ -181,16 +180,28 @@ fn merge_mod_config(
         }
     }
 
-    // Detected options can grow or shrink between versions; keep any options a
-    // human added by hand while adopting the freshly detected ones.
+    // Detected options can grow or shrink between versions. `generated_options`
+    // records what the last import detected: when the old list still matches
+    // it, the options are planner-owned and the fresh detection replaces them
+    // (stale values do not linger). Anything else includes a hand edit and is
+    // unioned so it survives.
     let old_options: Vec<serde_json::Value> = old
         .get("available_options")
         .and_then(serde_json::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if let Some(options) = merged
-        .get_mut("available_options")
-        .and_then(serde_json::Value::as_array_mut)
+    let old_generated: Vec<serde_json::Value> = old
+        .get("generated_options")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    // `--refresh-roots` is the explicit opt-in for adopting planner corrections,
+    // including dropping option values the current analysis no longer detects.
+    let has_hand_edit = old_options != old_generated && !refresh_roots;
+    if has_hand_edit
+        && let Some(options) = merged
+            .get_mut("available_options")
+            .and_then(serde_json::Value::as_array_mut)
     {
         for option in old_options
         {
@@ -504,11 +515,25 @@ fn write_json_comma_or_newline(
 
 fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
 {
-    writeln!(file, "  \"available_options\": [")?;
-    for (idx, option) in report.option_groups.iter().enumerate()
+    // `generated_options` is the planner's snapshot: a re-import can replace
+    // options that still match it (stale detections) while keeping hand edits,
+    // exactly like `generated_roots`.
+    write_json_string_array(file, "available_options", &report.option_groups)?;
+    write_json_string_array(file, "generated_options", &report.option_groups)?;
+    return Ok(());
+}
+
+fn write_json_string_array(
+    file: &mut Vec<u8>,
+    key: &str,
+    values: &[String],
+) -> Result<(), AppError>
+{
+    writeln!(file, "  \"{key}\": [")?;
+    for (idx, value) in values.iter().enumerate()
     {
-        write!(file, "    \"{}\"", json_escape(option))?;
-        if idx + 1 != report.option_groups.len()
+        write!(file, "    \"{}\"", json_escape(value))?;
+        if idx + 1 != values.len()
         {
             writeln!(file, ",")?;
         }
@@ -517,6 +542,7 @@ fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Resul
             writeln!(file)?;
         }
     }
+    writeln!(file, "  ],")?;
     return Ok(());
 }
 
@@ -754,6 +780,50 @@ mod tests
         let options = merged["available_options"].as_array().expect("options array");
         assert!(options.contains(&serde_json::json!("720p")));
         assert!(options.contains(&serde_json::json!("MyHandPickedOption")));
+    }
+
+    #[test]
+    fn reimport_replaces_planner_options_but_keeps_hand_edits()
+    {
+        // The old options still match the planner snapshot, so the fresh
+        // detection replaces them and the stale value is dropped.
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["Old tier"],
+            "generated_options": ["Old tier"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["New tier"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, false);
+        assert_eq!(
+            merged["available_options"],
+            serde_json::json!(["New tier"])
+        );
+
+        // A hand-added option is not in the snapshot, so it is kept.
+        let edited = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["Old tier", "My pick"],
+            "generated_options": ["Old tier"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "available_options": ["New tier"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&edited, generated, false);
+        let options = merged["available_options"].as_array().expect("options array");
+        assert!(options.contains(&serde_json::json!("New tier")));
+        assert!(options.contains(&serde_json::json!("My pick")));
     }
 
     #[test]

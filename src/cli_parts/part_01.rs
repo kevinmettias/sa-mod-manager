@@ -853,6 +853,16 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
             plan.already_present_files
         );
     }
+    if !plan.option_choices.is_empty()
+    {
+        println!(
+            "option groups offered by mods (content is included only when chosen at import):"
+        );
+        for (mod_id, options) in &plan.option_choices
+        {
+            println!("  {mod_id}: {}", options.join(", "));
+        }
+    }
     for root in &plan.roots
     {
         println!(

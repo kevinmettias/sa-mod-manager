@@ -302,6 +302,16 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A plan/option-visibility pass made option ownership visible where it matters:
+`plan-run` now lists every enabled mod's detected option groups (their content
+is included only when chosen at import, so a missing payload is explained),
+and `mod.json` records `generated_options` alongside `available_options` so a
+re-import replaces stale planner detections while keeping hand edits
+(`--refresh-roots` adopts the fresh set outright). Verified on the live SA
+stress profile: the plan names SA_DirectX's 13 tiers, the Willowfield
+conditional and the HD/SD pair, and a re-import dropped a stale option the
+earlier union could never remove.
+
 A coverage pass marker-scanned all 108 GTA V car archives: the pool repeats
 the already-covered add-on/replace, `.oiv` and FiveM/SP shapes (no `mods/`
 trees, almost no loose `dlclist.xml`), so the remaining cars add no new

@@ -29,6 +29,10 @@ pub(crate) struct RunPlan
     /// Files whose source already is the destination (adopted identity roots);
     /// the copy engine skips identical files, so these are not copies.
     pub(crate) already_present_files: usize,
+    /// Detected option groups per enabled mod (quality tiers, variants,
+    /// distributions). Their content is included only when chosen at import;
+    /// the preview names them so excluded payloads are not a mystery.
+    pub(crate) option_choices: BTreeMap<String, Vec<String>>,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -82,6 +86,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
         skipped_files: 0,
         suppressed_files: 0,
         already_present_files: 0,
+        option_choices: BTreeMap::new(),
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
     for entry in profile.mods
@@ -94,6 +99,11 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             .source_root
             .clone()
             .unwrap_or_else(|| config.package.clone());
+        if !config.available_options.is_empty()
+        {
+            plan.option_choices
+                .insert(entry.id.clone(), config.available_options.clone());
+        }
         for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
         {
             if !root.enabled
@@ -277,7 +287,7 @@ mod tests
         fs::write(
             state.join("mods").join("a").join("mod.json"),
             format!(
-                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
+                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"available_options":["1 - High","2 - Low"],"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
                 source_a.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -307,6 +317,10 @@ mod tests
         assert!(plan.overwrites[0].ends_with("cleo/same.cs"));
         assert_eq!(plan.skipped_files, 0);
         assert_eq!(plan.suppressed_files, 0);
+        assert_eq!(
+            plan.option_choices.get("a"),
+            Some(&vec!["1 - High".to_string(), "2 - Low".to_string()])
+        );
 
         // A skip pattern and a winner override change the preview: the skipped
         // file and the suppressed losing copy are reported, not silently dropped.

@@ -141,8 +141,11 @@ the profile's fields > the settings file > the install's default.
   edits so generated insights survive a re-import.
 - `available_options` lists detected option groups a profile may include
   (`--include` or the profile option list): quality tiers, variants and
-  distribution modes. Re-import refreshes the detected entries and keeps
-  hand-added ones. `mod info` prints the options and recorded `notes`.
+  distribution modes. `generated_options` records the last analysis snapshot:
+  a re-import replaces options that still match it (dropping stale values) and
+  keeps hand-added ones; `import --refresh-roots` is the explicit opt-in for
+  adopting the fresh detection outright. `mod info` prints the options and
+  recorded `notes`, and `plan-run` lists which mods offer choices.
 - `shape` is a `PackageShape` id; `direct-game-tree`, `img-pack` and
   `installer-payload` also require `review: "approved"` before a run.
 - `requires` / `conflicts` are matched against enabled mod ids and the dependency
