@@ -687,3 +687,61 @@ fn gta_v_root_asi_lands_at_the_game_root()
     assert!(!root.join("Mod.asi").exists());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A GTA V LML package keeps its lml/<Mod>/... tree instead of flattening.
+#[test]
+fn gta_v_lml_overlay_keeps_its_tree()
+{
+    let root = temp_root("gta-v-lml");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("lml-mod.zip");
+    write_zip(&package, &[("lml/MyMod/data/tune.dat", b"data")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("lml")
+        .join("MyMod")
+        .join("data")
+        .join("tune.dat");
+    assert!(expected.is_file(), "LML tree was flattened");
+    assert!(!root.join("lml").join("data").join("tune.dat").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

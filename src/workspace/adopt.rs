@@ -158,7 +158,9 @@ fn collect_loose_adopt(
             ("GTA5_Enhanced.exe", "GTA5_Enhanced.exe"),
             ("PlayGTAV.exe", "PlayGTAV.exe"),
             ("ASI loader", "dinput8.dll"),
+            ("ASI loader (version.dll)", "version.dll"),
             ("ScriptHookV", "ScriptHookV.dll"),
+            ("ScriptHookVDotNet", "ScriptHookVDotNet.asi"),
         ],
         _ => &[],
     };
