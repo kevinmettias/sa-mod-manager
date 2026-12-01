@@ -190,6 +190,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_dependency_findings(game_root, &mut findings);
     collect_baseline_findings(game_root, &mut findings);
     collect_modloader_stale_findings(game_root, &mut findings);
+    collect_unmanaged_modloader_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
@@ -501,6 +502,65 @@ fn print_journal_mods(journal: &str)
     {
         println!("mods in run: {}", mods.join(", "));
     }
+}
+
+/// ModLoader folders present in the game but not referenced by any manager mod.
+fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let modloader = game_root.join("modloader");
+    let Ok(entries) = fs::read_dir(&modloader) else {
+        return;
+    };
+    let mut owned: BTreeSet<String> = BTreeSet::new();
+    if let Ok(mods) = fs::read_dir(state_directory(game_root).join("mods"))
+    {
+        for entry in mods.filter_map(|entry| entry.ok())
+        {
+            let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else {
+                continue;
+            };
+            for root in config.install_roots
+            {
+                if let Some(folder) = root.target.strip_prefix("modloader/")
+                    && let Some(folder) = folder.split('/').next()
+                {
+                    owned.insert(folder.to_ascii_lowercase());
+                }
+            }
+        }
+    }
+    let mut unmanaged = Vec::new();
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        if !entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
+        {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name.starts_with('_')
+        {
+            continue;
+        }
+        if !owned.contains(&name.to_ascii_lowercase())
+        {
+            unmanaged.push(name);
+        }
+    }
+    if unmanaged.is_empty()
+    {
+        return;
+    }
+    unmanaged.sort();
+    FindingDraft::new(
+        "modloader",
+        "modloader.unmanaged_folders",
+        Severity::Info,
+        &format!("{} ModLoader folder(s) are not managed", unmanaged.len()),
+    )
+    .detail("They load normally but the manager cannot disable or reorder them.")
+    .evidence(unmanaged.iter().take(10).cloned().collect())
+    .fix("Run `adopt --apply --profile <name>` to model them without copying files.")
+    .push(findings);
 }
 
 /// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
