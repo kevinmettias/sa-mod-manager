@@ -60,6 +60,7 @@ pub(crate) fn analyze_package_with_options(
         &report.entries,
         &report.install_candidates,
         &report.manual_payloads,
+        &report.option_groups,
     ));
     attach_readme_payload_evidence(&mut report);
     collect_wrap_manifest_roots(&mut report)?;

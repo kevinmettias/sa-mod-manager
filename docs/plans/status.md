@@ -302,6 +302,15 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A sixteenth batch returned to San Andreas (password-protected MixSets,
+SA DirectX 2.0, Atmosphere Interface Pack, Proper Vehicles Retex 2K). Three
+general fixes: quality tiers (`1 - High`, `2 - Medium`, …) are one choice and
+shared-file alternatives collapse to their family folder; a script config
+named with an author suffix follows its script; and synthesized manual
+payloads collapse to their option folder (SA_DirectX went from 605 per-file
+manual steps to 21 tier-level steps). The password route was verified on the
+real encrypted archive.
+
 A fifteenth GTA IV batch (Console.HUD, Console.Peds, SupremacyArms) fixed two
 placement/reporting defects: base and episode overlay trees
 (`update/common` beside `update/TBoGT/common`) are cumulative rather than

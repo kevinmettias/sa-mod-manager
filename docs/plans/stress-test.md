@@ -45,6 +45,7 @@ The profile is a test fixture; restore the real profile with
 | 13 | GTA IV: `enbseries_gta4_v0163` (`Injector version/`, `Wrapper version/`), `stutter and low fps fix DXVK 2.3` (proxy DLL wrapper), `ZolikaPatch_v7.65` (`ZolikaPatch.asi` + `.ini`, bundled `PlayGTAIV.exe`) | 3 imported into the GTA IV `stress-test` profile. A config beside its plugin now follows it (F29); wrapper/injector and architecture folders recorded as the next option-family gap (F30) |
 | 14 | GTA IV: `Fusion Fix-234`, `Rivers of blood v 4.3`, `iCEnhancer 3.0 Natural`; `_2026-pack` multi-volume `Installation.through.Fusion.Overloader.part1–3.rar` | 3 imported into the GTA IV `stress-test` profile (OpenIV `.img`/`.wtd` and `.oiv` manual steps). Later volumes are refused with guidance (F31); readme evidence no longer matches generic prose (F32). The 2.3 GB multi-volume set was integrity-tested (`7z t`: 51 files) but not imported — size |
 | 15 | GTA IV: `_2026-pack/Console.HUD.zip` (`update/common/data/hud.dat` + `update/TBoGT/common/data/hud.dat`), `Console.Peds.zip`, `SupremacyArms` (`.asi`-less payload with `Sounds/WEAPONS`, `Sounds/EXPLOSIONS`, `WeaponInfo.xml`) | 3 imported into the GTA IV `stress-test` profile. Base+episode overlay trees are cumulative, not choices (F33); extensionless file names are no longer readme evidence (F34) |
+| 16 | SA: password-protected `SA_-_MixSets_…zip`, `SA DirectX 2.0-Final` (`MTA`/`SAMP`/`Single Player` × quality tiers), `Atmosphere Interface Pack` (CLEO script + author-suffixed config), `Proper Vehicles Retex v2.1 2K` | 4 imported into the SA `stress-test` profile. Password route verified on the real archive; quality tiers are one choice (F35); a script's suffixed config follows it (F36); option contents collapse to one manual step per tier (F37) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -585,6 +586,43 @@ because those ordinary words appear in prose.
 Fix: only file names carrying an extension are evidence keys; an extensionless
 name is an ordinary word. Verified on the real package (both manual steps now
 have no readme line); analysis test covers it.
+
+### F35. Quality preset tiers were installed cumulatively
+
+`E:/Mods/GTa Sa/1527714240_SA_DirectX 2.0-Final.rar` ships the same ENB preset
+as `1 - High`, `2 - Medium`, `3 - Low`, `4 - Very Low` under each of `MTA`,
+`SAMP` and `Single Player`. None of those folder names carried a variant
+marker, so all tiers installed over each other (the F7 problem).
+
+Fix: a quality family (`high`, `medium`, `low`, `ultra`, `quality` tokens)
+groups sibling tiers as one choice at any depth. Relatedly, shared-file
+alternatives now collapse a candidate to its variant-family folder
+(`option_family_root`) instead of every file candidate inside it, so one tier
+no longer becomes dozens of per-file option roots. Verified on the real
+package: 13 clean tier options, no `modloader.ini`-style noise; tests cover
+the tier family and the alternatives expectation.
+
+### F36. A config named after a script with an author suffix was not matched
+
+`E:/Mods/GTa Sa/1526598318_Atmosphere_Interface_Pack.7z` ships
+`Enhance ParticleTXD (Junior_Djjr).cs` with `Enhance ParticleTXD.ini`. The F29
+sibling rule required equal stems, so the config stayed a manual step.
+
+Fix: a plugin stem that extends the config stem at a word boundary (space,
+`(`, `-`, `_`) also matches — exact stems still win. Verified on the real
+package (the config is part of the CLEO root); test covers the suffix case.
+
+### F37. Option contents became hundreds of per-file manual steps
+
+After the tier fix, SA_DirectX reported **605** manual-placement entries: every
+`.fx`, `.png` and `.ini` inside each quality tier. The tier is the choice, so
+naming each file in it is noise.
+
+Fix: synthesized manual payloads collapse to their longest detected option
+folder — one `manual placement` step per tier. Verified on the real package
+(605 → 21: one per tier plus the depth-of-field add-on and fix folder); unit
+test covers the collapse. Adapter-ruled manual payloads inside options (GTA V
+`.rpf`/`.yft`) keep their own precise entries.
 
 ## Open GTA IV findings
 

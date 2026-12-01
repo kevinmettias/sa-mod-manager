@@ -94,6 +94,21 @@ pub(crate) fn collect_manual_payloads(
     return payloads;
 }
 
+/// The longest detected option folder containing this path, if any.
+fn option_group_for(path: &str, option_groups: &[String]) -> Option<String>
+{
+    let lower = path.to_ascii_lowercase();
+    return option_groups
+        .iter()
+        .map(|option| normalize_path(option))
+        .filter(|option| {
+            let option = option.to_ascii_lowercase();
+            !option.is_empty()
+                && (lower == option || lower.starts_with(&(option.clone() + "/")))
+        })
+        .max_by_key(|option| option.len());
+}
+
 /// GTA V add-on content ships as `<folder>/dlc.rpf`; installing it means
 /// copying the folder into the dlcpacks tree (or inserting the archive) and
 /// registering the folder in `dlclist.xml`, which lives inside an archive the
@@ -149,6 +164,7 @@ pub(crate) fn synthesize_unrecognized_payloads(
     entries: &[PackageEntry],
     candidates: &[InstallCandidate],
     manual_payloads: &[ManualPayload],
+    option_groups: &[String],
 ) -> Vec<ManualPayload>
 {
     let mut covered: BTreeSet<String> = BTreeSet::new();
@@ -182,15 +198,29 @@ pub(crate) fn synthesize_unrecognized_payloads(
         {
             continue;
         }
-        // Inside a top-level the plan already handles, name the exact file;
-        // otherwise one entry per top-level payload is enough.
+        // Inside a detected option (a quality tier, a variant folder), the
+        // choice itself is the manual step; naming every file in it produces
+        // hundreds of identical entries. Otherwise: name the exact file inside
+        // a partially planned top-level, or the top-level as a whole.
+        let option = option_group_for(&path, option_groups);
         let inside_plan = covered_tops.contains(&top.to_ascii_lowercase());
-        let key = if inside_plan { path.clone() } else { top.clone() };
+        let key = if let Some(option) = option
+        {
+            option
+        }
+        else if inside_plan
+        {
+            path.clone()
+        }
+        else
+        {
+            top.clone()
+        };
         if !seen.insert(key.to_ascii_lowercase())
         {
             continue;
         }
-        let folder = key == top && path.contains('/');
+        let folder = key != path;
         payloads.push(ManualPayload {
             path: key,
             tool: "manual placement".to_string(),
@@ -344,7 +374,7 @@ mod tests
             entry("license agreement.txt"),
             entry("README.md"),
         ];
-        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[]);
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["Shaders", "Textures"]);
         assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
@@ -352,7 +382,7 @@ mod tests
         // A candidate for one top-level still leaves the rest named: files
         // inside the planned top-level are named individually.
         let with_candidate =
-            synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")], &[]);
+            synthesize_unrecognized_payloads(&entries, &[candidate("Shaders")], &[], &[]);
         let paths: Vec<&str> = with_candidate
             .iter()
             .map(|payload| payload.path.as_str())
@@ -374,7 +404,7 @@ mod tests
             reason: "OpenIV package".to_string(),
             readme_evidence: None,
         }];
-        let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual);
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual, &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["pedhealth.meta"]);
         assert_eq!(payloads[0].tool, "manual placement");
@@ -458,7 +488,7 @@ mod tests
             entry("ExampleMod/data/thing.dat"),
             entry("scripts/global.ini"),
         ];
-        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[]);
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["ExampleMod", "scripts"]);
     }
@@ -500,5 +530,23 @@ mod tests
         assert_eq!(payloads[0].tool, "game executable");
         assert!(payloads[0].reason.contains("backup"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn option_contents_collapse_into_one_payload_per_choice()
+    {
+        let entries = vec![
+            entry("SA DirectX/1 - High/a.fx"),
+            entry("SA DirectX/1 - High/b.png"),
+            entry("SA DirectX/2 - Medium/a.fx"),
+        ];
+        let options = vec![
+            "SA DirectX/1 - High".to_string(),
+            "SA DirectX/2 - Medium".to_string(),
+        ];
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &options);
+        let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
+        assert_eq!(paths, vec!["SA DirectX/1 - High", "SA DirectX/2 - Medium"]);
+        assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
     }
 }

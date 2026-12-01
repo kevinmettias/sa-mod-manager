@@ -84,7 +84,9 @@
         super::mark_shared_payload_options(&roots, &["iv"], &mut state);
 
         assert!(state.option_roots.contains("Main Files/common"));
-        assert!(state.option_roots.contains("Minimal Edition/common"));
+        // A candidate inside a marked family folder is represented by the
+        // family folder itself, so one include covers its whole tree.
+        assert!(state.option_roots.contains("Minimal Edition"));
         assert!(
             !state.option_roots.contains("IV/common"),
             "adapter variant folders are cumulative, not alternatives"
@@ -756,6 +758,70 @@
             payload.readme_evidence.is_none(),
             "an ordinary word is not evidence: {:?}",
             payload.readme_evidence
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn quality_tiers_are_options()
+    {
+        let root = test_root("quality_tiers");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("graphics.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("SA DirectX/1 - High/d3d9.dll", "runtime"),
+                ("SA DirectX/2 - Medium/d3d9.dll", "runtime"),
+                ("SA DirectX/3 - Low/d3d9.dll", "runtime"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("1 - High")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("3 - Low")),
+            "options: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_config_follows_a_script_with_an_author_suffix()
+    {
+        let root = test_root("script_config_prefix");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("cleo.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Interface/cleo/Enhance ParticleTXD (Junior_Djjr).cs", "script"),
+                ("Interface/cleo/Enhance ParticleTXD.ini", "[Options]"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report.install_candidates.iter().any(|candidate| candidate
+                .file_paths
+                .iter()
+                .any(|path| path.ends_with("Enhance ParticleTXD.ini"))),
+            "the script config is part of the plan"
+        );
+        assert!(
+            !report
+                .manual_payloads
+                .iter()
+                .any(|payload| payload.path.ends_with("Enhance ParticleTXD.ini")),
+            "the script config is not a manual step"
         );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");

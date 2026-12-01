@@ -442,7 +442,7 @@ fn mark_shared_payload_options(
     let mut owners: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for candidate in roots.values()
     {
-        let source = candidate.source_root.trim_matches('/');
+        let source = option_family_root(candidate.source_root.trim_matches('/'));
         if source == "."
         {
             continue;
@@ -460,6 +460,7 @@ fn mark_shared_payload_options(
         {
             continue;
         }
+        let source = source.as_str();
         // The alternative is the whole payload root, which can be nested
         // (`Default/Nipple 1/Bush` beside `Default/Nipple 1/Trimmed`): use the
         // candidate source, not only its first folder.
@@ -567,6 +568,14 @@ fn variant_family_key(folder: &str) -> Option<String>
     if is_architecture
     {
         return Some("kind:architecture".to_string());
+    }
+    // Quality tiers ship the same content at different settings ("1 - High",
+    // "2 - Medium", "Low", "Ultra"); install one, not all.
+    if tokens
+        .iter()
+        .any(|token| matches!(*token, "high" | "medium" | "low" | "ultra" | "quality"))
+    {
+        return Some("kind:quality".to_string());
     }
     for marker in ["version", "edition", "variant", "preset", "alternative"]
     {
@@ -734,10 +743,9 @@ fn mark_plugin_config_siblings(
         let Some(stem) = name.strip_suffix(".ini") else {
             continue;
         };
-        if !plugin_stems.contains(stem)
-        {
+        let Some(stem) = matching_plugin_stem(&plugin_stems, stem) else {
             continue;
-        }
+        };
         let source_root = if path.contains('/')
         {
             path.rsplit_once('/')
@@ -768,6 +776,29 @@ fn mark_plugin_config_siblings(
     }
 }
 
+/// The plugin stem a config belongs to. Exact stems win; otherwise a plugin
+/// whose stem extends the config stem at a word boundary counts, so
+/// `Enhance ParticleTXD.ini` follows
+/// `Enhance ParticleTXD (Junior_Djjr).cs`.
+fn matching_plugin_stem(plugin_stems: &BTreeSet<String>, stem: &str) -> Option<String>
+{
+    if plugin_stems.contains(stem)
+    {
+        return Some(stem.to_string());
+    }
+    for plugin in plugin_stems
+    {
+        let Some(rest) = plugin.strip_prefix(stem) else {
+            continue;
+        };
+        if rest.starts_with([' ', '(', '-', '_'])
+        {
+            return Some(plugin.clone());
+        }
+    }
+    return None;
+}
+
 fn plugin_stem(name: &str) -> Option<&str>
 {
     let (stem, extension) = name.rsplit_once('.')?;
@@ -779,6 +810,24 @@ fn plugin_stem(name: &str) -> Option<&str>
     {
         None
     };
+}
+
+/// The variant-family folder a candidate belongs to, when one of its ancestors
+/// is a marked choice (`1 - High`, `Minimal Edition`, …). Shared-file
+/// alternative detection then groups whole choices instead of every file
+/// candidate inside them, which otherwise turns one tier folder into dozens of
+/// per-file option roots.
+fn option_family_root(source: &str) -> String
+{
+    let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
+    for index in (0..parts.len()).rev()
+    {
+        if variant_family_key(parts[index]).is_some()
+        {
+            return parts[..=index].join("/");
+        }
+    }
+    return source.to_string();
 }
 
 fn merge_install_candidate(
