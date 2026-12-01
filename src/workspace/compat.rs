@@ -457,8 +457,10 @@ pub(crate) fn collect_saints_row_warnings(
         {
             mods_files += 1;
         }
-        if target.ends_with(".vpp_pc") && !target.contains('/')
+        if target.ends_with(".vpp_pc")
         {
+            // Root archives (SR2) and nested ones (SR3 packfiles/pc, Remastered
+            // cache/) are all wholesale replacements.
             archives.push(entry.target.clone());
         }
     }
@@ -874,13 +876,16 @@ mod tests
         fs::create_dir_all(source_root.join("arch")).expect("create fixture");
         fs::write(source_root.join("arch").join("anims.vpp_pc"), b"vpp")
             .expect("write fixture");
+        fs::create_dir_all(source_root.join("cache")).expect("create fixture");
+        fs::write(source_root.join("cache").join("characters.vpp_pc"), b"vpp")
+            .expect("write fixture");
         let config_dir = state.join("mods").join("sr");
         fs::create_dir_all(&config_dir).expect("create fixture");
         let config_path = config_dir.join("mod.json");
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"sr","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"mods","target":"Mods/MyMod","kind":"direct_managed","enabled":true,"optional":false}},{{"source":"arch","target":".","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
+                r#"{{"version":1,"id":"sr","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"mods","target":"Mods/MyMod","kind":"direct_managed","enabled":true,"optional":false}},{{"source":"arch","target":".","kind":"direct_managed","enabled":true,"optional":false}},{{"source":"cache","target":"cache","kind":"direct_managed","enabled":true,"optional":false}}]}}"#,
                 source_root.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -898,6 +903,10 @@ mod tests
         let warnings = collect_saints_row_warnings(&root, "p").expect("warnings");
         assert!(warnings.iter().any(|line| line.contains("Juiced")));
         assert!(warnings.iter().any(|line| line.contains(".vpp_pc")));
+        // Nested archives (Remastered cache/, SR3 packfiles/) count too.
+        assert!(warnings
+            .iter()
+            .any(|line| line.contains("characters.vpp_pc")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -246,7 +246,8 @@ fn placement_rules(adapter: GameAdapterId) -> &'static [&'static str]
         ],
         GameAdapterId::SaintsRow2 | GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered => &[
             "Loose files are copied to the game root with a journal and backup.",
-            "VPP/xdelta/Juiced archive edits are not automated; packages containing them are gated for review.",
+            "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",
+            "VPP/xdelta/Juiced archive edits are not automated; a .vpp_pc replacement is gated for review and copied wholesale only after approval.",
         ],
     };
 }

@@ -383,7 +383,7 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
 fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
 {
     let mut paths = Vec::new();
-    for key in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
+    for key in ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"]
     {
         let Some(root) = env::var_os(key) else {
             continue;
