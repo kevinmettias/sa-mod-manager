@@ -302,6 +302,16 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A patch-layer pass added format-aware key operations beside the line
+operations: `set-key`/`remove-key` parse `key=value`, `key: value` (colon only
+before the first whitespace) and whitespace token tables, honor an optional
+`[Section]` scope, replace in place preserving the separator text, append a
+missing key with the file's inferred separator (creating the section when
+needed), and report an unmatched remove. `profile-patch` gained `--key`,
+`--value` and `--section`; unit tests cover INI sections and token tables and a
+smoke test proves set/remove apply after a run and cleanup restores the
+original bytes. Remaining patch work: a UI editor and portable patch files.
+
 A declared-dependency pass turned package metadata into an actionable
 dependency model (`workspace/declared_dependencies.rs`), general across games:
 every enabled mod's Fabric/Forge `requires`/`conflicts` is evaluated against

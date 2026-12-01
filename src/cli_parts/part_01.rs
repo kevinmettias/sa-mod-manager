@@ -523,6 +523,9 @@ fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut operation: Option<String> = None;
     let mut match_text: Option<String> = None;
     let mut line: Option<String> = None;
+    let mut key: Option<String> = None;
+    let mut value_text: Option<String> = None;
+    let mut section: Option<String> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -537,6 +540,9 @@ fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
             "--op" => operation = iter.next(),
             "--match" => match_text = iter.next(),
             "--line" => line = iter.next(),
+            "--key" => key = iter.next(),
+            "--value" => value_text = iter.next(),
+            "--section" => section = iter.next(),
             other if other.starts_with('-') => {
                 return Err(AppError::Usage(format!("unexpected argument `{other}`")));
             }
@@ -561,7 +567,9 @@ fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile = profile.ok_or_else(|| usage_error("profile-patch needs a profile name"))?;
     let target = target.ok_or_else(|| usage_error("profile-patch needs a target path"))?;
     let operation = operation.ok_or_else(|| {
-        usage_error("profile-patch needs --op replace-line|remove-line|insert-after|append-line")
+        usage_error(
+            "profile-patch needs --op replace-line|remove-line|insert-after|append-line|set-key|remove-key",
+        )
     })?;
     return add_profile_patch(AddProfilePatch {
         game_root: &game_root,
@@ -570,6 +578,9 @@ fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
         operation: &operation,
         match_text: match_text.as_deref(),
         line: line.as_deref(),
+        key: key.as_deref(),
+        value: value_text.as_deref(),
+        section: section.as_deref(),
     });
 }
 

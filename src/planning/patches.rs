@@ -1,9 +1,10 @@
 use crate::prelude::*;
 
-/// One line-level edit a profile applies after materialization. Operations are
-/// deliberately format-agnostic: they match a line by substring and replace,
-/// remove, insert after it, or append a line. Game-specific understanding of
-/// the line lives in the rule the user writes, not in the manager.
+/// One edit a profile applies after materialization. Line operations match a
+/// line by substring; key operations understand the common key/value line
+/// shape (`key=value`, `key: value`, `key value...`) and optional `[Section]`
+/// scopes. Game-specific understanding of the value lives in the rule the user
+/// writes, not in the manager.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PatchOperation
 {
@@ -11,6 +12,10 @@ pub(crate) enum PatchOperation
     RemoveLine,
     InsertAfter,
     AppendLine,
+    /// Replace a key's existing line, or append the key when it is absent.
+    SetKey,
+    /// Remove every line carrying a key (within its section when given).
+    RemoveKey,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +24,12 @@ pub(crate) struct LinePatch
     pub(crate) operation: PatchOperation,
     pub(crate) match_text: Option<String>,
     pub(crate) line: Option<String>,
+    /// Key operations: the key to match (exact, case-sensitive).
+    pub(crate) key: Option<String>,
+    /// `set-key`: the replacement key line (INI value, or the whole remainder).
+    pub(crate) value: Option<String>,
+    /// Key operations: restrict the match to one `[Section]`.
+    pub(crate) section: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -72,46 +83,123 @@ fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, String>
     let Some(operation) = object.get("op").and_then(serde_json::Value::as_str) else {
         return Err("operation is missing `op`".to_string());
     };
-    let match_text = object
-        .get("match")
+    let inline_text = |field: &str| {
+        object
+            .get(field)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+    };
+    let match_text = inline_text("match");
+    let line = inline_text("line");
+    let key = object
+        .get("key")
         .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
         .map(str::to_string);
-    let line = object
-        .get("line")
+    let value = inline_text("value");
+    let section = object
+        .get("section")
         .and_then(serde_json::Value::as_str)
-        .map(str::to_string);
+        .map(normalize_section_name)
+        .filter(|section| !section.is_empty());
     let operation = match operation
     {
         "replace-line" => PatchOperation::ReplaceLine,
         "remove-line" => PatchOperation::RemoveLine,
         "insert-after" => PatchOperation::InsertAfter,
         "append-line" => PatchOperation::AppendLine,
+        "set-key" => PatchOperation::SetKey,
+        "remove-key" => PatchOperation::RemoveKey,
         other => {
             return Err(format!(
-                "unknown op `{other}`; expected replace-line, remove-line, insert-after or append-line"
+                "unknown op `{other}`; expected replace-line, remove-line, insert-after, append-line, set-key or remove-key"
             ));
         }
     };
-    let needs_match = operation != PatchOperation::AppendLine;
-    let needs_line = operation != PatchOperation::RemoveLine;
-    if needs_match
-        && match_text
-            .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
-            .is_empty()
-    {
-        return Err(format!("{} needs a non-empty `match`", operation_name(operation)));
-    }
-    if needs_line && line.is_none()
-    {
-        return Err(format!("{} needs a `line`", operation_name(operation)));
-    }
+    validate_line_patch(
+        operation,
+        PatchFields {
+            match_text: match_text.as_deref(),
+            line: line.as_deref(),
+            key: key.as_deref(),
+            value: value.as_deref(),
+        },
+    )?;
     return Ok(LinePatch {
         operation,
         match_text,
         line,
+        key,
+        value,
+        section,
     });
+}
+
+/// Section names are accepted with or without their surrounding brackets.
+fn normalize_section_name(value: &str) -> String
+{
+    let trimmed = value.trim();
+    let inner = trimmed
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(trimmed);
+    return inner.trim().to_string();
+}
+
+/// The raw fields one operation object may carry, grouped for validation.
+struct PatchFields<'a>
+{
+    match_text: Option<&'a str>,
+    line: Option<&'a str>,
+    key: Option<&'a str>,
+    value: Option<&'a str>,
+}
+
+fn validate_line_patch(operation: PatchOperation, fields: PatchFields<'_>) -> Result<(), String>
+{
+    match operation
+    {
+        PatchOperation::SetKey =>
+        {
+            if fields.key.is_none()
+            {
+                return Err("set-key needs a non-empty `key`".to_string());
+            }
+            if fields.value.is_none()
+            {
+                return Err("set-key needs a `value`".to_string());
+            }
+        }
+        PatchOperation::RemoveKey =>
+        {
+            if fields.key.is_none()
+            {
+                return Err("remove-key needs a non-empty `key`".to_string());
+            }
+        }
+        _ => return validate_line_operation(operation, fields),
+    }
+    return Ok(());
+}
+
+fn validate_line_operation(operation: PatchOperation, fields: PatchFields<'_>) -> Result<(), String>
+{
+    let needs_match = operation != PatchOperation::AppendLine;
+    let needs_line = operation != PatchOperation::RemoveLine;
+    let match_text = fields.match_text.map(str::trim).unwrap_or_default();
+    if needs_match && match_text.is_empty()
+    {
+        return Err(format!(
+            "{} needs a non-empty `match`",
+            operation_name(operation)
+        ));
+    }
+    if needs_line && fields.line.is_none()
+    {
+        return Err(format!("{} needs a `line`", operation_name(operation)));
+    }
+    return Ok(());
 }
 
 fn operation_name(operation: PatchOperation) -> &'static str
@@ -122,6 +210,8 @@ fn operation_name(operation: PatchOperation) -> &'static str
         PatchOperation::RemoveLine => "remove-line",
         PatchOperation::InsertAfter => "insert-after",
         PatchOperation::AppendLine => "append-line",
+        PatchOperation::SetKey => "set-key",
+        PatchOperation::RemoveKey => "remove-key",
     };
 }
 
@@ -134,6 +224,7 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
     let mut applied = 0usize;
     let mut unmatched = Vec::new();
+    let default_separator = inferred_separator(text);
     for patch in patches
     {
         let needle = patch.match_text.as_deref().unwrap_or_default();
@@ -189,6 +280,18 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
                 lines.push(patch.line.clone().unwrap_or_default());
                 applied += 1;
             }
+            PatchOperation::SetKey => {
+                apply_set_key(&mut lines, patch, default_separator);
+                applied += 1;
+            }
+            PatchOperation::RemoveKey => {
+                let removed = remove_key_lines(&mut lines, patch);
+                if removed == 0
+                {
+                    unmatched.push(patch_label(patch));
+                }
+                applied += removed;
+            }
         }
     }
     let mut result = lines.join("\n");
@@ -201,6 +304,234 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
         applied,
         unmatched,
     };
+}
+
+/// The pieces of a `key <separator> value` line. The original separator text is
+/// kept so a replacement preserves the file's spacing style.
+struct KeyLineParts<'a>
+{
+    prefix: &'a str,
+    key: &'a str,
+    separator: &'a str,
+}
+
+/// The separator a newly inserted key uses: `=` in files that already use it
+/// (INI/CFG), whitespace otherwise (handling.dat and other token tables).
+fn inferred_separator(text: &str) -> &'static str
+{
+    for line in text.lines()
+    {
+        if line.contains('=')
+        {
+            return "=";
+        }
+    }
+    return " ";
+}
+
+fn patch_label(patch: &LinePatch) -> String
+{
+    let key = patch.key.as_deref().unwrap_or_default();
+    return match patch.section.as_deref()
+    {
+        Some(section) => format!("[{section}] {key}"),
+        None => key.to_string(),
+    };
+}
+
+fn section_name(line: &str) -> Option<&str>
+{
+    let trimmed = line.trim();
+    let inner = trimmed.strip_prefix('[')?.strip_suffix(']')?.trim();
+    return if inner.is_empty() { None } else { Some(inner) };
+}
+
+fn section_matches(wanted: Option<&str>, current: Option<&str>) -> bool
+{
+    return match wanted
+    {
+        None => true,
+        Some(wanted) => current == Some(wanted),
+    };
+}
+
+/// Split a key/value line into its parts, accepting `key=value`,
+/// `key: value` (colon only before the first whitespace) and
+/// whitespace-separated token tables. Comments and section headers are skipped.
+fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
+{
+    let trimmed = line.trim_start();
+    let is_special = trimmed.is_empty()
+        || trimmed.starts_with('[')
+        || trimmed.starts_with('#')
+        || trimmed.starts_with(';')
+        || trimmed.starts_with("//");
+    if is_special
+    {
+        return None;
+    }
+    let prefix = &line[..line.len() - trimmed.len()];
+    if let Some(index) = trimmed.find('=')
+    {
+        return split_key_parts(prefix, trimmed, index, 1);
+    }
+    // A ':' is only a key separator before the first whitespace; a later one is
+    // part of the value (a URL or a Windows path).
+    let colon = trimmed
+        .find(':')
+        .filter(|index| !trimmed[..*index].contains(char::is_whitespace));
+    if let Some(index) = colon
+    {
+        return split_key_parts(prefix, trimmed, index, 1);
+    }
+    let token_end = trimmed.find(char::is_whitespace)?;
+    let key = &trimmed[..token_end];
+    let rest = &trimmed[token_end..];
+    let separator_len = rest.len() - rest.trim_start().len();
+    return Some(KeyLineParts {
+        prefix,
+        key,
+        separator: &rest[..separator_len],
+    });
+}
+
+fn split_key_parts<'a>(
+    prefix: &'a str,
+    trimmed: &'a str,
+    index: usize,
+    separator_len: usize,
+) -> Option<KeyLineParts<'a>>
+{
+    let key = trimmed[..index].trim_end();
+    if key.is_empty()
+    {
+        return None;
+    }
+    let value_start = index + separator_len;
+    let value = trimmed[value_start..].trim_start();
+    let separator_end = value_start + (trimmed[value_start..].len() - value.len());
+    return Some(KeyLineParts {
+        prefix,
+        key,
+        separator: &trimmed[key.len()..separator_end],
+    });
+}
+
+/// Replace every matching key line (within the requested section) or append the
+/// key when none matched. Returns whether the file was changed.
+fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
+{
+    let key = patch.key.as_deref().unwrap_or_default();
+    let value = patch.value.as_deref().unwrap_or_default();
+    let wanted_section = patch.section.as_deref();
+    let mut current_section: Option<String> = None;
+    let mut replaced = false;
+    for line in lines.iter_mut()
+    {
+        if let Some(section) = section_name(line)
+        {
+            current_section = Some(section.to_string());
+            continue;
+        }
+        if !section_matches(wanted_section, current_section.as_deref())
+        {
+            continue;
+        }
+        let Some(parts) = parse_key_line(line) else {
+            continue;
+        };
+        if parts.key != key
+        {
+            continue;
+        }
+        let replacement = format!("{}{}{}{}", parts.prefix, parts.key, parts.separator, value);
+        *line = replacement;
+        replaced = true;
+    }
+    if !replaced
+    {
+        insert_key_line(
+            lines,
+            InsertedKey {
+                key,
+                value,
+                section: wanted_section,
+                separator: default_separator,
+            },
+        );
+    }
+    return true;
+}
+
+/// One key line to append when no existing line matched.
+struct InsertedKey<'a>
+{
+    key: &'a str,
+    value: &'a str,
+    section: Option<&'a str>,
+    separator: &'a str,
+}
+
+fn insert_key_line(lines: &mut Vec<String>, inserted: InsertedKey<'_>)
+{
+    let new_line = format!("{}{}{}", inserted.key, inserted.separator, inserted.value);
+    let Some(section) = inserted.section else {
+        lines.push(new_line);
+        return;
+    };
+    let mut header_index: Option<usize> = None;
+    let mut insert_at = lines.len();
+    for (index, line) in lines.iter().enumerate()
+    {
+        let Some(name) = section_name(line) else {
+            continue;
+        };
+        if header_index.is_some()
+        {
+            insert_at = index;
+            break;
+        }
+        if name == section
+        {
+            header_index = Some(index);
+        }
+    }
+    if header_index.is_some()
+    {
+        lines.insert(insert_at, new_line);
+        return;
+    }
+    // The section does not exist yet: add it at the end so the key has a home.
+    if !lines.is_empty()
+    {
+        lines.push(String::new());
+    }
+    lines.push(format!("[{section}]"));
+    lines.push(new_line);
+}
+
+fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
+{
+    let key = patch.key.as_deref().unwrap_or_default();
+    let wanted_section = patch.section.as_deref();
+    let mut current_section: Option<String> = None;
+    let before = lines.len();
+    lines.retain(|line| {
+        if let Some(section) = section_name(line)
+        {
+            current_section = Some(section.to_string());
+            return true;
+        }
+        if !section_matches(wanted_section, current_section.as_deref())
+        {
+            return true;
+        }
+        let Some(parts) = parse_key_line(line) else {
+            return true;
+        };
+        return parts.key != key;
+    });
+    return before - lines.len();
 }
 
 #[cfg(test)]
@@ -218,6 +549,26 @@ mod tests
             operation,
             match_text: match_text.map(str::to_string),
             line: line.map(str::to_string),
+            key: None,
+            value: None,
+            section: None,
+        };
+    }
+
+    fn key_patch(
+        operation: PatchOperation,
+        key: &str,
+        value: Option<&str>,
+        section: Option<&str>,
+    ) -> LinePatch
+    {
+        return LinePatch {
+            operation,
+            match_text: None,
+            line: None,
+            key: Some(key.to_string()),
+            value: value.map(str::to_string),
+            section: section.map(str::to_string),
         };
     }
 
@@ -249,6 +600,71 @@ mod tests
         assert_eq!(outcome.applied, 0);
         assert_eq!(outcome.unmatched, vec!["absent".to_string()]);
         assert_eq!(outcome.text, "one\ntwo\n");
+    }
+
+    #[test]
+    fn set_key_replaces_in_its_section_and_appends_missing_keys()
+    {
+        let text = "[Audio]\nVolume=0.5\nMusic=0.8\n\n[Video]\nVolume=1.0\n";
+        let outcome = apply_line_patches(
+            text,
+            &[
+                key_patch(
+                    PatchOperation::SetKey,
+                    "Volume",
+                    Some("0.9"),
+                    Some("Audio"),
+                ),
+                key_patch(PatchOperation::SetKey, "Fov", Some("75"), Some("Video")),
+                key_patch(PatchOperation::RemoveKey, "Music", None, Some("Audio")),
+            ],
+        );
+        assert_eq!(outcome.applied, 3);
+        assert!(outcome.unmatched.is_empty());
+        // Only the Audio Volume changed; Video keeps its own value.
+        assert_eq!(
+            outcome.text,
+            "[Audio]\nVolume=0.9\n\n[Video]\nVolume=1.0\nFov=75\n"
+        );
+    }
+
+    #[test]
+    fn set_key_preserves_whitespace_token_tables()
+    {
+        let text = "INFERNUS 1300.0 0.5\nBANSHEE 1200.0 0.5\n";
+        let outcome = apply_line_patches(
+            text,
+            &[key_patch(
+                PatchOperation::SetKey,
+                "INFERNUS",
+                Some("1400.0 0.6"),
+                None,
+            )],
+        );
+        assert_eq!(outcome.text, "INFERNUS 1400.0 0.6\nBANSHEE 1200.0 0.5\n");
+        assert_eq!(outcome.applied, 1);
+    }
+
+    #[test]
+    fn key_operations_parse_from_profile_extra_and_validate()
+    {
+        let extra: BTreeMap<String, serde_json::Value> = serde_json::from_str(
+            r#"{"patches":{"enbseries.ini":[{"op":"set-key","key":"EnableProxyLibrary","value":"true","section":"[PROXY]"},{"op":"remove-key","key":"Obsolete"}]}}"#,
+        )
+        .expect("parse extra");
+        let patches = parse_profile_patches(&extra).expect("valid key patches");
+        let proxy = &patches["enbseries.ini"][0];
+        assert_eq!(proxy.operation, PatchOperation::SetKey);
+        assert_eq!(proxy.key.as_deref(), Some("EnableProxyLibrary"));
+        assert_eq!(proxy.value.as_deref(), Some("true"));
+        assert_eq!(proxy.section.as_deref(), Some("PROXY"));
+        assert_eq!(patches["enbseries.ini"][1].operation, PatchOperation::RemoveKey);
+
+        let missing_value: BTreeMap<String, serde_json::Value> = serde_json::from_str(
+            r#"{"patches":{"x.ini":[{"op":"set-key","key":"A"}]}}"#,
+        )
+        .expect("parse extra");
+        assert!(parse_profile_patches(&missing_value).is_err());
     }
 
     #[test]

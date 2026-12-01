@@ -30,6 +30,12 @@ pub(crate) struct AddProfilePatch<'a>
     pub(crate) operation: &'a str,
     pub(crate) match_text: Option<&'a str>,
     pub(crate) line: Option<&'a str>,
+    /// Key operations: the key to set or remove.
+    pub(crate) key: Option<&'a str>,
+    /// `set-key`: the replacement value.
+    pub(crate) value: Option<&'a str>,
+    /// Key operations: restrict to one `[Section]`.
+    pub(crate) section: Option<&'a str>,
 }
 
 /// Append one line operation to a target in the profile's patch map. The
@@ -61,6 +67,17 @@ pub(crate) fn add_profile_patch(request: AddProfilePatch<'_>) -> Result<(), AppE
             "line".to_string(),
             serde_json::Value::String(line.to_string()),
         );
+    }
+    for (field, value) in [
+        ("key", request.key),
+        ("value", request.value),
+        ("section", request.section),
+    ]
+    {
+        if let Some(value) = value
+        {
+            operation.insert(field.to_string(), serde_json::Value::String(value.to_string()));
+        }
     }
     let operation = serde_json::Value::Object(operation);
     let mut validation_extra: BTreeMap<String, serde_json::Value> = BTreeMap::new();
@@ -176,6 +193,9 @@ mod tests
             operation: "replace-line",
             match_text: Some("APC"),
             line: Some("APC 9"),
+            key: None,
+            value: None,
+            section: None,
         })
         .expect("add patch");
         let listed = list_profile_patches(&root, "stress").expect("list");
@@ -206,6 +226,9 @@ mod tests
                 operation: "append-line",
                 match_text: None,
                 line: Some("x"),
+                key: None,
+                value: None,
+                section: None,
             })
             .is_err()
         );
@@ -217,6 +240,9 @@ mod tests
                 operation: "explode",
                 match_text: Some("x"),
                 line: Some("y"),
+                key: None,
+                value: None,
+                section: None,
             })
             .is_err()
         );

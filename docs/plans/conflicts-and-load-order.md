@@ -197,9 +197,21 @@ patch:
    Encoding is preserved, writes are journaled (`patch_applied`,
    `patch_unmatched`, `patch_missing`) and `cleanup-run` restores the pre-run
    bytes. Managed by `profile-patch` / `profile-patches` / `profile-unpatch`;
-   the smoke suite proves apply-and-restore end to end. Still to come:
-   format-aware `set-key`/`remove-key` operations, a UI editor, and expressing
-   patches as portable files for manual application.
+   the smoke suite proves apply-and-restore end to end. **Format-aware key
+   operations are in**: `set-key` and `remove-key` understand the common
+   key/value line shapes — `key=value`, `key: value` (a colon counts only
+   before the first whitespace, so URLs and Windows paths in values are not
+   mistaken for keys), and whitespace token tables such as `handling.dat`
+   (`INFERNUS 1300.0 …`) — with an optional `[Section]` scope for INI-like
+   files. `set-key` replaces every matching line in scope (keeping its existing
+   separator/spacing) or appends the key when absent, using `=` in files that
+   already use it and whitespace otherwise, and creating the section when the
+   named one does not exist; keys match exactly and case-sensitively.
+   `remove-key` removes every matching line and reports an unmatched key.
+   `profile-patch … --op set-key --key K --value V [--section S]` writes them;
+   unit tests cover INI sections, token tables and parsing, and a smoke test
+   proves apply-and-restore. Still to come: a UI editor and expressing patches
+   as portable files for manual application.
 7. **Done: declared-dependency satisfaction.** `deps --declared [--profile
    name]` evaluates every enabled mod's package metadata `requires`/`conflicts`
    against the imported library through the same id/name/install-root/metadata

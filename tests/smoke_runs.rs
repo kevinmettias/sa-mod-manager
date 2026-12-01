@@ -1398,3 +1398,74 @@ fn declared_dependencies_are_reported_satisfied_and_block_a_run()
     assert!(!message.contains("provided by imported mod `library`"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn profile_key_patches_set_and_remove_keys_end_to_end()
+{
+    let root = temp_root("key-patch");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let modloader = root.join("modloader");
+    fs::create_dir_all(&modloader).expect("create modloader");
+    fs::write(
+        modloader.join("modloader.ini"),
+        b"[Folder.Config]\nProfile = Default\n",
+    )
+    .expect("write ini");
+    fs::create_dir_all(root.join("data")).expect("create data");
+    let target = root.join("data").join("settings.ini");
+    let original = b"[health]\nmax=100\narmor=100\n[audio]\nmax=1\n";
+    fs::write(&target, original).expect("write target");
+    let game = root.display().to_string();
+
+    run(&root, &["init", "--game", &game]);
+    run(&root, &["profile-new", "patched", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "set-key",
+            "--key",
+            "max",
+            "--value",
+            "777",
+            "--section",
+            "health",
+            "--game",
+            &game,
+        ],
+    );
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "remove-key",
+            "--key",
+            "armor",
+            "--section",
+            "health",
+            "--game",
+            &game,
+        ],
+    );
+    run(&root, &["prepare-run", "patched", "--game", &game]);
+    let patched = fs::read_to_string(&target).expect("read patched file");
+    assert_eq!(patched, "[health]\nmax=777\n[audio]\nmax=1\n");
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &["cleanup-run", &journal.display().to_string(), "--game", &game],
+    );
+    assert_eq!(
+        fs::read(&target).expect("read restored file"),
+        original,
+        "cleanup restores the pre-run bytes"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

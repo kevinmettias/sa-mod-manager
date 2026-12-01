@@ -63,7 +63,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-unignore <profile> <file> Remove a file from the IgnoreFiles list",
     "  profile-skip <profile> <file>    Do not copy a file/pattern during runs (* and ? allowed)",
     "  profile-unskip <profile> <file>  Remove a file from the skip list",
-    "  profile-patch <profile> <target> --op replace-line|remove-line|insert-after|append-line [--match text] [--line text]   Add a line patch applied after a run's copies",
+    "  profile-patch <profile> <target> --op replace-line|remove-line|insert-after|append-line|set-key|remove-key [--match text] [--line text] [--key text --value text [--section name]]   Add a patch applied after a run's copies (key ops understand key=value, key: value and token tables, with optional [Section] scope)",
     "  profile-patches <profile> [--json]   List a profile's line patches",
     "  profile-unpatch <profile> [target]   Remove one target's patches, or all of them",
     "  profile-winner <profile> <dest-pattern> <mod-id>   Force a destination's file winner",
