@@ -611,3 +611,62 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn wrapper_and_injector_versions_are_options()
+    {
+        let root = test_root("enb_delivery_modes");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("enb.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Injector version/Injector.ini", "config"),
+                ("Injector version/enbseries.dll", "runtime"),
+                ("Wrapper version/d3d9.dll", "runtime"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("Injector version")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("Wrapper version")),
+            "options: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn architecture_folders_are_options()
+    {
+        let root = test_root("architecture_folders");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("dll-pack.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("DXVK/x64/d3d9.dll", "runtime"),
+                ("DXVK/x32/d3d9.dll", "runtime"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("x64")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("x32")),
+            "options: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

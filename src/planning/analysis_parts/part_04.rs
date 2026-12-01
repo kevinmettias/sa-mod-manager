@@ -541,11 +541,25 @@ fn variant_family_key(folder: &str) -> Option<String>
                 | "mp"
                 | "singleplayer"
                 | "multiplayer"
+                // Loader delivery for DirectX hooking mods (ENB, ReShade,
+                // dgVoodoo): a wrapper DLL and an injector are one choice.
+                | "wrapper"
+                | "injector"
         )
     });
     if is_install_mode
     {
         return Some("kind:install-mode".to_string());
+    }
+    // Architecture folders: install the build for the game's bitness, not both.
+    let is_architecture = tokens.iter().any(|token| {
+        matches!(*token, "x64" | "x86" | "x32" | "win64" | "win32" | "amd64")
+    }) || tokens
+        .windows(2)
+        .any(|pair| pair == ["64", "bit"] || pair == ["32", "bit"]);
+    if is_architecture
+    {
+        return Some("kind:architecture".to_string());
     }
     for marker in ["version", "edition", "variant", "preset", "alternative"]
     {

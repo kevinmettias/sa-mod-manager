@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+The F30 follow-up extended the option vocabulary: loader-delivery tokens
+(`wrapper`/`injector`) join the install-mode family, and an architecture
+family (`x64`/`x86`/`x32`/`win64`/`win32`/`amd64`/`64-bit`/`32-bit`) groups
+sibling builds. Verified on the real ENB package (`available_options` records
+`Injector version`/`Wrapper version`); tests cover both families, and a lone
+`x64` game-tree folder stays an ordinary folder.
+
 A thirteenth batch returned to GTA IV with ENB, DXVK and ZolikaPatch packages.
 It produced one general fix: a `.ini` whose stem matches a candidate plugin
 now becomes a `same target as plugin` candidate instead of a manual step

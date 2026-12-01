@@ -513,16 +513,21 @@ routes it to `plugins` beside its ASI); analysis test covers the positive and
 that an unrelated `.ini` is not claimed. The bundled `PlayGTAIV.exe` also
 surfaced through F26.
 
-### F30. Wrapper/injector and architecture folders are not options (open)
+### F30. Wrapper/injector and architecture folders are not options (fixed)
 
 `E:/Mods/GTA 4/enbseries_gta4_v0163.zip` ships `Injector version/` beside
-`Wrapper version/` (two ways to load the same ENB runtime), and
-`stutter and low fps fix DXVK 2.3 STABLE-188-2-3-Turbo-1709870983.zip` wraps
-its payload in one distribution folder. Neither pair is treated as a mutually
-exclusive choice the way add-on/replace and FiveM/SP are (F20/F27). Proposed
-fix at the same layer: extend the install-mode family with loader-delivery
-tokens (`wrapper`, `injector`) and add an architecture family (`x64`/`x86`/
-`x32`/`win64`/`win32`), grouped only among siblings.
+`Wrapper version/` (two ways to load the same ENB runtime), and DirectX-hook
+DLL packs conventionally split `x64/` from `x32/`. Neither pair was treated as
+a mutually exclusive choice the way add-on/replace and FiveM/SP are
+(F20/F27).
+
+Fix at the same layer: the install-mode family gained loader-delivery tokens
+(`wrapper`, `injector`), and a new architecture family groups `x64`, `x86`,
+`x32`, `win64`, `win32`, `amd64` and `64-bit`/`32-bit` spellings — both
+grouped only among siblings under a shared parent, so a lone `x64` game-tree
+folder is never turned into a choice. Verified on the real ENB package
+(`available_options` now records `Injector version` and `Wrapper version`);
+analysis tests cover the ENB delivery pair and an x64/x32 DLL pack.
 
 ## Open GTA IV findings
 
