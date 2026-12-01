@@ -195,6 +195,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
+    collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     let profile = read_active_profile(game_root);
     return Ok(DoctorReport::new(
@@ -390,6 +391,63 @@ fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<F
         .detail("A failing Mods/<folder> entry usually appears in these lines.")
         .evidence(evidence)
         .push(findings);
+    }
+}
+
+/// Warn when an enabled profile mod's install-root source is missing from disk
+/// (deleted library, moved folder). The run would silently skip it; preflight
+/// says the same at run time, this surfaces it in the health report.
+fn collect_profile_source_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile_name = read_active_profile(game_root);
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return;
+    };
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        let source_root = config
+            .source_root
+            .clone()
+            .unwrap_or_else(|| config.package.clone());
+        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
+        {
+            if !root.enabled || root.optional
+            {
+                continue;
+            }
+            let Ok(relative) = path_from_package_root(&root.source) else {
+                continue;
+            };
+            let source = if root.source == "."
+            {
+                source_root.clone()
+            }
+            else
+            {
+                source_root.join(relative)
+            };
+            if !source.exists()
+            {
+                FindingDraft::new(
+                    "profile",
+                    "profile.missing_source",
+                    Severity::Warning,
+                    &format!(
+                        "{}: install root `{}` source is missing",
+                        config.id, root.source
+                    ),
+                )
+                .detail(source.display().to_string())
+                .fix("Re-import the package or restore its library from trash.")
+                .push(findings);
+            }
+        }
     }
 }
 
@@ -730,6 +788,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
+    collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
@@ -949,6 +1008,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         "gta-v",
         &mut findings,
     );
+    collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
@@ -1124,6 +1184,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
         game_root,
@@ -2360,6 +2421,46 @@ mod tests
             finding.id == "saints-row.juiced_crash_dumps"
                 && finding.title.contains("1 Juiced")
                 && finding.detail.contains("2026-01-01 12:00:00")
+        }));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_missing_profile_root_sources()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-sources-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        ensure_state(&root).expect("create state");
+        let state = state_directory(&root);
+        let config_dir = state.join("mods").join("gone");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        let missing_source = state.join("library").join("gone").join("source");
+        let config_path = config_dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"gone","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"modloader/Gone","kind":"modloader","enabled":true,"optional":false}}]}}"#,
+                missing_source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::write(
+            state.join("profiles").join("default.json"),
+            format!(
+                r#"{{"version":1,"name":"default","mods":[{{"id":"gone","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        assert!(report.findings.iter().any(|finding| {
+            finding.id == "profile.missing_source" && finding.title.contains("gone")
         }));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
