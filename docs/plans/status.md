@@ -124,7 +124,9 @@ and Steam userdata discovery probes `ProgramW6432` too.
 
 A later SR3 pass made archive inventories consistent
 (“38 .vpp_pc archive(s) under packfiles/pc” for legacy, “44 … under cache” for
-Remastered), both count-verified read-only against the real installs.
+Remastered), both count-verified read-only against the real installs, and
+reported the 4GB/LAA flag for both legacy SR3 executables in doctor and
+`bootstrap verify` (real install: both applied).
 
 A seventh `/loop` pass returned to SR2: Juiced crash dumps under
 `Juiced/CrashDumps/` are reported (count + newest), Juiced's own `JUICED - …`

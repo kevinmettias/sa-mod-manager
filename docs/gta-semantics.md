@@ -143,6 +143,7 @@ Saints Row specifics:
   correlate.
 - **Bootstrap** — per game: SR2 reports the executable, Juiced patch, `Mods/`,
   the `d3d9.dll` proxy, the unpatched-backup / xdelta assets and the executable’s
-  large-address-aware (4GB) flag; legacy SR3 requires `packfiles/pc`; Remastered
+  large-address-aware (4GB) flag; legacy SR3 requires `packfiles/pc` and reports
+  the 4GB/LAA flag for both launch executables; Remastered
   requires `cache/` (its `.vpp_pc` archives) and reports `videos/` and
   `steam_api64.dll`. Nothing is installed automatically.

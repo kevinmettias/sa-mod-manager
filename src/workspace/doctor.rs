@@ -653,6 +653,48 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
         }
         collect_saints_row_juiced_log_findings(game_root, &mut findings);
     }
+    // Legacy SR3 is 32-bit too; both launch targets benefit from the 4GB flag.
+    if install.adapter == GameAdapterId::SaintsRow3
+    {
+        for exe in ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"]
+        {
+            let path = game_root.join(exe);
+            if !path.is_file()
+            {
+                continue;
+            }
+            let Some(laa) = super::bootstrap::pe_large_address_aware(&path) else {
+                continue;
+            };
+            let id = format!(
+                "saints-row.laa.{}",
+                exe.trim_end_matches(".exe").to_ascii_lowercase()
+            );
+            if laa
+            {
+                FindingDraft::new(
+                    "bootstrap",
+                    &id,
+                    Severity::Info,
+                    &format!("{exe} is large-address-aware"),
+                )
+                .detail("The 4GB address-space patch is applied.")
+                .push(&mut findings);
+            }
+            else
+            {
+                FindingDraft::new(
+                    "bootstrap",
+                    &id,
+                    Severity::Warning,
+                    &format!("{exe} is not large-address-aware"),
+                )
+                .detail("Memory-heavy mods may crash without the 4GB patch.")
+                .fix("Apply the 4GB/LAA patch with the game's own tool; the manager never patches the executable.")
+                .push(&mut findings);
+            }
+        }
+    }
     for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
     {
         if game_root.join(proxy).is_file()

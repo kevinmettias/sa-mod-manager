@@ -267,6 +267,36 @@ fn collect_saints_row_bootstrap(
         {
             // Legacy SR3 keeps its packed data under packfiles/pc.
             check_dir(game_root, "packfiles", "packfiles/pc data", "packfiles/pc", true, &mut checks);
+            for exe in ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"]
+            {
+                let path = game_root.join(exe);
+                if !path.is_file()
+                {
+                    continue;
+                }
+                if let Some(laa) = pe_large_address_aware(&path)
+                {
+                    checks.push(BootstrapCheck {
+                        id: format!(
+                            "laa-{}",
+                            exe.trim_end_matches(".exe").to_ascii_lowercase()
+                        ),
+                        label: format!("{exe} 4GB / LAA patch"),
+                        path: exe.to_string(),
+                        required: false,
+                        present: laa,
+                        ok: laa,
+                        detail: if laa
+                        {
+                            "large-address-aware".to_string()
+                        }
+                        else
+                        {
+                            "not large-address-aware".to_string()
+                        },
+                    });
+                }
+            }
         }
         GameAdapterId::SaintsRow3Remastered =>
         {
