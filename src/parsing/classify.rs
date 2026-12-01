@@ -101,4 +101,11 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
         let risk = "contains loader/proxy DLL files".to_string();
         risks.insert(risk);
     }
+    if lower == "assembly.xml" || lower.ends_with("/assembly.xml")
+    {
+        let risk =
+            "contains an OpenIV assembly (apply the .oiv in OpenIV, not as loose files)"
+                .to_string();
+        risks.insert(risk);
+    }
 }

@@ -40,7 +40,8 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
 - **RPF archives** — `.rpf`/`.img` packages are `img-pack` and require review.
   The manager does not edit RPF archives. Use OpenIV (or a mod's own `.oiv`)
   manually, then import loose results. A package carrying an RPF is never copied
-  wholesale without approval.
+  wholesale without approval; a package with an OpenIV `assembly.xml` is refused
+  outright at import with a pointer to OpenIV.
 - **Variants** — `iv-ce`, `iv-legacy`, `eflc`; EFLC.exe is a separate launcher
   when present. Profiles may pin a variant; `--variant` overrides for one run.
 - **Saves** — `Documents\Rockstar Games\GTA IV\Profiles\<id>\SGTA4xx` (and

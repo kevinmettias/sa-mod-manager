@@ -20,6 +20,13 @@ pub(crate) fn import_package_with_options(
             package.display()
         )));
     }
+    if openiv_package(&report.entries)
+    {
+        return Err(AppError::Usage(format!(
+            "{} is an OpenIV (.oiv) package with an assembly.xml; apply it in OpenIV instead of importing its content loose",
+            package.display()
+        )));
+    }
     let mut effective_options = options.clone();
     if include_all_options
     {
@@ -47,6 +54,16 @@ pub(crate) fn import_package_with_options(
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
     return Ok(());
+}
+
+/// An OpenIV package: its `assembly.xml` describes archive edits OpenIV must
+/// apply. Copying the content loose would install the wrong thing, so import
+/// refuses and points at the right tool.
+fn openiv_package(entries: &[PackageEntry]) -> bool
+{
+    return entries
+        .iter()
+        .any(|entry| !entry.is_dir && entry.path.eq_ignore_ascii_case("assembly.xml"));
 }
 
 /// A package whose only payload is an installer executable. Importing it would
@@ -308,6 +325,29 @@ fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn openiv_assembly_is_recognized()
+    {
+        let entries = vec![
+            PackageEntry {
+                path: "assembly.xml".to_string(),
+                size: 1,
+                is_dir: false,
+            },
+            PackageEntry {
+                path: "content/vehicle.wdr".to_string(),
+                size: 1,
+                is_dir: false,
+            },
+        ];
+        assert!(openiv_package(&entries));
+        assert!(!openiv_package(&[PackageEntry {
+            path: "plugins/Mod.asi".to_string(),
+            size: 1,
+            is_dir: false,
+        }]));
+    }
 
     #[test]
     fn read_import_manifest_tolerates_minified_and_reordered_json()
