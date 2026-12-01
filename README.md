@@ -42,6 +42,14 @@ cargo run -- saves policy
 cargo run -- saves snapshot
 cargo run -- saves history
 
+# Discover supported game installs and variants (GTA SA, GTA IV/EFLC/CE, Saints Row)
+cargo run -- games --roots "F:\SteamLibrary\steamapps\common"
+cargo run -- games --json
+
+# Semantic SA compatibility checks and file ownership
+cargo run -- compat --profile <profile>
+cargo run -- explain weapon.dat --profile <profile>
+
 # Discover the installed game without copying anything
 cargo run -- adopt --json
 
