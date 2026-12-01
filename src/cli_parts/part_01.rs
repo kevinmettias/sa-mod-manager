@@ -183,6 +183,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-root" => handle_profile_root_command(arguments),
         "profile-root-target" => handle_profile_root_target_command(arguments),
         "game" => handle_game_command(arguments),
+        "doctor" => handle_doctor_command(arguments),
+        "last-run" => handle_last_run_command(arguments),
         "logs" => handle_logs_command(arguments),
         HELP_COMMAND | HELP_FLAG | HELP_SHORT_FLAG => {
             match arguments.first()

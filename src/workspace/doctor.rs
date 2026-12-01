@@ -1,0 +1,793 @@
+use crate::prelude::*;
+
+/// How serious a doctor finding is. Suppressed findings are still present in the
+/// JSON report but do not affect the summary or exit code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Severity
+{
+    Info,
+    Warning,
+    Error,
+}
+
+impl Severity
+{
+    pub(crate) fn label(self) -> &'static str
+    {
+        return match self
+        {
+            Severity::Info => "info",
+            Severity::Warning => "warning",
+            Severity::Error => "error",
+        };
+    }
+}
+
+/// One evidence-backed health finding. `id` is stable so the UI can group or
+/// link findings; `evidence` holds paths/log excerpts rather than prose only.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct Finding
+{
+    pub(crate) id: String,
+    pub(crate) severity: Severity,
+    pub(crate) category: String,
+    pub(crate) title: String,
+    pub(crate) detail: String,
+    pub(crate) evidence: Vec<String>,
+    pub(crate) suppressed: bool,
+    pub(crate) suggested_fix: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct DoctorSummary
+{
+    pub(crate) errors: usize,
+    pub(crate) warnings: usize,
+    pub(crate) infos: usize,
+}
+
+/// A complete, serializable health report for one game folder.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct DoctorReport
+{
+    pub(crate) version: u32,
+    pub(crate) game_root: String,
+    pub(crate) generated_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) activated_profile: Option<String>,
+    pub(crate) summary: DoctorSummary,
+    pub(crate) findings: Vec<Finding>,
+    pub(crate) latest_journal: Option<String>,
+    pub(crate) last_run: Option<RunOutcome>,
+}
+
+impl DoctorReport
+{
+    fn new(
+        game_root: &Path,
+        profile: String,
+        activated_profile: Option<String>,
+        findings: Vec<Finding>,
+        latest_journal: Option<String>,
+        last_run: Option<RunOutcome>,
+    ) -> Self
+    {
+        let mut summary = DoctorSummary::default();
+        for finding in findings.iter().filter(|finding| !finding.suppressed)
+        {
+            match finding.severity
+            {
+                Severity::Info => summary.infos += 1,
+                Severity::Warning => summary.warnings += 1,
+                Severity::Error => summary.errors += 1,
+            }
+        }
+        return Self {
+            version: 1,
+            game_root: game_root.display().to_string(),
+            generated_unix: unix_now(),
+            profile,
+            activated_profile,
+            summary,
+            findings,
+            latest_journal,
+            last_run,
+        };
+    }
+
+    /// 0 healthy, 1 errors, 2 warnings-only. `strict` promotes warnings to 1.
+    pub(crate) fn exit_code(&self, strict: bool) -> i32
+    {
+        if self.summary.errors > 0
+        {
+            return 1;
+        }
+        if self.summary.warnings > 0
+        {
+            return if strict { 1 } else { 2 };
+        }
+        return 0;
+    }
+
+    pub(crate) fn print_text(&self, show_suppressed: bool)
+    {
+        println!("SA Mod Manager doctor");
+        println!("game: {}", self.game_root);
+        println!(
+            "summary: {} error(s), {} warning(s), {} info(s)",
+            self.summary.errors, self.summary.warnings, self.summary.infos
+        );
+        println!("profile: {}", self.profile);
+        if let Some(activated) = &self.activated_profile
+        {
+            println!("activated ModLoader profile: {activated}");
+        }
+        for finding in &self.findings
+        {
+            if finding.suppressed && !show_suppressed
+            {
+                continue;
+            }
+            let suffix = if finding.suppressed { " (suppressed)" } else { "" };
+            println!(
+                "[{}] {}{}",
+                finding.severity.label(),
+                finding.title,
+                suffix
+            );
+            println!("  {}", finding.detail);
+            for evidence in &finding.evidence
+            {
+                println!("  evidence: {evidence}");
+            }
+            if let Some(fix) = &finding.suggested_fix
+            {
+                println!("  fix: {fix}");
+            }
+        }
+        if let Some(journal) = &self.latest_journal
+        {
+            println!("latest journal: {journal}");
+        }
+        if let Some(last_run) = &self.last_run
+        {
+            println!(
+                "last run: {} ({}, exit {:?}, {} ms)",
+                last_run.txid,
+                last_run.result,
+                last_run.exit_code,
+                last_run.duration_ms.unwrap_or(0)
+            );
+        }
+    }
+}
+
+/// Collect the current health report. Read-only: this never mutates the game or
+/// manager state; `--fix` is a separate, explicit action.
+pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
+{
+    let mut findings = Vec::new();
+    collect_infrastructure_findings(game_root, &mut findings);
+    collect_version_findings(game_root, &mut findings);
+    collect_cleo_findings(game_root, &mut findings);
+    collect_modloader_log_findings(game_root, &mut findings);
+    let activated_profile = collect_modloader_ini_findings(game_root, &mut findings);
+    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    let profile = read_active_profile(game_root);
+    return Ok(DoctorReport::new(
+        game_root,
+        profile,
+        activated_profile,
+        findings,
+        latest_journal,
+        last_run,
+    ));
+}
+
+/// Print the last run with the two log tails, without requiring the full doctor.
+pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
+{
+    let report = collect_doctor_report(game_root)?;
+    if let Some(journal) = &report.latest_journal
+    {
+        println!("latest journal: {journal}");
+    }
+    else
+    {
+        println!("latest journal: none");
+    }
+    match &report.last_run
+    {
+        Some(outcome) => println!(
+            "outcome: {} exit={:?} duration={:?}ms",
+            outcome.result, outcome.exit_code, outcome.duration_ms
+        ),
+        None => println!("outcome: none (materialized run or no run recorded)"),
+    }
+    print_tail(&game_root.join("modloader").join("modloader.log"), "modloader.log", 30);
+    print_tail(&game_root.join("cleo.log"), "cleo.log", 20);
+    return Ok(());
+}
+
+fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let items = inspect_infrastructure(game_root);
+    let has_exe = items.iter().any(|item| {
+        item.present && (item.relative == "gta-sa.exe" || item.relative == "gta_sa.exe")
+    });
+    if !has_exe
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "bootstrap.exe_missing",
+            Severity::Error,
+            "No GTA SA executable found",
+        )
+        .detail("Expected gta_sa.exe or gta-sa.exe in the game root.")
+        .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
+        .push(findings);
+    }
+    for (relative, severity, title) in [
+        ("modloader.asi", Severity::Error, "ModLoader ASI is missing"),
+        ("modloader", Severity::Error, "ModLoader folder is missing"),
+        ("CLEO.asi", Severity::Warning, "CLEO ASI is missing"),
+        ("CLEO", Severity::Warning, "CLEO folder is missing"),
+        ("vorbisFile.dll", Severity::Warning, "Silent ASI loader DLL is missing"),
+    ]
+    {
+        if items.iter().any(|item| item.relative == relative && item.present)
+        {
+            continue;
+        }
+        FindingDraft::new("bootstrap", &format!("bootstrap.{relative}.missing"), severity, title)
+            .detail(format!("{} is required by the runtime layer.", relative))
+            .evidence(vec![game_root.join(relative).display().to_string()])
+            .push(findings);
+    }
+    for item in items.iter().skip(7).filter(|item| !item.present)
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "bootstrap.extra_check_missing",
+            Severity::Info,
+            &format!("Configured infrastructure check missing: {}", item.label),
+        )
+        .detail(format!("Configured path is absent: {}", item.relative))
+        .push(findings);
+    }
+}
+
+fn collect_version_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Some(exe) = ["gta_sa.exe", "gta-sa.exe"]
+        .into_iter()
+        .map(|name| game_root.join(name))
+        .find(|path| path.exists())
+    else
+    {
+        return;
+    };
+    let version = detect_game_version(&exe);
+    if !version.is_cleo_supported()
+    {
+        FindingDraft::new(
+            "bootstrap",
+            "bootstrap.exe_version",
+            Severity::Error,
+            "Executable version is not CLEO-compatible",
+        )
+        .detail(format!("{} detected as {version}.", exe.display()))
+        .fix("Use the clean 1.0 US executable; do not Steam-verify over the downgrade.")
+        .push(findings);
+        return;
+    }
+    FindingDraft::new(
+        "bootstrap",
+        "bootstrap.exe_version",
+        Severity::Info,
+        &format!("Executable version: {version}"),
+    )
+    .detail(format!("{}", exe.display()))
+    .push(findings);
+}
+
+fn collect_cleo_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let runtime = detect_cleo_runtime(game_root);
+    if runtime == CleoRuntime::Absent
+    {
+        FindingDraft::new(
+            "cleo",
+            "cleo.runtime_missing",
+            Severity::Warning,
+            "CLEO runtime is not installed",
+        )
+        .detail("CLEO.asi/CLEO are required by many installed mods.")
+        .push(findings);
+        return;
+    }
+    let diagnostics = collect_cleo_diagnostics(game_root);
+    // The default blacklist names CLEO5-superseded legacy modules; CLEO4 installs
+    // legitimately keep those plugins (e.g. CLEO+ dependencies), so only apply it
+    // when the detected runtime is CLEO5.
+    if runtime == CleoRuntime::Cleo5
+    {
+        for plugin in &diagnostics.blacklisted_plugins
+        {
+            FindingDraft::new(
+                "cleo",
+                "cleo.blacklisted_plugin",
+                Severity::Warning,
+                &format!("CLEO plugin is blacklisted: {plugin}"),
+            )
+            .detail("The plugin is present but CLEO will not load it.")
+            .push(findings);
+        }
+    }
+    for conflict in &diagnostics.fxt_conflicts
+    {
+        FindingDraft::new(
+            "cleo",
+            "cleo.fxt_conflict",
+            Severity::Warning,
+            &format!("CLEO text key is defined more than once: {}", conflict.key),
+        )
+        .detail(format!("Files: {}", conflict.files.join(", ")))
+        .push(findings);
+    }
+    for issue in &diagnostics.script_issues
+    {
+        let severity = if issue.missing_plugins.is_empty()
+        {
+            Severity::Info
+        }
+        else
+        {
+            Severity::Warning
+        };
+        FindingDraft::new(
+            "cleo",
+            "cleo.script_issue",
+            severity,
+            &format!("CLEO script issue: {}", issue.script),
+        )
+        .detail(format!(
+            "missing plugins: {}; capabilities: {}",
+            issue.missing_plugins.join(", "),
+            issue.capabilities.join(", ")
+        ))
+        .push(findings);
+    }
+}
+
+fn collect_modloader_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Some(summary) = read_modloader_log(game_root) else {
+        return;
+    };
+    if let Some(version) = &summary.version
+    {
+        FindingDraft::new(
+            "modloader",
+            "modloader.version",
+            Severity::Info,
+            &format!("ModLoader version: {version}"),
+        )
+        .detail("Read from the current modloader.log banner.")
+        .push(findings);
+    }
+    let mut shown = 0usize;
+    for line in summary.errors.iter().chain(summary.warnings.iter())
+    {
+        if shown >= 25
+        {
+            break;
+        }
+        shown += 1;
+        let classification = classify_log_line(line, summary.errors.contains(line));
+        FindingDraft::new(
+            "modloader",
+            "modloader.log",
+            classification.severity,
+            classification.title,
+        )
+        .detail(line.clone())
+        .suppressed(classification.suppressed)
+        .push(findings);
+    }
+    if summary.truncated
+    {
+        FindingDraft::new(
+            "modloader",
+            "modloader.log_truncated",
+            Severity::Info,
+            "ModLoader log has more warnings/errors than shown",
+        )
+        .detail("The doctor caps retained log lines; inspect modloader.log for the rest.")
+        .push(findings);
+    }
+}
+
+struct LogClassification
+{
+    severity: Severity,
+    suppressed: bool,
+    title: &'static str,
+}
+
+fn classify_log_line(line: &str, is_error: bool) -> LogClassification
+{
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("gta3.std.dmaudio")
+    {
+        return LogClassification {
+            severity: Severity::Info,
+            suppressed: true,
+            title: "ModLoader DMAudio plugin is for GTA III/Vice City",
+        };
+    }
+    if lower.contains("no handler or callme for file")
+        && [".wav", ".earshot", ".txt", ".ini", ".png", ".url"]
+            .iter()
+            .any(|extension| lower.contains(extension))
+    {
+        return LogClassification {
+            severity: Severity::Info,
+            suppressed: true,
+            title: "ModLoader does not handle this asset type",
+        };
+    }
+    if lower.contains("handler \"<none>\"")
+    {
+        return LogClassification {
+            severity: Severity::Info,
+            suppressed: true,
+            title: "ModLoader found an asset with no handler",
+        };
+    }
+    if lower.contains("simplelimitadjuster_imgfiles")
+    {
+        return LogClassification {
+            severity: Severity::Warning,
+            suppressed: false,
+            title: "RoSA image-limit ASI failed to load",
+        };
+    }
+    return LogClassification {
+        severity: if is_error { Severity::Error } else { Severity::Warning },
+        suppressed: false,
+        title: if is_error {
+            "ModLoader reported an error"
+        } else {
+            "ModLoader reported a warning"
+        },
+    };
+}
+
+fn collect_modloader_ini_findings(
+    game_root: &Path,
+    findings: &mut Vec<Finding>,
+) -> Option<String>
+{
+    let ini_path = game_root.join("modloader").join("modloader.ini");
+    let text = read_capped(&ini_path, MAX_CONTROL_FILE_BYTES).ok();
+    let Some(text) = text else {
+        if game_root.join("modloader.asi").exists()
+        {
+            FindingDraft::new(
+                "modloader",
+                "modloader.ini_missing",
+                Severity::Warning,
+                "modloader.ini is missing",
+            )
+            .detail("ModLoader is installed but has no configuration file.")
+            .push(findings);
+        }
+        return None;
+    };
+    let active = modloader_active_profile(&text);
+    let manager_profile = read_active_profile(game_root);
+    let managed = modloader_managed_profile_name(&manager_profile);
+    let has_managed_section = text.contains(&format!("[Profiles.{managed}.Priority]"));
+    if has_managed_section && !active.eq_ignore_ascii_case(&managed)
+    {
+        FindingDraft::new(
+            "activation",
+            "activation.managed_profile_inactive",
+            Severity::Warning,
+            "Managed ModLoader profile is present but not active",
+        )
+        .detail(format!(
+            "modloader.ini activates `{active}`, while the manager profile is `{managed}`."
+        ))
+        .evidence(vec![ini_path.display().to_string()])
+        .fix("Launch with `-modprof SAMM_<profile>` or run `prepare-run --activate`.")
+        .push(findings);
+    }
+    if let Some(priorities) = read_modloader_priorities(game_root)
+    {
+        let proper = priorities.by_folder.get("proper fixes");
+        let rosa = priorities.by_folder.get("rosa project evolved");
+        if let (Some(proper), Some(rosa)) = (proper, rosa)
+            && proper <= rosa
+        {
+            FindingDraft::new(
+                "compatibility",
+                "compatibility.proper_fixes_priority",
+                Severity::Error,
+                "Proper Fixes priority is not above RoSA",
+            )
+            .detail(format!(
+                "Proper Fixes = {proper}, RoSA Project Evolved = {rosa}; the RoSA-adapted Proper Fixes must load after RoSA."
+            ))
+            .evidence(vec![ini_path.display().to_string()])
+            .fix("Raise the Proper Fixes folder priority above RoSA Project Evolved.")
+            .push(findings);
+        }
+    }
+    if text.contains("100_storyline_improvement")
+    {
+        FindingDraft::new(
+            "modloader",
+            "modloader.storyline_present",
+            Severity::Info,
+            "Storyline Improvement folder is present",
+        )
+        .detail("Confirm it is intentional for this profile; it is ignored when listed under IgnoreMods.")
+        .push(findings);
+    }
+    return Some(active);
+}
+
+fn collect_run_findings(
+    game_root: &Path,
+    findings: &mut Vec<Finding>,
+) -> (Option<String>, Option<RunOutcome>)
+{
+    let state = state_directory(game_root);
+    if let Ok(Some(lock)) = interrupted_install(game_root)
+    {
+        FindingDraft::new(
+            "install",
+            "install.interrupted",
+            Severity::Error,
+            "An install was interrupted",
+        )
+        .detail(format!("Transaction {} left an install lock.", lock.txid))
+        .evidence(vec![lock.journal.display().to_string()])
+        .fix("Run `recover` to roll it back.")
+        .push(findings);
+    }
+    let journal = latest_journal(&state.join("journals"));
+    let Some(journal) = journal else {
+        return (None, None);
+    };
+    let journal_text = journal.display().to_string();
+    let outcome = read_run_outcome_for_journal(&state, &journal);
+    match &outcome
+    {
+        Some(outcome) if outcome.result == RUN_RESULT_SUCCESS =>
+        {
+            FindingDraft::new(
+                "run",
+                "run.last_success",
+                Severity::Info,
+                "Last run exited successfully",
+            )
+            .detail(format!("{} ({} ms)", outcome.txid, outcome.duration_ms.unwrap_or(0)))
+            .push(findings);
+        }
+        Some(outcome) =>
+        {
+            let severity = if outcome.result == RUN_RESULT_LAUNCH_FAILED
+            {
+                Severity::Error
+            }
+            else
+            {
+                Severity::Warning
+            };
+            FindingDraft::new("run", "run.last_failed", severity, "Last run failed")
+                .detail(format!(
+                    "{} result={} exit={:?}",
+                    outcome.txid, outcome.result, outcome.exit_code
+                ))
+                .evidence(vec![journal_text.clone()])
+                .fix("Run `last-run` for log tails, then `cleanup-run` to restore the pre-run state.")
+                .push(findings);
+        }
+        None =>
+        {
+            FindingDraft::new(
+                "run",
+                "run.pending_cleanup",
+                Severity::Info,
+                "A materialized run is pending cleanup",
+            )
+            .detail("The journal has no recorded launch outcome.")
+            .evidence(vec![journal_text.clone()])
+            .fix("Clean up with `cleanup-run <journal>` when finished playing.")
+            .push(findings);
+        }
+    }
+    return (Some(journal_text), outcome);
+}
+
+fn latest_journal(directory: &Path) -> Option<PathBuf>
+{
+    let entries = fs::read_dir(directory).ok()?;
+    return entries
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(OsStr::to_str) == Some("journal"))
+        .max_by_key(|path| fs::metadata(path).and_then(|meta| meta.modified()).ok());
+}
+
+/// ModLoader caps its log at 5 MiB; read above that so the tail is never cut
+/// simply because the file is larger than a control manifest.
+const MAX_LOG_TAIL_BYTES: u64 = 8 * 1024 * 1024;
+
+fn print_tail(path: &Path, label: &str, count: usize)
+{
+    let Ok(text) = read_capped(path, MAX_LOG_TAIL_BYTES) else {
+        println!("{label}: (missing or unreadable)");
+        return;
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.len().saturating_sub(count);
+    println!("--- {label} tail ---");
+    for line in &lines[start..]
+    {
+        println!("{line}");
+    }
+}
+
+struct FindingDraft
+{
+    category: String,
+    id: String,
+    severity: Severity,
+    title: String,
+    detail: String,
+    evidence: Vec<String>,
+    suppressed: bool,
+    suggested_fix: Option<String>,
+}
+
+impl FindingDraft
+{
+    fn new(category: &str, id: &str, severity: Severity, title: &str) -> Self
+    {
+        return Self {
+            category: category.to_string(),
+            id: id.to_string(),
+            severity,
+            title: title.to_string(),
+            detail: String::new(),
+            evidence: Vec::new(),
+            suppressed: false,
+            suggested_fix: None,
+        };
+    }
+
+    fn detail(mut self, detail: impl Into<String>) -> Self
+    {
+        self.detail = detail.into();
+        return self;
+    }
+
+    fn evidence(mut self, evidence: Vec<String>) -> Self
+    {
+        self.evidence = evidence;
+        return self;
+    }
+
+    fn suppressed(mut self, suppressed: bool) -> Self
+    {
+        self.suppressed = suppressed;
+        return self;
+    }
+
+    fn fix(mut self, fix: impl Into<String>) -> Self
+    {
+        self.suggested_fix = Some(fix.into());
+        return self;
+    }
+
+    fn push(self, findings: &mut Vec<Finding>)
+    {
+        findings.push(Finding {
+            id: self.id,
+            severity: self.severity,
+            category: self.category,
+            title: self.title,
+            detail: self.detail,
+            evidence: self.evidence,
+            suppressed: self.suppressed,
+            suggested_fix: self.suggested_fix,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn exit_code_is_healthy_warnings_or_errors()
+    {
+        let healthy = DoctorReport::new(
+            Path::new("game"),
+            "default".to_string(),
+            None,
+            Vec::new(),
+            None,
+            None,
+        );
+        assert_eq!(healthy.exit_code(false), 0);
+        assert_eq!(healthy.exit_code(true), 0);
+
+        let mut findings = Vec::new();
+        FindingDraft::new("test", "test.warning", Severity::Warning, "warn")
+            .push(&mut findings);
+        let warning = DoctorReport::new(
+            Path::new("game"),
+            "default".to_string(),
+            None,
+            findings,
+            None,
+            None,
+        );
+        assert_eq!(warning.exit_code(false), 2);
+        assert_eq!(warning.exit_code(true), 1);
+
+        let mut findings = Vec::new();
+        FindingDraft::new("test", "test.error", Severity::Error, "error")
+            .push(&mut findings);
+        let error = DoctorReport::new(
+            Path::new("game"),
+            "default".to_string(),
+            None,
+            findings,
+            None,
+            None,
+        );
+        assert_eq!(error.exit_code(false), 1);
+    }
+
+    #[test]
+    fn suppressed_findings_do_not_count()
+    {
+        let mut findings = Vec::new();
+        FindingDraft::new("test", "test.info", Severity::Error, "noise")
+            .suppressed(true)
+            .push(&mut findings);
+        let report = DoctorReport::new(
+            Path::new("game"),
+            "default".to_string(),
+            None,
+            findings,
+            None,
+            None,
+        );
+        assert_eq!(report.summary.errors, 0);
+        assert_eq!(report.exit_code(false), 0);
+    }
+
+    #[test]
+    fn known_benign_log_lines_are_suppressed()
+    {
+        let dmaudio = classify_log_line("Warning: Failed to startup plugin \"gta3.std.dmaudio\"", false);
+        assert_eq!(dmaudio.severity, Severity::Info);
+        assert!(dmaudio.suppressed);
+
+        let rosa = classify_log_line(
+            "[ASI] Failed to load module \"simplelimitadjuster_imgfiles.asi\"",
+            true,
+        );
+        assert_eq!(rosa.severity, Severity::Warning);
+        assert!(!rosa.suppressed);
+    }
+}

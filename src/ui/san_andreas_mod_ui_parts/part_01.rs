@@ -161,6 +161,10 @@ pub(super) struct SanAndreasModUi
     /// conflicts, per-script missing-plugin/capability issues), read alongside a
     /// content scan. `None` until scanned.
     pub(super) cleo_diagnostics: Option<CleoDiagnostics>,
+    /// The latest on-demand doctor report. `None` until the Health tab asks for
+    /// one; refreshed explicitly so no disk work happens per frame.
+    pub(super) doctor: Option<DoctorReport>,
+    pub(super) doctor_show_suppressed: bool,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,

@@ -267,6 +267,10 @@ impl SanAndreasModUi
     /// list stays put in the centre; only this pane changes with the tab.
     pub(super) fn detail_panel(&mut self, ui: &mut egui::Ui)
     {
+        if self.tab == UiTab::Health && self.doctor.is_none()
+        {
+            self.refresh_doctor();
+        }
         ui.add_space(UI_TINY_GAP);
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
@@ -275,6 +279,7 @@ impl SanAndreasModUi
             ui.selectable_value(&mut self.tab, UiTab::Run, "Play");
             ui.selectable_value(&mut self.tab, UiTab::Mods, "Library");
             ui.selectable_value(&mut self.tab, UiTab::Telemetry, "Telemetry");
+            ui.selectable_value(&mut self.tab, UiTab::Health, "Health");
             ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
         });
         ui.separator();
@@ -293,6 +298,7 @@ impl SanAndreasModUi
                         UiTab::Import => self.import_panel(ui),
                         UiTab::Run => self.run_panel(ui),
                         UiTab::Telemetry => self.telemetry_panel(ui),
+                        UiTab::Health => self.health_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),
                     });

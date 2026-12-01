@@ -6,6 +6,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  ui [game-root]                   Open the desktop manager UI",
     "  config-init                      Write an example user config (paths, detection rules, readme thresholds, watch interval, modloader prefix)",
     "  game [game-root]                 Inspect installed GTA SA mod infrastructure",
+    "  doctor [--json] [--strict] [--show-suppressed] [--game]  Diagnose the installed game and manager state",
+    "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
     "  profiles [game-root]             List profiles",

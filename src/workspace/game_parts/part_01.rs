@@ -30,22 +30,12 @@ fn print_interrupted_install_notice(game_root: &Path) -> Result<(), AppError>
 
 fn print_game_infrastructure(game_root: &Path)
 {
-    let checks = [
-        ("classic exe", "gta_sa.exe"),
-        ("steam exe", "gta-sa.exe"),
-        ("modloader asi", "modloader.asi"),
-        ("modloader dir", "modloader"),
-        ("cleo asi", "CLEO.asi"),
-        ("cleo dir", "CLEO"),
-        ("silent asi loader candidate", "vorbisFile.dll"),
-    ];
-
-    for (label, rel) in checks
+    for item in crate::workspace::inspect_infrastructure(game_root)
     {
-        let path = game_root.join(rel);
         println!(
-            "{label:28} {}",
-            if path.exists() { "present" } else { "missing" }
+            "{:28} {}",
+            item.label,
+            if item.present { "present" } else { "missing" }
         );
     }
     println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));

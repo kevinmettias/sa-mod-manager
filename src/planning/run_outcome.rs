@@ -9,7 +9,7 @@
 /// missing dimension so telemetry can tell runs from failed launches and show
 /// exit status and duration. Serialized with `serde_json`, like the other
 /// on-disk manifests, so the format survives reformatting.
-#[derive(Serialize, Deserialize, Default, Clone)]
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
 #[serde(default)]
 pub(crate) struct RunOutcome
 {

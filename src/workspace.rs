@@ -1,9 +1,12 @@
 ﻿mod cleo_deps;
 mod cleo_diagnostics;
+mod content_identity;
+mod doctor;
 mod executables;
 mod game;
 mod game_version;
 mod import;
+mod infrastructure;
 mod membership;
 mod mod_config;
 mod mod_meta;
@@ -14,8 +17,16 @@ mod scan;
 mod separators;
 mod state;
 
+pub(crate) use content_identity::{PackageTreeManifest, TreeFile, hash_tree, sha256_file};
+pub(crate) use doctor::{
+    DoctorReport, DoctorSummary, Finding, Severity, collect_doctor_report, print_last_run,
+};
 pub(crate) use executables::{Executable, read_executables, write_executables};
-pub(crate) use game::{CleoDiagnostics, collect_cleo_diagnostics, inspect_game};
+pub(crate) use game::{
+    CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
+};
+pub(crate) use game_version::{GameVersion, detect_game_version};
+pub(crate) use infrastructure::{InfrastructureItem, inspect_infrastructure};
 pub(crate) use import::{import_package, read_import_manifest, target_template};
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{

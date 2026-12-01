@@ -55,6 +55,8 @@ impl SanAndreasModUi
             overwrite_files: Vec::new(),
             modloader_log: None,
             cleo_diagnostics: None,
+            doctor: None,
+            doctor_show_suppressed: false,
             mod_meta: BTreeMap::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),
@@ -317,13 +319,14 @@ impl SanAndreasModUi
             return;
         }
         // Detail-pane tabs, matching the strip order in `detail_panel`.
-        const TAB_KEYS: [(Key, UiTab); 6] = [
+        const TAB_KEYS: [(Key, UiTab); 7] = [
             (Key::Num1, UiTab::Content),
             (Key::Num2, UiTab::Import),
             (Key::Num3, UiTab::Run),
             (Key::Num4, UiTab::Mods),
             (Key::Num5, UiTab::Telemetry),
             (Key::Num6, UiTab::Home),
+            (Key::Num7, UiTab::Health),
         ];
         for (key, tab) in TAB_KEYS
         {

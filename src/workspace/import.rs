@@ -18,7 +18,7 @@ pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result
     let staged_source = stage_import_source(package, &library_root, &package_id)?;
     replace_import_source(&source_root, &staged_source, &package_id)?;
 
-    write_import_manifest(package, &library_root, &report, &plan)?;
+    write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
     write_mod_config_json_with_source(&report, &plan, Some(&source_root))?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
@@ -145,10 +145,20 @@ fn write_import_manifest(
     library_root: &Path,
     report: &PackageReport,
     plan: &InstallPlan,
+    source_root: &Path,
 ) -> Result<(), AppError>
 {
     fs::create_dir_all(library_root)?;
     let import_manifest = library_root.join("import.json");
+    let tree = hash_tree(source_root)?;
+    let archive_sha256 = if package.is_file()
+    {
+        Some(sha256_file(package)?)
+    }
+    else
+    {
+        None
+    };
     let manifest = ImportManifest {
         version: 1,
         id: plan.package_id.clone(),
@@ -156,6 +166,10 @@ fn write_import_manifest(
         imported_unix: unix_now(),
         entry_count: report.entries.len(),
         operation_count: plan.operations.len(),
+        archive_sha256,
+        source_tree_sha256: Some(tree.tree_sha256),
+        file_count: tree.files.len(),
+        total_bytes: tree.total_bytes,
     };
     let mut text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| AppError::Usage(format!("serialize import json: {err}")))?;
@@ -179,6 +193,12 @@ pub(crate) struct ImportManifest
     pub(crate) imported_unix: u64,
     pub(crate) entry_count: usize,
     pub(crate) operation_count: usize,
+    /// SHA-256 of the original archive. `None` for folder imports.
+    pub(crate) archive_sha256: Option<String>,
+    /// Deterministic SHA-256 of the imported source tree.
+    pub(crate) source_tree_sha256: Option<String>,
+    pub(crate) file_count: usize,
+    pub(crate) total_bytes: u64,
 }
 
 /// Read an import manifest, tolerating any valid JSON layout (pretty, minified,

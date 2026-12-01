@@ -9,6 +9,7 @@ pub(crate) enum UiTab
     Import,
     Run,
     Telemetry,
+    Health,
 }
 
 impl UiTab
@@ -25,6 +26,7 @@ impl UiTab
             UiTab::Import => "import",
             UiTab::Run => "run",
             UiTab::Telemetry => "telemetry",
+            UiTab::Health => "health",
         };
     }
 
@@ -40,6 +42,7 @@ impl UiTab
             "import" => Some(UiTab::Import),
             "run" => Some(UiTab::Run),
             "telemetry" => Some(UiTab::Telemetry),
+            "health" => Some(UiTab::Health),
             _ => None,
         };
     }
