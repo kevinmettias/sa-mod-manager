@@ -20,7 +20,7 @@ pub(crate) fn write_mod_config_json_with_source(
         .join(&plan.package_id);
     fs::create_dir_all(&dir)?;
     let config_path = dir.join("mod.json");
-    let mut file = fs::File::create(&config_path)?;
+    let mut file: Vec<u8> = Vec::new();
 
     write_mod_config_header(&mut file, report, plan, source_root)?;
     write_mod_config_install_roots(&mut file, plan)?;
@@ -30,13 +30,16 @@ pub(crate) fn write_mod_config_json_with_source(
     write_mod_config_notes(&mut file, report)?;
     writeln!(file, "  ]")?;
     writeln!(file, "}}")?;
+    let text = String::from_utf8(file)
+        .map_err(|err| AppError::Tool(format!("mod json is not valid UTF-8: {err}")))?;
+    write_text_atomic(&config_path, &text)?;
 
     println!("mod json: {}", config_path.display());
     return Ok(());
 }
 
 fn write_mod_config_header(
-    file: &mut fs::File,
+    file: &mut Vec<u8>,
     report: &PackageReport,
     plan: &InstallPlan,
     source_root: Option<&Path>,
@@ -111,11 +114,11 @@ pub(crate) fn set_mod_config_review(
     );
     let formatted = serde_json::to_string_pretty(&value)
         .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
-    fs::write(&path, format!("{formatted}\n"))?;
+    write_text_atomic(&path, &format!("{formatted}\n"))?;
     return Ok(path);
 }
 
-fn write_mod_config_install_roots(file: &mut fs::File, plan: &InstallPlan) -> Result<(), AppError>
+fn write_mod_config_install_roots(file: &mut Vec<u8>, plan: &InstallPlan) -> Result<(), AppError>
 {
     for (idx, op) in plan.operations.iter().enumerate()
     {
@@ -125,7 +128,7 @@ fn write_mod_config_install_roots(file: &mut fs::File, plan: &InstallPlan) -> Re
 }
 
 fn write_mod_config_install_root(
-    file: &mut fs::File,
+    file: &mut Vec<u8>,
     plan: &InstallPlan,
     op: &InstallOperation,
     idx: usize,
@@ -156,7 +159,7 @@ fn write_mod_config_install_root(
 }
 
 fn write_json_comma_or_newline(
-    file: &mut fs::File,
+    file: &mut Vec<u8>,
     idx: usize,
     total: usize,
 ) -> Result<(), AppError>
@@ -172,7 +175,7 @@ fn write_json_comma_or_newline(
     return Ok(());
 }
 
-fn write_mod_config_options(file: &mut fs::File, report: &PackageReport) -> Result<(), AppError>
+fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
 {
     writeln!(file, "  \"available_options\": [")?;
     for (idx, option) in report.option_groups.iter().enumerate()
@@ -190,7 +193,7 @@ fn write_mod_config_options(file: &mut fs::File, report: &PackageReport) -> Resu
     return Ok(());
 }
 
-fn write_mod_config_notes(file: &mut fs::File, report: &PackageReport) -> Result<(), AppError>
+fn write_mod_config_notes(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
 {
     writeln!(file, "  \"notes\": [")?;
     let mut notes = Vec::new();

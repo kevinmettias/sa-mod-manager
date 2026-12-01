@@ -207,7 +207,7 @@ fn write_import_manifest(
     let mut text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| AppError::Usage(format!("serialize import json: {err}")))?;
     text.push('\n');
-    fs::write(&import_manifest, text)
+    write_text_atomic(&import_manifest, &text)
         .with_context(|| format!("write import manifest {}", import_manifest.display()))?;
     return Ok(());
 }

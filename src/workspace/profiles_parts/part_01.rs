@@ -111,8 +111,7 @@ pub(crate) fn write_profile_json_file(
     };
     let text = serde_json::to_string_pretty(&document)
         .map_err(|err| AppError::Tool(format!("failed to serialize profile: {err}")))?;
-    fs::write(path, format!("{text}\n"))?;
-    return Ok(());
+    return write_text_atomic(path, &format!("{text}\n"));
 }
 
 /// The profile-format version this manager writes; kept in sync with the reader's

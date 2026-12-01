@@ -67,13 +67,13 @@ mod prelude
         print_install_plan, read_modloader_log, read_modloader_priorities,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
-        write_run_outcome, RollbackOptions,
+        write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_readme_name, json_escape, list_matching,
         normalize_path, package_id, print_report, read_capped, safe_name, safe_profile_name,
-        state_directory, unescape_value, unix_now,
+        state_directory, unescape_value, unix_now, write_text_atomic,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, context_rules, write_example_config,

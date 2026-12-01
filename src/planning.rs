@@ -7,6 +7,7 @@ mod install_lock;
 mod print;
 mod rollback;
 mod run;
+mod run_lock;
 mod run_outcome;
 
 pub(crate) use analysis::{AnalyzeOptions, analyze_package, analyze_package_with_options};
@@ -24,6 +25,7 @@ pub(crate) use content::{
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
 pub(crate) use print::print_install_plan;
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
+pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
     materialize_profile_for_run, materialize_profile_for_run_with_options, prepare_run,
     PrepareRunOptions,

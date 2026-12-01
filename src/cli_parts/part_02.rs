@@ -92,6 +92,9 @@ fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     let journal = cursor.required("journal path")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
     let journal_path = PathBuf::from(journal);
+    // Hold the run lock through cleanup so a concurrent prepare-run cannot start
+    // while files/journal entries are being removed.
+    let _run_lock = acquire_run_lock(&game_root)?;
     if let Err(err) = observe_saves_for_journal(&game_root, &journal_path)
     {
         log_warn!("could not record save provenance (continuing): {err}");

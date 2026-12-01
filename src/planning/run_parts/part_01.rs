@@ -46,12 +46,23 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<(), AppError>
 {
-    let journal_path = materialize_profile_for_run_checked(
+    let preflight = preflight_profile(game_root, profile_name, options.force)?;
+    if preflight.is_blocked()
+    {
+        return Err(AppError::Usage(preflight.blocker_message()));
+    }
+    // Hold the run lock across materialization *and* the managed launch, so a
+    // second prepare/cleanup cannot touch the game folder while the game runs.
+    let _run_lock = acquire_run_lock(game_root)?;
+    let journal_path = materialize_profile_for_run_inner(
         game_root,
         profile_name,
         options.activate,
-        options.force,
     )?;
+    if !preflight.overrides.is_empty()
+    {
+        append_preflight_overrides(&journal_path, &preflight.overrides)?;
+    }
     if !options.launch
     {
         log_info!(
@@ -212,6 +223,7 @@ pub(crate) fn materialize_profile_for_run_checked(
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
+    let _run_lock = acquire_run_lock(game_root)?;
     let journal_path = materialize_profile_for_run_inner(game_root, profile_name, activate)?;
     if !preflight.overrides.is_empty()
     {
