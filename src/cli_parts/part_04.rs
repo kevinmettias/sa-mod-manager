@@ -166,6 +166,74 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("conflicts takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let conflicts = collect_profile_conflicts(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&conflicts)
+            .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if conflicts.is_empty()
+    {
+        println!("no file conflicts in profile {profile}");
+        return Ok(());
+    }
+    println!("profile: {profile}");
+    println!("{} file conflict(s):", conflicts.len());
+    for conflict in &conflicts
+    {
+        println!(
+            "  {} -> winner {} (providers: {}){}",
+            if conflict.target.is_empty() {
+                "(game root)"
+            } else {
+                conflict.target.as_str()
+            },
+            conflict.winner,
+            conflict.providers.join(", "),
+            if conflict.mergeable { " [mergeable]" } else { "" }
+        );
+    }
+    return Ok(());
+}
+
 fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

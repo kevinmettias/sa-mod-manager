@@ -25,6 +25,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
+    "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
