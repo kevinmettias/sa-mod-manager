@@ -89,9 +89,23 @@ read-only against the real GTA V Legacy install; that testing corrected the
 bootstrap layout to `update/` + `x64/`, excluded the 71 GB vanilla update tree
 from adoption, and fixed a duplicate save-folder warning.
 
+A fourth `/loop` pass targeted Saints Row 2 and was driven by the real installs:
+SR2 saves are `*.bbsave` under `%LOCALAPPDATA%\THQ\Saints Row 2` (discovery and
+snapshots; Documents fallback), SR2 `Mods/<folder>` trees are adopted as identity
+roots and packages carrying `Mods/<mod>/…` materialize exactly there,
+Juiced/patched-exe diagnostics and a "Mods without Juiced" warning were added,
+`bootstrap verify` now follows each Saints Row game's real layout (SR2
+Juiced/Mods, legacy SR3 `packfiles/pc`, Remastered videos/steam_api64) instead
+of the SA checks, SR3/Remastered saves are found in Steam cloud
+(`userdata/<uid>/<appid>/remote`, `sr3save_*.sr3s_pc`), SR3/Remastered adopt the
+same mods folders, SR2 preflight warns about Mods content without Juiced and
+wholesale `.vpp_pc` replacements, and a reviewed `.vpp_pc` package is deployed
+as a journaled/backed-up archive copy (previously it silently copied nothing).
+Smoke coverage: SR2 Mods archives, SR2 adopt, and the vpp review gate.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
-a real archive, a pushed CI run, real GTA IV/EFLC and GTA V play testing —
-especially mod-id-keyed compatibility rules, which need evidence from a modded
-install). Restart any loop anytime with `/loop 1m continue to find ways to
-improve the <game> modding functionality, flexibility, reliability, security,
-and user experience of the manager.`
+a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
+testing — especially mod-id-keyed compatibility rules, which need evidence from
+a modded install). Restart any loop anytime with `/loop 1m continue to find ways
+to improve the <game> modding functionality, flexibility, reliability,
+security, and user experience of the manager.`
