@@ -40,6 +40,154 @@ fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(report.exit_code(strict));
 }
 
+fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut subcommand = "history".to_string();
+    let mut game_root = None;
+    let mut profile = None;
+    let mut overrides = SavePolicyOverrides::default();
+    let mut positional = Vec::new();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
+                };
+                profile = Some(safe_name(&value));
+            }
+            "--save-root" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-root requires a path"));
+                };
+                overrides.save_root = Some(PathBuf::from(value));
+            }
+            "--save-backup" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-backup requires off|snapshot|prompt"));
+                };
+                overrides.mode = Some(SaveBackupMode::from_name(&value).ok_or_else(|| {
+                    usage_error("--save-backup requires off|snapshot|prompt")
+                })?);
+            }
+            "--save-backup-dir" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-backup-dir requires a path"));
+                };
+                overrides.backup_dir = Some(PathBuf::from(value));
+            }
+            "--save-retention" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--save-retention requires a count"));
+                };
+                overrides.retention = Some(value.parse::<usize>().map_err(|_| {
+                    usage_error("--save-retention requires a positive integer")
+                })?);
+            }
+            other if other.starts_with("--") => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    if let Some(first) = positional.first()
+    {
+        subcommand = first.clone();
+    }
+    let game_root = game_root.unwrap_or_else(default_game_root_path);
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let policy = resolve_save_policy(&game_root, &profile, &overrides);
+    match subcommand.as_str()
+    {
+        "discover" => return print_saves_discovery(&policy),
+        "snapshot" => {
+            let snapshot = snapshot_saves(&game_root, &profile, &policy, "manual")?;
+            match snapshot
+            {
+                Some(snapshot) => println!("snapshot: {}", snapshot.directory),
+                None => println!("snapshot: none (disabled or no save files)"),
+            }
+            return Ok(());
+        }
+        "history" => return print_saves_history(&game_root),
+        "prune" => {
+            prune_save_snapshots(&policy)?;
+            println!("pruned: {}", policy.backup_dir.display());
+            return Ok(());
+        }
+        "policy" => {
+            println!("profile: {profile}");
+            println!("mode: {}", policy.mode.label());
+            println!(
+                "save root: {}",
+                policy
+                    .save_root
+                    .as_ref()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_else(|| "(not found)".to_string())
+            );
+            println!("backup dir: {}", policy.backup_dir.display());
+            println!("retention: {}", policy.retention);
+            return Ok(());
+        }
+        other => {
+            return Err(AppError::Usage(format!(
+                "unknown saves subcommand `{other}`; expected discover, snapshot, history, prune, or policy"
+            )));
+        }
+    }
+}
+
+fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>
+{
+    let root = discover_save_root(policy.save_root.as_deref())?;
+    println!("save root: {}", root.display());
+    let saves = scan_saves(&root)?;
+    if saves.is_empty()
+    {
+        println!("(no GTASAsf*.b saves)");
+        return Ok(());
+    }
+    for save in saves
+    {
+        println!(
+            "  {} slot={} {} bytes mtime={}",
+            save.name,
+            save.slot
+                .map(|slot| slot.to_string())
+                .unwrap_or_else(|| "?".to_string()),
+            save.size,
+            save.mtime_unix
+        );
+    }
+    return Ok(());
+}
+
+fn print_saves_history(game_root: &Path) -> Result<(), AppError>
+{
+    let records = save_history(game_root);
+    if records.is_empty()
+    {
+        println!("(no save provenance recorded)");
+        return Ok(());
+    }
+    for record in records
+    {
+        let text = serde_json::to_string_pretty(&record)
+            .map_err(|err| AppError::Tool(format!("serialize save history: {err}")))?;
+        println!("{text}");
+    }
+    return Ok(());
+}
+
 fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;

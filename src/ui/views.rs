@@ -12,3 +12,4 @@ include!("views_parts/part_08.rs");
 include!("views_parts/part_09.rs");
 include!("views_parts/part_10.rs");
 include!("views_parts/part_11_health.rs");
+include!("views_parts/part_12_saves.rs");

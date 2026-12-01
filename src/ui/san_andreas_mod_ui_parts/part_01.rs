@@ -168,6 +168,10 @@ pub(super) struct SanAndreasModUi
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,
+    /// Save policy and discovered slots for the Saves tab.
+    pub(super) save_policy: Option<ResolvedSavePolicy>,
+    pub(super) save_files: Vec<SaveFile>,
+    pub(super) save_provenance: Vec<serde_json::Value>,
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,

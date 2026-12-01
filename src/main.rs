@@ -29,7 +29,8 @@ mod prelude
         ModInstallRootJson, PackageEntry, PackageKind, PackageRef, PackageReport, PackageSummary,
         PlanBuildCollections, PlanBuildContext, ProfileJson, ProfileModActivation, ProfileModEntry,
         ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind,
-        ReadmeInstruction, RunApplyState, RunInstallContext, TargetKind,
+        ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
+        SavePolicy, TargetKind,
     };
     pub(crate) use crate::parsing::{
         backup_relative_for_destination, classify_component, classify_context, classify_risk,
@@ -71,7 +72,10 @@ mod prelude
         print_last_run, profile_launch_settings,
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
-        scan_roots, set_active_profile, set_all_profile_mods, set_profile_launch_args, sha256_file,
+        discover_save_root, observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
+        save_history, scan_roots, scan_saves, set_active_profile, set_all_profile_mods,
+        set_profile_launch_args,
+        sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshot,
         set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,
         set_profile_root_override, set_profile_root_target, show_profile_json, target_template,
         update_mod_config_install_root, write_executables, write_mod_config_json,

@@ -1,0 +1,540 @@
+use crate::prelude::*;
+
+/// Per-run overrides supplied by CLI flags.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SavePolicyOverrides
+{
+    pub(crate) mode: Option<SaveBackupMode>,
+    pub(crate) save_root: Option<PathBuf>,
+    pub(crate) backup_dir: Option<PathBuf>,
+    pub(crate) retention: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct SavePolicyFile
+{
+    mode: Option<SaveBackupMode>,
+    save_root: Option<PathBuf>,
+    backup_dir: Option<PathBuf>,
+    retention: Option<usize>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveFile
+{
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) size: u64,
+    pub(crate) mtime_unix: u64,
+    pub(crate) slot: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SnapshotFile
+{
+    pub(crate) name: String,
+    pub(crate) bytes: u64,
+    pub(crate) sha256: String,
+    pub(crate) mtime_unix: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SaveSnapshot
+{
+    pub(crate) version: u32,
+    pub(crate) id: String,
+    pub(crate) created_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) reason: String,
+    pub(crate) directory: String,
+    pub(crate) files: Vec<SnapshotFile>,
+    pub(crate) total_bytes: u64,
+}
+
+/// Resolve the effective policy field by field: CLI > profile > config > default.
+pub(crate) fn resolve_save_policy(
+    game_root: &Path,
+    profile_name: &str,
+    overrides: &SavePolicyOverrides,
+) -> ResolvedSavePolicy
+{
+    let mut policy = crate::settings::configured_save_policy();
+    if let Some(file) = profile_save_policy(game_root, profile_name)
+    {
+        apply_policy_file(&mut policy, &file);
+    }
+    if let Some(mode) = overrides.mode
+    {
+        policy.mode = mode;
+    }
+    if let Some(root) = &overrides.save_root
+    {
+        policy.save_root = Some(root.clone());
+    }
+    if let Some(dir) = &overrides.backup_dir
+    {
+        policy.backup_dir = Some(dir.clone());
+    }
+    if let Some(retention) = overrides.retention
+    {
+        policy.retention = Some(retention);
+    }
+    let backup_dir = policy
+        .backup_dir
+        .clone()
+        .unwrap_or_else(|| state_directory(game_root).join("save-backups"));
+    let retention = policy.retention.unwrap_or(10).clamp(1, 100);
+    return ResolvedSavePolicy {
+        mode: policy.mode,
+        save_root: policy
+            .save_root
+            .clone()
+            .or_else(|| discover_save_root(None).ok()),
+        backup_dir,
+        retention,
+    };
+}
+
+fn apply_policy_file(policy: &mut SavePolicy, file: &SavePolicyFile)
+{
+    if let Some(mode) = file.mode
+    {
+        policy.mode = mode;
+    }
+    if file.save_root.is_some()
+    {
+        policy.save_root = file.save_root.clone();
+    }
+    if file.backup_dir.is_some()
+    {
+        policy.backup_dir = file.backup_dir.clone();
+    }
+    if let Some(retention) = file.retention
+    {
+        policy.retention = Some(retention);
+    }
+}
+
+fn profile_save_policy(game_root: &Path, profile_name: &str) -> Option<SavePolicyFile>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path).ok()?;
+    let value = profile.extra.get("save_policy")?;
+    return serde_json::from_value(value.clone()).ok();
+}
+
+/// Find `GTA San Andreas User Files`. Explicit wins; otherwise check the
+/// OneDrive/Documents locations this machine actually uses, preferring one that
+/// already contains a save. Returns an error only when nothing exists.
+pub(crate) fn discover_save_root(explicit: Option<&Path>) -> Result<PathBuf, AppError>
+{
+    if let Some(root) = explicit
+    {
+        return Ok(root.to_path_buf());
+    }
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(profile) = env::var_os("USERPROFILE")
+    {
+        let profile = PathBuf::from(profile);
+        candidates.push(
+            profile
+                .join("OneDrive")
+                .join("Documents")
+                .join("GTA San Andreas User Files"),
+        );
+        candidates.push(
+            profile
+                .join("Documents")
+                .join("GTA San Andreas User Files"),
+        );
+    }
+    for key in ["OneDrive", "OneDriveConsumer"]
+    {
+        if let Some(root) = env::var_os(key)
+        {
+            candidates.push(
+                PathBuf::from(root)
+                    .join("Documents")
+                    .join("GTA San Andreas User Files"),
+            );
+        }
+    }
+    for candidate in candidates.iter().filter(|candidate| candidate.is_dir())
+    {
+        if scan_saves(candidate)
+            .map(|saves| !saves.is_empty())
+            .unwrap_or(false)
+        {
+            return Ok(candidate.clone());
+        }
+    }
+    if let Some(existing) = candidates.iter().find(|candidate| candidate.is_dir())
+    {
+        return Ok(existing.clone());
+    }
+    return Err(AppError::Usage(
+        "could not find `GTA San Andreas User Files`; set save_root in the config or pass --save-root"
+            .to_string(),
+    ));
+}
+
+/// Save slots under `root` (`GTASAsf*.b`), sorted by name.
+pub(crate) fn scan_saves(root: &Path) -> Result<Vec<SaveFile>, AppError>
+{
+    let entries = fs::read_dir(root)
+        .with_context(|| format!("read save directory {}", root.display()))?;
+    let mut saves = Vec::new();
+    for entry in entries
+    {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !is_save_slot_name(&name)
+        {
+            continue;
+        }
+        let path = entry.path();
+        let metadata = entry.metadata()?;
+        saves.push(SaveFile {
+            slot: save_slot(&name),
+            name,
+            path: path.display().to_string(),
+            size: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    saves.sort_by(|left, right| left.name.cmp(&right.name));
+    return Ok(saves);
+}
+
+fn is_save_slot_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower.starts_with("gtasasf") && lower.ends_with(".b");
+}
+
+fn save_slot(name: &str) -> Option<u32>
+{
+    let lower = name.to_ascii_lowercase();
+    let digits = lower.strip_prefix("gtasasf")?.strip_suffix(".b")?;
+    return digits.parse::<u32>().ok();
+}
+
+fn modified_unix(metadata: &fs::Metadata) -> u64
+{
+    return metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+}
+
+/// Copy the save slots and settings files into a timestamped snapshot directory.
+/// Never writes to the save directory. `Prompt` behaves as `Snapshot` for CLI and
+/// background paths; an interactive UI should ask first.
+pub(crate) fn snapshot_saves(
+    game_root: &Path,
+    profile_name: &str,
+    policy: &ResolvedSavePolicy,
+    reason: &str,
+) -> Result<Option<SaveSnapshot>, AppError>
+{
+    if policy.mode == SaveBackupMode::Off
+    {
+        return Ok(None);
+    }
+    let Some(save_root) = &policy.save_root else {
+        return Ok(None);
+    };
+    let files = snapshot_candidates(save_root)?;
+    if files.is_empty()
+    {
+        log_warn!("no save files found under {}", save_root.display());
+        return Ok(None);
+    }
+    let created_unix = unix_now();
+    let id = format!("save-{}-{created_unix}", safe_name(profile_name));
+    let directory = policy.backup_dir.join(&id);
+    fs::create_dir_all(&directory)?;
+    let mut snapshot_files = Vec::new();
+    let mut total_bytes = 0u64;
+    for source in &files
+    {
+        let name = source
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("save")
+            .to_string();
+        let destination = directory.join(&name);
+        fs::copy(source, &destination)
+            .with_context(|| format!("snapshot {} to {}", source.display(), destination.display()))?;
+        let metadata = fs::metadata(source)?;
+        let bytes = metadata.len();
+        total_bytes = total_bytes.saturating_add(bytes);
+        snapshot_files.push(SnapshotFile {
+            name,
+            bytes,
+            sha256: sha256_file(source)?,
+            mtime_unix: modified_unix(&metadata),
+        });
+    }
+    let snapshot = SaveSnapshot {
+        version: 1,
+        id,
+        created_unix,
+        profile: profile_name.to_string(),
+        reason: reason.to_string(),
+        directory: directory.display().to_string(),
+        files: snapshot_files,
+        total_bytes,
+    };
+    write_snapshot_manifest(&snapshot)?;
+    append_jsonl(
+        &provenance_path(game_root, "saves.jsonl"),
+        &serde_json::json!({
+            "version": 1,
+            "kind": "snapshot",
+            "snapshot": snapshot.id,
+            "profile": snapshot.profile,
+            "reason": snapshot.reason,
+            "created_unix": snapshot.created_unix,
+            "directory": snapshot.directory,
+            "files": snapshot.files.len(),
+            "bytes": snapshot.total_bytes,
+        }),
+    )?;
+    prune_snapshots(&policy.backup_dir, policy.retention)?;
+    log_info!("save snapshot: {}", directory.display());
+    return Ok(Some(snapshot));
+}
+
+fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
+{
+    let entries = fs::read_dir(root)
+        .with_context(|| format!("read save directory {}", root.display()))?;
+    let mut files = Vec::new();
+    for entry in entries
+    {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let lower = name.to_ascii_lowercase();
+        let selected = is_save_slot_name(&name)
+            || lower == "gta_sa.set"
+            || (lower.starts_with("gta_sa") && lower.ends_with(".set"))
+            || (lower.starts_with("repairgtasaveextender") && lower.ends_with(".dat"));
+        if selected && entry.metadata()?.is_file()
+        {
+            files.push(entry.path());
+        }
+    }
+    files.sort();
+    return Ok(files);
+}
+
+fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
+{
+    let path = PathBuf::from(&snapshot.directory).join("snapshot.json");
+    let mut text = serde_json::to_string_pretty(snapshot)
+        .map_err(|err| AppError::Tool(format!("serialize save snapshot: {err}")))?;
+    text.push('\n');
+    fs::write(&path, text).with_context(|| format!("write {}", path.display()))?;
+    return Ok(());
+}
+
+pub(crate) fn prune_save_snapshots(policy: &ResolvedSavePolicy) -> Result<(), AppError>
+{
+    return prune_snapshots(&policy.backup_dir, policy.retention);
+}
+
+fn prune_snapshots(root: &Path, retention: usize) -> Result<(), AppError>
+{
+    let Ok(entries) = fs::read_dir(root) else {
+        return Ok(());
+    };
+    let mut snapshots: Vec<(u64, PathBuf)> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
+        .filter_map(|entry| {
+            let path = entry.path();
+            let manifest = path.join("snapshot.json");
+            let created = fs::read_to_string(manifest)
+                .ok()
+                .and_then(|text| serde_json::from_str::<SaveSnapshot>(&text).ok())
+                .map(|snapshot| snapshot.created_unix)
+                .unwrap_or(0);
+            return Some((created, path));
+        })
+        .collect();
+    snapshots.sort_by_key(|(created, _)| *created);
+    let remove_count = snapshots.len().saturating_sub(retention);
+    for (_, path) in snapshots.into_iter().take(remove_count)
+    {
+        if let Err(err) = fs::remove_dir_all(&path)
+        {
+            log_warn!("could not prune save snapshot {}: {err}", path.display());
+        }
+    }
+    return Ok(());
+}
+
+/// Record the saves whose mtimes fall inside a run, once per save+mtime. Called
+/// after the game exits, before rollback.
+pub(crate) fn observe_saves_for_journal(
+    game_root: &Path,
+    journal: &Path,
+) -> Result<(), AppError>
+{
+    let text = read_capped(journal, MAX_CONTROL_FILE_BYTES).ok();
+    let Some(text) = text else {
+        return Ok(());
+    };
+    let profile = journal_value(&text, "profile=").unwrap_or_else(|| "unknown".to_string());
+    let started = journal_value(&text, "created_unix=")
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(0);
+    let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
+    let Some(root) = policy.save_root else {
+        return Ok(());
+    };
+    let saves = scan_saves(&root)?;
+    let path = provenance_path(game_root, "saves.jsonl");
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    for save in saves
+    {
+        if save.mtime_unix < started
+        {
+            continue;
+        }
+        let key = format!("\"save\":\"{}\"", json_escape(&save.name));
+        let marker = format!("\"mtime_unix\":{}", save.mtime_unix);
+        if existing.contains(&key) && existing.contains(&marker)
+        {
+            continue;
+        }
+        append_jsonl(
+            &path,
+            &serde_json::json!({
+                "version": 1,
+                "kind": "observed",
+                "save": save.name,
+                "slot": save.slot,
+                "size": save.size,
+                "mtime_unix": save.mtime_unix,
+                "profile": profile,
+                "journal": journal.display().to_string(),
+            }),
+        )?;
+    }
+    return Ok(());
+}
+
+fn journal_value(text: &str, prefix: &str) -> Option<String>
+{
+    return text
+        .lines()
+        .find_map(|line| line.strip_prefix(prefix))
+        .map(|value| unescape_value(value));
+}
+
+/// Read the provenance JSONL, newest last. Malformed lines are skipped.
+pub(crate) fn save_history(game_root: &Path) -> Vec<serde_json::Value>
+{
+    let path = provenance_path(game_root, "saves.jsonl");
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    return text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .collect();
+}
+
+fn provenance_path(game_root: &Path, name: &str) -> PathBuf
+{
+    return state_directory(game_root).join("provenance").join(name);
+}
+
+fn append_jsonl(path: &Path, value: &serde_json::Value) -> Result<(), AppError>
+{
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .with_context(|| format!("open {}", path.display()))?;
+    let line = serde_json::to_string(value)
+        .map_err(|err| AppError::Tool(format!("serialize provenance: {err}")))?;
+    writeln!(file, "{line}")?;
+    file.sync_all()?;
+    return Ok(());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn scans_save_slots_and_ignores_other_files()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-saves-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("GTASAsf2.b"), b"save")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("notes.txt"), b"x")
+            .expect("the test fixture is created before this assertion reads it");
+
+        let saves = scan_saves(&root).expect("scan the fixture");
+        assert_eq!(saves.len(), 1);
+        assert_eq!(saves[0].name, "GTASAsf2.b");
+        assert_eq!(saves[0].slot, Some(2));
+
+        fs::remove_dir_all(&root).expect("remove the test fixture");
+    }
+
+    #[test]
+    fn snapshots_are_copied_and_pruned_to_retention()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-snap-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let save_root = root.join("saves");
+        let backup_root = root.join("backups");
+        fs::create_dir_all(&save_root).expect("the test fixture is created before this assertion reads it");
+        fs::write(save_root.join("GTASAsf1.b"), b"slot one")
+            .expect("the test fixture is created before this assertion reads it");
+        let policy = ResolvedSavePolicy {
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(save_root.clone()),
+            backup_dir: backup_root.clone(),
+            retention: 1,
+        };
+
+        let first = snapshot_saves(&root, "default", &policy, "test")
+            .expect("snapshot the fixture")
+            .expect("a snapshot is expected");
+        assert_eq!(first.files.len(), 1);
+        assert!(PathBuf::from(&first.directory).join("snapshot.json").exists());
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let second = snapshot_saves(&root, "default", &policy, "test")
+            .expect("snapshot again")
+            .expect("a snapshot is expected");
+        assert_ne!(first.id, second.id);
+        assert!(!PathBuf::from(&first.directory).exists(), "retention keeps the newest");
+        assert!(PathBuf::from(&second.directory).exists());
+
+        fs::remove_dir_all(&root).expect("remove the test fixture");
+    }
+}

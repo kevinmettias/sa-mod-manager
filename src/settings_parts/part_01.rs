@@ -27,6 +27,11 @@ pub(crate) struct Settings
     log_level: crate::logging::Level,
     /// Profile used when no active profile has been selected yet.
     default_profile: String,
+    /// Default save policy; a profile or CLI flag can override each field.
+    save_root: Option<PathBuf>,
+    save_backup_mode: SaveBackupMode,
+    save_backup_dir: Option<PathBuf>,
+    save_retention: usize,
 }
 
 /// Confidence at or above which a readme copy instruction is auto-selected.
@@ -37,6 +42,8 @@ const DEFAULT_README_REVIEW_CONFIDENCE: f32 = 0.60;
 const DEFAULT_PENDING_RUN_WATCH_SECS: u64 = 2;
 /// Load-order number prefixed to a mod's Mod Loader folder (`<prefix>_<mod>`).
 const DEFAULT_MODLOADER_ORDER_PREFIX: u32 = 100;
+/// How many timestamped save snapshots to retain by default.
+const DEFAULT_SAVE_RETENTION: usize = 10;
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 /// A `--config <path>` supplied on the command line. Set once at startup, before
@@ -141,6 +148,19 @@ pub(crate) fn modloader_folder_name(package_id: &str) -> String
 pub(crate) fn extra_infrastructure_checks() -> &'static [(String, String)]
 {
     return &settings().infrastructure_checks;
+}
+
+/// The configured default save policy. Profiles and CLI flags override fields;
+/// this is the fallback layer.
+pub(crate) fn configured_save_policy() -> SavePolicy
+{
+    let settings = settings();
+    return SavePolicy {
+        mode: settings.save_backup_mode,
+        save_root: settings.save_root.clone(),
+        backup_dir: settings.save_backup_dir.clone(),
+        retention: Some(settings.save_retention),
+    };
 }
 
 /// The fallback game root when nothing was explicitly configured: the GTA install
@@ -296,6 +316,10 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         default_launch_environment: BTreeMap::from([("SA_EXAMPLE".to_string(), "1".to_string())]),
         log_level: Some("info".to_string()),
         default_profile: Some("default".to_string()),
+        save_root: None,
+        save_backup_mode: Some(SaveBackupMode::Snapshot.label().to_string()),
+        save_backup_dir: None,
+        save_retention: Some(DEFAULT_SAVE_RETENTION),
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -440,6 +464,14 @@ struct SettingsFile
     log_level: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     default_profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    save_root: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    save_backup_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    save_backup_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    save_retention: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -474,4 +506,8 @@ struct EnvironmentOverrides
     game_root: Option<PathBuf>,
     mod_roots: Option<Vec<PathBuf>>,
     seven_zip: Option<PathBuf>,
+    save_root: Option<PathBuf>,
+    save_backup_mode: Option<SaveBackupMode>,
+    save_backup_dir: Option<PathBuf>,
+    save_retention: Option<usize>,
 }

@@ -13,6 +13,7 @@ mod mod_meta;
 mod modloader_priority;
 mod overwrite;
 mod profiles;
+mod saves;
 mod scan;
 mod separators;
 mod state;
@@ -48,6 +49,10 @@ pub(crate) use profiles::{
     load_profile_for_edit, profile_launch_settings, read_active_profile, rename_profile,
     set_active_profile, set_profile_launch_args, set_profile_root_override,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
+};
+pub(crate) use saves::{
+    SaveFile, SavePolicyOverrides, SaveSnapshot, discover_save_root, observe_saves_for_journal,
+    prune_save_snapshots, resolve_save_policy, save_history, scan_saves, snapshot_saves,
 };
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};

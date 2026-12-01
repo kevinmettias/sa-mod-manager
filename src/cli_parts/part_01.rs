@@ -185,6 +185,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "game" => handle_game_command(arguments),
         "doctor" => handle_doctor_command(arguments),
         "last-run" => handle_last_run_command(arguments),
+        "saves" => handle_saves_command(arguments),
+        "save-history" => handle_saves_command(arguments),
         "logs" => handle_logs_command(arguments),
         HELP_COMMAND | HELP_FLAG | HELP_SHORT_FLAG => {
             match arguments.first()
@@ -396,13 +398,37 @@ fn handle_profile_remove_command(arguments: Vec<String>) -> Result<(), AppError>
     return remove_mod_from_profile_json(&game_root, ProfileModSelection { profile_name: &profile_name, mod_id: &safe_mod_id });
 }
 
-fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
+fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError>
 {
     // Profile is the first non-flag token; when omitted, use the active profile.
     // Materializing is the default; `--launch` opts into the managed run, which
     // waits for the game and rolls back automatically. `--no-modloader-profile`
     // keeps the files installed but skips the managed `-modprof` argument for
     // ModLoader versions/builds where it causes a launch failure.
+    let mut save_overrides = SavePolicyOverrides::default();
+    if let Some(value) = extract_flag_value_from_arguments(&mut arguments, "--save-root")
+    {
+        save_overrides.save_root = Some(PathBuf::from(value));
+    }
+    if let Some(value) = extract_flag_value_from_arguments(&mut arguments, "--save-backup")
+    {
+        save_overrides.mode = Some(
+            SaveBackupMode::from_name(&value)
+                .ok_or_else(|| usage_error("--save-backup requires off|snapshot|prompt"))?,
+        );
+    }
+    if let Some(value) = extract_flag_value_from_arguments(&mut arguments, "--save-backup-dir")
+    {
+        save_overrides.backup_dir = Some(PathBuf::from(value));
+    }
+    if let Some(value) = extract_flag_value_from_arguments(&mut arguments, "--save-retention")
+    {
+        save_overrides.retention = Some(
+            value
+                .parse::<usize>()
+                .map_err(|_| usage_error("--save-retention requires a positive integer"))?,
+        );
+    }
     let mut profile = None;
     let mut launch = false;
     let mut modloader_profile = true;
@@ -417,6 +443,7 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
             "--no-modloader-profile" => modloader_profile = false,
             "--activate" => activate = true,
             "--no-activate" => activate = false,
+            "--no-save-backup" => save_overrides.mode = Some(SaveBackupMode::Off),
             _ if profile.is_none() && !arg.starts_with("--") => profile = Some(arg),
             _ => rest.push(arg),
         }
@@ -426,6 +453,11 @@ fn handle_prepare_run_command(arguments: Vec<String>) -> Result<(), AppError>
         Some(profile) => safe_name(&profile),
         None => read_active_profile(&game_root),
     };
+    let policy = resolve_save_policy(&game_root, &profile_name, &save_overrides);
+    if let Err(err) = snapshot_saves(&game_root, &profile_name, &policy, "prepare-run")
+    {
+        log_warn!("save snapshot failed (continuing): {err}");
+    }
     return prepare_run(
         &game_root,
         &profile_name,

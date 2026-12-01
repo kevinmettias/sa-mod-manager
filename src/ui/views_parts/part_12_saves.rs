@@ -1,0 +1,82 @@
+use crate::prelude::*;
+
+impl SanAndreasModUi
+{
+    /// The Saves tab: policy, discovered slots, manual snapshots and provenance.
+    pub(super) fn saves_panel(&mut self, ui: &mut egui::Ui)
+    {
+        ui.horizontal(|ui| {
+            ui.heading("Saves");
+            if ui.button("Refresh").clicked()
+            {
+                self.refresh_saves();
+            }
+            if ui.button("Snapshot now").clicked()
+            {
+                self.snapshot_saves_now();
+            }
+        });
+        let Some(policy) = &self.save_policy else {
+            ui.label("No save policy resolved yet.");
+            return;
+        };
+        ui.label(format!(
+            "Mode: {}   Retention: {}",
+            policy.mode.label(),
+            policy.retention
+        ));
+        ui.label(format!(
+            "Save root: {}",
+            policy
+                .save_root
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "(not found)".to_string())
+        ));
+        ui.label(format!("Backup dir: {}", policy.backup_dir.display()));
+        ui.separator();
+        ui.heading("Save slots");
+        if self.save_files.is_empty()
+        {
+            ui.label("No GTASAsf*.b saves found.");
+        }
+        else
+        {
+            egui::Grid::new("saves_grid")
+                .striped(true)
+                .min_col_width(120.0) // literal: allow UI tuning threshold is local to this control
+                .show(ui, |ui| {
+                    ui.label("Save");
+                    ui.label("Slot");
+                    ui.label("Bytes");
+                    ui.label("Modified");
+                    ui.end_row();
+                    for save in &self.save_files
+                    {
+                        ui.monospace(&save.name);
+                        ui.monospace(
+                            save.slot
+                                .map(|slot| slot.to_string())
+                                .unwrap_or_else(|| "?".to_string()),
+                        );
+                        ui.monospace(save.size.to_string());
+                        ui.monospace(save.mtime_unix.to_string());
+                        ui.end_row();
+                    }
+                });
+        }
+        ui.separator();
+        ui.heading("Provenance");
+        if self.save_provenance.is_empty()
+        {
+            ui.label("No save provenance recorded yet.");
+        }
+        else
+        {
+            for record in self.save_provenance.iter().rev().take(10)
+            {
+                ui.monospace(record.to_string());
+            }
+        }
+    }
+}

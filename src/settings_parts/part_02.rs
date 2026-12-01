@@ -5,6 +5,14 @@ fn environment_overrides() -> EnvironmentOverrides
         game_root: environment_variable_nonempty("SA_MOD_MANAGER_GAME_ROOT").map(PathBuf::from),
         mod_roots: environment_mod_roots(),
         seven_zip: environment_variable_nonempty("SA_MOD_MANAGER_7Z").map(PathBuf::from),
+        save_root: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_ROOT")
+            .map(PathBuf::from),
+        save_backup_mode: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP")
+            .and_then(|value| SaveBackupMode::from_name(&value)),
+        save_backup_dir: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP_DIR")
+            .map(PathBuf::from),
+        save_retention: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_RETENTION")
+            .and_then(|value| value.parse::<usize>().ok()),
     };
 }
 
@@ -83,6 +91,25 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .filter(|check| !check.label.trim().is_empty() && !check.path.trim().is_empty())
         .map(|check| (check.label, check.path))
         .collect();
+    let save_root = env
+        .save_root
+        .or_else(|| file.save_root.as_deref().map(PathBuf::from));
+    let save_backup_mode = env
+        .save_backup_mode
+        .or_else(|| {
+            file.save_backup_mode
+                .as_deref()
+                .and_then(SaveBackupMode::from_name)
+        })
+        .unwrap_or_default();
+    let save_backup_dir = env
+        .save_backup_dir
+        .or_else(|| file.save_backup_dir.as_deref().map(PathBuf::from));
+    let save_retention = env
+        .save_retention
+        .or(file.save_retention)
+        .filter(|count| *count > 0)
+        .unwrap_or(DEFAULT_SAVE_RETENTION);
 
     return Settings {
         game_root,
@@ -109,6 +136,10 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
             .map(|name| safe_name(&name))
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "default".to_string()),
+        save_root,
+        save_backup_mode,
+        save_backup_dir,
+        save_retention,
     };
 }
 
@@ -335,6 +366,10 @@ mod tests
             default_launch_environment: BTreeMap::from([("K".to_string(), "V".to_string())]),
             log_level: Some("debug".to_string()),
             default_profile: Some("racing".to_string()),
+            save_root: Some("S".to_string()),
+            save_backup_mode: Some("snapshot".to_string()),
+            save_backup_dir: Some("B".to_string()),
+            save_retention: Some(7),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
         let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");
@@ -408,6 +443,10 @@ mod tests
             game_root: None,
             mod_roots: None,
             seven_zip: None,
+            save_root: None,
+            save_backup_mode: None,
+            save_backup_dir: None,
+            save_retention: None,
         };
     }
 }

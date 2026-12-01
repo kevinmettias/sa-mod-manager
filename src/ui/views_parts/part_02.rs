@@ -271,6 +271,10 @@ impl SanAndreasModUi
         {
             self.refresh_doctor();
         }
+        if self.tab == UiTab::Saves && self.save_policy.is_none()
+        {
+            self.refresh_saves();
+        }
         ui.add_space(UI_TINY_GAP);
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
@@ -280,6 +284,7 @@ impl SanAndreasModUi
             ui.selectable_value(&mut self.tab, UiTab::Mods, "Library");
             ui.selectable_value(&mut self.tab, UiTab::Telemetry, "Telemetry");
             ui.selectable_value(&mut self.tab, UiTab::Health, "Health");
+            ui.selectable_value(&mut self.tab, UiTab::Saves, "Saves");
             ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
         });
         ui.separator();
@@ -299,6 +304,7 @@ impl SanAndreasModUi
                         UiTab::Run => self.run_panel(ui),
                         UiTab::Telemetry => self.telemetry_panel(ui),
                         UiTab::Health => self.health_panel(ui),
+                        UiTab::Saves => self.saves_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),
                     });

@@ -4,6 +4,7 @@ mod install;
 mod package;
 mod profile;
 mod rules;
+mod save;
 
 pub(crate) use app_error::{AppError, AppErrorKind, ErrorContext};
 pub(crate) use config::{ModConfigJson, ModInstallRootJson};
@@ -22,3 +23,4 @@ pub(crate) use profile::{
 pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,
 };
+pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy};

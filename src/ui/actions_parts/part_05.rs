@@ -18,4 +18,43 @@ impl SanAndreasModUi
             }
         }
     }
+
+    pub(super) fn refresh_saves(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let policy = resolve_save_policy(&game_root, &profile, &SavePolicyOverrides::default());
+        let saves = match &policy.save_root
+        {
+            Some(root) => scan_saves(root).unwrap_or_default(),
+            None => Vec::new(),
+        };
+        self.save_policy = Some(policy);
+        self.save_files = saves;
+        self.save_provenance = save_history(&game_root);
+    }
+
+    pub(super) fn snapshot_saves_now(&mut self)
+    {
+        self.refresh_saves();
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let Some(policy) = self.save_policy.clone() else {
+            return;
+        };
+        match snapshot_saves(&game_root, &profile, &policy, "manual-ui")
+        {
+            Ok(Some(snapshot)) => {
+                self.status = format!("save snapshot: {}", snapshot.directory);
+                self.last_error = None;
+            }
+            Ok(None) => {
+                self.status = "save snapshot: none (disabled or no save files)".to_string();
+            }
+            Err(err) => {
+                self.last_error = Some(err.to_string());
+            }
+        }
+        self.refresh_saves();
+    }
 }

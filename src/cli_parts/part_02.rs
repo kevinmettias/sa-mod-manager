@@ -91,8 +91,13 @@ fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     let mut cursor = CliArguments::new(arguments);
     let journal = cursor.required("journal path")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
+    let journal_path = PathBuf::from(journal);
+    if let Err(err) = observe_saves_for_journal(&game_root, &journal_path)
+    {
+        log_warn!("could not record save provenance (continuing): {err}");
+    }
     return rollback_journal_with_options(
-        &PathBuf::from(journal),
+        &journal_path,
         &game_root,
         RollbackOptions {
             keep_modloader_ini,
