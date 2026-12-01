@@ -402,15 +402,8 @@ fn validate_pending_journal(game_root: &Path, journal: &Path) -> Result<(), AppE
             journal.display()
         )));
     }
-    if !content
-        .lines()
-        .any(|line| line.starts_with("new=") || line.starts_with("backup="))
-    {
-        return Err(AppError::Usage(format!(
-            "pending journal has no file changes to roll back: {}",
-            journal.display()
-        )));
-    }
+    // A header-only journal is a legitimate no-op run: every file already
+    // matched its source. Cleanup has nothing to restore, which is not an error.
     return Ok(());
 }
 

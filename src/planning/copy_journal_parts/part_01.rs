@@ -250,6 +250,18 @@ pub(super) fn apply_generated_file_with_journal(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
+    // An unchanged generated file (the common case on a second prepare) needs no
+    // backup, journal entry or write.
+    if dest.exists()
+    {
+        let existing = fs::read(dest)
+            .with_context(|| format!("read existing generated file {}", dest.display()))?;
+        if existing == content.as_bytes()
+        {
+            log_debug!("kept identical generated file: {}", dest.display());
+            return Ok(());
+        }
+    }
     if let Some(parent) = dest.parent()
     {
         fs::create_dir_all(parent)
@@ -319,6 +331,11 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(rel);
+    if destination_is_identical(file, &dest)?
+    {
+        log_debug!("kept identical: {}", dest.display());
+        return Ok(());
+    }
     journal_destination_state(
         &dest,
         context.game_root,
@@ -334,6 +351,27 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     let copied_hash = copy_and_hash(file, &dest)?;
     write_copy_line(context.journal, file, &dest, &copied_hash)?;
     return Ok(());
+}
+
+/// Whether the destination already holds exactly the source bytes. Size is
+/// checked first so a different-sized file never pays for two hashes.
+fn destination_is_identical(source: &Path, dest: &Path) -> Result<bool, AppError>
+{
+    if !dest.exists()
+    {
+        return Ok(false);
+    }
+    let source_size = fs::metadata(source)
+        .with_context(|| format!("metadata {}", source.display()))?
+        .len();
+    let dest_size = fs::metadata(dest)
+        .with_context(|| format!("metadata {}", dest.display()))?
+        .len();
+    if source_size != dest_size
+    {
+        return Ok(false);
+    }
+    return Ok(file_hash(source)? == file_hash(dest)?);
 }
 
 fn journal_destination_state(
