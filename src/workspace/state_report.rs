@@ -23,6 +23,16 @@ pub(crate) struct StateReport
     pub(crate) latest_journal: Option<String>,
     pub(crate) last_run: Option<RunOutcome>,
     pub(crate) saves: Vec<serde_json::Value>,
+    pub(crate) doctor_errors: usize,
+    pub(crate) doctor_warnings: usize,
+    pub(crate) doctor_infos: usize,
+    pub(crate) preflight_blockers: Vec<String>,
+    pub(crate) preflight_warnings: Vec<String>,
+    pub(crate) conflicts: usize,
+    pub(crate) dependencies: Vec<serde_json::Value>,
+    pub(crate) baseline: Option<serde_json::Value>,
+    pub(crate) trash_batches: usize,
+    pub(crate) trash_bytes: u64,
 }
 
 pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppError>
@@ -65,6 +75,26 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         .unwrap_or_default();
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
+    let preflight = preflight_profile(game_root, &profile, false).unwrap_or_default();
+    let conflicts = super::compat::collect_profile_conflicts(game_root, &profile)
+        .map(|conflicts| conflicts.len())
+        .unwrap_or(0);
+    let dependencies = super::dependencies::collect_dependency_status(game_root)
+        .into_iter()
+        .filter_map(|status| serde_json::to_value(status).ok())
+        .collect();
+    let baseline = super::baseline::diff_baseline(game_root)
+        .ok()
+        .flatten()
+        .and_then(|diff| serde_json::to_value(diff).ok());
+    let (trash_batches, trash_bytes) = super::trash::list_trash(game_root)
+        .map(|batches| {
+            (
+                batches.len(),
+                batches.iter().map(|batch| batch.bytes).sum::<u64>(),
+            )
+        })
+        .unwrap_or((0, 0));
     return Ok(StateReport {
         version: 1,
         game_root: game_root.display().to_string(),
@@ -77,6 +107,16 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         latest_journal: doctor.latest_journal,
         last_run: doctor.last_run,
         saves: save_history(game_root),
+        doctor_errors: doctor.summary.errors,
+        doctor_warnings: doctor.summary.warnings,
+        doctor_infos: doctor.summary.infos,
+        preflight_blockers: preflight.blockers,
+        preflight_warnings: preflight.warnings,
+        conflicts,
+        dependencies,
+        baseline,
+        trash_batches,
+        trash_bytes,
     });
 }
 
@@ -94,6 +134,38 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         "- Bootstrap: {} error(s), {} warning(s)\n",
         report.bootstrap_errors, report.bootstrap_warnings
     ));
+    out.push_str(&format!(
+        "- Doctor: {} error(s), {} warning(s), {} info(s)\n",
+        report.doctor_errors, report.doctor_warnings, report.doctor_infos
+    ));
+    out.push_str(&format!(
+        "- Preflight: {} blocker(s), {} warning(s)\n",
+        report.preflight_blockers.len(),
+        report.preflight_warnings.len()
+    ));
+    out.push_str(&format!("- File conflicts: {}\n", report.conflicts));
+    out.push_str(&format!(
+        "- Trash: {} batch(es), {}\n",
+        report.trash_batches,
+        human_bytes(report.trash_bytes)
+    ));
+    if let Some(baseline) = &report.baseline
+    {
+        let clean = baseline
+            .get("changed")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::is_empty)
+            .unwrap_or(true)
+            && baseline
+                .get("missing")
+                .and_then(serde_json::Value::as_array)
+                .map(Vec::is_empty)
+                .unwrap_or(true);
+        out.push_str(&format!(
+            "- Baseline: {}\n",
+            if clean { "clean" } else { "drifted" }
+        ));
+    }
     if let Some(journal) = &report.latest_journal
     {
         out.push_str(&format!("- Latest journal: `{journal}`\n"));
@@ -115,6 +187,33 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         for (folder, priority) in &report.priorities
         {
             out.push_str(&format!("| `{folder}` | {priority} |\n"));
+        }
+    }
+    if !report.preflight_blockers.is_empty()
+    {
+        out.push_str("\n## Preflight blockers\n\n");
+        for blocker in &report.preflight_blockers
+        {
+            out.push_str(&format!("- {blocker}\n"));
+        }
+    }
+    if !report.dependencies.is_empty()
+    {
+        out.push_str("\n## Dependencies\n\n");
+        for dependency in &report.dependencies
+        {
+            let id = dependency
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("?");
+            let found = dependency
+                .get("found")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            out.push_str(&format!(
+                "- `{id}`: {}\n",
+                if found { "present" } else { "missing" }
+            ));
         }
     }
     if !report.saves.is_empty()
@@ -153,6 +252,16 @@ mod tests
             latest_journal: None,
             last_run: None,
             saves: Vec::new(),
+            doctor_errors: 0,
+            doctor_warnings: 0,
+            doctor_infos: 0,
+            preflight_blockers: Vec::new(),
+            preflight_warnings: Vec::new(),
+            conflicts: 0,
+            dependencies: Vec::new(),
+            baseline: None,
+            trash_batches: 0,
+            trash_bytes: 0,
         };
         let text = render_state_report_markdown(&report);
         assert!(text.contains("| 10 | `example` | yes |"));
