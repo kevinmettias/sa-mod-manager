@@ -171,6 +171,15 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     if fix
     {
+        // The catalog describes SA semantics; other adapters have no rules yet.
+        let sa_install = discover_install_at(&game_root)
+            .map(|install| install.adapter == GameAdapterId::GtaSa)
+            .unwrap_or(true);
+        if !sa_install
+        {
+            println!("no SA-specific compatibility fixes apply to this install");
+            return Ok(());
+        }
         let fixed = apply_compat_fixes(&game_root, &profile)?;
         if fixed.is_empty()
         {
