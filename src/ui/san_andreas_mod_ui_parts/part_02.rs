@@ -20,6 +20,7 @@ impl SanAndreasModUi
                 rename_profile: String::new(),
                 launch_args: String::new(),
                 launch_executable: String::new(),
+                save_query: String::new(),
             },
             selected_profile,
             status: String::new(),
@@ -62,6 +63,8 @@ impl SanAndreasModUi
             doctor: None,
             doctor_show_suppressed: false,
             pending_fetch: None,
+            preflight_summary: None,
+            reconstruction_summary: None,
             activate_profile: false,
             save_policy: None,
             save_files: Vec::new(),
@@ -286,6 +289,7 @@ impl SanAndreasModUi
         match action
         {
             ConfirmAction::RemoveMod(mod_id) => self.remove_mod_from_profile(&mod_id),
+            ConfirmAction::RemoveLibraryMod(mod_id) => self.remove_mod_from_library(&mod_id),
             ConfirmAction::CleanSelectedRun => self.cleanup_pending_run(),
             ConfirmAction::CleanRunRecord(record) => self.cleanup_pending_run_record(record),
             ConfirmAction::CleanFinishedRuns => self.cleanup_stale_pending_runs(),

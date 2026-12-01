@@ -34,6 +34,27 @@ impl SanAndreasModUi
         ));
         ui.label(format!("Backup dir: {}", policy.backup_dir.display()));
         ui.separator();
+        ui.strong("Save → profile");
+        ui.label("Reconstruct which mod archives were near a save's timestamp (inference, not a record).");
+        let mut reconstruct = false;
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
+                egui::TextEdit::singleline(&mut self.inputs.save_query)
+                    .hint_text("save path or GTASAsf2.b (blank = newest)"),
+            );
+            reconstruct = ui.button("Reconstruct").clicked();
+        });
+        if reconstruct
+        {
+            self.reconstruct_from_save_input();
+        }
+        if let Some(summary) = self.reconstruction_summary.clone()
+        {
+            ui.monospace(summary);
+        }
+        ui.separator();
+        ui.separator();
         ui.heading("Save slots");
         if self.save_files.is_empty()
         {

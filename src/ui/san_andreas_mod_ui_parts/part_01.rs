@@ -105,6 +105,7 @@ pub(super) struct UiInputs
     pub(super) rename_profile: String,
     pub(super) launch_args: String,
     pub(super) launch_executable: String,
+    pub(super) save_query: String,
 }
 
 
@@ -173,6 +174,10 @@ pub(super) struct SanAndreasModUi
     pub(super) doctor_show_suppressed: bool,
     /// Dependency id awaiting a second click before an explicit fetch.
     pub(super) pending_fetch: Option<String>,
+    /// Last preflight result, shown in the Play panel.
+    pub(super) preflight_summary: Option<String>,
+    /// Last save-reconstruction result, shown in the Saves panel.
+    pub(super) reconstruction_summary: Option<String>,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
     pub(super) activate_profile: bool,
@@ -224,6 +229,7 @@ pub(super) struct PendingConfirm
 pub(super) enum ConfirmAction
 {
     RemoveMod(String),
+    RemoveLibraryMod(String),
     CleanSelectedRun,
     CleanRunRecord(PendingRunRecord),
     CleanFinishedRuns,
@@ -256,6 +262,9 @@ pub(super) struct ActiveRun
     pub(super) profile: String,
     pub(super) launch_args: Vec<String>,
     pub(super) started_unix: u64,
+    /// Held for the whole game session so no other prepare/cleanup can touch the
+    /// game folder while this UI run is live.
+    pub(super) _run_lock: Option<RunLock>,
 }
 
 #[derive(Clone)]

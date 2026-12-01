@@ -222,7 +222,10 @@ fn materialize_and_launch_profile(
     let launcher = crate::settings::selected_launcher()
         .map(str::to_string)
         .or(profile_launch_executable(game_root, profile)?);
-    let journal = materialize_profile_for_run_with_options(game_root, profile, activate)?;
+    // Hold the run lock across materialization *and* the game session, matching
+    // `prepare-run --launch`. The lock moves into ActiveRun on success.
+    let run_lock = acquire_run_lock(game_root)?;
+    let journal = materialize_profile_for_run_preflighted(game_root, profile, activate)?;
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
     return match launch_game_executable_with_launcher(
@@ -241,6 +244,7 @@ fn materialize_and_launch_profile(
                 profile: profile.to_string(),
                 launch_args,
                 started_unix,
+                _run_lock: Some(run_lock),
             };
             Ok((active, child))
         }

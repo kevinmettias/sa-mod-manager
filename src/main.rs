@@ -58,13 +58,13 @@ mod prelude
         apply_install_plan_with_overrides, asi_view, build_content_index,
         build_install_plan, cleo_view, effective_install_roots, group_entries, interrupted_install,
         is_mergeable_game_resource_file,
-        materialize_profile_for_run_with_options,
         modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         print_install_plan, read_modloader_log, read_modloader_priorities,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
-        write_run_outcome, RollbackOptions, acquire_run_lock,
+        write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
+        materialize_profile_for_run_preflighted,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,

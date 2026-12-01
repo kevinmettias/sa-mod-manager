@@ -426,6 +426,8 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
+    // Serialize imports with runs/cleanup so library and game state cannot race.
+    let _run_lock = acquire_run_lock(&options.game_root)?;
     return import_package_with_options(&package_path, &options, include_all_options);
 }
 

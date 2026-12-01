@@ -419,6 +419,13 @@ impl SanAndreasModUi
             {
                 self.add_mod_to_profile(&item.config.id);
             }
+            if ui
+                .button("Remove from manager")
+                .on_hover_text("Remove this mod's config and library; its folders move to trash")
+                .clicked()
+            {
+                self.request_remove_library_mod(&item.config.id);
+            }
         });
     }
 }

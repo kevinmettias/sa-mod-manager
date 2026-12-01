@@ -209,34 +209,22 @@ pub(crate) fn materialize_profile_for_run(
     profile_name: &str,
 ) -> Result<PathBuf, AppError>
 {
-    return materialize_profile_for_run_with_options(game_root, profile_name, false);
+    return materialize_profile_for_run_preflighted(game_root, profile_name, false);
 }
 
-pub(crate) fn materialize_profile_for_run_with_options(
+/// Materialize after preflight **without** acquiring the run lock. The caller
+/// must already hold one (the UI keeps it for the whole game session).
+pub(crate) fn materialize_profile_for_run_preflighted(
     game_root: &Path,
     profile_name: &str,
     activate: bool,
 ) -> Result<PathBuf, AppError>
 {
-    return materialize_profile_for_run_checked(game_root, profile_name, activate, false);
-}
-
-/// Materialize a profile after the shared preflight. Every mutation path (CLI
-/// prepare-run, UI launch, permanent install) runs this check so review/compat
-/// blockers cannot be bypassed by choosing a different entry point.
-pub(crate) fn materialize_profile_for_run_checked(
-    game_root: &Path,
-    profile_name: &str,
-    activate: bool,
-    force: bool,
-) -> Result<PathBuf, AppError>
-{
-    let preflight = preflight_profile(game_root, profile_name, force)?;
+    let preflight = preflight_profile(game_root, profile_name, false)?;
     if preflight.is_blocked()
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
-    let _run_lock = acquire_run_lock(game_root)?;
     let journal_path = materialize_profile_for_run_inner(game_root, profile_name, activate)?;
     if !preflight.overrides.is_empty()
     {

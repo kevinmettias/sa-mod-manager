@@ -230,6 +230,21 @@ impl SanAndreasModUi
             "Writes Profile = SAMM_<profile> into the journaled modloader.ini so a launch that \
              does not pass -modprof still uses this profile's priorities and IgnoreMods.",
         );
+        let mut check_preflight = false;
+        ui.horizontal(|ui| {
+            check_preflight = ui
+                .button("Check preflight")
+                .on_hover_text("Review package shapes and semantic compatibility before launching")
+                .clicked();
+        });
+        if check_preflight
+        {
+            self.check_preflight();
+        }
+        if let Some(summary) = self.preflight_summary.clone()
+        {
+            ui.monospace(summary);
+        }
         ui.horizontal(|ui| {
             if ui
                 .button("Clean selected")

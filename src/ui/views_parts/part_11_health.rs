@@ -18,6 +18,13 @@ impl SanAndreasModUi
             {
                 self.refresh_bootstrap();
             }
+            if ui
+                .button("Collect old runs")
+                .on_hover_text("Prune old journals/backups into restorable trash")
+                .clicked()
+            {
+                self.collect_old_runs();
+            }
             if let Some(report) = &self.bootstrap_report
             {
                 ui.label(format!(

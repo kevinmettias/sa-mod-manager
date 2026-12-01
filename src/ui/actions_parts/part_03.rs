@@ -70,6 +70,8 @@ impl SanAndreasModUi
             {
                 Ok(()) => {
                     self.pending_journal = None;
+                    // Cleanup is done; release the session-long run lock.
+                    self.active_run = None;
                     self.refresh_pending_runs();
                     self.status = "game exited; cleaned temporary files".to_string();
                 }
@@ -89,7 +91,7 @@ impl SanAndreasModUi
     /// while we still hold the `ActiveRun` context; a no-op otherwise.
     fn record_run_exit_outcome(&mut self, status: ExitStatus)
     {
-        let Some(active) = self.active_run.take() else {
+        let Some(active) = self.active_run.as_ref() else {
             return;
         };
         let finished_unix = unix_now();
@@ -100,8 +102,8 @@ impl SanAndreasModUi
         };
         let outcome = RunOutcome {
             version: 1,
-            txid: active.txid,
-            profile: active.profile,
+            txid: active.txid.clone(),
+            profile: active.profile.clone(),
             result: result.to_string(),
             exit_code,
             duration_ms: Some(
@@ -109,7 +111,7 @@ impl SanAndreasModUi
                     .saturating_sub(active.started_unix)
                     .saturating_mul(MILLISECONDS_PER_SECOND),
             ),
-            launch_args: active.launch_args,
+            launch_args: active.launch_args.clone(),
             started_unix: active.started_unix,
             finished_unix,
         };
@@ -121,7 +123,15 @@ impl SanAndreasModUi
 
     fn cleanup_journal(&self, journal: &Path) -> Result<(), AppError>
     {
-        return cleanup_journal_for_game_root(&self.game_root(), journal);
+        let game_root = self.game_root();
+        // If this session launched the run it already holds the lock; a stale run
+        // from another process is serialized here.
+        let _run_lock = if self.active_run.is_some() {
+            None
+        } else {
+            Some(acquire_run_lock(&game_root)?)
+        };
+        return cleanup_journal_for_game_root(&game_root, journal);
     }
 
     fn selected_pending_run(&self) -> Option<PendingRunRecord>
@@ -433,7 +443,9 @@ impl SanAndreasModUi
                 excludes: BTreeSet::new(),
                 write_manifest: false,
             };
-            let import_result = import_package_with_options(&package, &options, include_all_options);
+            // Serialize with runs/cleanup so an import cannot race a materialize.
+            let import_result = acquire_run_lock(&game_root)
+                .and_then(|_lock| import_package_with_options(&package, &options, include_all_options));
             TaskResult::Import(import_result)
         });
     }
@@ -441,6 +453,145 @@ impl SanAndreasModUi
 
 impl SanAndreasModUi
 {
+    pub(super) fn request_remove_library_mod(&mut self, mod_id: &str)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Remove from manager".to_string(),
+            message: format!(
+                "Remove `{mod_id}` from the manager library and every profile? Its folders move to trash and can be restored."
+            ),
+            confirm_label: "Remove".to_string(),
+            action: ConfirmAction::RemoveLibraryMod(mod_id.to_string()),
+        });
+    }
+
+    pub(super) fn remove_mod_from_library(&mut self, mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| remove_mod(&game_root, mod_id, false));
+        match result
+        {
+            Ok(removal) => {
+                self.last_error = None;
+                self.status = format!(
+                    "removed {}{}",
+                    removal.id,
+                    if removal.trash_batches.is_empty() {
+                        String::new()
+                    } else {
+                        " (restorable from trash)".to_string()
+                    }
+                );
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Run the same review/compat preflight as the CLI and show the result.
+    pub(super) fn check_preflight(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match preflight_profile(&game_root, &profile, false)
+        {
+            Ok(outcome) => {
+                let mut text = if outcome.blockers.is_empty() {
+                    format!("preflight clear for `{profile}`")
+                } else {
+                    format!("{} blocker(s) for `{profile}`", outcome.blockers.len())
+                };
+                for blocker in &outcome.blockers
+                {
+                    text.push_str("\n- ");
+                    text.push_str(blocker);
+                }
+                for warning in &outcome.warnings
+                {
+                    text.push_str("\nwarning: ");
+                    text.push_str(warning);
+                }
+                self.last_error = None;
+                self.preflight_summary = Some(text);
+            }
+            Err(err) => {
+                self.preflight_summary = None;
+                self.record_error(err);
+            }
+        }
+    }
+
+    pub(super) fn collect_old_runs(&mut self)
+    {
+        let game_root = self.game_root();
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| run_gc(&game_root, DEFAULT_GC_KEEP, false));
+        match result
+        {
+            Ok(report) => {
+                self.last_error = None;
+                self.status = format!("collect: {}", report.summary());
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn reconstruct_from_save_input(&mut self)
+    {
+        let typed = self.inputs.save_query.trim().to_string();
+        let query = if typed.is_empty() {
+            self.save_files
+                .first()
+                .map(|save| save.path.clone())
+                .unwrap_or_default()
+        } else {
+            typed
+        };
+        if query.is_empty()
+        {
+            self.status = "enter a save path or name to reconstruct".to_string();
+            return;
+        }
+        let roots = crate::settings::default_mod_roots();
+        if roots.is_empty()
+        {
+            self.status = "no mod roots configured; set mod_roots in the config".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        match reconstruct_save(&game_root, &query, &roots)
+        {
+            Ok(reconstruction) => {
+                let mut text = format!(
+                    "{} — {} candidate archive(s), timestamp inference",
+                    reconstruction.save,
+                    reconstruction.candidates.len()
+                );
+                if let Some(record) = &reconstruction.known_profile
+                {
+                    text.push_str(&format!("\nrecorded profile: {}", record.profile));
+                }
+                for candidate in reconstruction.candidates.iter().take(12)
+                {
+                    text.push_str(&format!(
+                        "\n[{}] {} ({} before)",
+                        candidate.confidence,
+                        candidate.archive,
+                        human_bytes(candidate.delta_seconds)
+                    ));
+                }
+                self.last_error = None;
+                self.reconstruction_summary = Some(text);
+            }
+            Err(err) => {
+                self.reconstruction_summary = None;
+                self.record_error(err);
+            }
+        }
+    }
+
     pub(super) fn request_remove_mod(&mut self, mod_id: &str)
     {
         self.request_confirm(PendingConfirm { title: "Remove mod".to_string(), message: format!("Remove `{mod_id}` from profile `{}`? This is not undoable.", self.selected_profile), confirm_label: "Remove".to_string(), action: ConfirmAction::RemoveMod(mod_id.to_string()) });

@@ -699,6 +699,11 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
+    let _run_lock = if options.dry_run {
+        None
+    } else {
+        Some(acquire_run_lock(&game_root)?)
+    };
     let report = run_gc_with(&game_root, &options)?;
     if json
     {
@@ -873,6 +878,7 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
             "mod remove is destructive; re-run with --yes (or --dry-run to preview)",
         ));
     }
+    let _run_lock = acquire_run_lock(&game_root)?;
     let removal = remove_mod(&game_root, &id, keep_library)?;
     println!("removed mod: {}", removal.id);
     return Ok(());
