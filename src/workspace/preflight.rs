@@ -186,8 +186,8 @@ pub(crate) fn preflight_profile_verified(
         }
     }
 
-    // Semantic SA rules are advisory data until now; error-level findings block a
-    // run so a known-bad combination cannot be materialized silently.
+    // Semantic SA rules are advisory data; error-level findings block a run so a
+    // known-bad combination cannot be materialized silently.
     if discover_install_at(game_root)
         .map(|install| install.adapter == GameAdapterId::GtaSa)
         .unwrap_or(false)
@@ -202,25 +202,27 @@ pub(crate) fn preflight_profile_verified(
                 _ => {}
             }
         }
-        match super::compat::collect_profile_conflicts(game_root, profile_name)
-        {
-            Ok(conflicts) if !conflicts.is_empty() => {
-                let sample: Vec<String> = conflicts
-                    .iter()
-                    .take(5)
-                    .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
-                    .collect();
-                outcome.warnings.push(format!(
-                    "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
-                    conflicts.len(),
-                    sample.join(", ")
-                ));
-            }
-            Ok(_) => {}
-            Err(err) => outcome.warnings.push(format!(
-                "file conflicts could not be checked against profile content: {err}"
-            )),
+    }
+    // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
+    // Row loose files conflict the same way), so it runs for every install.
+    match super::compat::collect_profile_conflicts(game_root, profile_name)
+    {
+        Ok(conflicts) if !conflicts.is_empty() => {
+            let sample: Vec<String> = conflicts
+                .iter()
+                .take(5)
+                .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
+                .collect();
+            outcome.warnings.push(format!(
+                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
+                conflicts.len(),
+                sample.join(", ")
+            ));
         }
+        Ok(_) => {}
+        Err(err) => outcome.warnings.push(format!(
+            "file conflicts could not be checked against profile content: {err}"
+        )),
     }
 
     outcome.blockers.sort();
@@ -294,6 +296,55 @@ mod tests
         let forced = preflight_profile(&root, "risky", true).expect("preflight runs");
         assert!(!forced.is_blocked());
         assert_eq!(forced.overrides.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn conflicting_mods_are_reported_before_a_run()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-conflict-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let mut configs = Vec::new();
+        for id in ["a", "b"]
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("files")).expect("create fixture");
+            fs::write(source.join("files").join("same.cs"), id.as_bytes()).expect("write fixture");
+            let config_dir = state.join("mods").join(id);
+            fs::create_dir_all(&config_dir).expect("create fixture");
+            let config_path = config_dir.join("mod.json");
+            fs::write(
+                &config_path,
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
+                    source.display().to_string().replace('\\', "\\\\")
+                ),
+            )
+            .expect("write fixture");
+            configs.push(config_path);
+        }
+        fs::write(
+            profiles.join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+                configs[0].display().to_string().replace('\\', "\\\\"),
+                configs[1].display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        assert!(outcome
+            .warnings
+            .iter()
+            .any(|line| line.contains("overwritten") && line.contains("same.cs")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
