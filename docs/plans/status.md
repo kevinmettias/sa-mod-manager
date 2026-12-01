@@ -130,6 +130,14 @@ install: 313 files across 9 folders). Adoption on the real install now lists
 those nine core folders under bootstrap and explains that there is nothing to
 adopt.
 
+An eighth pass tightened Juiced core matching to the exact `JUICED - …` naming
+(a user mod like `JuicedFix` still adopts), distinguished core vs user folders
+in the Mods inventory (real install: “313 files across 9 folders (9 Juiced
+core)”), rendered crash-dump timestamps (`2026-11-21 21:14:52 UTC`), reported
+adopted identity files as “already in place” in `plan-run`/preview instead of
+counting them as copies, and added a doctor `saves` finding (resolved folder +
+save count) across every adapter — on the real SR2 install: 3 saves.
+
 Further progress needs the owner: items 1, 4, 5 and 6 above (OpenIV validation on
 a real archive, a pushed CI run, real GTA IV/EFLC, GTA V and Saints Row play
 testing — especially mod-id-keyed compatibility rules, which need evidence from
