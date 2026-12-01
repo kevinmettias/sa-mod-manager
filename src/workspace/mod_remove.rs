@@ -7,6 +7,7 @@ pub(crate) struct ModRemoval
     pub(crate) id: String,
     pub(crate) config_dir: Option<PathBuf>,
     pub(crate) library_dir: Option<PathBuf>,
+    pub(crate) local_package_dir: Option<PathBuf>,
     pub(crate) profiles: Vec<String>,
     pub(crate) bytes: u64,
     pub(crate) trash_batches: Vec<PathBuf>,
@@ -18,10 +19,12 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
     let state = state_directory(game_root);
     let config_dir = state.join("mods").join(&id);
     let library_dir = state.join("library").join(&id);
+    let local_package_dir = state.join("local-packages").join(&id);
     let mut removal = ModRemoval {
         id: id.clone(),
         config_dir: config_dir.is_dir().then_some(config_dir.clone()),
         library_dir: library_dir.is_dir().then_some(library_dir.clone()),
+        local_package_dir: local_package_dir.is_dir().then_some(local_package_dir.clone()),
         profiles: Vec::new(),
         bytes: 0,
         trash_batches: Vec::new(),
@@ -31,6 +34,10 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         removal.bytes += directory_size(path);
     }
     if let Some(path) = &removal.library_dir
+    {
+        removal.bytes += directory_size(path);
+    }
+    if let Some(path) = &removal.local_package_dir
     {
         removal.bytes += directory_size(path);
     }
@@ -64,7 +71,10 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         }
     }
 
-    if removal.config_dir.is_none() && removal.library_dir.is_none() && removal.profiles.is_empty()
+    if removal.config_dir.is_none()
+        && removal.library_dir.is_none()
+        && removal.local_package_dir.is_none()
+        && removal.profiles.is_empty()
     {
         return Err(AppError::Usage(format!(
             "no imported mod `{id}` found under {}",
@@ -130,6 +140,15 @@ pub(crate) fn remove_mod(
     {
         removal.trash_batches.push(batch);
     }
+    if let Some(path) = &removal.local_package_dir
+        && let Some(batch) = crate::workspace::trash::move_paths_to_trash(
+            game_root,
+            "local-packages",
+            std::slice::from_ref(path),
+        )?
+    {
+        removal.trash_batches.push(batch);
+    }
     if keep_library
     {
         removal.library_dir = None;
@@ -167,6 +186,13 @@ mod tests
         fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
         fs::create_dir_all(state.join("library").join("probe").join("source"))
             .expect("create fixture");
+        fs::create_dir_all(state.join("local-packages").join("probe"))
+            .expect("create fixture");
+        fs::write(
+            state.join("local-packages").join("probe").join("manifest.json"),
+            "{}",
+        )
+        .expect("create fixture");
         fs::create_dir_all(state.join("profiles")).expect("create fixture");
         let config = state.join("mods").join("probe").join("mod.json");
         fs::write(
@@ -188,6 +214,7 @@ mod tests
         assert_eq!(removal.profiles, vec!["keep".to_string()]);
         assert!(!state.join("mods").join("probe").exists());
         assert!(!state.join("library").join("probe").exists());
+        assert!(!state.join("local-packages").join("probe").exists());
         let profile = fs::read_to_string(state.join("profiles").join("keep.json"))
             .expect("read profile");
         assert!(!profile.contains("probe"));

@@ -956,6 +956,7 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
             "backups": report.backups.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "staging": report.staging.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "orphan_sources": report.orphan_sources.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "local_packages": report.local_packages.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "backup_store": report.backup_store.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "trash_batches": report.trash_batches.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "freed_bytes": report.freed_bytes,
@@ -992,6 +993,10 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
         for path in &report.orphan_sources
         {
             println!("  source  {}", path.display());
+        }
+        for path in &report.local_packages
+        {
+            println!("  local   {}", path.display());
         }
         for path in &report.backup_store
         {

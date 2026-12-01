@@ -46,6 +46,7 @@ pub(crate) struct GcReport
     pub(crate) backups: Vec<PathBuf>,
     pub(crate) staging: Vec<PathBuf>,
     pub(crate) orphan_sources: Vec<PathBuf>,
+    pub(crate) local_packages: Vec<PathBuf>,
     pub(crate) backup_store: Vec<PathBuf>,
     pub(crate) freed_bytes: u64,
     pub(crate) trash_batches: Vec<PathBuf>,
@@ -60,6 +61,7 @@ impl GcReport
             && self.backups.is_empty()
             && self.staging.is_empty()
             && self.orphan_sources.is_empty()
+            && self.local_packages.is_empty()
             && self.backup_store.is_empty()
             && self.expired_trash_bytes == 0;
     }
@@ -67,11 +69,12 @@ impl GcReport
     pub(crate) fn summary(&self) -> String
     {
         return format!(
-            "{} journal(s), {} backup set(s), {} staging folder(s), {} orphan source folder(s), {} store entry(s); {} freed; {} expired trash",
+            "{} journal(s), {} backup set(s), {} staging folder(s), {} orphan source folder(s), {} local package(s), {} store entry(s); {} freed; {} expired trash",
             self.journals.len(),
             self.backups.len(),
             self.staging.len(),
             self.orphan_sources.len(),
+            self.local_packages.len(),
             self.backup_store.len(),
             human_bytes(self.freed_bytes),
             human_bytes(self.expired_trash_bytes)
@@ -220,6 +223,27 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
         }
     }
 
+    // Local-package manifests are only meaningful while their mod config exists
+    // (adopted mods). A stale manifest with no config is an orphan.
+    let local_root = state.join("local-packages");
+    if let Ok(entries) = fs::read_dir(&local_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            if !path.is_dir() || !is_older_than(&path, staging_age)
+            {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !state.join("mods").join(&name).join("mod.json").is_file()
+            {
+                report.freed_bytes += path_size(&path);
+                report.local_packages.push(path);
+            }
+        }
+    }
+
     // Old content-addressed store entries: safe to drop because each backup has
     // its own hardlink to the data.
     let store_root = state.join("backup-store");
@@ -287,6 +311,7 @@ pub(crate) fn run_gc_with(game_root: &Path, options: &GcOptions) -> Result<GcRep
             ("backups", &report.backups),
             ("staging", &report.staging),
             ("orphan-sources", &report.orphan_sources),
+            ("local-packages", &report.local_packages),
             ("backup-store", &report.backup_store),
         ]
         {
@@ -304,6 +329,7 @@ pub(crate) fn run_gc_with(game_root: &Path, options: &GcOptions) -> Result<GcRep
             .chain(report.backups.iter())
             .chain(report.staging.iter())
             .chain(report.orphan_sources.iter())
+            .chain(report.local_packages.iter())
             .chain(report.backup_store.iter())
         {
             remove_path(path)?;
