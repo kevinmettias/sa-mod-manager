@@ -38,4 +38,8 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 
 ## Next action
 
-Start with item 1: make `doctor`, `bootstrap verify`, `saves`, and `adopt` adapter-aware; add a GTA IV adapter health/bootstrap/save provider; keep SA behavior unchanged.
+1. Package shapes + review gating (classify ModLoader root, CLEO, root ASI, direct game tree, IMG, wrapper, installer payload; require review for direct/IMG/installer).
+2. Archive password support (route encrypted zips through 7-Zip, never persist the password), deep nested inspection, installer-payload refusal.
+3. Dependency catalog + explicit opt-in `fetch`.
+4. GTA IV profile/variant state, `update/`/`common`/`pc` targets, launch targets, UI game selector/pages.
+5. Adversarial tests/docs/e2e; naming debt/UI polish.
