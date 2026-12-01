@@ -416,6 +416,43 @@ fn index_content_root(
     return Ok(true);
 }
 
+/// Where the file for a materialized target lives on disk inside an indexed
+/// mod, using the same target mapping as the content index. Generic: any game
+/// adapter's roots resolve the same way, so conflict detail works per provider.
+pub(crate) fn locate_source_for_target(indexed: &IndexedMod, target: &str) -> Option<PathBuf>
+{
+    let wanted = normalize_path(target).to_ascii_lowercase();
+    for root in &indexed.roots
+    {
+        if root.kind.eq_ignore_ascii_case("bootstrap")
+        {
+            continue;
+        }
+        let Ok(relative_source) = path_from_package_root(&root.source) else {
+            continue;
+        };
+        let source_abs = indexed.source_root.join(&relative_source);
+        if !source_abs.exists()
+        {
+            continue;
+        }
+        let Ok(files) = collect_files_recursive(&source_abs) else {
+            continue;
+        };
+        for file in files
+        {
+            let Some(candidate) = target_path_for(&source_abs, &file, &root.target) else {
+                continue;
+            };
+            if normalize_path(&candidate).to_ascii_lowercase() == wanted
+            {
+                return Some(file);
+            }
+        }
+    }
+    return None;
+}
+
 fn index_content_file(
     context: ContentRootIndexContext<'_>,
     file: &Path,

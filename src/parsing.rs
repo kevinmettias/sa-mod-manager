@@ -4,6 +4,8 @@ mod config;
 mod detect;
 mod manifest;
 mod path;
+mod text_diff;
+mod text_encoding;
 
 pub(crate) use archive::{
     ExtractBudget, collect_files_recursive, copy_tree_contents, extract_archive_entry_to_file,
@@ -19,3 +21,5 @@ pub(crate) use path::{
     backup_relative_for_destination, ensure_destination_allowed, ensure_no_reparse_points,
     find_reparse_points, path_from_package_root,
 };
+pub(crate) use text_diff::{LineAt, config_lines_unique_to, lines_unique_to};
+pub(crate) use text_encoding::{read_text_any_encoding, read_text_keeping_lines};

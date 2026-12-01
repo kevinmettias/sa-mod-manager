@@ -22,9 +22,9 @@ pub(crate) use build::{
 pub(crate) use content::{
     ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
     ModLoaderPriorities, asi_view, build_content_index, cleo_view, effective_install_roots,
-    group_entries, is_mergeable_game_resource_file, modloader_active_profile,
-    modloader_conflicts, modloader_managed_profile_name, per_mod_flags, read_modloader_log,
-    read_modloader_priorities,
+    group_entries, is_mergeable_game_resource_file, locate_source_for_target,
+    modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,
+    read_modloader_log, read_modloader_priorities,
 };
 pub(crate) use copy_journal::{
     CopyPolicy, destination_winner_allows, should_skip_file, winner_claims,

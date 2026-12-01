@@ -19,6 +19,14 @@ pub(crate) struct CompatFinding
     pub(crate) fix: Option<CompatFix>,
 }
 
+/// Text-file detail is bounded so `explain --diff` cannot stall on a huge log
+/// or asset that happens to share a text extension.
+const MAX_CONFLICT_TEXT_BYTES: u64 = 2 * 1024 * 1024;
+const CONFLICT_TEXT_EXTENSIONS: [&str; 15] = [
+    "ini", "cfg", "txt", "xml", "json", "yml", "yaml", "dat", "ide", "ipl", "csv", "lua", "js",
+    "set", "md",
+];
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ProviderInfo
 {
@@ -26,6 +34,28 @@ pub(crate) struct ProviderInfo
     pub(crate) load_order: i32,
     pub(crate) modloader_folder: Option<String>,
     pub(crate) modloader_priority: Option<i32>,
+}
+
+/// One provider's file behind a conflicting target, and — for text files —
+/// the settings lines the winner has that this provider lacks and the lines
+/// this provider would have contributed that the winner overrides. This is
+/// generic package/file detail: it applies to any adapter's content roots.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProviderDifference
+{
+    pub(crate) mod_id: String,
+    /// "winner" for the surviving file, "loser" for a copy it replaces.
+    pub(crate) role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) source: Option<String>,
+    /// `reference`, `identical`, `text`, `binary`, `missing` or `too-large`.
+    pub(crate) comparison: String,
+    /// Lines the winner sets that this provider does not.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) winner_lines: Vec<LineAt>,
+    /// Lines this provider sets that the winner overrides.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) loser_lines: Vec<LineAt>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -39,6 +69,9 @@ pub(crate) struct ExplainedTarget
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) winner_override: Option<String>,
     pub(crate) mergeable: bool,
+    /// Populated by `explain --diff` for conflicting targets.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) differences: Vec<ProviderDifference>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -877,6 +910,75 @@ mod tests
     }
 
     #[test]
+    fn provider_differences_report_the_lines_each_copy_sets()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-conflict-diff-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let old_root = root.join("old");
+        let new_root = root.join("new");
+        fs::create_dir_all(&old_root).expect("create fixture");
+        fs::create_dir_all(&new_root).expect("create fixture");
+        fs::write(
+            old_root.join("alsoft.ini"),
+            "# old copy\nformat=int16\n[general]\nshared=1\n",
+        )
+        .expect("write fixture");
+        fs::write(
+            new_root.join("alsoft.ini"),
+            "# new copy\nformat=float32\n[general]\nshared=1\n",
+        )
+        .expect("write fixture");
+        let root_json = || ModInstallRootJson {
+            source: ".".to_string(),
+            target: ".".to_string(),
+            kind: "direct_managed".to_string(),
+            enabled: true,
+            optional: false,
+        };
+        let mods = vec![
+            IndexedMod {
+                id: "old".to_string(),
+                source_root: old_root,
+                roots: vec![root_json()],
+            },
+            IndexedMod {
+                id: "new".to_string(),
+                source_root: new_root,
+                roots: vec![root_json()],
+            },
+        ];
+        let differences = provider_differences(
+            &mods,
+            "alsoft.ini",
+            &["old".to_string(), "new".to_string()],
+            "new",
+        );
+
+        assert_eq!(differences.len(), 2);
+        assert_eq!(differences[0].role, "winner");
+        assert_eq!(differences[0].mod_id, "new");
+        let loser = &differences[1];
+        assert_eq!(loser.mod_id, "old");
+        assert_eq!(loser.comparison, "text");
+        assert!(
+            loser
+                .winner_lines
+                .iter()
+                .any(|line| line.text == "format=float32")
+        );
+        assert!(
+            loser
+                .loser_lines
+                .iter()
+                .any(|line| line.text == "format=int16")
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn saints_row2_content_hazards_are_reported()
     {
         let root = env::temp_dir().join(format!(
@@ -1183,10 +1285,15 @@ mod tests
 
 /// Explain every content target that matches `query`, in load order, including
 /// the ModLoader priority for sandboxed folders.
-pub(crate) fn explain_target(
+///
+/// `include_differences` adds per-provider source paths and, for text files,
+/// the settings lines the winner overrides or introduces. Computing it reads
+/// provider files, so ordinary `explain` skips it.
+pub(crate) fn explain_target_with_diff(
     game_root: &Path,
     profile_name: &str,
     query: &str,
+    include_differences: bool,
 ) -> Result<Explanation, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
@@ -1226,13 +1333,23 @@ pub(crate) fn explain_target(
             .collect();
         let claims = winner_claims(&winners, &entry.target);
         let winner = pick_effective_winner(&entry.providers, &claims);
+        let winner_id = winner.unwrap_or_default();
+        let differences = if include_differences && entry.providers.len() > 1 && !winner_id.is_empty()
+        {
+            provider_differences(&mods, &entry.target, &entry.providers, &winner_id)
+        }
+        else
+        {
+            Vec::new()
+        };
         matches.push(ExplainedTarget {
             target: entry.target.clone(),
             category: format!("{:?}", entry.category),
             providers,
-            winner: winner.unwrap_or_default(),
+            winner: winner_id,
             winner_override: claims.first().cloned(),
             mergeable: is_mergeable_game_resource_file(&entry.target),
+            differences,
         });
     }
     matches.sort_by(|left, right| left.target.cmp(&right.target));
@@ -1241,6 +1358,119 @@ pub(crate) fn explain_target(
         profile: profile_name.to_string(),
         matches,
     });
+}
+
+fn provider_differences(
+    mods: &[IndexedMod],
+    target: &str,
+    providers: &[String],
+    winner_id: &str,
+) -> Vec<ProviderDifference>
+{
+    let Some(winner_mod) = mods.iter().find(|indexed| indexed.id == winner_id) else {
+        return Vec::new();
+    };
+    let winner_source = locate_source_for_target(winner_mod, target);
+    let winner_text = conflict_text(target, winner_source.as_deref());
+    let mut differences = vec![ProviderDifference {
+        mod_id: winner_id.to_string(),
+        role: "winner".to_string(),
+        source: winner_source
+            .as_deref()
+            .map(|path| path.display().to_string()),
+        comparison: if winner_source.is_some() { "reference" } else { "missing" }.to_string(),
+        winner_lines: Vec::new(),
+        loser_lines: Vec::new(),
+    }];
+    for provider in providers.iter().filter(|id| id.as_str() != winner_id)
+    {
+        let Some(indexed) = mods.iter().find(|mod_config| &mod_config.id == provider) else {
+            continue;
+        };
+        let source = locate_source_for_target(indexed, target);
+        let text = conflict_text(target, source.as_deref());
+        let comparison = if source.is_none()
+        {
+            "missing"
+        }
+        else if text.is_none() && !is_text_conflict_target(target)
+        {
+            "binary"
+        }
+        else if text.is_none()
+        {
+            "too-large"
+        }
+        else
+        {
+            "text"
+        };
+        let (winner_lines, loser_lines) = match (&winner_text, &text, comparison)
+        {
+            (Some(winner), Some(loser), "text") if winner != loser =>
+            {
+                if is_config_conflict_target(target)
+                {
+                    (
+                        config_lines_unique_to(winner, loser),
+                        config_lines_unique_to(loser, winner),
+                    )
+                }
+                else
+                {
+                    (lines_unique_to(winner, loser), lines_unique_to(loser, winner))
+                }
+            }
+            _ => (Vec::new(), Vec::new()),
+        };
+        differences.push(ProviderDifference {
+            mod_id: provider.clone(),
+            role: "loser".to_string(),
+            source: source.as_deref().map(|path| path.display().to_string()),
+            comparison: comparison.to_string(),
+            winner_lines,
+            loser_lines,
+        });
+    }
+    return differences;
+}
+
+fn is_text_conflict_target(target: &str) -> bool
+{
+    let extension = target.rsplit_once('.').map(|(_, extension)| extension);
+    let Some(extension) = extension else {
+        return false;
+    };
+    let extension = extension.to_ascii_lowercase();
+    return CONFLICT_TEXT_EXTENSIONS
+        .iter()
+        .any(|known| *known == extension);
+}
+
+fn is_config_conflict_target(target: &str) -> bool
+{
+    let extension = target
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    return matches!(
+        extension.as_deref(),
+        Some("ini" | "cfg" | "dat" | "ide" | "ipl" | "set")
+    );
+}
+
+fn conflict_text(target: &str, source: Option<&Path>) -> Option<String>
+{
+    let path = source?;
+    if !is_text_conflict_target(target)
+    {
+        return None;
+    }
+    let metadata = fs::metadata(path).ok()?;
+    if metadata.len() > MAX_CONFLICT_TEXT_BYTES
+    {
+        return None;
+    }
+    return Some(read_text_keeping_lines(path));
 }
 
 fn profile_ids(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>, AppError>

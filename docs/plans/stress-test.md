@@ -135,6 +135,21 @@ contains `extra` are optional as a whole.
 user-owned and kept stale values), while options added by hand are unioned
 into the detected list.
 
+### F8. Conflicts named files but not what changed
+
+`conflicts` identified the target and winner, and `explain` the providers, but
+not which settings a losing copy would have contributed. `explain --diff` now
+resolves each provider's source file through the same target mapping the
+content index uses and, for text/INI-like targets, reports the lines the
+winner adds and the lines it overrides, with line numbers and file paths.
+Comment-only differences are ignored so OpenAL/ENB-style config prose does not
+bury the settings. Detection is extension-based and adapter-neutral; a binary
+or oversized file reports `binary`/`too-large` and its source path.
+
+The design for constraint-based load order, external tool integration (LOOT,
+MO2, Fabric/Forge metadata) and a fine-grained patch layer is in
+`docs/plans/conflicts-and-load-order.md`.
+
 ## Observed requirements not yet generalized
 
 - Essentials ships `gta_sa.exe` and a `.pdb`. The executable is flagged as a

@@ -295,6 +295,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut diff = false;
     let mut game_root = None;
     let mut profile = None;
     let mut query = None;
@@ -304,6 +305,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--diff" => diff = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -327,7 +329,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let explanation = explain_target(&game_root, &profile, &query)?;
+    let explanation = explain_target_with_diff(&game_root, &profile, &query, diff)?;
     if json
     {
         let text = serde_json::to_string_pretty(&explanation)
@@ -371,6 +373,28 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
                 "  {} load={} folder={} priority={}",
                 provider.mod_id, provider.load_order, folder, priority
             );
+        }
+        for difference in target.differences
+        {
+            let source = difference.source.as_deref().unwrap_or("(source not found)");
+            println!(
+                "  [{}] {} ({}) {source}",
+                difference.role, difference.mod_id, difference.comparison
+            );
+            for line in &difference.winner_lines
+            {
+                println!("    winner sets L{}: {}", line.line, line.text);
+            }
+            for line in &difference.loser_lines
+            {
+                println!("    overridden L{}: {}", line.line, line.text);
+            }
+            if difference.comparison == "text"
+                && difference.winner_lines.is_empty()
+                && difference.loser_lines.is_empty()
+            {
+                println!("    (no setting lines differ; comments, blank lines or ordering only)");
+            }
         }
     }
     return Ok(());

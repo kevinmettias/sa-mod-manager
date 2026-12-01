@@ -208,53 +208,6 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     ));
 }
 
-/// Read a small informational text file that the game may write as UTF-8 or
-/// UTF-16 (Remastered's `build_id.txt` is UTF-16LE), stripping control bytes so
-/// a finding never prints NUL-interleaved text.
-fn read_text_any_encoding(path: &Path) -> String
-{
-    let Ok(bytes) = fs::read(path) else {
-        return String::new();
-    };
-    let text = if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
-    {
-        let units: Vec<u16> = bytes[2..]
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-            .collect();
-        String::from_utf16_lossy(&units)
-    }
-    else if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF
-    {
-        let units: Vec<u16> = bytes[2..]
-            .chunks_exact(2)
-            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
-            .collect();
-        String::from_utf16_lossy(&units)
-    }
-    else if bytes.len() >= 4
-        && bytes.iter().skip(1).step_by(2).filter(|byte| **byte == 0).count() * 2
-            > bytes.len() / 2
-    {
-        // UTF-16LE without a BOM.
-        let units: Vec<u16> = bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-            .collect();
-        String::from_utf16_lossy(&units)
-    }
-    else
-    {
-        String::from_utf8_lossy(&bytes).to_string()
-    };
-    return text
-        .chars()
-        .filter(|character| !character.is_control())
-        .collect::<String>()
-        .trim()
-        .to_string();
-}
-
 /// Render the timestamp embedded in a crash-dump name (`sr2_pc.exe.20261121210612.dmp`
 /// or `SRTTR_20261122-130045`) as `YYYY-MM-DD HH:MM:SS`.
 fn format_dump_timestamp(name: &str) -> Option<String>

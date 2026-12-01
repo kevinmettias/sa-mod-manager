@@ -1,0 +1,170 @@
+# Conflicts, load order, and external tool integration
+
+Working note for the stress-test loop. Two questions guide every change:
+
+1. **Which layer owns this?** A rule about files, versions and load order is a
+   package-manager concern; a rule about `modloader.ini`, `plugins.txt` or
+   Fabric metadata is an adapter concern.
+2. **Can a mature tool do it better?** Integrate where a proven tool exists
+   (LOOT, Mod Organizer 2, Modrinth/CurseForge metadata, packwiz); implement
+   in-house where the tool cannot express the semantics or where xvpe already
+   has the machinery.
+
+## What exists today
+
+- Content index maps every enabled mod's files to the one path a run would
+  write (`planning/content_parts`). Providers are listed in load order;
+  `providers.last()` is the materialized winner.
+- `conflicts` lists every target with more than one provider, the winner, a
+  profile `winners` override, and ModLoader mergeability.
+- `explain <target>` shows each provider's load order, ModLoader folder and
+  priority. `explain --diff` (new) resolves each provider's source file and,
+  for text/INI-like targets, prints the setting lines the winner adds and the
+  lines a losing copy would have contributed. Comment-only diffs are ignored.
+- Automatic control today: profile `winners` (choose a file's winner),
+  `skip_files` (do not copy), `ignore_files` (ModLoader IgnoreFiles), folder
+  priorities, and SA compatibility rules with `priority_above`.
+- Load order today: per-profile numeric `load_order` per mod, ModLoader folder
+  priorities, and catalog priorities. There is no general constraint solver
+  beyond the SA priority-rule application.
+
+## Layer map
+
+| Concern | Layer | Where |
+|---|---|---|
+| What file lands where; who wins a path | package manager (any game) | content index, winners, conflict report |
+| Line/setting-level difference between two copies | package manager (any game) | `parsing/text_diff`, `explain --diff` |
+| Choosing a winner / skipping / masking a file | package manager (profile model) | `winners`, `skip_files`, `ignore_files` |
+| Line-level patch of a merged file | package manager (future) | see “Patch model” |
+| Ordering constraints between two packages, cycles | package manager (future solver) | `LoadOrderConstraint` |
+| Reading `plugins.txt`, ModLoader INI, Fabric/Forge metadata | adapter | per-game adapter |
+| Masterlist semantics, plugin metadata rules | external (LOOT) | integration point |
+| Deployment/VFS and profile modlists | external (MO2) or in-house | see survey |
+
+## Survey of existing tools
+
+### LOOT (Bethesda)
+
+- Masterlist + per-plugin metadata; user rules (`after`, `before`, `req`);
+  group-based ordering. Sorting is a graph problem with tie-breaks.
+- Integration options: invoke the LOOT CLI for its games; consume masterlist
+  YAML and user metadata directly; or link `libloot`. The rule vocabulary
+  (`after`/`before`/requirement) is small and game-agnostic — worth mirroring
+  as our internal constraint type so a LOOT-derived rule and an in-house rule
+  are interchangeable.
+- Not applicable to GTA/Saints Row, but the *shape* of the problem is the
+  same, so our solver should be usable for any adapter that can express
+  ordering edges.
+
+### Mod Organizer 2
+
+- Profile = ordered modlist; per-mod file conflicts are shown as “wins/loses”
+  on hover — the same content-index view we build.
+- “Hide files”, “overwrite” folder, per-file winner selection: equivalents of
+  our `skip_files`, direct-managed roots and `winners`.
+- VFS/USVFS deployment is a deployment mechanism, not a semantic. We copy and
+  journal (materialize) instead; no need to integrate, but the conflict UI
+  vocabulary is a good reference.
+- Integration point if a user runs MO2 for Bethesda titles: read its
+  `profiles/<name>/modlist.txt` + `plugins.txt` to import an ordered modlist
+  and conflict decisions. A read-only importer is feasible later.
+
+### Minecraft
+
+- Fabric: `fabric.mod.json` (`depends`, `suggests`, `breaks`) — machine-
+  readable dependency/conflict metadata, unlike GTA readmes.
+- Forge/NeoForge: `META-INF/mods.toml` (`[[dependencies]]`, `mandatory`,
+  `versionRange`, `ordering`), plus mixin configs that can collide.
+- Load order is mostly dependency/graph driven (Fabric Loader resolves before
+  launch), not a user-sorted list like Bethesda.
+- Integration points: a generic *metadata reader* for well-known manifest
+  formats (`fabric.mod.json`, `mods.toml`, `manifest.json`) that feeds the
+  generic dependency model; packwiz/Modrinth metadata as discovery catalogues.
+- This is where our dependency catalog should come from for Minecraft, not
+  readme heuristics.
+
+### General lessons
+
+- Conflict reporting is a package-graph feature; the tool that sorts should
+  consume the same edges the UI explains.
+- Every external tool exposes *rules*; keep our internal constraint model
+  powerful enough to represent them so integration is import/export, not a
+  fork of behavior.
+
+## Proposed generic model
+
+### Load-order constraints
+
+```
+LoadOrderConstraint {
+  subject: mod id,
+  kind: Before | After | Requires | Conflicts,
+  object: mod id / catalog id,
+  reason: string,
+  evidence: string,        // readme line, metadata path, user rule, masterlist id
+  source: Builtin | Catalog | Readme | User | ExternalTool { name },
+}
+```
+
+- `Requires` adds an edge (dependency must materialize), `Before/After` add
+  ordering edges, `Conflicts` marks incompatibility.
+- Solver: topological sort over ordering edges with a deterministic tie-break
+  (existing profile load order, then mod id). Cycles and unsatisfiable
+  constraints are reported with the participating edges, never silently
+  broken.
+- SA's `priority_above` rules become `Before/After` constraints at the adapter
+  boundary; ModLoader folder priorities remain the adapter's materialization
+  detail.
+- External import: LOOT user metadata (`after`/`before`/`req`) and masterlist
+  entries map directly onto these variants; the importer can be CLI-only at
+  first.
+
+### Patch model (fine-grained override)
+
+Today the granularity is “whole file wins/loses/skips”. The next step is a
+profile-level patch layer applied during materialization:
+
+```
+patch:
+  target: data/handling.cfg
+  mode: merge-sections | set-key | remove-key | replace-lines
+  entries:
+    - key: INFERNUS
+      field: handling
+      value: ...
+```
+
+- Generic operations are line/key oriented (`set-key`, `remove-key`,
+  `replace-lines`); section/file format knowledge lives in an adapter or a
+  small format registry (INI/CFG/IDE/JSON).
+- Patches are journaled like any other write, show up in `conflicts` and
+  `explain --diff`, and are exportable as a portable patch file (manual
+  patching path).
+- This is where “tools to patch it automatically or manually” stops being an
+  instruction and becomes data.
+
+## Roadmap (in dependency order)
+
+1. **Done**: `explain --diff` per-provider source + text/INI line differences;
+   winner/skip/ignore remain the automatic controls.
+2. **Next**: `LoadOrderConstraint` model + solver, fed first by existing
+   `priority_above` and profile order; `load-order check`/`--json` reporting
+   cycles and unsatisfied requirements. Adapter-neutral.
+3. **Readme → constraints**: existing readme `LoadAfter`/`Requires`/
+   `Conflict` instructions become constraint evidence (they already carry
+   line numbers and confidence).
+4. **Metadata readers**: generic readers for `fabric.mod.json`, `mods.toml`,
+   `manifest.json`, Bethesda `.esp` master lists (header-only). Feed the same
+   dependency model; this is the integration point where our catalog stops
+   being hand-written.
+5. **External import**: LOOT user rules/masterlist and MO2 `modlist.txt`
+   importers behind an explicit command; no network by default.
+6. **Patch layer**: profile patch entries with `set-key`/`remove-key`/
+   `replace-lines`, applied journaled after winner selection; UI and CLI
+   parity.
+
+## Non-goals
+
+- Reimplementing VFS deployment.
+- Auto-sorting without user-visible evidence (every edge keeps its source).
+- Game-specific rule catalogs inside the generic solver; adapters translate.

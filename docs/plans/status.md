@@ -192,3 +192,9 @@ option ownership: sibling variant folders are treated as one mutually
 exclusive choice instead of installing every copy, readme sentences naming one
 variant inherit that optionality, and `available_options` is refreshed from
 analysis while hand-added options are preserved.
+
+An explain-diff pass made file conflicts legible at line level: `explain
+<file> --diff` resolves every provider's source file and shows the settings
+lines the winner adds or overrides, ignoring comment-only noise. Load-order
+and external-tool strategy (LOOT, MO2, Fabric/Forge metadata, patch layer) is
+recorded in `docs/plans/conflicts-and-load-order.md`.

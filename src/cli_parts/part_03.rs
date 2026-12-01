@@ -29,7 +29,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
-    "  explain <target> [--profile] [--json]   Show providers, winner and ModLoader priority for a file",
+    "  explain <target> [--profile] [--json] [--diff]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes",
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
