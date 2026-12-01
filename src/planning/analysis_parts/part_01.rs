@@ -159,6 +159,15 @@ fn inspect_nested_entries(
 
 fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
 {
+    // A later volume of a split archive cannot be read on its own; point at the
+    // first volume rather than failing with the extractor's raw error.
+    if let MultiVolumePart::Later(number) = multi_volume_part(package)
+    {
+        return Err(AppError::Usage(format!(
+            "`{}` is volume {number} of a multi-volume archive; import the first volume (…part1) and keep every part beside it",
+            package.display()
+        )));
+    }
     if let Some(kind) = PackageKind::from_path(package)
     {
         return Ok(kind);
@@ -415,11 +424,16 @@ fn payload_evidence_keys(path: &str) -> Vec<String>
     if parts.len() >= 2
     {
         let parent = parts[parts.len() - 2];
-        // Generic folder names would match almost any readme sentence.
+        // Generic folder names would match almost any readme sentence. Only a
+        // distinctive (multi-word or separated) parent is evidence: `textures`
+        // appears in ordinary prose ("HD blood textures"), `Fivem Files` does
+        // not.
         let generic = [
             "files", "file", "data", "folder", "mods", "add-on", "addon", "replace",
         ];
-        if parent.len() >= 5 && !generic.contains(&parent)
+        let is_distinctive = parent.contains(' ') || parent.contains('-') || parent.contains('_');
+        let is_evidence_folder = parent.len() >= 5 && is_distinctive && !generic.contains(&parent);
+        if is_evidence_folder
         {
             keys.push(parent.to_string());
         }

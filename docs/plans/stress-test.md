@@ -43,6 +43,7 @@ The profile is a test fixture; restore the real profile with
 | 11 | GTA V sounds: `RSE5.3_Full` (two `.oiv` variants, four `Fivem Files/*.rpf`, a readme table describing each) | Imported into the GTA V `stress-test` profile: 6 manual steps, each now carrying its readme description as evidence (F24) |
 | 12 | GTA V car: `df3b5a-765ltv2` (`765ltv2/FiveM/…` server stream assets, `765ltv2/SP/dlc.rpf`, `765ltv2/SP - OIV/765lt.oiv`, `template.rar`) | Imported into the GTA V `stress-test` profile. FiveM, SP and SP-OIV are one mutually exclusive install-mode choice (F27) |
 | 13 | GTA IV: `enbseries_gta4_v0163` (`Injector version/`, `Wrapper version/`), `stutter and low fps fix DXVK 2.3` (proxy DLL wrapper), `ZolikaPatch_v7.65` (`ZolikaPatch.asi` + `.ini`, bundled `PlayGTAIV.exe`) | 3 imported into the GTA IV `stress-test` profile. A config beside its plugin now follows it (F29); wrapper/injector and architecture folders recorded as the next option-family gap (F30) |
+| 14 | GTA IV: `Fusion Fix-234`, `Rivers of blood v 4.3`, `iCEnhancer 3.0 Natural`; `_2026-pack` multi-volume `Installation.through.Fusion.Overloader.part1–3.rar` | 3 imported into the GTA IV `stress-test` profile (OpenIV `.img`/`.wtd` and `.oiv` manual steps). Later volumes are refused with guidance (F31); readme evidence no longer matches generic prose (F32). The 2.3 GB multi-volume set was integrity-tested (`7z t`: 51 files) but not imported — size |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -528,6 +529,34 @@ grouped only among siblings under a shared parent, so a lone `x64` game-tree
 folder is never turned into a choice. Verified on the real ENB package
 (`available_options` now records `Injector version` and `Wrapper version`);
 analysis tests cover the ENB delivery pair and an x64/x32 DLL pack.
+
+### F31. A later volume of a split archive failed with a bare extractor error
+
+`E:/Mods/GTA 4/_2026-pack/Installation.through.Fusion.Overloader.part1.rar`
+(2×1 GB + 1 part, `7z t` clean: 51 files) is a multi-volume set. Importing
+`part2.rar` directly produced `7-Zip failed to list …` with no explanation;
+the first volume lists and extracts fine because extraction runs from the
+source path with its siblings in place.
+
+Fix (package-manager layer, format facts): the archive kind check recognises
+`…partN.<ext>` names (any digits, zero padding) and refuses a later volume
+with "is volume N of a multi-volume archive; import the first volume (…part1)
+and keep every part beside it". The first volume is unchanged. Unit test
+covers `part1`/`part01`/`part12`/plain names; verified on the real `part2`.
+
+### F32. Readme evidence matched generic folder prose
+
+`E:/Mods/GTA 4/iCEnhancer 3.0 Natural by DayL-178-2-0-1698296693.zip` put a
+`Readme.txt` under `Optionals/Improvements/HD Blood Textures/` whose first
+line ends "Better looking blood textures." Every `.wtd` under
+`Main Files …/pc/textures/` inherited that line as evidence (F24) because the
+parent folder key `textures` is a substring of ordinary prose.
+
+Fix: parent-folder evidence keys must be distinctive — the folder name needs
+a space, hyphen or underscore (`Fivem Files` qualifies, `textures` does not),
+in addition to the existing generic-name list. Verified on the real package
+(the 661 manual `.wtd` steps no longer carry the blood-textures line); analysis
+test covers the generic-folder negative alongside the existing positive.
 
 ## Open GTA IV findings
 

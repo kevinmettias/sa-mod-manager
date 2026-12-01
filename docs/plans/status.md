@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A fourteenth GTA IV batch (FusionFix, Rivers of Blood, iCEnhancer, plus the
+multi-volume Fusion Overloader pack) added two general fixes: later volumes of
+a `…partN` split archive are refused with guidance to import the first volume
+and keep every part beside it (unit-tested; the 2.3 GB set itself was
+integrity-tested with 7z and not imported), and readme evidence no longer
+matches generic folder prose (`textures` no longer inherits a "HD blood
+textures" line; distinctive names like `Fivem Files` still do).
+
 The F30 follow-up extended the option vocabulary: loader-delivery tokens
 (`wrapper`/`injector`) join the install-mode family, and an architecture
 family (`x64`/`x86`/`x32`/`win64`/`win32`/`amd64`/`64-bit`/`32-bit`) groups

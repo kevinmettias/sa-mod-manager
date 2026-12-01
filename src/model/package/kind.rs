@@ -29,6 +29,51 @@ impl Kind
     }
 }
 
+/// How a file relates to a multi-volume archive (`name.part1.rar`,
+/// `name.part01.rar`, …). Only the first volume can be listed or extracted,
+/// and only while every other part stays beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MultiVolumePart
+{
+    Single,
+    First,
+    Later(u32),
+}
+
+fn is_volume_number(value: &str) -> bool
+{
+    return !value.is_empty() && value.chars().all(|character| character.is_ascii_digit());
+}
+
+pub(crate) fn multi_volume_part(path: &Path) -> MultiVolumePart
+{
+    let Some(name) = path.file_name().map(|name| name.to_string_lossy().to_ascii_lowercase())
+    else {
+        return MultiVolumePart::Single;
+    };
+    let segments: Vec<&str> = name.split('.').collect();
+    for segment in segments.iter().take(segments.len().saturating_sub(1))
+    {
+        let Some(number) = segment.strip_prefix("part") else {
+            continue;
+        };
+        if !is_volume_number(number)
+        {
+            continue;
+        }
+        let value: u32 = number.parse().unwrap_or(0);
+        return if value <= 1
+        {
+            MultiVolumePart::First
+        }
+        else
+        {
+            MultiVolumePart::Later(value)
+        };
+    }
+    return MultiVolumePart::Single;
+}
+
 /// A container the manager deliberately hands to an external tool. The import
 /// gate names the tool instead of reporting a generic unsupported type.
 pub(crate) struct ExternalContainer
@@ -90,5 +135,30 @@ mod tests
         );
         assert!(external_container("zip").is_none());
         assert!(external_container("").is_none());
+    }
+
+    #[test]
+    fn multi_volume_names_identify_the_first_and_later_parts()
+    {
+        assert_eq!(
+            multi_volume_part(Path::new("Install.part1.rar")),
+            MultiVolumePart::First
+        );
+        assert_eq!(
+            multi_volume_part(Path::new("Install.part01.rar")),
+            MultiVolumePart::First
+        );
+        assert_eq!(
+            multi_volume_part(Path::new("Install.part12.rar")),
+            MultiVolumePart::Later(12)
+        );
+        assert_eq!(
+            multi_volume_part(Path::new("Install.rar")),
+            MultiVolumePart::Single
+        );
+        assert_eq!(
+            multi_volume_part(Path::new("parts.part.rar")),
+            MultiVolumePart::Single
+        );
     }
 }

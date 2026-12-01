@@ -17,7 +17,7 @@ pub(crate) use package::{
     ManualPayload, PackageMetadata,
     NestedArchiveInfo, PackageEntry, PackageKind, PackageRef, PackageReport, PackageShape, PackageSummary,
     ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,
-    classify_package_shape, external_container,
+    classify_package_shape, external_container, multi_volume_part, MultiVolumePart,
 };
 pub(crate) use profile::{
     CommandOptions, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileRootOverride,

@@ -670,3 +670,33 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn generic_folder_names_are_not_readme_evidence()
+    {
+        let root = test_root("evidence_precision");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("textures.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Main Files/pc/textures/coronas.wtd", "texture"),
+                ("Readme.txt", "Optionals/Improvements/HD Blood Textures/Readme.txt: Better looking blood textures.\n"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let payload = report
+            .manual_payloads
+            .iter()
+            .find(|payload| payload.path.ends_with("coronas.wtd"))
+            .expect("the texture is a manual payload");
+        assert!(
+            payload.readme_evidence.is_none(),
+            "a generic folder name must not match prose: {:?}",
+            payload.readme_evidence
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
