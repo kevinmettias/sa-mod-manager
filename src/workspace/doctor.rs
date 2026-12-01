@@ -427,6 +427,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
         .push(&mut findings);
     }
     collect_library_findings(game_root, &mut findings);
+    collect_gta_iv_script_findings(game_root, &mut findings);
     collect_gta_iv_log_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
@@ -655,6 +656,76 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
             .fix("Re-import the package, or restore the library from trash.")
             .push(findings);
         }
+    }
+}
+
+/// Report GTA IV script content: the `scripts/` inventory, and ScriptHook /
+/// ScriptHookDotNet loaders that the scripts need but that are absent (those
+/// scripts then silently never run).
+fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let scripts = game_root.join("scripts");
+    let script_files = collect_files_recursive(&scripts).unwrap_or_default();
+    if script_files.is_empty()
+    {
+        return;
+    }
+    FindingDraft::new(
+        "scripts",
+        "gta-iv.scripts.inventory",
+        Severity::Info,
+        &format!("{} file(s) under scripts/", script_files.len()),
+    )
+    .detail(scripts.display().to_string())
+    .push(findings);
+
+    let loader_present = |names: &[&str]| {
+        names.iter().any(|name| {
+            game_root.join(name).is_file()
+                || game_root
+                    .join("plugins")
+                    .join(name)
+                    .is_file()
+        })
+    };
+    let net_scripts = script_files
+        .iter()
+        .filter(|path| {
+            path.to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with(".net.dll")
+        })
+        .count();
+    if net_scripts == 0
+    {
+        return;
+    }
+    if !loader_present(&["ScriptHookDotNet.asi"])
+    {
+        FindingDraft::new(
+            "scripts",
+            "gta-iv.scripts.missing_dotnet_loader",
+            Severity::Warning,
+            &format!(
+                "{net_scripts} ScriptHookDotNet script(s) present but ScriptHookDotNet.asi is missing"
+            ),
+        )
+        .detail("`.net.dll` scripts load only through ScriptHookDotNet; without it they never run.")
+        .evidence(vec![scripts.display().to_string()])
+        .fix("Install ScriptHookDotNet.asi under plugins/ (it also needs ScriptHook.dll).")
+        .push(findings);
+    }
+    if !loader_present(&["ScriptHook.dll"])
+    {
+        FindingDraft::new(
+            "scripts",
+            "gta-iv.scripts.missing_scripthook",
+            Severity::Warning,
+            "ScriptHook.dll is missing; ScriptHookDotNet scripts will not load",
+        )
+        .detail("ScriptHookDotNet depends on the ScriptHook.dll native loader.")
+        .fix("Place ScriptHook.dll in the game root or plugins/.")
+        .push(findings);
     }
 }
 
@@ -1377,6 +1448,9 @@ mod tests
             "Loaded scripts\nException: NullReferenceException in MyScript\n",
         )
         .expect("write fixture");
+        fs::create_dir_all(root.join("scripts")).expect("create fixture");
+        fs::write(root.join("scripts").join("MyScript.net.dll"), b"dll")
+            .expect("write fixture");
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("create fixture");
         fs::write(
@@ -1398,6 +1472,15 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.log.errors"));
+        // .net.dll scripts without their loaders are called out.
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-iv.scripts.missing_dotnet_loader"));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.id == "gta-iv.scripts.missing_scripthook"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
