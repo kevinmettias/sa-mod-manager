@@ -25,6 +25,7 @@ impl SanAndreasModUi
                 save_query: String::new(),
                 adopt_profile: String::new(),
                 adopt_activate: false,
+                adopt_merge: false,
                 skip_pattern: String::new(),
                 ignore_pattern: String::new(),
                 save_mode: String::new(),

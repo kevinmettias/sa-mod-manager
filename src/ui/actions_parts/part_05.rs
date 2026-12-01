@@ -444,18 +444,20 @@ impl SanAndreasModUi
             name
         };
         let activate = self.inputs.adopt_activate;
+        let merge = self.inputs.adopt_merge;
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| apply_adopt(&game_root, &name, activate));
+            .and_then(|_lock| apply_adopt(&game_root, &name, activate, merge));
         match result
         {
             Ok(result) => {
                 self.last_error = None;
                 self.inputs.adopt_profile = result.profile.clone();
                 self.status = format!(
-                    "adopted {} into profile {} ({} local package(s))",
+                    "adopted {} folder(s) into profile {} ({} local package(s), {} already present)",
                     result.matched + result.local,
                     result.profile,
-                    result.local
+                    result.local,
+                    result.skipped_existing
                 );
                 self.selected_profile = result.profile;
                 self.refresh();

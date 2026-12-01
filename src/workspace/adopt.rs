@@ -553,6 +553,40 @@ pub(crate) struct AdoptApply
     pub(crate) local: usize,
     pub(crate) skipped_bootstrap: usize,
     pub(crate) skipped_direct: usize,
+    /// Folders already represented in the profile (merge runs only).
+    pub(crate) skipped_existing: usize,
+}
+
+/// Local packages already created for an adopted folder, keyed by folder name.
+fn local_package_configs(game_root: &Path) -> BTreeMap<String, PathBuf>
+{
+    let state = state_directory(game_root);
+    let mut map = BTreeMap::new();
+    let Ok(entries) = fs::read_dir(state.join("local-packages")) else {
+        return map;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let Ok(text) = read_capped(
+            &entry.path().join("manifest.json"),
+            MAX_CONTROL_FILE_BYTES,
+        ) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        let folder = value.get("folder").and_then(serde_json::Value::as_str);
+        let id = value.get("id").and_then(serde_json::Value::as_str);
+        if let (Some(folder), Some(id)) = (folder, id)
+        {
+            map.insert(
+                folder.to_string(),
+                state.join("mods").join(id).join("mod.json"),
+            );
+        }
+    }
+    return map;
 }
 
 /// Create a profile that mirrors the installed `modloader/` folders without
@@ -563,6 +597,7 @@ pub(crate) fn apply_adopt(
     game_root: &Path,
     profile_name: &str,
     activate: bool,
+    merge: bool,
 ) -> Result<AdoptApply, AppError>
 {
     let report = collect_adopt_report(game_root)?;
@@ -576,21 +611,43 @@ pub(crate) fn apply_adopt(
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
-    if profile_path.exists()
+    let existing_profile = if profile_path.exists()
     {
-        return Err(AppError::Usage(format!(
-            "profile `{profile_name}` already exists"
-        )));
+        if !merge
+        {
+            return Err(AppError::Usage(format!(
+                "profile `{profile_name}` already exists; pass --merge to add missing folders to it"
+            )));
+        }
+        Some(read_profile_json(&profile_path)?)
     }
+    else
+    {
+        None
+    };
     let priorities = read_modloader_priorities(game_root);
     let state = state_directory(game_root);
-    let mut entries = Vec::new();
+    let local_configs = local_package_configs(game_root);
+    let mut entries = existing_profile
+        .as_ref()
+        .map(|profile| profile.mods.clone())
+        .unwrap_or_default();
+    let existing_ids: BTreeSet<String> = entries
+        .iter()
+        .map(|entry| entry.id.to_ascii_lowercase())
+        .collect();
     let mut matched = 0usize;
     let mut local = 0usize;
+    let mut skipped_existing = 0usize;
     for (index, candidate) in report.candidates.iter().enumerate()
     {
         let (config_path, is_local) = if let Some(id) = &candidate.matched_mod
         {
+            if merge && existing_ids.contains(&id.to_ascii_lowercase())
+            {
+                skipped_existing += 1;
+                continue;
+            }
             let path = state.join("mods").join(id).join("mod.json");
             if path.is_file()
             {
@@ -603,8 +660,27 @@ pub(crate) fn apply_adopt(
         }
         else
         {
-            (create_local_package(game_root, candidate)?, true)
+            // An earlier merge already created this folder's local package.
+            let existing = if merge
+            {
+                local_configs.get(&candidate.folder).filter(|path| path.is_file())
+            }
+            else
+            {
+                None
+            };
+            match existing
+            {
+                Some(path) => (path.clone(), true),
+                None => (create_local_package(game_root, candidate)?, true),
+            }
         };
+        let id = config_id(&config_path).unwrap_or_else(|| safe_name(&candidate.folder));
+        if merge && existing_ids.contains(&id.to_ascii_lowercase())
+        {
+            skipped_existing += 1;
+            continue;
+        }
         if is_local
         {
             local += 1;
@@ -618,18 +694,18 @@ pub(crate) fn apply_adopt(
             .map(|priorities| priorities.for_folder(&candidate.folder))
             .unwrap_or((100 + index) as i32);
         entries.push(ProfileModEntry {
-            id: config_id(&config_path).unwrap_or_else(|| safe_name(&candidate.folder)),
+            id,
             enabled: true,
             load_order,
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
     }
-    let mut profile = ProfileJson {
+    let mut profile = existing_profile.unwrap_or_else(|| ProfileJson {
         name: profile_name.clone(),
-        mods: entries,
         ..Default::default()
-    };
+    });
+    profile.mods = entries;
     profile.extra.insert(
         "adopted_from".to_string(),
         serde_json::Value::String(game_root.display().to_string()),
@@ -645,6 +721,7 @@ pub(crate) fn apply_adopt(
         local,
         skipped_bootstrap: report.bootstrap.len() + report.root_asis.len(),
         skipped_direct: report.direct_changes.len(),
+        skipped_existing,
     });
 }
 
@@ -782,7 +859,7 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
 
-        apply_adopt(&game_root, "adopted-iv", false).expect("adopt applies");
+        apply_adopt(&game_root, "adopted-iv", false, false).expect("adopt applies");
 
         let profile = read_profile_json(
             &state_directory(&game_root)
@@ -883,7 +960,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let result = apply_adopt(&game_root, "adopted", false).expect("apply adopt");
+        let result = apply_adopt(&game_root, "adopted", false, false).expect("apply adopt");
         assert_eq!(result.matched, 1);
         assert_eq!(result.local, 1);
         let profile = read_profile_json(
@@ -901,6 +978,38 @@ mod tests
             .join("local_unknownmod")
             .join("manifest.json")
             .is_file());
+
+        // An existing profile is only reused with merge, and merge is idempotent.
+        let refused = apply_adopt(&game_root, "adopted", false, false)
+            .expect_err("existing profile is refused without merge");
+        assert!(refused.to_string().contains("--merge"));
+
+        fs::create_dir_all(game_root.join("modloader").join("LaterMod"))
+            .expect("create fixture");
+        fs::write(
+            game_root
+                .join("modloader")
+                .join("LaterMod")
+                .join("file.dff"),
+            b"x",
+        )
+        .expect("write fixture");
+        let merged = apply_adopt(&game_root, "adopted", false, true).expect("merge");
+        assert_eq!(merged.skipped_existing, 2);
+        assert_eq!(merged.local, 1);
+        let profile = read_profile_json(
+            &game_root
+                .join(".sa-mod-manager")
+                .join("profiles")
+                .join("adopted.json"),
+        )
+        .expect("read merged profile");
+        assert_eq!(profile.mods.len(), 3);
+
+        let again = apply_adopt(&game_root, "adopted", false, true).expect("merge again");
+        assert_eq!(again.local, 0);
+        assert_eq!(again.matched, 0);
+        assert_eq!(again.skipped_existing, 3);
         fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 }

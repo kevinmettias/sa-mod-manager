@@ -1676,6 +1676,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut apply = false;
     let mut activate = false;
+    let mut merge = false;
     let mut profile_name: Option<String> = None;
     let mut game_root = None;
     let mut iter = arguments.into_iter();
@@ -1686,6 +1687,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--apply" => apply = true,
             "--activate" => activate = true,
+            "--merge" => merge = true,
             PROFILE_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(PROFILE_FLAG_REQUIRES_NAME));
@@ -1709,7 +1711,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         let name = profile_name.unwrap_or_else(|| {
             format!("adopted-{}", human_datetime(unix_now()).replace([':', ' '], "-"))
         });
-        let result = apply_adopt(&game_root, &name, activate)?;
+        let result = apply_adopt(&game_root, &name, activate, merge)?;
         println!("adopted profile: {}", result.profile);
         println!(
             "matched: {}, local packages: {}, bootstrap skipped: {}, direct changes skipped: {}",
@@ -1718,6 +1720,10 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
             result.skipped_bootstrap,
             result.skipped_direct
         );
+        if result.skipped_existing > 0
+        {
+            println!("already in profile: {}", result.skipped_existing);
+        }
         if activate
         {
             println!("active profile: {}", result.profile);

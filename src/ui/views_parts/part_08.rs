@@ -365,6 +365,11 @@ impl SanAndreasModUi
                         .hint_text("adopted"),
                 );
                 ui.checkbox(&mut self.inputs.adopt_activate, "Activate");
+                ui.checkbox(&mut self.inputs.adopt_merge, "Merge")
+                    .on_hover_text(
+                        "Add missing folders to the named profile instead of requiring a new one \
+                         (the CLI's `adopt --merge`)",
+                    );
                 if ui
                     .button("Adopt as profile")
                     .on_hover_text(

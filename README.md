@@ -119,6 +119,8 @@ cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
 cargo run -- adopt --json
 # Turn installed modloader folders into a draft profile (references live folders)
 cargo run -- adopt --apply --profile adopted
+# Add only the missing folders to an existing profile (idempotent)
+cargo run -- adopt --merge --apply --profile save-july-2026
 
 # Verify the clean 1.0/LAA exe, Silent ASI, ModLoader, CLEO, Essentials, OLA
 cargo run -- bootstrap verify

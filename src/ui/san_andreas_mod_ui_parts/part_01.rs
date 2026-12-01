@@ -113,6 +113,9 @@ pub(super) struct UiInputs
     pub(super) save_query: String,
     pub(super) adopt_profile: String,
     pub(super) adopt_activate: bool,
+    /// Merge detected folders into an existing profile instead of requiring a
+    /// new one (the CLI's `adopt --merge`).
+    pub(super) adopt_merge: bool,
     pub(super) skip_pattern: String,
     pub(super) ignore_pattern: String,
     pub(super) save_mode: String,
