@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A twentieth GTA IV batch finished the archive folder: `simple_enb`, `Excellent
+ENB` and two FusionFix variants imported into the `stress-test` profile
+(manual OpenIV/config steps as expected); `Radio Restoration` is OpenIV `.dat`
+resources and stays analyze-only (1 GB). The leftover `IVDowngrader` tool
+exposed a misroute — the SA-oriented known-directory rule routes its `Data/`
+libraries as `Data -> plugins` — recorded as F44 with the adapter-gating and
+tool-package proposal; it is in no profile, so the misroute is inert.
+
 A nineteenth batch finished the GTA IV `_2026-pack` Console set (six members:
 Anims, Clothing, Fences, Loading Screens, TBoGT Hud Colors, Vegetation),
 imported into the GTA IV `stress-test` profile with no new findings — the

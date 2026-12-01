@@ -49,6 +49,7 @@ The profile is a test fixture; restore the real profile with
 | 17 | SA: `RagDollPhysics` (`.asi` + matching `.ini`), `remastered-cj-insanity` (wrapper + ModLoader tree), `RealVehiclesSoundsII` (`to modloader/…` phrase + `to SA folder/gta_sa.exe`) | 3 imported into the SA `stress-test` profile. A phrased ModLoader folder is recognized (F38); audio/raw-texture payloads count as content so a bundled game exe no longer makes the package look like an installer (F39) |
 | 18 | SA: `HD Ten Green Bottles` (`Mobile/HD Version`, `Mobile/SD Version`), `90s Atmosphere Weapons Pack Reborn` (ships `desktop.ini`), `Willowfield Retextured` (conditional folder named as a sentence), `HD CJ` | 4 imported into the SA `stress-test` profile. HD/SD are one choice (F40); filesystem metadata is never payload (F41); the conditional-folder class recorded (F42) |
 | 19 | GTA IV `_2026-pack` remainder: `Console.Anims`, `Console.Clothing`, `Console.Fences`, `Console.Loading.Screens`, `Console.TBoGT.Hud.Colors`, `Console.Vegetation` | 6 imported into the GTA IV `stress-test` profile with no new findings. The episode-only package (`update/TBoGT/common` alone) routes as a normal ModLoader root — the F33 cumulative-variant rule holds on real data; remaining manual steps are `.wad`/texture OpenIV content |
+| 20 | GTA IV leftovers: `simple_enb`, `Excellent ENB`, two `FusionFix` variants (512/regular); `Radio Restoration` (1 GB) analyzed; `IVDowngrader` (tool) surveyed | 4 imported into the GTA IV `stress-test` profile (ENB configs and FusionFix `.img`/`.wtd` are manual OpenIV steps). Radio Restoration is OpenIV `.dat` resources — analyze-only (size). IVDowngrader exposes a tool-package misroute (F44) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -740,6 +741,25 @@ report the matched form; unit test covers both). Remaining owner decision: the
 profile/adopt layer could model a matched live folder as a per-profile
 identity root (`source = modloader/<folder>`, target = `modloader/<folder>`),
 but changing a matched mod's roots affects every profile using it.
+
+### F44. A downgrader tool imported as a ModLoader payload (open)
+
+`E:/Mods/GTA 4/IVDowngrader.v2.1.zip` contains only a standalone tool:
+`IVDowngrader.exe`, `LaunchInOfflineMode.exe`, an `.exe.config` and
+`Data/bin/*.dll` libraries. It is *not* refused as an installer (the DLLs
+count as content) and imports with one root `Data -> plugins (modloader;
+enabled)` plus the note "contains executable installer/script files". Copying
+a downgrader's private libraries into `plugins/` is meaningless and the tool
+itself never belongs in the game tree.
+
+Layer analysis: the `Data` root comes from the generic known-game-directory
+rule (`data`/`models`/`text`/…), which is SA vocabulary; GTA IV game trees are
+`common`/`pc`/`update`/`platform`/`x64`, so `Data/` should not route as a
+ModLoader tree for that adapter. Proposed: adapter-gate the known-directory
+segments, and recognise a tool package (a root-level `.exe` that is not a game
+executable or launcher, beside its own libraries/config) as a manual tool with
+no install roots. Not implemented here; the package is in no profile, so the
+misroute is inert until someone adds it.
 
 ## Open GTA IV findings
 
