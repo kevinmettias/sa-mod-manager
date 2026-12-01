@@ -29,11 +29,14 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   `GTAIV.exe`, `PlayGTAIV.exe`, `update/`, `common/`, `pc/`, `TLAD/`, `TBoGT/`.
   CE is identified by `update/update.txt` containing "Complete Edition".
 - **Loose placement** — ASI/plugins go in `plugins/` (FusionFix et al.),
-  scripts in `scripts/`, proxy DLLs (`dinput8.dll`, `d3d9.dll`/DXVK) at the
+  ScriptHookDotNet `*.net.dll` scripts and anything else under `scripts/` go to
+  `scripts/` as one root, proxy DLLs (`dinput8.dll`, `d3d9.dll`/DXVK) at the
   root, overlay data under `update/`.
 - **Overlay-first** — a package that already carries `update/`, `common/`,
   `pc/`, `platform/`, `TLAD/`, `TBoGT/`, `EFLC/`, `plugins/` or `scripts/` keeps
-  that tree; contents are copied into the matching folder.
+  that tree; contents are copied into the matching folder. The whole
+  overlay-relative prefix is preserved (`update/common/data/...` stays under
+  `update/common`), never flattened into `update/`.
 - **RPF archives** — `.rpf`/`.img` packages are `img-pack` and require review.
   The manager does not edit RPF archives. Use OpenIV (or a mod's own `.oiv`)
   manually, then import loose results. A package carrying an RPF is never copied

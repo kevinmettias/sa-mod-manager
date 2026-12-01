@@ -11,6 +11,9 @@ pub(crate) enum Component
     CleoModules,
     CleoSaves,
     Asi,
+    /// Script files that belong in a game's script folder rather than beside the
+    /// executable, for example GTA IV ScriptHookDotNet `*.net.dll` scripts.
+    Scripts,
     ImgReplacement,
     ScriptData,
     Data,
@@ -33,6 +36,7 @@ impl fmt::Display for Component
             Component::CleoModules => write!(f, "CLEO module"),
             Component::CleoSaves => write!(f, "CLEO save data"),
             Component::Asi => write!(f, "ASI plugin"),
+            Component::Scripts => write!(f, "script folder content"),
             Component::ImgReplacement => write!(f, "IMG/DFF/TXD replacement"),
             Component::ScriptData => write!(f, "script data"),
             Component::Data => write!(f, "data files"),

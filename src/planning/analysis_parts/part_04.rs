@@ -329,6 +329,7 @@ fn target_kind_from_manifest(kind: &str) -> TargetKind
         "cleo_modules" | "cleo_module" => TargetKind::CleoModules,
         "cleo_saves" | "cleo_save" => TargetKind::CleoSaves,
         "asi" | "plugin" => TargetKind::Asi,
+        "scripts" | "script" => TargetKind::Scripts,
         "bootstrap" | "runtime" => TargetKind::Bootstrap,
         "direct" | "directmanaged" | "direct_managed" => TargetKind::DirectManaged,
         _ => TargetKind::ModLoader,
@@ -339,10 +340,15 @@ fn classify_entries(report: &mut PackageReport)
 {
     let mut roots: BTreeMap<String, InstallCandidate> = BTreeMap::new();
     let mut state = EntryClassificationState::default();
+    // GTA IV keeps ScriptHookDotNet content under scripts/; everything under that
+    // folder forms one root so the plan routes it intact.
+    let gta_iv = discover_install_at(&report.game_root)
+        .map(|install| install.adapter == GameAdapterId::GtaIv)
+        .unwrap_or(false);
 
     for entry in &report.entries
     {
-        classify_package_entry(entry, &mut roots, &mut state);
+        classify_package_entry(entry, &mut roots, &mut state, gta_iv);
     }
 
     report.readmes = state.readmes;
@@ -357,6 +363,7 @@ fn classify_package_entry(
     entry: &PackageEntry,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
+    gta_iv: bool,
 )
 {
     let path = normalize_path(&entry.path);
@@ -372,7 +379,7 @@ fn classify_package_entry(
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
     classify_risk(&lower, &mut state.risks);
-    classify_install_candidate(entry, &path, roots, state);
+    classify_install_candidate(entry, &path, roots, state, gta_iv);
 }
 
 fn classify_install_candidate(
@@ -380,6 +387,7 @@ fn classify_install_candidate(
     path: &str,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
+    gta_iv: bool,
 )
 {
     if entry.is_dir
@@ -388,6 +396,29 @@ fn classify_install_candidate(
         {
             state.option_roots.insert(option);
         }
+        return;
+    }
+
+    let lower = path.to_ascii_lowercase();
+    if gta_iv && (lower == "scripts" || lower.starts_with("scripts/"))
+    {
+        // One scripts root, regardless of file type, so the whole folder lands in
+        // scripts/ instead of being classified as ModLoader content.
+        let mut component_paths = BTreeSet::new();
+        component_paths.insert(Component::Scripts);
+        let mut notes = BTreeSet::new();
+        notes.insert("GTA IV scripts load from the scripts/ folder".to_string());
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root: "scripts".to_string(),
+                target_strategy: "scripts folder".to_string(),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths,
+                notes,
+            },
+        );
         return;
     }
 

@@ -24,6 +24,7 @@ pub(crate) fn detect_install_candidate(path: &str, size: u64) -> Option<InstallC
         .or_else(|| detect_cleo_text_candidate(&detection))
         .or_else(|| detect_cleo_candidate(&detection))
         .or_else(|| detect_asi_candidate(&detection))
+        .or_else(|| detect_scripts_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))
         .or_else(|| detect_game_directory_candidate(&detection))
         .or_else(|| detect_img_candidate(&detection))
@@ -257,8 +258,34 @@ fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandida
     return None;
 }
 
-fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+/// ScriptHookDotNet scripts (`MyScript.net.dll`) load from the game's script
+/// folder, not from beside the executable; they are a single-file candidate so
+/// the plan can route them there.
+fn detect_scripts_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    if !detection.lower.ends_with(".net.dll")
+    {
+        return None;
+    }
+    let mut component_paths = BTreeSet::new();
+    component_paths.insert(Component::Scripts);
+    let mut notes = BTreeSet::new();
+    notes.insert(
+        "ScriptHookDotNet script (.net.dll) loads from the scripts/ folder".to_string(),
+    );
+    let source_root = component_root(detection.path);
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root,
+            target: "scripts folder",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
+fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>{
     let path = detection.path;
     let lower = detection.lower;
     let size = detection.size;

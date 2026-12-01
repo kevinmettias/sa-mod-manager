@@ -88,6 +88,14 @@ pub(crate) fn builtin_component_rules() -> Vec<ComponentRule>
             suffixes: string_list(&[".asi"]),
         },
         ComponentRule {
+            // GTA IV ScriptHookDotNet scripts (`MyScript.net.dll`) load from the
+            // game's scripts/ folder, not from beside the executable.
+            component: Component::Scripts,
+            contains: string_list(&[]),
+            prefixes: string_list(&[]),
+            suffixes: string_list(&[".net.dll"]),
+        },
+        ComponentRule {
             component: Component::ImgReplacement,
             contains: string_list(&["gta3.img"]),
             prefixes: string_list(&[]),

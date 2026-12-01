@@ -16,6 +16,9 @@ pub(crate) enum TargetKind
     /// CLEO per-script save data in `CLEO/cleo_saves/` â€” runtime user data.
     CleoSaves,
     Asi,
+    /// Scripts that load from a game's script folder (GTA IV `scripts/`, e.g.
+    /// ScriptHookDotNet `*.net.dll`).
+    Scripts,
     Bootstrap,
     DirectManaged,
 }
@@ -32,6 +35,7 @@ impl fmt::Display for TargetKind
             TargetKind::CleoModules => write!(f, "cleo_modules"),
             TargetKind::CleoSaves => write!(f, "cleo_saves"),
             TargetKind::Asi => write!(f, "asi"),
+            TargetKind::Scripts => write!(f, "scripts"),
             TargetKind::Bootstrap => write!(f, "bootstrap"),
             TargetKind::DirectManaged => write!(f, "direct-managed"),
         };

@@ -11,6 +11,7 @@ fn target_order(kind: &TargetKind) -> u8
         TargetKind::CleoPlugin => TARGET_ORDER_CLEO_PLUGIN,
         TargetKind::CleoText => TARGET_ORDER_CLEO_TEXT,
         TargetKind::CleoSaves => TARGET_ORDER_CLEO_SAVES,
+        TargetKind::Scripts => TARGET_ORDER_SCRIPTS,
         TargetKind::Asi => TARGET_ORDER_ASI,
         TargetKind::DirectManaged => TARGET_ORDER_DIRECT_MANAGED,
     };
@@ -103,13 +104,23 @@ mod tests
 
         assert_eq!(target_root_for(&TargetKind::Asi, &game, "pkg"), game.join("plugins"));
         assert_eq!(target_root_for(&TargetKind::Cleo, &game, "pkg"), game.join("scripts"));
+        assert_eq!(target_root_for(&TargetKind::Scripts, &game, "pkg"), game.join("scripts"));
         assert_eq!(target_root_for(&TargetKind::Bootstrap, &game, "pkg"), game);
         assert_eq!(
-            gta_iv_overlay_target(&game, "update/pc/models/x.wdr"),
+            gta_iv_overlay_target(&game, "update/pc"),
+            Some(game.join("update").join("pc"))
+        );
+        assert_eq!(
+            gta_iv_overlay_target(&game, "update"),
             Some(game.join("update"))
         );
-        assert_eq!(gta_iv_overlay_target(&game, "plugins/SomeMod.asi"), Some(game.join("plugins")));
-        assert_eq!(gta_iv_overlay_target(&game, "docs/readme.txt"), None);
+        assert_eq!(gta_iv_overlay_target(&game, "plugins"), Some(game.join("plugins")));
+        assert_eq!(gta_iv_overlay_target(&game, "docs"), None);
+
+        // ScriptHookDotNet scripts are classified as script-folder content.
+        let mut components = BTreeSet::new();
+        classify_component("MyScript.net.dll", &mut components);
+        assert!(components.contains(&Component::Scripts));
 
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }

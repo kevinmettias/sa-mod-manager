@@ -4,8 +4,9 @@ const TARGET_ORDER_CLEO_MODULES: u8 = 3;
 const TARGET_ORDER_CLEO_PLUGIN: u8 = 4;
 const TARGET_ORDER_CLEO_TEXT: u8 = 5;
 const TARGET_ORDER_CLEO_SAVES: u8 = 6;
-const TARGET_ORDER_ASI: u8 = 7;
-const TARGET_ORDER_DIRECT_MANAGED: u8 = 8;
+const TARGET_ORDER_SCRIPTS: u8 = 7;
+const TARGET_ORDER_ASI: u8 = 8;
+const TARGET_ORDER_DIRECT_MANAGED: u8 = 9;
 
 #[cfg(test)]
 const TEST_ARCHIVE_BYTES: u64 = 10;
@@ -444,6 +445,10 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
     {
         TargetKind::Cleo
     }
+    else if candidate.component_paths.contains(&Component::Scripts)
+    {
+        TargetKind::Scripts
+    }
     else if candidate.component_paths.contains(&Component::Asi)
     {
         TargetKind::Asi
@@ -481,6 +486,9 @@ fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> Pat
         TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
         TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
         TargetKind::Asi => game_root.to_path_buf(),
+        // SA has no script folder; a `.net.dll` script is not an SA artifact, so
+        // keep it beside the executable rather than inventing a loader layout.
+        TargetKind::Scripts => game_root.to_path_buf(),
         TargetKind::Bootstrap => game_root.to_path_buf(),
         TargetKind::DirectManaged => game_root.to_path_buf(),
     };
@@ -506,13 +514,16 @@ fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
             game_root.join("plugins")
         }
         TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
+        TargetKind::Scripts => game_root.join("scripts"),
         TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
     };
 }
 
 /// A package that already carries a GTA IV game-folder tree (`update/`,
 /// `common/`, `plugins/`, ...) keeps that tree: its contents are copied into the
-/// matching folder rather than flattened into the game root.
+/// matching folder rather than flattened into the game root. The whole
+/// overlay-relative prefix is preserved, so `update/common` lands in
+/// `update/common`, not flattened into `update`.
 fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     const OVERLAY_FOLDERS: [&str; 10] = [
@@ -524,10 +535,10 @@ fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
     }
     let normalized = normalize_path(source);
     let first = normalized.split('/').next()?.to_ascii_lowercase();
-    let canonical = OVERLAY_FOLDERS
+    OVERLAY_FOLDERS
         .iter()
         .find(|folder| folder.eq_ignore_ascii_case(&first))?;
-    return Some(game_root.join(*canonical));
+    return Some(game_root.join(&normalized));
 }
 
 fn make_install_plan(
@@ -592,6 +603,7 @@ fn readme_target_kind(target: &str) -> TargetKind
         "cleo_plugins" | "cleo_plugin" | "cleo/cleo_plugins" => TargetKind::CleoPlugin,
         "cleo_modules" | "cleo_module" | "cleo/cleo_modules" => TargetKind::CleoModules,
         "cleo_saves" | "cleo_save" | "cleo/cleo_saves" => TargetKind::CleoSaves,
+        "scripts" | "script" => TargetKind::Scripts,
         "modloader" => TargetKind::ModLoader,
         "." => TargetKind::DirectManaged,
         _ => TargetKind::DirectManaged,

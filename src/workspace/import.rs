@@ -290,6 +290,7 @@ pub(crate) fn target_template(kind: &TargetKind, package_id: &str) -> String
         TargetKind::CleoModules => "CLEO/cleo_modules".to_string(),
         TargetKind::CleoSaves => "CLEO/cleo_saves".to_string(),
         TargetKind::Asi | TargetKind::Bootstrap => ".".to_string(),
+        TargetKind::Scripts => "scripts".to_string(),
         TargetKind::DirectManaged => ".".to_string(),
     };
 }

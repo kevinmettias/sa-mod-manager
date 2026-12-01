@@ -371,7 +371,7 @@ fn move_in_list(ids: &[String], from: usize, to: usize) -> Vec<String>
 /// replaces free-text entry, so a root cannot be saved with a kind that later
 /// fails manifest validation. An unrecognized existing value (e.g. a legacy
 /// alias) still displays and is preserved until the user picks a new one.
-const INSTALL_KIND_OPTIONS: [&str; 12] = [
+const INSTALL_KIND_OPTIONS: [&str; 13] = [
     "modloader",
     "cleo",
     "cleo_text",
@@ -380,6 +380,7 @@ const INSTALL_KIND_OPTIONS: [&str; 12] = [
     "cleo_saves",
     "asi",
     "plugin",
+    "scripts",
     "bootstrap",
     "runtime",
     "direct",

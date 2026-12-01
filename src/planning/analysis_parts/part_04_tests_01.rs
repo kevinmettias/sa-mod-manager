@@ -3,6 +3,37 @@
     use zip::write::SimpleFileOptions;
 
     #[test]
+    fn gta_iv_scripts_folder_is_one_scripts_root()
+    {
+        let root = test_root("gta_iv_scripts_root");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let package = root.join("script-mod.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("scripts/MyScript.net.dll", "dll"),
+                ("scripts/MyScript.ini", "config"),
+            ],
+        );
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let scripts = report
+            .install_candidates
+            .iter()
+            .find(|candidate| candidate.source_root == "scripts")
+            .expect("scripts root");
+        assert!(scripts.component_paths.contains(&Component::Scripts));
+        // No conflicting root: scripts/ must not also be classified as ModLoader
+        // content, which would copy the folder into plugins/.
+        assert!(!report
+            .install_candidates
+            .iter()
+            .any(|candidate| candidate.source_root == "."));
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+    }
+
+    #[test]
     fn readme_with_table_rows_is_flagged_but_prose_is_not()
     {
         // A handling.cfg-style row has many numeric fields.

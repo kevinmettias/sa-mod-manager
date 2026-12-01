@@ -209,6 +209,7 @@ fn component_from_key(key: &str) -> Option<Component>
         "cleo_module" | "cleo-module" | "cleo_modules" => Some(Component::CleoModules),
         "cleo_save" | "cleo-save" | "cleo_saves" => Some(Component::CleoSaves),
         "asi" => Some(Component::Asi),
+        "scripts" | "script" => Some(Component::Scripts),
         "img" | "img_replacement" | "img-replacement" => Some(Component::ImgReplacement),
         "script_data" | "script-data" => Some(Component::ScriptData),
         "data" => Some(Component::Data),
