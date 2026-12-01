@@ -48,9 +48,46 @@ impl SanAndreasModUi
             Some(root) => scan_saves(root).unwrap_or_default(),
             None => Vec::new(),
         };
-        self.save_policy = Some(policy);
+        self.save_policy = Some(policy.clone());
+        self.save_snapshots = list_save_snapshots(&policy.backup_dir);
         self.save_files = saves;
         self.save_provenance = save_history(&game_root);
+    }
+
+    pub(super) fn request_restore_save_snapshot(&mut self, snapshot: &str)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Restore save snapshot".to_string(),
+            message: format!(
+                "Overwrite live saves with snapshot `{snapshot}`? The current saves are copied first; a newer live save is refused unless 'Allow overwriting newer saves' is checked."
+            ),
+            confirm_label: "Restore".to_string(),
+            action: ConfirmAction::RestoreSave(snapshot.to_string()),
+        });
+    }
+
+    pub(super) fn restore_save_snapshot_now(&mut self, snapshot: &str)
+    {
+        let Some(policy) = self.save_policy.clone() else {
+            self.status = "resolve a save policy first".to_string();
+            return;
+        };
+        let game_root = self.game_root();
+        let force = self.force_save_restore;
+        let result = acquire_run_lock(&game_root)
+            .and_then(|_lock| restore_save_snapshot(&game_root, &policy, snapshot, force));
+        match result
+        {
+            Ok(result) => {
+                self.last_error = None;
+                self.status = format!(
+                    "restored {} file(s) from {}",
+                    result.restored, result.snapshot
+                );
+                self.refresh_saves();
+            }
+            Err(err) => self.record_error(err),
+        }
     }
 
     pub(super) fn snapshot_saves_now(&mut self)

@@ -766,6 +766,45 @@ fn save_reference_mtime(
     )));
 }
 
+/// A snapshot directory as listed in the UI/CLI.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveSnapshotSummary
+{
+    pub(crate) id: String,
+    pub(crate) created_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) files: usize,
+    pub(crate) bytes: u64,
+    pub(crate) directory: String,
+}
+
+/// Snapshots under `backup_dir`, newest first.
+pub(crate) fn list_save_snapshots(backup_dir: &Path) -> Vec<SaveSnapshotSummary>
+{
+    let Ok(entries) = fs::read_dir(backup_dir) else {
+        return Vec::new();
+    };
+    let mut snapshots: Vec<SaveSnapshotSummary> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
+        .filter_map(|entry| {
+            let path = entry.path();
+            let text = fs::read_to_string(path.join("snapshot.json")).ok()?;
+            let snapshot: SaveSnapshot = serde_json::from_str(&text).ok()?;
+            Some(SaveSnapshotSummary {
+                id: snapshot.id,
+                created_unix: snapshot.created_unix,
+                profile: snapshot.profile,
+                files: snapshot.files.len(),
+                bytes: snapshot.total_bytes,
+                directory: path.display().to_string(),
+            })
+        })
+        .collect();
+    snapshots.sort_by(|left, right| right.created_unix.cmp(&left.created_unix));
+    return snapshots;
+}
+
 /// Result of restoring one snapshot.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveRestoreResult
@@ -989,6 +1028,9 @@ mod tests
         assert_ne!(first.id, second.id);
         assert!(!PathBuf::from(&first.directory).exists(), "retention keeps the newest");
         assert!(PathBuf::from(&second.directory).exists());
+        let listed = list_save_snapshots(&backup_root);
+        assert_eq!(listed.len(), 1, "retention leaves one snapshot to list");
+        assert_eq!(listed[0].id, second.id);
 
         fs::remove_dir_all(&root).expect("remove the test fixture");
     }

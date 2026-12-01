@@ -61,6 +61,36 @@ impl SanAndreasModUi
             ui.monospace(summary);
         }
         ui.separator();
+        ui.heading("Snapshots");
+        ui.checkbox(
+            &mut self.force_save_restore,
+            "Allow overwriting newer saves",
+        )
+        .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
+        if self.save_snapshots.is_empty()
+        {
+            ui.label("No save snapshots yet.");
+        }
+        else
+        {
+            for snapshot in self.save_snapshots.clone()
+            {
+                ui.horizontal(|ui| {
+                    ui.monospace(format!(
+                        "{}  {}  {} file(s)  {}",
+                        snapshot.id,
+                        human_datetime(snapshot.created_unix),
+                        snapshot.files,
+                        human_bytes(snapshot.bytes)
+                    ));
+                    if ui.button("Restore").clicked()
+                    {
+                        self.request_restore_save_snapshot(&snapshot.id);
+                    }
+                });
+            }
+        }
+        ui.separator();
         ui.separator();
         ui.heading("Save slots");
         if self.save_files.is_empty()

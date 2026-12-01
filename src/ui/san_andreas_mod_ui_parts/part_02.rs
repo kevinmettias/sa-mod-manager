@@ -70,6 +70,8 @@ impl SanAndreasModUi
             activate_profile: false,
             save_policy: None,
             save_files: Vec::new(),
+            save_snapshots: Vec::new(),
+            force_save_restore: false,
             save_provenance: Vec::new(),
             adopt_report: None,
             bootstrap_report: None,
@@ -292,6 +294,7 @@ impl SanAndreasModUi
         {
             ConfirmAction::RemoveMod(mod_id) => self.remove_mod_from_profile(&mod_id),
             ConfirmAction::RemoveLibraryMod(mod_id) => self.remove_mod_from_library(&mod_id),
+            ConfirmAction::RestoreSave(snapshot) => self.restore_save_snapshot_now(&snapshot),
             ConfirmAction::PruneModloaderProfiles => self.prune_modloader_profiles(),
             ConfirmAction::CleanSelectedRun => self.cleanup_pending_run(),
             ConfirmAction::CleanRunRecord(record) => self.cleanup_pending_run_record(record),

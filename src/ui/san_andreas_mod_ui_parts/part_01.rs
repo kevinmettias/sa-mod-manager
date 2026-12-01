@@ -188,6 +188,9 @@ pub(super) struct SanAndreasModUi
     /// Save policy and discovered slots for the Saves tab.
     pub(super) save_policy: Option<ResolvedSavePolicy>,
     pub(super) save_files: Vec<SaveFile>,
+    pub(super) save_snapshots: Vec<SaveSnapshotSummary>,
+    /// Allow `saves restore` to replace a save newer than the snapshot.
+    pub(super) force_save_restore: bool,
     pub(super) save_provenance: Vec<serde_json::Value>,
     /// Read-only discovery of the installed game for the Import tab.
     pub(super) adopt_report: Option<AdoptReport>,
@@ -234,6 +237,7 @@ pub(super) enum ConfirmAction
 {
     RemoveMod(String),
     RemoveLibraryMod(String),
+    RestoreSave(String),
     PruneModloaderProfiles,
     CleanSelectedRun,
     CleanRunRecord(PendingRunRecord),
