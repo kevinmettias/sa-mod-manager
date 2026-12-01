@@ -53,6 +53,11 @@ cargo run -- trash restore <batch>
 cargo run -- trash empty --yes
 cargo run -- mod remove <mod-id> --yes
 
+# Library inspection and portable packaging
+cargo run -- mod list
+cargo run -- mod info <mod-id>
+cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
+
 # Vanilla baseline, conflicts, and ModLoader housekeeping
 cargo run -- baseline create
 cargo run -- baseline diff
