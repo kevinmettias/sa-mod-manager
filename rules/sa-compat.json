@@ -65,7 +65,8 @@
       "below": "rosa project evolved",
       "severity": "error",
       "message": "Proper Fixes must load after RoSA Evolved.",
-      "evidence": ["ModLoader priority order decides which fix wins"]
+      "evidence": ["ModLoader priority order decides which fix wins"],
+      "fix": { "kind": "priority_above", "above": "proper fixes", "below": "rosa project evolved" }
     }
   ]
 }

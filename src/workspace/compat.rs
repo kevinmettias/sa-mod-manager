@@ -5,6 +5,8 @@ pub(crate) struct CompatFix
 {
     pub(crate) kind: String,
     pub(crate) file: Option<String>,
+    pub(crate) above: Option<String>,
+    pub(crate) below: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -154,6 +156,23 @@ pub(crate) fn apply_compat_fixes(
         let Some(fix) = &finding.fix else {
             continue;
         };
+        if fix.kind == "priority_above"
+        {
+            let (Some(above), Some(below)) = (fix.above.as_deref(), fix.below.as_deref()) else {
+                continue;
+            };
+            let state = state_directory(game_root);
+            let mut overrides = read_modloader_overrides(&state, profile_name);
+            overrides.insert(above.to_string(), 100); // literal: allow max ModLoader priority
+            overrides.insert(below.to_string(), 1);
+            write_modloader_overrides(&state, profile_name, &overrides)?;
+            fixed.push(format!(
+                "priority {above} above {below} ({})",
+                finding.rule
+            ));
+            changed = true;
+            continue;
+        }
         if fix.kind != "ignore_file"
         {
             continue;
@@ -278,6 +297,8 @@ fn rule_finding(rule: &super::rules::CompatRule, evidence: Vec<String>) -> Compa
         fix: rule.fix.as_ref().map(|fix| CompatFix {
             kind: fix.kind.clone(),
             file: fix.file.clone(),
+            above: fix.above.clone(),
+            below: fix.below.clone(),
         }),
     };
 }

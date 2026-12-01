@@ -37,6 +37,10 @@ pub(crate) struct CompatRuleFix
     pub(crate) kind: String,
     #[serde(default)]
     pub(crate) file: Option<String>,
+    #[serde(default)]
+    pub(crate) above: Option<String>,
+    #[serde(default)]
+    pub(crate) below: Option<String>,
 }
 
 #[derive(Deserialize)]
