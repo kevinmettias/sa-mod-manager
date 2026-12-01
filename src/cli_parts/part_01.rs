@@ -209,6 +209,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-priority" => handle_profile_priority_command(arguments),
         "profile-remove" => handle_profile_remove_command(arguments),
         "prepare-run" => handle_prepare_run_command(arguments),
+        "plan-run" => handle_plan_run_command(arguments),
         "cleanup-run" => handle_cleanup_run_command(arguments),
         "extract-stage" => handle_extract_stage_command(arguments),
         "rollback" => handle_rollback_command(arguments),
@@ -512,6 +513,87 @@ fn handle_profile_remove_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile_name = safe_name(&profile);
     let safe_mod_id = safe_name(&mod_id);
     return remove_mod_from_profile_json(&game_root, ProfileModSelection { profile_name: &profile_name, mod_id: &safe_mod_id });
+}
+
+fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut profile: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("plan-run takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let plan = collect_run_plan(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&plan)
+            .map_err(|err| AppError::Tool(format!("serialize run plan: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("profile: {}", plan.profile);
+    println!(
+        "would copy: {} file(s), {} across {} root(s)",
+        plan.total_files,
+        human_bytes(plan.total_bytes),
+        plan.roots.len()
+    );
+    for root in &plan.roots
+    {
+        println!(
+            "  [{}] {} -> {} ({}): {} file(s), {}{}",
+            root.load_order,
+            root.source,
+            root.target,
+            root.kind,
+            root.files,
+            human_bytes(root.bytes),
+            if root.source_exists { "" } else { " [MISSING SOURCE]" }
+        );
+    }
+    if !plan.overwrites.is_empty()
+    {
+        println!("overwritten destinations (later load order wins):");
+        for target in plan.overwrites.iter().take(20)
+        {
+            println!("  {target}");
+        }
+        if plan.overwrites.len() > 20
+        {
+            println!("  ... and {} more", plan.overwrites.len() - 20);
+        }
+    }
+    if !plan.missing_sources.is_empty()
+    {
+        println!("missing sources:");
+        for source in &plan.missing_sources
+        {
+            println!("  {source}");
+        }
+    }
+    return Ok(());
 }
 
 fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError>

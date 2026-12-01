@@ -27,6 +27,7 @@ mod overwrite;
 mod preflight;
 mod profiles;
 mod rules;
+mod run_plan;
 mod saves;
 mod scan;
 mod separators;
@@ -95,6 +96,7 @@ pub(crate) use saves::{
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
+pub(crate) use run_plan::collect_run_plan;
 pub(crate) use rules::priority_constraints;
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
 pub(crate) use trash::{empty_trash, list_trash, restore_trash};
