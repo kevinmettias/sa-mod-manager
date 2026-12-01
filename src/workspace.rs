@@ -27,6 +27,7 @@ mod scan;
 mod separators;
 mod state;
 mod state_report;
+mod trash;
 
 pub(crate) use adopt::{AdoptReport, collect_adopt_report};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
@@ -41,7 +42,7 @@ pub(crate) use game::{
     CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
 };
 pub(crate) use game_version::detect_game_version;
-pub(crate) use gc::{DEFAULT_GC_KEEP, run_gc};
+pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{
@@ -81,3 +82,4 @@ pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};
+pub(crate) use trash::{empty_trash, list_trash, restore_trash};

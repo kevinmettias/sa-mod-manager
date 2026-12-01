@@ -404,12 +404,10 @@ fn journal_destination_state(
             fs::create_dir_all(parent)
                 .with_context(|| format!("create backup directory {}", parent.display()))?;
         }
-        // Back up the original by copying dest -> backup while hashing in one
-        // pass, avoiding a separate re-read of the backup just to hash it.
-        // `copy_and_hash` fsyncs the staged bytes before renaming them into place,
-        // so the backup's contents are already durable here â€” no reopen+fsync of
-        // the backup is needed before the destination is later overwritten.
-        let backup_hash = copy_and_hash(dest, &backup)?;
+        // Back up the original through a content-addressed store: identical
+        // originals are hardlinked instead of copied, so repeated runs over the
+        // same large data files do not multiply backup space.
+        let backup_hash = backup_original(dest, &backup, game_root)?;
         write_backup_line(journal, dest, &backup, &backup_hash)?;
     }
     else
@@ -417,6 +415,37 @@ fn journal_destination_state(
         write_new_line(journal, dest)?;
     }
     return Ok(());
+}
+
+/// Back up `dest` to `backup`, deduplicating identical originals through a
+/// content-addressed store. The returned hash is the FNV hash recorded in the
+/// journal.
+fn backup_original(dest: &Path, backup: &Path, game_root: &Path) -> Result<String, AppError>
+{
+    let hash = file_hash(dest)?;
+    let store_name = safe_name(hash.trim_start_matches("fnv64:"));
+    let store = state_directory(game_root)
+        .join("backup-store")
+        .join(store_name);
+    if let Some(parent) = store.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    if !store.is_file()
+    {
+        // The store copy is itself written through the same staged/atomic path.
+        copy_and_hash(dest, &store)?;
+    }
+    match fs::hard_link(&store, backup)
+    {
+        Ok(()) => {}
+        Err(_) => {
+            // Hardlinks can fail across volumes or on an unsupported filesystem;
+            // fall back to a real copy so rollback still has its backup.
+            copy_and_hash(&store, backup)?;
+        }
+    }
+    return Ok(hash);
 }
 
 /// Stream `source` to `dest` through one reused buffer, returning the FNV hash

@@ -3,9 +3,41 @@ use std::time::{Duration, SystemTime};
 
 /// Default number of recent transaction journals (and their backups) to keep.
 pub(crate) const DEFAULT_GC_KEEP: usize = 20;
+/// How long trashed state is kept before it is permanently deleted.
+pub(crate) const DEFAULT_TRASH_RETENTION_DAYS: u64 = 7;
 /// Transient staging/orphan folders younger than this are left alone, so an
 /// in-progress import or analysis is never pulled out from under itself.
 const MIN_TRANSIENT_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+/// Content-addressed backup-store entries are only a dedupe source; backups hold
+/// their own hardlinks, so old store entries are safe to remove.
+const BACKUP_STORE_RETENTION_DAYS: u64 = 90;
+
+#[derive(Clone, Debug)]
+pub(crate) struct GcOptions
+{
+    pub(crate) keep: usize,
+    pub(crate) max_bytes: Option<u64>,
+    pub(crate) max_age_days: Option<u64>,
+    pub(crate) trash_retention_days: u64,
+    /// Move pruned state to trash (recoverable) instead of deleting it.
+    pub(crate) trash: bool,
+    pub(crate) dry_run: bool,
+}
+
+impl Default for GcOptions
+{
+    fn default() -> Self
+    {
+        return Self {
+            keep: DEFAULT_GC_KEEP,
+            max_bytes: None,
+            max_age_days: None,
+            trash_retention_days: DEFAULT_TRASH_RETENTION_DAYS,
+            trash: true,
+            dry_run: false,
+        };
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct GcReport
@@ -14,7 +46,10 @@ pub(crate) struct GcReport
     pub(crate) backups: Vec<PathBuf>,
     pub(crate) staging: Vec<PathBuf>,
     pub(crate) orphan_sources: Vec<PathBuf>,
+    pub(crate) backup_store: Vec<PathBuf>,
     pub(crate) freed_bytes: u64,
+    pub(crate) trash_batches: Vec<PathBuf>,
+    pub(crate) expired_trash_bytes: u64,
 }
 
 impl GcReport
@@ -24,55 +59,80 @@ impl GcReport
         return self.journals.is_empty()
             && self.backups.is_empty()
             && self.staging.is_empty()
-            && self.orphan_sources.is_empty();
+            && self.orphan_sources.is_empty()
+            && self.backup_store.is_empty()
+            && self.expired_trash_bytes == 0;
     }
 
     pub(crate) fn summary(&self) -> String
     {
         return format!(
-            "{} journal(s), {} backup set(s), {} staging folder(s), {} orphan source folder(s); {} freed",
+            "{} journal(s), {} backup set(s), {} staging folder(s), {} orphan source folder(s), {} store entry(s); {} freed; {} expired trash",
             self.journals.len(),
             self.backups.len(),
             self.staging.len(),
             self.orphan_sources.len(),
-            human_bytes(self.freed_bytes)
+            self.backup_store.len(),
+            human_bytes(self.freed_bytes),
+            human_bytes(self.expired_trash_bytes)
         );
     }
 }
 
-/// Compute what `gc` would remove. Read-only: nothing is deleted until
-/// [`run_gc`] is called.
+/// Compute what `gc` would remove, keeping the newest `keep` transactions.
+#[cfg(test)]
 pub(crate) fn collect_gc(game_root: &Path, keep: usize) -> Result<GcReport, AppError>
+{
+    let options = GcOptions {
+        keep,
+        ..Default::default()
+    };
+    return collect_gc_with(game_root, &options);
+}
+
+pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<GcReport, AppError>
 {
     let state = state_directory(game_root);
     let mut report = GcReport::default();
-
     let protected = protected_txids(&state)?;
-    let mut journals = journals_by_age(&state)?;
-    // Keep the newest `keep` transactions (and never a protected/active one).
-    let mut kept = 0usize;
-    for (path, txid) in journals.drain(..)
+    let age_cutoff = options
+        .max_age_days
+        .map(|days| unix_now().saturating_sub(days * 24 * 60 * 60));
+
+    // Journals: keep the newest `keep` unprotected transactions unless they are
+    // older than the age cap.
+    let journals = journals_by_age(&state)?;
+    let mut ranked = 0usize;
+    let mut removed_txids: BTreeSet<String> = BTreeSet::new();
+    for (path, txid, modified_unix) in journals
     {
-        if protected.contains(&txid) || kept < keep
+        if protected.contains(&txid)
         {
-            if !protected.contains(&txid)
-            {
-                kept += 1;
-            }
             continue;
         }
-        report.freed_bytes += path_size(&path);
-        report.journals.push(path);
+        let too_old = age_cutoff
+            .map(|cutoff| modified_unix < cutoff)
+            .unwrap_or(false);
+        if ranked >= options.keep || too_old
+        {
+            report.freed_bytes += path_size(&path);
+            report.journals.push(path);
+            removed_txids.insert(txid);
+        }
+        else
+        {
+            ranked += 1;
+        }
     }
 
-    // Backups: remove those belonging to a removed journal, plus orphan backups
-    // that no journal references at all (safe: without a journal they cannot be
-    // rolled back).
-    let remaining: BTreeSet<String> = journals_by_age(&state)?
-        .into_iter()
-        .map(|(_, txid)| txid)
-        .collect();
+    // Backups: those belonging to a removed journal, orphans, and (for the size
+    // cap) the oldest remaining backups until the total fits.
     let backups_root = state.join("backups");
+    let all_journal_txids: BTreeSet<String> = journals_by_age(&state)?
+        .into_iter()
+        .map(|(_, txid, _)| txid)
+        .collect();
+    let mut backup_entries: Vec<(PathBuf, u64, u64)> = Vec::new(); // path, bytes, mtime
     if let Ok(entries) = fs::read_dir(&backups_root)
     {
         for entry in entries.filter_map(|entry| entry.ok())
@@ -83,43 +143,55 @@ pub(crate) fn collect_gc(game_root: &Path, keep: usize) -> Result<GcReport, AppE
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            let removed_journal = report
-                .journals
-                .iter()
-                .filter_map(|journal| journal.file_stem())
-                .filter_map(OsStr::to_str)
-                .any(|stem| stem == name);
-            let orphan = !remaining.contains(&name)
-                && !report
-                    .journals
-                    .iter()
-                    .filter_map(|journal| journal.file_stem())
-                    .filter_map(OsStr::to_str)
-                    .any(|stem| stem == name);
-            if removed_journal || orphan
+            let mtime = modified_unix(&path);
+            let bytes = path_size(&path);
+            let orphan = !all_journal_txids.contains(&name);
+            let too_old = age_cutoff.map(|cutoff| mtime < cutoff).unwrap_or(false);
+            if removed_txids.contains(&name) || orphan || too_old
             {
-                report.freed_bytes += path_size(&path);
+                report.freed_bytes += bytes;
                 report.backups.push(path);
+            }
+            else
+            {
+                backup_entries.push((path, bytes, mtime));
             }
         }
     }
+    if let Some(cap) = options.max_bytes
+    {
+        let mut remaining: u64 = backup_entries.iter().map(|(_, bytes, _)| *bytes).sum();
+        backup_entries.sort_by_key(|(_, _, mtime)| *mtime);
+        for (path, bytes, _) in backup_entries
+        {
+            if remaining <= cap
+            {
+                break;
+            }
+            remaining = remaining.saturating_sub(bytes);
+            report.freed_bytes += bytes;
+            report.backups.push(path);
+        }
+    }
 
-    // Staging folders are transient by definition; only old ones are removed.
+    // Staging and orphan import folders: only older than the transient window.
+    let staging_age = age_cutoff
+        .map(|cutoff| Duration::from_secs(unix_now().saturating_sub(cutoff)))
+        .map(|age| age.max(MIN_TRANSIENT_AGE))
+        .unwrap_or(MIN_TRANSIENT_AGE);
     let staging_root = state.join("staging");
     if let Ok(entries) = fs::read_dir(&staging_root)
     {
         for entry in entries.filter_map(|entry| entry.ok())
         {
             let path = entry.path();
-            if path.is_dir() && is_older_than(&path, MIN_TRANSIENT_AGE)
+            if path.is_dir() && is_older_than(&path, staging_age)
             {
                 report.freed_bytes += path_size(&path);
                 report.staging.push(path);
             }
         }
     }
-
-    // Failed/stale import and replacement folders inside the library.
     let library_root = state.join("library");
     if let Ok(entries) = fs::read_dir(&library_root)
     {
@@ -138,7 +210,7 @@ pub(crate) fn collect_gc(game_root: &Path, keep: usize) -> Result<GcReport, AppE
                     let name = candidate.file_name().to_string_lossy().to_string();
                     let transient = name.starts_with(".pending-source-")
                         || name.starts_with(".replaced-source-");
-                    if transient && is_older_than(&path, MIN_TRANSIENT_AGE)
+                    if transient && is_older_than(&path, staging_age)
                     {
                         report.freed_bytes += path_size(&path);
                         report.orphan_sources.push(path);
@@ -148,30 +220,99 @@ pub(crate) fn collect_gc(game_root: &Path, keep: usize) -> Result<GcReport, AppE
         }
     }
 
+    // Old content-addressed store entries: safe to drop because each backup has
+    // its own hardlink to the data.
+    let store_root = state.join("backup-store");
+    let store_age = Duration::from_secs(
+        options
+            .max_age_days
+            .unwrap_or(BACKUP_STORE_RETENTION_DAYS)
+            .max(1)
+            * 24
+            * 60
+            * 60,
+    );
+    if let Ok(entries) = fs::read_dir(&store_root)
+    {
+        for entry in entries.filter_map(|entry| entry.ok())
+        {
+            let path = entry.path();
+            if path.is_file() && is_older_than(&path, store_age)
+            {
+                report.freed_bytes += path_size(&path);
+                report.backup_store.push(path);
+            }
+        }
+    }
+
+    // Trash older than the retention window is permanently removed.
+    let trash_cutoff = unix_now().saturating_sub(options.trash_retention_days * 24 * 60 * 60);
+    if let Ok(batches) = super::trash::list_trash(game_root)
+    {
+        for batch in batches
+        {
+            if batch.created_unix <= trash_cutoff
+            {
+                report.expired_trash_bytes += batch.bytes;
+            }
+        }
+    }
     return Ok(report);
 }
 
-/// Apply [`collect_gc`]. `dry_run` computes the same report without deleting.
+/// Apply [`collect_gc`] with defaults.
 pub(crate) fn run_gc(game_root: &Path, keep: usize, dry_run: bool) -> Result<GcReport, AppError>
 {
-    let report = collect_gc(game_root, keep)?;
-    if dry_run
+    let options = GcOptions {
+        keep,
+        dry_run,
+        ..Default::default()
+    };
+    return run_gc_with(game_root, &options);
+}
+
+pub(crate) fn run_gc_with(game_root: &Path, options: &GcOptions) -> Result<GcReport, AppError>
+{
+    let mut report = collect_gc_with(game_root, options)?;
+    if options.dry_run
     {
         return Ok(report);
     }
-    for path in report
-        .journals
-        .iter()
-        .chain(report.backups.iter())
-        .chain(report.staging.iter())
-        .chain(report.orphan_sources.iter())
+    // Expire old trash first so the disk is actually reclaimed.
+    super::trash::prune_trash(game_root, options.trash_retention_days)?;
+    if options.trash
     {
-        remove_path(path)?;
+        for (kind, paths) in [
+            ("journals", &report.journals),
+            ("backups", &report.backups),
+            ("staging", &report.staging),
+            ("orphan-sources", &report.orphan_sources),
+            ("backup-store", &report.backup_store),
+        ]
+        {
+            if let Some(batch) = super::trash::move_paths_to_trash(game_root, kind, paths)?
+            {
+                report.trash_batches.push(batch);
+            }
+        }
+    }
+    else
+    {
+        for path in report
+            .journals
+            .iter()
+            .chain(report.backups.iter())
+            .chain(report.staging.iter())
+            .chain(report.orphan_sources.iter())
+            .chain(report.backup_store.iter())
+        {
+            remove_path(path)?;
+        }
     }
     return Ok(report);
 }
 
-fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String)>, AppError>
+fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String, u64)>, AppError>
 {
     let journals_root = state.join("journals");
     let mut journals: Vec<(SystemTime, PathBuf, String)> = Vec::new();
@@ -198,8 +339,24 @@ fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String)>, AppError>
     journals.sort_by(|left, right| right.0.cmp(&left.0));
     return Ok(journals
         .into_iter()
-        .map(|(_, path, txid)| (path, txid))
+        .map(|(modified, path, txid)| (path, txid, to_unix(modified)))
         .collect());
+}
+
+fn modified_unix(path: &Path) -> u64
+{
+    return fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .map(to_unix)
+        .unwrap_or(0);
+}
+
+fn to_unix(time: SystemTime) -> u64
+{
+    return time
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
 }
 
 /// Transactions that must not be garbage-collected: an active ephemeral run
@@ -291,7 +448,7 @@ mod tests
     use super::*;
 
     #[test]
-    fn keeps_newest_transactions_and_removes_older_backups()
+    fn keeps_newest_transactions_and_moves_older_to_trash()
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-gc-{}-{}",
@@ -313,13 +470,41 @@ mod tests
 
         let report = collect_gc(&root, 1).expect("collect");
         assert_eq!(report.journals.len(), 2, "only the newest is kept");
-        assert!(report.backups.len() >= 2);
 
-        run_gc(&root, 1, false).expect("run gc");
+        let applied = run_gc(&root, 1, false).expect("run gc");
         assert!(journals.join("new.journal").exists());
         assert!(!journals.join("old.journal").exists());
         assert!(backups.join("new").exists());
         assert!(!backups.join("old").exists());
+        assert!(!applied.trash_batches.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn size_cap_removes_oldest_remaining_backups()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-size-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("journals")).expect("create fixture");
+        for txid in ["a", "b"]
+        {
+            fs::write(state.join("journals").join(format!("{txid}.journal")), "version=1\n")
+                .expect("write fixture");
+            let backup = state.join("backups").join(txid);
+            fs::create_dir_all(&backup).expect("create fixture");
+            fs::write(backup.join("file.bin"), vec![0u8; 64]).expect("write fixture");
+        }
+        let options = GcOptions {
+            keep: 10,
+            max_bytes: Some(100),
+            ..Default::default()
+        };
+        let report = collect_gc_with(&root, &options).expect("collect");
+        assert_eq!(report.backups.len(), 1);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

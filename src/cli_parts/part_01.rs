@@ -238,6 +238,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "oiv" => handle_oiv_command(arguments),
         "preflight" => handle_preflight_command(arguments),
         "gc" => handle_gc_command(arguments),
+        "trash" => handle_trash_command(arguments),
         "mod" => handle_mod_command(arguments),
         "profile-for-save" => handle_profile_for_save_command(arguments),
         "reconstruct" => handle_reconstruct_command(arguments),

@@ -543,10 +543,109 @@ fn handle_reconstruct_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .unwrap_or_else(|| "list".to_string());
+    let mut restore_batch: Option<String> = None;
+    let mut force = false;
+    let mut yes = false;
+    let mut days: Option<u64> = None;
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--force" => force = true,
+            "--yes" => yes = true,
+            "--json" => json = true,
+            "--days" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--days requires a number"))?;
+                days = Some(
+                    value
+                        .parse::<u64>()
+                        .map_err(|_| usage_error("--days requires a number"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if restore_batch.is_some()
+                {
+                    return Err(usage_error("trash restore takes one batch name"));
+                }
+                restore_batch = Some(other.to_string());
+            }
+        }
+    }
+    match subcommand.as_str()
+    {
+        "list" => {
+            let batches = list_trash(&game_root)?;
+            if json
+            {
+                let text = serde_json::to_string_pretty(&batches)
+                    .map_err(|err| AppError::Tool(format!("serialize trash: {err}")))?;
+                println!("{text}");
+                return Ok(());
+            }
+            if batches.is_empty()
+            {
+                println!("trash is empty");
+            }
+            for batch in batches
+            {
+                println!(
+                    "{}  {}  {} file(s)  {}",
+                    batch.name,
+                    human_datetime(batch.created_unix),
+                    batch.entries.len(),
+                    human_bytes(batch.bytes)
+                );
+                for entry in &batch.entries
+                {
+                    println!("  {}", entry.original);
+                }
+            }
+            Ok(())
+        }
+        "restore" => {
+            let batch = restore_batch
+                .ok_or_else(|| usage_error("trash restore needs a batch name"))?;
+            let restored = restore_trash(&game_root, &batch, force)?;
+            println!("restored {restored} item(s) from {batch}");
+            Ok(())
+        }
+        "empty" => {
+            if !yes
+            {
+                return Err(usage_error("trash empty is permanent; re-run with --yes"));
+            }
+            let (batches, bytes) = empty_trash(&game_root, days)?;
+            println!("emptied {batches} batch(es), freed {}", human_bytes(bytes));
+            Ok(())
+        }
+        other => Err(usage_error(&format!(
+            "unknown trash subcommand `{other}`; expected list, restore, or empty"
+        ))),
+    }
+}
+
 fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let mut keep = DEFAULT_GC_KEEP;
-    let mut dry_run = false;
+    let mut options = GcOptions::default();
     let mut json = false;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
@@ -558,11 +657,36 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
                 let value = iter
                     .next()
                     .ok_or_else(|| usage_error("--keep requires a count"))?;
-                keep = value
+                options.keep = value
                     .parse::<usize>()
                     .map_err(|_| usage_error("--keep requires a non-negative integer"))?;
             }
-            "--dry-run" => dry_run = true,
+            "--max-bytes" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--max-bytes requires a size (e.g. 20gb)"))?;
+                options.max_bytes = Some(parse_size(&value)?);
+            }
+            "--max-age-days" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--max-age-days requires a number"))?;
+                options.max_age_days = Some(
+                    value
+                        .parse::<u64>()
+                        .map_err(|_| usage_error("--max-age-days requires a number"))?,
+                );
+            }
+            "--trash-retention-days" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--trash-retention-days requires a number"))?;
+                options.trash_retention_days = value
+                    .parse::<u64>()
+                    .map_err(|_| usage_error("--trash-retention-days requires a number"))?;
+            }
+            "--permanent" => options.trash = false,
+            "--dry-run" => options.dry_run = true,
             "--json" => json = true,
             GAME_FLAG => {
                 let value = iter
@@ -575,17 +699,23 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         }
     }
-    let report = run_gc(&game_root, keep, dry_run)?;
+    let report = run_gc_with(&game_root, &options)?;
     if json
     {
         let document = serde_json::json!({
-            "dry_run": dry_run,
-            "keep": keep,
+            "dry_run": options.dry_run,
+            "keep": options.keep,
+            "max_bytes": options.max_bytes,
+            "max_age_days": options.max_age_days,
+            "trash": options.trash,
             "journals": report.journals.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "backups": report.backups.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "staging": report.staging.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "orphan_sources": report.orphan_sources.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "backup_store": report.backup_store.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+            "trash_batches": report.trash_batches.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
             "freed_bytes": report.freed_bytes,
+            "expired_trash_bytes": report.expired_trash_bytes,
         });
         let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize gc: {err}")))?;
@@ -598,7 +728,11 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     else
     {
-        println!("{}: {}", if dry_run { "would free" } else { "freed" }, report.summary());
+        println!(
+            "{}: {}",
+            if options.dry_run { "would free" } else { "freed" },
+            report.summary()
+        );
         for path in &report.journals
         {
             println!("  journal {}", path.display());
@@ -615,8 +749,55 @@ fn handle_gc_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             println!("  source  {}", path.display());
         }
+        for path in &report.backup_store
+        {
+            println!("  store   {}", path.display());
+        }
+        for batch in &report.trash_batches
+        {
+            println!("  trash   {}", batch.display());
+        }
+        if options.trash && !options.dry_run && !report.trash_batches.is_empty()
+        {
+            println!("restore with `trash restore <batch>`; old trash expires after {} day(s)", options.trash_retention_days);
+        }
     }
     return Ok(());
+}
+
+/// Parse `10`, `512mb`, `20gb`, or `1tb` (case-insensitive) into bytes.
+fn parse_size(value: &str) -> Result<u64, AppError>
+{
+    let lower = value.trim().to_ascii_lowercase();
+    let (number, multiplier) = if let Some(number) = lower.strip_suffix("tb")
+    {
+        (number, 1024u64 * 1024 * 1024 * 1024)
+    }
+    else if let Some(number) = lower.strip_suffix("gb")
+    {
+        (number, 1024u64 * 1024 * 1024)
+    }
+    else if let Some(number) = lower.strip_suffix("mb")
+    {
+        (number, 1024u64 * 1024)
+    }
+    else if let Some(number) = lower.strip_suffix("kb")
+    {
+        (number, 1024u64)
+    }
+    else
+    {
+        (lower.as_str(), 1u64)
+    };
+    let parsed = number
+        .trim()
+        .parse::<f64>()
+        .map_err(|_| usage_error("--max-bytes requires a size such as 20gb"))?;
+    if !parsed.is_finite() || parsed < 0.0
+    {
+        return Err(usage_error("--max-bytes requires a non-negative size"));
+    }
+    return Ok((parsed * multiplier as f64) as u64);
 }
 
 fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>

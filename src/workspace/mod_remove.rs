@@ -9,6 +9,7 @@ pub(crate) struct ModRemoval
     pub(crate) library_dir: Option<PathBuf>,
     pub(crate) profiles: Vec<String>,
     pub(crate) bytes: u64,
+    pub(crate) trash_batches: Vec<PathBuf>,
 }
 
 pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemoval, AppError>
@@ -23,6 +24,7 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
         library_dir: library_dir.is_dir().then_some(library_dir.clone()),
         profiles: Vec::new(),
         bytes: 0,
+        trash_batches: Vec::new(),
     };
     if let Some(path) = &removal.config_dir
     {
@@ -83,6 +85,19 @@ pub(crate) fn remove_mod(
     let mut removal = plan_mod_removal(game_root, mod_id)?;
     let state = state_directory(game_root);
     let profiles_dir = state.join("profiles");
+    let profile_paths: Vec<PathBuf> = removal
+        .profiles
+        .iter()
+        .map(|name| profiles_dir.join(format!("{name}.json")))
+        .collect();
+    // Keep the pre-removal profile files recoverable before rewriting them.
+    if let Some(batch) = crate::workspace::trash::copy_paths_to_trash(
+        game_root,
+        "profiles",
+        &profile_paths,
+    )? {
+        removal.trash_batches.push(batch);
+    }
     for profile_name in removal.profiles.clone()
     {
         let path = profiles_dir.join(format!("{profile_name}.json"));
@@ -103,13 +118,17 @@ pub(crate) fn remove_mod(
         }
     }
     if let Some(path) = &removal.config_dir
+        && let Some(batch) =
+            crate::workspace::trash::move_paths_to_trash(game_root, "mod-config", std::slice::from_ref(path))?
     {
-        fs::remove_dir_all(path).with_context(|| format!("remove {}", path.display()))?;
+        removal.trash_batches.push(batch);
     }
     if !keep_library
         && let Some(path) = &removal.library_dir
+        && let Some(batch) =
+            crate::workspace::trash::move_paths_to_trash(game_root, "mod-library", std::slice::from_ref(path))?
     {
-        fs::remove_dir_all(path).with_context(|| format!("remove {}", path.display()))?;
+        removal.trash_batches.push(batch);
     }
     if keep_library
     {
