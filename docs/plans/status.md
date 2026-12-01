@@ -302,6 +302,12 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A twelfth GTA V batch (a car shipped as FiveM server assets, a loose
+`dlc.rpf` and an `.oiv`) extended the install-mode family to distribution
+targets (`FiveM`, `SP`, `MP`, single-/multi-player spellings), so the same
+content offered for different runtimes is one mutually exclusive option group.
+Verified on the real package; analysis test covers the FiveM/SP pair.
+
 An executable-payload pass closed the other recorded SA stress item: a package
 file that matches the target install's declared executables (any variant of
 the discovered install) is now an explicit `game executable` manual step with

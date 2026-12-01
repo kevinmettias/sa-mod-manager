@@ -41,6 +41,7 @@ The profile is a test fixture; restore the real profile with
 | 9 | GTA V cars: Pagani Huayra BC (`[Add-On]`/`[Replace]`), Mercedes 300SL Gullwing (`Add-on`/`Replace` under a wrapper), Ford GT (`ADD-ON`/`REPLACE` under a wrapper + `INSTRUCTION.txt`) | 3 imported into the GTA V `stress-test` profile. Add-on/replace choices detected at any depth, documentation filtered from payload naming, and `dlcpacks/<name>/dlc.rpf` gives the registration guidance (F20-F22) |
 | 10 | GTA V cars: Lamborghini Veneno (wrapper + single `.oiv`); `465626-LINK.zip` (a `.txt` link placeholder) | Veneno imported (nested `.oiv` is a manual OpenIV package). LINK.zip surveyed: it parses as an empty package, which the import now refuses (F23) |
 | 11 | GTA V sounds: `RSE5.3_Full` (two `.oiv` variants, four `Fivem Files/*.rpf`, a readme table describing each) | Imported into the GTA V `stress-test` profile: 6 manual steps, each now carrying its readme description as evidence (F24) |
+| 12 | GTA V car: `df3b5a-765ltv2` (`765ltv2/FiveM/…` server stream assets, `765ltv2/SP/dlc.rpf`, `765ltv2/SP - OIV/765lt.oiv`, `template.rar`) | Imported into the GTA V `stress-test` profile. FiveM, SP and SP-OIV are one mutually exclusive install-mode choice (F27) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -456,6 +457,22 @@ matched when the game root is unknown. Verified on the real package: the
 executable step carries its readme line ("Somente para gta_sa.exe 1.0 US…"),
 and the `.pdb`/DLL/folder now surface through the regular safety net with their
 readme lines too. Unit test covers the executable listing rule.
+
+### F27. Single-player and FiveM distributions were installed side by side
+
+`E:/Mods/Gta 5/Cars/df3b5a-765ltv2.rar` ships the same car three ways:
+`765ltv2/FiveM/…` (server stream assets), `765ltv2/SP/dlc.rpf` (single-player
+archive) and `765ltv2/SP - OIV/765lt.oiv` (OpenIV package). No option group was
+detected, so nothing marked them as alternatives.
+
+Fix: the install-mode family (already used for add-on/replace, F20) now covers
+distribution targets — `FiveM`, `SP`, `MP`, single-player/multiplayer
+spellings — so sibling folders describing the same content for different
+runtimes are one mutually exclusive choice, grouped at any depth under their
+shared parent. Verified on the real package (`analyze` reports
+`765ltv2/FiveM`, `765ltv2/SP`, `765ltv2/SP - OIV` as options); analysis test
+covers the FiveM/SP pair. Both SP forms remain manual OpenIV/dlc-pack steps, so
+the choice is informational until the user picks with `--include`.
 
 ## Open GTA IV findings
 

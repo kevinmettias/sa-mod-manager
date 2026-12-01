@@ -520,14 +520,29 @@ fn variant_family_key(folder: &str) -> Option<String>
             remaining.join(" ")
         });
     }
-    // Additive and replacement payloads are one distribution choice, however
-    // the folder spells it (`[Add-On]`, `Add-on`, `ADD-ON`, `Replace`).
-    let is_add_on = tokens.windows(2).any(|pair| pair == ["add", "on"])
-        || tokens.iter().any(|token| *token == "addon");
-    let is_replace = tokens
-        .iter()
-        .any(|token| *token == "replace" || *token == "replacement");
-    if is_add_on || is_replace
+    // Distribution modes are one choice per package: additive vs replacement
+    // content, and single-player vs multiplayer-server content. Siblings are
+    // grouped whatever the folder spelling (`[Add-On]`, `Replace`, `FiveM`,
+    // `SP - OIV`, `Multiplayer`).
+    let is_install_mode = tokens.windows(2).any(|pair| {
+        pair == ["add", "on"]
+            || pair == ["five", "m"]
+            || pair == ["single", "player"]
+            || pair == ["multi", "player"]
+    }) || tokens.iter().any(|token| {
+        matches!(
+            *token,
+            "addon"
+                | "replace"
+                | "replacement"
+                | "fivem"
+                | "sp"
+                | "mp"
+                | "singleplayer"
+                | "multiplayer"
+        )
+    });
+    if is_install_mode
     {
         return Some("kind:install-mode".to_string());
     }

@@ -492,3 +492,32 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn single_player_and_fivem_folders_are_options()
+    {
+        let root = test_root("installation_modes");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("modes-car.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("765ltv2/FiveM/765lt/stream/765lt.yft", "model"),
+                ("765ltv2/SP - OIV/765lt.oiv", "archive"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("FiveM")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("SP - OIV")),
+            "options: {options:?}"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
