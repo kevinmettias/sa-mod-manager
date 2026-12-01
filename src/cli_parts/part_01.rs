@@ -323,11 +323,18 @@ fn handle_analyze_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_dry_install_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let mut arguments = arguments;
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--all-options");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
-    let options = options_from_cli_arguments(cursor)?;
+    let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     let report = analyze_package(&package_path, &options.game_root)?;
+    if include_all_options
+    {
+        options.includes.extend(detected_option_sources(&report));
+    }
     let plan = build_install_plan(&report, &options);
     print_install_plan(&plan);
     if options.write_manifest
@@ -345,7 +352,8 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut arguments = arguments;
     let permanent = arguments.iter().any(|arg| arg == "--permanent");
     let force = arguments.iter().any(|arg| arg == "--force");
-    arguments.retain(|arg| arg != "--permanent" && arg != "--force");
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--permanent" && arg != "--force" && arg != "--all-options");
     if !permanent
     {
         return Err(usage_error(
@@ -354,9 +362,13 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
-    let options = options_from_cli_arguments(cursor)?;
+    let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     let report = analyze_package(&package_path, &options.game_root)?;
+    if include_all_options
+    {
+        options.includes.extend(detected_option_sources(&report));
+    }
     let mut preflight_overrides = Vec::new();
     if let Some(shape) = report.shape
         && shape.needs_review()
@@ -382,22 +394,32 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let mut arguments = arguments;
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--all-options");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
-    let options = options_from_cli_arguments(cursor)?;
+    let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     let report = analyze_package(&package_path, &options.game_root)?;
+    if include_all_options
+    {
+        options.includes.extend(detected_option_sources(&report));
+    }
     let plan = build_install_plan(&report, &options);
     return write_mod_config_json(&report, &plan);
 }
 
 fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let mut arguments = arguments;
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--all-options");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
-    return import_package(&package_path, &options);
+    return import_package_with_options(&package_path, &options, include_all_options);
 }
 
 fn handle_profile_json_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -41,7 +41,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  dry-install <package> [options]  Build a no-write install plan",
     "  install <package> --permanent [--force]   Apply plan with backups and a journal",
     "  config-new <package> [options]   Write human-editable mod JSON config",
-    "  import <package> [options]       Pre-extract package into library and write mod JSON",
+    "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects detected option groups)",
     "  profile-json <name> [game-root]  Write human-editable profile JSON",
     "  profile-add <profile> <mod.json> Add mod config to profile JSON",
     "  profile-show <profile> [--game]  Show enabled mods and load order",

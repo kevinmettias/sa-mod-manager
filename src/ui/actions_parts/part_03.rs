@@ -413,6 +413,7 @@ impl SanAndreasModUi
         }
         let profile = self.selected_profile.to_owned();
         let game_root = self.game_root();
+        let include_all_options = self.inputs.include_all_options;
         // Extraction + copy into the library can be slow; run it off the UI thread.
         self.spawn_task(ctx, "importing package", move || {
             let options = CommandOptions {
@@ -422,7 +423,7 @@ impl SanAndreasModUi
                 excludes: BTreeSet::new(),
                 write_manifest: false,
             };
-            let import_result = import_package(&package, &options);
+            let import_result = import_package_with_options(&package, &options, include_all_options);
             TaskResult::Import(import_result)
         });
     }

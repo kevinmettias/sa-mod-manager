@@ -22,6 +22,19 @@ pub(crate) struct AnalyzeOptions
     pub(crate) deep: bool,
 }
 
+/// Option-group source roots detected in a package, normalized for `--include`.
+/// Used by `--all-options` so optional folders are a deliberate choice rather
+/// than silently skipped.
+pub(crate) fn detected_option_sources(report: &PackageReport) -> BTreeSet<String>
+{
+    return report
+        .option_groups
+        .iter()
+        .map(|option| normalize_path(option))
+        .filter(|option| !option.is_empty() && option != ".")
+        .collect();
+}
+
 pub(crate) fn analyze_package(package: &Path, game_root: &Path) -> Result<PackageReport, AppError>
 {
     return analyze_package_with_options(package, game_root, AnalyzeOptions::default());

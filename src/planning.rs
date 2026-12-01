@@ -10,7 +10,9 @@ mod run;
 mod run_lock;
 mod run_outcome;
 
-pub(crate) use analysis::{AnalyzeOptions, analyze_package, analyze_package_with_options};
+pub(crate) use analysis::{
+    AnalyzeOptions, analyze_package, analyze_package_with_options, detected_option_sources,
+};
 pub(crate) use apply::{apply_install_plan, apply_install_plan_with_overrides};
 pub(crate) use build::{
     ReadmeCopyInstallRoot, build_install_plan, readme_copy_install_root, sort_operations_for_apply,

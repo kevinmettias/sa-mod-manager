@@ -382,6 +382,11 @@ impl SanAndreasModUi
             "Deep inspect nested archives",
         )
         .on_hover_text("List archives inside the package and report their shapes (bounded by depth and size)");
+        ui.checkbox(
+            &mut self.inputs.include_all_options,
+            "Include all detected option groups",
+        )
+        .on_hover_text("Import optional/language/settings folders too; leaves the choice recorded in mod.json");
         let idle = !self.is_busy();
         ui.horizontal(|ui| {
             if ui

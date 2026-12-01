@@ -4,6 +4,17 @@ const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
 pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result<(), AppError>
 {
+    return import_package_with_options(package, options, false);
+}
+
+/// Import a package, optionally selecting every detected option group. The
+/// chosen roots are persisted in `mod.json`, so the option decision survives.
+pub(crate) fn import_package_with_options(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+) -> Result<(), AppError>
+{
     ensure_gta_install(&options.game_root)?;
     ensure_state(&options.game_root)?;
     let report = analyze_package(package, &options.game_root)?;
@@ -14,7 +25,18 @@ pub(crate) fn import_package(package: &Path, options: &CommandOptions) -> Result
             package.display()
         )));
     }
-    let plan = build_install_plan(&report, options);
+    let mut effective_options = options.clone();
+    if include_all_options
+    {
+        let options_detected = detected_option_sources(&report);
+        let count = options_detected.len();
+        effective_options.includes.extend(options_detected);
+        if count > 0
+        {
+            println!("included {count} detected option group(s)");
+        }
+    }
+    let plan = build_install_plan(&report, &effective_options);
     let package_id = plan.package_id.clone();
     let library_root = state_directory(&options.game_root)
         .join("library")

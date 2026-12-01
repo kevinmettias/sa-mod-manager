@@ -142,6 +142,26 @@
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn detected_option_sources_lists_optional_folders()
+    {
+        let root = test_root("detected_options");
+        let package = root.join("options");
+        fs::create_dir_all(package.join("Optional").join("Extra"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(package.join("data"))
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(package.join("Optional").join("Extra").join("x.txd"), "texture")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::write(package.join("data").join("handling.cfg"), "handling")
+            .expect("the test fixture is created before this assertion reads it");
+        let report = analyze_package(&package, &root).expect("the test fixture is created before this assertion reads it");
+        assert!(report.option_groups.iter().any(|option| option.to_ascii_lowercase().contains("optional")));
+        let sources = detected_option_sources(&report);
+        assert!(sources.iter().any(|source| source.to_ascii_lowercase().contains("optional")));
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn analyze_package_error(package: &Path, root: &Path) -> AppError
     {
         return analyze_package(package, root)

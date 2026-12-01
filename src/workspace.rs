@@ -53,7 +53,7 @@ pub(crate) use game::{
 pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcReport, collect_gc, run_gc};
 pub(crate) use infrastructure::{InfrastructureItem, inspect_infrastructure};
-pub(crate) use import::{import_package, read_import_manifest, target_template};
+pub(crate) use import::{import_package, import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{
     GameInstance, instance_registry_path, load_instances, register_installs, render_instances,
     resolve_instance_root,

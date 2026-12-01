@@ -98,6 +98,8 @@ pub(super) struct UiInputs
     pub(super) variant: String,
     pub(super) import_path: String,
     pub(super) deep_inspect: bool,
+    /// Import every detected option group instead of skipping optional folders.
+    pub(super) include_all_options: bool,
     pub(super) new_profile: String,
     pub(super) copy_profile: String,
     pub(super) rename_profile: String,
