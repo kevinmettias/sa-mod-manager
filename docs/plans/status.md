@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A fifteenth GTA IV batch (Console.HUD, Console.Peds, SupremacyArms) fixed two
+placement/reporting defects: base and episode overlay trees
+(`update/common` beside `update/TBoGT/common`) are cumulative rather than
+mutually exclusive options (the variant-token exclusion now checks every path
+segment), and extensionless file names (`WEAPONS`, `EXPLOSIONS`) no longer
+match ordinary prose as readme evidence. Both verified on the real packages;
+tests cover each.
+
 A fourteenth GTA IV batch (FusionFix, Rivers of Blood, iCEnhancer, plus the
 multi-volume Fusion Overloader pack) added two general fixes: later volumes of
 a `…partN` split archive are refused with guidance to import the first volume

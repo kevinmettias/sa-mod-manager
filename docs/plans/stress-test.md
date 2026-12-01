@@ -44,6 +44,7 @@ The profile is a test fixture; restore the real profile with
 | 12 | GTA V car: `df3b5a-765ltv2` (`765ltv2/FiveM/…` server stream assets, `765ltv2/SP/dlc.rpf`, `765ltv2/SP - OIV/765lt.oiv`, `template.rar`) | Imported into the GTA V `stress-test` profile. FiveM, SP and SP-OIV are one mutually exclusive install-mode choice (F27) |
 | 13 | GTA IV: `enbseries_gta4_v0163` (`Injector version/`, `Wrapper version/`), `stutter and low fps fix DXVK 2.3` (proxy DLL wrapper), `ZolikaPatch_v7.65` (`ZolikaPatch.asi` + `.ini`, bundled `PlayGTAIV.exe`) | 3 imported into the GTA IV `stress-test` profile. A config beside its plugin now follows it (F29); wrapper/injector and architecture folders recorded as the next option-family gap (F30) |
 | 14 | GTA IV: `Fusion Fix-234`, `Rivers of blood v 4.3`, `iCEnhancer 3.0 Natural`; `_2026-pack` multi-volume `Installation.through.Fusion.Overloader.part1–3.rar` | 3 imported into the GTA IV `stress-test` profile (OpenIV `.img`/`.wtd` and `.oiv` manual steps). Later volumes are refused with guidance (F31); readme evidence no longer matches generic prose (F32). The 2.3 GB multi-volume set was integrity-tested (`7z t`: 51 files) but not imported — size |
+| 15 | GTA IV: `_2026-pack/Console.HUD.zip` (`update/common/data/hud.dat` + `update/TBoGT/common/data/hud.dat`), `Console.Peds.zip`, `SupremacyArms` (`.asi`-less payload with `Sounds/WEAPONS`, `Sounds/EXPLOSIONS`, `WeaponInfo.xml`) | 3 imported into the GTA IV `stress-test` profile. Base+episode overlay trees are cumulative, not choices (F33); extensionless file names are no longer readme evidence (F34) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ## Findings and fixes
@@ -557,6 +558,33 @@ a space, hyphen or underscore (`Fivem Files` qualifies, `textures` does not),
 in addition to the existing generic-name list. Verified on the real package
 (the 661 manual `.wtd` steps no longer carry the blood-textures line); analysis
 test covers the generic-folder negative alongside the existing positive.
+
+### F33. Base and episode overlay trees were marked as alternatives
+
+`E:/Mods/GTA 4/_2026-pack/Console.HUD.zip` ships
+`update/common/data/hud.dat` beside `update/TBoGT/common/data/hud.dat`. The
+shared-payload alternative detector excluded variant folders only when they
+were the **first** source segment, so `update/TBoGT/common` slipped through and
+both overlay trees were marked mutually exclusive options — a reviewed import
+would install neither unless one was explicitly included, although they are
+cumulative (base game + episode).
+
+Fix: a candidate whose source path contains a variant-token segment anywhere
+(`IV`, `EFLC`, `TBoGT`, `TLAD`, GTA V `legacy`/`enhanced`) is never treated as
+an alternative. Verified on the real package: no option groups, both
+`update/common` and `update/TBoGT/common` roots enabled; analysis test covers
+the pair.
+
+### F34. Extensionless file names matched prose as readme evidence
+
+`E:/Mods/GTA 4/SupremacyArms-338-3-0-1712580962.rar` ships extensionless
+`Sounds/WEAPONS` and `Sounds/EXPLOSIONS`; the F24 evidence pass attached the
+readme's intro sentence ("…balanced weapons…explosion sounds…") to both
+because those ordinary words appear in prose.
+
+Fix: only file names carrying an extension are evidence keys; an extensionless
+name is an ordinary word. Verified on the real package (both manual steps now
+have no readme line); analysis test covers it.
 
 ## Open GTA IV findings
 

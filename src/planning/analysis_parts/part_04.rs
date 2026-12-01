@@ -443,13 +443,20 @@ fn mark_shared_payload_options(
     for candidate in roots.values()
     {
         let source = candidate.source_root.trim_matches('/');
-        let Some((top, _)) = source.split_once('/') else {
-            continue;
-        };
         if source == "."
-            || variant_tokens
+        {
+            continue;
+        }
+        // Episode/variant trees are cumulative parts of one install, so a
+        // payload inside one is never the alternative to another. The token
+        // can be any path segment (`update/TBoGT/common` beside
+        // `update/common`), not only the first.
+        let has_variant_segment = source.split('/').any(|segment| {
+            variant_tokens
                 .iter()
-                .any(|token| token.eq_ignore_ascii_case(top))
+                .any(|token| token.eq_ignore_ascii_case(segment))
+        });
+        if has_variant_segment
         {
             continue;
         }

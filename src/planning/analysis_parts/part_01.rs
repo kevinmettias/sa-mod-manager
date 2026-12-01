@@ -420,7 +420,12 @@ fn payload_evidence_keys(path: &str) -> Vec<String>
     let Some(name) = parts.last() else {
         return keys;
     };
-    keys.push((*name).to_string());
+    // An extensionless name (`WEAPONS`, `EXPLOSIONS`) is an ordinary word and
+    // matches prose; only names with an extension are strong evidence keys.
+    if name.contains('.')
+    {
+        keys.push((*name).to_string());
+    }
     if parts.len() >= 2
     {
         let parent = parts[parts.len() - 2];

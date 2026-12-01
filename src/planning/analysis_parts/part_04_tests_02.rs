@@ -700,3 +700,63 @@
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn episode_overlay_trees_are_not_alternatives()
+    {
+        let root = test_root("episode_overlays");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("console-hud.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("update/common/data/hud.dat", "hud"),
+                ("update/TBoGT/common/data/hud.dat", "hud"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report.option_groups.is_empty(),
+            "base and episode overlays are cumulative, not choices: {:?}",
+            report.option_groups
+        );
+        assert_eq!(report.install_candidates.len(), 2);
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn extensionless_file_names_are_not_readme_evidence()
+    {
+        let root = test_root("extensionless_evidence");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("sounds.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Mod/Sounds/WEAPONS", "audio"),
+                ("Mod/Tool.asi", "plugin"),
+                (
+                    "Installation and Info.txt",
+                    "SupremacyArms offers balanced weapons and new explosion sounds.\n",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let payload = report
+            .manual_payloads
+            .iter()
+            .find(|payload| payload.path.ends_with("WEAPONS"))
+            .expect("the extensionless file is a manual payload");
+        assert!(
+            payload.readme_evidence.is_none(),
+            "an ordinary word is not evidence: {:?}",
+            payload.readme_evidence
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
