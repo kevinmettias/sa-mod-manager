@@ -478,6 +478,24 @@ pub(crate) fn apply_adopt(
     });
 }
 
+/// Where an adopted live folder should materialize. It is an identity root (the
+/// source already is the destination), so a run skips identical files instead
+/// of copying them.
+fn local_package_root(candidate: &AdoptCandidate, gta_iv: bool) -> (String, &'static str)
+{
+    if gta_iv
+    {
+        let kind = match candidate.folder.as_str()
+        {
+            "plugins" => "plugin",
+            "scripts" => "scripts",
+            _ => "direct_managed",
+        };
+        return (candidate.folder.clone(), kind);
+    }
+    return (format!("modloader/{}", candidate.folder), "modloader");
+}
+
 fn create_local_package(
     game_root: &Path,
     candidate: &AdoptCandidate,
@@ -511,6 +529,13 @@ fn create_local_package(
 
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
+    // Adopted roots keep pointing at the live folder. On GTA IV that is the
+    // folder itself (`plugins/`, `scripts/`, `update/`), not a ModLoader
+    // sandbox that does not exist there.
+    let gta_iv = discover_install_at(game_root)
+        .map(|install| install.adapter == GameAdapterId::GtaIv)
+        .unwrap_or(false);
+    let (target, kind) = local_package_root(candidate, gta_iv);
     let config = serde_json::json!({
         "version": 1,
         "id": id,
@@ -522,8 +547,8 @@ fn create_local_package(
         "review": "auto",
         "install_roots": [{
             "source": ".",
-            "target": format!("modloader/{}", candidate.folder),
-            "kind": "modloader",
+            "target": target,
+            "kind": kind,
             "enabled": true,
             "optional": false
         }]
@@ -549,6 +574,50 @@ fn config_id(path: &Path) -> Option<String>
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn gta_iv_adopt_targets_live_folders_without_a_modloader_path()
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-iv-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join("plugins")).expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("plugins").join("Mod.asi"), b"asi")
+            .expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(game_root.join("scripts")).expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("scripts").join("My.net.dll"), b"dll")
+            .expect("the test fixture is created before this assertion reads it");
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
+
+        apply_adopt(&game_root, "adopted-iv", false).expect("adopt applies");
+
+        let profile = read_profile_json(
+            &state_directory(&game_root)
+                .join("profiles")
+                .join("adopted-iv.json"),
+        )
+        .expect("profile was written");
+        let mut targets: Vec<String> = Vec::new();
+        for entry in &profile.mods
+        {
+            let config = read_mod_config_json(&entry.config).expect("mod config was written");
+            for root in &config.install_roots
+            {
+                // GTA IV has no modloader folder; adopted roots point at the
+                // live plugins/, scripts/ (or update/) folders.
+                assert_ne!(root.kind, "modloader");
+                targets.push(root.target.clone());
+            }
+        }
+        targets.sort();
+        assert_eq!(targets, vec!["plugins".to_string(), "scripts".to_string()]);
+        fs::remove_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
 
     #[test]
     fn adopts_modloader_folders_without_copying()
