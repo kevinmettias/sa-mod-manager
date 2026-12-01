@@ -305,9 +305,12 @@ JSON, so the durable state record shows what still needs OpenIV/patcher work.
 A doctor/adopt audit on the live SA stress profile found 0 errors and 0
 warnings, but the suggested `adopt --merge` for three unmanaged ModLoader
 folders is a no-op: each matches an already-imported mod whose roots target the
-game root, so neither ownership nor adoption changes. Recorded as open finding
-F43 with the exact root evidence; changing a matched mod's roots affects every
-profile, so the fix is an owner decision. Doctor also reports a pending
+game root. The doctor side is fixed: such a folder now gets a
+`modloader.unmanaged_matched_folder` finding that names the matched mod, the
+targets its roots use, and a fix that does not suggest the no-op; the generic
+adopt suggestion covers only unmatched folders (verified on the live install;
+unit test covers both). The identity-root semantics for matched folders remain
+an owner decision (F43). Doctor also reports a pending
 real-profile run journal (`run-save-july-2026…`, prepared 2026-12-01 01:34
 UTC), which the end-of-run cleanup covers.
 

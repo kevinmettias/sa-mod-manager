@@ -870,7 +870,7 @@ fn matchable_mods(game_root: &Path, enabled: &[&ProfileModEntry]) -> Vec<Matchab
 
 /// Lowercase and treat `_`, `-` and `.` as spaces so `proper_fixes` matches
 /// `Proper Fixes` and `priority-proper-fixes` style tokens stay equivalent.
-fn normalize_match_text(value: &str) -> String
+pub(crate) fn normalize_match_text(value: &str) -> String
 {
     let mapped: String = value
         .to_ascii_lowercase()

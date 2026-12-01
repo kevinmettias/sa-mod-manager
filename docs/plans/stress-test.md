@@ -709,7 +709,7 @@ main ModLoader tree, and without that exclusion the *main* payload became the
 only the conditional is optional and the main tree stays a normal root; tests
 cover the option and the alternative exclusion.
 
-### F43. Doctor's adopt suggestion cannot model a matched live folder (open)
+### F43. Doctor's adopt suggestion cannot model a matched live folder (doctor fixed; identity-root decision open)
 
 Doctor on the live SA stress profile reports three unmanaged ModLoader folders
 — `Immersive Weapons Pack`, `LivelyTrailers`, `Open Limit Adjuster` — and
@@ -729,13 +729,16 @@ Doctor's ownership test reads only `install_roots[].target` values starting
 folder, and adopt refuses to add a local package for a folder whose name
 matches an existing mod.
 
-Proposed layer: the profile/adopt layer should model a matched live folder as
-a per-profile identity root (`source = modloader/<folder>`, target =
-`modloader/<folder>`) when the imported mod's roots do not already own it, or
-doctor should say that adoption cannot change the folder and why (roots target
-the game root), instead of suggesting a command that is a no-op. Not
-implemented here: changing a matched mod's roots affects every profile using
-it, so the decision belongs to the owner.
+Doctor side (done): a live folder that names an imported mod whose roots do
+not own it now gets its own `modloader.unmanaged_matched_folder` finding —
+naming the matched mod and the targets its roots use, and replacing the
+no-op adopt suggestion with "Review the matched mod's install roots, or adopt
+this folder as its own local package". The generic adopt suggestion now covers
+only folders nothing matches (verified on the live install: all three folders
+report the matched form; unit test covers both). Remaining owner decision: the
+profile/adopt layer could model a matched live folder as a per-profile
+identity root (`source = modloader/<folder>`, target = `modloader/<folder>`),
+but changing a matched mod's roots affects every profile using it.
 
 ## Open GTA IV findings
 

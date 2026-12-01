@@ -1248,6 +1248,10 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         return;
     };
     let mut owned: BTreeSet<String> = BTreeSet::new();
+    // Imported mods by id/name with the targets their roots use. A live folder
+    // that names one of them but is not owned by a `modloader/` root is a
+    // different case from a folder nothing knows about.
+    let mut imported: Vec<(String, String, Vec<String>)> = Vec::new();
     if let Ok(mods) = fs::read_dir(state_directory(game_root).join("mods"))
     {
         for entry in mods.filter_map(|entry| entry.ok())
@@ -1255,14 +1259,22 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
             let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else {
                 continue;
             };
-            for root in config.install_roots
+            let mut targets = Vec::new();
+            for root in &config.install_roots
             {
+                targets.push(root.target.clone());
                 if let Some(folder) = root.target.strip_prefix("modloader/")
                     && let Some(folder) = folder.split('/').next()
                 {
                     owned.insert(folder.to_ascii_lowercase());
                 }
             }
+            let haystack = super::load_order::normalize_match_text(&format!(
+                "{} {}",
+                config.id,
+                config.name.as_deref().unwrap_or("")
+            ));
+            imported.push((config.id.clone(), haystack, targets));
         }
     }
     let mut unmanaged = Vec::new();
@@ -1287,15 +1299,48 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         return;
     }
     unmanaged.sort();
+    let mut unmatched = Vec::new();
+    for name in unmanaged
+    {
+        let key = super::load_order::normalize_match_text(&name);
+        let matched = imported.iter().find(|(id, haystack, _)| {
+            super::load_order::normalize_match_text(id) == key || haystack.contains(&key)
+        });
+        let Some((id, _, targets)) = matched else {
+            unmatched.push(name);
+            continue;
+        };
+        let target_list = if targets.is_empty() {
+            "(none)".to_string()
+        } else {
+            targets.join(", ")
+        };
+        FindingDraft::new(
+            "modloader",
+            "modloader.unmanaged_matched_folder",
+            Severity::Info,
+            &format!("ModLoader folder `{name}` is not managed but matches imported mod `{id}`"),
+        )
+        .detail(format!(
+            "That mod's install roots target {target_list}; adoption treats the mod as present, so `adopt --merge` will not model this live folder."
+        ))
+        .evidence(vec![name])
+        .fix("Review the matched mod's install roots, or adopt this folder as its own local package.")
+        .push(findings);
+    }
+    if unmatched.is_empty()
+    {
+        return;
+    }
     let profile = read_active_profile(game_root);
     FindingDraft::new(
         "modloader",
         "modloader.unmanaged_folders",
         Severity::Info,
-        &format!("{} ModLoader folder(s) are not managed", unmanaged.len()),
+        &format!("{} ModLoader folder(s) are not managed", unmatched.len()),
     )
     .detail("They load normally but the manager cannot disable or reorder them.")
-    .evidence(unmanaged.iter().take(10).cloned().collect())
+    .evidence(unmatched.iter().take(10).cloned().collect())
     .fix(format!(
         "Run `adopt --merge --apply --profile {profile}` to model them in this profile without copying files."
     ))
@@ -2531,5 +2576,58 @@ mod tests
         );
         assert_eq!(rosa.severity, Severity::Warning);
         assert!(!rosa.suppressed);
+    }
+
+    #[test]
+    fn matched_unmanaged_folders_are_not_advertised_as_adoptable()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-unmanaged-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("modloader").join("Immersive Weapons Pack"))
+            .expect("create fixture");
+        fs::create_dir_all(root.join("modloader").join("Mystery Mod"))
+            .expect("create fixture");
+        let dir = state_directory(&root)
+            .join("mods")
+            .join("immersive_weapons_pack");
+        fs::create_dir_all(&dir).expect("create fixture");
+        fs::write(
+            dir.join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"immersive_weapons_pack","name":"Immersive Weapons Pack","package":"{}","enabled":true,"install_roots":[{{"source":"Files","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                dir.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let mut findings = Vec::new();
+        super::collect_unmanaged_modloader_findings(&root, &mut findings);
+        let matched = findings
+            .iter()
+            .find(|finding| finding.id == "modloader.unmanaged_matched_folder")
+            .expect("the matched folder has its own finding");
+        assert!(matched.title.contains("Immersive Weapons Pack"));
+        assert!(matched.title.contains("immersive_weapons_pack"));
+        assert!(
+            matched
+                .suggested_fix
+                .as_deref()
+                .unwrap_or("")
+                .contains("Review the matched mod's install roots")
+        );
+        // The generic adopt suggestion covers only the folder nothing matches.
+        let generic = findings
+            .iter()
+            .find(|finding| finding.id == "modloader.unmanaged_folders")
+            .expect("the unmatched folder keeps the adopt finding");
+        assert!(generic.evidence.iter().any(|item| item == "Mystery Mod"));
+        assert!(!generic
+            .evidence
+            .iter()
+            .any(|item| item == "Immersive Weapons Pack"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
