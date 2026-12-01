@@ -1,0 +1,137 @@
+# State, profiles, and mod configs
+
+Every install keeps its manager state under `<game-root>/.sa-mod-manager`. The
+game root is the instance boundary, so two installs never share state. All
+control files are written through `write_text_atomic` (temp file, fsync, atomic
+replace), so a crash leaves the old file or the new one, never a truncated one.
+
+## State layout
+
+| Path | Contents |
+|---|---|
+| `profiles/<name>.json` | One profile per file; `default` is created by `init`. |
+| `separators/<name>.json` | Load-order group dividers for that profile. |
+| `active-profile` | Marker holding the active profile's name. |
+| `mods/<id>/mod.json` | Mod config (see below). |
+| `library/<id>/source/` | Extracted/copied mod files the profile materializes. |
+| `library/<id>/import.json` | Import manifest: archive/tree hashes, file count, bytes. |
+| `journals/*.journal` | Transaction journals for installs and runs. |
+| `backups/<txid>/` | Per-transaction backups of overwritten game files. |
+| `backup-store/` | Content-addressed (SHA-256, hardlinked) backup store. |
+| `pending-runs/` | Records for materialized runs awaiting cleanup. |
+| `run.lock`, `install.lock` | Exclusivity for ephemeral runs and permanent installs. |
+| `staging/`, `tmp/` | Extraction and scratch space. |
+| `provenance/` | Append-only `runs.jsonl`, `saves.jsonl`, `fetch.jsonl`, `fixes.jsonl`. |
+| `save-backups/<id>/` | Timestamped save snapshots (unless configured elsewhere). |
+| `local-packages/<id>/` | Manifests for adopted in-place folders (no copies). |
+| `downloads/` | `.part` files and verified results from explicit `fetch`. |
+| `trash/<batch>/` | Restorable batches (`manifest.json` + moved/copied items). |
+| `cache/hashes.json` | Size+mtime keyed SHA-256 cache; flushed on root switch. |
+| `exports/`, `oiv/` | Default destinations for `.wrap`, profile bundles and OpenIV scaffolds. |
+| `telemetry/`, `logs/` | Summaries and the process log. |
+
+## Profile JSON
+
+```json
+{
+  "version": 1,
+  "name": "save-july-2026",
+  "variant": "eflc",
+  "launch_executable": "PlayGTAIV.exe",
+  "launch_args": ["-nointro"],
+  "launch_env": {"VAR": "value"},
+  "mods": [
+    {
+      "id": "rosa_evolved_june",
+      "enabled": true,
+      "load_order": 90,
+      "config": "F:/.../.sa-mod-manager/mods/rosa_evolved_june/mod.json",
+      "root_overrides": {"files": {"enabled": true, "target": "modloader/RoSA"}}
+    }
+  ]
+}
+```
+
+Unknown top-level fields are preserved verbatim in `extra` across edits. The
+manager uses these keys:
+
+| Key | Meaning |
+|---|---|
+| `skip_files` | `["pattern", ...]`; matching files are not materialized (`*`/`?`; a slash matches the source-relative path, a bare name matches the file name). |
+| `ignore_files` | `["pattern", ...]`; ModLoader `IgnoreFiles` entries for this profile. |
+| `winners` | `{"<game-relative destination>": "<mod-id>"}`; only that mod copies the destination. A pattern may be a bare file name. Runtime, `conflicts`, `explain`, `plan-run`, preflight and `doctor` all use the same matcher. |
+| `save_policy` | `{ "mode": "off\|snapshot\|prompt", "save_root": ..., "backup_dir": ..., "retention": N }`; falls back to settings, then the built-in default. |
+
+`separators/<profile>.json` holds a profile's load-order group dividers (UI/list
+organization); they are separate from the profile file.
+
+A `winners` entry naming a mod that is missing, disabled, or provides none of
+the files it matches is rejected when written and blocks preflight, because no
+mod would then copy the destination.
+
+Precedence for a profile's launch target: explicit `--variant` / `--launcher` >
+the profile's fields > the settings file > the install's default.
+
+## Mod config JSON
+
+```json
+{
+  "version": 1,
+  "id": "rosa_evolved_june",
+  "package": "E:/Downloads/RoSA.zip",
+  "source_root": "F:/.../.sa-mod-manager/library/rosa_evolved_june/source",
+  "enabled": true,
+  "shape": "modloader-folder",
+  "review": "approved",
+  "requires": ["pedfuncs"],
+  "conflicts": ["storyline"],
+  "install_roots": [
+    {
+      "source": "files",
+      "target": "modloader/RoSA Project Evolved",
+      "kind": "modloader",
+      "enabled": true,
+      "optional": false
+    }
+  ]
+}
+```
+
+- `shape` is a `PackageShape` id; `direct-game-tree`, `img-pack` and
+  `installer-payload` also require `review: "approved"` before a run.
+- `requires` / `conflicts` are matched against enabled mod ids and the dependency
+  catalog, and block preflight when unsatisfied.
+- `kind` selects the target semantics: `modloader`, `cleo`, `cleo_text`,
+  `cleo_plugins`, `cleo_modules`, `cleo_saves`, `asi`, `plugin`, `bootstrap`,
+  `runtime`, `direct`, `direct_managed`. Adopted in-place folders use the
+  ordinary kind and point `source_root` at the live folder, with their manifest
+  under `local-packages/`.
+- Readers accept missing optional fields and default them; a `version` newer
+  than the manager supports is refused rather than guessed at.
+
+## Import manifest (`library/<id>/import.json`)
+
+`version`, `id`, `package`, `imported_unix`, `entry_count`, `operation_count`,
+`archive_sha256` (absent for folder imports), `source_tree_sha256`,
+`file_count`, `total_bytes`. `doctor` and preflight compare the library against
+this manifest; `--verify` re-hashes every file.
+
+## Journals
+
+A journal is a line-oriented record written and fsynced before the destructive
+action it describes. Prefixes the readers understand:
+
+| Line | Meaning |
+|---|---|
+| `txid=`, `profile=`, `mode=`, `profile_manifest_hash=` | Header fields. |
+| `backup=<relative>\|<backup>\|<hash>` | Original copied to `backups/` before overwrite. |
+| `new=<relative>` | File did not exist before the transaction. |
+| `copy=<source>\|<dest>\|<hash>` | Materialized copy. |
+| `skip_file=<relative>` | Held back by a `skip_files` pattern. |
+| `skip_winner=<relative>\|<mod>` | Suppressed by a `winners` override. |
+| `blocked_review=<id>\|<shape>` | Skipped because the package still needs review. |
+| `preflight_override=<reason>` | A `--force` run recorded its overridden blocker. |
+
+Rollback restores `backup=` originals, removes `new=` files and leaves skip
+lines alone. `cleanup-run` reverses a materialized run in reverse order;
+`--keep-ini` leaves `modloader.ini` as-is.
