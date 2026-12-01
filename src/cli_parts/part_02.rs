@@ -1,5 +1,47 @@
 ﻿use crate::workspace::ProfileRenameRequest;
 
+fn handle_profile_ignore_command(arguments: Vec<String>, ignore: bool) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let file = cursor.required("file pattern")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    return set_profile_ignore_file(
+        &game_root,
+        &safe_name(&profile),
+        &file,
+        ignore,
+    );
+}
+
+fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let folder = cursor.required("ModLoader folder")?;
+    let value = cursor.required("priority number or off")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    let priority = if value.eq_ignore_ascii_case("off")
+        || value == "clear"
+    {
+        None
+    }
+    else
+    {
+        Some(
+            value
+                .parse::<i32>()
+                .map_err(|_| usage_error("priority must be a number or `off`"))?,
+        )
+    };
+    return set_profile_folder_priority(
+        &game_root,
+        &safe_name(&profile),
+        &folder,
+        priority,
+    );
+}
+
 fn handle_profile_rename_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);

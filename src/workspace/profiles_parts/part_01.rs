@@ -200,11 +200,109 @@ pub(crate) fn add_mod_to_profile_json(
     return write_profile_json(game_root, &profile);
 }
 
+/// Add or remove a file pattern from the profile's ModLoader `IgnoreFiles` list.
+/// The value is stored in the profile's unmodeled `extra` map, where the run
+/// renderer already reads it.
+pub(crate) fn set_profile_ignore_file(
+    game_root: &Path,
+    profile_name: &str,
+    file: &str,
+    ignore: bool,
+) -> Result<(), AppError>
+{
+    let file = file.trim();
+    if file.is_empty()
+    {
+        return Err(AppError::Usage("ignore file pattern is empty".to_string()));
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("ignore_files".to_string())
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+    let Some(items) = entry.as_array_mut() else {
+        return Err(AppError::Usage(
+            "profile ignore_files field is not an array".to_string(),
+        ));
+    };
+    let position = items.iter().position(|value| {
+        value
+            .as_str()
+            .map(|value| value.eq_ignore_ascii_case(file))
+            .unwrap_or(false)
+    });
+    if ignore
+    {
+        if position.is_none()
+        {
+            items.push(serde_json::Value::String(file.to_string()));
+        }
+    }
+    else if let Some(position) = position
+    {
+        items.remove(position);
+    }
+    if items.is_empty()
+    {
+        profile.extra.remove("ignore_files");
+    }
+    return write_profile_json(game_root, &profile);
+}
+
+/// Set or clear one ModLoader per-folder priority override for a profile.
+pub(crate) fn set_profile_folder_priority(
+    game_root: &Path,
+    profile_name: &str,
+    folder: &str,
+    priority: Option<i32>,
+) -> Result<(), AppError>
+{
+    let state = state_directory(game_root);
+    let mut overrides = read_modloader_overrides(&state, profile_name);
+    match priority
+    {
+        Some(priority) => {
+            overrides.insert(folder.to_string(), priority);
+        }
+        None => {
+            overrides.retain(|existing, _| !existing.eq_ignore_ascii_case(folder));
+        }
+    }
+    return write_modloader_overrides(&state, profile_name, &overrides);
+}
+
 pub(crate) fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
     let profile = load_profile_for_edit(game_root, profile_name)?;
     println!("profile: {}", profile.name);
     println!("mods   : {}", profile.mods.len());
+    if let Some(variant) = &profile.variant
+    {
+        println!("variant: {variant}");
+    }
+    if let Some(launcher) = &profile.launch_executable
+    {
+        println!("launcher: {launcher}");
+    }
+    if let Some(ignored) = profile
+        .extra
+        .get("ignore_files")
+        .and_then(serde_json::Value::as_array)
+    {
+        let patterns: Vec<&str> = ignored
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        if !patterns.is_empty()
+        {
+            println!("ignore files: {}", patterns.join(", "));
+        }
+    }
+    let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
+    for (folder, priority) in overrides
+    {
+        println!("priority: {folder} = {priority}");
+    }
     println!();
 
     let mut mods = profile.mods;

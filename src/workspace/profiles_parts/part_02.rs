@@ -289,6 +289,40 @@ mod tests
         remove_test_profile(&game_root);
     }
 
+    #[test]
+    fn ignore_files_and_priority_overrides_round_trip()
+    {
+        let game_root = test_root("profile_ignore");
+        write_profile_json(
+            &game_root,
+            &ProfileJson {
+                name: "p".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("write profile");
+
+        set_profile_ignore_file(&game_root, "p", "weapon.dat", true).expect("ignore");
+        let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
+        assert!(profile
+            .extra
+            .get("ignore_files")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| items.iter().any(|value| value.as_str() == Some("weapon.dat")))
+            .unwrap_or(false));
+
+        set_profile_ignore_file(&game_root, "p", "WEAPON.DAT", false).expect("unignore");
+        let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
+        assert!(profile.extra.get("ignore_files").is_none());
+
+        set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(80)).expect("priority");
+        let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
+        assert_eq!(overrides.get("Proper Fixes"), Some(&80));
+        set_profile_folder_priority(&game_root, "p", "proper fixes", None).expect("clear");
+        assert!(read_modloader_overrides(&state_directory(&game_root), "p").is_empty());
+        remove_test_profile(&game_root);
+    }
+
     fn test_root(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(

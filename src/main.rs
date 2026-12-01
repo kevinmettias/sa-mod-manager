@@ -105,6 +105,7 @@ mod prelude
         collect_state_report, render_state_report_markdown,
         profile_manifest_hash,
         set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,
+        set_profile_folder_priority, set_profile_ignore_file,
         set_profile_root_override, set_profile_root_target, show_profile_json, target_template,
         update_mod_config_install_root, write_executables, write_mod_config_json,
         write_mod_config_json_with_source, write_mod_meta, write_modloader_overrides,
