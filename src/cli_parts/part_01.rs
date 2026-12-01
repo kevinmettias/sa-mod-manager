@@ -208,6 +208,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-order" => handle_profile_order_command(arguments),
         "profile-patch" => handle_profile_patch_command(arguments),
         "profile-patches" => handle_profile_patches_command(arguments),
+        "profile-export-patches" => handle_profile_export_patches_command(arguments),
+        "profile-import-patches" => handle_profile_import_patches_command(arguments),
         "profile-unpatch" => handle_profile_unpatch_command(arguments),
         "profile-ignore" => handle_profile_ignore_command(arguments, true),
         "profile-unignore" => handle_profile_ignore_command(arguments, false),
@@ -582,6 +584,105 @@ fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
         value: value_text.as_deref(),
         section: section.as_deref(),
     });
+}
+
+fn handle_profile_export_patches_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--output" => {
+                output = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--output needs a path"))?,
+                ));
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error(
+                        "profile-export-patches takes one profile name",
+                    ));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile =
+        profile.ok_or_else(|| usage_error("profile-export-patches needs a profile name"))?;
+    let output =
+        output.ok_or_else(|| usage_error("profile-export-patches needs --output <path>"))?;
+    let count = export_profile_patches(&game_root, &profile, &output)?;
+    println!(
+        "wrote {count} patch target(s) from profile `{profile}` to {}",
+        output.display()
+    );
+    return Ok(());
+}
+
+fn handle_profile_import_patches_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut replace = false;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut path: Option<PathBuf> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--replace" => replace = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_none()
+                {
+                    profile = Some(safe_name(other));
+                }
+                else if path.is_none()
+                {
+                    path = Some(PathBuf::from(other));
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "profile-import-patches takes a profile and one file",
+                    ));
+                }
+            }
+        }
+    }
+    let profile = profile
+        .ok_or_else(|| usage_error("profile-import-patches needs a profile name"))?;
+    let path =
+        path.ok_or_else(|| usage_error("profile-import-patches needs a patch file"))?;
+    let count = import_profile_patches(&game_root, &profile, &path, replace)?;
+    println!(
+        "imported {count} patch target(s) into profile `{profile}`{}",
+        if replace { " (replaced)" } else { "" }
+    );
+    return Ok(());
 }
 
 const PATCH_PREVIEW_LINE_LIMIT: usize = 200;

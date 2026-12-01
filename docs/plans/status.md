@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A portable-patches pass closed the last recorded patch-layer item:
+`profile-export-patches <profile> --output <file>` writes a profile's patch map
+as JSON and `profile-import-patches <profile> <file> [--replace]` merges it into
+another profile (imported operations validated by the runner's parser;
+`--replace` swaps the whole map). Unit round-trip covers merge and replace; the
+key-patch CLI smoke test now exports and imports into a second profile.
+
 A UI follow-up surfaced the same information in the per-mod details window:
 the Install-roots tab lists the mod's option groups (with the choose-at-import
 hint, so roots that look incomplete are explained), and the Notes tab has a

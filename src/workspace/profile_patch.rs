@@ -181,6 +181,87 @@ pub(crate) fn preview_profile_patch(
     return Ok(preview);
 }
 
+/// Write a profile's patch map as a portable file another profile (or another
+/// machine) can import. Returns the number of targets written.
+pub(crate) fn export_profile_patches(
+    game_root: &Path,
+    profile_name: &str,
+    path: &Path,
+) -> Result<usize, AppError>
+{
+    let patches = list_profile_patches(game_root, profile_name)?;
+    let document = serde_json::json!({
+        "version": 1,
+        "profile": profile_name,
+        "patches": patches,
+    });
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize patch file: {err}")))?;
+    write_text_atomic(path, &format!("{text}\n"))?;
+    return Ok(patches.len());
+}
+
+/// Import a portable patch file into a profile. The default merges: every
+/// imported target's operations are appended to whatever the profile already
+/// has. `replace` swaps the profile's whole patch map for the file's.
+pub(crate) fn import_profile_patches(
+    game_root: &Path,
+    profile_name: &str,
+    path: &Path,
+    replace: bool,
+) -> Result<usize, AppError>
+{
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read patch file {}", path.display()))?;
+    let document: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid patch file {}: {err}", path.display())))?;
+    let Some(imported) = document.get("patches").and_then(serde_json::Value::as_object) else {
+        return Err(AppError::Usage(format!(
+            "patch file {} has no `patches` object",
+            path.display()
+        )));
+    };
+    // Validate exactly as the runner will read them.
+    let mut validation: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    for (target, operations) in imported
+    {
+        validation.insert(target.clone(), operations.clone());
+    }
+    parse_profile_patches(&validation)?;
+
+    let mut profile = read_profile(game_root, profile_name)?;
+    let patches = profile
+        .extra
+        .entry("patches".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let Some(object) = patches.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "profile `{profile_name}` patches must be an object"
+        )));
+    };
+    if replace
+    {
+        *object = imported.clone();
+    }
+    else
+    {
+        for (target, operations) in imported
+        {
+            let entry = object
+                .entry(target.clone())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+            let Some(existing) = entry.as_array_mut() else {
+                return Err(AppError::Usage(format!(
+                    "patch target `{target}` must be an array of operations"
+                )));
+            };
+            existing.extend(operations.as_array().into_iter().flatten().cloned());
+        }
+    }
+    write_profile_json(game_root, &profile)?;
+    return Ok(imported.len());
+}
+
 /// Remove every operation for one target, or the whole patch map when no
 /// target is named. Returns the number of operations removed.
 pub(crate) fn clear_profile_patches(
@@ -360,6 +441,60 @@ armor=100
         assert_eq!(fs::read_to_string(&target).expect("read target"), original);
         // A target with no patches is a usage error.
         assert!(preview_profile_patch(&root, "stress", "data/other.ini").is_err());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn patches_export_and_import_round_trip()
+    {
+        let root = fixture("patch-portable");
+        create_profile(&root, "copy").expect("create profile");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "data/settings.ini",
+            operation: "set-key",
+            match_text: None,
+            line: None,
+            key: Some("max"),
+            value: Some("777"),
+            section: Some("health"),
+        })
+        .expect("add patch");
+        let file = root.join("patches.json");
+        assert_eq!(
+            export_profile_patches(&root, "stress", &file).expect("export"),
+            1
+        );
+        assert_eq!(
+            import_profile_patches(&root, "copy", &file, false).expect("import"),
+            1
+        );
+        let imported = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            imported["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
+
+        // The default merges (appends), and --replace swaps the map.
+        import_profile_patches(&root, "copy", &file, false).expect("merge");
+        let merged = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            merged["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(2)
+        );
+        import_profile_patches(&root, "copy", &file, true).expect("replace");
+        let replaced = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            replaced["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

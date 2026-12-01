@@ -215,7 +215,12 @@ patch:
    `remove-key` removes every matching line and reports an unmatched key.
    `profile-patch … --op set-key --key K --value V [--section S]` writes them;
    unit tests cover INI sections, token tables and parsing, and a smoke test
-   proves apply-and-restore. `profile-patches <profile> --preview <target>`
+   proves apply-and-restore. Patches are portable data:
+   `profile-export-patches <profile> --output <file>` writes the map as JSON and
+   `profile-import-patches <profile> <file>` merges it into another profile
+   (`--replace` swaps the whole map). Imported operations are validated by the
+   same parser the runner uses, and the round trip is covered by a unit test
+   and the CLI smoke suite. `profile-patches <profile> --preview <target>`
    applies the profile's patches for that target in memory (same parser,
    engine and encoding) and reports operations, applied/unmatched counts and
    the lines that would be added, changed or removed — no run, no write.
@@ -223,8 +228,8 @@ patch:
    ("Profile patches (applied after copies)"): it lists each target with its
    operation count and per-target removal, and an operation picker plus target,
    match, line, key, value and section fields add operations through the same
-   validated `add_profile_patch` path as the CLI. Still to come: expressing
-   patches as portable files for manual application.
+   validated `add_profile_patch` path as the CLI. Patches are also portable
+   files (`profile-export-patches` / `profile-import-patches`, above).
 7. **Done: declared-dependency satisfaction.** `deps --declared [--profile
    name]` evaluates every enabled mod's package metadata `requires`/`conflicts`
    against the imported library through the same id/name/install-root/metadata

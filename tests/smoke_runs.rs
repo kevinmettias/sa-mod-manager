@@ -1476,6 +1476,36 @@ fn profile_key_patches_set_and_remove_keys_end_to_end()
         "the preview does not write"
     );
 
+    // Portable patch files carry the same map to another profile.
+    let patch_file = root.join("patches.json");
+    run(
+        &root,
+        &[
+            "profile-export-patches",
+            "patched",
+            "--output",
+            patch_file.to_str().expect("patch file path"),
+            "--game",
+            &game,
+        ],
+    );
+    run(&root, &["profile-new", "imported-patches", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-import-patches",
+            "imported-patches",
+            patch_file.to_str().expect("patch file path"),
+            "--game",
+            &game,
+        ],
+    );
+    let imported = run(
+        &root,
+        &["profile-patches", "imported-patches", "--game", &game],
+    );
+    assert!(String::from_utf8_lossy(&imported.stdout).contains("data/settings.ini"));
+
     run(&root, &["prepare-run", "patched", "--game", &game]);
     let patched = fs::read_to_string(&target).expect("read patched file");
     assert_eq!(patched, "[health]\nmax=777\n[audio]\nmax=1\n");
