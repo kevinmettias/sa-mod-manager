@@ -95,7 +95,7 @@ impl SanAndreasModUi
             reconstruction_summary: None,
             preset_diff: None,
             profile_configs: None,
-            conflict_pairs: None,
+            conflict_report: None,
             baseline_summary: None,
             run_plan_summary: None,
             activate_profile: false,

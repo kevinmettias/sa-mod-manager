@@ -463,12 +463,15 @@ fn summarize_step_suggestions(report: &StepSuggestionReport) -> StepConflictSumm
     };
 }
 
+/// Winner/loser pairs whose winner load order actually decides. Targets fixed
+/// by a `winners` override are left out: moving the loser cannot flip them, so
+/// they would make a pair's file count promise more than the action delivers.
 fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSummary>
 {
     let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
     for conflict in conflicts
     {
-        if conflict.winner.is_empty()
+        if conflict.winner.is_empty() || conflict.winner_override.is_some()
         {
             continue;
         }
@@ -1896,6 +1899,10 @@ mod tests
             winner_override: None,
             mergeable: false,
         };
+        let overridden = |winner: &str, providers: &[&str]| ProfileConflict {
+            winner_override: Some(winner.to_string()),
+            ..conflict(winner, providers)
+        };
         let summary = summarize_conflicts(&[
             conflict("a", &["a", "b"]),
             conflict("a", &["b", "a"]),
@@ -1926,6 +1933,21 @@ mod tests
         assert_eq!(pairs[1].winner, "c");
         assert_eq!(pairs[1].loser, "a");
         assert_eq!(pairs[1].files, 1);
+
+        // A target fixed by a `winners` override cannot be flipped by order, so
+        // it is not counted in a pair; it still counts in the mod wins/losses.
+        let pairs = summarize_conflict_pairs(&[
+            conflict("a", &["a", "b"]),
+            conflict("a", &["b", "a"]),
+            overridden("b", &["a", "b"]),
+        ]);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].files, 2);
+        let summary = summarize_conflicts(&[overridden("b", &["a", "b"])]);
+        assert_eq!(summary[0].mod_id, "a");
+        assert_eq!(summary[0].losses, 1);
+        assert_eq!(summary[1].mod_id, "b");
+        assert_eq!(summary[1].wins, 1);
     }
 
     #[test]

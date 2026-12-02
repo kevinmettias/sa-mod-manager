@@ -584,8 +584,12 @@ impl SanAndreasModUi
             Ok(report) =>
             {
                 self.last_error = None;
-                self.status = format!("{profile}: {} conflict pair(s)", report.pairs.len());
-                self.conflict_pairs = Some(report.pairs);
+                self.status = format!(
+                    "{profile}: {} conflict pair(s), {} shared external-tool target(s)",
+                    report.pairs.len(),
+                    report.steps.shared
+                );
+                self.conflict_report = Some(report);
             }
             Err(err) => self.record_error(err),
         }

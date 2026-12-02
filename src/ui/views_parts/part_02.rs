@@ -301,9 +301,17 @@ impl SanAndreasModUi
                         "Winner/loser pairs across conflicting files; moving the loser after the winner flips those files",
                     )
                     .clicked();
-                let Some(pairs) = self.conflict_pairs.as_ref() else {
+                let Some(report) = self.conflict_report.as_ref() else {
                     return;
                 };
+                if report.steps.shared > 0
+                {
+                    ui.weak(format!(
+                        "{} shared external-tool target(s): {} decided, {} undecided (steps are decided in the Steps tab)",
+                        report.steps.shared, report.steps.decided, report.steps.undecided
+                    ));
+                }
+                let pairs = &report.pairs;
                 if pairs.is_empty()
                 {
                     ui.weak("No conflicting file pairs in this profile.");

@@ -189,7 +189,12 @@ patch:
    <loser>` moves the loser immediately after the winner (every other mod
    keeps its relative position), and the center panel's **Conflict pairs**
    section lists the pairs with a `Prefer <loser>` button per row, loading
-   on request so no content scan runs per frame. The per-mod report also
+   on request so no content scan runs per frame. A pair counts only targets
+   whose winner load order decides: a target fixed by a `winners` override is
+   excluded (moving the loser cannot flip it), while the per-mod win/loss
+   counts still include it. The panel also shows the shared external-tool
+   total (`steps`) beside the pairs so the GTA V profile's 120-target
+   ordering problem is visible where the file pairs are empty. The per-mod report also
    carries the external-tool half (`steps`: shared/decided/undecided and which
    provider the load-order default would apply per undecided target), so the
    GTA V profile reads as 120 shared targets instead of "no file conflicts";

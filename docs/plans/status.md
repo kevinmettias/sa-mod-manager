@@ -2223,3 +2223,18 @@ was generated from the original item boundaries and the moved doc comments
 checked, so no test text changed. Suite: 494 unit + 48 smoke green across the
 three binaries; clippy 0 warnings; gate **397** (the smoke file-size finding
 is gone; compat.rs and doctor.rs remain the two oversized files).
+
+Two corrections completed the conflict-pair story. First, a pair's file count
+now includes only targets whose winner load order decides: a target fixed by
+a profile `winners` override cannot be flipped by moving the loser, so it was
+removed from the pair (the per-mod win/loss counts still include it, because
+it is still an effective win/loss). Unit test proves an override-decided
+target stays out of the pair and in the mod counts. Second, the center panel's
+conflict section now holds the whole per-mod report rather than just the
+pairs, so beside the pair list it shows the shared external-tool total
+("120 shared external-tool target(s): 0 decided, 120 undecided") — the GTA V
+profile's ordering problem is visible where the file-pair list is empty.
+Real data: GTA IV pairs unchanged (13 pairs, top FusionFix 148 files, no
+overrides in the profile). A 6-second live UI render produced no stderr; the
+panel loads on request. Tests 494 unit + 48 smoke (15/16/17 across the three
+crates); clippy 0 warnings; gate 397.
