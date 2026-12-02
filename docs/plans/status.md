@@ -974,3 +974,12 @@ say so instead of "analyze-only by size". With this, every package on the
 scanned drives is either imported, refused with a named reason, or blocked on
 supplied credentials (`sa_mixsets`), and no size deferrals remain. Suite and
 gate unchanged (436 unit + 25 smoke, 400 blocking).
+
+A plan-building audit completed the post-run health check: `plan-run
+stress-test --json` builds the whole plan on all five profiles and reports
+zero missing sources — SA 92 roots / 4,135 files / 5.4 GB, GTA IV 79 / 763 /
+4.0 GB, GTA V 18 / 78 / 26 MB, SR2 2 / 334 / 396 MB, SR3 6 / 6 / 13 MB — with
+overwrites matching the conflicts counts (SA 1, IV 165, V 2, SR2 3, SR3 0).
+Every root recorded across ~150 re-imports still resolves to real files, and
+GTA V's low root count reflects its manual OpenIV content rather than missing
+plans. Recorded under Verification; no code change, suite and gate unchanged.

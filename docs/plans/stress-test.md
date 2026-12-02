@@ -1239,3 +1239,9 @@ SR3 2):
 - `report state --json` parses on every profile (warnings go to stderr), and
   each mod entry carries targets, manual steps, option groups and readme
   constraints.
+- `plan-run stress-test --json` builds the full plan on every profile with
+  **zero missing sources**: SA 92 roots / 4,135 files / 5.4 GB, GTA IV 79 /
+  763 / 4.0 GB, GTA V 18 / 78 / 26 MB, SR2 2 / 334 / 396 MB, SR3 6 / 6 / 13 MB.
+  Overwrites match the `conflicts` counts (SA 1, IV 165, V 2, SR2 3, SR3 0); the
+  GTA V root count is small because most of its mods are manual OpenIV steps,
+  not copied files.
