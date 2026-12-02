@@ -11,6 +11,12 @@ pub(crate) struct ImportedMod
     pub(crate) review: Option<String>,
     pub(crate) roots: Vec<ModInstallRootJson>,
     pub(crate) manual_payloads: Vec<ManualPayload>,
+    /// Game files each external step declares it writes (OpenIV manifests),
+    /// filled in by `inspect_imported_mod`, not by the bulk list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) step_targets: Vec<ImportedStepTarget>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unreadable_manual_steps: Vec<String>,
     pub(crate) package_metadata: Vec<PackageMetadata>,
     pub(crate) available_options: Vec<String>,
     pub(crate) notes: Vec<String>,
@@ -57,6 +63,8 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
             review: config.review,
             roots: config.install_roots,
             manual_payloads: config.manual_payloads,
+            step_targets: Vec::new(),
+            unreadable_manual_steps: Vec::new(),
             package_metadata: config.package_metadata,
             available_options: config.available_options,
             notes: config.notes,
@@ -76,8 +84,62 @@ pub(crate) fn inspect_imported_mod(
 {
     let id = safe_name(mod_id);
     let mut mods = list_imported_mods(game_root)?;
-    let found = mods.iter().position(|item| item.id == id);
-    return Ok(found.map(|index| mods.remove(index)));
+    let Some(found) = mods.iter().position(|item| item.id == id) else {
+        return Ok(None);
+    };
+    let mut item = mods.remove(found);
+    enrich_step_targets(&mut item);
+    return Ok(Some(item));
+}
+
+/// One game file an `.oiv` manual step declares it writes.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImportedStepTarget
+{
+    /// Package-relative path of the `.oiv` that writes it.
+    pub(crate) file: String,
+    pub(crate) archive: String,
+    pub(crate) destination: String,
+}
+
+/// Whether a manual step is an OpenIV package whose manifest can be read.
+fn is_openiv_manual_step(payload: &ManualPayload) -> bool
+{
+    return payload.path.to_ascii_lowercase().ends_with(".oiv");
+}
+
+/// Read each OpenIV payload's manifest so `mod info` can show what the step
+/// writes; a failed read is named instead of silently dropping targets.
+fn enrich_step_targets(item: &mut ImportedMod)
+{
+    let Some(source_root) = item.source_root.as_ref() else {
+        return;
+    };
+    let source_root = PathBuf::from(source_root);
+    for payload in &item.manual_payloads
+    {
+        // Removal and save steps do not compete for a game file.
+        let excluded_step = payload.tool == "uninstall" || payload.tool == "game saves";
+        if excluded_step || !is_openiv_manual_step(payload)
+        {
+            continue;
+        }
+        match inspect_oiv_package(&source_root.join(&payload.path))
+        {
+            Ok(summary) =>
+            {
+                for target in summary.targets
+                {
+                    item.step_targets.push(ImportedStepTarget {
+                        file: payload.path.clone(),
+                        archive: target.archive,
+                        destination: target.destination,
+                    });
+                }
+            }
+            Err(_) => item.unreadable_manual_steps.push(payload.path.clone()),
+        }
+    }
 }
 
 fn profile_membership(state: &Path) -> Result<Vec<(String, Vec<String>)>, AppError>
@@ -145,5 +207,55 @@ mod tests
         assert_eq!(mods[0].import_files, Some(2));
         assert!(inspect_imported_mod(&root, "probe").expect("inspect").is_some());
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn mod_info_enriches_openiv_steps_with_declared_targets()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-step-targets-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mod_dir = state.join("mods").join("probe");
+        let source = state.join("library").join("probe").join("source");
+        let assembly_dir = source.join("step.oiv");
+        fs::create_dir_all(&assembly_dir).expect("create fixture");
+        fs::write(
+            assembly_dir.join("assembly.xml"),
+            r#"<package><content><archive path="common.rpf"><add source="x">/data/x.meta</add></archive></content></package>"#,
+        )
+        .expect("write fixture");
+        fs::create_dir_all(&mod_dir).expect("create fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        let config = serde_json::json!({
+            "version": 1,
+            "id": "probe",
+            "package": "x",
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [],
+            "manual_payloads": [
+                {"path": "step.oiv", "tool": "OpenIV", "reason": "r"},
+                {"path": "missing.oiv", "tool": "OpenIV", "reason": "r"},
+            ]
+        });
+        fs::write(
+            mod_dir.join("mod.json"),
+            serde_json::to_string_pretty(&config).expect("serialize"),
+        )
+        .expect("write fixture");
+
+        let item = inspect_imported_mod(&root, "probe")
+            .expect("the test fixture is created before this assertion reads it")
+            .expect("the mod is imported");
+        assert_eq!(item.step_targets.len(), 1);
+        assert_eq!(item.step_targets[0].file, "step.oiv");
+        assert_eq!(item.step_targets[0].archive, "common.rpf");
+        assert_eq!(item.step_targets[0].destination, "data/x.meta");
+        assert_eq!(item.unreadable_manual_steps, vec!["missing.oiv".to_string()]);
+        fs::remove_dir_all(&root)
+            .expect("the test fixture is created before this assertion reads it");
     }
 }

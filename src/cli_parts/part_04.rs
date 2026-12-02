@@ -1739,6 +1739,15 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 println!("    readme: {evidence}");
             }
+            print_manual_step_targets(&item, &payload.path);
+        }
+    }
+    if !item.unreadable_manual_steps.is_empty()
+    {
+        println!("unreadable external-tool manifests:");
+        for path in &item.unreadable_manual_steps
+        {
+            println!("  {path}");
         }
     }
     for root in &item.roots
@@ -1756,6 +1765,35 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 const MOD_INFO_NOTE_LIMIT: usize = 20;
+/// How many declared game files the text mod-info prints per OpenIV step.
+const MOD_INFO_TARGET_LIMIT: usize = 8;
+
+/// Print the game files an external step declares it writes, capped so a large
+/// package (they commonly declare a hundred targets) stays readable.
+fn print_manual_step_targets(item: &ImportedMod, payload_path: &str)
+{
+    let step_targets: Vec<_> = item
+        .step_targets
+        .iter()
+        .filter(|target| target.file == payload_path)
+        .collect();
+    if step_targets.is_empty()
+    {
+        return;
+    }
+    println!("    writes {} game file(s):", step_targets.len());
+    for target in step_targets.iter().take(MOD_INFO_TARGET_LIMIT)
+    {
+        println!("      {} :: {}", target.archive, target.destination);
+    }
+    if step_targets.len() > MOD_INFO_TARGET_LIMIT
+    {
+        println!(
+            "      ... and {} more",
+            step_targets.len() - MOD_INFO_TARGET_LIMIT
+        );
+    }
+}
 
 fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
 {

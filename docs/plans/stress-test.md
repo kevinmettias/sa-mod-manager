@@ -1172,17 +1172,20 @@ TXD replacement and the ModLoader runtime. Unit test covers both sides.
 The GTA V stress profile's 48 `.oiv` packages declare their true destinations
 in `assembly.xml`, but the manager treated each package as one opaque manual
 step, so `conflicts` reported zero conflicts while mods genuinely overlapped:
-122 shared in-archive targets, e.g. Realistic Euphoria Reactions and E.R.O both
-write `update/update.rpf::x64/data/tune/physicstasks.ymt` and
-`common.rpf::data/naturalmotion/behaviours.xml`, the traffic overhaul and
-DriveV both write `common/data/ai/vehiclemodelsets.meta`, and three weapon mods
-share `common/data/ai/weapons.meta`. Manual steps are now read through their
+120 shared in-archive targets after excluding uninstaller-named steps (122
+before; several mods shipped `Uninstaller.oiv` with a stale `OpenIV` tool tag
+that would otherwise count as writes), e.g. Realistic Euphoria Reactions and
+E.R.O both write `update/update.rpf::x64/data/tune/physicstasks.ymt`, the
+traffic overhaul and DriveV both write
+`common/data/ai/vehiclemodelsets.meta`, and three weapon mods share
+`common/data/ai/weapons.meta`. Manual steps are now read through their
 package manifests during `conflicts`: `conflicts` (text and `--json`) reports
 every target written by more than one mod, plus manifests it could not read, so
 silence no longer looks like agreement. Removal and save steps stay excluded.
 Preflight warns with the shared-target count and three examples before a run,
-so a launch cannot ignore 122 overlapping OpenIV steps just because no loose
-file collides.
+so a launch cannot ignore 120 overlapping OpenIV steps just because no loose
+file collides. `mod info` shows each `.oiv` step's declared write list (capped
+in text, complete in JSON), so the step can be inspected where it is chosen.
 
 ## Open GTA IV findings
 

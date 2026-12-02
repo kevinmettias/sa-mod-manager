@@ -1009,7 +1009,11 @@ fn conflicts_json_reports_shared_external_tool_targets()
     run(&root, &["init", "--game", &game]);
     let state = root.join(".sa-mod-manager");
     let mut configs = Vec::new();
-    for (id, file) in [("alpha", "alpha.oiv"), ("beta", "beta.oiv")]
+    for (id, file) in [
+        ("alpha", "alpha.oiv"),
+        ("beta", "beta.oiv"),
+        ("gamma", "Uninstaller.oiv"),
+    ]
     {
         let source = root.join("sources").join(id);
         fs::create_dir_all(&source).expect("create source");
@@ -1057,6 +1061,7 @@ fn conflicts_json_reports_shared_external_tool_targets()
         "mods": [
             {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
             {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+            {"id": "gamma", "enabled": true, "load_order": 300, "config": configs[2].display().to_string()},
         ]
     });
     fs::write(
@@ -1097,6 +1102,18 @@ fn conflicts_json_reports_shared_external_tool_targets()
     assert!(
         printed.contains("1 external-tool target(s) are written by more than one mod"),
         "{printed}"
+    );
+
+    let info = run(&root, &["mod", "info", "alpha", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let step_targets = info["step_targets"]
+        .as_array()
+        .expect("step targets in mod info");
+    assert_eq!(step_targets.len(), 1);
+    assert_eq!(step_targets[0]["file"], "alpha.oiv");
+    assert_eq!(
+        step_targets[0]["destination"],
+        "common/data/ai/weapons.meta"
     );
 
     let preflight = run(

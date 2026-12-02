@@ -346,8 +346,10 @@ ergonomic environment", with xvpe providing code injection later.
   lists each in-archive file written by more than one mod (text and JSON), with
   unreadable manifests named rather than silently skipped. On the real GTA V
   profile this surfaced 122 shared targets that the file-level conflict list
-  could never see, and preflight now warns with that count and three examples
-  before a run.
+  could never see, preflight now warns with that count and three examples
+  before a run, and `mod info` lists each step's declared written files (capped
+  in text, complete in JSON). Uninstaller-named steps are excluded even when a
+  stale import tagged them OpenIV.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

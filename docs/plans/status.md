@@ -1523,3 +1523,19 @@ Realistic Euphoria Reactions vs E.R.O, the traffic overhaul vs DriveV, and
 three weapon mods — in the same ~1.3 s preflight. The smoke test now runs
 preflight on the two-package fixture and asserts the warning; suite green and
 gate at its 400 baseline. Tests 467 unit + 42 smoke.
+
+`mod info` now shows what a manual OpenIV step actually writes: each `.oiv`
+payload's declared targets appear under the step in the text form (capped at 8
+with a count) and in full in `--json` (`step_targets`, plus
+`unreadable_manual_steps` when a manifest cannot be read); the bulk `mod list`
+does not pay the manifest cost. Two accuracy fixes came with it: payloads
+whose path names an uninstaller are excluded from both shared-target and
+same-path checks even when a stale import tagged them `OpenIV` (several real
+GTA V mods shipped `Uninstaller.oiv` that way), taking the real profile from
+122 to 120 shared targets without losing the genuine ones; and a gate-flagged
+compound condition was turned into an `is_openiv_manual_step` predicate, with
+the mod-info target printing extracted from the payload loop to keep nesting
+within limits. Verified on the real GTA V library: Realistic Euphoria
+Reactions shows its 4 declared writes under the installer and Sparky's traffic
+overhaul its 118, both in text and JSON. Tests 468 unit + 42 smoke; gate held
+at 400 blocking findings.

@@ -498,7 +498,11 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
             // save are alternatives, but they are not applied anywhere. An
             // uninstaller is a removal step, and unrelated mods often name
             // theirs `Uninstaller.oiv`; a shared name is not a shared target.
-            if payload.tool == "game saves" || payload.tool == "uninstall"
+            // The path test also covers payloads imported before the tool was
+            // classified as `uninstall`.
+            let removal_step =
+                payload.tool == "uninstall" || is_uninstall_path(&payload.path);
+            if payload.tool == "game saves" || removal_step
             {
                 continue;
             }
@@ -566,8 +570,12 @@ pub(crate) fn collect_manual_step_targets(
         let mut targets = Vec::new();
         for payload in &config.manual_payloads
         {
-            // A removal or save step does not compete for a game file.
-            let excluded_step = payload.tool == "uninstall" || payload.tool == "game saves";
+            // A removal or save step does not compete for a game file; the
+            // path test also covers payloads imported before the tool was
+            // classified as `uninstall`.
+            let excluded_step = payload.tool == "uninstall"
+                || payload.tool == "game saves"
+                || is_uninstall_path(&payload.path);
             let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
             if excluded_step || !openiv_package
             {

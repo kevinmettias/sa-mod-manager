@@ -108,7 +108,7 @@ pub(crate) use mod_config::{
     append_mod_config_install_root, manual_payloads_not_planned, set_mod_config_review,
     update_mod_config_install_root, write_mod_config_json, write_mod_config_json_with_source_mode,
 };
-pub(crate) use mod_inspect::{inspect_imported_mod, list_imported_mods};
+pub(crate) use mod_inspect::{ImportedMod, inspect_imported_mod, list_imported_mods};
 pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
 pub(crate) use mod_remove::{plan_mod_removal, remove_mod};
 pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
