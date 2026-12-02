@@ -1285,6 +1285,49 @@ fn conflicts_json_reports_shared_external_tool_targets()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// An AES-encrypted package exercises the password path end to end: without a
+/// password the error names the flags (F57), and with `--password-file` the
+/// manager extracts through 7-Zip. The committed fixture is an AES-256 zip;
+/// extraction requires 7-Zip, which the manager already depends on for .7z/.rar
+/// packages.
+#[test]
+fn an_encrypted_package_needs_the_password_flags()
+{
+    let root = temp_root("encrypted");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("encrypted-package.zip");
+    let package = package.to_str().expect("fixture path");
+
+    let failure = run_expect_failure(&root, &["import", package, "--game", &game]);
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("password-protected"), "{message}");
+    assert!(message.contains("--password-file"), "{message}");
+
+    let password_file = root.join("password.txt");
+    fs::write(&password_file, "stress-pw\n").expect("write password");
+    run(
+        &root,
+        &[
+            "import",
+            package,
+            "--game",
+            &game,
+            "--password-file",
+            password_file.to_str().expect("password path"),
+        ],
+    );
+    let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
+    let listed: serde_json::Value =
+        serde_json::from_slice(&listed.stdout).expect("parse mods");
+    assert_eq!(listed.as_array().expect("mods list").len(), 1);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// The NaturalVision-shaped package (stress batch 23) imports as manual
 /// OpenIV steps: cumulative installer parts, an INSTALL/UNINSTALL pair, and
 /// density choice folders recorded as options.

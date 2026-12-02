@@ -55,9 +55,11 @@ unit test, `S` = smoke test through the real binary):
 | GTA IV handling/EFLC builds (batch 27) | per-vehicle token tables, line overrides | S `conflicts_diff_reports_lines_for_every_text_conflict`; real-state `explain`/`conflicts --diff` |
 | MO2/LOOT/Bethesda lists (interop) | `modlist.txt`, `plugins.txt`, LOOT YAML | S `loot_order_import_applies_rules_and_reports_a_missing_target`, `order_export_writes_tool_lists_and_round_trips_through_mo2` |
 | FusionFix versions (batch 27, F61) | `.img` external-tool steps shared across versions | A `shared_external_tool_paths_collide_after_normalization`, `uninstall_and_save_steps_never_collide`; S `conflicts_json_reports_shared_external_tool_steps` |
+| Encrypted `sa_mixsets` (batch) | AES-encrypted archive needing a password | S `an_encrypted_package_needs_the_password_flags` (committed AES-256 zip; 7-Zip required to extract, as the manager already requires for `.7z`/`.rar`) |
 
-Gaps left visible by the inventory: no synthetic fixture for the encrypted
-`sa_mixsets` path (password handling is unit/`--password-file` covered only).
+The inventory no longer has an open gap: the encrypted-package path is a
+committed fixture and smoke test, and external-tool collisions are covered
+beside the file-conflict fixtures.
 External-tool collisions are now fixture-covered, and `conflicts --json` reports
 them beside file conflicts (`manual_step_collisions`), matching the real GTA IV
 profile's five FusionFix step collisions.

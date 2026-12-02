@@ -1837,3 +1837,14 @@ archive variant. Verified on the real GTA V profile: `explain physicstasks.ymt`
 lists both `update/update.rpf::x64/.../physicstasks.ymt` (RER + E.R.O) and
 `x64a.rpf::...` (E.R.O). The smoke fixture asserts the fallback for a shared and
 a single-provider target. Tests 483 unit + 43 smoke; gate at 399.
+
+The E1 fixture inventory's last open gap closed: a committed AES-256 zip
+(`tests/fixtures/encrypted-package.zip`, 207 bytes, one `probe.asi`) drives a
+smoke test that first imports it without a password and asserts the error names
+`--password-file`/`--password-env`, then imports it with `--password-file` and
+asserts the mod is listed. The fixture was created with the local 7-Zip and the
+test relies on 7-Zip for extraction (the manager already requires it for
+`.7z`/`.rar` packages); the smoke suite's first run also caught that a
+documentation-only payload is refused after a correct password, which is the
+existing "no installable content" rule working as intended. Tests 483 unit +
+44 smoke; gate at 399.
