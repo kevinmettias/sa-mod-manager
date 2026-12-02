@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use crate::workspace::saves_reconstruction::{append_jsonl, provenance_path};
+use super::saves_reconstruction::{is_save_slot_name, snapshot_candidates_for_adapter};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Distinguishes snapshots taken in the same second (for example the automatic
@@ -532,11 +533,7 @@ fn rstar_save_slot(name: &str, prefix: &str) -> Option<u32>
     return digits.parse::<u32>().ok();
 }
 
-fn is_save_slot_name(name: &str) -> bool
-{
-    let lower = name.to_ascii_lowercase();
-    return lower.starts_with("gtasasf") && lower.ends_with(".b");
-}
+
 
 fn save_slot(name: &str) -> Option<u32>
 {
@@ -553,6 +550,81 @@ fn modified_unix(metadata: &fs::Metadata) -> u64
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map(|duration| duration.as_secs())
         .unwrap_or(0);
+}
+
+struct SnapshotCandidate
+{
+    source: PathBuf,
+    relative: PathBuf,
+    name: String,
+    bytes: u64,
+    mtime_unix: u64,
+    sha256: String,
+}
+
+/// The newest existing snapshot for this profile whose files match the current
+/// saves by name and content hash. Used to reuse an automatic snapshot instead
+/// of creating an identical one.
+fn latest_snapshot_covering(
+    backup_dir: &Path,
+    profile: &str,
+    candidates: &[SnapshotCandidate],
+) -> Option<SaveSnapshot>
+{
+    let entries = fs::read_dir(backup_dir).ok()?;
+    let mut best: Option<SaveSnapshot> = None;
+    for entry in entries.flatten()
+    {
+        let manifest = entry.path().join("snapshot.json");
+        let Ok(text) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let Ok(snapshot) = serde_json::from_str::<SaveSnapshot>(&text) else {
+            continue;
+        };
+        if snapshot.profile != profile || !snapshot_directory_exists(&snapshot)
+        {
+            continue;
+        }
+        if !snapshot_covers_candidates(&snapshot, candidates)
+        {
+            continue;
+        }
+        let newer = best
+            .as_ref()
+            .map(|current| snapshot.created_unix >= current.created_unix)
+            .unwrap_or(true);
+        if newer
+        {
+            best = Some(snapshot);
+        }
+    }
+    return best;
+}
+
+/// Whether a snapshot's files are still on disk (retention may have pruned it).
+fn snapshot_directory_exists(snapshot: &SaveSnapshot) -> bool
+{
+    return Path::new(&snapshot.directory).is_dir();
+}
+
+fn snapshot_covers_candidates(snapshot: &SaveSnapshot, candidates: &[SnapshotCandidate]) -> bool
+{
+    if snapshot.files.len() != candidates.len()
+    {
+        return false;
+    }
+    let hashes: BTreeMap<&str, &str> = snapshot
+        .files
+        .iter()
+        .map(|file| (file.name.as_str(), file.sha256.as_str()))
+        .collect();
+    return candidates.iter().all(|candidate| {
+        hashes
+            .get(candidate.name.as_str())
+            .map(|sha256| *sha256 == candidate.sha256)
+            .unwrap_or(false)
+    });
 }
 
 /// Copy the save slots and settings files into a timestamped snapshot directory.
@@ -578,31 +650,61 @@ pub(crate) fn snapshot_saves(
         log_warn!("no save files found under {}", save_root.display());
         return Ok(None);
     }
+    let mut candidates = Vec::new();
+    for source in &files
+    {
+        let relative = source.strip_prefix(save_root).unwrap_or(source);
+        let metadata = fs::metadata(source)?;
+        candidates.push(SnapshotCandidate {
+            sha256: sha256_file(source)?,
+            name: relative.to_string_lossy().replace('\\', "/"),
+            bytes: metadata.len(),
+            mtime_unix: modified_unix(&metadata),
+            source: source.clone(),
+            relative: relative.to_path_buf(),
+        });
+    }
+    // An automatic snapshot taken for a launch must not be duplicated when the
+    // saves have not changed since the latest one: repeated prepare-runs (probes,
+    // a refused launch, a retry) would otherwise evict real snapshots by
+    // retention without preserving anything new.
+    if reason == "prepare-run"
+    {
+        if let Some(existing) = latest_snapshot_covering(&policy.backup_dir, profile_name, &candidates)
+        {
+            log_info!(
+                "save snapshot unchanged: {} (reusing)",
+                existing.directory
+            );
+            return Ok(Some(existing));
+        }
+    }
     let created_unix = unix_now();
     let id = snapshot_id(profile_name, created_unix);
     let directory = policy.backup_dir.join(&id);
     fs::create_dir_all(&directory)?;
     let mut snapshot_files = Vec::new();
     let mut total_bytes = 0u64;
-    for source in &files
+    for candidate in &candidates
     {
-        let relative = source.strip_prefix(save_root).unwrap_or(source);
-        let name = relative.to_string_lossy().replace('\\', "/");
-        let destination = directory.join(relative);
+        let destination = directory.join(&candidate.relative);
         if let Some(parent) = destination.parent()
         {
             fs::create_dir_all(parent)?;
         }
-        fs::copy(source, &destination)
-            .with_context(|| format!("snapshot {} to {}", source.display(), destination.display()))?;
-        let metadata = fs::metadata(source)?;
-        let bytes = metadata.len();
-        total_bytes = total_bytes.saturating_add(bytes);
+        fs::copy(&candidate.source, &destination).with_context(|| {
+            format!(
+                "snapshot {} to {}",
+                candidate.source.display(),
+                destination.display()
+            )
+        })?;
+        total_bytes = total_bytes.saturating_add(candidate.bytes);
         snapshot_files.push(SnapshotFile {
-            name,
-            bytes,
-            sha256: sha256_file(source)?,
-            mtime_unix: modified_unix(&metadata),
+            name: candidate.name.clone(),
+            bytes: candidate.bytes,
+            sha256: candidate.sha256.clone(),
+            mtime_unix: candidate.mtime_unix,
         });
     }
     let snapshot = SaveSnapshot {
@@ -635,92 +737,8 @@ pub(crate) fn snapshot_saves(
     return Ok(Some(snapshot));
 }
 
-fn snapshot_candidates_for_adapter(
-    root: &Path,
-    adapter: Option<GameAdapterId>,
-) -> Result<Vec<PathBuf>, AppError>
-{
-    let kind = adapter
-        .map(|adapter| adapter.save_snapshot_kind())
-        .unwrap_or(crate::game::SaveSnapshotKind::Generic);
-    return match kind
-    {
-        crate::game::SaveSnapshotKind::SaintsRow2 =>
-        {
-            let files = collect_files_recursive(root)?;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::SaintsRow3 =>
-        {
-            let files = collect_files_recursive(root)?;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    name.ends_with(".sr3s_pc") || name.ends_with(".sr3s")
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::RockstarProfile =>
-        {
-            let files = collect_files_recursive(root)?;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    // Normalize separators: Windows paths use backslashes, and
-                    // the save folder is detected by its `Profiles/<id>` segment.
-                    let lower = path
-                        .to_string_lossy()
-                        .replace('\\', "/")
-                        .to_ascii_lowercase();
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    lower.contains("/profiles/") || name == "controlmap.dat"
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::Generic => snapshot_candidates(root),
-    };
-}
-fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
-{
-    let entries = fs::read_dir(root)
-        .with_context(|| format!("read save directory {}", root.display()))?;
-    let mut files = Vec::new();
-    for entry in entries
-    {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().to_string();
-        let lower = name.to_ascii_lowercase();
-        let selected = is_save_slot_name(&name)
-            || lower == "gta_sa.set"
-            || (lower.starts_with("gta_sa") && lower.ends_with(".set"))
-            || (lower.starts_with("repairgtasaveextender") && lower.ends_with(".dat"));
-        if selected && entry.metadata()?.is_file()
-        {
-            files.push(entry.path());
-        }
-    }
-    files.sort();
-    return Ok(files);
-}
+
+
 
 fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
 {
@@ -825,42 +843,6 @@ fn journal_value(text: &str, prefix: &str) -> Option<String>
         .lines()
         .find_map(|line| line.strip_prefix(prefix))
         .map(unescape_value);
-}
-
-/// Read the provenance JSONL, newest last. Malformed lines are skipped. A
-/// snapshot entry is annotated with `available`: retention prunes old snapshot
-/// directories but the provenance log is append-only, so a listed snapshot may
-/// no longer exist and must not look restorable.
-pub(crate) fn save_history(game_root: &Path) -> Vec<serde_json::Value>
-{
-    let path = provenance_path(game_root, "saves.jsonl");
-    let Ok(text) = fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    return text
-        .lines()
-        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .map(|mut value| {
-            annotate_snapshot_availability(&mut value);
-            value
-        })
-        .collect();
-}
-
-fn annotate_snapshot_availability(value: &mut serde_json::Value)
-{
-    if value.get("kind").and_then(serde_json::Value::as_str) != Some("snapshot")
-    {
-        return;
-    }
-    let Some(directory) = value.get("directory").and_then(serde_json::Value::as_str) else {
-        return;
-    };
-    let available = Path::new(directory).is_dir();
-    if let Some(object) = value.as_object_mut()
-    {
-        object.insert("available".to_string(), serde_json::Value::Bool(available));
-    }
 }
 
 #[cfg(test)]
@@ -1399,7 +1381,7 @@ mod tests
             &serde_json::json!({"version": 1, "kind": "observed", "save": "GTASAsf1.b"}),
         )
         .expect("append provenance");
-        let history = save_history(&root);
+        let history = crate::workspace::saves_reconstruction::save_history(&root);
         assert_eq!(history.len(), 3);
         assert_eq!(history[0]["available"], serde_json::Value::Bool(true));
         assert_eq!(history[1]["available"], serde_json::Value::Bool(false));
@@ -1407,6 +1389,47 @@ mod tests
             history[2].get("available").is_none(),
             "an observed save is not a snapshot"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+    #[test]
+    fn an_unchanged_automatic_snapshot_is_reused()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-reuse-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let saves = root.join("saves");
+        fs::create_dir_all(&saves).expect("create fixture");
+        fs::write(saves.join("GTASAsf1.b"), b"one").expect("write save");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(saves.clone()),
+            backup_dir: root.join("backups"),
+            retention: 10,
+        };
+        let first = snapshot_saves(&root, "p", &policy, "prepare-run")
+            .expect("snapshot")
+            .expect("a snapshot");
+        let second = snapshot_saves(&root, "p", &policy, "prepare-run")
+            .expect("snapshot")
+            .expect("a snapshot");
+        assert_eq!(
+            first.id, second.id,
+            "unchanged saves reuse the latest automatic snapshot"
+        );
+        let directories = fs::read_dir(&policy.backup_dir)
+            .expect("read backups")
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.path().is_dir())
+            .count();
+        assert_eq!(directories, 1, "no duplicate snapshot directory is created");
+        fs::write(saves.join("GTASAsf1.b"), b"two").expect("write save");
+        let third = snapshot_saves(&root, "p", &policy, "prepare-run")
+            .expect("snapshot")
+            .expect("a snapshot");
+        assert_ne!(third.id, first.id, "changed saves take a new snapshot");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

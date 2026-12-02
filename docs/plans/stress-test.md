@@ -1696,3 +1696,15 @@ annotates each snapshot with `available` (directory present), and the text
 output closes with the pruned count so a stale entry cannot be mistaken for a
 restore point. Unit test writes one present and one missing snapshot
 directory plus an observed save and asserts the annotations.
+
+### F78. Repeated automatic snapshots evicted real save snapshots (fixed)
+
+The activation probe took an automatic save snapshot on every `prepare-run`
+attempt, including the attempt that preflight refused, and retention keeps 10
+— so four unchanged snapshots pushed two older ones out (F77 context). An
+automatic (`prepare-run`) snapshot now compares the current saves by name and
+SHA-256 with the newest existing snapshot for the profile for the profile and
+reuses it when they match, logging `save snapshot unchanged: … (reusing)`.
+Manual snapshots still always create a new entry, and a changed save file takes
+a fresh snapshot. Unit test takes two unchanged automatic snapshots (one
+directory, same id), then changes a save and asserts a new one.

@@ -2608,3 +2608,14 @@ two oldest entries — a manual `save-july-2026` snapshot from Nov 30 and one
 were removed. That exposed F77: `saves history` listed pruned snapshot
 directories as if restorable. Snapshot entries now carry `available` and the
 CLI reports the pruned count. Tests 519 unit + 49 smoke; clippy 0; gate 397.
+
+Automatic save snapshots no longer duplicate unchanged saves. The activation
+probe showed every `prepare-run` attempt — including one refused by preflight —
+creating a snapshot that counted against retention, evicting older snapshots.
+A `prepare-run` snapshot now hashes the current saves and reuses the newest
+existing snapshot for the profile when names and SHA-256 match; manual
+snapshots always create a new entry and changed saves take a fresh one.
+Snapshot bookkeeping moved to `saves_reconstruction.rs` (with a
+`snapshot_directory_exists` predicate and a named hash comparison) to keep
+`saves.rs` under the size gate. Unit test covers reuse, the single directory
+and the changed-save path. Tests 520 unit + 49 smoke; clippy 0; gate 397.
