@@ -2710,3 +2710,11 @@ The preset mixing path was verified on real configs without writing:
 (winner nextgen weapon sounds, loser earshotmod, four `[general]` patch
 operations; a `GLOBAL/*` selector matches nothing, correctly). No profile or
 file was modified. Tests 521 unit + 50 smoke; clippy 0; gate 397.
+
+Texture picking/compose (E3) was verified on the real SA library:
+`assets --family texture` lists 1,647 targets, `compose --take "*wheel*.txd"
+--dry-run` selects six files from three mods, and a real compose wrote those
+targets plus README and manifest with a replayable `--save-plan` recipe. The
+scratch output, manifest and plan were removed; the profile was not changed.
+Together with the preset checks this closes the remix path on real configs and
+assets. Tests 521 unit + 50 smoke; clippy 0; gate 397.

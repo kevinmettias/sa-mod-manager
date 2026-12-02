@@ -1829,3 +1829,19 @@ The E2 preset tools were exercised on the live libraries without writing:
 
 This confirms the ReShade/ENB mixing path on real ENB and OpenAL configs; no
 profile state was changed.
+
+## Texture picking and compose against the real SA library (2026-12-02)
+
+E3 was exercised on the live SA stress profile:
+
+- `assets --family texture --json` lists 1,647 texture targets with their
+  provider mod (`CLEO/Urbanize/_Props/Urbanize.txd`, `modloader/...` paths, …).
+- `compose <out> --take "*wheel*.txd" --dry-run` selected 6 files across three
+  mods (Atmosphere Interface Pack, Proper Vehicles Retex, Santa Maria Pier
+  Extended) and wrote nothing.
+- A real compose wrote those 6 targets plus `README.txt` and a compose
+  manifest, and `--save-plan` recorded the pick as `{"picks":[{"take":
+  "*wheel*.txd"}],"version":1}`. The output, manifest and plan were deleted
+  afterwards; no profile changed.
+
+That covers the texture-pack remix path end to end on real data.
