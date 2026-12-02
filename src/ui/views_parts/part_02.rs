@@ -292,6 +292,7 @@ impl SanAndreasModUi
         let mut load = false;
         let mut prefer: Option<(String, String)> = None;
         let mut choose: Option<(String, String)> = None;
+        let mut clear_choice: Option<String> = None;
         egui::CollapsingHeader::new("Conflict pairs (load order)")
             .id_salt("conflict_pair_panel")
             .default_open(false)
@@ -337,6 +338,12 @@ impl SanAndreasModUi
                             &collision.providers(),
                             &mut choose,
                         );
+                        Self::clear_choice_button(
+                            ui,
+                            &collision.target,
+                            collision.chosen.is_some(),
+                            &mut clear_choice,
+                        );
                     }
                 }
                 if !report.bootstrap.is_empty()
@@ -362,6 +369,12 @@ impl SanAndreasModUi
                             &collision.target,
                             &collision.providers,
                             &mut choose,
+                        );
+                        Self::clear_choice_button(
+                            ui,
+                            &collision.target,
+                            collision.chosen.is_some(),
+                            &mut clear_choice,
                         );
                     }
                 }
@@ -415,6 +428,10 @@ impl SanAndreasModUi
         {
             self.set_runtime_choice(&target, &provider);
         }
+        if let Some(target) = clear_choice
+        {
+            self.clear_runtime_choice(&target);
+        }
     }
 
     /// One "Use N" button per provider for a file load order cannot decide;
@@ -439,6 +456,25 @@ impl SanAndreasModUi
                 }
             }
         });
+    }
+
+    /// The "clear" control for a row that already has a recorded decision.
+    fn clear_choice_button(
+        ui: &mut egui::Ui,
+        target: &str,
+        decided: bool,
+        clear: &mut Option<String>,
+    )
+    {
+        if !decided
+        {
+            return;
+        }
+        let clicked = ui.small_button("clear").clicked();
+        if clicked
+        {
+            *clear = Some(target.to_string());
+        }
     }
 
     /// The right detail pane: a top tab strip over the secondary views. The mod

@@ -637,4 +637,22 @@ impl SanAndreasModUi
         self.status = format!("{profile}: use {provider} for {target}");
         self.load_conflict_pairs();
     }
+
+    /// Forget a recorded decision for a file load order cannot settle, then
+    /// reload the panel so the row shows as undecided again.
+    pub(super) fn clear_runtime_choice(&mut self, target: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match clear_step_choice(&game_root, &profile, target)
+        {
+            Ok(_) =>
+            {
+                self.last_error = None;
+                self.status = format!("{profile}: cleared the decision for {target}");
+                self.load_conflict_pairs();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
 }

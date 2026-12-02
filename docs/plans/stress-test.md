@@ -1666,7 +1666,8 @@ Loader for `vorbisFile.dll` on the real profile changed the warning from 3 to
 0; gate 397. `explain modloader.asi` on SA and `explain d3d9.dll` on
 GTA IV now list the duplicated runtime providers instead of "no content target
 matched". The profile panel lists both conflict classes with a "Use N" button
-per provider (full id on hover), recording the same decision as `step-choice`.
+per provider (full id on hover) plus a "clear" button for a recorded choice,
+recording the same decision as `step-choice`/`step-unchoice`.
 
 ## Full-profile activation probe and save-history truthfulness (2026-12-02)
 

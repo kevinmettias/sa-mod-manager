@@ -2637,3 +2637,11 @@ executable starts; failed preflight/launch-target/materialization paths return
 first. Reason `launch` shares the automatic-snapshot reuse rule with
 `prepare-run` (unchanged saves reuse the newest snapshot; manual snapshots
 always create one). Tests 520 unit + 50 smoke; clippy 0; gate 397.
+
+Decisions recorded from the profile panel can be cleared there too. Each
+copy-vs-step and runtime/bootstrap row with a recorded choice now shows a
+"clear" button that calls the same `step-unchoice` path and reloads the panel,
+so the row returns to its undecided state without a CLI trip. The row helpers
+were split (provider buttons and clear control) to keep the gate's parameter
+cap and named-condition rules satisfied. Compile-checked like the rest of the
+details pane. Tests 520 unit + 50 smoke; clippy 0; gate 397.
