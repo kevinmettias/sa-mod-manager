@@ -509,6 +509,12 @@ impl SanAndreasModUi
         target: &ManualStepTarget,
     ) -> (Option<String>, bool)
     {
+        // Only a target several mods write can have a choice; a
+        // single-provider row is information, not a conflict.
+        if target.providers.len() < 2
+        {
+            return (None, false);
+        }
         let mut provider_clicked: Option<String> = None;
         let mut clear_clicked = false;
         ui.horizontal(|ui| {

@@ -1809,3 +1809,11 @@ buttons and clear action. This reuses `collect_manual_step_inventory`, so the
 window, `assets --external`, `mod info` and `conflicts` all report the same
 targets and labels (including bare loose adds such as `QuantV.asi`). Window
 builds warning-free; suite 483 unit + 43 smoke green; gate at 399.
+
+Single-provider rows in the Steps tab's external-write list are now
+information-only: the provider/choice buttons appear only when several mods
+write the same game file, so the full inventory can list a mod's exclusive
+targets without offering a `step-choice` that the CLI would reject. The guard
+lives inside `mod_details_step_choice_row`, keeping the tab's rendering within
+the gate's nesting limit (one new nesting finding was fixed this way; gate back
+to 399). Window builds warning-free; suite 483 unit + 43 smoke green.
