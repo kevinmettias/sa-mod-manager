@@ -2190,3 +2190,20 @@ crossed 1500 lines (the two new methods moved to part_05) and the new
 `after_prefer_conflict`). No stress profile was reordered by the
 verification; only the throwaway fixtures were. Tests 493 unit + 48 smoke;
 clippy 0 warnings; gate 398.
+
+The per-mod conflict view now includes the external-tool half. On GTA V,
+`conflicts --by-mod` printed "no file conflicts in this profile" although 120
+game files are written by more than one `.oiv` package — the copied-file
+arithmetic simply cannot see inside archives. `ModConflictReport` gained
+`steps`: shared/decided/undecided counts plus the provider a load-order
+default would apply for each undecided target (the same
+`suggest_choose`-style pass `step-suggest` uses, aggregated per mod). Real
+data: GTA V now reads "120 shared external-tool target(s): 0 decided, 120
+undecided" with 72 → Sparky's, 39 → Custom Muzzle Core Effects, 8 →
+Realistic Weapon Play, 1 → E.R.O; GTA IV and SA have no shared external
+targets so the section is absent. The text printer shows the section even
+when the file-conflict list is empty. Unit test pins the decided/undecided
+arithmetic and the per-provider counts; the cdiff smoke test asserts
+`steps.shared == 0`, and the external-tool targets smoke test asserts
+`shared/decided/undecided` 1/0/1 with beta suggested. Tests 494 unit + 48
+smoke; clippy 0 warnings; gate 398.

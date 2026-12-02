@@ -189,7 +189,11 @@ patch:
    <loser>` moves the loser immediately after the winner (every other mod
    keeps its relative position), and the center panel's **Conflict pairs**
    section lists the pairs with a `Prefer <loser>` button per row, loading
-   on request so no content scan runs per frame. The mod-details Conflicts tab shows the same
+   on request so no content scan runs per frame. The per-mod report also
+   carries the external-tool half (`steps`: shared/decided/undecided and which
+   provider the load-order default would apply per undecided target), so the
+   GTA V profile reads as 120 shared targets instead of "no file conflicts";
+   the suggestion counts come from the same pass `step-suggest` uses. The mod-details Conflicts tab shows the same
    evidence inline: each overwritten file has a **Values** button that loads
    this mod's losing keyed lines (winner line number and text beside its own)
    beneath the header, capped at 40 lines; "Keep mine" and the preview draw

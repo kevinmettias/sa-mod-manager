@@ -644,12 +644,14 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
     if report.mods.is_empty()
     {
         println!("no file conflicts in this profile");
-        return;
     }
-    println!(
-        "{} mod(s) share conflicting files (wins = this mod's copy survives; losses = another mod's copy wins):",
-        report.mods.len()
-    );
+    else
+    {
+        println!(
+            "{} mod(s) share conflicting files (wins = this mod's copy survives; losses = another mod's copy wins):",
+            report.mods.len()
+        );
+    }
     for entry in &report.mods
     {
         let undecided = if entry.undecided > 0
@@ -676,6 +678,20 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
             println!(
                 "  {} beats {} on {} file(s)",
                 pair.winner, pair.loser, pair.files
+            );
+        }
+    }
+    if report.steps.shared > 0
+    {
+        println!(
+            "{} shared external-tool target(s): {} decided, {} undecided (apply one per target; `step-suggest --apply` records the load-order default):",
+            report.steps.shared, report.steps.decided, report.steps.undecided
+        );
+        for provider in &report.steps.suggested_providers
+        {
+            println!(
+                "  {} would be applied for {} undecided target(s)",
+                provider.mod_id, provider.targets
             );
         }
     }

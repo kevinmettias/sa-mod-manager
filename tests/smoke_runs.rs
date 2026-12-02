@@ -505,6 +505,7 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     assert_eq!(pair["winner"], "b");
     assert_eq!(pair["loser"], "a");
     assert_eq!(pair["files"], 1);
+    assert_eq!(summary["steps"]["shared"], 0);
     let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
     let printed = String::from_utf8_lossy(&text.stdout);
     assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
@@ -1206,6 +1207,20 @@ fn conflicts_json_reports_shared_external_tool_targets()
         .filter_map(|provider| provider.as_str())
         .collect();
     assert_eq!(providers, vec!["alpha", "beta"]);
+
+    // The per-mod view includes the external-tool half, so a profile with no
+    // copied-file conflicts does not read as conflict-free.
+    let summary = run(
+        &root,
+        &["conflicts", "targets", "--game", &game, "--by-mod", "--json"],
+    );
+    let summary: serde_json::Value =
+        serde_json::from_slice(&summary.stdout).expect("parse per-mod summary");
+    assert_eq!(summary["steps"]["shared"], 1);
+    assert_eq!(summary["steps"]["decided"], 0);
+    assert_eq!(summary["steps"]["undecided"], 1);
+    assert_eq!(summary["steps"]["suggested_providers"][0]["mod_id"], "beta");
+    assert_eq!(summary["steps"]["suggested_providers"][0]["targets"], 1);
 
     let text = run(&root, &["conflicts", "targets", "--game", &game]);
     let printed = String::from_utf8_lossy(&text.stdout);

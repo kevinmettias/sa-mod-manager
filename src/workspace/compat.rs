@@ -395,11 +395,33 @@ pub(crate) struct ConflictPairSummary
     pub(crate) files: usize,
 }
 
+/// Which provider a load-order default would apply for each undecided shared
+/// external-tool target, without repeating one row per game file.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SuggestedProvider
+{
+    pub(crate) mod_id: String,
+    pub(crate) targets: usize,
+}
+
+/// The external-tool half of the conflict picture: copied-file conflicts do
+/// not see packages that write the same game file inside an archive, so a
+/// profile can report no file conflicts while a hundred targets are undecided.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StepConflictSummary
+{
+    pub(crate) shared: usize,
+    pub(crate) decided: usize,
+    pub(crate) undecided: usize,
+    pub(crate) suggested_providers: Vec<SuggestedProvider>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ModConflictReport
 {
     pub(crate) mods: Vec<ModConflictSummary>,
     pub(crate) pairs: Vec<ConflictPairSummary>,
+    pub(crate) steps: StepConflictSummary,
 }
 
 pub(crate) fn collect_mod_conflict_summary(
@@ -408,10 +430,37 @@ pub(crate) fn collect_mod_conflict_summary(
 ) -> Result<ModConflictReport, AppError>
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    let steps = suggest_step_choices(game_root, profile_name)?;
     return Ok(ModConflictReport {
         mods: summarize_conflicts(&conflicts),
         pairs: summarize_conflict_pairs(&conflicts),
+        steps: summarize_step_suggestions(&steps),
     });
+}
+
+fn summarize_step_suggestions(report: &StepSuggestionReport) -> StepConflictSummary
+{
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for suggestion in &report.suggestions
+    {
+        *counts.entry(suggestion.suggested.clone()).or_insert(0) += 1;
+    }
+    let mut suggested_providers: Vec<SuggestedProvider> = counts
+        .into_iter()
+        .map(|(mod_id, targets)| SuggestedProvider { mod_id, targets })
+        .collect();
+    suggested_providers.sort_by(|left, right| {
+        right
+            .targets
+            .cmp(&left.targets)
+            .then_with(|| left.mod_id.cmp(&right.mod_id))
+    });
+    return StepConflictSummary {
+        shared: report.shared,
+        decided: report.shared.saturating_sub(report.undecided),
+        undecided: report.undecided,
+        suggested_providers,
+    };
 }
 
 fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSummary>
@@ -1877,6 +1926,42 @@ mod tests
         assert_eq!(pairs[1].winner, "c");
         assert_eq!(pairs[1].loser, "a");
         assert_eq!(pairs[1].files, 1);
+    }
+
+    #[test]
+    fn step_summary_reports_decided_and_suggested_counts()
+    {
+        let report = StepSuggestionReport {
+            profile: "p".to_string(),
+            shared: 4,
+            undecided: 3,
+            suggestions: vec![
+                StepSuggestion {
+                    target: "update/update.rpf::one".to_string(),
+                    providers: vec!["a".to_string(), "b".to_string()],
+                    suggested: "b".to_string(),
+                },
+                StepSuggestion {
+                    target: "update/update.rpf::two".to_string(),
+                    providers: vec!["a".to_string(), "b".to_string()],
+                    suggested: "b".to_string(),
+                },
+                StepSuggestion {
+                    target: "update/update.rpf::three".to_string(),
+                    providers: vec!["c".to_string(), "d".to_string()],
+                    suggested: "c".to_string(),
+                },
+            ],
+        };
+        let summary = summarize_step_suggestions(&report);
+        assert_eq!(summary.shared, 4);
+        assert_eq!(summary.decided, 1);
+        assert_eq!(summary.undecided, 3);
+        assert_eq!(summary.suggested_providers.len(), 2);
+        assert_eq!(summary.suggested_providers[0].mod_id, "b");
+        assert_eq!(summary.suggested_providers[0].targets, 2);
+        assert_eq!(summary.suggested_providers[1].mod_id, "c");
+        assert_eq!(summary.suggested_providers[1].targets, 1);
     }
 
     #[test]
