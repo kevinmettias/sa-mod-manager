@@ -909,9 +909,13 @@ Fixed in two layers:
 Still open:
 
 - Nested option groups (goal → multiplier) are listed at both levels; a manual
-  step per deepest choice is correct for this package (and now carries the
-  readme destination, F54), but a general rule for how nested choices present
-  as steps is still to be written.
+  step per deepest choice is correct for this package (and carries the readme
+  destination, F54). The preflight manual-step warning now says when the count
+  includes alternatives (`alternative installers — apply one per choice`) or
+  option-folder steps (`apply only when that option is included`), verified on
+  Sparky/RSE and the add-on/replace car packages. What remains is presentation:
+  the option list itself still shows every nested path flat, with no collapse
+  per level.
 
 ### F51. Re-import left stale, contradictory analysis notes (fixed)
 

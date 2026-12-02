@@ -192,10 +192,11 @@ pub(crate) fn preflight_profile_verified(
                 .map(|payload| payload.tool.as_str())
                 .collect();
             outcome.warnings.push(format!(
-                "{} needs {} manual step(s) with {} (see `mod info {}`)",
+                "{} needs {} manual step(s) with {}{} (see `mod info {}`)",
                 config.id,
                 config.manual_payloads.len(),
                 tools.into_iter().collect::<Vec<_>>().join(", "),
+                manual_step_alternative_note(&config),
                 config.id
             ));
         }
@@ -431,6 +432,41 @@ fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &Declare
     }
 }
 
+/// A qualifier for the manual-step warning: the number includes steps that are
+/// alternatives (one installer per choice, F56 groups) or that live inside
+/// option folders and apply only when that option is included.
+fn manual_step_alternative_note(config: &ModConfigJson) -> String
+{
+    let has_choice_groups = config
+        .manual_payloads
+        .iter()
+        .any(|payload| payload.choice_group.is_some());
+    let inside_options = config.manual_payloads.iter().any(|payload| {
+        let path = normalize_path(&payload.path).to_ascii_lowercase();
+        config.available_options.iter().any(|option| {
+            let option = normalize_path(option).to_ascii_lowercase();
+            !option.is_empty() && path_matches_option(&path, &option)
+        })
+    });
+    return match (has_choice_groups, inside_options)
+    {
+        (true, true) => {
+            "; alternative installers (apply one per choice) and option-folder steps (apply only when included)"
+                .to_string()
+        }
+        (true, false) => "; alternative installers — apply one per choice".to_string(),
+        (false, true) => {
+            "; option-folder steps apply only when that option is included".to_string()
+        }
+        (false, false) => String::new(),
+    };
+}
+
+fn path_matches_option(path: &str, option: &str) -> bool
+{
+    return path == option || path.starts_with(&format!("{option}/"));
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -648,6 +684,69 @@ mod tests
 
         let forced = preflight_profile(&root, "w", true).expect("preflight runs");
         assert!(!forced.is_blocked());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn manual_step_warning_names_alternatives_and_option_steps()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-steps-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mod_dir = state.join("mods").join("choices");
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&mod_dir).expect("create fixture");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let config = serde_json::json!({
+            "version": 1,
+            "id": "choices",
+            "package": "x",
+            "shape": "root-asi",
+            "review": "auto",
+            "install_roots": [],
+            "available_options": ["Traffic"],
+            "manual_payloads": [
+                {
+                    "path": "Traffic/A Version.oiv",
+                    "tool": "OpenIV",
+                    "reason": "",
+                    "choice_group": "traffic"
+                },
+                {
+                    "path": "Traffic/B Version.oiv",
+                    "tool": "OpenIV",
+                    "reason": "",
+                    "choice_group": "traffic"
+                }
+            ]
+        });
+        let config_path = mod_dir.join("mod.json");
+        fs::write(&config_path, config.to_string()).expect("write fixture");
+        let profile = serde_json::json!({
+            "version": 1,
+            "name": "choices",
+            "game_root": root.display().to_string(),
+            "mods": [{
+                "id": "choices",
+                "enabled": true,
+                "load_order": 100,
+                "config": config_path.display().to_string()
+            }]
+        });
+        fs::write(profiles.join("choices.json"), profile.to_string()).expect("write fixture");
+
+        let report = preflight_profile(&root, "choices", false).expect("preflight runs");
+        let warning = report
+            .warnings
+            .iter()
+            .find(|warning| warning.contains("manual step(s)"))
+            .expect("manual steps are warned about");
+        assert!(warning.contains("alternative installers"), "{warning}");
+        assert!(warning.contains("option-folder steps"), "{warning}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

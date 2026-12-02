@@ -865,3 +865,12 @@ mod configs), and the Manual steps tab marks each colliding step "shared with
 group. The mod details view carries the peer map; no state or schema change.
 Compile- and suite-verified (432 unit + 25 smoke), gate held at 400 blocking
 findings.
+
+A preflight-clarity pass made manual-step warnings honest about choices: the
+per-mod warning now appends "alternative installers — apply one per choice"
+when the mod's steps include F56 choice groups, and "option-folder steps apply
+only when that option is included" when steps live under an option root
+(both clauses when both apply). Verified on the GTA V stress profile:
+Sparky and RSE gain the alternative-installer note, the add-on/replace car
+packages (Mercedes 300SL, Ford GT) gain the option-folder note. Tests 433
+unit + 25 smoke (new preflight test), gate held at 400 blocking findings.
