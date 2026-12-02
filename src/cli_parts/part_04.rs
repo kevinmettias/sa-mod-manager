@@ -401,6 +401,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut apply = false;
     let mut mo2 = false;
+    let mut apply_activation = false;
     let mut import_list: Option<PathBuf> = None;
     let mut import_loot: Option<PathBuf> = None;
     let mut export_list: Option<PathBuf> = None;
@@ -414,6 +415,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--apply" => apply = true,
             "--mo2" => mo2 = true,
+            "--apply-activation" => apply_activation = true,
             "--import-list" => {
                 let value = iter
                     .next()
@@ -529,13 +531,23 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(path) = import_list
     {
-        let imported = import_profile_order(&game_root, &profile, &path, mo2)?;
+        let imported = import_profile_order(
+            &game_root,
+            &profile,
+            &path,
+            ImportOrderOptions {
+                mo2,
+                apply_activation,
+            },
+        )?;
         if json
         {
             let text = serde_json::to_string_pretty(&serde_json::json!({
                 "profile": profile,
                 "matched": imported.matched,
                 "unmatched": imported.unmatched,
+                "activated": imported.activated,
+                "deactivated": imported.deactivated,
             }))
             .map_err(|err| AppError::Tool(format!("serialize import: {err}")))?;
             println!("{text}");
@@ -546,6 +558,13 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             imported.matched.len(),
             imported.unmatched.len()
         );
+        if imported.activated + imported.deactivated > 0
+        {
+            println!(
+                "activation: {} enabled, {} disabled",
+                imported.activated, imported.deactivated
+            );
+        }
         for name in imported.unmatched
         {
             println!("  unmatched: {name}");

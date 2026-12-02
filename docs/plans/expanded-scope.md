@@ -361,6 +361,14 @@ ergonomic environment", with xvpe providing code injection later.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 
+MO2 profile switching carries activation as well as order:
+`load-order --import-list <modlist.txt> --mo2 --apply-activation` applies the
+`+`/`-` markers to matching profile entries (and Bethesda's `*` marker) before
+ordering the enabled set, reporting how many mods were enabled or disabled.
+Without the flag the import keeps its original reorder-only behaviour; the
+`--json` report now includes `activated`/`deactivated` counts. Smoke-covered
+with an MO2 list that disables one mod and keeps another.
+
 ### E7. Multi-game adapters (deferred)
 
 Target list from the owner: Ninja Gaiden games, DMC, Doom, Batman Arkham,

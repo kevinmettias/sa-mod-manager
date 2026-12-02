@@ -205,7 +205,9 @@ patch:
    `load-order --import-list <modlist.txt> [--mo2]` applies an MO2 modlist
    (top = highest priority, so the list is reversed) or a plain ordered list
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
-   their current order. Verified on the SR3 stress profile. The same command
+   their current order. `--apply-activation` also applies the list's `+`/`-`
+   markers (Bethesda `*`) to matching profile entries, so switching from MO2
+   carries which mods are enabled and not just their order. Verified on the SR3 stress profile. The same command
    reads Bethesda `plugins.txt`: its `*` enabled marker is stripped and the
    file's first-to-last order is applied as load order. The export side is
    the exact inverse: `load-order --export-list <path>` writes the profile's

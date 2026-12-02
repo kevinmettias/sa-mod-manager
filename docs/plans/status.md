@@ -1738,3 +1738,14 @@ abbreviation list (`supports_add_on_delivery`, `add_on_pack_registration_reason`
 which took the gate one finding below its 400 baseline (399). Verified: plans
 are unchanged (SA 93 roots / 4,135 files, GTA IV 79 / 763, zero missing) and
 the suite is green. Tests 480 unit + 42 smoke.
+
+MO2/Bethesda list import gained activation, not just order:
+`--apply-activation` applies the list's `+`/`-` markers (and Bethesda's `*`)
+to matching profile entries before ordering the enabled set, and the report
+carries `activated`/`deactivated` counts (text and `--json`). Without the flag
+the import keeps its reorder-only behaviour. The parser now returns
+name+marker entries (separator `*` lines skipped, disabled `-` lines recorded
+rather than dropped), and a new unit test plus a smoke test drive an MO2 list
+that disables one mod and keeps the other; suite green and the gate sits at
+399 (one below baseline after the earlier identifier renames). Tests 481 unit +
+43 smoke.

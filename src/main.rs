@@ -118,6 +118,7 @@ mod prelude
         pick_effective_winner, profile_winner_map,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
         apply_load_order, export_profile_order, import_loot_order, import_profile_order,
+        ImportOrderOptions,
         plan_load_order, ConstraintReport, OrderedMod,
         AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
         export_profile_patches, import_profile_patches, list_profile_patches,

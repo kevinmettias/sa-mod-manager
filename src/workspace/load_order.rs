@@ -151,12 +151,21 @@ fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileMo
     return Ok(enabled);
 }
 
-/// Names from a mature tool's ordered list. MO2 `modlist.txt` marks enabled
+/// One entry from a mature tool's ordered list.
+pub(crate) struct ImportListEntry
+{
+    pub(crate) name: String,
+    /// `None` when the format carries no activation marker on this line;
+    /// `Some` carries the marker (MO2 `+`/`-`, Bethesda `*`).
+    pub(crate) enabled: Option<bool>,
+}
+
+/// Entries from a mature tool's ordered list. MO2 `modlist.txt` marks enabled
 /// entries with `+` (top = highest priority, so callers reverse it), disabled
 /// with `-` and separators with `*`. A plain list is load order first-to-last.
-pub(crate) fn parse_import_list(text: &str, mo2: bool) -> Vec<String>
+pub(crate) fn parse_import_entries(text: &str, mo2: bool) -> Vec<ImportListEntry>
 {
-    let mut names = Vec::new();
+    let mut entries = Vec::new();
     for raw in text.lines()
     {
         let line = raw.trim();
@@ -164,35 +173,54 @@ pub(crate) fn parse_import_list(text: &str, mo2: bool) -> Vec<String>
         {
             continue;
         }
-        let line = if mo2
+        let (name, enabled) = if mo2
         {
             let mut chars = line.chars();
             match chars.next()
             {
-                Some('+') => chars.as_str().trim(),
-                Some('-') | Some('*') => continue,
-                _ => line,
+                Some('+') => (chars.as_str().trim(), Some(true)),
+                Some('-') => (chars.as_str().trim(), Some(false)),
+                Some('*') => continue,
+                _ => (line, None),
             }
         }
         else
         {
             // Bethesda `plugins.txt` marks enabled plugins with `*`; the rest
             // of the line is still the plugin name.
-            line.strip_prefix('*').unwrap_or(line).trim()
+            match line.strip_prefix('*')
+            {
+                Some(rest) => (rest.trim(), Some(true)),
+                None => (line, None),
+            }
         };
-        let name = line.trim().trim_matches('"').trim();
+        let name = name.trim().trim_matches('"').trim();
         if !name.is_empty()
         {
-            names.push(name.to_string());
+            entries.push(ImportListEntry {
+                name: name.to_string(),
+                enabled,
+            });
         }
     }
-    return names;
+    return entries;
 }
 
 pub(crate) struct ImportedOrder
 {
     pub(crate) matched: Vec<String>,
     pub(crate) unmatched: Vec<String>,
+    /// Mods the list switched on and off, when activation was applied.
+    pub(crate) activated: usize,
+    pub(crate) deactivated: usize,
+}
+
+pub(crate) struct ImportOrderOptions
+{
+    pub(crate) mo2: bool,
+    /// Apply the list's activation markers to matching profile entries, so a
+    /// switch from another manager carries which mods are enabled.
+    pub(crate) apply_activation: bool,
 }
 
 /// Apply an external ordered list (MO2 `modlist.txt`, a LOOT-style export or a
@@ -203,15 +231,28 @@ pub(crate) fn import_profile_order(
     game_root: &Path,
     profile_name: &str,
     path: &Path,
-    mo2: bool,
+    options: ImportOrderOptions,
 ) -> Result<ImportedOrder, AppError>
 {
     let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read import list {}", path.display()))?;
+    let entries = parse_import_entries(&text, options.mo2);
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
-    let profile = read_profile_json(&profile_path)?;
+    let mut profile = read_profile_json(&profile_path)?;
+    let (activated, deactivated) = if options.apply_activation
+    {
+        apply_import_activation(game_root, &mut profile, &entries)?
+    }
+    else
+    {
+        (0, 0)
+    };
+    if activated + deactivated > 0
+    {
+        write_profile_json(game_root, &profile)?;
+    }
     let mut enabled: Vec<&ProfileModEntry> =
         profile.mods.iter().filter(|entry| entry.enabled).collect();
     enabled.sort_by(|left, right| {
@@ -222,11 +263,11 @@ pub(crate) fn import_profile_order(
     let matchable = matchable_mods(game_root, &enabled);
     let mut matched = Vec::new();
     let mut unmatched = Vec::new();
-    for name in parse_import_list(&text, mo2)
+    for entry in entries.iter().filter(|entry| entry.enabled != Some(false))
     {
-        let candidates = match_mods(&matchable, &name);
+        let candidates = match_mods(&matchable, &entry.name);
         let Some(id) = candidates.first().cloned() else {
-            unmatched.push(name);
+            unmatched.push(entry.name.clone());
             continue;
         };
         if !matched.contains(&id)
@@ -234,7 +275,7 @@ pub(crate) fn import_profile_order(
             matched.push(id);
         }
     }
-    if mo2
+    if options.mo2
     {
         matched.reverse();
     }
@@ -247,7 +288,55 @@ pub(crate) fn import_profile_order(
         }
     }
     set_profile_mod_order_list(game_root, profile_name, &order)?;
-    return Ok(ImportedOrder { matched, unmatched });
+    return Ok(ImportedOrder {
+        matched,
+        unmatched,
+        activated,
+        deactivated,
+    });
+}
+
+/// Apply MO2's/Bethesda's activation markers to matching profile entries.
+fn apply_import_activation(
+    game_root: &Path,
+    profile: &mut ProfileJson,
+    entries: &[ImportListEntry],
+) -> Result<(usize, usize), AppError>
+{
+    let references: Vec<&ProfileModEntry> = profile.mods.iter().collect();
+    let matchable = matchable_mods(game_root, &references);
+    let mut activated = 0;
+    let mut deactivated = 0;
+    for entry in entries
+    {
+        let Some(marker) = entry.enabled else {
+            continue;
+        };
+        for id in match_mods(&matchable, &entry.name)
+        {
+            let Some(target) = profile
+                .mods
+                .iter_mut()
+                .find(|candidate| candidate.id == id)
+            else {
+                continue;
+            };
+            if target.enabled == marker
+            {
+                continue;
+            }
+            target.enabled = marker;
+            if marker
+            {
+                activated += 1;
+            }
+            else
+            {
+                deactivated += 1;
+            }
+        }
+    }
+    return Ok((activated, deactivated));
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1042,26 +1131,36 @@ mod tests
     #[test]
     fn external_lists_parse_plain_and_mo2_formats()
     {
+        let plain = parse_import_entries("first\n# comment\n\n\"second\"\n", false);
+        let names: Vec<&str> = plain.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, vec!["first", "second"]);
+        assert!(plain.iter().all(|entry| entry.enabled.is_none()));
+        let mo2 =
+            parse_import_entries("+HighPriority\n-Skipped\n*Separator\n+LowPriority\n", true);
+        let marked: Vec<(&str, Option<bool>)> = mo2
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.enabled))
+            .collect();
         assert_eq!(
-            parse_import_list("first\n# comment\n\n\"second\"\n", false),
-            vec!["first".to_string(), "second".to_string()]
-        );
-        assert_eq!(
-            parse_import_list("+HighPriority\n-Skipped\n*Separator\n+LowPriority\n", true),
-            vec!["HighPriority".to_string(), "LowPriority".to_string()]
+            marked,
+            vec![
+                ("HighPriority", Some(true)),
+                ("Skipped", Some(false)),
+                ("LowPriority", Some(true)),
+            ]
         );
     }
 
     #[test]
     fn bethesda_plugins_txt_markers_are_stripped()
     {
-        assert_eq!(
-            parse_import_list(
-                "# This file was automatically generated\n*Skyrim.esm\n*Update.esm\n",
-                false
-            ),
-            vec!["Skyrim.esm".to_string(), "Update.esm".to_string()]
+        let entries = parse_import_entries(
+            "# This file was automatically generated\n*Skyrim.esm\n*Update.esm\n",
+            false,
         );
+        let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, vec!["Skyrim.esm", "Update.esm"]);
+        assert!(entries.iter().all(|entry| entry.enabled == Some(true)));
     }
 
     #[test]
@@ -1262,6 +1361,51 @@ mod tests
             config: PathBuf::from(format!("{id}.json")),
             ..Default::default()
         };
+    }
+
+    #[test]
+    fn mo2_import_can_apply_activation_markers()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-activation-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "act".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("high", true, 1),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let list = root.join("modlist.txt");
+        fs::write(&list, "-low
++high
+").expect("write list");
+        let imported = import_profile_order(
+            &root,
+            "act",
+            &list,
+            ImportOrderOptions {
+                mo2: true,
+                apply_activation: true,
+            },
+        )
+        .expect("import list");
+        assert_eq!(imported.deactivated, 1);
+        assert_eq!(imported.activated, 0);
+        assert_eq!(imported.matched, vec!["high".to_string()]);
+        let read = load_profile_for_edit(&root, "act").expect("read profile");
+        let low = read
+            .mods
+            .iter()
+            .find(|entry| entry.id == "low")
+            .expect("low is present");
+        assert!(!low.enabled, "the - marker disables the matched entry");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

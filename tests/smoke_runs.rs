@@ -2138,6 +2138,55 @@ fn order_export_writes_tool_lists_and_round_trips_through_mo2()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+#[test]
+fn mo2_import_applies_activation_markers()
+{
+    let root = temp_root("order-activation");
+    write_two_mod_profile(&root, "act", "low_mod", "high_mod");
+    let list = root.join("modlist.txt");
+    fs::write(&list, "-low_mod
++high_mod
+").expect("write list");
+    let game = root.to_str().expect("fixture path");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "act",
+            "--game",
+            game,
+            "--import-list",
+            list.to_str().expect("list path"),
+            "--mo2",
+            "--apply-activation",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse import report");
+    assert_eq!(report["activated"], 0);
+    assert_eq!(report["deactivated"], 1);
+    let profile: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(
+            root.join(".sa-mod-manager")
+                .join("profiles")
+                .join("act.json"),
+        )
+        .expect("read profile"),
+    )
+    .expect("parse profile");
+    let mut low_enabled = None;
+    for entry in profile["mods"].as_array().expect("mods")
+    {
+        if entry["id"] == "low_mod"
+        {
+            low_enabled = entry["enabled"].as_bool();
+        }
+    }
+    assert_eq!(low_enabled, Some(false), "the - marker disables the mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 fn write_declared_mod(
     root: &Path,
     id: &str,
