@@ -156,16 +156,21 @@ impl GameAdapterId
     }
 
     /// Extensions the game loads as loose overrides from its install folder.
-    /// The Saints Row engine prefers loose `.xtbl`/`.str2_pc`/`.asm_pc` over
-    /// packed data, so such files are copyable content, not manual steps.
+    /// Evidence is legacy Saints Row 3 alone: its mods ship `.xtbl`/`.str2_pc`/
+    /// `.asm_pc` and their readmes say to copy them into the install folder.
+    /// Saints Row 2 mods live in `Mods/<mod>/` (adopted as identity roots), and
+    /// Remastered shipped no loose-override evidence, so neither declares any
+    /// here until real-install testing says otherwise.
     pub(crate) fn loose_content_extensions(self) -> &'static [&'static str]
     {
         return match self
         {
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered => &["xtbl", "str2_pc", "asm_pc", "crc"],
-            GameAdapterId::GtaSa | GameAdapterId::GtaIv | GameAdapterId::GtaV => &[],
+            GameAdapterId::SaintsRow3 => &["xtbl", "str2_pc", "asm_pc", "crc"],
+            GameAdapterId::GtaSa
+            | GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3Remastered => &[],
         };
     }
 }

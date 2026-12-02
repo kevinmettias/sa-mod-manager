@@ -308,7 +308,9 @@ extensions their game loads as loose overrides (SR: `.xtbl`/`.str2_pc`/
 while nested payloads use their folder, so SR3 Female Nude imports as six
 game-root files with `Pubic Hair`/`Waxed` option groups instead of one manual
 step. Verified on the real package (roots and options as intended, readme root
-reconciled); analysis test covers a synthetic SR3 package.
+reconciled); analysis test covers a synthetic SR3 package. The seam is scoped
+to legacy SR3 by evidence — SR2 uses `Mods/` and Remastered is unverified, so
+neither declares loose extensions (adapter-scope test covers it).
 
 A readme-to-constraints pass closed the load-order roadmap's "readme edges"
 item: a "load after X"/"priority after X" line now names its target, import

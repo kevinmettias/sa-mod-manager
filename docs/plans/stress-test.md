@@ -783,8 +783,11 @@ hair option. The manager knew none of those extensions, so the whole package
 became one manual step (F15's recorded gap).
 
 Fix at the adapter layer: `GameAdapterId::loose_content_extensions()` declares
-the formats a game loads as loose overrides from its install folder (Saints
-Row: `xtbl`, `str2_pc`, `asm_pc`, `crc`; other adapters none). Detection
+the formats a game loads as loose overrides from its install folder — evidence
+is **legacy Saints Row 3 only** (`xtbl`, `str2_pc`, `asm_pc`, `crc`). SR2 mods
+live in `Mods/<mod>/` (adopted identity roots) and Remastered shipped no
+loose-override evidence, so both declare none until real-install testing says
+otherwise; adapter-scope unit test covers the boundary. Detection
 routes a top-level loose file as its own game-root source and a nested one via
 its containing folder, so sibling delivery folders become shared-file
 alternatives automatically. Verified on the real package: six game-root files,

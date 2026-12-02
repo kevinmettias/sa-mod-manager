@@ -136,3 +136,27 @@ mod tests
         assert_eq!(nested.source_root, "update/common");
     }
 
+    #[test]
+    fn loose_override_detection_is_adapter_scoped()
+    {
+        // Legacy Saints Row 3 loads these loose; SR2 uses Mods/ and Remastered
+        // has no evidence, so the seam stays empty for them.
+        assert!(
+            detect_install_candidate("Mod/items.xtbl", 1, Some(GameAdapterId::SaintsRow3))
+                .is_some()
+        );
+        assert!(
+            detect_install_candidate("Mod/items.xtbl", 1, Some(GameAdapterId::SaintsRow2))
+                .is_none()
+        );
+        assert!(
+            detect_install_candidate(
+                "Mod/items.xtbl",
+                1,
+                Some(GameAdapterId::SaintsRow3Remastered)
+            )
+            .is_none()
+        );
+        assert!(detect_install_candidate("Mod/items.xtbl", 1, None).is_none());
+    }
+
