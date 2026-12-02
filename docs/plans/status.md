@@ -997,3 +997,17 @@ command. Verified on the live SA stress profile: three identity roots added
 unmatched local package (RoSA Project Evolved); doctor then reports 0 unmanaged
 folders. Schema documents `root_overrides`; tests 438 unit + 25 smoke, gate
 held at 400 blocking findings.
+
+The owner restarted the loop with an expanded brief and added
+`docs/plans/expanded-scope.md`. New scope recorded there: real-world stress
+data doubles as test data (E1), deep ReShade/ENB config integration including
+preset mixing (E2), file-level asset picking and texture-pack composition (E3),
+replace-to-add-on conversion as a GTA V adapter feature (E4), a mod-development
+workflow with an xvpe-facing deploy/diagnostics surface (E5), external manager
+integration starting with the DMC5 manager and GTA managers (E6), and
+multi-game adapters for the owner's game list (E7) — explicitly deferred until
+the GTA/SR phases are declared finished so real-play feedback informs them.
+The ordering constraint, layering, open owner decisions and the first unit
+(E2 preset inspect/mix) are in the plan. Hardcoding remains confined to
+adapters, rules data and tests/fixtures; tests may encode real-world
+specificity deliberately.

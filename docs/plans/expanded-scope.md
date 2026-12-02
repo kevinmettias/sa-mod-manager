@@ -1,0 +1,138 @@
+# Expanded scope: from stress-tested GTA/SR manager to a general modding workbench
+
+This plan records the enlarged brief that follows the GTA/Saints Row stress
+run. It does **not** replace the existing plans; it names the new workstreams,
+their layers, what already exists, and the order the owner asked for.
+
+## Ordering constraint
+
+The owner's words: *"leave the plurality of all these games until the end
+after the gta and sr phases are completely finished since we want this to be
+used for real gaming for a few games soon to get environmental feedback."*
+
+So:
+
+1. GTA/SR phases first. The stress-run analysis is complete and every recorded
+   finding is fixed or decided; the run itself stays in fixture state until the
+   owner declares it finished (see `stress-test.md`). Environmental feedback
+   from real gaming is the input to everything below.
+2. New GTA/SR-scoped workstreams (E1–E5, and GTA/SR parts of E6) run now.
+3. Multi-game adapters (E7) start only after the GTA/SR phases are declared
+   finished, with real-play feedback folded in.
+
+Hardcoding policy, restated for the new scope: game/mod specifics belong in
+**adapters, rules data, or tests/fixtures** — never in generic pipeline code.
+Tests may encode real-world complexity and specific packages deliberately.
+
+## Workstreams
+
+### E1. Real-world data as test data (in scope now)
+
+The stress run produced ~150 real packages across five games and a catalogue of
+shapes and failure modes (`stress-test.md`, F1–F61 plus the decided items).
+Those paths live on E:/D: and cannot be test dependencies; the durable form is:
+
+- keep each observed shape as a **synthetic fixture** in the test suite with a
+  comment naming the real package it reproduces (many already exist);
+- extend the smoke suite with integration cases built from batches that only
+  have unit coverage (portable zip/folder fixtures shaped like the originals);
+- keep the stress docs as the evidence catalogue that justifies each fixture;
+- a fixture inventory section (package → reproducing test) so gaps are
+  visible.
+
+### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
+
+Deep integration means: read presets, list their properties with file/line
+provenance, compare two presets property-by-property, and **mix** — choose
+properties from preset A and B to write a new preset. Build on what exists:
+
+- `parsing/text_diff` and `explain --diff` already pair setting lines by key;
+- profile patches already understand `key=value`, `key: value`, `[Section]`
+  scopes and token tables, with `set-key`/`remove-key`;
+- the conflict index already routes ReShade/ENB files (`.ini`, `.fx`, textures)
+  through normal mods.
+
+Candidate unit: `preset-inspect` / `preset-mix` over generic key/value config
+files (works for `ReShade.ini`, preset `.ini`, `enbseries.ini`, `enblocal.ini`
+and any future game config), producing a portable patch document (existing
+format) rather than a bespoke file writer.
+
+### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
+
+"Pick specific assets from specific mods to create your own texture pack."
+Layered approach:
+
+- file-level composition now: choose files/patterns from enabled mods and emit
+  a local package or a portable profile bundle (the content index already
+  knows which mod provides which target path, and `explain` resolves
+  providers);
+- asset-level naming later: adapters can recognise engine asset families
+  (GTA `txd/wtd/ytd`, engine texture packs) so a pick names an *asset*, not a
+  path;
+- never copy bytes twice when a reference is enough: a composed profile should
+  reference source packages and record picks; materialization still runs
+  through the normal plan.
+
+### E4. Replace-to-add-on conversion (game-dependent, GTA V first)
+
+For vehicle/weapon replacements shipped as `Replace`, add-on delivery is often
+possible by wrapping metadata into a `dlcpacks/<name>/` layout. This is
+adapter-territory: GTA V add-on packs need `dlc.rpf`, `setup2.xml`, content
+metadata and `dlclist.xml` registration. A first slice can *report* whether a
+replace-type package's files also match an add-on template shipped in the
+package (many cars ship both), and later generate an add-on scaffold. Never on
+by default; a game adapter feature with explicit user choice.
+
+### E5. Mod-development workflow (in scope now)
+
+"Full control over moddability … develop and test mods in an integrated and
+ergonomic environment", with xvpe providing code injection later.
+
+- a local package that is *editable in place* (adopted folders already model
+  this) plus a deploy/iterate loop: materialize picks, run the game, capture
+  conflicts, iterate;
+- a "dev root" profile that references working folders without copying;
+- integration points for xvpe are future work; the manager should expose a
+  stable "deploy this profile / run this executable / collect the journal and
+  diagnostics" surface that xvpe (or any tool) can drive.
+
+### E6. External manager integration (GTA/SR now, others later)
+
+- DMC5 `F:\SteamLibrary\steamapps\common\Devil May Cry 5\Mod Manager\Modmanager.exe`:
+  inspect its format and workflows (read-only survey first), then decide
+  between importing/exporting its mod lists and reimplementing its useful
+  features generically (load order, conflict display, asset replacement).
+- GTA managers: survey the landscape (OpenIV handling is already modelled as
+  manual steps; LOOT/MO2-style list import/export already exists for modlists)
+  and record which proven formats are worth reading/writing.
+- The rule stays: integrate where a mature tool exists; implement in-house
+  where it cannot express the semantics or xvpe can do it better.
+
+### E7. Multi-game adapters (deferred)
+
+Target list from the owner: Ninja Gaiden games, DMC, Doom, Batman Arkham,
+Souls, Elden Ring, Nier, Ultrakill, Hollow Knight, HK: Silksong, Resident
+Evil, Bayonetta, Marvel's Spider-Man, KCD 1/2, Witcher, Cyberpunk, RDR 1/2,
+BG3, Battlefront 2 (2017 and classic), Stalker, Payday, Mafia.
+
+Approach: adapters declare game root, variants, known directories, loose-file
+extensions, archive tools and runtime layers; generic pipeline stays shared.
+Most of these are served by NMM/MO2 today, so first research which metadata
+and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
+`.archive`, loose `.ini` etc.) and where an integration beats an in-house
+implementation. Start only after the GTA/SR phases close.
+
+## Decisions needed (owner)
+
+1. E3 output shape: a portable "composition" document (profile + picks) vs a
+   new local package carrying references; either can materialize the same way.
+2. E4 default: should replace→add-on be offered only when the package ships
+   add-on metadata, or also generated from scratch (riskier)?
+3. E6 DMC integration: import/export its lists, drive its manager executable,
+   or only study it for features to generalise?
+
+## First unit
+
+E2 (`preset-inspect` / `preset-mix` over generic key/value configs) — it is
+GTA/SR-scoped, evidence-rich (many ReShade/ENB packages were imported), and
+builds directly on the existing key parser and portable patch format.
