@@ -562,6 +562,13 @@ struct SnapshotCandidate
     sha256: String,
 }
 
+/// Snapshots taken automatically before a session; an identical one is reused
+/// instead of consuming retention.
+fn is_automatic_snapshot_reason(reason: &str) -> bool
+{
+    return matches!(reason, "prepare-run" | "launch");
+}
+
 /// The newest existing snapshot for this profile whose files match the current
 /// saves by name and content hash. Used to reuse an automatic snapshot instead
 /// of creating an identical one.
@@ -668,7 +675,7 @@ pub(crate) fn snapshot_saves(
     // saves have not changed since the latest one: repeated prepare-runs (probes,
     // a refused launch, a retry) would otherwise evict real snapshots by
     // retention without preserving anything new.
-    if reason == "prepare-run"
+    if is_automatic_snapshot_reason(reason)
     {
         if let Some(existing) = latest_snapshot_covering(&policy.backup_dir, profile_name, &candidates)
         {
@@ -1409,10 +1416,10 @@ mod tests
             backup_dir: root.join("backups"),
             retention: 10,
         };
-        let first = snapshot_saves(&root, "p", &policy, "prepare-run")
+        let first = snapshot_saves(&root, "p", &policy, "launch")
             .expect("snapshot")
             .expect("a snapshot");
-        let second = snapshot_saves(&root, "p", &policy, "prepare-run")
+        let second = snapshot_saves(&root, "p", &policy, "launch")
             .expect("snapshot")
             .expect("a snapshot");
         assert_eq!(

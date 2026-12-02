@@ -2628,3 +2628,12 @@ consumes a snapshot. The smoke suite proves a refused profile leaves zero
 snapshots and the same profile made valid leaves exactly one; F78's
 unchanged-save reuse still applies to repeated successful runs. Tests 520 unit
 + 50 smoke; clippy 0; gate 397.
+
+The UI launch path now snapshots saves like the CLI run does. Play called
+`materialize_and_launch_profile` without any automatic save snapshot, so real
+use through the UI depended on remembering the manual button. It now resolves
+the save policy and snapshots after a successful materialization, before the
+executable starts; failed preflight/launch-target/materialization paths return
+first. Reason `launch` shares the automatic-snapshot reuse rule with
+`prepare-run` (unchanged saves reuse the newest snapshot; manual snapshots
+always create one). Tests 520 unit + 50 smoke; clippy 0; gate 397.

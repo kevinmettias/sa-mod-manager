@@ -249,6 +249,14 @@ fn materialize_and_launch_profile(
     let journal = materialize_profile_for_run_preflighted_with_force(
         game_root, profile, activate, force,
     )?;
+    // Capture the saves before the session starts. The manual button exists, but
+    // a launch must not depend on remembering it; the snapshot is taken only
+    // after materialization succeeded, and unchanged saves reuse the newest one.
+    let save_policy = resolve_save_policy(game_root, profile, &SavePolicyOverrides::default());
+    if let Err(err) = snapshot_saves(game_root, profile, &save_policy, "launch")
+    {
+        log_warn!("save snapshot failed (continuing): {err}");
+    }
     let started_unix = unix_now();
     remember_pending_run(game_root, &journal, None)?;
     return match launch_game_executable_with_launcher(

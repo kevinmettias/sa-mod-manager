@@ -1719,3 +1719,16 @@ preflight or an unresolvable launch target leaves the backup directory
 untouched. Smoke test: a profile with a missing mod config fails preflight and
 leaves zero snapshots, then the same profile made valid prepares and leaves
 exactly one. Unit coverage for unchanged/changed saves remains in F78.
+
+### F80. The UI launch path never took a save snapshot (fixed)
+
+The CLI `prepare-run` snapshotted saves, but the UI's Play button
+(`materialize_and_launch_profile`) launched the game with no automatic save
+snapshot at all — real use through the UI depended on remembering the manual
+button. The launch path now resolves the profile's save policy and snapshots
+after materialization succeeds and before the executable starts (a failed
+preflight, unresolved launch target or materialization error returns first).
+The snapshot uses reason `launch`, which shares the automatic-snapshot reuse
+rule with `prepare-run`, so launching repeatedly without saving does not evict
+older snapshots. The reuse unit test now covers the `launch` reason for the
+unchanged case and `prepare-run` for the changed-save case.
