@@ -302,6 +302,12 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A durable-state pass completed `report state`: each profile mod now records its
+option-group and readme-constraint counts beside manual steps, and the report
+records the profile's patch targets and operations. The Markdown table gained
+Options / Readme rules columns and a "Profile patches" summary line. Verified
+on the live SA profile; tests cover the columns and counts.
+
 A UI conflict-patch pass put the same bridge in the mod details Conflicts tab:
 each overwritten file has a "Keep mine" button that builds the patch template
 restricted to this mod's losing values and merges it into the selected profile

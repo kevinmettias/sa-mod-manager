@@ -12,6 +12,12 @@ pub(crate) struct StateMod
     /// Files requiring an external tool; each is a manual step.
     #[serde(default)]
     pub(crate) manual_steps: usize,
+    /// Detected option groups; their content is installed only when chosen.
+    #[serde(default)]
+    pub(crate) option_groups: usize,
+    /// Readme load-after constraints the solver consumes.
+    #[serde(default)]
+    pub(crate) readme_constraints: usize,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -34,6 +40,9 @@ pub(crate) struct StateReport
     pub(crate) preflight_blockers: Vec<String>,
     pub(crate) preflight_warnings: Vec<String>,
     pub(crate) conflicts: usize,
+    /// Profile patch targets and their line/key operations applied after copies.
+    pub(crate) patch_targets: usize,
+    pub(crate) patch_operations: usize,
     pub(crate) dependencies: Vec<serde_json::Value>,
     pub(crate) baseline: Option<serde_json::Value>,
     pub(crate) trash_batches: usize,
@@ -48,11 +57,26 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         .join("profiles")
         .join(format!("{profile}.json"));
     let mut mods = Vec::new();
+    let mut patch_targets = 0usize;
+    let mut patch_operations = 0usize;
     if let Ok(profile_json) = read_profile_json(&profile_path)
     {
+        if let Some(patches) = profile_json
+            .extra
+            .get("patches")
+            .and_then(serde_json::Value::as_object)
+        {
+            patch_targets = patches.len();
+            patch_operations = patches
+                .values()
+                .map(|operations| operations.as_array().map(Vec::len).unwrap_or(0))
+                .sum();
+        }
         for entry in profile_json.mods
         {
-            let targets = read_mod_config_json(&entry.config)
+            let config = read_mod_config_json(&entry.config).ok();
+            let targets = config
+                .as_ref()
                 .map(|config| {
                     config
                         .install_roots
@@ -62,16 +86,27 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
                         .collect()
                 })
                 .unwrap_or_default();
-            let (package_metadata, manual_steps) = read_mod_config_json(&entry.config)
-                .map(|config| (config.package_metadata, config.manual_payloads.len()))
-                .unwrap_or_default();
             mods.push(StateMod {
                 id: entry.id,
                 enabled: entry.enabled,
                 load_order: entry.load_order,
                 targets,
-                package_metadata,
-                manual_steps,
+                package_metadata: config
+                    .as_ref()
+                    .map(|config| config.package_metadata.clone())
+                    .unwrap_or_default(),
+                manual_steps: config
+                    .as_ref()
+                    .map(|config| config.manual_payloads.len())
+                    .unwrap_or(0),
+                option_groups: config
+                    .as_ref()
+                    .map(|config| config.available_options.len())
+                    .unwrap_or(0),
+                readme_constraints: config
+                    .as_ref()
+                    .map(|config| config.readme_order.len())
+                    .unwrap_or(0),
             });
         }
     }
@@ -143,6 +178,8 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         preflight_blockers: preflight.blockers,
         preflight_warnings: preflight.warnings,
         conflicts,
+        patch_targets,
+        patch_operations,
         dependencies,
         baseline,
         trash_batches,
@@ -175,6 +212,10 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
     ));
     out.push_str(&format!("- File conflicts: {}\n", report.conflicts));
     out.push_str(&format!(
+        "- Profile patches: {} target(s), {} operation(s)\n",
+        report.patch_targets, report.patch_operations
+    ));
+    out.push_str(&format!(
         "- Trash: {} batch(es), {}\n",
         report.trash_batches,
         human_bytes(report.trash_bytes)
@@ -201,7 +242,7 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         out.push_str(&format!("- Latest journal: `{journal}`\n"));
     }
     out.push_str(
-        "\n## Mods\n\n| Order | Mod | Enabled | Targets | Declared metadata | Manual steps |\n|---|---|---|---|---|---|\n",
+        "\n## Mods\n\n| Order | Mod | Enabled | Targets | Declared metadata | Manual steps | Options | Readme rules |\n|---|---|---|---|---|---|---|---|\n",
     );
     for module in &report.mods
     {
@@ -218,13 +259,15 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
             .collect::<Vec<_>>()
             .join("<br>");
         out.push_str(&format!(
-            "| {} | `{}` | {} | {} | {} | {} |\n",
+            "| {} | `{}` | {} | {} | {} | {} | {} | {} |\n",
             module.load_order,
             module.id,
             if module.enabled { "yes" } else { "no" },
             module.targets.join("<br>"),
             metadata,
-            module.manual_steps
+            module.manual_steps,
+            module.option_groups,
+            module.readme_constraints
         ));
     }
     if !report.priorities.is_empty()
@@ -312,7 +355,9 @@ mod tests
                 load_order: 10,
                 targets: vec!["source -> modloader/example".to_string()],
                 package_metadata: Vec::new(),
-                manual_steps: 0,
+                manual_steps: 2,
+                option_groups: 3,
+                readme_constraints: 1,
             }],
             priorities: BTreeMap::from([("Example".to_string(), 50)]),
             bootstrap_errors: 0,
@@ -325,7 +370,9 @@ mod tests
             doctor_infos: 0,
             preflight_blockers: Vec::new(),
             preflight_warnings: Vec::new(),
-            conflicts: 0,
+            conflicts: 4,
+            patch_targets: 2,
+            patch_operations: 5,
             dependencies: Vec::new(),
             baseline: None,
             trash_batches: 0,
@@ -333,6 +380,8 @@ mod tests
         };
         let text = render_state_report_markdown(&report);
         assert!(text.contains("| 10 | `example` | yes |"));
+        assert!(text.contains("| 2 | 3 | 1 |"), "manual/options/readme columns");
+        assert!(text.contains("Profile patches: 2 target(s), 5 operation(s)"));
         assert!(text.contains("| `Example` | 50 |"));
     }
 }

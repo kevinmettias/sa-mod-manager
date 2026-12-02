@@ -131,6 +131,9 @@ the profile's fields > the settings file > the install's default.
   and preflight surface them as manual steps. `readme_evidence` (optional) is
   the readme line that names the file or its folder, so a step carries the
   author's own description of what the payload is or which variant to pick.
+- `report state` records each profile mod's manual step count, detected option
+  groups and readme load-after constraints, and the profile-level patch
+  targets/operations, in both its JSON and Markdown forms.
 - `generated_roots` is the manager's snapshot of what the last import planned.
   On re-import a root whose `target`/`kind` still matches this snapshot is
   planner-owned and may be corrected (the change is reported as “refreshed by
