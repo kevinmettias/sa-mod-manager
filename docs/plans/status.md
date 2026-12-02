@@ -1224,3 +1224,15 @@ from (one run-lock section, refusing `--dry-run`), so a remixed texture pack is
 immediately part of the profile. The smoke suite proves the full loop in the
 compose fixture (compose with `--import`, `mod list` and the profile both show
 the new pack). Tests 453 unit + 31 smoke, gate held at 400 blocking findings.
+
+A live run-loop verification on the real SA install exercised the core promise
+with today's code: a scratch profile (`runprobe`) contained one dev-linked
+folder (`modloader/DevRunProbe`), `prepare-run` materialized the file,
+journalled the run and snapshotted saves, and `cleanup-run <journal>` restored
+the pre-run state (probe file removed, journal closed, backups pruned). The
+probe mod, profile, save snapshot, its provenance record and probe trash
+batches were then removed so the install is left as it was; the active profile
+is unchanged (`stress-test`) and fixtures are intact. Nothing failed; this
+validates materialize/cleanup on a real install end to end with the recent
+dev-link feature. No code change; suite and gate unchanged (453 unit + 31
+smoke, 400 blocking).
