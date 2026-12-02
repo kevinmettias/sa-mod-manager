@@ -555,6 +555,69 @@ pub(crate) struct AdoptApply
     pub(crate) skipped_direct: usize,
     /// Folders already represented in the profile (merge runs only).
     pub(crate) skipped_existing: usize,
+    /// Profile entries whose roots were retargeted to their live ModLoader
+    /// folder (a per-profile identity root).
+    pub(crate) identity_roots: usize,
+}
+
+/// Per-profile root overrides that make a matched mod's payload live in the
+/// `modloader/<folder>` it was matched to, when none of its roots targets that
+/// folder. Empty when the mod already owns it or has no enabled roots.
+fn identity_root_overrides(
+    config_path: &Path,
+    folder: &str,
+) -> Result<BTreeMap<String, String>, AppError>
+{
+    let config = read_mod_config_json(config_path)?;
+    let wanted = format!("modloader/{folder}");
+    let roots: Vec<&ModInstallRootJson> = config
+        .install_roots
+        .iter()
+        .filter(|root| root.enabled)
+        .collect();
+    if roots.is_empty()
+    {
+        return Ok(BTreeMap::new());
+    }
+    if roots
+        .iter()
+        .any(|root| normalize_path(&root.target).eq_ignore_ascii_case(&wanted))
+    {
+        return Ok(BTreeMap::new());
+    }
+    let mut overrides = BTreeMap::new();
+    for root in roots
+    {
+        overrides.insert(root.source.clone(), wanted.clone());
+    }
+    return Ok(overrides);
+}
+
+/// Apply identity-root overrides to an existing profile entry; returns whether
+/// anything changed (an already-overridden entry is an idempotent skip).
+fn apply_identity_overrides(
+    entries: &mut [ProfileModEntry],
+    id: &str,
+    overrides: &BTreeMap<String, String>,
+) -> bool
+{
+    let Some(entry) = entries
+        .iter_mut()
+        .find(|entry| entry.id.eq_ignore_ascii_case(id))
+    else {
+        return false;
+    };
+    let mut changed = false;
+    for (source, target) in overrides
+    {
+        let root_override = entry.root_overrides.entry(source.clone()).or_default();
+        if root_override.target.as_deref() != Some(target.as_str())
+        {
+            root_override.target = Some(target.clone());
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 /// Local packages already created for an adopted folder, keyed by folder name.
@@ -639,16 +702,34 @@ pub(crate) fn apply_adopt(
     let mut matched = 0usize;
     let mut local = 0usize;
     let mut skipped_existing = 0usize;
+    let mut identity_roots = 0usize;
     for (index, candidate) in report.candidates.iter().enumerate()
     {
         let (config_path, is_local) = if let Some(id) = &candidate.matched_mod
         {
+            let path = state.join("mods").join(id).join("mod.json");
             if merge && existing_ids.contains(&id.to_ascii_lowercase())
             {
-                skipped_existing += 1;
+                // The live folder matches an existing profile mod, but that
+                // mod's roots may not own it (they can target the game root).
+                // Give this profile an identity-root override instead of a
+                // silent skip; the mod's own config is never changed.
+                let overrides = identity_root_overrides(&path, &candidate.folder)?;
+                if overrides.is_empty()
+                {
+                    skipped_existing += 1;
+                    continue;
+                }
+                if apply_identity_overrides(&mut entries, id, &overrides)
+                {
+                    identity_roots += 1;
+                }
+                else
+                {
+                    skipped_existing += 1;
+                }
                 continue;
             }
-            let path = state.join("mods").join(id).join("mod.json");
             if path.is_file()
             {
                 (path, false)
@@ -693,12 +774,27 @@ pub(crate) fn apply_adopt(
             .as_ref()
             .map(|priorities| priorities.for_folder(&candidate.folder))
             .unwrap_or((100 + index) as i32);
+        let mut root_overrides = BTreeMap::new();
+        if !is_local
+        {
+            for (source, target) in identity_root_overrides(&config_path, &candidate.folder)?
+            {
+                identity_roots += 1;
+                root_overrides.insert(
+                    source,
+                    ProfileRootOverride {
+                        enabled: None,
+                        target: Some(target),
+                    },
+                );
+            }
+        }
         entries.push(ProfileModEntry {
             id,
             enabled: true,
             load_order,
             config: config_path,
-            root_overrides: BTreeMap::new(),
+            root_overrides,
         });
     }
     let mut profile = existing_profile.unwrap_or_else(|| ProfileJson {
@@ -722,6 +818,7 @@ pub(crate) fn apply_adopt(
         skipped_bootstrap: report.bootstrap.len() + report.root_asis.len(),
         skipped_direct: report.direct_changes.len(),
         skipped_existing,
+        identity_roots,
     });
 }
 
@@ -1010,6 +1107,62 @@ mod tests
         assert_eq!(again.local, 0);
         assert_eq!(again.matched, 0);
         assert_eq!(again.skipped_existing, 3);
+        fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_matched_live_folder_becomes_a_profile_identity_root()
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-identity-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let live = game_root.join("modloader").join("Weapons Pack");
+        fs::create_dir_all(&live).expect("create fixture");
+        fs::write(live.join("file.dff"), b"x").expect("write fixture");
+        let weapons_dir = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("weapons_pack");
+        fs::create_dir_all(&weapons_dir).expect("create fixture");
+        fs::write(
+            weapons_dir.join("mod.json"),
+            r#"{"version":1,"id":"weapons_pack","package":"weapons_pack","install_roots":[{"source":"To the GTA root folder","target":".","kind":"direct"}]}"#,
+        )
+        .expect("write fixture");
+
+        let result = apply_adopt(&game_root, "adopted", false, false).expect("apply adopt");
+        assert_eq!(result.matched, 1);
+        assert_eq!(result.identity_roots, 1);
+        let profile = read_profile_json(
+            &game_root
+                .join(".sa-mod-manager")
+                .join("profiles")
+                .join("adopted.json"),
+        )
+        .expect("read adopted profile");
+        let entry = profile
+            .mods
+            .iter()
+            .find(|entry| entry.id == "weapons_pack")
+            .expect("matched mod is in the profile");
+        let root_override = entry
+            .root_overrides
+            .get("To the GTA root folder")
+            .expect("the root is overridden");
+        assert_eq!(
+            root_override.target.as_deref(),
+            Some("modloader/Weapons Pack")
+        );
+        // The mod's own config is untouched: the override is per profile.
+        let config = read_mod_config_json(&weapons_dir.join("mod.json"))
+            .expect("read mod config");
+        assert_eq!(config.install_roots[0].target, ".");
+
+        let again = apply_adopt(&game_root, "adopted", false, true).expect("merge again");
+        assert_eq!(again.identity_roots, 0, "re-applying is idempotent");
+        assert_eq!(again.skipped_existing, 1);
         fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 }

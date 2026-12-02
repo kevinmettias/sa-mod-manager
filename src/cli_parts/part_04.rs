@@ -2201,6 +2201,13 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             println!("already in profile: {}", result.skipped_existing);
         }
+        if result.identity_roots > 0
+        {
+            println!(
+                "identity roots for matched live folders: {}",
+                result.identity_roots
+            );
+        }
         if activate
         {
             println!("active profile: {}", result.profile);

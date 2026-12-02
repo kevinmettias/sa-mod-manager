@@ -1269,6 +1269,38 @@ fn print_journal_mods(journal: &str)
     }
 }
 
+/// The active profile's enabled root-target overrides, keyed by lowercase mod
+/// id and then by install-root source.
+fn active_profile_root_overrides(game_root: &Path) -> BTreeMap<String, BTreeMap<String, String>>
+{
+    let profile_name = read_active_profile(game_root);
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return BTreeMap::new();
+    };
+    let mut overrides: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let targets: BTreeMap<String, String> = entry
+            .root_overrides
+            .iter()
+            .filter_map(|(source, root_override)| {
+                root_override
+                    .target
+                    .clone()
+                    .map(|target| (source.clone(), target))
+            })
+            .collect();
+        if !targets.is_empty()
+        {
+            overrides.insert(entry.id.to_ascii_lowercase(), targets);
+        }
+    }
+    return overrides;
+}
+
 /// ModLoader folders present in the game but not referenced by any manager mod.
 fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
@@ -1277,6 +1309,9 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         return;
     };
     let mut owned: BTreeSet<String> = BTreeSet::new();
+    // The active profile's identity-root overrides own live folders even when
+    // the mod config's own roots point elsewhere (F43's per-profile model).
+    let profile_overrides = active_profile_root_overrides(game_root);
     // Imported mods by id/name with the targets their roots use. A live folder
     // that names one of them but is not owned by a `modloader/` root is a
     // different case from a folder nothing knows about.
@@ -1288,11 +1323,16 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
             let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else {
                 continue;
             };
+            let overrides = profile_overrides.get(&config.id.to_ascii_lowercase());
             let mut targets = Vec::new();
             for root in &config.install_roots
             {
-                targets.push(root.target.clone());
-                if let Some(folder) = root.target.strip_prefix("modloader/")
+                let target = overrides
+                    .and_then(|overrides| overrides.get(&root.source))
+                    .cloned()
+                    .unwrap_or_else(|| root.target.clone());
+                targets.push(target.clone());
+                if let Some(folder) = target.strip_prefix("modloader/")
                     && let Some(folder) = folder.split('/').next()
                 {
                     owned.insert(folder.to_ascii_lowercase());
@@ -1351,10 +1391,10 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
             &format!("ModLoader folder `{name}` is not managed but matches imported mod `{id}`"),
         )
         .detail(format!(
-            "That mod's install roots target {target_list}; adoption treats the mod as present, so `adopt --merge` will not model this live folder."
+            "That mod's install roots target {target_list}; `adopt --merge --apply --profile <active>` adds a per-profile identity root so this live folder is represented."
         ))
         .evidence(vec![name])
-        .fix("Review the matched mod's install roots, or adopt this folder as its own local package.")
+        .fix("Run `adopt --merge --apply --profile <active>` to model this live folder as a profile identity root.")
         .push(findings);
     }
     if unmatched.is_empty()
@@ -2734,7 +2774,7 @@ mod tests
                 .suggested_fix
                 .as_deref()
                 .unwrap_or("")
-                .contains("Review the matched mod's install roots")
+                .contains("identity root")
         );
         // The generic adopt suggestion covers only the folder nothing matches.
         let generic = findings
@@ -2746,6 +2786,53 @@ mod tests
             .evidence
             .iter()
             .any(|item| item == "Immersive Weapons Pack"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn identity_root_override_marks_the_live_folder_managed()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-identity-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("modloader").join("Immersive Weapons Pack"))
+            .expect("create fixture");
+        let dir = state_directory(&root)
+            .join("mods")
+            .join("immersive_weapons_pack");
+        fs::create_dir_all(&dir).expect("create fixture");
+        let config_path = dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"immersive_weapons_pack","name":"Immersive Weapons Pack","package":"{}","enabled":true,"install_roots":[{{"source":"Files","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                dir.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(
+            profiles.join("stress.json"),
+            format!(
+                r#"{{"version":1,"name":"stress","mods":[{{"id":"immersive_weapons_pack","enabled":true,"load_order":100,"config":"{}","root_overrides":{{"Files":{{"target":"modloader/Immersive Weapons Pack"}}}}}}]}}"#,
+                config_path.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        set_active_profile(&root, "stress").expect("set active profile");
+
+        let mut findings = Vec::new();
+        super::collect_unmanaged_modloader_findings(&root, &mut findings);
+        assert!(
+            !findings
+                .iter()
+                .any(|finding| finding.id == "modloader.unmanaged_matched_folder"),
+            "the profile's identity root owns the live folder: {findings:?}"
+        );
+        assert!(!findings.iter().any(|finding| finding.id == "modloader.unmanaged_folders"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

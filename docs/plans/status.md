@@ -983,3 +983,17 @@ overwrites matching the conflicts counts (SA 1, IV 165, V 2, SR2 3, SR3 0).
 Every root recorded across ~150 re-imports still resolves to real files, and
 GTA V's low root count reflects its manual OpenIV content rather than missing
 plans. Recorded under Verification; no code change, suite and gate unchanged.
+
+The owner answered F43: implement the per-profile identity root. `adopt
+--merge --apply` now writes a profile `root_overrides` entry (source unchanged,
+target `modloader/<folder>`) for a matched live ModLoader folder whose mod
+roots do not own it, instead of silently skipping the folder; re-applying is
+idempotent, the mod config is never modified, and the CLI reports "identity
+roots for matched live folders: N". `doctor` reads the active profile's
+overrides when deciding ownership, so modelled folders no longer produce the
+matched-unmanaged finding, and the remaining finding's fix names the adopt
+command. Verified on the live SA stress profile: three identity roots added
+(Immersive Weapons Pack, LivelyTrailers, Open Limit Adjuster) plus one
+unmatched local package (RoSA Project Evolved); doctor then reports 0 unmanaged
+folders. Schema documents `root_overrides`; tests 438 unit + 25 smoke, gate
+held at 400 blocking findings.

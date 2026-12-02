@@ -721,14 +721,14 @@ main ModLoader tree, and without that exclusion the *main* payload became the
 only the conditional is optional and the main tree stays a normal root; tests
 cover the option and the alternative exclusion.
 
-### F43. Doctor's adopt suggestion cannot model a matched live folder (doctor fixed; identity-root decision open)
+### F43. Doctor's adopt suggestion cannot model a matched live folder (fixed)
 
-Doctor on the live SA stress profile reports three unmanaged ModLoader folders
+Doctor on the live SA stress profile reported three unmanaged ModLoader folders
 — `Immersive Weapons Pack`, `LivelyTrailers`, `Open Limit Adjuster` — and
-suggests `adopt --merge --apply --profile stress-test`. Running exactly that
-adopts nothing for them: `adopt` matches each folder to an already-imported mod
-(60% folder-name match) and reports "already in profile: 32". The live folders
-stay unmanaged because those mods' roots target the game root:
+suggested `adopt --merge --apply --profile stress-test`. Running exactly that
+adopted nothing for them: `adopt` matched each folder to an already-imported
+mod (60% folder-name match) and reported "already in profile: 32". The live
+folders stayed unmanaged because those mods' roots target the game root:
 
 ```
 immersive_weapons_pack…  roots: [("To the GTA root folder", ".", "direct")]
@@ -736,21 +736,23 @@ livelytrailers           roots: [("Trailers", ".", "direct")]
 open_limit_adjuster      roots: [("Open Limit Adjuster", ".", "asi")]
 ```
 
-Doctor's ownership test reads only `install_roots[].target` values starting
-`modloader/`, so a mod whose roots target `.` never owns its live ModLoader
-folder, and adopt refuses to add a local package for a folder whose name
-matches an existing mod.
+Fix at the profile/adopt layer (owner decided: implement it): a matched live
+folder whose mod roots do not own it becomes a **per-profile identity root**.
+`adopt --merge --apply` writes a profile `root_overrides` entry for each
+enabled root of the matched mod — source unchanged, target
+`modloader/<folder>` — and reports `identity roots for matched live folders:
+N`. Re-applying is idempotent; the mod's own config is never modified, so
+other profiles are unaffected. `doctor` now reads the active profile's
+overrides when deciding ownership, so a modelled folder no longer produces the
+matched-folder finding, and the finding's fix (for a profile that has not
+adopted it yet) names the adopt command.
 
-Doctor side (done): a live folder that names an imported mod whose roots do
-not own it now gets its own `modloader.unmanaged_matched_folder` finding —
-naming the matched mod and the targets its roots use, and replacing the
-no-op adopt suggestion with "Review the matched mod's install roots, or adopt
-this folder as its own local package". The generic adopt suggestion now covers
-only folders nothing matches (verified on the live install: all three folders
-report the matched form; unit test covers both). Remaining owner decision: the
-profile/adopt layer could model a matched live folder as a per-profile
-identity root (`source = modloader/<folder>`, target = `modloader/<folder>`),
-but changing a matched mod's roots affects every profile using it.
+Verified on the live stress profile: adopt added three identity roots
+(`modloader/Immersive Weapons Pack`, `modloader/LivelyTrailers`,
+`modloader/Open Limit Adjuster`) and one unmatched local package
+(`RoSA Project Evolved`); doctor then reports 0 unmanaged folders. Unit tests
+cover the adopt override (including config-untouched and idempotence) and the
+doctor ownership read.
 
 ### F44. A downgrader tool imported as a ModLoader payload (fixed)
 
