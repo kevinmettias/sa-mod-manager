@@ -1568,3 +1568,15 @@ Unit test covers case-insensitive choice attachment; the smoke fixture sets,
 shows, validates (a non-provider is refused), and clears the choice. State
 schema documents the field. Tests 469 unit + 42 smoke; gate held at 400
 blocking findings.
+
+Recorded external-step decisions gained a staleness check: `doctor` compares
+the active profile's `step_choices` with the current shared-target report and
+warns for any decision whose target is no longer shared or whose mod no longer
+writes it, naming `step-choice`/`step-unchoice` as the fix — previously such an
+entry silently looked like a resolved conflict. The check sits beside the
+`winners` check in every adapter's doctor path. Verified on the real GTA V
+profile: injecting a decision for `update/update.rpf::gone.meta` produced the
+expected warning, and the profile was restored from a byte-identical backup.
+Unit test covers the stale-entry case; the smoke fixture injects one and reads
+it back through the doctor JSON. Tests 470 unit + 42 smoke; gate held at 400
+blocking findings.

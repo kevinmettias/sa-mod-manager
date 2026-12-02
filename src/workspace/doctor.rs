@@ -194,6 +194,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_unmanaged_modloader_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
@@ -740,6 +741,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
@@ -973,6 +975,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     }
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_scripthook_log_findings(
@@ -1164,6 +1167,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     collect_gta_iv_script_findings(game_root, &mut findings);
     collect_gta_iv_log_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
+    collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
@@ -1726,6 +1730,30 @@ fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Finding>)
              a pattern that matches no provider, or two patterns that disagree, copy nothing."
         ))
         .fix("Clear or correct the winner (`profile-unwinner`, or the Play panel's Per-file winners).")
+        .push(findings);
+    }
+}
+
+/// Report `step_choices` decisions that no longer match profile content; the
+/// decision then does nothing and the shared target silently looks resolved.
+fn collect_step_choice_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let Ok(problems) = super::compat::stale_step_choices(game_root, &profile) else {
+        return;
+    };
+    for (index, problem) in problems.into_iter().enumerate()
+    {
+        FindingDraft::new(
+            "step-choices",
+            &format!("step_choices.{index}"),
+            Severity::Warning,
+            &problem,
+        )
+        .detail(format!(
+            "External-tool decisions in profile `{profile}` record which mod's package to apply for a              shared game file; a decision that no longer matches a shared target does nothing."
+        ))
+        .fix("Re-record it with `step-choice`, or clear it with `step-unchoice`.")
         .push(findings);
     }
 }

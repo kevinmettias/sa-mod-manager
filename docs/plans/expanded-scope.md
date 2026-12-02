@@ -354,7 +354,8 @@ ergonomic environment", with xvpe providing code injection later.
   overlapping game files with the other mods that write them. Once the user
   decides, `step-choice` records which package to apply per target; the
   decision is shown in every report and preflight stops counting that target as
-  undecided.
+  undecided; a decision that no longer matches a shared target is reported by
+  doctor instead of silently looking resolved.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

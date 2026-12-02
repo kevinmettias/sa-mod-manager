@@ -772,6 +772,54 @@ pub(crate) fn clear_step_choice(
     return Ok(stored);
 }
 
+/// `step_choices` entries that no longer match profile content: the target is
+/// not shared any more, or the recorded mod no longer writes it. Such a
+/// decision does nothing, yet the stored map looks like a resolved conflict.
+pub(crate) fn stale_step_choices(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let choices = step_choices_from_profile(&profile);
+    if choices.is_empty()
+    {
+        return Ok(Vec::new());
+    }
+    let report = collect_manual_step_targets(game_root, profile_name)?;
+    let shared_by_lower: BTreeMap<String, &ManualStepTarget> = report
+        .targets
+        .iter()
+        .map(|target| (target.target.to_ascii_lowercase(), target))
+        .collect();
+    let mut problems = Vec::new();
+    for (target, chosen) in choices
+    {
+        let Some(shared) = shared_by_lower.get(&target) else {
+            problems.push(format!(
+                "step choice for `{target}` names no shared external-tool target in profile {profile_name}"
+            ));
+            continue;
+        };
+        let provider_exists = shared
+            .providers
+            .iter()
+            .any(|provider| provider.eq_ignore_ascii_case(&chosen));
+        if !provider_exists
+        {
+            problems.push(format!(
+                "step choice for `{}` names `{chosen}`, which no longer writes it (providers: {})",
+                shared.target,
+                shared.providers.join(", ")
+            ));
+        }
+    }
+    return Ok(problems);
+}
+
 /// Attach the profile's decisions to the shared targets, keyed
 /// case-insensitively so a target's stored spelling cannot hide a decision.
 fn apply_step_choices(targets: &mut [ManualStepTarget], choices: &BTreeMap<String, String>)
@@ -2308,6 +2356,35 @@ mod manual_step_target_tests
             .target
             .to_ascii_lowercase()
             .starts_with("update/update.rpf::"));
+    }
+
+    #[test]
+    fn stale_step_choices_are_reported()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-stale-choices-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        let mut choices = serde_json::Map::new();
+        choices.insert(
+            "update/update.rpf::gone.meta".to_string(),
+            serde_json::Value::String("alpha".to_string()),
+        );
+        profile.extra.insert(
+            "step_choices".to_string(),
+            serde_json::Value::Object(choices),
+        );
+        write_profile_json(&root, &profile).expect("write fixture");
+        let problems = stale_step_choices(&root, "p").expect("check choices");
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("names no shared external-tool target"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

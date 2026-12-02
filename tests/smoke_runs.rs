@@ -1190,6 +1190,41 @@ fn conflicts_json_reports_shared_external_tool_targets()
         !profile_text.contains("step_choices"),
         "clearing every choice removes the field: {profile_text}"
     );
+
+    // A decision left behind for a target that is no longer shared is stale:
+    // doctor names it instead of letting the map look resolved.
+    let profile_path = root
+        .join(".sa-mod-manager")
+        .join("profiles")
+        .join("targets.json");
+    let mut stale_profile: serde_json::Value =
+        serde_json::from_str(&profile_text).expect("parse profile");
+    stale_profile["step_choices"] = serde_json::json!({
+        "update/update.rpf::gone.meta": "alpha",
+    });
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&stale_profile).expect("serialize profile"),
+    )
+    .expect("write stale profile");
+    // Doctor audits the active profile; make the fixture's profile active.
+    run(&root, &["profile-use", "targets", "--game", &game]);
+    // Doctor exits nonzero when it has findings; the JSON still prints first.
+    let doctor = run_expect_failure(&root, &["doctor", "--game", &game, "--json"]);
+    let doctor: serde_json::Value =
+        serde_json::from_slice(&doctor.stdout).expect("parse doctor report");
+    let findings: Vec<&str> = doctor["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter_map(|finding| finding["title"].as_str())
+        .collect();
+    assert!(
+        findings
+            .iter()
+            .any(|title| title.contains("step choice")),
+        "{findings:?}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
