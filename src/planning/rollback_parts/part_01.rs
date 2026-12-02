@@ -54,12 +54,30 @@ struct RollbackJournal
 {
     backups: Vec<BackupEntry>,
     new_files: Vec<NewFileEntry>,
-    copy_hashes: BTreeMap<PathBuf, String>,
+    /// Post-write hashes keyed by case-folded destination identity: Windows
+    /// resolves `ReadMe.txt` and `readme.txt` to one file, so both spellings
+    /// must share the last hash the transaction left.
+    copy_hashes: BTreeMap<String, String>,
     actions: Vec<RollbackAction>,
-    /// Destinations whose **first** backup has been recorded. A later backup
-    /// line for the same destination is an intermediate overwrite, not the
-    /// original; keeping only the first makes rollback restore the right bytes.
-    backed_destinations: BTreeSet<PathBuf>,
+}
+
+/// The identity rollback uses for a destination path: forward slashes and
+/// lowercase, matching the content index and the case-insensitive file systems
+/// the supported games run on.
+fn destination_identity(path: &Path) -> String
+{
+    return path
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+}
+
+/// Which rollback record owns a destination the first time it is written.
+#[derive(Clone, Copy)]
+enum RecordedDestination
+{
+    Backup,
+    NewFile,
 }
 
 enum RollbackAction
@@ -111,17 +129,21 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
         new_files: Vec::new(),
         copy_hashes: BTreeMap::new(),
         actions: Vec::new(),
-        backed_destinations: BTreeSet::new(),
     };
+    let mut recorded: BTreeMap<String, RecordedDestination> = BTreeMap::new();
     for line in content.lines()
     {
-        parse_rollback_line(line, &mut journal)?;
+        parse_rollback_line(line, &mut journal, &mut recorded)?;
     }
     attach_copy_hashes(&mut journal);
     return Ok(journal);
 }
 
-fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), AppError>
+fn parse_rollback_line(
+    line: &str,
+    journal: &mut RollbackJournal,
+    recorded: &mut BTreeMap<String, RecordedDestination>,
+) -> Result<(), AppError>
 {
     // Lines without a recognized entry prefix (version=, mode=, blocked_bootstrap=,
     // etc.) are metadata the rollback ignores. But a line that *does* begin with a
@@ -137,10 +159,12 @@ fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), 
             return Err(malformed_journal_line_error(MalformedJournalLine { kind: "backup", line }));
         }
         let dest = PathBuf::from(unescape_value(&fields[0]));
-        // Keep only the first backup for a destination. A second line is an
-        // intermediate state whose backup file may have already replaced the
-        // original; restoring it would write the wrong bytes.
-        if !journal.backed_destinations.insert(dest.clone())
+        // Only the first record for a destination decides rollback. A later
+        // line is an intermediate state: on Windows it may even spell the same
+        // file differently (`ReadMe.txt` for `readme.txt`), and restoring or
+        // deleting that intermediate state would corrupt the folder.
+        let identity = destination_identity(&dest);
+        if recorded.insert(identity, RecordedDestination::Backup).is_some()
         {
             return Ok(());
         }
@@ -164,9 +188,16 @@ fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), 
         {
             return Err(malformed_journal_line_error(MalformedJournalLine { kind: "new", line }));
         }
+        let dest = PathBuf::from(dest);
+        if recorded
+            .insert(destination_identity(&dest), RecordedDestination::NewFile)
+            .is_some()
+        {
+            return Ok(());
+        }
         let index = journal.new_files.len();
         journal.new_files.push(NewFileEntry {
-            dest: PathBuf::from(dest),
+            dest,
             copied_hash: fields.get(1).map(|value| unescape_value(value)),
         });
         journal.actions.push(RollbackAction::NewFile(index));
@@ -181,7 +212,10 @@ fn parse_rollback_line(line: &str, journal: &mut RollbackJournal) -> Result<(), 
         }
         let dest = PathBuf::from(unescape_value(&fields[1]));
         let hash = unescape_value(&fields[2]); // literal: allow domain threshold is documented by the surrounding code
-        journal.copy_hashes.insert(dest, hash);
+        // The last write wins: a transaction may write the same physical file
+        // twice under different spellings, and rollback compares against what
+        // the transaction actually left.
+        journal.copy_hashes.insert(destination_identity(&dest), hash);
     }
     return Ok(());
 }
@@ -248,13 +282,19 @@ fn attach_copy_hashes(journal: &mut RollbackJournal)
 {
     for backup in &mut journal.backups
     {
-        backup.copied_hash = journal.copy_hashes.get(&backup.dest).cloned();
+        backup.copied_hash = journal
+            .copy_hashes
+            .get(&destination_identity(&backup.dest))
+            .cloned();
     }
     for new_file in &mut journal.new_files
     {
         if new_file.copied_hash.is_none()
         {
-            new_file.copied_hash = journal.copy_hashes.get(&new_file.dest).cloned();
+            new_file.copied_hash = journal
+                .copy_hashes
+                .get(&destination_identity(&new_file.dest))
+                .cloned();
         }
     }
 }

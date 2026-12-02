@@ -2819,3 +2819,19 @@ GTA V evidence: 13 such roots, and the plan's bogus game-root overwrite is gone
 (only the real `readme.txt` collision remains). Unit test covers same-name
 collision, distinct names, and file-name skip matching. Tests 530 unit + 50
 smoke; clippy 0; gate 397.
+
+Live GTA V preparation exposed and fixed a rollback defect: two mods writing
+the same root `readme.txt` under different spellings (`readme.txt`,
+`ReadMe.txt`) were distinct journal destinations, so the second write backed up
+the file the transaction itself had created and cleanup's hash guard refused.
+Rollback now keys destinations by a case-folded identity: the first record per
+destination wins (an intermediate backup is dropped) and copy hashes are folded
+with the last write winning, so the guard checks the state the run left.
+Verified end to end on the live GTA V stress profile: a `--force
+--no-save-backup --json` prepare copied 78 files / 26.5 MB (30 root files,
+48 under `menyooStuff/`); the first cleanup refused as described, and the fixed
+binary's `cleanup-run` restored the root from 75 to 51 files, removed
+`menyooStuff/` and both readme spellings. Probe journal and backup set removed;
+doctor's remaining warnings (no ASI loader, ScriptHookV missing) are genuine
+install state, not probe residue. This completes live prepare/cleanup evidence
+for all five in-scope installs. Tests 532 unit + 50 smoke; clippy 0; gate 397.

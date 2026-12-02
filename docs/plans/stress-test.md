@@ -1988,3 +1988,29 @@ collision remains) and the new unit test proves two root-level `.asi` files
 with the same name collide at the file, distinct names do not, and
 `skip_files: ["Shared.asi"]` counts both copies as skipped. Tests 530 unit + 50
 smoke; clippy 0; gate 397.
+
+### F89. Case-variant writes broke cleanup of a real GTA V run (fixed)
+
+The first live prepare of the GTA V stress profile (78 files, 26.5 MB) ran
+cleanly, but `cleanup-run` refused: `readme.txt changed after this transaction
+(expected fnv64:5b42…, found fnv64:6cde…)`. Two mods ship that root file —
+`8167ab-gtav.resourceadjuster` as `readme.txt` and
+`inter_preset_for_extended_camera_settings` as `ReadMe.txt`. Windows resolves
+both spellings to one file, but the journal recorded them as distinct
+destinations: the first write logged `new=…readme.txt`, the second (dest now
+existing) logged `backup=…ReadMe.txt` of the intermediate copy plus its own
+`copy=` hash. Rollback then checked the created file against the *first* copy's
+hash and refused to delete it — and even without the guard, the recorded backup
+would have restored the intermediate bytes as a stray file.
+
+Rollback now keys destinations by a case-folded identity (forward slashes,
+lowercase, matching the content index): only the first record for an identity
+decides the action (a later backup of a transaction-created file is dropped),
+and `copy=` hashes are stored per identity with the last write winning, so the
+hash guard checks the state the transaction actually left. Re-running
+`cleanup-run` on the same journal completed: the GTA V root returned from 75 to
+51 files, `menyooStuff/` was removed, and neither `readme.txt` nor `ReadMe.txt`
+remained. The probe journal and its backup set were removed afterwards. Unit
+tests cover both directions (created-then-rewritten → deleted; original backed
+up then rewritten → original restored). Tests 532 unit + 50 smoke; clippy 0;
+gate 397.
