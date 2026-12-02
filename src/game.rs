@@ -599,6 +599,33 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Unknown top-level payload folders: GTA IV and GTA V have no ModLoader, so a
+/// folder the manager does not recognise keeps its own name under the game root
+/// (`menyooStuff/` for Menyoo) instead of being flattened. SA and Saints Row
+/// route their payloads, so an unknown folder has no automatic target.
+impl GameAdapterId
+{
+    pub(crate) fn unknown_folder_target(
+        self,
+        game_root: &Path,
+        source: &str,
+        source_is_file: bool,
+    ) -> Option<PathBuf>
+    {
+        let keeps_unknown_folders = matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
+        if !keeps_unknown_folders
+        {
+            return None;
+        }
+        let source = normalize_path(source);
+        if source_is_file || source.is_empty() || source == "."
+        {
+            return None;
+        }
+        return Some(game_root.join(&source));
+    }
+}
+
 /// Package-layout vocabulary strategy: GTA IV and GTA V installs use their own
 /// tree names (`common/`, `update/`, `x64/`, ...), so a top-level `Data/` folder
 /// in their packages is tool data, not the game tree; nested segments still
@@ -1070,6 +1097,32 @@ mod tests
         );
         assert_eq!(
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
+            None
+        );
+    }
+
+    #[test]
+    fn unknown_folder_placement_is_an_adapter_strategy()
+    {
+        let root = PathBuf::from("game");
+        assert_eq!(
+            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", false),
+            Some(root.join("menyooStuff"))
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.unknown_folder_target(&root, "Some Mod/Main", false),
+            Some(root.join("Some Mod/Main"))
+        );
+        assert_eq!(
+            GameAdapterId::GtaSa.unknown_folder_target(&root, "menyooStuff", false),
+            None
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", true),
+            None
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.unknown_folder_target(&root, ".", false),
             None
         );
     }

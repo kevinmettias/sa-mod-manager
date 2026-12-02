@@ -389,7 +389,11 @@ SA-style tree from the root, and `detect` asks the adapter instead of matching
 ids. Save handling followed: `save_locations` (Documents folders, Steam cloud
 app id, SR2's LOCALAPPDATA folder), `save_scan_kind` (Rockstar `sgta4`/`sgta5`,
 SR2, SR3, generic) and `save_folder_prefers_eflc` sit on the adapter, while the
-save module keeps only the environment probing and traversal.
+save module keeps only the environment probing and traversal. Unknown-folder
+placement completed the planner's adapter moves: `unknown_folder_target` on the
+adapter says GTA IV/V keep an unrecognised top-level payload folder's name under
+the game root (no ModLoader to route into), while SA/SR return `None`; the
+planner computes only "is this source a file".
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

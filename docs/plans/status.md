@@ -1640,3 +1640,11 @@ on every real install: `saves discover` still finds SA (GTASAsf2), GTA IV
 SR3 reports its usual "not launched yet" because no Steam cloud folder exists,
 unchanged from before. Tests 474 unit + 42 smoke; gate held at 400 blocking
 findings.
+
+Unknown-folder placement joined the adapter strategy: `unknown_folder_target`
+returns the game-root-joined name for GTA IV/V (which have no ModLoader, so a
+folder the manager cannot route keeps its own name — `menyooStuff/` for Menyoo)
+and `None` for SA/Saints Row; the planner now computes only whether the source
+is a file and delegates. A unit test pins the keep/flatten/file/dot cases, and
+the real plans are unchanged (SA 93 roots / 4,135 files, GTA IV 79 / 763, zero
+missing). Tests 475 unit + 42 smoke; gate held at 400 blocking findings.

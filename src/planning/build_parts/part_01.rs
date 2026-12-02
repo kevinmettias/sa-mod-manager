@@ -808,20 +808,12 @@ fn adapter_unknown_folder_target(
     candidate: &InstallCandidate,
 ) -> Option<PathBuf>
 {
-    if !matches!(plan_adapter(game_root), GameAdapterId::GtaIv | GameAdapterId::GtaV)
-    {
-        return None;
-    }
     let source = normalize_path(source);
-    let is_file = candidate
+    let source_is_file = candidate
         .file_paths
         .iter()
         .any(|path| normalize_path(path).eq_ignore_ascii_case(&source));
-    if is_file || source.is_empty() || source == "."
-    {
-        return None;
-    }
-    return Some(game_root.join(&source));
+    return plan_adapter(game_root).unknown_folder_target(game_root, &source, source_is_file);
 }
 
 /// A payload that contains a runtime loader/proxy DLL or a game executable is
