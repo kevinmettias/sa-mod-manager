@@ -105,8 +105,11 @@ folder from files picked out of a profile's content index. Each `--take`
 selects every target matching the pattern; by default the profile's winner is
 taken, and `--from` takes a named mod's copy instead (a target that mod does
 not provide is reported, as is a pattern that matches nothing). Output paths
-are game-relative and cannot escape the output folder; a `compose.json`
-manifest records the target → mod → source provenance for every byte. Verified
+are game-relative and cannot escape the output folder. Provenance is recorded
+twice: a `README.txt` inside the package summarises it (documentation, ignored
+by import) and the machine-readable manifest is written beside the folder as
+`<output>.compose.json`, so the composed package itself carries no stray
+payload. Verified
 on the real GTA V stress profile (picking `ExtendedCameraSettings.ini` shows
 the preset provider; `--from` on the QuantV preset mod selects its two presets
 and reports the `.ini` files it does not provide), and end to end in the smoke
