@@ -1966,3 +1966,25 @@ evidence: `conflicts --diff` now prints `override `general/hrtf`` and
 section-less operation. Unit tests cover section-scoped uniqueness, pairing and
 the template/single-value documents. Tests 529 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F88. Single-file install roots previewed the game-root directory (fixed)
+
+The real GTA V stress profile has 13 install roots whose source is one file and
+whose target is the game root (`Menyoo.asi`, `HeapAdjuster.asi`,
+`AddonSpawner.asi`, several `.ini`/`.toml` siblings, …). `plan-run` derived a
+file's destination as `target_root.join(source-relative path)`; for a
+single-file root the relative path is empty, so all of them collapsed onto the
+game-root directory itself. The preview therefore listed the game root as an
+"overwrite", could not match `skip_files` or `winners` by the real file name,
+and could not name a genuine same-name collision between two root-level files.
+Materialization already copies a single-file root into the target directory
+under its own name, so the preview disagreed with what a run would do.
+
+`planned_destination` now mirrors the materializer: a single-file root's
+relative path is its file name and its destination is
+`target_root/<file name>`; directory roots are unchanged. Re-running the real
+GTA V plan drops the bogus game-root overwrite (only the genuine `readme.txt`
+collision remains) and the new unit test proves two root-level `.asi` files
+with the same name collide at the file, distinct names do not, and
+`skip_files: ["Shared.asi"]` counts both copies as skipped. Tests 530 unit + 50
+smoke; clippy 0; gate 397.

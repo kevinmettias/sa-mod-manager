@@ -2807,3 +2807,15 @@ key under two sections. Real verification on the SA `alsoft.ini` conflict:
 `explain --patch-template` emits `section: "general"` for `hrtf` and
 `sources`. Unit tests cover section-scoped uniqueness, pairing and both patch
 document builders. Tests 529 unit + 50 smoke; clippy 0; gate 397.
+
+`plan-run` now previews single-file install roots at the destination a run
+actually writes. For a root whose source is one file and target is `.` (the
+GTA V `.asi`/`.ini` shape), the plan previously joined an empty relative path
+and reported the game-root directory itself as an overwrite, so `skip_files`
+and `winners` could not match the real file name and two root-level files with
+the same name could not be named. `planned_destination` mirrors the
+materializer (`target_root/<file name>`); directory roots are unchanged. Real
+GTA V evidence: 13 such roots, and the plan's bogus game-root overwrite is gone
+(only the real `readme.txt` collision remains). Unit test covers same-name
+collision, distinct names, and file-name skip matching. Tests 530 unit + 50
+smoke; clippy 0; gate 397.

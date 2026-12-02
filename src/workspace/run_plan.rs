@@ -146,8 +146,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 Vec::new()
             };
             files.retain(|file| {
-                let relative = file.strip_prefix(&source).unwrap_or(file);
-                let destination = target_root.join(relative);
+                let (relative, destination) = planned_destination(file, &source, &target_root);
                 if paths_equal_ignore_case(file, &destination)
                 {
                     // Adopted identity root: the source already is the
@@ -155,7 +154,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                     plan.already_present_files += 1;
                     return false;
                 }
-                if should_skip_file(&skip_files, relative)
+                if should_skip_file(&skip_files, &relative)
                 {
                     plan.skipped_files += 1;
                     return false;
@@ -180,8 +179,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
             {
                 for file in &files
                 {
-                    let relative = file.strip_prefix(&source).unwrap_or(file);
-                    let destination = target_root.join(relative);
+                    let (_, destination) = planned_destination(file, &source, &target_root);
                     let key = destination
                         .to_string_lossy()
                         .replace('\\', "/")
@@ -208,6 +206,24 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
     }
     plan.overwrites.sort();
     return Ok(plan);
+}
+
+/// The source-relative path skip patterns see and the absolute destination a
+/// run writes. A single-file install root is copied into the target directory
+/// under its own name (the materializer's rule), not onto the directory itself.
+fn planned_destination(file: &Path, source: &Path, target_root: &Path) -> (PathBuf, PathBuf)
+{
+    if source.is_file()
+    {
+        let name = file
+            .file_name()
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        return (name.clone(), target_root.join(name));
+    }
+    let relative = file.strip_prefix(source).unwrap_or(file).to_path_buf();
+    let destination = target_root.join(&relative);
+    return (relative, destination);
 }
 
 fn paths_equal_ignore_case(left: &Path, right: &Path) -> bool
@@ -339,6 +355,78 @@ mod tests
         assert_eq!(plan.skipped_files, 1);
         assert_eq!(plan.suppressed_files, 1);
         assert!(plan.overwrites.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn single_file_roots_preview_their_real_destination()
+    {
+        // Real GTA V shape: a root-level .asi is an install root whose source
+        // is one file and whose target is the game root. The plan must report
+        // the file it will write, not the game-root directory, or overwrite
+        // detection and skip patterns see the wrong path.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-run-plan-single-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        for (id, name) in [("a", "Shared.asi"), ("b", "Shared.asi")]
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(&source).expect("create fixture");
+            fs::write(source.join(name), b"plugin").expect("write fixture");
+            fs::create_dir_all(state.join("mods").join(id)).expect("create fixture");
+            fs::write(
+                state.join("mods").join(id).join("mod.json"),
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"{name}","target":".","kind":"asi","enabled":true,"optional":false}}]}}"#,
+                    source.display().to_string().replace('\\', "\\\\")
+                ),
+            )
+            .expect("write fixture");
+        }
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\"),
+                state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let plan = collect_run_plan(&root, "p").expect("plan");
+        assert_eq!(plan.total_files, 2);
+        assert_eq!(plan.overwrites.len(), 1);
+        assert!(
+            plan.overwrites[0].ends_with("shared.asi"),
+            "the overwritten destination is the file, not the game root: {:?}",
+            plan.overwrites
+        );
+        assert_ne!(
+            plan.overwrites[0],
+            root.to_string_lossy()
+                .replace('\\', "/")
+                .to_ascii_lowercase()
+        );
+
+        fs::write(
+            state.join("profiles").join("skip.json"),
+            format!(
+                r#"{{"version":1,"name":"skip","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}],"skip_files":["Shared.asi"]}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\"),
+                state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let skipped = collect_run_plan(&root, "skip").expect("plan");
+        assert_eq!(
+            skipped.skipped_files, 2,
+            "a single-file root is matched by its own file name"
+        );
+        assert!(skipped.overwrites.is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
