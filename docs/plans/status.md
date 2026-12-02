@@ -1371,3 +1371,13 @@ as `readme_evidence`; the originals under `Uninstall/` as removal steps; the
 `available_options`. No production code changed; the import pipeline and mod
 info JSON are now pinned to two real-world batch shapes. Tests 460 unit + 36
 smoke; gate held at 400 blocking findings.
+
+The SR3 loose-override shape (stress batch 7, the F45 fix) joined the
+real-binary smoke set: importing the synthetic Female Nude package produces two
+game-root install roots (`customization_default_items.xtbl` and
+`Female Player.str2_pc`, both `direct-managed` at `.`), zero manual payloads,
+and the `Pubic Hair`/`Waxed` delivery files listed as options with the
+"folders ship the same file names; treated as alternatives — include one" note.
+This pins the adapter-scoped loose-content rule end to end, not just in the
+analysis layer. No production code changed. Tests 460 unit + 37 smoke; gate
+held at 400 blocking findings.

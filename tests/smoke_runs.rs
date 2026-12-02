@@ -1008,6 +1008,78 @@ fn drivev_style_package_imports_as_manual_archive_steps()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The SR3-shaped loose-override package (stress batch 7, F45) installs its
+/// `.xtbl`/`.str2_pc` files to the install folder and treats the two hair
+/// delivery folders as alternatives instead of manual steps.
+#[test]
+fn saints_row_3_loose_overrides_import_as_game_root_content()
+{
+    let root = temp_root("sr3-loose");
+    fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("female-nude.zip");
+    write_zip(
+        &package,
+        &[
+            ("customization_default_items.xtbl", b"table"),
+            ("Female Player.str2_pc", b"str2"),
+            ("Pubic Hair/customize_player.asm_pc", b"asm"),
+            ("Pubic Hair/Female Hair.str2_pc", b"str2"),
+            ("Waxed/customize_player.asm_pc", b"asm"),
+            ("Waxed/Female Hair.str2_pc", b"str2"),
+            (
+                "readme.txt",
+                b"Move the STR2_PC and XTBL files into the install folder and pick one hair option.
+",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(
+        &root,
+        &["mod", "info", "female-nude", "--game", &game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    assert_eq!(roots.len(), 2);
+    let sources: Vec<&str> = roots
+        .iter()
+        .filter_map(|root| root["source"].as_str())
+        .collect();
+    assert!(sources.contains(&"customization_default_items.xtbl"));
+    assert!(sources.contains(&"Female Player.str2_pc"));
+    assert!(
+        roots.iter().all(|root| root["target"] == "."),
+        "loose overrides land in the install folder"
+    );
+    assert_eq!(
+        info["manual_payloads"].as_array().expect("payloads").len(),
+        0,
+        "known loose formats are content, not manual steps"
+    );
+    let options: Vec<&str> = info["available_options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .filter_map(|option| option.as_str())
+        .collect();
+    assert!(options.iter().any(|option| option.starts_with("Pubic Hair/")));
+    assert!(options.iter().any(|option| option.starts_with("Waxed/")));
+    let notes: Vec<&str> = info["notes"]
+        .as_array()
+        .expect("notes")
+        .iter()
+        .filter_map(|note| note.as_str())
+        .collect();
+    assert!(
+        notes.iter().any(|note| note.contains("treated as alternatives")),
+        "{notes:?}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// A loose GTA V .asi plugin lands at the game root (ScriptHookV loads there).
 #[test]
 fn gta_v_root_asi_lands_at_the_game_root()

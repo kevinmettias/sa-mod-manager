@@ -61,7 +61,10 @@ same treatment: the real binary records its Install/Uninstall `.oiv` pair
 the readme's declared archive destination (keeping the readme line as
 evidence), treats the originals under `Uninstall/` as removal steps, lists the
 `FiveM` folder as manual placement, and records `Optional Traffic Edits` as an
-option.
+option. The SR3 loose-override package (batch 7, F45) is pinned the same way:
+its `.xtbl`/`.str2_pc` files become two game-root install roots with no manual
+payloads, and the `Pubic Hair`/`Waxed` delivery folders are listed as
+alternatives with the "include one" note.
 
 ### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
 
