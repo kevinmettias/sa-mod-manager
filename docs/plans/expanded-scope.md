@@ -133,6 +133,13 @@ texture targets from clean loose content, while GTA V reports
 `unmatched: family:texture` because its textures live inside `.rpf`/manual
 OpenIV steps — an honest result of the evidence-scoped mapping.
 
+The profile model also has the inspect side:
+`preset diff-profile <profile> --target <game-relative config> [--from
+<mod-id>]` lists the settings that differ between a deployed config's winner
+and a losing provider (the nearest loser by default) with both values and line
+numbers. Verified on the real SA profile (`alsoft.ini`: winner nextgen weapon
+sounds vs earshotmod, per-setting differences listed) and in the smoke suite.
+
 Preset mixing is now part of the profile model too:
 `preset mix-profile <profile> --target <game-relative config> --from
 <mod-id> [--only <Section/Key>|Key]... [--dry-run]` finds both providers of a

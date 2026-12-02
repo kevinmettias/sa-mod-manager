@@ -38,8 +38,8 @@ pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};
 pub(crate) use load_order::{LoadOrderConstraint, solve_load_order};
 pub(crate) use patches::{apply_line_patches, key_value_of_line, parse_profile_patches};
 pub(crate) use presets::{
-    diff_presets, inspect_preset, mix_presets, parse_preset, preset_patch_document,
-    selected_mix_patches,
+    PresetDifference, diff_presets, inspect_preset, mix_presets, parse_preset,
+    preset_patch_document, selected_mix_patches,
 };
 pub(crate) use manual_edit::rewrite_game_file_journaled;
 pub(crate) use print::print_install_plan;

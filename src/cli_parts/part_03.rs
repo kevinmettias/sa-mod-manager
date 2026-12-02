@@ -37,6 +37,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  compose <output-dir> --take <target pattern> | --take-family <texture|model> [--from <mod-id>] ... [--plan file] [--save-plan file] [--profile name] [--dry-run] [--json]   Build a package from files picked out of the profile (winner per target unless --from names a mod); plans replay a saved selection; provenance is written beside the folder",
     "  preset inspect <file> [--json]   List a key/value config's settings (ReShade preset, ENB ini) with sections and line numbers",
     "  preset mix <base> <overlay> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Apply chosen overlay settings onto the base; with no --only, every shared setting whose value differs takes the overlay value",
+    "  preset diff-profile <profile> --target <game-relative config> [--from <mod-id>] [--json]   List settings that differ between a deployed config's winner and a losing provider (nearest loser by default)",
     "  preset mix-profile <profile> --target <game-relative config> --from <mod-id> [--only <Section/Key>|Key]... [--dry-run] [--json]   Take chosen settings from a losing provider and record them as profile patches (any key=value config: ReShade, ENB, …)",
     "  preset diff <a> <b> [--json]   List settings that differ between two configs with both values and line numbers",
     "  preset export-patches <base> <overlay> --target <game-relative path> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Write the mix as a portable profile patch document (profile-import-patches reads it)",

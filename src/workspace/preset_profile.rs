@@ -139,3 +139,98 @@ fn source_for(
     };
     return Ok(source);
 }
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PresetProfileDiffRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) target: &'a str,
+    /// The losing provider to compare against; the nearest loser when absent.
+    pub(crate) overlay_mod: Option<&'a str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileDifference
+{
+    pub(crate) target: String,
+    /// The provider whose file the run writes (the profile winner).
+    pub(crate) base_mod: String,
+    pub(crate) overlay_mod: String,
+    pub(crate) differences: Vec<crate::planning::PresetDifference>,
+}
+
+/// Settings that differ between a deployed config's winner and a losing
+/// provider's copy — the inspect-before-mixing counterpart of
+/// `mix_profile_preset`.
+pub(crate) fn diff_profile_preset(
+    request: PresetProfileDiffRequest<'_>,
+) -> Result<PresetProfileDifference, AppError>
+{
+    let game_root = request.game_root;
+    let mods = profile_mods(game_root, request.profile)?;
+    let index = build_content_index(&mods);
+    let target = normalize_path(request.target);
+    let Some(entry) = index
+        .entries
+        .iter()
+        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
+    else {
+        return Err(AppError::Usage(format!(
+            "no content target `{target}` in profile {}",
+            request.profile
+        )));
+    };
+    let Some(base_mod) = entry.providers.last().cloned() else {
+        return Err(AppError::Usage(format!("`{target}` has no provider")));
+    };
+    let overlay_mod = match request.overlay_mod
+    {
+        Some(wanted) =>
+        {
+            entry
+                .providers
+                .iter()
+                .find(|id| id.eq_ignore_ascii_case(wanted))
+                .cloned()
+                .ok_or_else(|| {
+                    AppError::Usage(format!(
+                        "`{wanted}` does not provide `{target}` (providers: {})",
+                        entry.providers.join(", ")
+                    ))
+                })?
+        }
+        None => entry
+            .providers
+            .iter()
+            .rev()
+            .nth(1)
+            .cloned()
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "`{target}` has only one provider; name another with --from"
+                ))
+            })?,
+    };
+    if base_mod.eq_ignore_ascii_case(&overlay_mod)
+    {
+        return Err(AppError::Usage(format!(
+            "`{overlay_mod}` is the winner for `{target}`"
+        )));
+    }
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let base_source = source_for(&by_id, &base_mod, &target)?;
+    let overlay_source = source_for(&by_id, &overlay_mod, &target)?;
+    let base_text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
+    let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+    let overlay_entries = parse_preset(&overlay_text);
+    return Ok(PresetProfileDifference {
+        target,
+        base_mod,
+        overlay_mod,
+        differences: crate::planning::diff_presets(&base_text, &overlay_entries),
+    });
+}

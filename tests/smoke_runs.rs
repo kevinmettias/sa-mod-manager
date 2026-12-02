@@ -1955,6 +1955,24 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     .expect("write fixture");
     let root_text = root.to_str().expect("path");
 
+    let diff = run(
+        &root,
+        &[
+            "preset",
+            "diff-profile",
+            "--target",
+            "ReShade.ini",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    let diff = String::from_utf8_lossy(&diff.stdout);
+    assert!(diff.contains("[GENERAL] Key"), "{diff}");
+    assert!(diff.contains("base=beta"), "{diff}");
+    assert!(diff.contains("overlay=alpha"), "{diff}");
+
     let output = run(
         &root,
         &[

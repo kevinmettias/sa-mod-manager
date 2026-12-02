@@ -1143,3 +1143,13 @@ The integration test covers the whole DriveV shape (install step OpenIV,
 uninstall steps `uninstall`, readme destination attached, option recorded) and
 names the real package in its comment. Tests 451 unit + 29 smoke, gate held at
 400 blocking findings.
+
+E2's profile inspect side landed: `preset diff-profile <profile> --target
+<game-relative config> [--from <mod-id>] [--json]` lists the settings that
+differ between a deployed config's winner and a losing provider (nearest loser
+by default, both values and line numbers), reusing the preset parser/diff and
+the same provider lookup as mix-profile; the difference printer is shared by
+`preset diff` and the profile report. Verified on the real SA profile
+(`alsoft.ini`: nextgen weapon sounds vs earshotmod) and in the smoke suite
+alongside the mix assertion. Tests 451 unit + 29 smoke, gate held at 400
+blocking findings.

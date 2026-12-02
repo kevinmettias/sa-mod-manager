@@ -2556,6 +2556,18 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                 dry_run,
             },
         ),
+        "diff-profile" => {
+            let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+            handle_preset_diff_profile(PresetProfileRequest {
+                game_root: &game_root,
+                profile: &profile,
+                target,
+                overlay_from,
+                only: &only,
+                dry_run,
+                json,
+            })
+        }
         "mix-profile" => {
             let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
             handle_preset_mix_profile(PresetProfileRequest {
@@ -2595,7 +2607,13 @@ fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
         println!("no differences");
         return Ok(());
     }
-    for difference in &differences
+    print_preset_differences(&differences);
+    return Ok(());
+}
+
+fn print_preset_differences(differences: &[crate::planning::PresetDifference])
+{
+    for difference in differences
     {
         let label = difference
             .section
@@ -2621,7 +2639,6 @@ fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
             (None, None) => {}
         }
     }
-    return Ok(());
 }
 
 struct PresetExportRequest
@@ -3097,5 +3114,37 @@ fn handle_preset_mix_profile(request: PresetProfileRequest<'_>) -> Result<(), Ap
     {
         println!("dry run: no patches written");
     }
+    return Ok(());
+}
+
+fn handle_preset_diff_profile(request: PresetProfileRequest<'_>) -> Result<(), AppError>
+{
+    let Some(target) = request.target else {
+        return Err(usage_error("preset diff-profile needs --target <game-relative path>"));
+    };
+    let report = diff_profile_preset(PresetProfileDiffRequest {
+        game_root: request.game_root,
+        profile: request.profile,
+        target: &target,
+        overlay_mod: request.overlay_from.as_deref(),
+    })?;
+    if request.json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize preset diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "target: {} (winner {})",
+        report.target, report.base_mod
+    );
+    println!("overlay: {}", report.overlay_mod);
+    if report.differences.is_empty()
+    {
+        println!("no differences");
+        return Ok(());
+    }
+    print_preset_differences(&report.differences);
     return Ok(());
 }
