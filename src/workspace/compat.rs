@@ -538,6 +538,9 @@ pub(crate) struct ManualStepTarget
     /// `archive::destination`, e.g. `update/update.rpf::common/data/ai/weapons.meta`.
     pub(crate) target: String,
     pub(crate) providers: Vec<String>,
+    /// The mod whose package the user decided to apply, when one is recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) chosen: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -599,8 +602,10 @@ pub(crate) fn collect_manual_step_targets(
         }
         per_mod.push((config.id, targets));
     }
+    let mut targets = shared_manual_step_targets(&per_mod);
+    apply_step_choices(&mut targets, &step_choices_from_profile(&profile));
     return Ok(ManualStepTargetReport {
-        targets: shared_manual_step_targets(&per_mod),
+        targets,
         unreadable,
     });
 }
@@ -624,10 +629,163 @@ fn shared_manual_step_targets(per_mod: &[(String, Vec<String>)]) -> Vec<ManualSt
         .map(|(target, ids)| ManualStepTarget {
             target,
             providers: ids.into_iter().collect(),
+            chosen: None,
         })
         .collect();
     shared.sort_by(|left, right| left.target.cmp(&right.target));
     return shared;
+}
+
+
+/// The profile's per-target decisions for shared external-tool steps:
+/// `archive::destination` → mod id whose package should be applied. The
+/// manager never applies the steps itself; the map records the user's choice
+/// so every report agrees and resolved targets stop being reported as
+/// undecided.
+fn step_choices_from_profile(profile: &ProfileJson) -> BTreeMap<String, String>
+{
+    return profile
+        .extra
+        .get("step_choices")
+        .and_then(serde_json::Value::as_object)
+        .map(|object| {
+            object
+                .iter()
+                .filter_map(|(target, chosen)| {
+                    chosen
+                        .as_str()
+                        .map(|chosen| (target.to_ascii_lowercase(), chosen.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+}
+
+/// Record which mod's package the user will apply for one shared target. The
+/// target must currently be shared and the mod must be one of its providers,
+/// so a typo cannot silently create a decision for nothing.
+pub(crate) fn set_step_choice(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+    mod_id: &str,
+) -> Result<ManualStepTarget, AppError>
+{
+    let report = collect_manual_step_targets(game_root, profile_name)?;
+    let target = target.trim();
+    if target.is_empty()
+    {
+        return Err(AppError::Usage(
+            "step choice needs an archive::destination target".to_string(),
+        ));
+    }
+    let Some(shared) = report
+        .targets
+        .into_iter()
+        .find(|shared| shared.target.eq_ignore_ascii_case(target))
+    else {
+        return Err(AppError::Usage(format!(
+            "`{target}` is not an external-tool target written by more than one mod in profile {profile_name}"
+        )));
+    };
+    let Some(provider) = shared
+        .providers
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(mod_id.trim()))
+        .cloned()
+    else {
+        return Err(AppError::Usage(format!(
+            "`{mod_id}` does not write `{}` (providers: {})",
+            shared.target,
+            shared.providers.join(", ")
+        )));
+    };
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("step_choices".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let Some(object) = entry.as_object_mut() else {
+        return Err(AppError::Usage(
+            "profile step_choices field is not an object".to_string(),
+        ));
+    };
+    object.insert(
+        shared.target.clone(),
+        serde_json::Value::String(provider.clone()),
+    );
+    write_profile_json(game_root, &profile)?;
+    return Ok(ManualStepTarget {
+        chosen: Some(provider),
+        ..shared
+    });
+}
+
+/// Forget the decision for one target (matched case-insensitively), returning
+/// the target text that was removed.
+pub(crate) fn clear_step_choice(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+) -> Result<String, AppError>
+{
+    let target = target.trim();
+    if target.is_empty()
+    {
+        return Err(AppError::Usage(
+            "step choice needs an archive::destination target".to_string(),
+        ));
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let Some(object) = profile
+        .extra
+        .get_mut("step_choices")
+        .and_then(serde_json::Value::as_object_mut)
+    else {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no step choices"
+        )));
+    };
+    let stored = object
+        .keys()
+        .find(|stored| stored.eq_ignore_ascii_case(target))
+        .cloned();
+    let Some(stored) = stored else {
+        return Err(AppError::Usage(format!(
+            "no step choice for `{target}` in profile {profile_name}"
+        )));
+    };
+    object.remove(&stored);
+    // Clearing the last decision removes the field entirely, so a profile the
+    // user never annotated round-trips byte-identically.
+    let empty = profile
+        .extra
+        .get("step_choices")
+        .and_then(serde_json::Value::as_object)
+        .map(|object| object.is_empty())
+        .unwrap_or(false);
+    if empty
+    {
+        profile.extra.remove("step_choices");
+    }
+    write_profile_json(game_root, &profile)?;
+    return Ok(stored);
+}
+
+/// Attach the profile's decisions to the shared targets, keyed
+/// case-insensitively so a target's stored spelling cannot hide a decision.
+fn apply_step_choices(targets: &mut [ManualStepTarget], choices: &BTreeMap<String, String>)
+{
+    let by_lower: BTreeMap<String, &String> = choices
+        .iter()
+        .map(|(target, chosen)| (target.to_ascii_lowercase(), chosen))
+        .collect();
+    for target in targets.iter_mut()
+    {
+        target.chosen = by_lower
+            .get(&target.target.to_ascii_lowercase())
+            .map(|chosen| (*chosen).clone());
+    }
 }
 
 /// Problems with a profile's `winners` overrides that would silently stop a file
@@ -2150,5 +2308,22 @@ mod manual_step_target_tests
             .target
             .to_ascii_lowercase()
             .starts_with("update/update.rpf::"));
+    }
+
+    #[test]
+    fn recorded_choices_attach_case_insensitively()
+    {
+        let mut targets = vec![ManualStepTarget {
+            target: "update/update.rpf::common/data/ai/weapons.meta".to_string(),
+            providers: vec!["alpha".to_string(), "beta".to_string()],
+            chosen: None,
+        }];
+        let mut choices = BTreeMap::new();
+        choices.insert(
+            "UPDATE/UPDATE.RPF::COMMON/DATA/AI/WEAPONS.META".to_string(),
+            "beta".to_string(),
+        );
+        apply_step_choices(&mut targets, &choices);
+        assert_eq!(targets[0].chosen.as_deref(), Some("beta"));
     }
 }

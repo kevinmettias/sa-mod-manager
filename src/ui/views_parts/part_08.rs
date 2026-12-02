@@ -461,8 +461,13 @@ impl SanAndreasModUi
                             .map(String::as_str)
                             .filter(|provider| *provider != id)
                             .collect();
+                        let chosen = target
+                            .chosen
+                            .as_deref()
+                            .map(|chosen| format!(" [apply: {chosen}]"))
+                            .unwrap_or_default();
                         ui.monospace(format!(
-                            "{} (also: {})",
+                            "{} (also: {}){chosen}",
                             target.target,
                             others.join(", ")
                         ));

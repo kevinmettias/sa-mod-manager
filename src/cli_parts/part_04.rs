@@ -362,14 +362,24 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if !step_targets.targets.is_empty()
     {
+        let undecided = step_targets
+            .targets
+            .iter()
+            .filter(|target| target.chosen.is_none())
+            .count();
         println!(
-            "{} external-tool target(s) are written by more than one mod:",
+            "{} external-tool target(s) are written by more than one mod ({undecided} undecided):",
             step_targets.targets.len()
         );
         for target in step_targets.targets.iter().take(MANUAL_STEP_TARGETS_SHOWN)
         {
+            let chosen = target
+                .chosen
+                .as_deref()
+                .map(|chosen| format!(" (apply: {chosen})"))
+                .unwrap_or_default();
             println!(
-                "  {} (providers: {})",
+                "  {} (providers: {}){chosen}",
                 target.target,
                 target.providers.join(", ")
             );

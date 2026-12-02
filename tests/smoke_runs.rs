@@ -1134,6 +1134,62 @@ fn conflicts_json_reports_shared_external_tool_targets()
             .any(|warning| warning.contains("external-tool target(s)")),
         "{warnings:?}"
     );
+
+    // Recording a choice silences the undecided warning and appears in reports.
+    let target = "update/update.rpf::common/data/ai/weapons.meta";
+    run(
+        &root,
+        &["step-choice", "targets", target, "alpha", "--game", &game],
+    );
+    let decided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
+    let decided: serde_json::Value =
+        serde_json::from_slice(&decided.stdout).expect("parse decided conflicts");
+    assert_eq!(decided["manual_step_targets"][0]["chosen"], "alpha");
+    let decided_text = run(&root, &["conflicts", "targets", "--game", &game]);
+    assert!(
+        String::from_utf8_lossy(&decided_text.stdout).contains("(apply: alpha)"),
+        "the text report shows the decision"
+    );
+    let resolved = run(
+        &root,
+        &["preflight", "targets", "--game", &game, "--json", "--force"],
+    );
+    let resolved: serde_json::Value =
+        serde_json::from_slice(&resolved.stdout).expect("parse resolved preflight");
+    let resolved_warnings: Vec<&str> = resolved["warnings"]
+        .as_array()
+        .expect("warnings")
+        .iter()
+        .filter_map(|warning| warning.as_str())
+        .collect();
+    assert!(
+        !resolved_warnings
+            .iter()
+            .any(|warning| warning.contains("external-tool target(s)")),
+        "{resolved_warnings:?}"
+    );
+
+    // A mod that does not write the target cannot be chosen for it.
+    run_expect_failure(
+        &root,
+        &["step-choice", "targets", target, "delta", "--game", &game],
+    );
+    run(
+        &root,
+        &["step-unchoice", "targets", target, "--game", &game],
+    );
+    let undecided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
+    let undecided: serde_json::Value =
+        serde_json::from_slice(&undecided.stdout).expect("parse undecided conflicts");
+    assert!(undecided["manual_step_targets"][0].get("chosen").is_none());
+    let profile_text = fs::read_to_string(
+        root.join(".sa-mod-manager").join("profiles").join("targets.json"),
+    )
+    .expect("read profile");
+    assert!(
+        !profile_text.contains("step_choices"),
+        "clearing every choice removes the field: {profile_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

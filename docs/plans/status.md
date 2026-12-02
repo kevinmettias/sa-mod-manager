@@ -1550,3 +1550,21 @@ construction; one new gate finding (a four-statement match arm) was fixed by
 extracting the loaded-report handler, keeping the gate at its 400 baseline. The
 window builds warning-free and the suite is green; interactive rendering was
 not exercised from this session. Tests 468 unit + 42 smoke.
+
+Shared external-tool targets gained a recorded decision: `step-choice
+<profile> <archive::destination> <mod-id>` validates that the target is shared
+and the mod is one of its providers, then stores the choice in the profile's
+`step_choices` extra map; `step-unchoice` clears it and removes the field
+entirely when the last decision goes, so an unannotated profile round-trips
+byte-identically. `conflicts` marks the chosen provider and counts undecided
+targets in its header; preflight warns only about targets with no choice and
+points at `step-choice`; the Steps tab shows the decision. The manager still
+never applies external steps — the map is the user's recorded intent, the
+manual-step analogue of `winners`. Verified on the real GTA V profile: choosing
+a provider for `update.rpf::common/data/ai/weapons.meta` made the text report
+show `(apply: …)` and preflight drop to 119 undecided, and the profile was
+byte-identical after the choice was cleared (checked against a backup).
+Unit test covers case-insensitive choice attachment; the smoke fixture sets,
+shows, validates (a non-provider is refused), and clears the choice. State
+schema documents the field. Tests 469 unit + 42 smoke; gate held at 400
+blocking findings.

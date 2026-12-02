@@ -85,6 +85,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-unpatch <profile> [target]   Remove one target's patches, or all of them",
     "  profile-winner <profile> <dest-pattern> <mod-id>   Force a destination's file winner",
     "  profile-unwinner <profile> <dest-pattern>   Clear a winner override",
+    "  step-choice <profile> <archive::destination> <mod-id>   Record which mod's external-tool package to apply for a game file written by several",
+    "  step-unchoice <profile> <archive::destination>   Clear that step decision",
     "  profile-priority <profile> <folder> N|off   Set/clear a ModLoader folder priority override",
     "  profile-save-policy <profile> [--mode] [--save-root] [--backup-dir] [--retention] [--clear]   Set profile save policy",
     "  profile-variant <profile> <id|none>   Bind a profile to a launch variant",

@@ -363,25 +363,7 @@ pub(crate) fn preflight_profile_verified(
     // an archive even when their package paths differ.
     match super::compat::collect_manual_step_targets(game_root, profile_name)
     {
-        Ok(report) if !report.targets.is_empty() =>
-        {
-            let sample: Vec<String> = report
-                .targets
-                .iter()
-                .take(3)
-                .map(|target| format!("{} ({})", target.target, target.providers.join(", ")))
-                .collect();
-            outcome.warnings.push(format!(
-                "{} external-tool target(s) are written by more than one mod; apply one per target (see `conflicts`). Examples: {}",
-                report.targets.len(),
-                sample.join("; ")
-            ));
-        }
-        Ok(report) if !report.unreadable.is_empty() => outcome.warnings.push(format!(
-            "{} external-tool manifest(s) could not be read; their targets are not in the conflict check",
-            report.unreadable.len()
-        )),
-        Ok(_) => {}
+        Ok(report) => push_shared_step_warning(&mut outcome, &report),
         Err(err) => outcome.warnings.push(format!(
             "external-tool targets could not be checked against profile content: {err}"
         )),
@@ -406,6 +388,37 @@ pub(crate) fn preflight_profile_verified(
         }
     }
     return Ok(outcome);
+}
+
+/// Warn about shared external-tool targets that still have no recorded choice;
+/// a target resolved with `step-choice` is the user's decision and stays quiet.
+fn push_shared_step_warning(outcome: &mut PreflightOutcome, report: &ManualStepTargetReport)
+{
+    let undecided: Vec<&ManualStepTarget> = report
+        .targets
+        .iter()
+        .filter(|target| target.chosen.is_none())
+        .collect();
+    if !undecided.is_empty()
+    {
+        let sample: Vec<String> = undecided
+            .iter()
+            .take(3)
+            .map(|target| format!("{} ({})", target.target, target.providers.join(", ")))
+            .collect();
+        outcome.warnings.push(format!(
+            "{} external-tool target(s) are written by more than one mod and no choice is recorded; apply one per target or record it with `step-choice` (see `conflicts`). Examples: {}",
+            undecided.len(),
+            sample.join("; ")
+        ));
+    }
+    if !report.unreadable.is_empty()
+    {
+        outcome.warnings.push(format!(
+            "{} external-tool manifest(s) could not be read; their targets are not in the conflict check",
+            report.unreadable.len()
+        ));
+    }
 }
 
 /// Package-declared dependencies (Fabric/Forge `depends`/`breaks`) are checked

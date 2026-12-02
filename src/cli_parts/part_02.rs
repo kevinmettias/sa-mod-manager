@@ -120,6 +120,32 @@ fn handle_profile_winner_command(arguments: Vec<String>, set: bool) -> Result<()
     );
 }
 
+fn handle_step_choice_command(arguments: Vec<String>, set: bool) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = safe_name(&cursor.required("profile name")?);
+    let target = cursor.required("archive::destination target")?;
+    let mod_id = if set {
+        Some(cursor.required("mod id")?)
+    } else {
+        None
+    };
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    if let Some(mod_id) = mod_id
+    {
+        let choice = set_step_choice(&game_root, &profile, &target, &mod_id)?;
+        println!(
+            "profile {profile}: apply {} for {}",
+            choice.chosen.unwrap_or_default(),
+            choice.target
+        );
+        return Ok(());
+    }
+    let removed = clear_step_choice(&game_root, &profile, &target)?;
+    println!("profile {profile}: cleared step choice for {removed}");
+    return Ok(());
+}
+
 fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);

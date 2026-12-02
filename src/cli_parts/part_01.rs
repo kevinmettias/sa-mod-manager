@@ -218,6 +218,8 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-unskip" => handle_profile_skip_command(arguments, false),
         "profile-winner" => handle_profile_winner_command(arguments, true),
         "profile-unwinner" => handle_profile_winner_command(arguments, false),
+        "step-choice" => handle_step_choice_command(arguments, true),
+        "step-unchoice" => handle_step_choice_command(arguments, false),
         "profile-priority" => handle_profile_priority_command(arguments),
         "profile-save-policy" => handle_profile_save_policy_command(arguments),
         "profile-remove" => handle_profile_remove_command(arguments),

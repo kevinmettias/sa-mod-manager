@@ -351,7 +351,10 @@ ergonomic environment", with xvpe providing code injection later.
   in text, complete in JSON). Uninstaller-named steps are excluded even when a
   stale import tagged them OpenIV. The mod-details Steps tab has a **Shared
   targets** button that runs the same scan on request and lists this mod's
-  overlapping game files with the other mods that write them.
+  overlapping game files with the other mods that write them. Once the user
+  decides, `step-choice` records which package to apply per target; the
+  decision is shown in every report and preflight stops counting that target as
+  undecided.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

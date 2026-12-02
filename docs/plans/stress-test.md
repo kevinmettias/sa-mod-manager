@@ -1186,6 +1186,11 @@ Preflight warns with the shared-target count and three examples before a run,
 so a launch cannot ignore 120 overlapping OpenIV steps just because no loose
 file collides. `mod info` shows each `.oiv` step's declared write list (capped
 in text, complete in JSON), so the step can be inspected where it is chosen.
+`step-choice <profile> <archive::destination> <mod-id>` records which package
+the user will apply for one target: the decision shows in `conflicts` and the
+GUI, and preflight's warning counts only targets still undecided (the real
+profile reads 119 undecided after one decision, and the profile round-trips
+byte-identically when the choice is cleared).
 
 ## Open GTA IV findings
 
