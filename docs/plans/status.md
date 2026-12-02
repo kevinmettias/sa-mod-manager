@@ -631,3 +631,14 @@ live GTA IV stress profile (rules matched real mods, moved one mod, reported an
 absent plugin and a missing target); a smoke test proves the apply path. The
 same pass stopped profile writes from printing to stdout, so `--json` output
 for load-order and profile commands is parseable.
+
+A LOOT-reader robustness pass hardened `parse_loot_rules` for hand-written and
+non-canonical YAML: Windows line endings, tab indentation, flow lists whose
+items contain commas inside quotes, empty `[]` lists and double-quoted `#`.
+The one real defect found was an indentationless block sequence (`after:`
+followed by `- 'X.esp'` at the key's own indentation, which YAML permits): the
+items were read as new plugin entries, fabricating an empty-name entry and
+silently dropping the ordering edge. They now join the open list, while a
+mapping item inside an ignored key's block (`msg:`/`dirty:`) stays that
+block's content instead of becoming an entry. Tests cover each shape; gate
+held at its 400-finding baseline.

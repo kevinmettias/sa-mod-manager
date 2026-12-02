@@ -54,7 +54,6 @@ enum ListField
 struct PendingList
 {
     field: ListField,
-    indent: usize,
     scope: usize,
 }
 
@@ -87,12 +86,11 @@ impl ParseState
     }
 }
 
-/// One `key: value` line, already split and with its indentation.
+/// One `key: value` line, already split.
 struct KeyLine<'a>
 {
     key: &'a str,
     value: Option<&'a str>,
-    indent: usize,
 }
 
 /// Parse the small YAML subset LOOT uses for ordering rules: top-level
@@ -132,10 +130,23 @@ fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, content: &s
 {
     if let Some(item) = list_item(content)
     {
-        if let Some(open) = state.pending.filter(|open| indent > open.indent)
+        let entry_indent = state.entry_indent;
+        if let Some(open) = state.pending.filter(|_| indent > entry_indent)
         {
-            append_plugin_item(&mut rules.plugins[open.scope], open.field, item);
-            return;
+            // A scalar item belongs to the open list even when a hand-written
+            // file indents it no deeper than its key: YAML allows an
+            // indentationless block sequence. A mapping inside an ignored
+            // key's block (`msg:`, `dirty:`) is that block's content, not a
+            // new entry.
+            if split_key(item).is_none()
+            {
+                append_plugin_item(&mut rules.plugins[open.scope], open.field, item);
+                return;
+            }
+            if open.field == ListField::Ignore
+            {
+                return;
+            }
         }
         let Some((key, value)) = split_key(item) else {
             return;
@@ -144,11 +155,7 @@ fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, content: &s
         let index = rules.plugins.len() - 1;
         state.entry = Some(index);
         state.entry_indent = indent;
-        let line = KeyLine {
-            key,
-            value,
-            indent,
-        };
+        let line = KeyLine { key, value };
         state.pending = plugin_key(&mut rules.plugins[index], index, line);
         return;
     }
@@ -158,11 +165,7 @@ fn handle_plugin_line(rules: &mut LootRules, state: &mut ParseState, content: &s
     let Some((key, value)) = split_key(content) else {
         return;
     };
-    let line = KeyLine {
-        key,
-        value,
-        indent,
-    };
+    let line = KeyLine { key, value };
     state.pending = plugin_key(&mut rules.plugins[index], index, line);
 }
 
@@ -170,10 +173,18 @@ fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, content: &st
 {
     if let Some(item) = list_item(content)
     {
-        if let Some(open) = state.pending.filter(|open| indent > open.indent)
+        let entry_indent = state.entry_indent;
+        if let Some(open) = state.pending.filter(|_| indent > entry_indent)
         {
-            append_group_item(&mut rules.groups[open.scope], open.field, item);
-            return;
+            if split_key(item).is_none()
+            {
+                append_group_item(&mut rules.groups[open.scope], open.field, item);
+                return;
+            }
+            if open.field == ListField::Ignore
+            {
+                return;
+            }
         }
         let Some((key, value)) = split_key(item) else {
             return;
@@ -182,11 +193,7 @@ fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, content: &st
         let index = rules.groups.len() - 1;
         state.entry = Some(index);
         state.entry_indent = indent;
-        let line = KeyLine {
-            key,
-            value,
-            indent,
-        };
+        let line = KeyLine { key, value };
         state.pending = group_key(&mut rules.groups[index], index, line);
         return;
     }
@@ -196,11 +203,7 @@ fn handle_group_line(rules: &mut LootRules, state: &mut ParseState, content: &st
     let Some((key, value)) = split_key(content) else {
         return;
     };
-    let line = KeyLine {
-        key,
-        value,
-        indent,
-    };
+    let line = KeyLine { key, value };
     state.pending = group_key(&mut rules.groups[index], index, line);
 }
 
@@ -241,13 +244,11 @@ fn plugin_key(plugin: &mut LootPluginRule, scope: usize, line: KeyLine<'_>) -> O
             }
             Some(PendingList {
                 field,
-                indent: line.indent,
                 scope,
             })
         }
         _ => Some(PendingList {
             field: ListField::Ignore,
-            indent: line.indent,
             scope,
         }),
     };
@@ -276,13 +277,11 @@ fn group_key(group: &mut LootGroupRule, scope: usize, line: KeyLine<'_>) -> Opti
             }
             Some(PendingList {
                 field: ListField::After,
-                indent: line.indent,
                 scope,
             })
         }
         _ => Some(PendingList {
             field: ListField::Ignore,
-            indent: line.indent,
             scope,
         }),
     };
@@ -588,6 +587,105 @@ plugins:
         let rules = parse_loot_rules(text);
         assert_eq!(rules.plugins.len(), 2);
         assert_eq!(rules.plugins[0].name, "A.esp");
+        assert_eq!(rules.plugins[1].name, "B.esp");
+    }
+
+    #[test]
+    fn windows_line_endings_parse_like_unix()
+    {
+        let text = "plugins:\r\n  - name: 'A.esp'\r\n    after: ['B.esp']\r\n";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 1);
+        assert_eq!(rules.plugins[0].name, "A.esp");
+        assert_eq!(rules.plugins[0].after, vec!["B.esp".to_string()]);
+    }
+
+    #[test]
+    fn tab_indentation_parses_entries_and_block_lists()
+    {
+        let text = "plugins:\n\t- name: 'A.esp'\n\t  after:\n\t    - 'B.esp'\n";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 1);
+        assert_eq!(rules.plugins[0].after, vec!["B.esp".to_string()]);
+    }
+
+    #[test]
+    fn flow_lists_keep_commas_inside_quoted_items()
+    {
+        let text = "plugins:\n  - name: 'A.esp'\n    after: ['B, C.esp', \"D,E.esp\"]\n";
+        let rules = parse_loot_rules(text);
+        assert_eq!(
+            rules.plugins[0].after,
+            vec!["B, C.esp".to_string(), "D,E.esp".to_string()]
+        );
+    }
+
+    #[test]
+    fn empty_flow_lists_add_no_items()
+    {
+        let text = "
+plugins:
+  - name: 'A.esp'
+    after: []
+    before: [ ]
+  - name: 'B.esp'
+";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 2);
+        assert!(rules.plugins[0].after.is_empty());
+        assert!(rules.plugins[0].before.is_empty());
+        assert_eq!(rules.plugins[1].name, "B.esp");
+    }
+
+    #[test]
+    fn double_quoted_hashes_and_trailing_comments_parse()
+    {
+        let text = "plugins:\n  - name: \"Plugin#2.esp\" # noted\n    after: [\"A#B.esp\"]\n";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins[0].name, "Plugin#2.esp");
+        assert_eq!(rules.plugins[0].after, vec!["A#B.esp".to_string()]);
+    }
+
+    #[test]
+    fn indentationless_block_lists_stay_with_their_entry()
+    {
+        // YAML allows a block sequence at its key's own indentation, a shape
+        // hand-written userlists use; the items are list content, not entries.
+        let text = "
+plugins:
+  - name: 'A.esp'
+    after:
+    - 'B.esp'
+    - 'C.esp'
+  - name: 'D.esp'
+    before:
+    - 'E.esp'
+";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(
+            rules.plugins[0].after,
+            vec!["B.esp".to_string(), "C.esp".to_string()]
+        );
+        assert_eq!(rules.plugins[1].name, "D.esp");
+        assert_eq!(rules.plugins[1].before, vec!["E.esp".to_string()]);
+    }
+
+    #[test]
+    fn indentationless_ignored_lists_do_not_create_entries()
+    {
+        let text = "
+plugins:
+  - name: 'A.esp'
+    msg:
+    - type: warn
+      content: 'needs a patch'
+  - name: 'B.esp'
+";
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(rules.plugins[0].name, "A.esp");
+        assert!(rules.plugins[0].after.is_empty());
         assert_eq!(rules.plugins[1].name, "B.esp");
     }
 }
