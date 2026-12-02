@@ -89,11 +89,23 @@ effect settings with lines; exporting the Techniques mix yields one
 `set-key` operation) and end to end in the smoke suite (export → new profile →
 import → `profile-patches` shows the target and key).
 
+Per-key value-source choice across three or more presets is now a document:
+`preset mix-plan <base> --plan <file> --output <file> [--dry-run] [--json]`
+reads a versioned recipe `{version, picks:[{from, only?}]}` and applies each
+pick in order, so later picks see earlier results exactly like running
+`preset mix` once per overlay — but one document names where every value came
+from, and every pick reports its own applied count, unmatched keys and
+unmatched selectors. Verified on the real GTA IV ENB configs (Excellent ENB's
+medium settings as the base, the Low settings preset contributing its two
+`FilterQuality` values and a second ENB contributing `BloomQuality`: three
+settings applied, every unselected setting untouched), with a newer plan
+version refused and a smoke test running the plan, a dry run and the JSON
+report.
+
 Next slice for E2: a UI surface for diff/mix (the mod-details window or the
-Play panel), per-key value-source choice when three or more presets are in
-play, and recognizing ENB's non-`=` files (e.g. `enblocal.ini` is plain ini
-but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already covered) for
-the same mix flow.
+Play panel) and recognizing ENB's non-`=` files (e.g. `enblocal.ini` is plain
+ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already covered)
+for the same mix flow.
 
 ### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
 
