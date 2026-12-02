@@ -218,6 +218,8 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut diff = false;
+    let mut limit = 100usize;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -226,6 +228,15 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--diff" => diff = true,
+            "--limit" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--limit needs a number"))?;
+                limit = value.trim().parse::<usize>().map_err(|_| {
+                    usage_error("--limit needs a whole number of conflict entries")
+                })?;
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -251,6 +262,19 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if diff
+    {
+        let report = collect_conflict_differences(&game_root, &profile, limit)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize conflict diff: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        print_conflict_differences(&report);
+        return Ok(());
+    }
     let conflicts = collect_profile_conflicts(&game_root, &profile)?;
     if json
     {
@@ -1818,6 +1842,53 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let statuses = collect_dependency_status(&game_root);
     return print_dependencies(&statuses, json);
+}
+
+/// Print the profile-wide line evidence behind text conflicts: one header per
+/// target, then each provider's role, comparison and keyed line differences.
+fn print_conflict_differences(report: &ConflictDifferenceReport)
+{
+    println!("profile: {}", report.profile);
+    let cap_note = if report.truncated > 0
+    {
+        format!(" ({} not shown; raise --limit)", report.truncated)
+    }
+    else
+    {
+        String::new()
+    };
+    println!(
+        "{} file conflict(s); {} with line-level differences{cap_note}",
+        report.conflicts, report.with_differences
+    );
+    for entry in &report.entries
+    {
+        println!(
+            "{} winner={} (providers: {})",
+            entry.target,
+            entry.winner,
+            entry.providers.join(", ")
+        );
+        for difference in &entry.differences
+        {
+            let source = difference
+                .source
+                .as_deref()
+                .unwrap_or("(source not found)");
+            println!(
+                "  [{}] {} ({}) {source}",
+                difference.role, difference.mod_id, difference.comparison
+            );
+            print_line_differences(&difference.winner_lines, &difference.loser_lines);
+            let no_keyed_lines = difference.comparison == "text"
+                && difference.winner_lines.is_empty()
+                && difference.loser_lines.is_empty();
+            if no_keyed_lines
+            {
+                println!("    (no setting lines differ; comments, blank lines or ordering only)");
+            }
+        }
+    }
 }
 
 /// Print keyed line differences: a record on both sides reads as one override

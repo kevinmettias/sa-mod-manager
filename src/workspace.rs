@@ -68,8 +68,9 @@ pub(crate) use compose::{
     list_profile_assets, read_compose_plan,
 };
 pub(crate) use compat::{
-    apply_compat_fixes, check_profile_compat, collect_manual_step_collisions,
-    collect_profile_conflicts, explain_target_with_diff,
+    apply_compat_fixes, check_profile_compat, collect_conflict_differences,
+    collect_manual_step_collisions, collect_profile_conflicts,
+    ConflictDifferenceReport, TextConflictDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};

@@ -30,7 +30,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",
-    "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
+    "  conflicts [profile] [--json] [--diff [--limit N]]   List files overwritten by later mods and their winner; --diff adds the line-level config differences for every text conflict (limit defaults to 100)",
     "  foreign diff <installed.ini> [--profile name] [--game path] [--json]   Compare a foreign manager's installed files with a profile's plan targets (what a switch drops and adds)",
     "  foreign state <installed.ini> [--json]   List the mods a Fluffy Manager installation records (names, install types, file counts); read-only",
     "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",

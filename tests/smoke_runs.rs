@@ -402,6 +402,87 @@ fn file_winner_override_beats_later_load_order()
 }
 
 #[test]
+fn conflicts_diff_reports_lines_for_every_text_conflict()
+{
+    let root = temp_root("conflict-diff");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for source in [&source_a, &source_b]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+    }
+    fs::write(
+        source_a.join("payload").join("settings.ini"),
+        "[GENERAL]\nquality=1\n",
+    )
+    .expect("write payload");
+    fs::write(
+        source_b.join("payload").join("settings.ini"),
+        "[GENERAL]\nquality=2\n",
+    )
+    .expect("write payload");
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "cdiff",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("cdiff.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run(&root, &["conflicts", "cdiff", "--game", game, "--diff", "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict diff");
+    assert_eq!(report["conflicts"], 1);
+    assert_eq!(report["with_differences"], 1);
+    let entry = &report["entries"][0];
+    assert_eq!(entry["target"], "modloader/shared/settings.ini");
+    assert_eq!(entry["winner"], "b");
+    let loser = entry["differences"]
+        .as_array()
+        .expect("differences list")
+        .iter()
+        .find(|difference| difference["role"] == "loser")
+        .expect("loser difference");
+    assert_eq!(loser["mod_id"], "a");
+    assert_eq!(loser["comparison"], "text");
+    let loser_texts: Vec<&str> = loser["loser_lines"]
+        .as_array()
+        .expect("loser lines")
+        .iter()
+        .map(|line| line["text"].as_str().expect("line text"))
+        .collect();
+    assert!(loser_texts.iter().any(|text| text.contains("quality=1")));
+
+    let output = run(&root, &["conflicts", "cdiff", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("modloader/shared/settings.ini winner=b"));
+    assert!(printed.contains("quality=1"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn gta_iv_plugin_deploy_and_cleanup()
 {
     let root = temp_root("gtaiv");

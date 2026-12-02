@@ -1269,3 +1269,18 @@ end to end (export → scrambled import → export; a Bethesda-style check) plus
 unit test covering the disabled-entry marker. Verified against the real GTA IV
 stress profile (36 mods exported in both formats). Tests 454 unit + 32 smoke;
 gate held at 400 blocking findings.
+
+Conflict clarity scaled from one target to a profile: `conflicts --diff
+[--limit N]` (the plain list gains `--diff`) runs the same per-provider
+line comparison `explain --diff` prints for a single target across every
+text/config conflict in one content scan, reporting the target, winner,
+providers and keyed override lines, or stating that only comments/blank
+lines/ordering differ. Binary targets are counted but left out of the entries
+(the report says how many conflicts and how many carry line evidence), and
+`--limit` (default 100) caps the output with an honest truncated count. The
+smoke suite drives a two-mod `settings.ini` conflict through both the JSON and
+text forms; on the real GTA IV stress profile the command reads 162 file
+conflicts and 33 with line-level differences, resolving the
+`TBoGT/common/data/handling.dat` build conflict into per-vehicle winners with
+both sides' line numbers in about a second. Tests 454 unit + 33 smoke; gate
+held at 400 blocking findings.

@@ -157,7 +157,14 @@ patch:
    conflict can become a reviewed patch without hand-writing offsets. The mod
    details **Conflicts tab** has the same action per overwritten file as a
    “Keep mine” button, which builds the same template restricted to that mod's
-   losing values and merges it into the selected profile.
+   losing values and merges it into the selected profile. The same evidence is
+   available for the whole profile in one pass: `conflicts --diff [--limit N]`
+   runs the per-provider comparison over every text/config conflict in a
+   single content scan and prints each target's winner, providers and keyed
+   override lines (or says only comments/ordering differ). Verified on the real
+   GTA IV profile: 162 file conflicts, 33 with line-level differences, the
+   `handling.dat` entry showing per-vehicle overrides with both sides' line
+   numbers in about a second.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]

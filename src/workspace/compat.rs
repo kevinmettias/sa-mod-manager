@@ -365,6 +365,89 @@ pub(crate) fn collect_profile_conflicts(
     return Ok(conflicts);
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct TextConflictDifference
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+    pub(crate) winner: String,
+    pub(crate) differences: Vec<ProviderDifference>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ConflictDifferenceReport
+{
+    pub(crate) profile: String,
+    /// Every file conflict in the profile, before the display cap.
+    pub(crate) conflicts: usize,
+    /// Text/config conflicts that resolved a winner and can be compared.
+    pub(crate) with_differences: usize,
+    /// Entries left out by `limit`.
+    pub(crate) truncated: usize,
+    pub(crate) entries: Vec<TextConflictDifference>,
+}
+
+/// Line-level evidence behind every text/config conflict in one pass: the same
+/// per-provider comparison `explain --diff` prints for one target, run over
+/// the whole profile so a 160-file conflict list can be reviewed without 160
+/// commands. Binary targets are counted but carry no lines, so they are left
+/// out of `entries`.
+pub(crate) fn collect_conflict_differences(
+    game_root: &Path,
+    profile_name: &str,
+    limit: usize,
+) -> Result<ConflictDifferenceReport, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let winners = profile_winner_map(game_root, profile_name)?;
+    let mut entries = Vec::new();
+    let mut conflicts = 0;
+    for entry in &index.entries
+    {
+        if entry.providers.len() < 2
+        {
+            continue;
+        }
+        conflicts += 1;
+        if !is_text_conflict_target(&entry.target)
+        {
+            continue;
+        }
+        let claims = winner_claims(&winners, &entry.target);
+        let winner_id = pick_effective_winner(&entry.providers, &claims).unwrap_or_default();
+        if winner_id.is_empty()
+        {
+            continue;
+        }
+        let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
+        let has_line_evidence = differences
+            .iter()
+            .any(|difference| difference.comparison == "text");
+        if !has_line_evidence
+        {
+            continue;
+        }
+        entries.push(TextConflictDifference {
+            target: entry.target.clone(),
+            providers: entry.providers.clone(),
+            winner: winner_id,
+            differences,
+        });
+    }
+    entries.sort_by(|left, right| left.target.cmp(&right.target));
+    let with_differences = entries.len();
+    let truncated = entries.len().saturating_sub(limit);
+    entries.truncate(limit);
+    return Ok(ConflictDifferenceReport {
+        profile: profile_name.to_string(),
+        conflicts,
+        with_differences,
+        truncated,
+        entries,
+    });
+}
+
 /// Two enabled mods whose external-tool steps name the same package-relative
 /// path are alternatives in practice: applying both writes the same
 /// destination twice, and the manager cannot materialize either step, so it
