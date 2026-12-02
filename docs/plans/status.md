@@ -2042,3 +2042,27 @@ differing same-size binaries; the identical-copies smoke fixture gained an
 identical `model.wdr` and a differing `other.wdr` and asserts 3 conflicts /
 2 identical / 0 with differences. Tests 489 unit + 47 smoke; clippy 0
 warnings; gate 398.
+
+Readme ordering is two-directional now. The readme reader understood only
+"load after"/"priority after"; real readmes also state the inverse ("load
+before X"), which previously fell through as no ordering at all. A new
+`LoadBefore` action records a `before` entry in `mod.json` (`readme_order`
+kind `before`), the solver turns it into the opposite edge (this mod first),
+and preflight/load-order reports use the author's phrase as the reason
+("… readme says load before X"). Marker matching is now phrase-boundary
+aware, so "download before" is not an ordering instruction, and `loads
+after`/`loads before` are accepted alongside the imperative forms. While
+smoke-testing the import path with two adjacent ordering lines in one readme,
+the test caught a real extraction bug: the target was read from the whole
+paragraph, so "load after Proper Fixes." next to "Load before Overlay Base."
+produced "proper fixes load before overlay base" for one and dropped the
+other entirely (the combined name exceeded the length cap). The target is
+now read from the marker's own line first, with the paragraph only as a
+fallback for wrapped instructions; a unit test pins both the bleed case and
+the wrapped case. No current library readme in SA or GTA IV uses "load
+before" (checked), so this is symmetric language coverage rather than a new
+observed package shape. The two solver unit tests moved to a CLI smoke test
+(`readme_order_edges_apply_in_both_directions`) so `load_order.rs` stays under
+the 1500-line limit; end-to-end: `before` flips a,b to b,a with an applied
+edge, `after` keeps a,b. Tests 490 unit + 48 smoke; clippy 0 warnings; gate
+398.

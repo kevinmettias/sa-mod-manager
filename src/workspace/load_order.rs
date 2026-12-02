@@ -825,47 +825,95 @@ fn add_mod_config_constraints(
                 });
             }
         }
-        for order in &config.readme_order
-        {
-            if order.kind != "after"
-            {
-                continue;
-            }
-            let matched = match_mods(matchable, &order.target);
-            let report_id = format!("{}:readme_after:{}", entry.id, order.target);
-            if matched.is_empty()
-            {
-                reports.push(ConstraintReport {
-                    id: report_id,
-                    before: order.target.clone(),
-                    after: entry.id.clone(),
-                    source: LOAD_ORDER_CONSTRAINT_README.to_string(),
-                    reason: format!("{} readme says load after {}", entry.id, order.target),
-                    evidence: order.evidence.clone(),
-                    status: LOAD_ORDER_STATUS_MISSING.to_string(),
-                });
-                continue;
-            }
-            for before in &matched
-            {
-                let constraint = LoadOrderConstraint {
-                    id: format!("{report_id}:{before}"),
-                    before: before.clone(),
-                    after: entry.id.clone(),
-                    reason: format!("{} readme says load after {}", entry.id, order.target),
-                    evidence: order.evidence.clone(),
-                    source: LOAD_ORDER_CONSTRAINT_README.to_string(),
-                };
-                reports.push(report_for_constraint(&constraint, if before == &entry.id {
-                    LOAD_ORDER_STATUS_SAME_MOD
-                } else {
-                    ""
-                }));
-                constraints.push(constraint);
-            }
-        }
+        let (readme_constraints, readme_reports) = readme_order_edges(&ReadmeOrderContext {
+            entry_id: &entry.id,
+            orders: &config.readme_order,
+            matchable,
+        });
+        constraints.extend(readme_constraints);
+        reports.extend(readme_reports);
         add_declared_metadata_constraints(entry, &config, matchable, constraints, reports);
     }
+}
+
+struct ReadmeOrderContext<'a>
+{
+    entry_id: &'a str,
+    orders: &'a [ReadmeOrderEntry],
+    matchable: &'a [MatchableMod],
+}
+
+/// Readme ordering entries become solver edges in the direction the author
+/// stated: `after` puts the named mod first, `before` puts this mod first.
+fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> (Vec<LoadOrderConstraint>, Vec<ConstraintReport>)
+{
+    let mut constraints = Vec::new();
+    let mut reports = Vec::new();
+    for order in context.orders
+    {
+        let Some(entry_loads_after) = readme_order_direction(&order.kind) else {
+            continue;
+        };
+        let matched = match_mods(context.matchable, &order.target);
+        let report_id = format!("{}:readme_{}:{}", context.entry_id, order.kind, order.target);
+        let reason = format!(
+            "{} readme says load {} {}",
+            context.entry_id, order.kind, order.target
+        );
+        if matched.is_empty()
+        {
+            let (before, after) = readme_order_pair(context.entry_id, &order.target, entry_loads_after);
+            reports.push(ConstraintReport {
+                id: report_id,
+                before,
+                after,
+                source: LOAD_ORDER_CONSTRAINT_README.to_string(),
+                reason,
+                evidence: order.evidence.clone(),
+                status: LOAD_ORDER_STATUS_MISSING.to_string(),
+            });
+            continue;
+        }
+        for other in &matched
+        {
+            let (before, after) = readme_order_pair(context.entry_id, other, entry_loads_after);
+            let constraint = LoadOrderConstraint {
+                id: format!("{report_id}:{other}"),
+                before,
+                after,
+                reason: reason.clone(),
+                evidence: order.evidence.clone(),
+                source: LOAD_ORDER_CONSTRAINT_README.to_string(),
+            };
+            reports.push(report_for_constraint(&constraint, if other == context.entry_id {
+                LOAD_ORDER_STATUS_SAME_MOD
+            } else {
+                ""
+            }));
+            constraints.push(constraint);
+        }
+    }
+    return (constraints, reports);
+}
+
+/// `after` means the named mod loads first; `before` means this mod does.
+fn readme_order_direction(kind: &str) -> Option<bool>
+{
+    return match kind
+    {
+        "after" => Some(true),
+        "before" => Some(false),
+        _ => None,
+    };
+}
+
+fn readme_order_pair(entry_id: &str, other: &str, entry_loads_after: bool) -> (String, String)
+{
+    if entry_loads_after
+    {
+        return (other.to_string(), entry_id.to_string());
+    }
+    return (entry_id.to_string(), other.to_string());
 }
 
 /// Forge/NeoForge `ordering = BEFORE|AFTER` declarations become the same
@@ -1308,48 +1356,6 @@ mod tests
             match_mods(&mods, "Proper Fixes"),
             vec!["proper_fixes_for_rosa_evolved".to_string()]
         );
-    }
-
-    #[test]
-    fn readme_order_edges_reorder_the_profile()
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-readme-order-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let state = state_directory(&root);
-        fs::create_dir_all(state.join("profiles")).expect("create fixture");
-        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
-        fs::create_dir_all(state.join("mods").join("b")).expect("create fixture");
-        fs::write(
-            state.join("mods").join("a").join("mod.json"),
-            r#"{"version":1,"id":"a","package":"x","enabled":true,"install_roots":[]}"#,
-        )
-        .expect("write fixture");
-        fs::write(
-            state.join("mods").join("b").join("mod.json"),
-            r#"{"version":1,"id":"b","package":"x","enabled":true,"install_roots":[],"readme_order":[{"kind":"after","target":"a","evidence":"Readme.txt line 3: load after a"}]}"#,
-        )
-        .expect("write fixture");
-        fs::write(
-            state.join("profiles").join("p.json"),
-            format!(
-                r#"{{"version":1,"name":"p","mods":[{{"id":"b","enabled":true,"load_order":0,"config":"{}"}},{{"id":"a","enabled":true,"load_order":1,"config":"{}"}}]}}"#,
-                state.join("mods").join("b").join("mod.json").display().to_string().replace('\\', "\\\\"),
-                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\")
-            ),
-        )
-        .expect("write fixture");
-
-        let report = plan_load_order(&root, "p").expect("solve");
-        let ids: Vec<&str> = report.order.iter().map(|entry| entry.id.as_str()).collect();
-        assert_eq!(ids, vec!["a", "b"]);
-        assert!(report
-            .constraints
-            .iter()
-            .any(|constraint| constraint.source == "readme" && constraint.status == "applied"));
-        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     fn export_entry(id: &str, enabled: bool, load_order: i32) -> ProfileModEntry

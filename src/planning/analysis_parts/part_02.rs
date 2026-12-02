@@ -356,7 +356,22 @@ fn readme_instruction_from_line(
             ReadmeInstructionDraft {
                 action: ReadmeAction::LoadAfter,
                 source: None,
-                target: load_after_target_from_line(&evidence_context),
+                target: load_after_target_from_contexts(lower, &evidence_context),
+                confidence: ConfidenceScore {
+                    value: ROOT_HINT_CONFIDENCE,
+                    reasons: vec!["load-order wording".to_string()],
+                },
+            },
+        ));
+    }
+    if has_load_before_marker(lower)
+    {
+        return Some(readme_instruction(
+            &instruction_context,
+            ReadmeInstructionDraft {
+                action: ReadmeAction::LoadBefore,
+                source: None,
+                target: load_before_target_from_contexts(lower, &evidence_context),
                 confidence: ConfidenceScore {
                     value: ROOT_HINT_CONFIDENCE,
                     reasons: vec!["load-order wording".to_string()],

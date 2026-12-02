@@ -1002,7 +1002,7 @@ fn add_instruction_insights(report: &PackageReport, insights: &mut Vec<ReadmeIns
             ReadmeAction::Requires => ReadmeInsightKind::Dependency,
             ReadmeAction::Conflict | ReadmeAction::DoNotInstall => ReadmeInsightKind::Conflict,
             ReadmeAction::Optional => ReadmeInsightKind::OptionSet,
-            ReadmeAction::LoadAfter => ReadmeInsightKind::Conflict,
+            ReadmeAction::LoadAfter | ReadmeAction::LoadBefore => ReadmeInsightKind::Conflict,
         };
         let source = instruction.source.as_deref().unwrap_or("unknown source");
         let target = instruction.target.as_deref().unwrap_or("unknown target");
@@ -1011,7 +1011,9 @@ fn add_instruction_insights(report: &PackageReport, insights: &mut Vec<ReadmeIns
             ReadmeAction::Requires => format!("dependency requirement: {target}"),
             ReadmeAction::Optional => format!("optional source or compatibility choice: {source}"),
             ReadmeAction::Conflict => "compatibility warning from readme".to_string(),
-            ReadmeAction::LoadAfter => "load-order or priority warning from readme".to_string(),
+            ReadmeAction::LoadAfter | ReadmeAction::LoadBefore => {
+                "load-order or priority warning from readme".to_string()
+            }
             ReadmeAction::DoNotInstall => "explicit do-not-install warning".to_string(),
         };
         let insight = readme_insight!(

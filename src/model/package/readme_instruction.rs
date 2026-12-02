@@ -46,6 +46,7 @@ pub(crate) enum ReadmeAction
     Optional,
     Conflict,
     LoadAfter,
+    LoadBefore,
     DoNotInstall,
 }
 
@@ -59,6 +60,7 @@ impl fmt::Display for ReadmeAction
             ReadmeAction::Optional => write!(f, "optional"),
             ReadmeAction::Conflict => write!(f, "conflict"),
             ReadmeAction::LoadAfter => write!(f, "load-after"),
+            ReadmeAction::LoadBefore => write!(f, "load-before"),
             ReadmeAction::DoNotInstall => write!(f, "do-not-install"),
         };
     }

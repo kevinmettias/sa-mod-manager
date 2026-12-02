@@ -425,19 +425,53 @@ fn has_conflict_marker(line: &str) -> bool
 
 fn has_load_after_marker(line: &str) -> bool
 {
-    return line.contains("load after") || line.contains("priority after");
+    return order_phrase_index(line, &["priority after", "load after", "loads after"]).is_some();
 }
 
-/// The name a `load after`/`priority after` line actually gives
-/// ("Load after Proper Fixes."). Generic continuations ("this", "the game")
-/// and missing names yield `None`, so the instruction stays evidence-only.
-pub(crate) fn load_after_target_from_line(line: &str) -> Option<String>
+fn has_load_before_marker(line: &str) -> bool
 {
-    const MARKERS: [&str; 2] = ["priority after", "load after"];
-    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
-    for marker in MARKERS
+    return order_phrase_index(line, &["priority before", "load before", "loads before"]).is_some();
+}
+
+/// Index of an ordering phrase that stands on its own word boundaries, so
+/// "download before" or "payload after" is not read as an instruction.
+fn order_phrase_index(line: &str, phrases: &[&str]) -> Option<usize>
+{
+    for phrase in phrases
     {
-        let Some(index) = line.find(marker) else {
+        let mut offset = 0;
+        while let Some(index) = line[offset..].find(phrase)
+        {
+            let start = offset + index;
+            let end = start + phrase.len();
+            let before = line[..start].chars().next_back();
+            let after = line[end..].chars().next();
+            let starts_cleanly = before
+                .map(|character| !character.is_alphanumeric())
+                .unwrap_or(true);
+            let ends_cleanly = after
+                .map(|character| !character.is_alphanumeric())
+                .unwrap_or(true);
+            let stands_alone = starts_cleanly && ends_cleanly;
+            if stands_alone
+            {
+                return Some(start);
+            }
+            offset = end;
+        }
+    }
+    return None;
+}
+
+/// The name an ordering line actually gives ("Load after Proper Fixes.").
+/// Generic continuations ("this", "the game") and missing names yield `None`,
+/// so the instruction stays evidence-only.
+fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
+{
+    const SEPARATORS: [char; 10] = ['.', ',', ';', '!', '?', '(', ')', '[', ']', ':'];
+    for marker in markers
+    {
+        let Some(index) = order_phrase_index(line, &[*marker]) else {
             continue;
         };
         let tail = line[index + marker.len()..].trim_start_matches([' ', ':', '-', '>']);
@@ -472,6 +506,29 @@ pub(crate) fn load_after_target_from_line(line: &str) -> Option<String>
         return Some(target.to_string());
     }
     return None;
+}
+
+pub(crate) fn load_after_target_from_line(line: &str) -> Option<String>
+{
+    return order_target_from_line(line, &["priority after", "load after", "loads after"]);
+}
+
+pub(crate) fn load_before_target_from_line(line: &str) -> Option<String>
+{
+    return order_target_from_line(line, &["priority before", "load before", "loads before"]);
+}
+
+/// The ordering target an instruction names: the marker's own line first (so
+/// an adjacent ordering sentence in the same paragraph cannot bleed into the
+/// name), falling back to the paragraph for readmes that wrap the instruction.
+pub(crate) fn load_after_target_from_contexts(line: &str, evidence: &str) -> Option<String>
+{
+    return load_after_target_from_line(line).or_else(|| load_after_target_from_line(evidence));
+}
+
+pub(crate) fn load_before_target_from_contexts(line: &str, evidence: &str) -> Option<String>
+{
+    return load_before_target_from_line(line).or_else(|| load_before_target_from_line(evidence));
 }
 
 fn has_skip_install_marker(line: &str) -> bool

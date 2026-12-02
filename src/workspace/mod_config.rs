@@ -558,19 +558,21 @@ fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Resul
     return Ok(());
 }
 
-/// Readme `load after` instructions become structured constraint data, so the
-/// generic solver can use the author's own ordering statement (with its line
-/// as evidence) instead of a hard-coded rule.
+/// Readme `load after`/`load before` instructions become structured constraint
+/// data, so the generic solver can use the author's own ordering statement
+/// (with its line as evidence) instead of a hard-coded rule.
 pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<ReadmeOrderEntry>
 {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut entries = Vec::new();
     for instruction in instructions
     {
-        if instruction.action != ReadmeAction::LoadAfter
+        let kind = match instruction.action
         {
-            continue;
-        }
+            ReadmeAction::LoadAfter => "after",
+            ReadmeAction::LoadBefore => "before",
+            _ => continue,
+        };
         let Some(target) = instruction
             .target
             .as_deref()
@@ -579,12 +581,12 @@ pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<Re
         else {
             continue;
         };
-        if !seen.insert(target.to_ascii_lowercase())
+        if !seen.insert(format!("{kind}:{}", target.to_ascii_lowercase()))
         {
             continue;
         }
         entries.push(ReadmeOrderEntry {
-            kind: "after".to_string(),
+            kind: kind.to_string(),
             target: target.to_string(),
             evidence: format!(
                 "{} line {}: {}",
@@ -1215,10 +1217,24 @@ mod tests
             normalized_text: "requires cleo.".to_string(),
             confidence_reasons: Vec::new(),
         };
-        let entries = readme_order_entries(&[instruction, required]);
-        assert_eq!(entries.len(), 1);
+        let before = ReadmeInstruction {
+            source_readme: "Readme.txt".to_string(),
+            line_number: 11,
+            action: ReadmeAction::LoadBefore,
+            source: None,
+            target: Some("Overlay Loader".to_string()),
+            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            text: "Load before Overlay Loader.".to_string(),
+            normalized_text: "load before overlay loader.".to_string(),
+            confidence_reasons: Vec::new(),
+        };
+        let entries = readme_order_entries(&[instruction, required, before]);
+        assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].kind, "after");
         assert_eq!(entries[0].target, "Proper Fixes");
         assert!(entries[0].evidence.contains("line 7"));
+        assert_eq!(entries[1].kind, "before");
+        assert_eq!(entries[1].target, "Overlay Loader");
+        assert!(entries[1].evidence.contains("line 11"));
     }
 }

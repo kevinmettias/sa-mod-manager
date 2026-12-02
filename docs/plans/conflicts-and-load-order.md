@@ -191,15 +191,22 @@ patch:
    sources/targets with separator normalization, so folder-named catalog rules
    find id-named imports. Readme `load after` instructions are the next edge
    source.
-3. **Readme → constraints (load-after done)**: a readme line saying "load
-   after X" / "priority after X" now records the named target, and import
-   persists it in `mod.json` as a `readme_order` entry (`kind`, `target`,
-   `evidence` = file, line and text). The generic solver consumes these as
-   `readme` edges, reported with the author's line as evidence and `missing-mod`
-   when no enabled mod matches; generic continuations ("this", "the game",
-   "all other mods") stay evidence-only. `Requires`/`Conflict` instructions
-   still carry only runtime targets (CLEO, Mod Loader, …), which the dependency
-   catalog already covers, so they remain evidence rather than solver edges.
+3. **Readme → constraints (both directions)**: a readme line saying "load
+   after X" / "priority after X" (or "loads after") records an `after`
+   constraint; "load before X" / "priority before X" / "loads before" records
+   a `before` constraint, so whichever direction the author stated becomes a
+   solver edge. Import persists it in `mod.json` as a `readme_order` entry
+   (`kind`, `target`, `evidence` = file, line and text). The generic solver
+   consumes these as `readme` edges, reported with the author's line as
+   evidence and `missing-mod` when no enabled mod matches; generic
+   continuations ("this", "the game", "all other mods") stay evidence-only.
+   The target is read from the marker's own line first and the paragraph only
+   as a fallback, so two adjacent ordering sentences cannot bleed into one
+   another (the import smoke test covers both directions, and no current
+   library readme uses "load before" — the support mirrors the established
+   after-language). `Requires`/`Conflict` instructions still carry only
+   runtime targets (CLEO, Mod Loader, …), which the dependency catalog
+   already covers, so they remain evidence rather than solver edges.
 4. **Metadata readers (partial)**: Fabric `fabric.mod.json`,
    Forge/NeoForge `META-INF/mods.toml` and Bethesda `.esp`/`.esm`/`.esl`
    plugin headers are read into `package_metadata`: id/name/version,
