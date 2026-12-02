@@ -479,16 +479,29 @@ pub(crate) struct ProfileAsset
     pub(crate) family: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct AssetFilter<'a>
+{
+    /// Adapter asset family (`texture`, `model`).
+    pub(crate) family: Option<&'a str>,
+    /// Target name pattern.
+    pub(crate) pattern: Option<&'a str>,
+    /// Only targets this mod provides.
+    pub(crate) from_mod: Option<&'a str>,
+}
+
 /// List the profile's content targets (what a run would write), optionally
-/// filtered by an adapter asset family and a name pattern — the inventory a
-/// user picks assets from before composing.
+/// filtered by an adapter asset family, a name pattern and a providing mod —
+/// the inventory a user picks assets from before composing.
 pub(crate) fn list_profile_assets(
     game_root: &Path,
     profile: &str,
-    family: Option<&str>,
-    pattern: Option<&str>,
+    filter: AssetFilter<'_>,
 ) -> Result<Vec<ProfileAsset>, AppError>
 {
+    let family = filter.family;
+    let pattern = filter.pattern;
+    let from_mod = filter.from_mod;
     let mods = profile_mods(game_root, profile)?;
     let index = build_content_index(&mods);
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
@@ -511,6 +524,14 @@ pub(crate) fn list_profile_assets(
         }
         if let Some(pattern) = pattern
             && !winner_pattern_matches(pattern, &entry.target)
+        {
+            continue;
+        }
+        if let Some(from_mod) = from_mod
+            && !entry
+                .providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(from_mod))
         {
             continue;
         }

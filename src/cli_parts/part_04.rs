@@ -3160,6 +3160,7 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile: Option<String> = None;
     let mut family: Option<String> = None;
     let mut pattern: Option<String> = None;
+    let mut from_mod: Option<String> = None;
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -3177,6 +3178,12 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
                 pattern = Some(
                     iter.next()
                         .ok_or_else(|| usage_error("--match needs a pattern"))?,
+                );
+            }
+            "--from" => {
+                from_mod = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from needs a mod id"))?,
                 );
             }
             GAME_FLAG => {
@@ -3207,8 +3214,11 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
     let assets = list_profile_assets(
         &game_root,
         &profile,
-        family.as_deref(),
-        pattern.as_deref(),
+        AssetFilter {
+            family: family.as_deref(),
+            pattern: pattern.as_deref(),
+            from_mod: from_mod.as_deref(),
+        },
     )?;
     if json
     {

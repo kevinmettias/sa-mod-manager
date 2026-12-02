@@ -35,7 +35,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  foreign state <installed.ini> [--json]   List the mods a Fluffy Manager installation records (names, install types, file counts); read-only",
     "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",
-    "  assets [profile] [--family <texture|model>] [--match <pattern>] [--json]   List the profile's content targets with their providers (the pick-list for compose)",
+    "  assets [profile] [--family <texture|model>] [--match <pattern>] [--from <mod-id>] [--json]   List the profile's content targets with their providers (the pick-list for compose)",
     "  compose <output-dir> --take <target pattern> | --take-family <texture|model> [--from <mod-id>] ... [--plan file] [--save-plan file] [--profile name] [--dry-run] [--json]   Build a package from files picked out of the profile (winner per target unless --from names a mod); plans replay a saved selection; provenance is written beside the folder",
     "  preset inspect <file> [--json]   List a key/value config's settings (ReShade preset, ENB ini) with sections and line numbers",
     "  preset mix <base> <overlay> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Apply chosen overlay settings onto the base; with no --only, every shared setting whose value differs takes the overlay value",

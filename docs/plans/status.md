@@ -1192,3 +1192,11 @@ the mod-development loop for working folders. Verified on the real SA profile
 manifest and profile entry) and end to end in the smoke suite (a file added
 after linking is counted by the plan). Tests 452 unit + 30 smoke, gate held at
 400 blocking findings.
+
+The assets pick-list gained a provider filter: `assets [profile] [--from
+<mod-id>]` limits the listing to targets that mod supplies, alongside the
+existing family and pattern filters (verified on the real SA profile: the
+Urbanize mod's texture subset). Filters are bundled in an `AssetFilter` so the
+function stays within the arity rule; the compose smoke test now also asserts
+that a `--from` listing excludes another mod's targets. Tests 452 unit + 30
+smoke, gate held at 400 blocking findings.

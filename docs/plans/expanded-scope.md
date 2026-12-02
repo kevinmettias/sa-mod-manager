@@ -160,9 +160,9 @@ than supported), verified on the real GTA V profile (save then replay picked
 the same preset `.ini`) and replay is covered in the smoke suite.
 
 The pick-list itself is available: `assets [profile] [--family
-<texture|model>] [--match <pattern>] [--json]` lists every content target the
-profile deploys with its providers in load order, filterable by adapter asset
-family and name pattern — the inventory a user curates before `compose`
+<texture|model>] [--match <pattern>] [--from <mod-id>] [--json]` lists every
+content target the profile deploys with its providers in load order,
+filterable by adapter asset family, name pattern and providing mod — the inventory a user curates before `compose`
 (verified on the real SA profile: 1,647 texture assets with providers; family
 filtering covered in the smoke suite).
 

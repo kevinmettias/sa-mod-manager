@@ -1889,6 +1889,28 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         "family filter lists only that family: {assets}"
     );
 
+    let beta_assets = run(
+        &root,
+        &[
+            "assets",
+            "stress",
+            "--from",
+            "beta",
+            "--json",
+            "--game",
+            root_text,
+        ],
+    );
+    let beta_assets = String::from_utf8_lossy(&beta_assets.stdout);
+    assert!(
+        beta_assets.contains("models/txd/skin.txd"),
+        "{beta_assets}"
+    );
+    assert!(
+        !beta_assets.contains("unique.txd"),
+        "the mod filter lists only that mod's targets: {beta_assets}"
+    );
+
     let texture_pack = root.join("texture_pack");
     run(
         &root,

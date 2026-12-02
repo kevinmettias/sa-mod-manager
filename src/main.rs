@@ -101,7 +101,7 @@ mod prelude
         apply_modloader_priorities, prune_stale_managed_profiles, collect_cleo_diagnostics, collect_overwrite_files,
         AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         apply_adopt,
-        ComposeOptions, ComposePick, compose_package, compose_plan_document,
+        AssetFilter, ComposeOptions, ComposePick, compose_package, compose_plan_document,
         list_profile_assets, read_compose_plan,
         ForeignStateDiff, diff_foreign_state, read_installed_ini, scan_foreign_archives,
         DevLinkRequest, link_dev_folder,
