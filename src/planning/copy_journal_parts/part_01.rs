@@ -184,6 +184,14 @@ fn apply_single_file_with_journal(
     {
         return Ok(());
     }
+    // A repeated run over a single-file root (a root-level `.asi`, or an
+    // adopted file already in place) must be as incremental as the tree path:
+    // identical bytes are neither backed up nor rewritten.
+    if destination_is_identical(source_abs, &dest, context.game_root)?
+    {
+        log_debug!("kept identical: {}", dest.display());
+        return Ok(());
+    }
     if let Some(parent) = dest.parent()
     {
         fs::create_dir_all(parent)

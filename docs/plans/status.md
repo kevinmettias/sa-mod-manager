@@ -2835,3 +2835,14 @@ binary's `cleanup-run` restored the root from 75 to 51 files, removed
 doctor's remaining warnings (no ASI loader, ScriptHookV missing) are genuine
 install state, not probe residue. This completes live prepare/cleanup evidence
 for all five in-scope installs. Tests 532 unit + 50 smoke; clippy 0; gate 397.
+
+Single-file install roots are now incremental like directory trees: the
+single-file copy path lacked the `destination_is_identical` check, so a repeat
+run backed up and rewrote every root-level `.asi`/`.ini`/`.toml` (13 roots in
+the GTA V stress profile) and would have copied an adopted in-place file onto
+itself. Verified live on GTA V: a second consecutive prepare produced a
+3-line journal (only the real `readme.txt`/`ReadMe.txt` collision) instead of
+153, and both probe journals cleaned back to 51 root files with `menyooStuff/`
+removed. Probe journals, backup sets and scratch JSON were deleted. Unit test
+covers identical and changed single-file roots. Tests 533 unit + 50 smoke;
+clippy 0; gate 397.

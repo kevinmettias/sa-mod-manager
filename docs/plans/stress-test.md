@@ -2014,3 +2014,24 @@ remained. The probe journal and its backup set were removed afterwards. Unit
 tests cover both directions (created-then-rewritten → deleted; original backed
 up then rewritten → original restored). Tests 532 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F90. Single-file install roots were rewritten on every run (fixed)
+
+The directory copy path skips a destination that already holds the source
+bytes, but the single-file path (root-level `.asi`/`.ini`/`.toml` roots) did
+not: it backed up and re-copied even when nothing had changed. The GTA V stress
+profile has 13 such roots, so a repeat `prepare-run` was not incremental for
+them and an adopted file in place would have been copied onto itself.
+
+`apply_single_file_with_journal` now runs the same
+`destination_is_identical` check as the tree path before staging, backing up or
+writing. Real evidence: two consecutive `prepare-run stress-test --force
+--no-save-backup` runs on the live GTA V profile; the second run's journal held
+3 state lines instead of 153, all three from the genuine `readme.txt`/
+`ReadMe.txt` collision between two mods (that collision still rewrites the file
+twice within a run because each provider's copy is applied in load order, but
+the final bytes are unchanged). `cleanup-run` on both journals restored the
+root to 51 files, removed `menyooStuff/` and both readme spellings; journals,
+backup sets and plan/probe files were removed. Unit test covers the identical
+and changed cases for a single-file root. Tests 533 unit + 50 smoke; clippy 0;
+gate 397.
