@@ -1,4 +1,6 @@
-﻿const SECONDS_PER_MINUTE: u64 = 60;
+﻿use std::collections::BTreeSet;
+
+const SECONDS_PER_MINUTE: u64 = 60;
 const SECONDS_PER_HOUR: u64 = 3600;
 const SECONDS_PER_DAY: u64 = 86_400;
 const CIVIL_EPOCH_OFFSET_DAYS: i64 = 719_468;
@@ -155,6 +157,28 @@ fn starts_with_superseded_version(tokens: &[&str]) -> bool
     return superseded && versioned;
 }
 
+/// Flat option paths rendered as an indented tree: an option whose parent is
+/// also an option sits one level in, so a nested choice (goal → quantity tier)
+/// reads as a hierarchy instead of an undifferentiated list.
+pub(crate) fn option_tree_lines(options: &[String]) -> Vec<String>
+{
+    let known: BTreeSet<&str> = options.iter().map(String::as_str).collect();
+    // Parents before children: a flat list can carry readme-derived options in
+    // detection order, which would otherwise indent a child above its parent.
+    let mut ordered: Vec<&str> = options.iter().map(String::as_str).collect();
+    ordered.sort();
+    let mut lines = Vec::new();
+    for option in ordered
+    {
+        let depth = option
+            .match_indices('/')
+            .filter(|(index, _)| known.contains(&option[..*index]))
+            .count();
+        lines.push(format!("{}{}", "  ".repeat(depth), option));
+    }
+    return lines;
+}
+
 /// Format a Unix timestamp (seconds) as a readable UTC datetime. Returns an
 /// em dash for a zero/unknown timestamp.
 pub(crate) fn human_datetime(unix_secs: u64) -> String
@@ -290,6 +314,24 @@ mod tests
         assert!(is_uninstall_path("Tools\\Uninstaller\\readme.txt"));
         assert!(!is_uninstall_path("UninstallableContent/hud.dat"));
         assert!(!is_uninstall_path("Traffic/popcycle.dat"));
+    }
+
+    #[test]
+    fn option_paths_render_as_an_indented_tree()
+    {
+        let options = vec![
+            "optionals/Optional presets/motion blur".to_string(),
+            "optionals/ENB presets".to_string(),
+            "Standalone".to_string(),
+            "optionals".to_string(),
+        ];
+        let lines = option_tree_lines(&options);
+        // Sorted so a parent always precedes its children.
+        assert_eq!(lines[0], "Standalone");
+        assert_eq!(lines[1], "optionals");
+        assert_eq!(lines[2], "  optionals/ENB presets");
+        // Only ancestors that are themselves options add indentation.
+        assert_eq!(lines[3], "  optionals/Optional presets/motion blur");
     }
 
     #[test]

@@ -866,7 +866,7 @@ with the mod-config writer), so its message cannot contradict `mod info`.
 Verified on the package: roots `AddonSpawner.asi -> .` and
 `AddonSpawner -> .` (direct-managed), no manual steps.
 
-### F50. Multi-version config trees and archive destinations (partly fixed)
+### F50. Multi-version config trees and archive destinations (fixed)
 
 `E:/Mods/Gta 5/Util/7fe83b-GTAV Config v30.rar` ships
 `Gta Config v30 for v 1.0.2802/{For Less Mods,For More Mods}/<multiplier>/gameconfig.xml`
@@ -906,16 +906,13 @@ Fixed in two layers:
   copies are now excluded (10 → 5 steps after re-import) and iCEnhancer's
   optional older-version entries are kept, as above.
 
-Still open:
-
-- Nested option groups (goal → multiplier) are listed at both levels; a manual
-  step per deepest choice is correct for this package (and carries the readme
-  destination, F54). The preflight manual-step warning now says when the count
-  includes alternatives (`alternative installers — apply one per choice`) or
-  option-folder steps (`apply only when that option is included`), verified on
-  Sparky/RSE and the add-on/replace car packages. What remains is presentation:
-  the option list itself still shows every nested path flat, with no collapse
-  per level.
+Nested choice presentation is fixed in a later pass: the preflight manual-step
+warning says when the count includes alternatives (`alternative installers —
+apply one per choice`) or option-folder steps (`apply only when that option is
+included`), verified on Sparky/RSE and the add-on/replace car packages; and
+`mod info` / the UI Roots tab render the option list as an indented tree,
+parents before children, so a goal → light-set → LOD hierarchy reads as a
+hierarchy (verified on CityLights). No open items remain for this finding.
 
 ### F51. Re-import left stale, contradictory analysis notes (fixed)
 

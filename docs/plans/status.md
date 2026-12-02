@@ -874,3 +874,13 @@ only when that option is included" when steps live under an option root
 Sparky and RSE gain the alternative-installer note, the add-on/replace car
 packages (Mercedes 300SL, Ford GT) gain the option-folder note. Tests 433
 unit + 25 smoke (new preflight test), gate held at 400 blocking findings.
+
+A presentation pass closed F50's last item: option groups are no longer
+printed as a flat list. `mod info` and the mod-details Roots tab render them as
+an indented tree (two spaces per option ancestor, parents before children, so
+detection order cannot indent a child above its parent), making a
+goal → light-set → LOD hierarchy readable — verified on CityLights (Manual
+install/OIV installer → HPS/LED Lights → Low/Medium LOD). Shared helper
+`option_tree_lines` with a unit test; no state change. F50 is now fully
+closed (choices, reference material, archive destinations, nested presentation).
+Tests 434 unit + 25 smoke, gate held at 400 blocking findings.

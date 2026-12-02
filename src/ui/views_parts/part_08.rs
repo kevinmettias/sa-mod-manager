@@ -10,9 +10,9 @@ fn mod_details_option_groups(ui: &mut egui::Ui, options: &[String])
     ui.separator();
     ui.strong("Option groups");
     ui.weak("Choose one at import (--include); their content is not installed otherwise.");
-    for option in options
+    for line in option_tree_lines(options)
     {
-        ui.monospace(option);
+        ui.monospace(line);
     }
 }
 

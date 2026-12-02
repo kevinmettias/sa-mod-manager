@@ -1535,9 +1535,9 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
     if !item.available_options.is_empty()
     {
         println!("option groups (include one with `--include`):");
-        for option in &item.available_options
+        for line in option_tree_lines(&item.available_options)
         {
-            println!("  {option}");
+            println!("  {line}");
         }
     }
     if !item.notes.is_empty()
