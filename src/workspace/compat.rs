@@ -385,13 +385,71 @@ pub(crate) struct ModConflictSummary
     pub(crate) undecided: usize,
 }
 
+/// One winner/loser pair and how many shared files it decides: the smallest
+/// actionable ordering unit ("moving B later than A flips these files").
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ConflictPairSummary
+{
+    pub(crate) winner: String,
+    pub(crate) loser: String,
+    pub(crate) files: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ModConflictReport
+{
+    pub(crate) mods: Vec<ModConflictSummary>,
+    pub(crate) pairs: Vec<ConflictPairSummary>,
+}
+
 pub(crate) fn collect_mod_conflict_summary(
     game_root: &Path,
     profile_name: &str,
-) -> Result<Vec<ModConflictSummary>, AppError>
+) -> Result<ModConflictReport, AppError>
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
-    return Ok(summarize_conflicts(&conflicts));
+    return Ok(ModConflictReport {
+        mods: summarize_conflicts(&conflicts),
+        pairs: summarize_conflict_pairs(&conflicts),
+    });
+}
+
+fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSummary>
+{
+    let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for conflict in conflicts
+    {
+        if conflict.winner.is_empty()
+        {
+            continue;
+        }
+        for provider in &conflict.providers
+        {
+            if *provider == conflict.winner
+            {
+                continue;
+            }
+            *counts
+                .entry((conflict.winner.clone(), provider.clone()))
+                .or_insert(0) += 1;
+        }
+    }
+    let mut pairs: Vec<ConflictPairSummary> = counts
+        .into_iter()
+        .map(|((winner, loser), files)| ConflictPairSummary {
+            winner,
+            loser,
+            files,
+        })
+        .collect();
+    pairs.sort_by(|left, right| {
+        right
+            .files
+            .cmp(&left.files)
+            .then_with(|| left.winner.cmp(&right.winner))
+            .then_with(|| left.loser.cmp(&right.loser))
+    });
+    return pairs;
 }
 
 fn summarize_conflicts(conflicts: &[ProfileConflict]) -> Vec<ModConflictSummary>
@@ -1746,6 +1804,20 @@ mod tests
         assert_eq!(summary[1].wins, 2);
         assert_eq!(summary[1].losses, 0);
         assert_eq!(summary[1].undecided, 1);
+
+        let pairs = summarize_conflict_pairs(&[
+            conflict("a", &["a", "b"]),
+            conflict("a", &["b", "a"]),
+            conflict("c", &["a", "b", "c"]),
+            conflict("", &["a", "b"]),
+        ]);
+        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs[0].winner, "a");
+        assert_eq!(pairs[0].loser, "b");
+        assert_eq!(pairs[0].files, 2);
+        assert_eq!(pairs[1].winner, "c");
+        assert_eq!(pairs[1].loser, "a");
+        assert_eq!(pairs[1].files, 1);
     }
 
     #[test]

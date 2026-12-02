@@ -637,20 +637,20 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 /// Per-mod wins and losses across the profile's conflicting files, ordered by
-/// who loses most so the mods worth reordering come first.
-fn print_mod_conflict_summary(profile: &str, summary: &[ModConflictSummary])
+/// who loses most, then the winner/loser pairs those losses come from.
+fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
 {
     println!("profile: {profile}");
-    if summary.is_empty()
+    if report.mods.is_empty()
     {
         println!("no file conflicts in this profile");
         return;
     }
     println!(
         "{} mod(s) share conflicting files (wins = this mod's copy survives; losses = another mod's copy wins):",
-        summary.len()
+        report.mods.len()
     );
-    for entry in summary
+    for entry in &report.mods
     {
         let undecided = if entry.undecided > 0
         {
@@ -664,6 +664,20 @@ fn print_mod_conflict_summary(profile: &str, summary: &[ModConflictSummary])
             "  {}: wins {}, loses {}{undecided}",
             entry.mod_id, entry.wins, entry.losses
         );
+    }
+    if !report.pairs.is_empty()
+    {
+        println!(
+            "{} mod-vs-mod pair(s) decide shared files (the later-loaded copy wins; swap the pair to flip):",
+            report.pairs.len()
+        );
+        for pair in &report.pairs
+        {
+            println!(
+                "  {} beats {} on {} file(s)",
+                pair.winner, pair.loser, pair.files
+            );
+        }
     }
 }
 

@@ -484,26 +484,29 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
         &root,
         &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],
     );
-    let summary: Vec<serde_json::Value> =
+    let summary: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict summary");
-    let loser = summary
+    let mods = summary["mods"].as_array().expect("mod summaries");
+    let loser = mods
         .iter()
         .find(|entry| entry["mod_id"] == "a")
         .expect("loser summary");
     assert_eq!(loser["losses"], 1);
     assert_eq!(loser["wins"], 0);
-    let winner = summary
+    let winner = mods
         .iter()
         .find(|entry| entry["mod_id"] == "b")
         .expect("winner summary");
     assert_eq!(winner["wins"], 1);
     assert_eq!(winner["losses"], 0);
+    let pair = &summary["pairs"][0];
+    assert_eq!(pair["winner"], "b");
+    assert_eq!(pair["loser"], "a");
+    assert_eq!(pair["files"], 1);
     let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
-    assert!(
-        String::from_utf8_lossy(&text.stdout).contains("b: wins 1, loses 0"),
-        "{}",
-        String::from_utf8_lossy(&text.stdout)
-    );
+    let printed = String::from_utf8_lossy(&text.stdout);
+    assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
+    assert!(printed.contains("b beats a on 1 file(s)"), "{printed}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

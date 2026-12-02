@@ -2142,3 +2142,17 @@ The one resulting edit: preflight's overwrite warning now points at
 `conflicts --by-mod` alongside `explain <file>`, so the per-mod win/loss view
 is discoverable from the run gate. Audit scratch removed. Tests 492 unit +
 48 smoke; clippy 0 warnings; gate 398.
+
+`conflicts --by-mod` now names the opponent, not just the score. The per-mod
+list told a mod it lost 117 files but not to which mod; the report now also
+aggregates winner/loser pairs (and their file counts), sorted by count, so
+the smallest actionable ordering unit is explicit. The JSON shape became
+`{mods, pairs}` (it had been an array for one tick); the text view prints the
+pairs after the mod list. Real data: GTA IV shows
+`gtaiv.eflc.fusionfix-v5.1.2 beats fusion_fix-234-… on 117 file(s)` and the
+same against `gtaiv.eflc.fusionfix`, plus the ENB/handling cross-pairs; SA
+shows the single weapon-sounds pair. Undecided (override-suppressed) targets
+contribute no pair, matching the win/loss counts. Unit test covers pair
+counting, sorting, and the suppressed-target exclusion; the cdiff smoke test
+checks the JSON pair and the "b beats a on 1 file(s)" line. Tests 492 unit +
+48 smoke; clippy 0 warnings; gate 398.

@@ -178,7 +178,11 @@ patch:
    `winners` overrides; on the real GTA IV profile it reads FusionFix v5.1.2
    winning 148 files while three other FusionFix variants lose 148/117/117,
    and on SA `earshotmod` loses its one shared config to the weapon-sounds
-   pack. The mod-details Conflicts tab shows the same
+   pack. The same report lists the winner/loser **pairs** those losses come
+   from, sorted by file count — the smallest actionable ordering unit (on GTA
+   IV, `gtaiv.eflc.fusionfix-v5.1.2 beats fusion_fix-234-… on 117 file(s)`
+   twice over, which is the whole FusionFix-version decision in two lines).
+   The mod-details Conflicts tab shows the same
    evidence inline: each overwritten file has a **Values** button that loads
    this mod's losing keyed lines (winner line number and text beside its own)
    beneath the header, capped at 40 lines; "Keep mine" and the preview draw
