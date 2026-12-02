@@ -1047,3 +1047,12 @@ the QuantV preset mod selects its two presets and reports the `.ini` files it
 does not provide) and end to end in the smoke suite (winner default, loser via
 `--from`, unmatched pattern). Tests 443 unit + 27 smoke, gate held at 400
 blocking findings.
+
+Compose's provenance handling was finished so a composed pack imports cleanly:
+the package now carries a `README.txt` (documentation, ignored by import) with
+human-readable provenance, and the machine-readable manifest is written beside
+the folder as `<output>.compose.json`, keeping the package free of a stray JSON
+payload. Verified with a real compose on the GTA V stress profile (one picked
+`.ini`, README inside, sibling manifest) and updated the smoke expectations
+(manifest beside the folder, README contents). Tests 443 unit + 27 smoke, gate
+held at 400 blocking findings.

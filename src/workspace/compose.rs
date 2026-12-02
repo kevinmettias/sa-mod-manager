@@ -43,6 +43,9 @@ pub(crate) struct ComposeReport
 {
     pub(crate) profile: String,
     pub(crate) output: String,
+    /// Machine-readable provenance, written beside the output folder so an
+    /// imported composition never carries a stray payload file.
+    pub(crate) manifest: String,
     pub(crate) files: Vec<ComposedFile>,
     /// Pick patterns that matched no content, or a `--from` mod that provides
     /// none of the matched targets.
@@ -142,9 +145,11 @@ pub(crate) fn compose_package(
             fs::copy(&source, &destination)?;
         }
     }
+    let manifest = sibling_manifest_path(&options.output);
     let report = ComposeReport {
         profile: options.profile.clone(),
         output: options.output.display().to_string(),
+        manifest: manifest.display().to_string(),
         files,
         unmatched,
         dry_run: options.dry_run,
@@ -152,14 +157,50 @@ pub(crate) fn compose_package(
     if !options.dry_run
     {
         fs::create_dir_all(&options.output)?;
-        let manifest = serde_json::to_string_pretty(&report)
+        let manifest_text = serde_json::to_string_pretty(&report)
             .map_err(|err| AppError::Tool(format!("serialize compose manifest: {err}")))?;
+        write_text_atomic(&manifest, &format!("{manifest_text}\n"))?;
+        // A README is documentation, so importing the composed folder ignores
+        // it; the machine-readable manifest lives beside the folder instead.
         write_text_atomic(
-            &options.output.join("compose.json"),
-            &format!("{manifest}\n"),
+            &options.output.join("README.txt"),
+            &provenance_readme(&report),
         )?;
     }
     return Ok(report);
+}
+
+/// `<output>.compose.json`, beside the package folder.
+fn sibling_manifest_path(output: &Path) -> PathBuf
+{
+    let name = output
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "compose".to_string());
+    return output.with_file_name(format!("{name}.compose.json"));
+}
+
+/// Human-readable provenance written into the composed package.
+fn provenance_readme(report: &ComposeReport) -> String
+{
+    let mut text = String::new();
+    text.push_str("Composition provenance\n======================\n\n");
+    text.push_str(&format!("profile: {}\n", report.profile));
+    text.push_str(&format!("files: {}\n\n", report.files.len()));
+    for file in &report.files
+    {
+        text.push_str(&format!("{} <- {}\n", file.target, file.mod_id));
+    }
+    if !report.unmatched.is_empty()
+    {
+        text.push_str("\nunmatched\n---------\n");
+        for unmatched in &report.unmatched
+        {
+            text.push_str(&format!("{unmatched}\n"));
+        }
+    }
+    text.push_str(&format!("\nmanifest: {}\n", report.manifest));
+    return text;
 }
 
 /// A compose target as a relative path under the output package; absolute

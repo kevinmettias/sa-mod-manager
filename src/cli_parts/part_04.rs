@@ -2791,10 +2791,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if !report.dry_run
     {
-        println!(
-            "manifest: {}",
-            Path::new(&report.output).join("compose.json").display()
-        );
+        println!("manifest: {}", report.manifest);
     }
     return Ok(());
 }

@@ -1814,8 +1814,12 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         b"beta-skin",
         "the profile winner is taken by default"
     );
-    let manifest = fs::read_to_string(winner_pack.join("compose.json")).expect("read manifest");
+    let manifest =
+        fs::read_to_string(root.join("winner_pack.compose.json")).expect("read manifest");
     assert!(manifest.contains("\"mod_id\": \"beta\""), "{manifest}");
+    let readme = fs::read_to_string(winner_pack.join("README.txt")).expect("read provenance");
+    assert!(readme.contains("Composition provenance"), "{readme}");
+    assert!(readme.contains("models/txd/skin.txd <- beta"), "{readme}");
 
     let from_pack = root.join("from_pack");
     run(
