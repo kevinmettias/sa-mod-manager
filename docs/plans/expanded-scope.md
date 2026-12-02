@@ -442,6 +442,25 @@ and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house
 implementation. Start only after the GTA/SR phases close.
 
+**Adding a game is a strategy implementation, not a pipeline change.** New work
+should land as: a `GameAdapterId` variant plus its methods in
+`game_strategies.rs` (`as_str`, `display_name`, `manual_payload_rule`,
+`is_save_file_name`/`is_user_data_file_name`, `variant_folder_tokens`,
+`loose_content_extensions`, `asset_family`, `target_root`, `overlay_target`,
+`unknown_folder_target`, `game_directories_only_below_root`,
+`save_locations`/`save_scan_kind`/`save_snapshot_kind`,
+`adopt_style`/`adopt_bootstrap_items`/`adopt_uses_identity_roots`/
+`is_runtime_patch_folder`, `bootstrap_kind`/`runtime_executable`/
+`runtime_checks`/large-address-aware data, `runtime_log_files`,
+`content_hazard_kind`, `has_scripts_folder`/`mods_folder_is_mod_root`/
+`supports_add_on_delivery`/`has_sa_runtime_mechanics`,
+`uses_openiv_scaffold`/`placement_rules`), a detector in `game.rs` for its
+executable(s), and — before any feature work — a real package from the owner's
+drives turned into an analysis test plus a real-binary smoke test (the E1
+fixture pattern). The strategy boundary test will fail any policy module that
+matches game ids directly, and the first real packages are the evidence that
+chooses each method's answer.
+
 ## Decisions needed (owner)
 
 1. E3 output shape: a portable "composition" document (profile + picks) vs a

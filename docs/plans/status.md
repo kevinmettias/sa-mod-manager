@@ -1768,3 +1768,15 @@ summary, ModLoader tab, dependency catalog, doctor fixes) ask
 `ui/views_parts/part_02.rs`, `part_11_health.rs`, `part_13_game.rs` and
 `ui/actions_parts/part_05.rs`; all four contain zero direct game-id matches.
 Window builds warning-free; suite 482 unit + 43 smoke green; gate at 399.
+
+Post-refactor live check on the real SA install: created a scratch profile,
+dev-linked a one-file working folder at `modloader/RefactorProbe`, ran
+`prepare-run` (the file materialized at the strategy-computed target and saves
+were snapshotted), then `cleanup-run` restored the folder and pruned the backup
+set — the placement strategy and journal path work on real data after the
+migration sweep. The scratch profile, mod config, local package, probe trash
+batch and source folder were then removed; `doctor` reads 0 errors / 0 warnings
+and the active profile is back to `stress-test`. No code change: this tick
+recorded the verification and wrote the E7 "adding a game is a strategy
+implementation" checklist (methods, detector, and the real-package
+analysis+smoke evidence pattern) into `expanded-scope.md`.
