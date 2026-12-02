@@ -2878,3 +2878,16 @@ journal/backup set were removed. A fixture-name collision between two unit
 tests (same temp prefix) surfaced under parallel execution and was fixed by
 making the new test's prefix distinct. Tests 535 unit + 50 smoke; clippy 0;
 gate 397.
+
+The loop brief was expanded (Steam/Workshop games management, Special K,
+first-class online vs single-player profile isolation, diagnostics, foreign
+list ownership, XVPE extraction boundaries, the conflict hierarchy, a
+consolidation cadence and per-game completion gates) after the owner's review
+of the package-manager/XVPE relationship. The new workstreams are recorded in
+`docs/plans/expanded-scope-2.md`, with GTA/SR completion ordering unchanged and
+safety rules made explicit: no anti-cheat or multiplayer bypass, fail closed
+when an offline launch is not verified, and prefer authoritative external state
+over duplicated records. No code change this tick; verification of Steam,
+Special K and per-game offline-launch facts is the first work for their
+respective slices, and the owner-gated items from `stress-test.md` remain
+blocked. Tests 535 unit + 50 smoke; clippy 0; gate 397.

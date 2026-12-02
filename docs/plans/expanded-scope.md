@@ -3,6 +3,9 @@
 This plan records the enlarged brief that follows the GTA/Saints Row stress
 run. It does **not** replace the existing plans; it names the new workstreams,
 their layers, what already exists, and the order the owner asked for.
+The second wave (Steam/Workshop, online isolation, Special K, diagnostics,
+foreign-list ownership, XVPE extraction, conflict hierarchy, cadence/metrics)
+is recorded in `expanded-scope-2.md`; its ordering rule is the same.
 
 ## Ordering constraint
 

@@ -1,0 +1,143 @@
+# Expanded scope, second wave: game environment, integration and diagnostics
+
+This plan records the enlarged brief issued 2026-12-02 (after the first
+`expanded-scope.md`). It adds the game-management, Steam, Special K, online
+isolation, diagnostics and XVPE-consumer workstreams to the existing
+GTA/Saints Row program. The ordering rule is unchanged: the GTA and Saints Row
+phases finish before new ecosystems (E7 in `expanded-scope.md`).
+
+The operating rules in the loop prompt (`Execution, Architecture and
+Validation Requirements`) apply to every item here. In particular: no
+anti-cheat or multiplayer-restriction bypass; fail closed when online safety
+cannot be established; prefer authoritative external state over a duplicate;
+and record a blocker instead of inventing work.
+
+## Evidence reviewed
+
+- `C:\Users\kmett\Downloads\Brainstorming\XVPE\sa mod manager.txt` — the
+  repository review and the appended requirements. Key conclusions adopted:
+  the product is a game management/modification/composition/development
+  environment; the L0–L6 layer hierarchy decides where logic belongs; conflict
+  analysis should grow past file-level (document → record → asset →
+  sub-asset → runtime); derived packages are first-class artifacts with
+  provenance; consolidation every ~5 iterations; per-game completion gates and
+  engineering metrics rather than feature counts.
+- Existing records: `stress-test.md` (F1–F92), `status.md`,
+  `expanded-scope.md`, `conflicts-and-load-order.md`, `dmc-manager-survey.md`.
+
+## Workstreams
+
+### G1. Steam and Workshop integration (game management)
+
+Scope: discover Steam installs/libraries and app ids, launch through the
+supported Steam URL/CLI, and treat Workshop items as package sources for games
+that use them (GTA V does not; Bethesda/Minecraft do, so this mostly matures
+with E7). State ownership: Steam owns subscriptions and installed state;
+the manager reads it (library folders + `steamapps/workshop/<appid>`) and keeps
+only its own profile decisions. No duplicate subscription database.
+
+First slice candidates: read `libraryfolders.vdf` + `appmanifest_*.acf` and the
+existing instance registry to report Steam ownership/install path for
+supported apps; launch a profile via Steam when the adapter says so. Verify
+formats against the real Steam libraries on this machine before coding.
+
+### G2. Online vs single-player profile isolation (safety, first-class)
+
+Profiles gain an explicit `online_policy` (`single-player` | `online` |
+`unspecified`). A single-player profile must not be able to reach the game's
+online services through the manager's managed launch when the adapter has no
+verified offline launch. Per-game adapter strategy supplies the supported
+offline launch arguments (documented flags only) and the online-risk facts;
+where none is verified, the gate fails closed with an explanation instead of
+guessing. Never a network block, proxy, anti-cheat tool or process patch: those
+are bypasses, not supported configurations. This also feeds KWB compatibility
+knowledge later.
+
+First slice: profile field + CLI/UI setter + preflight/launch validation that
+names the adapter's evidence and refuses an unproven single-player launch.
+Verify each game's supported flags from its own documentation/readme evidence
+before adding them.
+
+### G3. Special K integration
+
+Special K is already present on this machine and has broken games before (see
+the Saints Row 2 camera-spin episode). Integration is read/config oriented:
+detect a global/local Special K install and profile (`SpecialK.ini`,
+`Global/`), report whether a game is being injected, read SK's own logs for
+errors, and let the manager apply/remove an SK config as a derived
+configuration artifact (provenance + replayable recipe). State ownership: SK
+owns injection behavior; the manager must not patch SK or the game to force
+it. The next slice is a survey of SK's on-disk formats and an
+`sk status <game-root>` read-only report; no injection changes.
+
+### G4. Diagnostics and debugging
+
+Grow the existing doctor/last-run/journal surface into a session diagnosis:
+associate a run with its profile revision, patches, load order, game version,
+loaded modules (where readable) and crash/log evidence. Candidates for XVPE
+contracts: Task Manager (process/module resource observations), Sniffer
+(network/I-O observations during controlled diagnostics), Device Manager
+(controller/audio/display state), Input Lab (input replay for bug
+reproduction). Keep each integration read-only until a proven contract exists;
+own no duplicated device/process state.
+
+### G5. Mod-development loop
+
+Continue E5: dev-link, JSON deploy, recipe replay. Next ergonomic slice is the
+file-level drift view (`dev-status --diff`) with recorded fingerprints, so the
+developer sees exactly what changed since linking; then a repeatable
+deploy–launch–collect cycle that keeps development deployments distinct from
+imported revisions.
+
+### G6. Foreign mod-list import without duplicated state
+
+Already: MO2 `modlist.txt`, Bethesda `plugins.txt`, LOOT YAML, Fluffy
+`installed.ini`. Extend only where a proven format exists (NMM/Vortex exports
+are XML/JSON with their own ownership semantics). Rule: import into a profile
+as a decision record, but do not mirror the foreign manager's database; record
+the source path/version in the profile so staleness is visible.
+
+### G7. XVPE extraction boundaries (progressive, evidence-driven)
+
+Candidates from the review, in extraction order: content identity,
+atomic writes, text encoding/diff, hash cache, load-order graph, archive
+interfaces, copy journal/rollback, composition, declared dependencies,
+profiles. Extract leaf capabilities before the whole engine; add contract
+tests at the boundary. Do not migrate unfinished abstractions; do not add
+`no_std` pressure to the desktop application.
+
+### G8. Composition and conflict semantics
+
+Continue the hierarchy: file → document (section/key, existing) → record
+(token tables, plugin records) → asset (texture/mesh/sound families) →
+sub-asset → runtime. Every conflict decision remains explainable and
+reproducible; derived packages carry source provenance and replayable recipes.
+The next semantic slice is record-level comparison for the established
+token-table formats and asset-family-aware conflict reporting where the
+adapter declares families.
+
+## Cadence, gates and metrics
+
+- Every ~5th iteration is consolidation: duplication removal, boundary review,
+  regression analysis or performance work instead of new features.
+- Per-game completion gate (from the review): inventory/classification,
+  requirements and options represented, mandatory dependencies validated,
+  conflicts explained, deploy/restore reliable, runtime infrastructure
+  validated, save protection verified, representative sessions manually
+  validated, fixtures established, unsupported functionality documented.
+  The current gate status lives in `stress-test.md`; live play sessions remain
+  owner-gated.
+- Maintain metrics beyond test counts: corpus coverage, automatic planning
+  rate, incorrect-inference rate, unresolved steps, conflict explanation
+  coverage, rollback integrity, cross-ecosystem reuse, import/deploy
+  throughput, GUI latency, verified sessions. Never trade incorrect inference
+  for a higher automatic rate.
+
+## Blockers (recorded, not invented around)
+
+- Real gameplay sessions and OpenIV application of built packages need the
+  owner; stress fixtures stay until the owner declares the run finished.
+- Special K / Steam / workshop verification depends on reading the real
+  installations; no assumption is made about formats until inspected.
+- Single-player online safety is per-game evidence; until a game's supported
+  offline launch is verified, the gate refuses rather than guesses.
