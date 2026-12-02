@@ -39,7 +39,8 @@ pub(crate) use load_order::{LoadOrderConstraint, solve_load_order};
 pub(crate) use patches::{apply_line_patches, key_value_of_line, parse_profile_patches};
 pub(crate) use presets::{
     PresetDifference, diff_presets, inspect_preset,
-    mix_preset_plan, mix_presets, parse_preset, preset_patch_document, read_preset_mix_plan,
+    mix_preset_plan, mix_presets, parse_preset, preset_mix_plan_document,
+    preset_patch_document, read_preset_mix_plan, PresetMixPlanPick,
     selected_mix_patches,
 };
 pub(crate) use manual_edit::rewrite_game_file_journaled;

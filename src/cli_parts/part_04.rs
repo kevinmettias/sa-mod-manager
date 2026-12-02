@@ -2601,6 +2601,7 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut target: Option<String> = None;
     let mut overlay_from: Option<String> = None;
     let mut plan: Option<PathBuf> = None;
+    let mut save_plan: Option<PathBuf> = None;
     let mut profile: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut only: Vec<String> = Vec::new();
@@ -2635,6 +2636,12 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--plan needs a path"))?;
                 plan = Some(PathBuf::from(value));
             }
+            "--save-plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--save-plan needs a path"))?;
+                save_plan = Some(PathBuf::from(value));
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -2663,7 +2670,15 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         "inspect" => handle_preset_inspect(&positional, json),
         "diff" => handle_preset_diff(&positional, json),
-        "mix" => handle_preset_mix(&positional, output, &only, dry_run),
+        "mix" => handle_preset_mix(
+            &positional,
+            PresetMixRequest {
+                output,
+                only,
+                dry_run,
+                save_plan,
+            },
+        ),
         "mix-plan" => handle_preset_mix_plan(
             &positional,
             PresetMixPlanRequest {
@@ -2841,23 +2856,29 @@ fn handle_preset_inspect(positional: &[String], json: bool) -> Result<(), AppErr
     return Ok(());
 }
 
+struct PresetMixRequest
+{
+    output: Option<PathBuf>,
+    only: Vec<String>,
+    dry_run: bool,
+    save_plan: Option<PathBuf>,
+}
+
 fn handle_preset_mix(
     positional: &[String],
-    output: Option<PathBuf>,
-    only: &[String],
-    dry_run: bool,
+    request: PresetMixRequest,
 ) -> Result<(), AppError>
 {
     if positional.len() < 2
     {
         return Err(usage_error("preset mix needs <base> and <overlay> files"));
     }
-    let Some(output) = output else {
+    let Some(output) = request.output else {
         return Err(usage_error("preset mix needs --output <file> (or --dry-run)"));
     };
     let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
     let overlay = inspect_preset(Path::new(&positional[1]))?;
-    let mixed = mix_presets(&base_text, &overlay, only);
+    let mixed = mix_presets(&base_text, &overlay, &request.only);
     println!("applied: {}", mixed.applied);
     for key in &mixed.unmatched_keys
     {
@@ -2867,7 +2888,19 @@ fn handle_preset_mix(
     {
         println!("selector matched nothing: {selector}");
     }
-    if dry_run
+    if let Some(plan_path) = &request.save_plan
+    {
+        let picks = vec![PresetMixPlanPick {
+            from: positional[1].clone(),
+            only: request.only.clone(),
+        }];
+        let document = preset_mix_plan_document(&picks);
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
+        write_text_atomic(plan_path, &format!("{text}\n"))?;
+        println!("plan: {}", plan_path.display());
+    }
+    if request.dry_run
     {
         println!("dry run: would write {}", output.display());
         return Ok(());

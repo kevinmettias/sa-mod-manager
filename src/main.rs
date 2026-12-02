@@ -82,7 +82,8 @@ mod prelude
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
         apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
-        mix_presets, read_preset_mix_plan, preset_patch_document,
+        mix_presets, preset_mix_plan_document, read_preset_mix_plan, PresetMixPlanPick,
+        preset_patch_document,
         parse_profile_patches,
     };
     pub(crate) use crate::reporting::{

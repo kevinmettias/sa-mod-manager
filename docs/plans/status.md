@@ -1338,3 +1338,14 @@ patch parser reads, and a unit test parses it back and checks
 `op`/`key`/`value`. The UI build is warning-free and the suite is green;
 interactive rendering was not exercised from this session. Tests 459 unit + 34
 smoke; gate held at 400 blocking findings.
+
+Preset recipes became writable from the command that creates them: `preset mix
+... --save-plan <file>` writes the applied pick (overlay path plus its `--only`
+selectors) as a one-pick versioned mix plan, the same document `preset
+mix-plan --plan` replays — so a hand-tuned selection is the seed for a larger
+recipe instead of hand-written JSON. The document builder is unit-tested
+(shapes, omitted empty `only`), the smoke preset test now saves and replays the
+mix (identical output), and the real GTA IV ENB pair confirmed a saved
+`EFFECT/*` mix replays byte-identically. `preset mix` also moved to a request
+struct to keep its argument count within the gate's limit. Tests 460 unit + 34
+smoke; gate held at 400 blocking findings.

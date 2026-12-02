@@ -1881,6 +1881,8 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
             "mixed.ini",
             "--only",
             "GENERAL/PreprocessorDefinitions",
+            "--save-plan",
+            "saved-plan.json",
         ],
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("applied: 1"));
@@ -1888,6 +1890,26 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
     assert!(mixed.contains("PreprocessorDefinitions=MY_DEF"), "{mixed}");
     assert!(!mixed.contains("Technique=Levels"), "only the selection applies");
     assert!(mixed.contains("; base preset"), "layout is preserved");
+
+    // The saved recipe replays the same mix through mix-plan.
+    let saved = fs::read_to_string(root.join("saved-plan.json")).expect("read saved plan");
+    let plan: serde_json::Value = serde_json::from_str(&saved).expect("parse saved plan");
+    assert_eq!(plan["version"], 1);
+    assert_eq!(plan["picks"][0]["only"][0], "GENERAL/PreprocessorDefinitions");
+    run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("path"),
+            "--plan",
+            "saved-plan.json",
+            "--output",
+            "replayed.ini",
+        ],
+    );
+    let replayed = fs::read_to_string(root.join("replayed.ini")).expect("read replayed preset");
+    assert_eq!(replayed, mixed, "a saved plan replays the same mix");
 
     // A section wildcard takes every setting the overlay has in that section.
     run(

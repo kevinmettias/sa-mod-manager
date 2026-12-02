@@ -100,7 +100,11 @@ medium settings as the base, the Low settings preset contributing its two
 `FilterQuality` values and a second ENB contributing `BloomQuality`: three
 settings applied, every unselected setting untouched), with a newer plan
 version refused and a smoke test running the plan, a dry run and the JSON
-report.
+report. Recipes also start from a single mix: `preset mix ... --save-plan
+<file>` writes the invocation as a one-pick plan in the same versioned shape,
+and replaying it reproduces the mix byte for byte (verified on the real ENB
+pair), so a hand-tuned `--only` selection becomes the seed for a larger
+recipe.
 
 Selectors are gate-level too: `--only Section/*` takes every setting the
 overlay has in one section (adding keys the base lacks, which is how a whole

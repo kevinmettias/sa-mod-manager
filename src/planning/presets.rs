@@ -172,6 +172,29 @@ pub(crate) fn read_preset_mix_plan(path: &Path) -> Result<Vec<PresetMixPlanPick>
     return Ok(plan.picks);
 }
 
+/// A reusable mix recipe for a set of picks: versioned exactly like the
+/// reader accepts, so `preset mix ... --save-plan` writes a document
+/// `preset mix-plan --plan` replays without edits.
+pub(crate) fn preset_mix_plan_document(picks: &[PresetMixPlanPick]) -> serde_json::Value
+{
+    let entries: Vec<serde_json::Value> = picks
+        .iter()
+        .map(|pick| {
+            let mut object = serde_json::Map::new();
+            object.insert("from".to_string(), serde_json::Value::String(pick.from.clone()));
+            if !pick.only.is_empty()
+            {
+                object.insert("only".to_string(), serde_json::json!(pick.only));
+            }
+            return serde_json::Value::Object(object);
+        })
+        .collect();
+    return serde_json::json!({
+        "version": PRESET_MIX_PLAN_VERSION,
+        "picks": entries,
+    });
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct PresetMixPlanPickReport
 {
@@ -574,6 +597,29 @@ mod diff_tests
         assert_eq!(reports[0].applied, 1);
         assert_eq!(reports[1].applied, 1);
         fs::remove_dir_all(&dir).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_saved_mix_plan_matches_the_reader()
+    {
+        let picks = vec![
+            PresetMixPlanPick {
+                from: "overlay.ini".to_string(),
+                only: vec!["EFFECT/Sharp".to_string()],
+            },
+            PresetMixPlanPick {
+                from: "other.ini".to_string(),
+                only: Vec::new(),
+            },
+        ];
+        let document = preset_mix_plan_document(&picks);
+        assert_eq!(document["version"], 1);
+        assert_eq!(document["picks"][0]["from"], "overlay.ini");
+        assert_eq!(document["picks"][0]["only"][0], "EFFECT/Sharp");
+        assert!(
+            document["picks"][1].get("only").is_none(),
+            "empty only is omitted"
+        );
     }
 
     #[test]
