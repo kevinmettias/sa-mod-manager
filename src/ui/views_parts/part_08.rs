@@ -435,6 +435,7 @@ impl SanAndreasModUi
         }
         let mut apply_click: Option<(String, String)> = None;
         let mut clear_click: Option<String> = None;
+        let mut suggest_click = false;
         let shared = self
             .mod_info
             .as_ref()
@@ -447,10 +448,18 @@ impl SanAndreasModUi
                 ui.weak("No external-tool step declares a game file to write.");
                 return;
             }
-            ui.strong(format!(
-                "{} game file(s) written by this mod's external steps",
-                targets.len()
-            ));
+            ui.horizontal(|ui| {
+                ui.strong(format!(
+                    "{} game file(s) written by this mod's external steps",
+                    targets.len()
+                ));
+                suggest_click = ui
+                    .small_button("Use load-order defaults")
+                    .on_hover_text(
+                        "Record the enabled mod latest in load order (what a file copy would keep) for every undecided shared external-tool target in this profile",
+                    )
+                    .clicked();
+            });
             egui::ScrollArea::vertical()
                 .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
                 .auto_shrink([false, true])
@@ -498,6 +507,10 @@ impl SanAndreasModUi
         if let Some(target) = clear_click
         {
             self.clear_step_provider(&target, id);
+        }
+        if suggest_click
+        {
+            self.suggest_step_defaults(id);
         }
     }
 

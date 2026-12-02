@@ -274,6 +274,7 @@ cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
 cargo run -- step-choice <profile> "update/update.rpf::common/data/ai/weapons.meta" <mod-id>
 cargo run -- step-unchoice <profile> "update/update.rpf::common/data/ai/weapons.meta"
 # every undecided shared target at once: load-order-latest provider, preview or --apply
+# (the Steps tab's "Use load-order defaults" button applies the same decision)
 cargo run -- step-suggest <profile> [--json] [--apply]
 
 # Development loop: a working folder deployed in place, no re-import

@@ -388,7 +388,8 @@ ergonomic environment", with xvpe providing code injection later.
   recording them in one profile write only with `--apply`; on the real GTA V
   profile it names all 120 shared targets (72 defaulting to Sparky's Traffic
   Overhaul, 39 to Custom Muzzle Core Effects, 8 to Realistic Weapon Play, 1 to
-  E.R.O) and the preview writes nothing. The Steps tab itself offers an
+  E.R.O) and the preview writes nothing; the Steps tab's **Use load-order
+  defaults** button records the same decisions without leaving the UI. The Steps tab itself offers an
   "apply <mod>" button per provider (the chosen one marked) and a clear button,
   so the decision can be recorded where the overlap is seen. Preflight also
   warns when recorded choices no longer match profile content, so a run cannot

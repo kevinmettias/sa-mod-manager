@@ -2083,3 +2083,19 @@ existing targets smoke test now previews, applies, sees `chosen: beta` in
 `conflicts`, then clears the decision and still proves the field disappears;
 a unit test pins the load-order-latest pick and the empty second suggestion
 pass. Tests 491 unit + 48 smoke; clippy 0 warnings; gate 398.
+
+The bulk step decision reached the UI. The Steps tab now has a **Use
+load-order defaults** button beside the external-tool write count: it calls
+the same `suggest_step_choices` + `apply_step_suggestions` path as
+`step-suggest --apply`, records the load-order-latest provider for every
+undecided shared target in the profile, and reports the count in the status
+line (or says every target already has a decision); the tab's per-target list
+reloads so the new decisions show immediately. Preflight's undecided warning
+now names both paths ("apply one per target … or record every undecided
+target with `step-suggest --apply`"), so the bulk option is discoverable from
+the run gate as well as the CLI. README and the expansion record mention the
+button. The underlying suggestion/apply functions were already unit- and
+smoke-covered; this tick adds the thin UI wrapper and the wording change.
+Tests 491 unit + 48 smoke; clippy 0 warnings; gate 398. No live UI
+interaction was possible without selecting a mod and clicking the tab, so the
+button is compile- and logic-verified rather than click-driven this tick.

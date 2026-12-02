@@ -445,7 +445,7 @@ fn push_shared_step_warning(outcome: &mut PreflightOutcome, report: &ManualStepT
             .map(|target| format!("{} ({})", target.target, target.providers.join(", ")))
             .collect();
         outcome.warnings.push(format!(
-            "{} external-tool target(s) are written by more than one mod and no choice is recorded; apply one per target or record it with `step-choice` (see `conflicts`). Examples: {}",
+            "{} external-tool target(s) are written by more than one mod and no choice is recorded; apply one per target or record it with `step-choice`, or record every undecided target with `step-suggest --apply` (see `conflicts`). Examples: {}",
             undecided.len(),
             sample.join("; ")
         ));
