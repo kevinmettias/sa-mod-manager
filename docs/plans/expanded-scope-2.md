@@ -154,6 +154,13 @@ this honestly. The copy engine still compares content bytes when it deploys,
 so the cheap fingerprint is a change overview, not a deployment decision. A
 `dev-status --refresh` to re-baseline after a deploy is the next slice.
 
+Refresh landed: `dev-status --refresh` rewrites each local package's counts,
+bytes and fingerprints from the current folder, so the next diff shows only
+changes made after that point. It also upgrades legacy manifests (for example
+an adopted live folder) to fingerprint-aware ones without touching the game
+files. Verified on the real SA profile: the adopted RoSA folder was refreshed
+and then reads "files: unchanged since link" at 124 files.
+
 ### G6. Foreign mod-list import without duplicated state
 
 Already: MO2 `modlist.txt`, Bethesda `plugins.txt`, LOOT YAML, Fluffy

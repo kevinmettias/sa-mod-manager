@@ -2966,3 +2966,11 @@ evidence: six logs including `SpecialK.log`, `crash.log`, `game_output.log`
 and `modules.log`; the crash tail reports SK's own missing-debug-symbol
 warning. Read-only; tests cover inventory and tail. Tests 548 unit + 50 smoke;
 clippy 0; gate 397.
+
+`dev-status --refresh` re-baselines local packages: counts, bytes and
+fingerprints are rewritten from the current working folder, so a deploy is
+followed by a meaningful diff again, and legacy manifests (such as the adopted
+RoSA folder) upgrade to fingerprint-aware ones without touching the live files.
+Verified on the real SA stress profile (refreshed 1 package, then "files:
+unchanged since link" at 124 files). Unit tests cover both a legacy manifest
+and a dev link after edits. Tests 548 unit + 50 smoke; clippy 0; gate 397.

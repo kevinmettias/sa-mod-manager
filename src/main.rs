@@ -113,7 +113,7 @@ mod prelude
         list_profile_assets, list_profile_configs, read_compose_plan,
         ForeignActivationReport, ForeignStateDiff, activate_profile_from_foreign, diff_foreign_state,
         read_installed_ini, scan_foreign_archives,
-        DevLinkRequest, collect_local_packages, link_dev_folder,
+        DevLinkRequest, collect_local_packages, link_dev_folder, refresh_local_package,
         MixProfilePresetPlanRequest, MixProfilePresetRequest, PresetProfileDiffRequest,
         PresetProfileDifference, PresetProfileMixPlan,
         diff_profile_preset, mix_profile_preset, mix_profile_preset_plan,

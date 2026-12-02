@@ -1051,12 +1051,14 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut json = false;
+    let mut refresh = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            "--refresh" => refresh = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -1076,7 +1078,17 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let packages = collect_local_packages(&game_root, &profile)?;
+    let mut packages = collect_local_packages(&game_root, &profile)?;
+    let mut refreshed = 0usize;
+    if refresh
+    {
+        for package in &packages
+        {
+            refresh_local_package(&game_root, &package.id)?;
+            refreshed += 1;
+        }
+        packages = collect_local_packages(&game_root, &profile)?;
+    }
     if json
     {
         let text = serde_json::to_string_pretty(&packages)
@@ -1085,6 +1097,10 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
         return Ok(());
     }
     println!("profile: {profile}");
+    if refreshed > 0
+    {
+        println!("refreshed {refreshed} package baseline(s)");
+    }
     if packages.is_empty()
     {
         println!("no local (in-place) packages");

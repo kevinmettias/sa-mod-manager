@@ -393,6 +393,60 @@ fn folder_file_totals(path: &Path) -> (usize, u64)
     return (count, bytes);
 }
 
+/// Re-baseline one local package after a deploy: counts, bytes and fingerprints
+/// now describe the current working folder, so the next `dev-status` diff shows
+/// only changes made after this point.
+pub(crate) fn refresh_local_package(game_root: &Path, package_id: &str) -> Result<(), AppError>
+{
+    let manifest_path = state_directory(game_root)
+        .join("local-packages")
+        .join(package_id)
+        .join("manifest.json");
+    let text = fs::read_to_string(&manifest_path).map_err(|err| {
+        AppError::Tool(format!(
+            "read local package manifest {}: {err}",
+            manifest_path.display()
+        ))
+    })?;
+    let mut manifest: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid local package manifest: {err}")))?;
+    let Some(source) = manifest
+        .get("source")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "local package {package_id} has no source folder"
+        )));
+    };
+    let source_path = Path::new(&source);
+    if !source_path.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "local package {package_id} source is missing: {source}"
+        )));
+    }
+    let (files, bytes) = folder_file_totals(source_path);
+    let Some(object) = manifest.as_object_mut() else
+    {
+        return Err(AppError::Usage(
+            "local package manifest is not an object".to_string(),
+        ));
+    };
+    object.insert("files".to_string(), serde_json::json!(files));
+    object.insert("bytes".to_string(), serde_json::json!(bytes));
+    object.insert(
+        "fingerprints".to_string(),
+        serde_json::json!(folder_fingerprints(source_path)),
+    );
+    object.insert("refreshed_unix".to_string(), serde_json::json!(unix_now()));
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize local package manifest: {err}")))?;
+    write_text_atomic(&manifest_path, &format!("{text}\n"))?;
+    return Ok(());
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -502,6 +556,22 @@ mod tests
             linked.drift.is_none(),
             "a manifest without fingerprints cannot claim a file-level diff"
         );
+        refresh_local_package(&root, "mymod").expect("refresh baseline");
+        let refreshed = collect_local_packages(&root, "p").expect("collect after refresh");
+        let linked = refreshed
+            .iter()
+            .find(|status| status.id == "mymod")
+            .expect("linked");
+        assert_eq!(linked.recorded_files, 2, "refresh records the current counts");
+        assert!(
+            linked
+                .drift
+                .as_ref()
+                .is_some_and(|drift| drift.changed.is_empty()
+                    && drift.added.is_empty()
+                    && drift.removed.is_empty()),
+            "refresh makes the current files the baseline"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -554,6 +624,19 @@ mod tests
         assert_eq!(drift.changed, vec!["scripts/a.cs".to_string()]);
         assert_eq!(drift.added, vec!["scripts/c.cs".to_string()]);
         assert_eq!(drift.removed, vec!["scripts/b.cs".to_string()]);
+
+        refresh_local_package(&root, "mymod").expect("refresh baseline");
+        let statuses = collect_local_packages(&root, "dev").expect("collect after refresh");
+        let status = statuses
+            .iter()
+            .find(|status| status.id == "mymod")
+            .expect("linked package");
+        assert_eq!(status.recorded_files, status.current_files);
+        let drift = status.drift.as_ref().expect("fingerprints are recorded");
+        assert!(
+            drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty(),
+            "a refreshed baseline reports no drift"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
