@@ -2255,3 +2255,15 @@ target; the dev-link smoke test adds a file after linking and asserts
 text. Adding the assertions pushed the workbench suite to the 1500 line, so
 the bare-`.oiv` test moved to the packages suite (all three crates now hold 16
 tests). Tests 495 unit + 48 smoke; clippy 0 warnings; gate 397.
+
+Doctor now checks in-place packages on every adapter. The wrapper splits
+adapter collection (`collect_adapter_doctor_report`) from a shared pass that
+runs after it: a `dev-status`-style scan of `local-packages/` warns when an
+in-place package's source folder no longer exists (the run cannot
+materialize it), with the recorded path as evidence and a re-link/remove fix;
+the report summary is recomputed after appending so counts and exit codes stay
+truthful. This is adapter-independent because the development loop is. Real
+installs: SA (the adopted RoSA folder's source exists), GTA IV and SR2 still
+report 0 errors / 0 warnings. Unit test builds a profile plus a dev manifest
+whose source is gone and asserts the warning id, severity and evidence.
+Tests 496 unit + 48 smoke; clippy 0 warnings; gate 397.

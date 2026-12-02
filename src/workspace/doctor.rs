@@ -73,27 +73,25 @@ impl DoctorReport
         last_run: Option<RunOutcome>,
     ) -> Self
     {
-        let mut summary = DoctorSummary::default();
-        for finding in findings.iter().filter(|finding| !finding.suppressed)
-        {
-            match finding.severity
-            {
-                Severity::Info => summary.infos += 1,
-                Severity::Warning => summary.warnings += 1,
-                Severity::Error => summary.errors += 1,
-            }
-        }
         return Self {
             version: 1,
             game_root: game_root.display().to_string(),
             generated_unix: unix_now(),
             profile,
             activated_profile,
-            summary,
+            summary: summarize_findings(&findings),
             findings,
             latest_journal,
             last_run,
         };
+    }
+
+    /// Add findings computed after the adapter report (shared checks) and keep
+    /// the summary truthful.
+    fn append_findings(&mut self, findings: Vec<Finding>)
+    {
+        self.findings.extend(findings);
+        self.summary = summarize_findings(&self.findings);
     }
 
     /// 0 healthy, 1 errors, 2 warnings-only. `strict` promotes warnings to 1.
@@ -167,6 +165,17 @@ impl DoctorReport
 /// manager state; `--fix` is a separate, explicit action.
 pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
 {
+    let mut report = collect_adapter_doctor_report(game_root)?;
+    // Adapter-independent: a broken in-place package is a health problem for
+    // any game, and the development loop depends on the source folder existing.
+    let mut findings = Vec::new();
+    collect_local_package_findings(game_root, &mut findings);
+    report.append_findings(findings);
+    return Ok(report);
+}
+
+fn collect_adapter_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
+{
     if let Some(install) = discover_install_at(game_root)
     {
         match install.adapter
@@ -207,6 +216,47 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         latest_journal,
         last_run,
     ));
+}
+
+fn summarize_findings(findings: &[Finding]) -> DoctorSummary
+{
+    let mut summary = DoctorSummary::default();
+    for finding in findings.iter().filter(|finding| !finding.suppressed)
+    {
+        match finding.severity
+        {
+            Severity::Info => summary.infos += 1,
+            Severity::Warning => summary.warnings += 1,
+            Severity::Error => summary.errors += 1,
+        }
+    }
+    return summary;
+}
+
+/// Warning for an in-place package whose recorded source folder has vanished:
+/// the plan cannot read it, so the run would silently miss that content.
+fn collect_local_package_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let Ok(packages) = collect_local_packages(game_root, &profile) else {
+        return;
+    };
+    for package in packages.iter().filter(|package| !package.source_exists)
+    {
+        FindingDraft::new(
+            "local-packages",
+            &format!("local-packages.{}.source-missing", package.id),
+            Severity::Warning,
+            "In-place package source is missing",
+        )
+        .detail(format!(
+            "`{}` ({}) points at a folder that no longer exists, so a run cannot materialize its content.",
+            package.id, package.kind
+        ))
+        .evidence(vec![package.source.clone()])
+        .fix("Re-link or re-import the package, or remove it with `mod remove`.")
+        .push(findings);
+    }
 }
 
 /// Render the timestamp embedded in a crash-dump name (`sr2_pc.exe.20261121210612.dmp`
@@ -2922,6 +2972,54 @@ mod tests
             "detail: {}",
             finding.detail
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_warns_about_a_missing_in_place_package_source()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-local-package-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(
+            profiles.join("default.json"),
+            r#"{"version":1,"name":"default","mods":[]}"#,
+        )
+        .expect("write fixture");
+        let manifest_dir = state.join("local-packages").join("devmod");
+        fs::create_dir_all(&manifest_dir).expect("create fixture");
+        fs::write(
+            manifest_dir.join("manifest.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "devmod",
+                "name": "devmod",
+                "source": root.join("gone").display().to_string(),
+                "target": "modloader/DevMod",
+                "kind": "dev",
+                "files": 1,
+                "bytes": 1,
+            })
+            .to_string(),
+        )
+        .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        let finding = report
+            .findings
+            .iter()
+            .find(|finding| finding.id == "local-packages.devmod.source-missing")
+            .expect("a missing in-place source is reported");
+        assert_eq!(finding.severity, Severity::Warning);
+        assert!(finding.evidence.iter().any(|evidence| evidence.contains("gone")));
+        assert!(report.summary.warnings >= 1);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
