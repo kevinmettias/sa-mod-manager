@@ -235,6 +235,22 @@ sounds, overlay earshotmod, one `[eax] enable=true` patch written, then
 removed); the smoke suite proves the patch lands and a dry run adds none, and
 `profile-patches` now prints key operations with their key/value/section.
 
+A profile mix can take values from several losing providers in one ordered
+recipe: `preset mix-profile … --plan <file>` reuses the versioned
+`{version, picks:[{from, only?}]}` document `preset mix-plan` already accepts,
+where `from` now names a provider mod id. Each pick is applied to the running
+result — exactly like `preset mix-plan` — but recorded as `set-key` profile
+patches, so later picks win for a key more than one provider changes, and one
+profile write covers the whole remix. `--save-plan <file>` writes the resolved
+selection as the same document (a one-pick recipe for a single `--from`), and a
+`--plan` cannot be combined with `--from`/`--only` so the recipe is the only
+source of selection. Verified on the real GTA IV profile
+(`plugins/GTAIV.EFLC.FusionFix.ini` with four providers): a two-pick plan from
+`fusion_fix-234` then `gtaiv.eflc.fusionfix` reports 7 then 0 operations
+against the v5.1.2 winner, dry-run only. The smoke suite proves the recorded
+patch count (3 after the two-pick recipe) and the saved document.
+
+
 The pick can be installed in one step: `compose … --import` imports the
 composed package into the library and adds it to the profile it was built
 from, so a remixed texture pack becomes part of the running game without a

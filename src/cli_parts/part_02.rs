@@ -923,3 +923,255 @@ fn parse_game_root_from_arguments(
     }
     return Ok(game_root);
 }
+
+fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("foreign needs a subcommand: scan, state or diff"))?;
+    let mut json = false;
+    let mut apply = false;
+    let mut path: Option<PathBuf> = None;
+    let mut profile: Option<String> = None;
+    let mut game_root: Option<PathBuf> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--apply" => apply = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if path.is_some()
+                {
+                    return Err(usage_error("foreign takes one path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(path) = path else {
+        return Err(usage_error(
+            "foreign scan needs a folder of archives; state/diff need an installed.ini",
+        ));
+    };
+    return match subcommand.as_str()
+    {
+        "scan" => foreign_scan_report(&path, json),
+        "state" => foreign_state_report(&path, json),
+        "diff" =>
+        {
+            let diff = diff_foreign_state(
+                &path,
+                game_root.as_deref(),
+                profile.as_deref(),
+            )?;
+            foreign_diff_report(&diff, json)
+        }
+        "apply" =>
+        {
+            let request = ForeignApplyRequest {
+                path: path.clone(),
+                game_root,
+                profile,
+                apply,
+                json,
+            };
+            foreign_apply_command(request)
+        }
+        other => Err(AppError::Usage(format!(
+            "unknown foreign subcommand `{other}`; expected scan, state, diff or apply"
+        ))),
+    };
+}
+
+struct ForeignApplyRequest
+{
+    path: PathBuf,
+    game_root: Option<PathBuf>,
+    profile: Option<String>,
+    apply: bool,
+    json: bool,
+}
+
+fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
+{
+    let game_root = request
+        .game_root
+        .unwrap_or_else(default_game_root_path);
+    let profile = request
+        .profile
+        .unwrap_or_else(|| read_active_profile(&game_root));
+    let report = activate_profile_from_foreign(&game_root, &profile, &request.path, request.apply)?;
+    return foreign_apply_report(&report, request.json);
+}
+
+fn foreign_apply_report(
+    report: &ForeignActivationReport,
+    json: bool,
+) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(report)
+            .map_err(|err| AppError::Tool(format!("serialize foreign apply: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    let suffix = if report.applied
+    {
+        "; activation written"
+    }
+    else if report.activated > 0
+    {
+        " (preview; pass --apply to enable)"
+    }
+    else
+    {
+        ""
+    };
+    println!(
+        "profile {}: {} foreign mod(s), {} matched, {} activated, {} already enabled{}",
+        report.profile,
+        report.foreign_mods,
+        report.matched.len(),
+        report.activated,
+        report.already_enabled,
+        suffix
+    );
+    for name in &report.unmatched
+    {
+        println!("  unmatched: {name}");
+    }
+    return Ok(());
+}
+
+fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
+{
+    let archives = scan_foreign_archives(directory)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&archives)
+            .map_err(|err| AppError::Tool(format!("serialize foreign scan: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "{} archive(s) in {}",
+        archives.len(),
+        directory.display()
+    );
+    for archive in &archives
+    {
+        let name = Path::new(&archive.path)
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Some(error) = &archive.error
+        {
+            println!("  {name}: error: {error}");
+            continue;
+        }
+        let metadata = archive
+            .metadata
+            .iter()
+            .find(|metadata| metadata.name.is_some())
+            .map(|metadata| {
+                format!(
+                    " [{}: {}]",
+                    metadata.format,
+                    metadata.name.as_deref().unwrap_or("")
+                )
+            })
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} entries, shape {}{metadata}",
+            archive.entries,
+            archive.shape.as_deref().unwrap_or("unknown")
+        );
+    }
+    return Ok(());
+}
+
+fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
+{
+    let mods = read_installed_ini(path)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&mods)
+            .map_err(|err| AppError::Tool(format!("serialize foreign state: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} installed mod(s) in {}", mods.len(), path.display());
+    for installed in &mods
+    {
+        let name = installed.name.as_deref().unwrap_or(&installed.section);
+        let install_type = installed
+            .install_type
+            .as_deref()
+            .map(|install_type| format!(" [{install_type}]"))
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} file(s){install_type}",
+            installed.files.len()
+        );
+    }
+    return Ok(());
+}
+
+/// How many differing paths the text report shows before summarizing.
+const FOREIGN_DIFF_SAMPLE: usize = 20;
+
+fn foreign_diff_report(diff: &ForeignStateDiff, json: bool) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(diff)
+            .map_err(|err| AppError::Tool(format!("serialize foreign diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "installed files: {}; plan targets: {}",
+        diff.installed_files, diff.plan_targets
+    );
+    if diff.profile.is_empty()
+    {
+        println!("(no --profile given: every installed file is reported as only-installed)");
+    }
+    print_foreign_paths("only installed", &diff.only_installed);
+    print_foreign_paths("only plan", &diff.only_plan);
+    return Ok(());
+}
+
+fn print_foreign_paths(label: &str, paths: &[String])
+{
+    for path in paths.iter().take(FOREIGN_DIFF_SAMPLE)
+    {
+        println!("  {label}: {path}");
+    }
+    if paths.len() > FOREIGN_DIFF_SAMPLE
+    {
+        println!(
+            "  {label}: … and {} more",
+            paths.len() - FOREIGN_DIFF_SAMPLE
+        );
+    }
+}
+

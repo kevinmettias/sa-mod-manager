@@ -251,6 +251,7 @@ cargo run -- preset mix base.ini overlay.ini --output mixed.ini --only "EFFECT/S
 cargo run -- preset mix-plan base.ini --plan recipe.json --output remixed.ini
 cargo run -- preset diff-profile <profile> --target ReShade.ini --from <mod-id>
 cargo run -- preset mix-profile <profile> --target ReShade.ini --from <mod-id> --only "GENERAL/Key"
+cargo run -- preset mix-profile <profile> --target ReShade.ini --plan recipe.json --save-plan tuned.json
 cargo run -- preset export-patches base.ini overlay.ini --target ReShade.ini --output patches.json --only "EFFECT/*"
 
 # Asset picking: compose your own texture pack across mods, replayable recipes

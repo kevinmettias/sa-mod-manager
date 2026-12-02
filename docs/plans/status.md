@@ -2765,3 +2765,20 @@ that exist in neither the library nor in place. The real 65-mod SA bundle
 round-trip now reports `kept existing 65, in-place sources kept 1, missing 0`
 while remaining semantically identical. Unit test covers the in-place case with
 the library copy absent. Tests 526 unit + 50 smoke; clippy 0; gate 397.
+
+Profile-level preset remixing now accepts an ordered recipe:
+`preset mix-profile <profile> --target <config> --plan <file>` reads the same
+versioned `{version, picks:[{from, only?}]}` document `preset mix-plan` uses,
+with `from` naming a provider mod id, and records the selected values from each
+losing provider as `set-key` profile patches in recipe order — so later picks
+win for a key more than one provider changes and one profile write covers the
+whole remix. Each pick sees the previous result, exactly like the file-level
+plan. `--save-plan <file>` writes the resolved selection (a one-pick recipe for
+a single `--from`), and `--plan` refuses `--from`/`--only` so the recipe is the
+only source of selection. Verified on the real GTA IV stress profile's
+four-provider `plugins/GTAIV.EFLC.FusionFix.ini`: picks from `fusion_fix-234`
+then `gtaiv.eflc.fusionfix` report 7 then 0 operations against the v5.1.2
+winner (dry run only). The smoke test covers the recorded patch count and the
+saved recipe. The CLI preset block moved the foreign-manager handlers to
+part_02 and split the preset smoke tests into `smoke_presets.rs` to stay under
+the 1500-line gate. Tests 526 unit + 50 smoke; clippy 0; gate 397.

@@ -67,8 +67,9 @@ pub(crate) use foreign::{
     read_installed_ini, scan_foreign_archives,
 };
 pub(crate) use preset_profile::{
-    MixProfilePresetRequest, PresetProfileDiffRequest, PresetProfileDifference,
-    diff_profile_preset, mix_profile_preset,
+    MixProfilePresetPlanRequest, MixProfilePresetRequest, PresetProfileDiffRequest,
+    PresetProfileDifference, PresetProfileMixPlan, diff_profile_preset,
+    mix_profile_preset, mix_profile_preset_plan,
 };
 pub(crate) use compose::{
     AssetFilter, ComposeOptions, ComposePick, ConfigFilter, ProfileConfig, compose_command_line,

@@ -1,6 +1,6 @@
 use crate::planning::{
-    IndexedMod, apply_line_patches, build_content_index, locate_source_for_target, parse_preset,
-    selected_mix_patches,
+    IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, build_content_index,
+    locate_source_for_target, parse_preset, selected_mix_patches,
 };
 use crate::prelude::{
     AppError, AddProfilePatch, MAX_CONTROL_FILE_BYTES, add_profile_patch, normalize_path,
@@ -67,40 +67,7 @@ pub(crate) fn mix_profile_preset(
     let Some(base_mod) = entry.providers.last().cloned() else {
         return Err(AppError::Usage(format!("`{target}` has no provider")));
     };
-    let overlay_id = match overlay_mod
-    {
-        Some(wanted) =>
-        {
-            let Some(found) = entry
-                .providers
-                .iter()
-                .find(|id| id.eq_ignore_ascii_case(wanted))
-                .cloned()
-            else {
-                return Err(AppError::Usage(format!(
-                    "`{wanted}` does not provide `{target}` (providers: {})",
-                    entry.providers.join(", ")
-                )));
-            };
-            found
-        }
-        // The nearest loser mirrors `diff-profile`'s default.
-        None =>
-        {
-            let Some(found) = entry.providers.iter().rev().nth(1).cloned() else {
-                return Err(AppError::Usage(format!(
-                    "`{target}` has only one provider; name another with --from"
-                )));
-            };
-            found
-        }
-    };
-    if base_mod.eq_ignore_ascii_case(&overlay_id)
-    {
-        return Err(AppError::Usage(format!(
-            "`{overlay_id}` is the winner for `{target}`; name a losing provider as the overlay"
-        )));
-    }
+    let overlay_id = resolve_overlay_provider(&entry.providers, &target, overlay_mod)?;
     let by_id: BTreeMap<String, &IndexedMod> = mods
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -116,17 +83,7 @@ pub(crate) fn mix_profile_preset(
     {
         for patch in &patches
         {
-            add_profile_patch(AddProfilePatch {
-                game_root,
-                profile_name: profile,
-                target: &target,
-                operation: "set-key",
-                match_text: None,
-                line: None,
-                key: patch.key.as_deref(),
-                value: patch.value.as_deref(),
-                section: patch.section.as_deref(),
-            })?;
+            record_preset_patch(game_root, profile, &target, patch)?;
         }
     }
     return Ok(PresetProfileMix {
@@ -138,6 +95,185 @@ pub(crate) fn mix_profile_preset(
         unmatched_keys: outcome.unmatched,
         unmatched_selectors,
         applied: !dry_run,
+    });
+}
+
+/// Resolve the losing provider a mix reads from: a named one, or the nearest
+/// loser (the same default `diff-profile` uses). The winner is refused as an
+/// overlay because it is already the file a run deploys.
+fn resolve_overlay_provider(
+    providers: &[String],
+    target: &str,
+    overlay_mod: Option<&str>,
+) -> Result<String, AppError>
+{
+    let Some(base_mod) = providers.last() else
+    {
+        return Err(AppError::Usage(format!("`{target}` has no provider")));
+    };
+    let resolved = match overlay_mod
+    {
+        Some(wanted) =>
+        {
+            let Some(found) = providers
+                .iter()
+                .find(|id| id.eq_ignore_ascii_case(wanted))
+                .cloned()
+            else
+            {
+                return Err(AppError::Usage(format!(
+                    "`{wanted}` does not provide `{target}` (providers: {})",
+                    providers.join(", ")
+                )));
+            };
+            found
+        }
+        None =>
+        {
+            let Some(found) = providers.iter().rev().nth(1).cloned() else
+            {
+                return Err(AppError::Usage(format!(
+                    "`{target}` has only one provider; name another with --from"
+                )));
+            };
+            found
+        }
+    };
+    if base_mod.eq_ignore_ascii_case(&resolved)
+    {
+        return Err(AppError::Usage(format!(
+            "`{resolved}` is the winner for `{target}`; name a losing provider as the overlay"
+        )));
+    }
+    return Ok(resolved);
+}
+
+fn record_preset_patch(
+    game_root: &Path,
+    profile: &str,
+    target: &str,
+    patch: &LinePatch,
+) -> Result<(), AppError>
+{
+    add_profile_patch(AddProfilePatch {
+        game_root,
+        profile_name: profile,
+        target,
+        operation: "set-key",
+        match_text: None,
+        line: None,
+        key: patch.key.as_deref(),
+        value: patch.value.as_deref(),
+        section: patch.section.as_deref(),
+    })?;
+    return Ok(());
+}
+
+/// One pick's contribution in a profile mix plan.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileMixPickReport
+{
+    pub(crate) overlay_mod: String,
+    pub(crate) operations: usize,
+    pub(crate) unmatched_keys: Vec<String>,
+    pub(crate) unmatched_selectors: Vec<String>,
+}
+
+/// The outcome of a multi-provider remix of one deployed config.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileMixPlan
+{
+    pub(crate) profile: String,
+    pub(crate) target: String,
+    pub(crate) base_mod: String,
+    pub(crate) picks: Vec<PresetProfileMixPickReport>,
+    pub(crate) operations: usize,
+    pub(crate) applied: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MixProfilePresetPlanRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) target: &'a str,
+    pub(crate) picks: &'a [PresetMixPlanPick],
+    pub(crate) dry_run: bool,
+}
+
+/// Apply an ordered recipe of losing providers to one config the profile
+/// deploys. Each pick sees the result of the previous ones, exactly like
+/// `preset mix-plan`, but contributes `set-key` profile patches instead of a
+/// new file — multi-source ReShade/ENB remixing recorded in one pass.
+pub(crate) fn mix_profile_preset_plan(
+    request: MixProfilePresetPlanRequest<'_>,
+) -> Result<PresetProfileMixPlan, AppError>
+{
+    if request.picks.is_empty()
+    {
+        return Err(AppError::Usage(
+            "preset mix-profile plan has no picks".to_string(),
+        ));
+    }
+    let target = normalize_path(request.target);
+    let mods = profile_mods(request.game_root, request.profile)?;
+    let index = build_content_index(&mods);
+    let Some(entry) = index
+        .entries
+        .iter()
+        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "no content target `{target}` in profile {}",
+            request.profile
+        )));
+    };
+    let Some(base_mod) = entry.providers.last().cloned() else
+    {
+        return Err(AppError::Usage(format!("`{target}` has no provider")));
+    };
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let base_source = source_for(&by_id, &base_mod, &target)?;
+    let mut text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
+    let mut recipes = Vec::new();
+    let mut recorded: Vec<LinePatch> = Vec::new();
+    for pick in request.picks
+    {
+        let overlay_id = resolve_overlay_provider(&entry.providers, &target, Some(&pick.from))?;
+        let overlay_source = source_for(&by_id, &overlay_id, &target)?;
+        let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+        let overlay_entries = parse_preset(&overlay_text);
+        let (patches, unmatched_selectors) =
+            selected_mix_patches(&text, &overlay_entries, &pick.only);
+        let outcome = apply_line_patches(&text, &patches);
+        text = outcome.text;
+        recipes.push(PresetProfileMixPickReport {
+            overlay_mod: overlay_id,
+            operations: patches.len(),
+            unmatched_keys: outcome.unmatched,
+            unmatched_selectors,
+        });
+        recorded.extend(patches);
+    }
+    if !request.dry_run
+    {
+        for patch in &recorded
+        {
+            record_preset_patch(request.game_root, request.profile, &target, patch)?;
+        }
+    }
+    let operations = recorded.len();
+    return Ok(PresetProfileMixPlan {
+        profile: request.profile.to_string(),
+        target,
+        base_mod,
+        picks: recipes,
+        operations,
+        applied: !request.dry_run,
     });
 }
 
