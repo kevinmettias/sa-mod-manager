@@ -852,7 +852,7 @@ impl SanAndreasModUi
             game_root: &game_root,
             profile: &profile,
             target: &target,
-            overlay_mod: &overlay,
+            overlay_mod: Some(&overlay),
             selectors,
             dry_run: false,
         })

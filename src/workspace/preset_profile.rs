@@ -33,7 +33,8 @@ pub(crate) struct MixProfilePresetRequest<'a>
     pub(crate) game_root: &'a Path,
     pub(crate) profile: &'a str,
     pub(crate) target: &'a str,
-    pub(crate) overlay_mod: &'a str,
+    /// The losing provider to remix from; the nearest loser when absent.
+    pub(crate) overlay_mod: Option<&'a str>,
     pub(crate) selectors: &'a [String],
     pub(crate) dry_run: bool,
 }
@@ -66,21 +67,38 @@ pub(crate) fn mix_profile_preset(
     let Some(base_mod) = entry.providers.last().cloned() else {
         return Err(AppError::Usage(format!("`{target}` has no provider")));
     };
-    let Some(overlay_id) = entry
-        .providers
-        .iter()
-        .find(|id| id.eq_ignore_ascii_case(overlay_mod))
-        .cloned()
-    else {
-        return Err(AppError::Usage(format!(
-            "`{overlay_mod}` does not provide `{target}` (providers: {})",
-            entry.providers.join(", ")
-        )));
+    let overlay_id = match overlay_mod
+    {
+        Some(wanted) =>
+        {
+            let Some(found) = entry
+                .providers
+                .iter()
+                .find(|id| id.eq_ignore_ascii_case(wanted))
+                .cloned()
+            else {
+                return Err(AppError::Usage(format!(
+                    "`{wanted}` does not provide `{target}` (providers: {})",
+                    entry.providers.join(", ")
+                )));
+            };
+            found
+        }
+        // The nearest loser mirrors `diff-profile`'s default.
+        None =>
+        {
+            let Some(found) = entry.providers.iter().rev().nth(1).cloned() else {
+                return Err(AppError::Usage(format!(
+                    "`{target}` has only one provider; name another with --from"
+                )));
+            };
+            found
+        }
     };
     if base_mod.eq_ignore_ascii_case(&overlay_id)
     {
         return Err(AppError::Usage(format!(
-            "`{overlay_mod}` is the winner for `{target}`; name a losing provider as the overlay"
+            "`{overlay_id}` is the winner for `{target}`; name a losing provider as the overlay"
         )));
     }
     let by_id: BTreeMap<String, &IndexedMod> = mods

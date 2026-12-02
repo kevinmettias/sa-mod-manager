@@ -1944,3 +1944,12 @@ reported each one). Verified on the real GTA V profile by injecting a decision
 for `update/update.rpf::gone.meta`, seeing the warning, and restoring the
 profile byte-identically; the smoke fixture asserts the preflight warning after
 the doctor finding. Tests 484 unit + 46 smoke; gate at 398.
+
+`preset mix-profile` now defaults `--from` to the nearest losing provider,
+mirroring `diff-profile`, so remixing a deployed config starts from the mod it
+would otherwise be compared against; naming `--from` still overrides, and a
+single-provider target still refuses with a clear message. Verified on the real
+SA profile: `mix-profile stress-test --target alsoft.ini --only eax/enable
+--dry-run` reports winner `nextgen…`, overlay `earshotmod`, one operation, no
+write. The smoke fixture asserts the default overlay and dry-run applied=false
+before the explicit `--from` run. Tests 484 unit + 46 smoke; gate at 398.

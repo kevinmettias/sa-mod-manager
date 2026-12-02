@@ -225,10 +225,10 @@ numbers. Verified on the real SA profile (`alsoft.ini`: winner nextgen weapon
 sounds vs earshotmod, per-setting differences listed) and in the smoke suite.
 
 Preset mixing is now part of the profile model too:
-`preset mix-profile <profile> --target <game-relative config> --from
-<mod-id> [--only <Section/Key>|Key]... [--dry-run]` finds both providers of a
+`preset mix-profile <profile> --target <game-relative config> [--from
+<mod-id>] [--only <Section/Key>|Key]... [--dry-run]` finds both providers of a
 config the profile deploys, takes the chosen values from the named (losing)
-provider and records them as `set-key` profile patches, which a run applies on
+provider — the nearest loser by default, mirroring `diff-profile` and records them as `set-key` profile patches, which a run applies on
 top of the winner's copy — Deep ReShade/ENB remixing without writing a new
 file. Verified on the real SA profile (`alsoft.ini`: winner nextgen weapon
 sounds, overlay earshotmod, one `[eax] enable=true` patch written, then

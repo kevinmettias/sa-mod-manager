@@ -3326,6 +3326,31 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     assert!(diff.contains("base=beta"), "{diff}");
     assert!(diff.contains("overlay=alpha"), "{diff}");
 
+    // Without --from the nearest losing provider is the overlay, like
+    // diff-profile's default.
+    let default_loser = run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+            "--dry-run",
+            "--json",
+        ],
+    );
+    let default_loser: serde_json::Value =
+        serde_json::from_slice(&default_loser.stdout).expect("parse default-loser mix");
+    assert_eq!(default_loser["overlay_mod"], "alpha");
+    assert_eq!(default_loser["operations"], 1);
+    assert_eq!(default_loser["applied"], false);
+
     let output = run(
         &root,
         &[

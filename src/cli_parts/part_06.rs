@@ -811,16 +811,11 @@ fn handle_preset_mix_profile(request: PresetProfileRequest<'_>) -> Result<(), Ap
     let Some(target) = request.target else {
         return Err(usage_error("preset mix-profile needs --target <game-relative path>"));
     };
-    let Some(overlay_from) = request.overlay_from else {
-        return Err(usage_error(
-            "preset mix-profile needs --from <mod-id> (the losing provider to remix from)",
-        ));
-    };
     let report = mix_profile_preset(MixProfilePresetRequest {
         game_root: request.game_root,
         profile: request.profile,
         target: &target,
-        overlay_mod: &overlay_from,
+        overlay_mod: request.overlay_from.as_deref(),
         selectors: request.only,
         dry_run: request.dry_run,
     })?;
