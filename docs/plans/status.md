@@ -2656,3 +2656,11 @@ a launch cannot race the game. The CLI resolves the policy (honouring
 `--save-backup`/`--save-root`) and passes it; other callers default to none.
 The refused-snapshot smoke test still passes. Tests 520 unit + 50 smoke;
 clippy 0; gate 397.
+
+The automatic snapshot moved after materialization, still before launch.
+Taking it before the copy phase would also have been race-free, but a failed
+materialization (missing source, journal error) would then leave a snapshot
+behind; taking it once the run is fully materialized and before the spawn
+gives the same pre-session save state with no snapshot for any failed prepare.
+The refused-profile smoke test still proves zero snapshots on a blocked run
+and one on a valid run. Tests 520 unit + 50 smoke; clippy 0; gate 397.

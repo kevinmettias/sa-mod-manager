@@ -83,16 +83,6 @@ pub(crate) fn prepare_run(
     {
         None
     };
-    // Capture the saves now: preflight and the launch target are known good, and
-    // nothing has been copied or started yet, so the snapshot reflects the state
-    // the game will resume from. A refused run never reaches this point.
-    if let Some(policy) = &options.save_policy
-    {
-        if let Err(err) = snapshot_saves(game_root, profile_name, policy, "prepare-run")
-        {
-            log_warn!("save snapshot failed (continuing): {err}");
-        }
-    }
     // Hold the run lock across materialization *and* the managed launch, so a
     // second prepare/cleanup cannot touch the game folder while the game runs.
     let _run_lock = acquire_run_lock(game_root)?;
@@ -104,6 +94,16 @@ pub(crate) fn prepare_run(
     if !preflight.overrides.is_empty()
     {
         append_preflight_overrides(&journal_path, &preflight.overrides)?;
+    }
+    // Capture the saves now: preflight passed, materialization succeeded, and the
+    // game has not started, so the snapshot reflects the state the game will
+    // resume from and a failed prepare cannot consume retention.
+    if let Some(policy) = &options.save_policy
+    {
+        if let Err(err) = snapshot_saves(game_root, profile_name, policy, "prepare-run")
+        {
+            log_warn!("save snapshot failed (continuing): {err}");
+        }
     }
     if !options.launch
     {
