@@ -323,11 +323,17 @@ impl SanAndreasModUi
         mod_details_option_groups(ui, &item.config.available_options);
         mod_details_readme_order(ui, &item.config.readme_order);
         Self::mod_details_screenshots(ui, item);
-        Self::mod_details_compose_targets(ui, &item.config.id, &self
+        let compose_targets = self
             .mod_info
             .as_ref()
             .map(|details| details.compose_targets.clone())
-            .unwrap_or_default());
+            .unwrap_or_default();
+        Self::mod_details_compose_targets(
+            ui,
+            &item.config.id,
+            &self.selected_profile,
+            &compose_targets,
+        );
         ui.separator();
         if item.config.install_roots.is_empty()
         {
@@ -415,20 +421,33 @@ impl SanAndreasModUi
             });
     }
 
-    /// The mod's content targets in the selected profile, each with a button
-    /// that copies the exact `compose --take … --from …` arguments.
-    fn mod_details_compose_targets(ui: &mut egui::Ui, mod_id: &str, targets: &[String])
+    /// The mod's content targets in the selected profile: tick any to build a
+    /// `compose` command for the selection, or copy a single target's
+    /// arguments. The selection is kept in egui memory per mod, so it survives
+    /// tab switches without a frame-time recompute.
+    fn mod_details_compose_targets(
+        ui: &mut egui::Ui,
+        mod_id: &str,
+        profile: &str,
+        targets: &[String],
+    )
     {
         if targets.is_empty()
         {
             return;
         }
         ui.separator();
+        let memory_id = egui::Id::new(("mod_compose_selection", mod_id));
+        let mut selected: BTreeSet<String> = ui
+            .data(|data| data.get_temp::<BTreeSet<String>>(memory_id))
+            .unwrap_or_default();
         egui::CollapsingHeader::new(format!("Compose assets ({})", targets.len()))
             .id_salt("mod_compose_targets")
             .default_open(false)
             .show(ui, |ui| {
-                ui.weak("Copy a target to use with `compose --take \"…\" --from …`.");
+                ui.weak(
+                    "Tick targets to copy one `compose` command for the selection,                      or copy a single target's arguments.",
+                );
                 egui::ScrollArea::vertical()
                     .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
                     .auto_shrink([false, true])
@@ -436,7 +455,19 @@ impl SanAndreasModUi
                         for target in targets
                         {
                             ui.horizontal(|ui| {
-                                if ui.small_button("copy").clicked()
+                                let mut ticked = selected.contains(target);
+                                if ui.checkbox(&mut ticked, "").changed()
+                                {
+                                    if ticked
+                                    {
+                                        selected.insert(target.clone());
+                                    }
+                                    else
+                                    {
+                                        selected.remove(target);
+                                    }
+                                }
+                                if ui.small_button("copy take").clicked()
                                 {
                                     ui.ctx().copy_text(format!(
                                         "--take \"{target}\" --from {mod_id}"
@@ -446,7 +477,30 @@ impl SanAndreasModUi
                             });
                         }
                     });
+                if selected.is_empty()
+                {
+                    ui.weak("Select targets to copy a compose command.");
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    let chosen: Vec<String> = targets
+                        .iter()
+                        .filter(|target| selected.contains(*target))
+                        .cloned()
+                        .collect();
+                    let label = format!("Copy compose command ({})", chosen.len());
+                    if ui.button(label).clicked()
+                    {
+                        let command = compose_command_line(&chosen, mod_id, profile);
+                        ui.ctx().copy_text(command);
+                    }
+                    if ui.small_button("clear").clicked()
+                    {
+                        selected.clear();
+                    }
+                });
             });
+        ui.data_mut(|data| data.insert_temp(memory_id, selected));
     }
 
     /// A modinfo screenshot shipped with the package (Fluffy parity). The

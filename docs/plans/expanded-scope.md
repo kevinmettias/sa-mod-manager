@@ -235,7 +235,10 @@ mod's content targets in the profile under a collapsible `Compose assets (N)`
 header (capped so a 1,600-target mod cannot stall the frame), each target with
 a button that copies its exact `--take "<target>" --from <id>` arguments for
 `compose` — so a remix recipe is assembled from the mods the player is already
-looking at.
+looking at. Targets can also be ticked (the selection survives tab switches in
+egui memory), and **Copy compose command** builds one shell-ready command with
+every chosen `--take`, the mod and the profile; paths with spaces are quoted by
+the shared builder (`compose_command_line`), which is unit-tested.
 
 Next slice: per E6, reading which asset paths other managers expose so imported
 picks can name the same assets.

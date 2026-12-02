@@ -1416,3 +1416,13 @@ pick fell from 1,647 to 1,643, removing exactly the four matching files and
 nothing else. Unit plan round-trip covers the skip list; the compose smoke test
 now takes family textures minus one target. Tests 460 unit + 38 smoke; gate
 held at 400 blocking findings.
+
+The asset picker gained multi-selection: in the mod-details Roots tab, each
+content target now has a checkbox (kept per mod in egui memory, so switching
+tabs does not lose the pick) alongside the single "copy take" button, and a
+"Copy compose command (N)" button assembles one shell-ready command with every
+selected `--take`, `--from <id>` and `--profile <name>`. The command text comes
+from a shared `compose_command_line` builder that quotes arguments containing
+spaces (real mod folders do), pinned by a unit test; the window builds
+warning-free and the suite is green. Interactive rendering was not exercised
+from this session. No new gate findings; tests 461 unit + 38 smoke.

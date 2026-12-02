@@ -104,6 +104,36 @@ fn plan_pick_to_compose(index: usize, pick: ComposePlanPick) -> Result<ComposePi
     };
 }
 
+/// One shell-ready `compose` command taking the given targets from one mod in
+/// the named profile: each target becomes a `--take` with shell quoting, so the
+/// text the UI copies is exactly what the CLI parses back.
+pub(crate) fn compose_command_line(targets: &[String], from_mod: &str, profile: &str) -> String
+{
+    let mut parts = vec!["compose <output-dir>".to_string()];
+    for target in targets
+    {
+        parts.push(format!("--take {}", quote_argument(target)));
+    }
+    parts.push(format!("--from {}", quote_argument(from_mod)));
+    parts.push(format!("--profile {}", quote_argument(profile)));
+    return parts.join(" ");
+}
+
+/// Quote one argument for a shell command line when it needs it; real mod
+/// folders contain spaces, and a copied command must survive paste unchanged.
+fn quote_argument(argument: &str) -> String
+{
+    let needs_quotes = argument
+        .chars()
+        .any(|character| character.is_whitespace() || character == '"');
+    if !needs_quotes
+    {
+        return argument.to_string();
+    }
+    let escaped = argument.replace('"', "\\\"");
+    return format!("\"{escaped}\"");
+}
+
 /// The plan document for a set of picks (what `--save-plan` writes).
 pub(crate) fn compose_plan_document(picks: &[ComposePick]) -> serde_json::Value
 {
@@ -467,6 +497,20 @@ mod tests
         assert_eq!(round_tripped[0].from.as_deref(), Some("alpha"));
         assert_eq!(round_tripped[0].skip, vec!["*_n.txd".to_string()]);
         assert_eq!(round_tripped[1].family.as_deref(), Some("texture"));
+    }
+
+    #[test]
+    fn a_compose_command_line_quotes_paths_with_spaces()
+    {
+        let targets = vec![
+            "models/txd/skin.txd".to_string(),
+            "Optional Traffic Edits/popcycle.dat".to_string(),
+        ];
+        let command = compose_command_line(&targets, "alpha", "stress");
+        assert_eq!(
+            command,
+            "compose <output-dir> --take models/txd/skin.txd --take \"Optional Traffic Edits/popcycle.dat\" --from alpha --profile stress"
+        );
     }
 
     #[test]
