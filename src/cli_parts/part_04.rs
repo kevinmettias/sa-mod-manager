@@ -262,32 +262,50 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     if conflicts.is_empty()
     {
         println!("no file conflicts in profile {profile}");
-        return Ok(());
     }
-    println!("profile: {profile}");
-    println!("{} file conflict(s):", conflicts.len());
-    for conflict in &conflicts
+    else
     {
-        let winner = if conflict.winner.is_empty() {
-            "none (winner override)".to_string()
-        } else {
-            conflict.winner.clone()
-        };
-        let override_note = conflict
-            .winner_override
-            .as_ref()
-            .map(|over| format!(" [override: {over}]"))
-            .unwrap_or_default();
-        println!(
-            "  {} -> winner {winner}{override_note} (providers: {}){}",
-            if conflict.target.is_empty() {
-                "(game root)"
+        println!("profile: {profile}");
+        println!("{} file conflict(s):", conflicts.len());
+        for conflict in &conflicts
+        {
+            let winner = if conflict.winner.is_empty() {
+                "none (winner override)".to_string()
             } else {
-                conflict.target.as_str()
-            },
-            conflict.providers.join(", "),
-            if conflict.mergeable { " [mergeable]" } else { "" }
+                conflict.winner.clone()
+            };
+            let override_note = conflict
+                .winner_override
+                .as_ref()
+                .map(|over| format!(" [override: {over}]"))
+                .unwrap_or_default();
+            println!(
+                "  {} -> winner {winner}{override_note} (providers: {}){}",
+                if conflict.target.is_empty() {
+                    "(game root)"
+                } else {
+                    conflict.target.as_str()
+                },
+                conflict.providers.join(", "),
+                if conflict.mergeable { " [mergeable]" } else { "" }
+            );
+        }
+    }
+    let collisions = collect_manual_step_collisions(&game_root, &profile)?;
+    if !collisions.is_empty()
+    {
+        println!(
+            "{} external-tool step path(s) are shared by more than one mod (apply one):",
+            collisions.len()
         );
+        for collision in &collisions
+        {
+            println!(
+                "  {} (providers: {})",
+                collision.path,
+                collision.providers.join(", ")
+            );
+        }
     }
     return Ok(());
 }

@@ -334,6 +334,29 @@ pub(crate) fn preflight_profile_verified(
             "file conflicts could not be checked against profile content: {err}"
         )),
     }
+    // External-tool steps can collide too: two mods that both require OpenIV to
+    // apply a file at the same package path write the same destination.
+    match super::compat::collect_manual_step_collisions(game_root, profile_name)
+    {
+        Ok(collisions) if !collisions.is_empty() => {
+            let sample: Vec<String> = collisions
+                .iter()
+                .take(3)
+                .map(|collision| {
+                    format!("{} ({})", collision.path, collision.providers.join(", "))
+                })
+                .collect();
+            outcome.warnings.push(format!(
+                "{} external-tool step(s) name the same path in more than one mod; apply one. Examples: {}",
+                collisions.len(),
+                sample.join("; ")
+            ));
+        }
+        Ok(_) => {}
+        Err(err) => outcome.warnings.push(format!(
+            "manual-step collisions could not be checked against profile content: {err}"
+        )),
+    }
 
     push_declared_findings(&mut outcome, game_root, profile_name);
 

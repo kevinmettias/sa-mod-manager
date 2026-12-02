@@ -842,3 +842,17 @@ option (content still installs under its option parent), Excellent ENB lost a
 false pairing (two standalone extras now independent roots), and `sa_mixsets`
 could not be re-imported without its password so its options are unchanged.
 Tests 431 unit + 25 smoke, gate held at 400 blocking findings.
+
+A GTA IV leftover batch imported FusionFix v5.1.2 (208 MB) into the IV stress
+profile (35 mods); `Modded Files/` turned out to be the extracted copy of the
+already-imported Realistic Handling & Physics, and the 2.3 GB multi-volume set
+and 1 GB Radio Restoration stay analyze-only by size. With three FusionFix
+versions in one profile, a visibility gap appeared: their external-tool steps
+name the same four `.img` paths (and two ship `vulkan.dll`), yet nothing
+reported the collision because those steps are never materialized. New
+`collect_manual_step_collisions` groups enabled mods' external-tool steps by
+normalized package path and `conflicts` now lists shared paths after the file
+conflicts (even when there are none), while preflight warns with examples
+(F61). Verified on the real profile: five shared paths across the three
+FusionFix versions. Tests 432 unit + 25 smoke, gate held at 400 blocking
+findings.

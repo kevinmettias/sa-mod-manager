@@ -365,6 +365,81 @@ pub(crate) fn collect_profile_conflicts(
     return Ok(conflicts);
 }
 
+/// Two enabled mods whose external-tool steps name the same package-relative
+/// path are alternatives in practice: applying both writes the same
+/// destination twice, and the manager cannot materialize either step, so it
+/// must at least report the choice.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ManualStepCollision
+{
+    pub(crate) path: String,
+    pub(crate) providers: Vec<String>,
+}
+
+pub(crate) fn collect_manual_step_collisions(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<ManualStepCollision>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let mut profile = read_profile_json(&path)?;
+    profile.mods.retain(|entry| entry.enabled);
+    profile.mods.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let mut owned: BTreeMap<String, Vec<ManualPayload>> = BTreeMap::new();
+    for entry in &profile.mods
+    {
+        let config = read_mod_config_json(&entry.config)?;
+        owned.insert(config.id.clone(), config.manual_payloads.clone());
+    }
+    let mods: Vec<(String, &[ManualPayload])> = owned
+        .iter()
+        .map(|(id, payloads)| (id.clone(), payloads.as_slice()))
+        .collect();
+    return Ok(manual_step_collisions_from(&mods));
+}
+
+fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<ManualStepCollision>
+{
+    let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
+    for (id, payloads) in mods
+    {
+        for payload in *payloads
+        {
+            // Save data goes to the user's save folder; two mods shipping a
+            // save are alternatives, but they are not applied anywhere.
+            if payload.tool == "game saves"
+            {
+                continue;
+            }
+            let path = normalize_path(&payload.path);
+            if path.is_empty()
+            {
+                continue;
+            }
+            let entry = owners
+                .entry(path.to_ascii_lowercase())
+                .or_insert_with(|| (path, BTreeSet::new()));
+            entry.1.insert(id.clone());
+        }
+    }
+    let mut collisions: Vec<ManualStepCollision> = owners
+        .into_values()
+        .filter(|(_, ids)| ids.len() >= 2)
+        .map(|(path, ids)| ManualStepCollision {
+            path,
+            providers: ids.into_iter().collect(),
+        })
+        .collect();
+    collisions.sort_by(|left, right| left.path.cmp(&right.path));
+    return collisions;
+}
+
 /// Problems with a profile's `winners` overrides that would silently stop a file
 /// from being copied: a pattern naming a mod that provides none of the files it
 /// matches, or two patterns that disagree on the same target.
@@ -880,6 +955,35 @@ fn profile_ignores_file(game_root: &Path, profile_name: &str, file: &str) -> boo
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn shared_external_tool_paths_are_reported_as_collisions()
+    {
+        let payload = |path: &str| ManualPayload {
+            path: path.to_string(),
+            tool: "OpenIV".to_string(),
+            reason: String::new(),
+            readme_evidence: None,
+            choice_group: None,
+        };
+        let first = vec![
+            payload("update/GTAIV.EFLC.FusionFix/IV/GTAIV.FusionFix.img"),
+            payload("unique.img"),
+        ];
+        let second = vec![payload(
+            "UPDATE/gtaiv.eflc.fusionfix/iv/GTAIV.FusionFix.img",
+        )];
+        let mods = vec![
+            ("a".to_string(), first.as_slice()),
+            ("b".to_string(), second.as_slice()),
+        ];
+        let collisions = manual_step_collisions_from(&mods);
+        assert_eq!(collisions.len(), 1, "only the shared path collides");
+        assert_eq!(
+            collisions[0].providers,
+            vec!["a".to_string(), "b".to_string()]
+        );
+    }
 
     #[test]
     fn winner_overrides_decide_the_reported_winner()
