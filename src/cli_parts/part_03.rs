@@ -31,6 +31,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
+    "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",
     "  compose <output-dir> --take <target pattern> | --take-family <texture|model> [--from <mod-id>] ... [--plan file] [--save-plan file] [--profile name] [--dry-run] [--json]   Build a package from files picked out of the profile (winner per target unless --from names a mod); plans replay a saved selection; provenance is written beside the folder",
     "  preset inspect <file> [--json]   List a key/value config's settings (ReShade preset, ENB ini) with sections and line numbers",
     "  preset mix <base> <overlay> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Apply chosen overlay settings onto the base; with no --only, every shared setting whose value differs takes the overlay value",

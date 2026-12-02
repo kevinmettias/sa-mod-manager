@@ -9,6 +9,7 @@ mod content_identity;
 mod declared_dependencies;
 mod dependencies;
 mod doctor;
+mod foreign;
 mod executables;
 mod game;
 mod game_version;
@@ -54,6 +55,7 @@ pub(crate) use load_order::{
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
+pub(crate) use foreign::{ForeignArchive, scan_foreign_archives};
 pub(crate) use compose::{
     ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,
 };

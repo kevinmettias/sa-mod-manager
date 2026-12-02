@@ -1087,3 +1087,15 @@ backups and features to our manager, and lists next candidates (import a
 `Games/<GAME>/Mods` set, read `installed.ini` once its per-file suffix is
 understood, screenshot preview) plus three open questions. Tests 448 unit +
 27 smoke, gate held at 400 blocking findings.
+
+E6 gained a foreign-archive reader: `foreign scan <dir> [--json]` describes
+every archive in a manager's mod folder without importing or extracting it —
+shape, entry count, declared package metadata and per-archive errors. Verified
+on the DMC5 Fluffy folder: 22 archives listed, names read from `modinfo.ini`
+(e.g. `Awakened Rebellion DSD HUD Recolor`), shapes ranging over
+mixed/wrapper-folder/installer-payload, and the one archive without modinfo
+reported plainly. Unit test covers a flavored archive beside a plain one and a
+non-archive file being ignored. This is the groundwork for importing a scanned
+set as library entries; reading `installed.ini` still waits on understanding
+its per-file suffix. Tests 449 unit + 27 smoke, gate held at 400 blocking
+findings.

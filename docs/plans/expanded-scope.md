@@ -162,10 +162,14 @@ ergonomic environment", with xvpe providing code injection later.
   `dmc-manager-survey.md` — package layout, `modinfo.ini` contract (including
   the real-world `key=value` spelling our parser now accepts), `installed.ini`
   install state, backups, and the feature map. First integration landed:
-  `modinfo.ini` is package metadata (`fluffy-modinfo`). Next candidates:
-  importing a `Games/<GAME>/Mods` archive set into the library, reading
-  `installed.ini` as foreign state (after confirming its per-file suffix), and
-  screenshot preview in the mod details window.
+  `modinfo.ini` is package metadata (`fluffy-modinfo`). A foreign-archive
+  reader also landed: `foreign scan <dir> [--json]` describes every archive in
+  a manager's mod folder (shape, entry count, declared metadata, per-archive
+  errors) without importing — verified on the DMC5 folder (22 archives, names
+  read from `modinfo.ini`, one without metadata). Next candidates: importing a
+  scanned archive set into the library/profile, reading `installed.ini` as
+  foreign state (after confirming its per-file suffix), and screenshot preview
+  in the mod details window.
 - GTA managers: survey the landscape (OpenIV handling is already modelled as
   manual steps; LOOT/MO2-style list import/export already exists for modlists)
   and record which proven formats are worth reading/writing.

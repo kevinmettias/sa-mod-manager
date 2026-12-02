@@ -2828,3 +2828,82 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return Ok(());
 }
+
+fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("foreign needs a subcommand: scan"))?;
+    if subcommand != "scan"
+    {
+        return Err(AppError::Usage(format!(
+            "unknown foreign subcommand `{subcommand}`; expected scan"
+        )));
+    }
+    let mut json = false;
+    let mut directory: Option<PathBuf> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if directory.is_some()
+                {
+                    return Err(usage_error("foreign scan takes one directory"));
+                }
+                directory = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(directory) = directory else {
+        return Err(usage_error("foreign scan needs a folder of mod archives"));
+    };
+    let archives = scan_foreign_archives(&directory)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&archives)
+            .map_err(|err| AppError::Tool(format!("serialize foreign scan: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "{} archive(s) in {}",
+        archives.len(),
+        directory.display()
+    );
+    for archive in &archives
+    {
+        let name = Path::new(&archive.path)
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Some(error) = &archive.error
+        {
+            println!("  {name}: error: {error}");
+            continue;
+        }
+        let metadata = archive
+            .metadata
+            .iter()
+            .find(|metadata| metadata.name.is_some())
+            .map(|metadata| {
+                format!(
+                    " [{}: {}]",
+                    metadata.format,
+                    metadata.name.as_deref().unwrap_or("")
+                )
+            })
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} entries, shape {}{metadata}",
+            archive.entries,
+            archive.shape.as_deref().unwrap_or("unknown")
+        );
+    }
+    return Ok(());
+}
