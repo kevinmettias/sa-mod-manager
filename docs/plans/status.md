@@ -2495,3 +2495,14 @@ Blood provider removed the warning and surfaced `chosen`; clearing it restored
 the warning, leaving the stress profile unchanged. Unit test covers canonical
 spelling and the stale-provider case. Tests 512 unit + 49 smoke; clippy 0;
 gate 397.
+
+The consolidated folder root was verified by a live materialization probe. A
+scratch `probe-skygfx` profile holding the real imported `sa_skygfx_extended`
+config was created, `prepare-run --no-modloader-profile` materialized exactly
+13 files under `modloader/100_sa_skygfx_extended` with the `data/`, `models/`
+and `neo/` subtrees preserved (the single root from the F72 consolidation
+rather than the former 11 file operations), and `cleanup-run` rolled the run
+back byte-identically; the directory was gone. The scratch profile, its
+automatic save snapshot and the journal were removed, the active profile
+remains `stress-test`, and doctor reads 0 errors / 0 warnings (6 info). No
+code change this tick; no scratch remains.

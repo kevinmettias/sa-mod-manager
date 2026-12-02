@@ -1581,3 +1581,15 @@ collision line together. Recording a decision with `step-choice` (tested
 with the Rivers of Blood provider) adds `chosen` to the report and removes
 the preflight warning; `step-unchoice` restores the warning and the
 profile to its previous state.
+
+## Live materialization probe for the consolidated folder root (2026-12-02)
+
+The F72 root change was verified end to end on the real SA install with a
+scratch `probe-skygfx` profile holding the imported `sa_skygfx_extended`
+config. `prepare-run probe-skygfx --no-modloader-profile` materialized exactly
+13 files under `modloader/100_sa_skygfx_extended`, preserving the `data/`,
+`models/` and `neo/` subtrees — the single consolidated root, not the former
+11 file-level operations. `cleanup-run` rolled the run back and the directory
+was gone. The scratch profile, its automatic save snapshot and the journal
+were removed; the active profile remains `stress-test` and doctor is 0 errors
+/ 0 warnings (6 info).
