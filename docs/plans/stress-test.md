@@ -1663,4 +1663,6 @@ case-variant file names, single-provider filtering and the recorded choice.
 and preflight then counts only undecided duplicates: recording Silent's ASI
 Loader for `vorbisFile.dll` on the real profile changed the warning from 3 to
 2 collisions; `step-unchoice` restored it. Tests 515 unit + 49 smoke; clippy
-0; gate 397.
+0; gate 397. `explain modloader.asi` on SA and `explain d3d9.dll` on
+GTA IV now list the duplicated runtime providers instead of "no content target
+matched".

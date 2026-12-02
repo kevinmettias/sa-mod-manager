@@ -89,6 +89,9 @@ pub(crate) struct Explanation
     /// external-tool step also writes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) cross_kind: Vec<CrossKindCollision>,
+    /// Runtime/bootstrap files the query names that more than one mod ships.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) bootstrap_matches: Vec<BootstrapCollision>,
 }
 
 /// SA-specific semantic checks driven by the bundled/user compatibility catalog.
@@ -2224,6 +2227,15 @@ mod tests
     }
 
     #[test]
+    fn explain_queries_match_duplicated_runtime_names()
+    {
+        assert!(target_matches_query("modloader.asi", "modloader.asi"));
+        assert!(target_matches_query("vorbisFile.dll", "vorbisfile.dll"));
+        assert!(target_matches_query("plugins/d3d9.dll", "d3d9.dll"));
+        assert!(!target_matches_query("vorbisFile.dll", "d3d9.dll"));
+    }
+
+    #[test]
     fn recorded_choices_apply_to_copy_and_step_collisions()
     {
         let mut collisions = vec![CrossKindCollision {
@@ -3006,12 +3018,18 @@ pub(crate) fn explain_target_with_diff(
         .into_iter()
         .filter(|collision| target_matches_query(&collision.target, &normalized))
         .collect();
+    let bootstrap_matches: Vec<BootstrapCollision> =
+        collect_bootstrap_collisions(game_root, profile_name)?
+            .into_iter()
+            .filter(|collision| target_matches_query(&collision.target, &normalized))
+            .collect();
     return Ok(Explanation {
         query: query.to_string(),
         profile: profile_name.to_string(),
         matches,
         external_matches,
         cross_kind,
+        bootstrap_matches,
     });
 }
 
@@ -3444,6 +3462,7 @@ mod losing_difference_tests
             profile: "p".to_string(),
             external_matches: Vec::new(),
             cross_kind: Vec::new(),
+            bootstrap_matches: Vec::new(),
             matches: vec![ExplainedTarget {
                 target: "modloader/shared/settings.ini".to_string(),
                 category: "Config".to_string(),

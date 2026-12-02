@@ -2565,3 +2565,12 @@ profile: recording Silent's ASI Loader for `vorbisFile.dll` changed the
 preflight warning from 3 to 2 collisions; `step-unchoice` restored it, leaving
 the profile unchanged. Unit test covers canonicalization and the undecided
 case. Tests 515 unit + 49 smoke; clippy 0; gate 397.
+
+`explain` now covers duplicated runtime files. Bootstrap files are not content
+targets and carry no external-tool manifest, so `explain modloader.asi` said
+"no content target matched" although `conflicts` listed the collision. The
+explanation carries `bootstrap_matches` (target query matching, case-
+insensitive) and prints the providers with any recorded decision. Verified on
+the real profiles: SA shows Mod Loader + Essentials Pack for `modloader.asi`,
+GTA IV shows Simple ENB plus two FusionFix versions for `d3d9.dll`. Unit test
+covers the query matching. Tests 516 unit + 49 smoke; clippy 0; gate 397.

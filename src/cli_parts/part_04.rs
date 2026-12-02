@@ -752,6 +752,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     if explanation.matches.is_empty()
         && explanation.external_matches.is_empty()
         && explanation.cross_kind.is_empty()
+        && explanation.bootstrap_matches.is_empty()
     {
         println!("no content target matched");
     }
@@ -760,16 +761,25 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("copied and also written by an external-tool step:");
         for collision in &explanation.cross_kind
         {
-                let chosen = collision
-                    .chosen
-                    .as_deref()
-                    .map(|chosen| format!(" [apply: {chosen}]"))
-                    .unwrap_or_default();
+            let chosen = apply_suffix(collision.chosen.as_deref());
             println!(
                 "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
                 collision.copies.join(", "),
                 collision.steps.join(", ")
+            );
+        }
+    }
+    if !explanation.bootstrap_matches.is_empty()
+    {
+        println!("duplicated runtime/bootstrap files:");
+        for collision in &explanation.bootstrap_matches
+        {
+            let chosen = apply_suffix(collision.chosen.as_deref());
+            println!(
+                "  {} (providers: {}){chosen}",
+                collision.target,
+                collision.providers.join(", ")
             );
         }
     }

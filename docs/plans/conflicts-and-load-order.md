@@ -365,7 +365,9 @@ patch:
    `step-choice` records which provider was installed (validated against the
    mods that ship the file, canonicalized to their spelling); preflight counts
    only undecided files and `stale_step_choices` reports a decision whose mod
-   no longer ships it. Real profiles: SA
+   no longer ships it. `explain <runtime-file>` also names the duplicated
+   providers (a bootstrap file is not a content target, so it needs its own
+   match list). Real profiles: SA
    reports `modloader.asi` (Mod Loader + Essentials Pack) and
    `vorbisFile.dll`/`vorbisHooked.dll` (Essentials Pack + Silent's ASI Loader);
    GTA IV reports `d3d9.dll` (Simple ENB + two FusionFix versions) and
