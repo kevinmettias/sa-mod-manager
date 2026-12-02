@@ -952,3 +952,15 @@ readme prose choices become option folders (F59), and alternative installers
 share choice groups (F56); only RSE5.3 in ~140 imports produced a choice-table
 insight and its pair is already grouped, so no table-specific application was
 added without evidence. No code change; suite and gate unchanged.
+
+A size-deferred import was completed: the 2.3 GB multi-volume
+`Installation.through.FusionOverloader.part1–3.rar` set imported into the GTA
+IV stress profile (36 mods) with its sibling volumes beside it, proving
+7-Zip multi-volume extraction end to end (2.3 GB library). The pack routes
+four `update/…` trees as direct-managed roots plus six OpenIV `.img` steps
+(Various Fixes for IV/TLAD/TBoGT); its 51 update files share no names with the
+FusionFix or console overlays, so no new file conflicts appear, and the pack
+ships no documentation. With this, every size-feasible package on the scanned
+drives is imported; only `Radio.Restoration.Mod` (1 GB, OpenIV `.dat`
+resources) remains analyze-only by the earlier size decision. Suite and gate
+unchanged (436 unit + 25 smoke, 400 blocking).
