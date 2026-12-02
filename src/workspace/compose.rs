@@ -107,7 +107,12 @@ fn plan_pick_to_compose(index: usize, pick: ComposePlanPick) -> Result<ComposePi
 /// One shell-ready `compose` command taking the given targets from one mod in
 /// the named profile: each target becomes a `--take` with shell quoting, so the
 /// text the UI copies is exactly what the CLI parses back.
-pub(crate) fn compose_command_line(targets: &[String], from_mod: &str, profile: &str) -> String
+pub(crate) fn compose_command_line(
+    targets: &[String],
+    from_mod: &str,
+    profile: &str,
+    skips: &[String],
+) -> String
 {
     let mut parts = vec!["compose <output-dir>".to_string()];
     for target in targets
@@ -116,6 +121,10 @@ pub(crate) fn compose_command_line(targets: &[String], from_mod: &str, profile: 
     }
     parts.push(format!("--from {}", quote_argument(from_mod)));
     parts.push(format!("--profile {}", quote_argument(profile)));
+    for skip in skips
+    {
+        parts.push(format!("--skip {}", quote_argument(skip)));
+    }
     return parts.join(" ");
 }
 
@@ -506,11 +515,13 @@ mod tests
             "models/txd/skin.txd".to_string(),
             "Optional Traffic Edits/popcycle.dat".to_string(),
         ];
-        let command = compose_command_line(&targets, "alpha", "stress");
+        let command = compose_command_line(&targets, "alpha", "stress", &[]);
         assert_eq!(
             command,
             "compose <output-dir> --take models/txd/skin.txd --take \"Optional Traffic Edits/popcycle.dat\" --from alpha --profile stress"
         );
+        let command = compose_command_line(&targets, "alpha", "stress", &["*_n.txd".to_string()]);
+        assert!(command.ends_with("--skip *_n.txd"), "{command}");
     }
 
     #[test]

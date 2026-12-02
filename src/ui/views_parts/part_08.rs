@@ -441,12 +441,21 @@ impl SanAndreasModUi
         let mut selected: BTreeSet<String> = ui
             .data(|data| data.get_temp::<BTreeSet<String>>(memory_id))
             .unwrap_or_default();
+        let skip_id = egui::Id::new(("mod_compose_skip", mod_id));
+        let mut skip_text: String = ui
+            .data(|data| data.get_temp::<String>(skip_id))
+            .unwrap_or_default();
         egui::CollapsingHeader::new(format!("Compose assets ({})", targets.len()))
             .id_salt("mod_compose_targets")
             .default_open(false)
             .show(ui, |ui| {
                 ui.weak(
                     "Tick targets to copy one `compose` command for the selection,                      or copy a single target's arguments.",
+                );
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut skip_text)
+                        .hint_text("skip patterns (comma-separated)"),
                 );
                 egui::ScrollArea::vertical()
                     .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
@@ -491,7 +500,13 @@ impl SanAndreasModUi
                     let label = format!("Copy compose command ({})", chosen.len());
                     if ui.button(label).clicked()
                     {
-                        let command = compose_command_line(&chosen, mod_id, profile);
+                        let skips: Vec<String> = skip_text
+                            .split(',')
+                            .map(str::trim)
+                            .filter(|skip| !skip.is_empty())
+                            .map(str::to_string)
+                            .collect();
+                        let command = compose_command_line(&chosen, mod_id, profile, &skips);
                         ui.ctx().copy_text(command);
                     }
                     if ui.small_button("clear").clicked()
@@ -501,6 +516,7 @@ impl SanAndreasModUi
                 });
             });
         ui.data_mut(|data| data.insert_temp(memory_id, selected));
+        ui.data_mut(|data| data.insert_temp(skip_id, skip_text));
     }
 
     /// A modinfo screenshot shipped with the package (Fluffy parity). The

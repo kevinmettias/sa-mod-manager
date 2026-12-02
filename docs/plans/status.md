@@ -1426,3 +1426,12 @@ from a shared `compose_command_line` builder that quotes arguments containing
 spaces (real mod folders do), pinned by a unit test; the window builds
 warning-free and the suite is green. Interactive rendering was not exercised
 from this session. No new gate findings; tests 461 unit + 38 smoke.
+
+The UI compose picker learned exclusion: a "skip patterns (comma-separated)"
+field sits above the target list (kept per mod in egui memory like the
+selection), and "Copy compose command" appends one `--skip` per pattern, quoted
+by the shared builder. The builder now takes the skip list, and its unit test
+covers both the no-skip and skip forms, so a remix assembled in the window can
+exclude normal maps or readmes exactly as the CLI does. The window builds
+warning-free and the suite is green; interactive rendering was not exercised
+from this session. Tests 461 unit + 38 smoke; no new gate findings.
