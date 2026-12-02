@@ -2302,3 +2302,23 @@ dependency insight ("You'll need to download ENB's d3d9.dll") appears and the
 move line reads unknown-source; the IV plan/health are unchanged (79/763,
 0 missing, doctor 0/0). Recorded as F65. Tests 498 unit + 48 smoke; clippy 0;
 gate 397.
+
+Arbitrarily named instruction documents are now read without opening the
+door to option-readme noise. Two more files in iCEnhancer named no readme
+keyword: `informations.txt` (says "You need OpenIV to install these files")
+and a non-Latin-named file extracted as `?????? ??????.txt`; both open with
+installation instructions. Analysis now probes unnamed text documents (≤64 KiB,
+budgeted per backend: 512 in-process zip reads, 12 external 7-Zip reads) and
+promotes any whose opening lines declare installation/instructions, placing
+promoted documents first inside the bounded 12-document readme sample so
+packages with dozens of option readmes cannot push them out. Real result:
+`informations.txt` records its OpenIV dependency insight while iCEnhancer
+keeps its three roots and the IV profile keeps its exact plan and health
+(79/763, 0 missing; conflicts 162; doctor 0/0). A first attempt that raised
+the zip sample to 128 instead let dozens of option readmes' "copy Optionals
+-> ." prose drop every package root (mod imported with zero roots; plan
+76/760) — reverted and recorded as an open reconciliation risk in
+stress-test.md: readme copy instructions must never remove the last
+package-derived operation, and contradictory readme operations should be
+reported rather than win silently. Tests 500 unit + 48 smoke; clippy 0;
+gate 397.

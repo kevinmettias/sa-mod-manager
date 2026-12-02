@@ -65,6 +65,15 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || lower.ends_with(".url");
 }
 
+/// Whether a file name is a text document the readme scanner can read. Used to
+/// probe documents whose names carry no readme keyword.
+pub(crate) fn is_text_document_name(name: &str) -> bool
+{
+    let lower = name.trim().to_ascii_lowercase();
+    let extension = lower.rsplit_once('.').map(|(_, extension)| extension);
+    return extension.is_some_and(is_text_document_extension);
+}
+
 /// Extensions whose files are read as text: the document formats the readme
 /// parser understands, plus plain-text notes.
 fn is_text_document_extension(extension: &str) -> bool

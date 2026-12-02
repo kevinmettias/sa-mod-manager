@@ -218,6 +218,10 @@ fn list_folder_entries(root: &Path) -> Result<Vec<PackageEntry>, AppError>
 /// extraction entry cap: a listing bigger than what we would ever extract is
 /// hostile, and building the entry vector unbounded would let it dictate memory.
 const MAX_LISTED_ENTRIES: usize = 500_000;
+/// How many readmes are parsed per package. Documents whose content declares
+/// installation come first (see `classify_entries`); the rest is a bounded
+/// sample, because parsing every option readme let their "copy Optionals -> ."
+/// prose collide with the real plan.
 const README_SAMPLE_LIMIT: usize = 12;
 const INJECTABLE_TABLE_MIN_NUMBERS: usize = 8;
 const LANGUAGE_PACK_MIN_HITS: usize = 2;

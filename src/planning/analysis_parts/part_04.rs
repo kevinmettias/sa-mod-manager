@@ -374,6 +374,15 @@ fn target_kind_from_manifest(kind: &str) -> TargetKind
     };
 }
 
+/// A document whose opening lines declare installation instructions is a
+/// readme even when its name does not say so (`informations.txt`, mangled or
+/// non-Latin names). The probe reads at most this much of a document.
+const README_PROBE_MAX_BYTES: usize = 64 * 1024;
+/// How many unnamed documents may be probed when reads are in-process zip
+/// reads, and when each read costs an external 7-Zip extraction.
+const README_PROBE_LIMIT: usize = 512;
+const README_PROBE_LIMIT_ARCHIVE: usize = 12;
+
 fn classify_entries(report: &mut PackageReport)
 {
     let mut roots: BTreeMap<String, InstallCandidate> = BTreeMap::new();
@@ -382,10 +391,35 @@ fn classify_entries(report: &mut PackageReport)
     // Mods/ trees for Saints Row.
     let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
 
+    let mut probes_left = if package_reads_are_in_process(&report.package)
+    {
+        README_PROBE_LIMIT
+    }
+    else
+    {
+        README_PROBE_LIMIT_ARCHIVE
+    };
+    let mut promoted_readmes: Vec<String> = Vec::new();
     for entry in &report.entries
     {
+        if should_probe_document(entry, &mut probes_left)
+            && document_declares_installation(&report.package, &entry.path)
+        {
+            promoted_readmes.push(entry.path.clone());
+        }
         classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
+    // Instruction documents found by content go first: they are the documents
+    // that say how to install, and the readme sample below is bounded.
+    let mut readmes = promoted_readmes;
+    for path in state.readmes
+    {
+        if !readmes.contains(&path)
+        {
+            readmes.push(path);
+        }
+    }
+    state.readmes = readmes;
     mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
@@ -402,6 +436,35 @@ fn classify_entries(report: &mut PackageReport)
     report.risks = state.risks;
     report.install_candidates = roots.into_values().collect();
     report.option_groups = state.option_roots.into_iter().collect();
+}
+
+fn should_probe_document(entry: &PackageEntry, probes_left: &mut usize) -> bool
+{
+    let probe_budget_available = !entry.is_dir
+        && *probes_left > 0
+        && entry.size <= README_PROBE_MAX_BYTES as u64;
+    if !probe_budget_available
+    {
+        return false;
+    }
+    let name = file_name(&entry.path.to_ascii_lowercase()).to_string();
+    if is_readme_name(&name) || !is_text_document_name(&name)
+    {
+        return false;
+    }
+    *probes_left -= 1;
+    return true;
+}
+
+fn document_declares_installation(package: &Path, path: &str) -> bool
+{
+    let Ok(Some(head)) = read_package_text_file(package, path, README_PROBE_MAX_BYTES) else {
+        return false;
+    };
+    let lower = head.to_ascii_lowercase();
+    return lower.contains("installation")
+        || lower.contains("how to install")
+        || lower.contains("instructions");
 }
 
 /// Real packages ship the same payload several ways: resolution folders

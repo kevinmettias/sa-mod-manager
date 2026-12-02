@@ -1247,7 +1247,38 @@ Re-imported with `--refresh-roots`: the file now yields the dependency insight
 source -> . (needs review)" with the real evidence. Roots, plan and health are
 unchanged (79/763, 0 missing, doctor 0/0).
 
+### F66. Instruction documents with arbitrary names were still unread (fixed)
+
+Two more documents in the same package name no readme keyword:
+`Optionals/Improvements/Map Detail Improvements/Informations.txt` (which says
+"You need OpenIV to install these files") and a non-Latin-named file that
+extracted as `?????? ??????.txt`; both open with installation instructions but
+were skipped by the name check. Analysis now probes unnamed text documents
+(≤64 KiB, up to 512 in-process zip reads or 12 external 7-Zip reads) and
+promotes any whose opening lines declare installation instructions; promoted
+documents are placed first in the bounded 12-document readme sample so a
+package with dozens of option readmes cannot push them out. Re-import of the
+real package: `Informations.txt` now records its OpenIV dependency insight
+while the mod keeps its three roots and the profile keeps its exact plan and
+health (79/763, 0 missing; conflicts 162; doctor 0/0).
+
+A first attempt raised the zip readme sample to 128; parsing dozens of option
+readmes let their "copy Optionals -> ." prose collide with the package layout
+and the mod imported with **zero roots** (plan 76/760). That is recorded
+below as an open reconciliation risk, not fixed here; the sample stayed at 12
+with content-detected documents ordered first.
+
 ## Open GTA IV findings
+
+- **Readme-vs-plan reconciliation is fragile when many option readmes are
+  parsed.** Raising the zip readme sample from 12 to 128 parsed dozens of
+  option readmes in iCEnhancer 3.0 Natural; their high-confidence “copy
+  Optionals -> .” prose dropped the package's specific roots and the import
+  wrote **zero** install roots (profile plan fell 79→76 / 763→760). The sample
+  is capped at 12 again, but a package that legitimately needs more readmes
+  needs the reconciliation fixed: readme copy instructions should never be
+  able to remove the last package-derived operation, and contradictory
+  readme operations should be reported rather than silently winning.
 
 - ~~Operations created from GTA IV overlay trees still record `kind:
   modloader` even though no ModLoader exists for IV; placement is correct but

@@ -15,7 +15,7 @@ pub(crate) use archive::{
     ExtractBudget, collect_files_recursive, copy_tree_contents, extract_archive_entry_to_file,
     extract_archive_to_directory, extract_archive_to_named_staging, is_nested_archive_entry,
     list_archive_entries_native, list_archive_failed_error_detail, missing_7zip_error_for_package,
-    read_package_bytes_file, read_package_text_file,
+    package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
 };
 pub(crate) use classify::{classify_component, classify_context, classify_risk};
 pub(crate) use config::{read_mod_config_json, read_profile_json};

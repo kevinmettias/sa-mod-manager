@@ -64,6 +64,74 @@
     }
 
     #[test]
+    fn a_document_that_declares_installation_is_read_despite_its_name()
+    {
+        let root = test_root("probe_readme");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("docs.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "informations.txt",
+                    "Informations\n\nYou need OpenIV to install these files.\n\nInstallation instructions are inside the location named folders.\n",
+                ),
+                ("config.txt", "speed=1\nvolume=2\n"),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report.readmes.iter().any(|path| path.ends_with("informations.txt")),
+            "an install-instructions document is a readme: {:?}",
+            report.readmes
+        );
+        assert!(
+            !report.readmes.iter().any(|path| path.ends_with("config.txt")),
+            "a plain config is not a readme: {:?}",
+            report.readmes
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn instruction_documents_are_ordered_before_readme_named_samples()
+    {
+        let root = test_root("probe_readme_order");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("many.zip");
+        let mut entries: Vec<(String, String)> = Vec::new();
+        for index in 0..12
+        {
+            entries.push((format!("docs/readme{index}.txt"), "hello".to_string()));
+        }
+        entries.push((
+            "informations.txt".to_string(),
+            "Installation: copy the files to the game folder.".to_string(),
+        ));
+        let borrowed: Vec<(&str, &str)> = entries
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect();
+        write_zip_package(&package, &borrowed);
+
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .readmes
+                .first()
+                .is_some_and(|path| path.ends_with("informations.txt")),
+            "the content-detected instructions lead the bounded sample: {:?}",
+            report.readmes
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn a_named_download_file_does_not_borrow_a_package_folder()
     {
         let root = test_root("named_download_file");

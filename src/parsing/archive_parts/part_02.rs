@@ -86,6 +86,13 @@ fn too_many_entries_error(package: &Path) -> AppError
     ));
 }
 
+/// Whether reading an entry from this package is an in-process zip read
+/// (cheap) rather than an external 7-Zip extraction (one process per entry).
+pub(crate) fn package_reads_are_in_process(package: &Path) -> bool
+{
+    return archive_backend(package) == ArchiveBackend::NativeZip;
+}
+
 fn archive_backend(package: &Path) -> ArchiveBackend
 {
     return if is_native_zip_supported(package)
