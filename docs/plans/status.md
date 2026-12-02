@@ -2926,3 +2926,12 @@ the real libraries: GTA IV 12210, SA 12120, SR2 9480, SR3 Remastered 978300,
 all installed, zero workshop items. VDF/ACF parsing ignores nested blocks so
 `UserConfig`/`InstalledDepots` keys cannot overwrite app fields. Tests 543
 unit + 50 smoke; clippy 0; gate 397.
+
+The mod-development loop gained a file-level drift view: `dev-link` records a
+size+mtime fingerprint per file, and `dev-status` lists changed, added and
+removed paths since linking (text caps each list; JSON carries all). Legacy
+manifests without fingerprints (the adopted RoSA folder, older links) report no
+file-level diff instead of inventing one, and deployment still compares content
+bytes. Unit test covers a clean link, an edit, an addition and a deletion; the
+real SA `dev-status` still reports the adopted RoSA folder with counts and no
+false drift. Tests 544 unit + 50 smoke; clippy 0; gate 397.

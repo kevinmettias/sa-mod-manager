@@ -126,6 +126,15 @@ developer sees exactly what changed since linking; then a repeatable
 deploy–launch–collect cycle that keeps development deployments distinct from
 imported revisions.
 
+Landed: `dev-link` records a size+mtime fingerprint per file in its manifest,
+and `dev-status` reports the file-level drift since linking — changed, added
+and removed paths (text caps each list at 20; JSON carries all). Manifests
+written before fingerprints (adopted live folders, older dev links) report no
+file-level drift rather than inventing one; the real SA RoSA adoption shows
+this honestly. The copy engine still compares content bytes when it deploys,
+so the cheap fingerprint is a change overview, not a deployment decision. A
+`dev-status --refresh` to re-baseline after a deploy is the next slice.
+
 ### G6. Foreign mod-list import without duplicated state
 
 Already: MO2 `modlist.txt`, Bethesda `plugins.txt`, LOOT YAML, Fluffy

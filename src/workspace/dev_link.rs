@@ -1,6 +1,6 @@
 use crate::prelude::{
-    AppError, ProfileJson, add_mod_to_profile_json, collect_files_recursive, normalize_path,
-    read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
+    AppError, BTreeMap, ProfileJson, add_mod_to_profile_json, collect_files_recursive,
+    normalize_path, read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::compose::relative_target_path;
 use serde::Serialize;
@@ -100,6 +100,7 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         .sum();
     let manifest_dir = state.join("local-packages").join(&id);
     fs::create_dir_all(&manifest_dir)?;
+    let fingerprints = folder_fingerprints(request.source);
     let manifest = serde_json::json!({
         "version": 1,
         "id": id,
@@ -109,6 +110,7 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         "kind": "dev",
         "files": files,
         "bytes": bytes,
+        "fingerprints": fingerprints,
         "created_unix": unix_now(),
     });
     let manifest_path = manifest_dir.join("manifest.json");
@@ -169,8 +171,21 @@ pub(crate) struct LocalPackageStatus
     /// Counts now, so a working folder edited since the link shows the drift.
     pub(crate) current_files: usize,
     pub(crate) current_bytes: u64,
+    /// File-level difference from the fingerprints recorded at link time, when
+    /// the manifest has them and the source still exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) drift: Option<LocalPackageDrift>,
     pub(crate) in_profile: bool,
     pub(crate) enabled: bool,
+}
+
+/// File names that changed, appeared or vanished since the link was recorded.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LocalPackageDrift
+{
+    pub(crate) changed: Vec<String>,
+    pub(crate) added: Vec<String>,
+    pub(crate) removed: Vec<String>,
 }
 
 pub(crate) fn collect_local_packages(
@@ -225,6 +240,27 @@ fn local_package_status(
     let source_path = Path::new(&source);
     let source_exists = source_path.is_dir();
     let (current_files, current_bytes) = folder_file_totals(source_path);
+    let drift = if source_exists
+    {
+        manifest
+            .get("fingerprints")
+            .and_then(serde_json::Value::as_object)
+            .map(|recorded| {
+                let recorded: BTreeMap<String, String> = recorded
+                    .iter()
+                    .filter_map(|(path, value)| {
+                        value
+                            .as_str()
+                            .map(|value| (path.clone(), value.to_string()))
+                    })
+                    .collect();
+                return fingerprint_drift(&recorded, &folder_fingerprints(source_path));
+            })
+    }
+    else
+    {
+        None
+    };
     let entry = profile.mods.iter().find(|entry| entry.id == id);
     return LocalPackageStatus {
         id,
@@ -243,8 +279,73 @@ fn local_package_status(
             .unwrap_or(0),
         current_files,
         current_bytes,
+        drift,
         in_profile: entry.is_some(),
         enabled: entry.map(|entry| entry.enabled).unwrap_or(false),
+    };
+}
+
+/// Cheap per-file fingerprint: size and modification time. A dev working folder
+/// does not need content hashes for a change overview; the copy engine still
+/// compares bytes when it deploys.
+fn folder_fingerprints(path: &Path) -> BTreeMap<String, String>
+{
+    let Ok(files) = collect_files_recursive(path) else
+    {
+        return BTreeMap::new();
+    };
+    let mut fingerprints = BTreeMap::new();
+    for file in files.iter().filter(|file| file.is_file())
+    {
+        let Ok(relative) = file.strip_prefix(path) else
+        {
+            continue;
+        };
+        let name = relative.to_string_lossy().replace('\\', "/");
+        let Ok(metadata) = fs::metadata(file) else
+        {
+            continue;
+        };
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        fingerprints.insert(name, format!("{}:{modified}", metadata.len()));
+    }
+    return fingerprints;
+}
+
+fn fingerprint_drift(
+    recorded: &BTreeMap<String, String>,
+    current: &BTreeMap<String, String>,
+) -> LocalPackageDrift
+{
+    let mut changed = Vec::new();
+    let mut added = Vec::new();
+    let mut removed = Vec::new();
+    for (path, fingerprint) in current
+    {
+        match recorded.get(path)
+        {
+            Some(previous) if previous == fingerprint =>
+            {}
+            Some(_) => changed.push(path.clone()),
+            None => added.push(path.clone()),
+        }
+    }
+    for path in recorded.keys()
+    {
+        if !current.contains_key(path)
+        {
+            removed.push(path.clone());
+        }
+    }
+    return LocalPackageDrift {
+        changed,
+        added,
+        removed,
     };
 }
 
@@ -397,6 +498,62 @@ mod tests
         assert_eq!(missing.current_files, 0);
         assert!(!missing.in_profile);
         assert!(!missing.enabled);
+        assert!(
+            linked.drift.is_none(),
+            "a manifest without fingerprints cannot claim a file-level diff"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn dev_link_fingerprints_report_file_drift()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-dev-drift-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join("MyDevMod");
+        fs::create_dir_all(source.join("scripts")).expect("create source");
+        fs::write(source.join("scripts").join("a.cs"), b"abc").expect("write source");
+        fs::write(source.join("scripts").join("b.cs"), b"def").expect("write source");
+
+        let report = link_dev_folder(DevLinkRequest {
+            game_root: &root,
+            profile: "dev",
+            source: &source,
+            target: "CLEO",
+            id: Some("mymod"),
+            source_subpath: None,
+        })
+        .expect("link dev folder");
+        assert_eq!(report.files, 2);
+
+        let statuses = collect_local_packages(&root, "dev").expect("collect");
+        let status = statuses
+            .iter()
+            .find(|status| status.id == "mymod")
+            .expect("linked package");
+        let drift = status.drift.as_ref().expect("fingerprints are recorded");
+        assert!(
+            drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty(),
+            "a just-linked folder has no drift"
+        );
+
+        fs::write(source.join("scripts").join("a.cs"), b"abcd").expect("edit source");
+        fs::write(source.join("scripts").join("c.cs"), b"new").expect("add source");
+        fs::remove_file(source.join("scripts").join("b.cs")).expect("remove source");
+        let statuses = collect_local_packages(&root, "dev").expect("collect again");
+        let drift = statuses
+            .iter()
+            .find(|status| status.id == "mymod")
+            .expect("linked package")
+            .drift
+            .as_ref()
+            .expect("fingerprints are recorded");
+        assert_eq!(drift.changed, vec!["scripts/a.cs".to_string()]);
+        assert_eq!(drift.added, vec!["scripts/c.cs".to_string()]);
+        assert_eq!(drift.removed, vec!["scripts/b.cs".to_string()]);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

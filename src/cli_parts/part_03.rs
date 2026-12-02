@@ -40,7 +40,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  foreign state <installed.ini> [--json]   List the mods a Fluffy Manager installation records (names, install types, file counts); read-only",
     "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",
-    "  dev-status [profile] [--json]   List in-place packages (dev links, adopted folders) with current file counts, drift and profile state",
+    "  dev-status [profile] [--json]   List in-place packages (dev links, adopted folders) with current file counts, file-level drift since link and profile state",
     "  assets [profile] [--family <texture|model>] [--match <pattern>] [--from <mod-id>] [--external] [--json]   List the profile's content targets with their providers (the pick-list for compose); --external lists the game files external-tool steps declare they write",
     "  configs [profile] [--match <pattern>] [--from <mod-id>] [--json]   List the profile's key=value configs (ReShade/ENB presets, ini/cfg) with their setting counts",
     "  compose <output-dir> --take <target pattern> | --take-family <texture|model> [--from <mod-id>] ... [--skip <pattern>]... [--plan file] [--save-plan file] [--import] [--profile name] [--dry-run] [--json]   Build a package from files picked out of the profile (winner per target unless --from names a mod); --import adds it to the profile; plans replay a saved selection",

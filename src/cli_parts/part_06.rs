@@ -1133,8 +1133,41 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
             package.id, package.kind, missing, package.source, target, package.current_files
         );
         println!("    profile: {state}");
+        if let Some(drift) = &package.drift
+        {
+            let total = drift.changed.len() + drift.added.len() + drift.removed.len();
+            if total == 0
+            {
+                println!("    files: unchanged since link");
+            }
+            else
+            {
+                println!(
+                    "    files since link: {} changed, {} added, {} removed",
+                    drift.changed.len(),
+                    drift.added.len(),
+                    drift.removed.len()
+                );
+                print_drift_paths("changed", &drift.changed);
+                print_drift_paths("added", &drift.added);
+                print_drift_paths("removed", &drift.removed);
+            }
+        }
     }
     return Ok(());
+}
+
+/// Print at most a readable number of drifted paths per category.
+fn print_drift_paths(label: &str, paths: &[String])
+{
+    for path in paths.iter().take(20)
+    {
+        println!("      {label}: {path}");
+    }
+    if paths.len() > 20
+    {
+        println!("      {label}: … and {} more", paths.len() - 20);
+    }
 }
 
 /// Import a composed package into the library and add it to the profile it was
