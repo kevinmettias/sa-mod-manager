@@ -1404,3 +1404,15 @@ The window builds warning-free and the suite is green; interactive rendering
 was not exercised from this session. One new gate finding (a four-statement
 match arm) was fixed by extracting the loaded-diff handler, keeping the gate at
 its 400 baseline. Tests 460 unit + 38 smoke.
+
+Texture-pack curation gained exclusion: `compose --skip <pattern>` (repeatable,
+same wildcard rules as `--take`) applies to every pick, and plan documents
+accept a per-pick `skip` array that `--save-plan` writes and `--plan` replays,
+so a remix can take an asset family and leave out normal maps, readmes or one
+file. The engine filters matched targets before choosing providers, so skipped
+targets are never copied and the first-pick-wins rule is unchanged. Verified on
+the real SA stress profile: with `--take-family texture --skip '*_1a.txd'` the
+pick fell from 1,647 to 1,643, removing exactly the four matching files and
+nothing else. Unit plan round-trip covers the skip list; the compose smoke test
+now takes family textures minus one target. Tests 460 unit + 38 smoke; gate
+held at 400 blocking findings.

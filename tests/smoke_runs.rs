@@ -2435,6 +2435,32 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         "--from takes the named mod's copy"
     );
 
+    // A skip pattern curates the pick: family textures minus one target.
+    let skip_pack = root.join("skip_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            skip_pack.to_str().expect("path"),
+            "--take-family",
+            "texture",
+            "--skip",
+            "models/txd/skin.txd",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(
+        skip_pack.join("unique.txd").is_file(),
+        "unskipped texture is copied"
+    );
+    assert!(
+        !skip_pack.join("models").join("txd").join("skin.txd").exists(),
+        "a skipped target is left out of the package"
+    );
+
     let picked = root.join("picked_pack");
     let picked_output = run(
         &root,

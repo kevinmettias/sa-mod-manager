@@ -2993,6 +2993,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile: Option<String> = None;
     let mut output: Option<PathBuf> = None;
     let mut picks: Vec<ComposePick> = Vec::new();
+    let mut skips: Vec<String> = Vec::new();
     let mut save_plan: Option<PathBuf> = None;
     let mut import_after = false;
     let mut dry_run = false;
@@ -3010,6 +3011,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
                     pattern,
                     family: None,
                     from: None,
+                    skip: Vec::new(),
                 });
             }
             "--plan" => {
@@ -3024,6 +3026,12 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--save-plan needs a path"))?;
                 save_plan = Some(PathBuf::from(value));
             }
+            "--skip" => {
+                let pattern = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--skip needs a target pattern"))?;
+                skips.push(pattern);
+            }
             "--take-family" => {
                 let family = iter
                     .next()
@@ -3032,6 +3040,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
                     pattern: String::new(),
                     family: Some(family),
                     from: None,
+                    skip: Vec::new(),
                 });
             }
             "--from" => {
@@ -3078,6 +3087,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
         profile: profile.clone(),
         output,
         picks,
+        skips,
         dry_run,
     };
     let report = compose_package(&game_root, &options)?;

@@ -22,6 +22,9 @@ pub(crate) struct ComposePick
     /// extensions belong to it.
     pub(crate) family: Option<String>,
     pub(crate) from: Option<String>,
+    /// Targets this pick must leave out (normal maps, readmes, …), matched by
+    /// the same pattern rules as `pattern`.
+    pub(crate) skip: Vec<String>,
 }
 
 /// One pick as stored in a compose plan document.
@@ -34,6 +37,8 @@ pub(crate) struct ComposePlanPick
     pub(crate) family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) from: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) skip: Vec<String>,
 }
 
 /// A saved selection: replayable and shareable, so a curated texture pack is a
@@ -84,11 +89,13 @@ fn plan_pick_to_compose(index: usize, pick: ComposePlanPick) -> Result<ComposePi
             pattern,
             family: None,
             from: pick.from,
+            skip: pick.skip,
         }),
         (None, Some(family)) => Ok(ComposePick {
             pattern: String::new(),
             family: Some(family),
             from: pick.from,
+            skip: pick.skip,
         }),
         _ => Err(AppError::Usage(format!(
             "compose plan pick {} must have exactly one of `take` or `family`",
@@ -125,6 +132,10 @@ pub(crate) fn compose_plan_document(picks: &[ComposePick]) -> serde_json::Value
             {
                 object.insert("from".to_string(), serde_json::Value::String(from.clone()));
             }
+            if !pick.skip.is_empty()
+            {
+                object.insert("skip".to_string(), serde_json::json!(pick.skip));
+            }
             return serde_json::Value::Object(object);
         })
         .collect();
@@ -143,6 +154,8 @@ pub(crate) struct ComposeOptions
     pub(crate) profile: String,
     pub(crate) output: PathBuf,
     pub(crate) picks: Vec<ComposePick>,
+    /// Skip patterns applied to every pick (each pick may also carry its own).
+    pub(crate) skips: Vec<String>,
     pub(crate) dry_run: bool,
 }
 
@@ -230,6 +243,15 @@ pub(crate) fn compose_package(
                 .filter(|entry| winner_pattern_matches(&pick.pattern, &entry.target))
                 .collect(),
         };
+        let skip_patterns: Vec<&String> = pick.skip.iter().chain(options.skips.iter()).collect();
+        let matched: Vec<_> = matched
+            .into_iter()
+            .filter(|entry| {
+                !skip_patterns
+                    .iter()
+                    .any(|pattern| winner_pattern_matches(pattern, &entry.target))
+            })
+            .collect();
         if matched.is_empty()
         {
             let label = pick
@@ -423,11 +445,13 @@ mod tests
                 pattern: "models/txd/*.txd".to_string(),
                 family: None,
                 from: Some("alpha".to_string()),
+                skip: vec!["*_n.txd".to_string()],
             },
             ComposePick {
                 pattern: String::new(),
                 family: Some("texture".to_string()),
                 from: None,
+                skip: Vec::new(),
             },
         ];
         let document = compose_plan_document(&picks);
@@ -441,6 +465,7 @@ mod tests
         assert_eq!(round_tripped.len(), 2);
         assert_eq!(round_tripped[0].pattern, "models/txd/*.txd");
         assert_eq!(round_tripped[0].from.as_deref(), Some("alpha"));
+        assert_eq!(round_tripped[0].skip, vec!["*_n.txd".to_string()]);
         assert_eq!(round_tripped[1].family.as_deref(), Some("texture"));
     }
 
@@ -453,6 +478,7 @@ mod tests
                 take: None,
                 family: None,
                 from: None,
+                skip: Vec::new(),
             },
         );
         assert!(neither.is_err());
@@ -462,6 +488,7 @@ mod tests
                 take: Some("a".to_string()),
                 family: Some("texture".to_string()),
                 from: None,
+                skip: Vec::new(),
             },
         );
         assert!(both.is_err());

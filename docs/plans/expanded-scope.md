@@ -207,6 +207,14 @@ from, so a remixed texture pack becomes part of the running game without a
 separate import/profile-add (smoke-covered end to end: compose with `--import`,
 then `mod list` and the profile both show the new pack).
 
+Picks can also exclude targets: `--skip <pattern>` (repeatable, same pattern
+rules as `--take`) and an optional per-pick `skip` array in plan documents, so
+a texture remix can take a family and leave out normal maps, readmes or a
+specific file. Verified on the real SA stress profile: `--take-family texture
+--skip '*_1a.txd'` reduced 1,647 texture targets to 1,643, removing exactly the
+four `_1a.txd` files and nothing else; the saved-plan round trip carries the
+skip list.
+
 Selections are now documents: `compose … --save-plan <file>` writes the picks
 as a versioned `${version, picks:[{take|family, from?}]}` plan, and
 `compose <output> --plan <file>` replays it — so a curated texture pack is a
