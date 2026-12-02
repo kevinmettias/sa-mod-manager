@@ -1911,3 +1911,99 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
     assert!(String::from_utf8_lossy(&output.stdout).contains("unmatched: nothing/*.xyz"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn preset_mix_profile_records_chosen_overlay_values_as_patches()
+{
+    let root = temp_root("preset-mix-profile");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let alpha = root.join("alpha_src");
+    let beta = root.join("beta_src");
+    fs::create_dir_all(&alpha).expect("create fixture");
+    fs::create_dir_all(&beta).expect("create fixture");
+    fs::write(alpha.join("ReShade.ini"), "[GENERAL]\nKey=alpha\nShared=1\n")
+        .expect("write fixture");
+    fs::write(beta.join("ReShade.ini"), "[GENERAL]\nKey=beta\nShared=1\n")
+        .expect("write fixture");
+    let state = root.join(".sa-mod-manager");
+    let mut config_paths = Vec::new();
+    for (id, source, load_order) in [("alpha", &alpha, 100), ("beta", &beta, 200)]
+    {
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create fixture");
+        let config_path = dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        config_paths.push((load_order, config_path));
+    }
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("p.json"),
+        format!(
+            r#"{{"version":1,"name":"p","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
+            config_paths[1].1.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let root_text = root.to_str().expect("path");
+
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--from",
+            "alpha",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("operations: 1"));
+    let patches = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let patches = String::from_utf8_lossy(&patches.stdout);
+    assert!(patches.contains("ReShade.ini"), "{patches}");
+    assert!(patches.contains("set-key"), "{patches}");
+    assert!(patches.contains("alpha"), "{patches}");
+
+    // A dry run reports the same operation without writing a second patch.
+    run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--from",
+            "alpha",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+            "--dry-run",
+        ],
+    );
+    let again = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let again = String::from_utf8_lossy(&again.stdout);
+    assert_eq!(
+        again.matches("set-key").count(),
+        1,
+        "dry run wrote no extra patch: {again}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

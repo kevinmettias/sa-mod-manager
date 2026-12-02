@@ -806,33 +806,69 @@ fn handle_profile_patches_command(arguments: Vec<String>) -> Result<(), AppError
         println!("{target}:");
         for operation in operations.as_array().into_iter().flatten()
         {
-            let op = operation
-                .get("op")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("?");
-            let match_text = operation
-                .get("match")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("");
-            let line = operation
-                .get("line")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("");
-            if line.is_empty()
-            {
-                println!("  {op} `{match_text}`");
-            }
-            else if match_text.is_empty()
-            {
-                println!("  {op} `{line}`");
-            }
-            else
-            {
-                println!("  {op} `{match_text}` -> `{line}`");
-            }
+            print_patch_operation(operation);
         }
     }
     return Ok(());
+}
+
+/// One line of the `profile-patches` listing: key operations show their key,
+/// value and section; text operations show their match and replacement.
+fn print_patch_operation(operation: &serde_json::Value)
+{
+    let op = operation
+        .get("op")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("?");
+    let key = operation
+        .get("key")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    if !key.is_empty()
+    {
+        let value = operation
+            .get("value")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        let section = operation
+            .get("section")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        let scope = if section.is_empty() {
+            String::new()
+        } else {
+            format!(" [{section}]")
+        };
+        if value.is_empty()
+        {
+            println!("  {op}{scope} `{key}`");
+        }
+        else
+        {
+            println!("  {op}{scope} `{key}` = `{value}`");
+        }
+        return;
+    }
+    let match_text = operation
+        .get("match")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    let line = operation
+        .get("line")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    if line.is_empty()
+    {
+        println!("  {op} `{match_text}`");
+    }
+    else if match_text.is_empty()
+    {
+        println!("  {op} `{line}`");
+    }
+    else
+    {
+        println!("  {op} `{match_text}` -> `{line}`");
+    }
 }
 
 fn handle_profile_unpatch_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -380,7 +380,7 @@ fn relative_target_path(target: &str) -> Result<PathBuf, AppError>
 }
 
 /// The profile's enabled mods with their roots, in load order.
-fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>, AppError>
+pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>, AppError>
 {
     let path = state_directory(game_root)
         .join("profiles")

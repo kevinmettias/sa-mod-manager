@@ -1099,3 +1099,15 @@ non-archive file being ignored. This is the groundwork for importing a scanned
 set as library entries; reading `installed.ini` still waits on understanding
 its per-file suffix. Tests 449 unit + 27 smoke, gate held at 400 blocking
 findings.
+
+E2 gained profile-level preset mixing: `preset mix-profile <profile> --target
+<game-relative config> --from <mod-id> [--only <Section/Key>|Key]...`
+locates both providers of a deployed config (winner as base, the named losing
+provider as overlay), takes the chosen differing values and records them as
+`set-key` profile patches applied after copies — ReShade/ENB remixing inside
+the profile model without materializing a file. Verified on the real SA stress
+profile (`alsoft.ini`: one `[eax] enable=true` patch written from earshotmod's
+copy, then removed via profile-unpatch), with a smoke test proving the patch
+lands and a dry run adds none. `profile-patches` now prints key operations with
+key/value/section instead of empty backticks. Tests 449 unit + 28 smoke, gate
+held at 400 blocking findings.

@@ -145,7 +145,7 @@ pub(crate) fn mix_presets(
 
 /// The `set-key` operations a mix would apply, plus any selector that named
 /// nothing in the overlay.
-fn selected_mix_patches(
+pub(crate) fn selected_mix_patches(
     base_text: &str,
     overlay: &[PresetEntry],
     selectors: &[String],

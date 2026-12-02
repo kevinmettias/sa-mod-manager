@@ -2489,6 +2489,9 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut dry_run = false;
     let mut output: Option<PathBuf> = None;
     let mut target: Option<String> = None;
+    let mut overlay_from: Option<String> = None;
+    let mut profile: Option<String> = None;
+    let mut game_root = default_game_root_path();
     let mut only: Vec<String> = Vec::new();
     let mut positional: Vec<String> = Vec::new();
     while let Some(argument) = iter.next()
@@ -2508,6 +2511,24 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--target needs a game-relative path"))?;
                 target = Some(value);
+            }
+            "--from" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--from needs a mod id"))?;
+                overlay_from = Some(value);
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
             }
             "--only" => {
                 let value = iter
@@ -2535,8 +2556,20 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                 dry_run,
             },
         ),
+        "mix-profile" => {
+            let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+            handle_preset_mix_profile(PresetProfileRequest {
+                game_root: &game_root,
+                profile: &profile,
+                target,
+                overlay_from,
+                only: &only,
+                dry_run,
+                json,
+            })
+        }
         other => Err(AppError::Usage(format!(
-            "unknown preset subcommand `{other}`; expected inspect, diff, mix or export-patches"
+            "unknown preset subcommand `{other}`; expected inspect, diff, mix, export-patches or mix-profile"
         ))),
     };
 }
@@ -2904,6 +2937,67 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
             archive.entries,
             archive.shape.as_deref().unwrap_or("unknown")
         );
+    }
+    return Ok(());
+}
+
+struct PresetProfileRequest<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    target: Option<String>,
+    overlay_from: Option<String>,
+    only: &'a [String],
+    dry_run: bool,
+    json: bool,
+}
+
+fn handle_preset_mix_profile(request: PresetProfileRequest<'_>) -> Result<(), AppError>
+{
+    let Some(target) = request.target else {
+        return Err(usage_error("preset mix-profile needs --target <game-relative path>"));
+    };
+    let Some(overlay_from) = request.overlay_from else {
+        return Err(usage_error(
+            "preset mix-profile needs --from <mod-id> (the losing provider to remix from)",
+        ));
+    };
+    let report = mix_profile_preset(MixProfilePresetRequest {
+        game_root: request.game_root,
+        profile: request.profile,
+        target: &target,
+        overlay_mod: &overlay_from,
+        selectors: request.only,
+        dry_run: request.dry_run,
+    })?;
+    if request.json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "target: {} (winner {})",
+        report.target, report.base_mod
+    );
+    println!("overlay: {}", report.overlay_mod);
+    println!("operations: {}", report.operations);
+    for key in &report.unmatched_keys
+    {
+        println!("unmatched key: {key}");
+    }
+    for selector in &report.unmatched_selectors
+    {
+        println!("selector matched nothing: {selector}");
+    }
+    if report.applied
+    {
+        println!("patches written to profile {}", report.profile);
+    }
+    else
+    {
+        println!("dry run: no patches written");
     }
     return Ok(());
 }

@@ -1,0 +1,141 @@
+use crate::planning::{
+    IndexedMod, apply_line_patches, build_content_index, locate_source_for_target, parse_preset,
+    selected_mix_patches,
+};
+use crate::prelude::{
+    AppError, AddProfilePatch, MAX_CONTROL_FILE_BYTES, add_profile_patch, normalize_path,
+    read_capped,
+};
+use crate::workspace::compose::profile_mods;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// The result of mixing one profile provider's config values into another's.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetProfileMix
+{
+    pub(crate) profile: String,
+    pub(crate) target: String,
+    /// The provider whose file the run writes (the profile winner).
+    pub(crate) base_mod: String,
+    /// The losing provider whose values are taken.
+    pub(crate) overlay_mod: String,
+    pub(crate) operations: usize,
+    pub(crate) unmatched_keys: Vec<String>,
+    pub(crate) unmatched_selectors: Vec<String>,
+    pub(crate) applied: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MixProfilePresetRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) target: &'a str,
+    pub(crate) overlay_mod: &'a str,
+    pub(crate) selectors: &'a [String],
+    pub(crate) dry_run: bool,
+}
+
+/// Remix a config the profile already deploys: take chosen settings from a
+/// losing provider's copy of `target` and record them as profile patches, which
+/// the run applies on top of the winner's copy. This is preset mixing for
+/// ReShade/ENB and any other key=value config without writing a new file.
+pub(crate) fn mix_profile_preset(
+    request: MixProfilePresetRequest<'_>,
+) -> Result<PresetProfileMix, AppError>
+{
+    let game_root = request.game_root;
+    let profile = request.profile;
+    let overlay_mod = request.overlay_mod;
+    let selectors = request.selectors;
+    let dry_run = request.dry_run;
+    let target = normalize_path(request.target);
+    let mods = profile_mods(game_root, profile)?;
+    let index = build_content_index(&mods);
+    let Some(entry) = index
+        .entries
+        .iter()
+        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
+    else {
+        return Err(AppError::Usage(format!(
+            "no content target `{target}` in profile {profile}"
+        )));
+    };
+    let Some(base_mod) = entry.providers.last().cloned() else {
+        return Err(AppError::Usage(format!("`{target}` has no provider")));
+    };
+    let Some(overlay_id) = entry
+        .providers
+        .iter()
+        .find(|id| id.eq_ignore_ascii_case(overlay_mod))
+        .cloned()
+    else {
+        return Err(AppError::Usage(format!(
+            "`{overlay_mod}` does not provide `{target}` (providers: {})",
+            entry.providers.join(", ")
+        )));
+    };
+    if base_mod.eq_ignore_ascii_case(&overlay_id)
+    {
+        return Err(AppError::Usage(format!(
+            "`{overlay_mod}` is the winner for `{target}`; name a losing provider as the overlay"
+        )));
+    }
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let base_source = source_for(&by_id, &base_mod, &target)?;
+    let overlay_source = source_for(&by_id, &overlay_id, &target)?;
+    let base_text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
+    let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+    let overlay_entries = parse_preset(&overlay_text);
+    let (patches, unmatched_selectors) = selected_mix_patches(&base_text, &overlay_entries, selectors);
+    let outcome = apply_line_patches(&base_text, &patches);
+    if !dry_run
+    {
+        for patch in &patches
+        {
+            add_profile_patch(AddProfilePatch {
+                game_root,
+                profile_name: profile,
+                target: &target,
+                operation: "set-key",
+                match_text: None,
+                line: None,
+                key: patch.key.as_deref(),
+                value: patch.value.as_deref(),
+                section: patch.section.as_deref(),
+            })?;
+        }
+    }
+    return Ok(PresetProfileMix {
+        profile: profile.to_string(),
+        target,
+        base_mod,
+        overlay_mod: overlay_id,
+        operations: patches.len(),
+        unmatched_keys: outcome.unmatched,
+        unmatched_selectors,
+        applied: !dry_run,
+    });
+}
+
+fn source_for(
+    by_id: &BTreeMap<String, &IndexedMod>,
+    mod_id: &str,
+    target: &str,
+) -> Result<std::path::PathBuf, AppError>
+{
+    let Some(indexed) = by_id.get(&mod_id.to_ascii_lowercase()) else {
+        return Err(AppError::Usage(format!("mod `{mod_id}` is not enabled")));
+    };
+    let Some(source) = locate_source_for_target(indexed, target) else {
+        return Err(AppError::Usage(format!(
+            "`{mod_id}` no longer provides a source file for `{target}`"
+        )));
+    };
+    return Ok(source);
+}

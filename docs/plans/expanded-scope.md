@@ -122,6 +122,17 @@ texture targets from clean loose content, while GTA V reports
 `unmatched: family:texture` because its textures live inside `.rpf`/manual
 OpenIV steps — an honest result of the evidence-scoped mapping.
 
+Preset mixing is now part of the profile model too:
+`preset mix-profile <profile> --target <game-relative config> --from
+<mod-id> [--only <Section/Key>|Key]... [--dry-run]` finds both providers of a
+config the profile deploys, takes the chosen values from the named (losing)
+provider and records them as `set-key` profile patches, which a run applies on
+top of the winner's copy — Deep ReShade/ENB remixing without writing a new
+file. Verified on the real SA profile (`alsoft.ini`: winner nextgen weapon
+sounds, overlay earshotmod, one `[eax] enable=true` patch written, then
+removed); the smoke suite proves the patch lands and a dry run adds none, and
+`profile-patches` now prints key operations with their key/value/section.
+
 Selections are now documents: `compose … --save-plan <file>` writes the picks
 as a versioned `${version, picks:[{take|family, from?}]}` plan, and
 `compose <output> --plan <file>` replays it — so a curated texture pack is a
