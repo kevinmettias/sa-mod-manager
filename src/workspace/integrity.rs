@@ -204,6 +204,7 @@ mod tests
             available_options: Vec::new(),
             notes: Vec::new(),
             readme_order: Vec::new(),
+            readme_conflicts: Vec::new(),
             install_roots: Vec::new(),
         };
 

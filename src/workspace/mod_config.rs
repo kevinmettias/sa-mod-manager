@@ -37,6 +37,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     write_mod_config_package_metadata(&mut file, report)?;
     write_mod_config_options(&mut file, report)?;
     write_mod_config_readme_order(&mut file, report)?;
+    write_mod_config_readme_conflicts(&mut file, report)?;
     write_mod_config_notes(&mut file, report)?;
     writeln!(file, "  ]")?;
     writeln!(file, "}}")?;
@@ -595,6 +596,53 @@ pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<Re
         });
     }
     return entries;
+}
+
+/// Readme lines that declare another mod incompatible become structured data,
+/// so preflight can warn when the named mod is enabled next to this one.
+pub(crate) fn readme_conflict_entries(instructions: &[ReadmeInstruction]) -> Vec<ReadmeConflictEntry>
+{
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut entries = Vec::new();
+    for instruction in instructions
+    {
+        if instruction.action != ReadmeAction::Conflict
+        {
+            continue;
+        }
+        let text = instruction.text.trim();
+        if text.len() < 4 || !seen.insert(text.to_ascii_lowercase())
+        {
+            continue;
+        }
+        entries.push(ReadmeConflictEntry {
+            text: text.to_string(),
+            evidence: format!(
+                "{} line {}",
+                instruction.source_readme, instruction.line_number
+            ),
+        });
+    }
+    return entries;
+}
+
+fn write_mod_config_readme_conflicts(
+    file: &mut Vec<u8>,
+    report: &PackageReport,
+) -> Result<(), AppError>
+{
+    let entries = readme_conflict_entries(&report.readme_instructions);
+    let text = serde_json::to_string(&entries)
+        .map_err(|err| AppError::Tool(format!("serialize readme conflicts: {err}")))?;
+    if entries.is_empty()
+    {
+        writeln!(file, "  \"readme_conflicts\": [],")?;
+    }
+    else
+    {
+        writeln!(file, "  \"readme_conflicts\": {text},")?;
+    }
+    return Ok(());
 }
 
 fn write_mod_config_readme_order(
@@ -1236,5 +1284,30 @@ mod tests
         assert_eq!(entries[1].kind, "before");
         assert_eq!(entries[1].target, "Overlay Loader");
         assert!(entries[1].evidence.contains("line 11"));
+    }
+
+    #[test]
+    fn readme_conflict_instructions_become_entries()
+    {
+        let conflict = |text: &str, line: usize| ReadmeInstruction {
+            source_readme: "Incompatible Mods.txt".to_string(),
+            line_number: line,
+            action: ReadmeAction::Conflict,
+            source: None,
+            target: None,
+            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            text: text.to_string(),
+            normalized_text: text.to_ascii_lowercase(),
+            confidence_reasons: Vec::new(),
+        };
+        let entries = readme_conflict_entries(&[
+            conflict("-DXVK, DxWrapper", 2),
+            conflict("-DXVK, DxWrapper", 2),
+            conflict("These mods are not compatible", 1),
+        ]);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].text, "-DXVK, DxWrapper");
+        assert!(entries[0].evidence.contains("line 2"));
+        assert_eq!(entries[1].text, "These mods are not compatible");
     }
 }

@@ -29,6 +29,9 @@ pub(crate) struct ModConfigJson
     /// Load-order constraints the package's readme states ("load after X"),
     /// kept as data so the generic solver can consume the author's evidence.
     pub(crate) readme_order: Vec<ReadmeOrderEntry>,
+    /// Incompatibilities the package's own readme declares, kept as data so
+    /// preflight can warn when a named mod is enabled next to this one.
+    pub(crate) readme_conflicts: Vec<ReadmeConflictEntry>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
 }
 
@@ -38,5 +41,14 @@ pub(crate) struct ReadmeOrderEntry
     /// `after` for "load after"/"priority after".
     pub(crate) kind: String,
     pub(crate) target: String,
+    pub(crate) evidence: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReadmeConflictEntry
+{
+    /// The author's line as written (e.g. `-Latest FusionFix version …`).
+    pub(crate) text: String,
+    /// File and line the statement came from.
     pub(crate) evidence: String,
 }

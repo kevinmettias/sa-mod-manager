@@ -2340,3 +2340,21 @@ missing, conflicts 162, doctor 0/0). Unit test pins the ancestor rule,
 including an option equal to a candidate (not an ancestor) and unrelated
 option folders. The stress-test open-finding entry is marked done. Tests 501
 unit + 48 smoke; clippy 0; gate 397.
+
+Author-declared incompatibilities are now checked against the enabled
+profile. Import persists each readme conflict line as `readme_conflicts`
+(text plus file/line evidence), and preflight compares every line with the
+other enabled mods: a shared distinctive token in the mod's id or name warns
+("`icenhancer…` readme lists `gtaiv.eflc.fusionfix-v5.1.2` as incompatible:
+-Latest FusionFix version … (Incompatible Mods.txt line N)"). Numeric
+fragments, short words and generic vocabulary (enb, reshade, shader, preset,
+settings, …) are ignored, so "any other ENB preset" cannot accuse every ENB
+mod. Real data: the IV profile gains four evidence-backed warnings — three
+enabled FusionFix variants versus the FusionFix line (the author's "old
+version is still compatible" nuance remains in the quote) and the enabled
+stutter/DXVK fix versus the DXVK line — with no ENB false positives;
+preflight 30 → 34 warnings, doctor 0/0 and plan 79/763 unchanged. The state
+schema documents the field; unit tests cover token matching (generic-word
+negatives, FusionFix and DXVK positives) and conflict-entry extraction, and a
+smoke test proves the preflight warning end to end. Tests 503 unit + 49 smoke;
+clippy 0; gate 397.

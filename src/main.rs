@@ -43,7 +43,7 @@ mod prelude
         PackageShape, PackageSummary, classify_package_shape,
         PlanBuildCollections, PlanBuildContext, ProfileJson, ProfileModActivation, ProfileModEntry,
         ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind,
-        ReadmeOrderEntry,
+        ReadmeConflictEntry, ReadmeOrderEntry,
         ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
         SavePolicy, TargetKind,
     };

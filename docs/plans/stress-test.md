@@ -1268,6 +1268,21 @@ and the mod imported with **zero roots** (plan 76/760). The sample stayed at
 12 with content-detected documents ordered first, and the underlying option
 ancestor bug is fixed below.
 
+### F67. Author-declared incompatibilities were evidence only, never checked (fixed)
+
+F64 made the incompatibility list visible in the mod's notes, but nothing
+compared it with the enabled profile. Import now persists the author's lines
+as `readme_conflicts` (`text` + file/line evidence), and preflight warns when
+another enabled mod's id or name shares a distinctive token with a line —
+numeric fragments, short words and generic vocabulary (enb, reshade, shader,
+preset, settings, …) are ignored so "any other ENB preset" cannot accuse every
+ENB mod. On the real IV profile this yields four evidence-backed warnings:
+the FusionFix line flags all three enabled FusionFix variants (the author's
+"old version is still compatible" nuance stays in the quoted line), and the
+DXVK line flags the enabled stutter/DXVK fix. No ENB mod was falsely accused;
+preflight warnings went 30 → 34 and doctor/plan are unchanged (0/0;
+79/763, 0 missing).
+
 ## Open GTA IV findings
 
 - ~~Readme-vs-plan reconciliation is fragile when many option readmes are

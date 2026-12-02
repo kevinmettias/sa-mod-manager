@@ -316,6 +316,7 @@ pub(crate) fn preflight_profile_verified(
     push_stale_step_choice_warning(&mut outcome, game_root, profile_name);
 
     push_declared_findings(&mut outcome, game_root, profile_name);
+    push_readme_conflict_warnings(&mut outcome, &profile);
 
     outcome.blockers.sort();
     outcome.blockers.dedup();
@@ -505,6 +506,98 @@ fn push_declared_findings(outcome: &mut PreflightOutcome, game_root: &Path, prof
     }
 }
 
+/// Words too generic to identify a mod in an author's incompatibility line;
+/// matching them would warn about unrelated mods.
+const GENERIC_README_CONFLICT_WORDS: [&str; 19] = [
+    "with", "from", "version", "latest", "other", "files", "file", "folder", "mods", "mod",
+    "the", "and", "enb", "reshade", "preset", "presets", "shader", "shaders", "settings",
+];
+
+struct EnabledModFacts
+{
+    id: String,
+    name: Option<String>,
+    conflicts: Vec<ReadmeConflictEntry>,
+}
+
+/// The package's own readme can name mods it considers incompatible. Compare
+/// each author line with the other enabled mods and warn on a plausible name
+/// match, carrying the author's line as evidence; the manager cannot know
+/// whether every variant/version mentioned is present, so this is a warning.
+fn push_readme_conflict_warnings(outcome: &mut PreflightOutcome, profile: &ProfileJson)
+{
+    let mut mods = Vec::new();
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        mods.push(EnabledModFacts {
+            id: config.id,
+            name: config.name,
+            conflicts: config.readme_conflicts,
+        });
+    }
+    for owner in &mods
+    {
+        push_owner_readme_conflicts(outcome, owner, &mods);
+    }
+}
+
+fn push_owner_readme_conflicts(
+    outcome: &mut PreflightOutcome,
+    owner: &EnabledModFacts,
+    mods: &[EnabledModFacts],
+)
+{
+    for conflict in &owner.conflicts
+    {
+        let line = conflict.text.to_ascii_lowercase();
+        for other in mods.iter().filter(|other| other.id != owner.id)
+        {
+            if !mod_named_in_readme_conflict(&line, other)
+            {
+                continue;
+            }
+            outcome.warnings.push(format!(
+                "`{}` readme lists `{}` as incompatible: {} ({}); disable one or review the mod's instructions",
+                owner.id, other.id, conflict.text, conflict.evidence
+            ));
+        }
+    }
+}
+
+fn mod_named_in_readme_conflict(line: &str, other: &EnabledModFacts) -> bool
+{
+    if tokens_mentioned_in_line(line, &other.id)
+    {
+        return true;
+    }
+    return other
+        .name
+        .as_deref()
+        .is_some_and(|name| tokens_mentioned_in_line(line, name));
+}
+
+/// Whether any distinctive token of `haystack` appears as a whole word in the
+/// lowercased line. Numeric fragments, short words and generic mod vocabulary
+/// are ignored, so "other ENB preset" cannot accuse every ENB mod.
+fn tokens_mentioned_in_line(line: &str, haystack: &str) -> bool
+{
+    let words: BTreeSet<&str> = line
+        .split(|character: char| !character.is_alphanumeric())
+        .collect();
+    let lower = haystack.to_ascii_lowercase();
+    return lower
+        .split(|character: char| !character.is_alphanumeric())
+        .any(|token| {
+            token.len() >= 4
+                && !token.chars().all(|character| character.is_ascii_digit())
+                && !GENERIC_README_CONFLICT_WORDS.contains(&token)
+                && words.contains(token)
+        });
+}
+
 fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &DeclaredRequirement)
 {
     match requirement.status.as_str()
@@ -575,6 +668,36 @@ fn path_matches_option(path: &str, option: &str) -> bool
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn readme_conflict_names_match_whole_distinctive_tokens()
+    {
+        let enb = EnabledModFacts {
+            id: "1464389030_simple_enb1.2by_danvsw".to_string(),
+            name: Some("Simple ENB".to_string()),
+            conflicts: Vec::new(),
+        };
+        // "ENB" alone is generic vocabulary; it must not accuse every ENB mod.
+        assert!(!mod_named_in_readme_conflict("any other enb preset", &enb));
+
+        let fusion = EnabledModFacts {
+            id: "gtaiv.eflc.fusionfix-v5.1.2".to_string(),
+            name: Some("FusionFix".to_string()),
+            conflicts: Vec::new(),
+        };
+        assert!(mod_named_in_readme_conflict(
+            "-latest fusionfix version with color filters and new graphic settings",
+            &fusion
+        ));
+        assert!(!mod_named_in_readme_conflict("-dxvk, dxwrapper, wined3d", &fusion));
+
+        let dxvk = EnabledModFacts {
+            id: "stutter_and_low_fps_fix_dxvk_2.3_stable".to_string(),
+            name: None,
+            conflicts: Vec::new(),
+        };
+        assert!(mod_named_in_readme_conflict("-dxvk, dxwrapper", &dxvk));
+    }
 
     #[test]
     fn review_gating_names_only_unapproved_risky_shapes()

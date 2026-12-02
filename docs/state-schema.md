@@ -160,6 +160,11 @@ the profile's fields > the settings file > the install's default.
   (`kind: "after"`, the named `target`, and the `evidence` line). The load-order
   solver consumes them as `readme` edges; a target no enabled mod matches is
   reported as `missing-mod`.
+- `readme_conflicts` records incompatibilities the package's own readme states
+  (`text` is the author's line, `evidence` names its file and line). Preflight
+  warns when another enabled mod's name or id tokens appear in one of these
+  lines, carrying the author's text as evidence; the statement itself is never
+  treated as a hard block.
 - `available_options` lists detected option groups a profile may include
   (`--include` or the profile option list): quality tiers, variants and
   distribution modes. `generated_options` records the last analysis snapshot:

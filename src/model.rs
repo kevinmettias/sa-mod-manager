@@ -7,7 +7,9 @@ mod rules;
 mod save;
 
 pub(crate) use app_error::{AppError, AppErrorKind, ErrorContext};
-pub(crate) use config::{ModConfigJson, ModInstallRootJson, ReadmeOrderEntry};
+pub(crate) use config::{
+    ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
+};
 pub(crate) use install::{
     CompletedPlanParts, CopyJournalContext, InstallApplyState, InstallOperation, InstallPlan,
     PlanBuildCollections, PlanBuildContext, RunApplyState, RunInstallContext, TargetKind,

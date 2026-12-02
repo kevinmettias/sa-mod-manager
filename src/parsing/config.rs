@@ -222,6 +222,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         available_options: raw.available_options,
         notes: raw.notes,
         readme_order: raw.readme_order,
+        readme_conflicts: raw.readme_conflicts,
         install_roots,
     });
 }
@@ -253,6 +254,8 @@ struct ModConfigJsonFile
     notes: Vec<String>,
     #[serde(default)]
     readme_order: Vec<ReadmeOrderEntry>,
+    #[serde(default)]
+    readme_conflicts: Vec<ReadmeConflictEntry>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
 }
