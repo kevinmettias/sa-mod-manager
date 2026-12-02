@@ -1327,3 +1327,14 @@ builds and the full suite is green, though interactive rendering was not
 exercised from this session. Also cleared three unused prelude re-exports so
 the build is warning-free again. Tests 458 unit + 34 smoke; gate held at 400
 blocking findings.
+
+Fine-grained manual patching reached the UI: every line in the Conflicts tab's
+inline preview now carries a **Take mine** button that records just that
+key/value as a `set-key` profile patch, while the file-level **Keep mine**
+stays for taking all of a mod's losing values at once. Both go through the
+same patch-document path: the single-value document is built by a shared
+helper (`single_value_patch_document`) that emits the exact portable shape the
+patch parser reads, and a unit test parses it back and checks
+`op`/`key`/`value`. The UI build is warning-free and the suite is green;
+interactive rendering was not exercised from this session. Tests 459 unit + 34
+smoke; gate held at 400 blocking findings.

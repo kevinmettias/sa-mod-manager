@@ -169,7 +169,10 @@ patch:
    this mod's losing keyed lines (winner line number and text beside its own)
    beneath the header, capped at 40 lines; "Keep mine" and the preview draw
    from one shared filter (`losing_differences_for_mod`), so what is shown is
-   exactly what a patch would keep.
+   exactly what a patch would keep. Every previewed line also has a **Take
+   mine** button that records only that key/value as a `set-key` patch
+   (`single_value_patch_document`), giving per-setting manual patching without
+   taking the rest of the mod's file.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]

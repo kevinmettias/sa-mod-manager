@@ -1696,6 +1696,22 @@ pub(crate) fn patch_template_for_target(
     });
 }
 
+/// A one-setting patch document for a key/value line the user chose to keep
+/// from a losing provider — the same `set-key` shape `profile-import-patches`
+/// reads, so the Conflicts tab's per-line action and the bulk template agree.
+pub(crate) fn single_value_patch_document(target: &str, key: &str, value: &str) -> serde_json::Value
+{
+    let mut targets = serde_json::Map::new();
+    targets.insert(
+        target.to_string(),
+        serde_json::json!([{ "op": "set-key", "key": key, "value": value }]),
+    );
+    let mut document = serde_json::Map::new();
+    document.insert("version".to_string(), serde_json::json!(1));
+    document.insert("patches".to_string(), serde_json::Value::Object(targets));
+    return serde_json::Value::Object(document);
+}
+
 fn is_text_conflict_target(target: &str) -> bool
 {
     let extension = target.rsplit_once('.').map(|(_, extension)| extension);
@@ -1901,5 +1917,36 @@ mod losing_difference_tests
         let winner_differences =
             losing_differences_for_mod(&explanation, "b", "modloader/shared/settings.ini");
         assert!(winner_differences.is_empty(), "the winner is not a loser");
+    }
+}
+
+#[cfg(test)]
+mod single_value_patch_tests
+{
+    use super::*;
+
+    #[test]
+    fn a_single_value_patch_is_a_valid_set_key_document()
+    {
+        let document = single_value_patch_document(
+            "modloader/shared/settings.ini",
+            "quality",
+            "2",
+        );
+        let extra: BTreeMap<String, serde_json::Value> = document
+            .as_object()
+            .map(|object| {
+                object
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let patches = parse_profile_patches(&extra).expect("parses as profile patches");
+        assert!(patches.contains_key("modloader/shared/settings.ini"));
+        let operation = &document["patches"]["modloader/shared/settings.ini"][0];
+        assert_eq!(operation["op"], "set-key");
+        assert_eq!(operation["key"], "quality");
+        assert_eq!(operation["value"], "2");
     }
 }

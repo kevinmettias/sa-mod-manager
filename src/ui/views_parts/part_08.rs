@@ -165,10 +165,14 @@ impl SanAndreasModUi
             .mod_info
             .as_ref()
             .and_then(|details| details.conflict_preview.as_ref());
-        if let Some((target, differences)) = preview
+        let take = if let Some((target, differences)) = preview
         {
-            Self::mod_details_conflict_preview(ui, target, differences);
+            Self::mod_details_conflict_preview(ui, target, differences)
         }
+        else
+        {
+            None
+        };
         let mut keep: Option<String> = None;
         let mut values: Option<String> = None;
         egui::ScrollArea::vertical()
@@ -242,15 +246,25 @@ impl SanAndreasModUi
         {
             self.load_conflict_values(id, &target);
         }
+        if let Some((target, line_text)) = take
+        {
+            self.keep_conflict_line(&target, &line_text);
+        }
     }
 
     /// Inline evidence for one conflicted file: the keyed lines this mod sets
     /// that the winner overrides, capped so a large token table cannot flood
-    /// the tab while it stays readable at a glance.
-    fn mod_details_conflict_preview(ui: &mut egui::Ui, target: &str, differences: &[ProviderDifference])
+    /// the tab while it stays readable at a glance. Returns the line whose
+    /// "Take mine" button was clicked as `(target, line text)`.
+    fn mod_details_conflict_preview(
+        ui: &mut egui::Ui,
+        target: &str,
+        differences: &[ProviderDifference],
+    ) -> Option<(String, String)>
     {
         ui.separator();
         ui.strong(format!("This mod's values in {target}"));
+        let mut take: Option<(String, String)> = None;
         let mut shown = 0;
         for difference in differences
         {
@@ -264,15 +278,27 @@ impl SanAndreasModUi
                     ui.weak(format!(
                         "capped at {MOD_CONFLICT_PREVIEW_PAIRS} lines; `conflicts --diff` shows the rest"
                     ));
-                    return;
+                    return take;
                 }
                 let key = key_value_of_line(&loser.text)
                     .map(|(key, _)| key)
                     .unwrap_or_else(|| loser.text.trim().to_string());
-                ui.monospace(format!(
-                    "override `{key}`: winner L{} {} / mine L{} {}",
-                    winner.line, winner.text, loser.line, loser.text
-                ));
+                ui.horizontal(|ui| {
+                    let take_clicked = ui
+                        .small_button("Take mine")
+                        .on_hover_text(
+                            "Keep this line's value as a profile patch applied after all copies",
+                        )
+                        .clicked();
+                    if take_clicked
+                    {
+                        take = Some((target.to_string(), loser.text.clone()));
+                    }
+                    ui.monospace(format!(
+                        "override `{key}`: winner L{} {} / mine L{} {}",
+                        winner.line, winner.text, loser.line, loser.text
+                    ));
+                });
                 shown += 1;
             }
         }
@@ -280,6 +306,7 @@ impl SanAndreasModUi
         {
             ui.weak("No keyed lines differ for this mod in this file.");
         }
+        return take;
     }
 
     fn mod_details_roots_tab(&mut self, ui: &mut egui::Ui, id: &str)
