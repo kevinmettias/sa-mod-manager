@@ -311,6 +311,22 @@ impl SanAndreasModUi
                         report.steps.shared, report.steps.decided, report.steps.undecided
                     ));
                 }
+                if !report.cross_kind.is_empty()
+                {
+                    ui.weak(format!(
+                        "{} file(s) are copied and also written by an external-tool step (the step overwrites the copy; apply one)",
+                        report.cross_kind.len()
+                    ));
+                    for collision in report.cross_kind.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
+                    {
+                        ui.monospace(format!(
+                            "{} (copied: {}; step: {})",
+                            collision.target,
+                            collision.copies.join(", "),
+                            collision.steps.join(", ")
+                        ));
+                    }
+                }
                 let pairs = &report.pairs;
                 if pairs.is_empty()
                 {

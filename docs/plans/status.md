@@ -2473,3 +2473,11 @@ the same name) names files the query matches that a copy and a step both
 claim. Verified on the real GTA IV profile: one explanation shows the two
 copies, their winner, the external target and the collision line. Tests 511
 unit + 49 smoke; clippy 0; gate 397.
+
+The profile's "Conflict pairs" panel now shows copy-vs-step collisions: the
+panel lists "N file(s) are copied and also written by an external-tool step"
+with the copy and step provider sets (capped like the pair rows), and the
+report status line counts them alongside pairs and shared step targets.
+Compile-checked like the rest of the details pane; the CLI surfaces were
+verified on the real GTA IV profile in the previous tick. Tests 511 unit + 49
+smoke; clippy 0; gate 397.

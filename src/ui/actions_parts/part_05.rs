@@ -585,9 +585,10 @@ impl SanAndreasModUi
             {
                 self.last_error = None;
                 self.status = format!(
-                    "{profile}: {} conflict pair(s), {} shared external-tool target(s)",
+                    "{profile}: {} conflict pair(s), {} shared external-tool target(s), {} copy-vs-step file(s)",
                     report.pairs.len(),
-                    report.steps.shared
+                    report.steps.shared,
+                    report.cross_kind.len()
                 );
                 self.conflict_report = Some(report);
             }
