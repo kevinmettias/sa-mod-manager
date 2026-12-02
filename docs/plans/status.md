@@ -1246,3 +1246,13 @@ for GTA V; `preset diff-profile` resolves the SA `alsoft.ini` conflict; and the
 DMC5 foreign readers stay healthy (22 archives, 6 installed mods, 433 files).
 No defects; the stress-test health section now records the current numbers. No
 code change; suite and gate unchanged.
+
+E3 UI picker landed: the mod-details window (Roots tab) now computes the
+selected mod's content targets in the profile when the window opens
+(`list_profile_assets` with a `from_mod` filter, capped at 200) and lists them
+under a collapsible `Compose assets (N)` section; each row's copy button puts
+`--take "<target>" --from <id>` on the clipboard, the exact arguments `compose`
+accepts, so a texture-pack remix is built straight from the mod you are
+inspecting. No new semantics — the list is the same evidence `assets --from`
+prints, surfaced where the decision is made. Full suite green (453 unit + 31
+smoke) and the gate holds at 400 blocking with no new findings.

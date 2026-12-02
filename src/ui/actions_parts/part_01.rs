@@ -4,6 +4,8 @@ const MILLISECONDS_PER_SECOND: u64 = 1000;
 const README_ACCEPT_MAX_BYTES: u64 = 64 * 1024;
 const RUN_OUTCOME_JOURNAL_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_MOD_DETAILS_READMES: usize = 12;
+/// How many of a mod's content targets the details window lists for copying.
+const MOD_COMPOSE_TARGETS_LIMIT: usize = 200;
 #[cfg(test)]
 const TEST_PID: u32 = 1234;
 #[cfg(test)]
@@ -219,6 +221,23 @@ impl SanAndreasModUi
             .map(|meta| meta.note.clone())
             .unwrap_or_default();
         let manual_step_peers = manual_step_peer_map(self);
+        let compose_targets = list_profile_assets(
+            &self.game_root(),
+            &self.selected_profile,
+            AssetFilter {
+                family: None,
+                pattern: None,
+                from_mod: Some(mod_id),
+            },
+        )
+        .map(|assets| {
+            assets
+                .into_iter()
+                .take(MOD_COMPOSE_TARGETS_LIMIT)
+                .map(|asset| asset.target)
+                .collect()
+        })
+        .unwrap_or_default();
         self.mod_info = Some(ModDetailsView {
             id: mod_id.to_string(),
             tab: ModDetailsTab::Files,
@@ -228,6 +247,7 @@ impl SanAndreasModUi
             note_edit,
             new_category: String::new(),
             manual_step_peers,
+            compose_targets,
         });
     }
 

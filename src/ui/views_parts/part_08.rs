@@ -229,6 +229,11 @@ impl SanAndreasModUi
         mod_details_option_groups(ui, &item.config.available_options);
         mod_details_readme_order(ui, &item.config.readme_order);
         Self::mod_details_screenshots(ui, item);
+        Self::mod_details_compose_targets(ui, &item.config.id, &self
+            .mod_info
+            .as_ref()
+            .map(|details| details.compose_targets.clone())
+            .unwrap_or_default());
         ui.separator();
         if item.config.install_roots.is_empty()
         {
@@ -313,6 +318,40 @@ impl SanAndreasModUi
                     }
                     ui.separator();
                 }
+            });
+    }
+
+    /// The mod's content targets in the selected profile, each with a button
+    /// that copies the exact `compose --take … --from …` arguments.
+    fn mod_details_compose_targets(ui: &mut egui::Ui, mod_id: &str, targets: &[String])
+    {
+        if targets.is_empty()
+        {
+            return;
+        }
+        ui.separator();
+        egui::CollapsingHeader::new(format!("Compose assets ({})", targets.len()))
+            .id_salt("mod_compose_targets")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.weak("Copy a target to use with `compose --take \"…\" --from …`.");
+                egui::ScrollArea::vertical()
+                    .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for target in targets
+                        {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("copy").clicked()
+                                {
+                                    ui.ctx().copy_text(format!(
+                                        "--take \"{target}\" --from {mod_id}"
+                                    ));
+                                }
+                                ui.monospace(target);
+                            });
+                        }
+                    });
             });
     }
 

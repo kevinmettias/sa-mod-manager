@@ -95,6 +95,9 @@ pub(super) struct ModDetailsView
     /// External-tool step paths this mod shares with another enabled mod, keyed
     /// by lowercase package path (computed when the window opens).
     pub(super) manual_step_peers: BTreeMap<String, Vec<String>>,
+    /// Content targets this mod provides in the selected profile, for copying
+    /// an asset-picking command (computed when the window opens).
+    pub(super) compose_targets: Vec<String>,
 }
 
 pub(super) struct UiInputs

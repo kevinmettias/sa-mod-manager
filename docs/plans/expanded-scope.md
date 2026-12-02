@@ -173,8 +173,15 @@ filterable by adapter asset family, name pattern and providing mod — the inven
 (verified on the real SA profile: 1,647 texture assets with providers; family
 filtering covered in the smoke suite).
 
-Next slice: a UI picker over that list, and (per E6) reading which asset paths
-other managers expose so imported picks can name the same assets.
+The UI picker landed: the mod-details window's Roots tab lists the selected
+mod's content targets in the profile under a collapsible `Compose assets (N)`
+header (capped so a 1,600-target mod cannot stall the frame), each target with
+a button that copies its exact `--take "<target>" --from <id>` arguments for
+`compose` — so a remix recipe is assembled from the mods the player is already
+looking at.
+
+Next slice: per E6, reading which asset paths other managers expose so imported
+picks can name the same assets.
 
 ### E4. Replace-to-add-on conversion (game-dependent, GTA V first)
 
