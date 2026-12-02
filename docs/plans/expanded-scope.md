@@ -413,7 +413,11 @@ runtime collector (IV, V, Saints Row, SA), `runtime_executable` and
 `bootstrap.rs` keeps only the filesystem probing. The strategies live in
 `src/game_strategies.rs` (inherent `impl GameAdapterId` blocks plus private
 helpers) so `game.rs` stays under the file-size limit while `crate::game::…`
-paths keep working through a re-export. Runtime logs followed:
+paths keep working through a re-export. Package-content rules joined them:
+`has_scripts_folder` (IV/V), `mods_folder_is_mod_root` (Saints Row),
+`supports_add_on_delivery` (GTA V) and `has_sa_runtime_mechanics` (SA's
+ModLoader/CLEO/catalog runtime) replace the remaining id matches in analysis,
+preflight, run, load-order and the CLI. Runtime logs followed:
 `runtime_log_files` lists the loader/script-hook logs a failed run writes and
 how many tail lines the doctor keeps (IV's ScriptHook trio, V's two, SA's
 ModLoader/CLEO pair as the Saints Row fallback), replacing five hardcoded lists

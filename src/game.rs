@@ -631,7 +631,7 @@ impl GameAdapterId
         };
     }
 
-    pub(crate) fn dlc_pack_registration_reason(self, path: &str) -> Option<String>
+    pub(crate) fn add_on_pack_registration_reason(self, path: &str) -> Option<String>
     {
         if !matches!(self, GameAdapterId::GtaV)
         {
@@ -1247,6 +1247,20 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn package_content_rules_are_adapter_strategies()
+    {
+        assert!(GameAdapterId::GtaIv.has_scripts_folder());
+        assert!(GameAdapterId::GtaV.has_scripts_folder());
+        assert!(!GameAdapterId::GtaSa.has_scripts_folder());
+        assert!(GameAdapterId::SaintsRow3.mods_folder_is_mod_root());
+        assert!(!GameAdapterId::GtaV.mods_folder_is_mod_root());
+        assert!(GameAdapterId::GtaV.supports_add_on_delivery());
+        assert!(!GameAdapterId::GtaIv.supports_add_on_delivery());
+        assert!(GameAdapterId::GtaSa.has_sa_runtime_mechanics());
+        assert!(!GameAdapterId::SaintsRow2.has_sa_runtime_mechanics());
     }
 
     #[test]

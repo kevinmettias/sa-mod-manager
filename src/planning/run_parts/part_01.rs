@@ -337,7 +337,10 @@ fn materialize_profile_for_run_inner(
     // ModLoader priorities are an SA-specific runtime mechanism; other games use
     // their own load-order/overlay strategies.
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    if adapter == Some(GameAdapterId::GtaSa)
+    let sa_runtime = adapter
+        .map(|adapter| adapter.has_sa_runtime_mechanics())
+        .unwrap_or(false);
+    if sa_runtime
     {
         let priority_context = ModLoaderPriorityRunContext {
             entries: &profile.mods,

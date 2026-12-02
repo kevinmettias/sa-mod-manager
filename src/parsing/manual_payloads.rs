@@ -99,7 +99,7 @@ pub(crate) fn collect_manual_payloads(
             continue;
         };
         let reason = adapter
-            .dlc_pack_registration_reason(&path)
+            .add_on_pack_registration_reason(&path)
             .unwrap_or_else(|| reason.to_string());
         payloads.push(ManualPayload {
             path,

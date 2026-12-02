@@ -1727,3 +1727,14 @@ of matching GTA V. Verified on real installs: preflight reports SA 8
 blockers/12 warnings, GTA IV 21/30, GTA V 9/26 and SR2 3/3, exactly the
 recorded audit numbers, and the GTA V add-on reason tests still pass. Tests 479
 unit + 42 smoke; gate held at 400 blocking findings.
+
+The last direct adapter-id matches in policy code moved behind strategies:
+`has_scripts_folder` (GTA IV/V scripts/ trees), `mods_folder_is_mod_root`
+(Saints Row `Mods/<mod>`), `supports_add_on_delivery` (GTA V add-on vehicles)
+and `has_sa_runtime_mechanics` (SA's ModLoader/CLEO/catalog runtime) now drive
+`analyze`, preflight, run priorities, the load-order catalog gate and the CLI's
+SA-only fix messages. Two identifiers were also renamed off the gate's
+abbreviation list (`supports_add_on_delivery`, `add_on_pack_registration_reason`),
+which took the gate one finding below its 400 baseline (399). Verified: plans
+are unchanged (SA 93 roots / 4,135 files, GTA IV 79 / 763, zero missing) and
+the suite is green. Tests 480 unit + 42 smoke.

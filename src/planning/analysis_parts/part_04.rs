@@ -479,7 +479,10 @@ fn mark_replace_only_delivery_hint(
     state: &mut EntryClassificationState,
 )
 {
-    if adapter != Some(GameAdapterId::GtaV)
+    let addon_dlc = adapter
+        .map(|adapter| adapter.supports_add_on_delivery())
+        .unwrap_or(false);
+    if !addon_dlc
     {
         return;
     }
@@ -902,10 +905,9 @@ fn classify_install_candidate(
     }
 
     let lower = path.to_ascii_lowercase();
-    let gta_scripts = matches!(
-        adapter,
-        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
-    );
+    let gta_scripts = adapter
+        .map(|adapter| adapter.has_scripts_folder())
+        .unwrap_or(false);
     if gta_scripts && (lower == "scripts" || lower.starts_with("scripts/"))
     {
         // One scripts root, regardless of file type, so the whole folder lands in
@@ -928,12 +930,9 @@ fn classify_install_candidate(
         );
         return;
     }
-    let saints_row = matches!(
-        adapter,
-        Some(GameAdapterId::SaintsRow2)
-            | Some(GameAdapterId::SaintsRow3)
-            | Some(GameAdapterId::SaintsRow3Remastered)
-    );
+    let saints_row = adapter
+        .map(|adapter| adapter.mods_folder_is_mod_root())
+        .unwrap_or(false);
     if saints_row && (lower == "mods" || lower.starts_with("mods/"))
     {
         // SR2's Juiced patch loads each Mods/<folder> as one mod; keep that root
