@@ -22,6 +22,7 @@ mod infrastructure;
 mod instances;
 mod integrity;
 mod load_order;
+mod load_order_export;
 mod membership;
 mod mod_config;
 mod mod_inspect;
@@ -57,6 +58,7 @@ pub(crate) use load_order::{
     export_profile_order, import_profile_order, ImportOrderOptions, match_mods, matchable_for,
     plan_load_order,
 };
+pub(crate) use load_order_export::export_loot_userlist;
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use dev_link::{DevLinkRequest, collect_local_packages, link_dev_folder};

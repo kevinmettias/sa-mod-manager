@@ -426,6 +426,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut import_list: Option<PathBuf> = None;
     let mut import_loot: Option<PathBuf> = None;
     let mut export_list: Option<PathBuf> = None;
+    let mut export_loot: Option<PathBuf> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -455,6 +456,12 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--export-list needs a path"))?;
                 export_list = Some(PathBuf::from(value));
             }
+            "--export-loot" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--export-loot needs a path"))?;
+                export_loot = Some(PathBuf::from(value));
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -482,18 +489,38 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let list_operations = usize::from(import_list.is_some())
         + usize::from(import_loot.is_some())
-        + usize::from(export_list.is_some());
+        + usize::from(export_list.is_some())
+        + usize::from(export_loot.is_some());
     if list_operations > 1
     {
         return Err(usage_error(
-            "pass at most one of --import-list, --import-loot or --export-list",
+            "pass at most one of --import-list, --import-loot, --export-list or --export-loot",
         ));
     }
-    if export_list.is_some() && apply
+    let exports_only = export_list.is_some() || export_loot.is_some();
+    if exports_only && apply
     {
         return Err(usage_error(
-            "--apply writes an imported order; --export-list only reads the current one",
+            "--apply writes an imported order; export options only read the current one",
         ));
+    }
+    if let Some(path) = export_loot
+    {
+        let report = export_loot_userlist(&game_root, &profile, &path)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize LOOT export: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: exported {} ordering rule(s) for {} plugin(s) to {}",
+                report.rules, report.plugins, report.path
+            );
+        }
+        return Ok(());
     }
     if let Some(path) = export_list
     {

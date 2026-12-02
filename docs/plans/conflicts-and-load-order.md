@@ -272,7 +272,13 @@ patch:
    file as evidence, so it solves alongside catalog and metadata edges and is
    reported with the same statuses. The command previews by default,
    `--apply` writes the solved order (refusing a cycle), and unmatched plugin
-   names and missing rule targets are reported; `--json` emits the report.
+   names and missing rule targets are reported; `--json` emits the report. The
+   export side is `--export-loot <path>`: it writes the derived ordering edges
+   (catalog, metadata, readme and creator rules — not edges imported from LOOT)
+   as a LOOT userlist with single-quoted, escaped names, one `plugins:` entry
+   per rule subject. It is the inverse of `--import-loot`: the real SA profile
+   exports its two catalog rules and imports them back with zero unmatched
+   names; a profile with no edges writes `plugins: []`.
 6. **Patch layer (first slice done)**: profile `patches` applies ordered
    line operations (`replace-line`, `remove-line`, `insert-after`,
    `append-line`) to a game-relative target after every mod copy of a run.

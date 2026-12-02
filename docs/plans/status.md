@@ -2582,3 +2582,16 @@ order cannot settle. Cross-kind and duplicate runtime/bootstrap rows gained a
 marker appears immediately. The row helper is an associated function (no
 receiver) to satisfy the gate, and the panel stays compile-checked like the
 rest of the details pane. Tests 516 unit + 49 smoke; clippy 0; gate 397.
+
+The load-order rules can now move outward into a mature tool. `load-order
+--export-loot <path>` writes the derived ordering edges (catalog, metadata,
+readme and creator rules; edges imported from a LOOT document are not echoed)
+as a LOOT userlist with correctly quoted names, one `plugins:` entry per rule
+subject. This is the inverse of `--import-loot` and lives in
+`workspace/load_order_export.rs` so the solver file stays under the size gate.
+Real data: the SA stress profile exports its two catalog rules for
+`local_rosa_project_evolved` and `rosa_evolved_june` after `proper_fixes`;
+importing the file back reports 2 rules, 0 unmatched names, preview only. GTA
+IV (no ordering edges) writes `plugins: []`. Unit tests cover deduplication,
+skipping LOOT-sourced edges, quoting/escaping and the empty document. Tests
+518 unit + 49 smoke; clippy 0; gate 397.
