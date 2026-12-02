@@ -599,6 +599,92 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Placement strategy: where a target kind materializes for one adapter.
+/// GTA IV and GTA V route into their own loader layouts, Saints Row installs
+/// loose content at the game root, and anything unrecognised keeps the
+/// historical GTA SA placement so existing behaviour is unchanged.
+impl GameAdapterId
+{
+    pub(crate) fn target_root(
+        self,
+        kind: &TargetKind,
+        game_root: &Path,
+        package_id: &str,
+    ) -> PathBuf
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => gta_iv_target_root(kind, game_root),
+            GameAdapterId::GtaV => gta_v_target_root(kind, game_root),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                game_root.to_path_buf()
+            }
+            GameAdapterId::GtaSa => gta_sa_target_root(kind, game_root, package_id),
+        };
+    }
+}
+
+fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
+{
+    return match kind
+    {
+        TargetKind::ModLoader => game_root
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(package_id)),
+        TargetKind::Cleo => game_root.join("CLEO"),
+        TargetKind::CleoText => game_root.join("CLEO").join("cleo_text"),
+        TargetKind::CleoPlugin => game_root.join("CLEO").join("cleo_plugins"),
+        TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
+        TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
+        TargetKind::Asi => game_root.to_path_buf(),
+        // SA has no script folder; a `.net.dll` script is not an SA artifact, so
+        // keep it beside the executable rather than inventing a loader layout.
+        TargetKind::Scripts => game_root.to_path_buf(),
+        TargetKind::Bootstrap => game_root.to_path_buf(),
+        TargetKind::DirectManaged => game_root.to_path_buf(),
+    };
+}
+
+/// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in
+/// `scripts/`, and proxy DLLs stay at the game root. There is no Mod Loader
+/// equivalent.
+fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
+{
+    return match kind
+    {
+        TargetKind::ModLoader | TargetKind::Asi | TargetKind::CleoPlugin | TargetKind::CleoModules =>
+        {
+            game_root.join("plugins")
+        }
+        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
+        TargetKind::Scripts => game_root.join("scripts"),
+        TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
+    };
+}
+
+/// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
+/// scripts load from `scripts/`, and packages that already carry a game tree
+/// keep it.
+fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
+{
+    return match kind
+    {
+        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves | TargetKind::Scripts =>
+        {
+            game_root.join("scripts")
+        }
+        TargetKind::ModLoader
+        | TargetKind::CleoPlugin
+        | TargetKind::CleoModules
+        | TargetKind::Asi
+        | TargetKind::Bootstrap
+        | TargetKind::DirectManaged => game_root.to_path_buf(),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -714,5 +800,39 @@ mod tests
 
         fs::remove_dir_all(&root).expect("remove fixture");
         fs::remove_dir_all(&sr_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn target_placement_is_an_adapter_strategy()
+    {
+        let root = PathBuf::from("game");
+        assert_eq!(
+            GameAdapterId::GtaIv.target_root(&TargetKind::Asi, &root, "pkg"),
+            root.join("plugins")
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.target_root(&TargetKind::Scripts, &root, "pkg"),
+            root.join("scripts")
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.target_root(&TargetKind::Asi, &root, "pkg"),
+            root
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.target_root(&TargetKind::Scripts, &root, "pkg"),
+            root.join("scripts")
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3.target_root(&TargetKind::Asi, &root, "pkg"),
+            root
+        );
+        assert_eq!(
+            GameAdapterId::GtaSa.target_root(&TargetKind::Asi, &root, "pkg"),
+            root
+        );
+        assert_eq!(
+            GameAdapterId::GtaSa.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
+            root.join("CLEO").join("cleo_plugins")
+        );
     }
 }

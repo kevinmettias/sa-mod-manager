@@ -843,34 +843,9 @@ fn candidate_is_bootstrap_payload(candidate: &InstallCandidate) -> bool
 
 fn target_root_for(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
 {
-    match plan_adapter(game_root)
-    {
-        GameAdapterId::GtaIv => return gta_iv_target_root(kind, game_root),
-        GameAdapterId::GtaV => return gta_v_target_root(kind, game_root),
-        // Saints Row mods are loose files relative to the game root; there is no
-        // ModLoader/CLEO structure to route into.
-        GameAdapterId::SaintsRow2
-        | GameAdapterId::SaintsRow3
-        | GameAdapterId::SaintsRow3Remastered => return game_root.to_path_buf(),
-        GameAdapterId::GtaSa => {}
-    }
-    return match kind
-    {
-        TargetKind::ModLoader => game_root
-            .join("modloader")
-            .join(crate::settings::modloader_folder_name(package_id)),
-        TargetKind::Cleo => game_root.join("CLEO"),
-        TargetKind::CleoText => game_root.join("CLEO").join("cleo_text"),
-        TargetKind::CleoPlugin => game_root.join("CLEO").join("cleo_plugins"),
-        TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
-        TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
-        TargetKind::Asi => game_root.to_path_buf(),
-        // SA has no script folder; a `.net.dll` script is not an SA artifact, so
-        // keep it beside the executable rather than inventing a loader layout.
-        TargetKind::Scripts => game_root.to_path_buf(),
-        TargetKind::Bootstrap => game_root.to_path_buf(),
-        TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
+    // Placement is the adapter's strategy: GTA IV/V loader layouts, Saints Row's
+    // game-root content, and the SA ModLoader/CLEO layout live in `game.rs`.
+    return plan_adapter(game_root).target_root(kind, game_root, package_id);
 }
 
 /// The adapter that owns a plan target. Detection is local and read-only; an
@@ -881,40 +856,6 @@ fn plan_adapter(game_root: &Path) -> GameAdapterId
     return discover_install_at(game_root)
         .map(|install| install.adapter)
         .unwrap_or(GameAdapterId::GtaSa);
-}
-
-/// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in `scripts/`,
-/// and proxy DLLs stay at the game root. There is no Mod Loader equivalent.
-fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
-{
-    return match kind
-    {
-        TargetKind::ModLoader | TargetKind::Asi | TargetKind::CleoPlugin | TargetKind::CleoModules => {
-            game_root.join("plugins")
-        }
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
-        TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
-}
-
-/// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
-/// scripts load from `scripts/`, and packages that already carry a game tree
-/// keep it.
-fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
-{
-    return match kind
-    {
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves | TargetKind::Scripts => {
-            game_root.join("scripts")
-        }
-        TargetKind::ModLoader
-        | TargetKind::CleoPlugin
-        | TargetKind::CleoModules
-        | TargetKind::Asi
-        | TargetKind::Bootstrap
-        | TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
 }
 
 fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>

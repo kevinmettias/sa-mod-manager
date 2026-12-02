@@ -370,6 +370,15 @@ BG3, Battlefront 2 (2017 and classic), Stalker, Payday, Mafia.
 
 Approach: adapters declare game root, variants, known directories, loose-file
 extensions, archive tools and runtime layers; generic pipeline stays shared.
+**Strategy pattern is the house rule for game-specific logic**: the owner asked
+for full use of it, so per-game behaviour belongs behind `GameAdapterId`
+methods (save/user-data names, manual-payload rules, variant tokens, loose
+content extensions, asset families, payload placement) rather than in matches
+scattered through policy code. Placement moved first: `target_root` now lives
+in `game.rs` (GTA IV `plugins/`+`scripts/`, GTA V root+`scripts/`, Saints Row
+game root, SA ModLoader/CLEO), and the planner delegates to it; the planner's
+tests and the real SA (93 roots / 4,135 files) and GTA IV (79 / 763) plans are
+unchanged.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

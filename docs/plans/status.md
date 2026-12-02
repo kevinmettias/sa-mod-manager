@@ -1592,3 +1592,17 @@ the per-row provider buttons into `mod_details_step_choice_row`, keeping the
 gate at its 400 baseline. The window builds warning-free and the suite is
 green; interactive rendering was not exercised from this session. Tests 470
 unit + 42 smoke.
+
+The owner added a standing architectural rule — "make full use of strategy
+pattern here, especially when injecting game specific logic" — and this tick
+applied it to payload placement: `target_root` is now a `GameAdapterId` method
+in `game.rs` (SA ModLoader/CLEO layout, GTA IV `plugins/`+`scripts/`, GTA V
+game root+`scripts/`, Saints Row game root), with the per-adapter helpers moved
+beside it; the planner's `target_root_for` is a one-line delegation to the
+detected adapter, keeping undetected roots on the historical SA placement. A
+unit test pins one placement per adapter, the planner's existing placement
+tests still pass through the strategy, and real plans are unchanged: SA 93
+roots / 4,135 files / 0 missing and GTA IV 79 / 763 / 0, exactly the health
+audit numbers. The rule is recorded in `expanded-scope.md` as the layer test for
+future game-specific work. Tests 471 unit + 42 smoke; gate held at 400 blocking
+findings.
