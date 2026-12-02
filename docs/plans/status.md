@@ -2595,3 +2595,16 @@ importing the file back reports 2 rules, 0 unmatched names, preview only. GTA
 IV (no ordering edges) writes `plugins: []`. Unit tests cover deduplication,
 skipping LOOT-sourced edges, quoting/escaping and the empty document. Tests
 518 unit + 49 smoke; clippy 0; gate 397.
+
+A full-profile activation probe and a save-provenance fix closed the real-run
+path. `prepare-run stress-test --activate --force` materialized the SA profile
+(~2 minutes, two review-gated img-pack mods skipped), wrote
+`Profile = SAMM_stress-test`, and `cleanup-run` restored `modloader.ini`
+byte-identically (SHA-256 back to `a349233d…`), removed the materialized files
+(ModLoader entries 35 → 47 → 35), and doctor stayed 0/0. The probe's automatic
+save snapshots (one per attempt) tripped the 10-snapshot retention, pruning the
+two oldest entries — a manual `save-july-2026` snapshot from Nov 30 and one
+`e2e-check` entry; live saves were untouched and all probe snapshots/journal
+were removed. That exposed F77: `saves history` listed pruned snapshot
+directories as if restorable. Snapshot entries now carry `available` and the
+CLI reports the pruned count. Tests 519 unit + 49 smoke; clippy 0; gate 397.

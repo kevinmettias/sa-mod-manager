@@ -1446,12 +1446,17 @@ fn print_saves_history(game_root: &Path) -> Result<(), AppError>
         println!("(no save provenance recorded)");
         return Ok(());
     }
+    let pruned = records
+        .iter()
+        .filter(|record| record.get("available") == Some(&serde_json::Value::Bool(false)))
+        .count();
     for record in records
     {
         let text = serde_json::to_string_pretty(&record)
             .map_err(|err| AppError::Tool(format!("serialize save history: {err}")))?;
         println!("{text}");
     }
+    print_pruned_snapshot_note(pruned);
     return Ok(());
 }
 

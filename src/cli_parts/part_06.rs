@@ -1324,6 +1324,18 @@ fn apply_suffix(chosen: Option<&str>) -> String
         .unwrap_or_default();
 }
 
+/// Note that retention pruned snapshot directories still listed in the
+/// append-only provenance log.
+fn print_pruned_snapshot_note(pruned: usize)
+{
+    if pruned > 0
+    {
+        println!(
+            "({pruned} snapshot(s) were pruned by retention; their provenance is kept but they cannot be restored)"
+        );
+    }
+}
+
 /// Shared non-file conflicts printed by the `conflicts` command: a file both
 /// copied and written by an external step, and runtime/bootstrap files more
 /// than one mod provides. Neither is decided by load order.

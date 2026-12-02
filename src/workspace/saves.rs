@@ -827,7 +827,10 @@ fn journal_value(text: &str, prefix: &str) -> Option<String>
         .map(unescape_value);
 }
 
-/// Read the provenance JSONL, newest last. Malformed lines are skipped.
+/// Read the provenance JSONL, newest last. Malformed lines are skipped. A
+/// snapshot entry is annotated with `available`: retention prunes old snapshot
+/// directories but the provenance log is append-only, so a listed snapshot may
+/// no longer exist and must not look restorable.
 pub(crate) fn save_history(game_root: &Path) -> Vec<serde_json::Value>
 {
     let path = provenance_path(game_root, "saves.jsonl");
@@ -837,7 +840,27 @@ pub(crate) fn save_history(game_root: &Path) -> Vec<serde_json::Value>
     return text
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .map(|mut value| {
+            annotate_snapshot_availability(&mut value);
+            value
+        })
         .collect();
+}
+
+fn annotate_snapshot_availability(value: &mut serde_json::Value)
+{
+    if value.get("kind").and_then(serde_json::Value::as_str) != Some("snapshot")
+    {
+        return;
+    }
+    let Some(directory) = value.get("directory").and_then(serde_json::Value::as_str) else {
+        return;
+    };
+    let available = Path::new(directory).is_dir();
+    if let Some(object) = value.as_object_mut()
+    {
+        object.insert("available".to_string(), serde_json::Value::Bool(available));
+    }
 }
 
 #[cfg(test)]
@@ -1338,6 +1361,52 @@ mod tests
             .expect("read profile")
             .extra
             .contains_key("save_policy"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+    #[test]
+    fn save_history_marks_pruned_snapshots_unavailable()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-history-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let present = root.join("present-snapshot");
+        fs::create_dir_all(&present).expect("create fixture");
+        let missing = root.join("pruned-snapshot");
+        let path = provenance_path(&root, "saves.jsonl");
+        append_jsonl(
+            &path,
+            &serde_json::json!({
+                "version": 1,
+                "kind": "snapshot",
+                "directory": present.display().to_string(),
+            }),
+        )
+        .expect("append provenance");
+        append_jsonl(
+            &path,
+            &serde_json::json!({
+                "version": 1,
+                "kind": "snapshot",
+                "directory": missing.display().to_string(),
+            }),
+        )
+        .expect("append provenance");
+        append_jsonl(
+            &path,
+            &serde_json::json!({"version": 1, "kind": "observed", "save": "GTASAsf1.b"}),
+        )
+        .expect("append provenance");
+        let history = save_history(&root);
+        assert_eq!(history.len(), 3);
+        assert_eq!(history[0]["available"], serde_json::Value::Bool(true));
+        assert_eq!(history[1]["available"], serde_json::Value::Bool(false));
+        assert!(
+            history[2].get("available").is_none(),
+            "an observed save is not a snapshot"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

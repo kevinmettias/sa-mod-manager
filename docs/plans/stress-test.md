@@ -1667,3 +1667,32 @@ Loader for `vorbisFile.dll` on the real profile changed the warning from 3 to
 GTA IV now list the duplicated runtime providers instead of "no content target
 matched". The profile panel lists both conflict classes with a "Use N" button
 per provider (full id on hover), recording the same decision as `step-choice`.
+
+## Full-profile activation probe and save-history truthfulness (2026-12-02)
+
+The SA `stress-test` profile was launched the way Play does it:
+`prepare-run stress-test --activate --force` (force because five review-gated
+packages are still unapproved) materialized the profile in ~2 minutes, wrote
+`Profile = SAMM_stress-test` into `modloader.ini`, and created
+`modloader/100_sa_skygfx_extended` with 13 files; the two img-pack packages
+awaiting review were skipped with explicit messages. `cleanup-run` rolled the
+whole run back: the `modloader.ini` SHA-256 returned to the recorded
+`a349233d…`, the ModLoader directory was back to its 35 entries, the
+skygfx folder was gone, and doctor read 0 errors / 0 warnings (6 info).
+
+Probe side effect, recorded plainly: each `prepare-run` takes an automatic save
+snapshot, and snapshots are pruned to a retention of 10. Four probe attempts
+took four snapshots, so the two oldest entries were pruned:
+`save-save-july-2026-1796099256` (a manual snapshot from 2026-11-30) and
+`save-e2e-check-1796104329`. The live save files were never touched. All four
+probe snapshots and the run journal were removed afterwards.
+
+### F77. `saves history` listed pruned snapshots as if restorable (fixed)
+
+Provenance is append-only, so a snapshot entry outlives its pruned directory
+and `saves history` printed it identically to a live one (9 entries are
+currently in that state, two of them from the probe above). `save_history` now
+annotates each snapshot with `available` (directory present), and the text
+output closes with the pruned count so a stale entry cannot be mistaken for a
+restore point. Unit test writes one present and one missing snapshot
+directory plus an observed save and asserts the annotations.
