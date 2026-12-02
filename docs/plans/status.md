@@ -1349,3 +1349,14 @@ mix (identical output), and the real GTA IV ENB pair confirmed a saved
 `EFFECT/*` mix replays byte-identically. `preset mix` also moved to a request
 struct to keep its argument count within the gate's limit. Tests 460 unit + 34
 smoke; gate held at 400 blocking findings.
+
+E1 continued with a real-binary integration case for the NaturalVision-shaped
+package (stress batch 23), which until now had only unit coverage: the smoke
+suite imports the synthetic 6-entry package through `import`, then reads it
+back with `mod info --json` and asserts the run's real findings — shape
+`mixed`, zero install roots, six manual OpenIV steps, PART ONE/TWO present
+without a choice group (cumulative), the UNINSTALL sibling classified as
+`uninstall` (removal, not an install step), and the trash-density folders
+recorded as `available_options` under `Optional Add-Ons`. No production code
+changed; this pins the import pipeline and JSON surfaces to the observed
+package shape. Tests 460 unit + 35 smoke; gate held at 400 blocking findings.

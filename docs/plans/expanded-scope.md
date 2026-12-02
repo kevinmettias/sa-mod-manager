@@ -50,7 +50,12 @@ from stored directory entries, and a zip need not store them (Python's zipfile,
 some packers), so the same content gave options in a folder import but not in
 a zip. Name-based option detection now derives folders from file paths too
 (`mark_named_option_folders`), making detection independent of how the archive
-was written.
+was written. Batches that had only unit coverage are becoming integration
+cases: the NaturalVision-shaped package (batch 23) now goes through the real
+binary too — imported as six manual OpenIV steps (cumulative PART ONE/TWO, an
+INSTALL/UNINSTALL pair, `uninstall` classified as removal not installation)
+with the trash-density folders recorded as options and no install roots, which
+is exactly the shape the stress run produced.
 
 ### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
 
