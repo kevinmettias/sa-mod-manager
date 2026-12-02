@@ -1914,3 +1914,11 @@ imports, takes the gate to 398. Verified: `saves discover`, `saves history`,
 leftover refactor-probe snapshot were removed afterwards, leaving the owner's
 `save-save-july-2026` and older check snapshots untouched. Tests 484 unit + 45
 smoke.
+
+`assets --external` accepts the same `--match` and `--from` filters as the
+content inventory, so the 630-target external list can be narrowed to one mod or
+a name pattern. Verified on the real GTA V profile: `--from
+23a564-rer_1.2` lists exactly its four declared targets (two `common.rpf`
+files, ped bounds/health, and `physicstasks.ymt`), and `--match "*.ymt"` lists
+four targets. The smoke fixture asserts both filters. Tests 484 unit + 45
+smoke; gate at 398.

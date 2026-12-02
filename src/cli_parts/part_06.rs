@@ -878,7 +878,22 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
         // Files external-tool steps declare they write (OpenIV manifests), even
         // when only one mod writes one: the inventory asset picking misses when
         // content lives inside archives.
-        let report = collect_manual_step_inventory(&game_root, &profile)?;
+        let mut report = collect_manual_step_inventory(&game_root, &profile)?;
+        if let Some(pattern) = pattern.as_deref()
+        {
+            report
+                .targets
+                .retain(|target| winner_pattern_matches(pattern, &target.target));
+        }
+        if let Some(from_mod) = from_mod.as_deref()
+        {
+            report.targets.retain(|target| {
+                target
+                    .providers
+                    .iter()
+                    .any(|provider| provider.eq_ignore_ascii_case(from_mod))
+            });
+        }
         if json
         {
             let text = serde_json::to_string_pretty(&report)

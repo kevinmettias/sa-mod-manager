@@ -265,8 +265,9 @@ filterable by adapter asset family, name pattern and providing mod — the inven
 (verified on the real SA profile: 1,647 texture assets with providers; family
 filtering covered in the smoke suite). `--external` lists the game files
 external-tool steps declare they write (OpenIV manifests) — including targets
-only one mod writes and loose game files written outside an archive — so the
-archive content GTA V hides from the content index is visible for picking:
+only one mod writes and loose game files written outside an archive, filterable
+by the same `--match`/`--from` flags — so the archive content GTA V hides from
+the content index is visible for picking:
 630 declared targets on the real GTA V profile, with loose adds such as
 `QuantV.asi` labelled by their bare destination.
 

@@ -1172,6 +1172,29 @@ fn conflicts_json_reports_shared_external_tool_targets()
             .expect("target text")
             .ends_with("pedmaterials.meta")
     );
+    let from_alpha = run(
+        &root,
+        &[
+            "assets", "targets", "--game", &game, "--external", "--from", "alpha", "--json",
+        ],
+    );
+    let from_alpha: serde_json::Value =
+        serde_json::from_slice(&from_alpha.stdout).expect("parse filtered assets");
+    assert_eq!(
+        from_alpha["targets"].as_array().expect("targets").len(),
+        1,
+        "the mod filter keeps only targets that mod writes"
+    );
+    let by_name = run(
+        &root,
+        &[
+            "assets", "targets", "--game", &game, "--external", "--match", "pedmaterials.meta",
+            "--json",
+        ],
+    );
+    let by_name: serde_json::Value =
+        serde_json::from_slice(&by_name.stdout).expect("parse matched assets");
+    assert_eq!(by_name["targets"].as_array().expect("targets").len(), 1);
 
     let preflight = run(
         &root,
