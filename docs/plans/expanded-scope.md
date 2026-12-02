@@ -219,7 +219,8 @@ ergonomic environment", with xvpe providing code injection later.
   plan targets and reports what a switch would drop and add; verified on the
   DMC5 state (433 installed files, no plan given) and end-to-end in the smoke
   suite with a synthetic plan. Next candidates: importing a scanned archive set
-  into the library/profile and screenshot preview in the mod details window.
+  into the library/profile and screenshot preview (implemented: `modinfo.ini` screenshots are package metadata
+  and the mod details Roots tab opens them in the system viewer).
 - GTA managers: survey the landscape (OpenIV handling is already modelled as
   manual steps; LOOT/MO2-style list import/export already exists for modlists)
   and record which proven formats are worth reading/writing.

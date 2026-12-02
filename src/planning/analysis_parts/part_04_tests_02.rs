@@ -835,6 +835,7 @@
                     "name: Pink Sherry
 version: v1.0
 author: Someone
+screenshot: SS.png
 ",
                 ),
                 ("PinkSherry/natives/x64/test.tex", "texture"),
@@ -849,6 +850,7 @@ author: Someone
             .expect("the Fluffy modinfo is package metadata");
         assert_eq!(metadata.name.as_deref(), Some("Pink Sherry"));
         assert_eq!(metadata.version.as_deref(), Some("v1.0"));
+        assert_eq!(metadata.screenshot.as_deref(), Some("SS.png"));
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

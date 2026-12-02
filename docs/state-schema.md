@@ -119,9 +119,11 @@ the profile's fields > the settings file > the install's default.
   package itself in a well-known format: `fabric.mod.json`,
   `META-INF/mods.toml`, `META-INF/neoforge.mods.toml`, a Bethesda plugin
   header (`.esp`/`.esm`/`.esl`, `TES4` record), or a Minecraft `pack.mcmeta`
-  (format `minecraft-pack`, pack format as version, description as name). Each entry carries format,
-  id, name, version, and dependencies tagged `requires`, `conflicts`,
-  `suggests`, `before` or `after`. A Bethesda plugin's `MAST` master files are
+  (format `minecraft-pack`, pack format as version, description as name) or a
+  Fluffy Manager `modinfo.ini` (format `fluffy-modinfo`, name/version and the
+  optional `screenshot` file name). Each entry carries format,
+  id, name, version, screenshot (when declared) and dependencies tagged
+  `requires`, `conflicts`, `suggests`, `before` or `after`. A Bethesda plugin's `MAST` master files are
   `after` declarations (the master loads first). Forge/NeoForge/Bethesda
   ordering declarations feed the load-order solver as `mod-metadata` edges;
   everything is surfaced by `analyze`, `mod info` and `report state`.

@@ -31,4 +31,7 @@ pub(crate) struct PackageMetadata
     pub(crate) version: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) dependencies: Vec<DeclaredDependency>,
+    /// Fluffy `modinfo.ini` screenshot file name, relative to the metadata file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) screenshot: Option<String>,
 }

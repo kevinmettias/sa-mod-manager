@@ -1524,8 +1524,13 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
     );
     for metadata in &item.package_metadata
     {
+        let screenshot = metadata
+            .screenshot
+            .as_deref()
+            .map(|screenshot| format!(" screenshot={screenshot}"))
+            .unwrap_or_default();
         println!(
-            "metadata: {} id={} version={} ({} declared dependency/ordering entr(y/ies))",
+            "metadata: {} id={} version={}{screenshot} ({} declared dependency/ordering entr(y/ies))",
             metadata.format,
             metadata.id.as_deref().unwrap_or("unknown"),
             metadata.version.as_deref().unwrap_or("unknown"),

@@ -77,6 +77,7 @@ fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
         name: Some(file_name.to_string()),
         version,
         dependencies,
+        screenshot: None,
     });
 }
 
@@ -87,8 +88,10 @@ fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
 /// Fluffy Manager's `modinfo.ini`: `key: value` lines (name, description,
 /// author, version, screenshot). Only the fields the manager models are kept.
 fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
-{    let mut name = None;
+{
+    let mut name = None;
     let mut version = None;
+    let mut screenshot = None;
     for raw in text.lines()
     {
         let line = raw.trim();
@@ -109,6 +112,7 @@ fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
         {
             "name" => name = Some(value.to_string()),
             "version" => version = Some(value.to_string()),
+            "screenshot" => screenshot = Some(value.to_string()),
             _ => {}
         }
     }
@@ -123,6 +127,7 @@ fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
         name,
         version,
         dependencies: Vec::new(),
+        screenshot,
     });
 }
 
@@ -274,6 +279,7 @@ fn parse_resource_pack_metadata(text: &str, source: &str) -> Option<PackageMetad
         name: description,
         version: format,
         dependencies: Vec::new(),
+        screenshot: None,
     });
 }
 
@@ -313,6 +319,7 @@ fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageMetadata>
             .map(str::to_string),
         version: value.get("version").and_then(metadata_version_text),
         dependencies,
+        screenshot: None,
     });
 }
 
@@ -462,6 +469,7 @@ fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<Packag
         name,
         version,
         dependencies,
+        screenshot: None,
     });
 }
 

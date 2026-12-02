@@ -55,7 +55,7 @@ that a game patch while mods are installed breaks this model (delete
 | Archive install from `Games/<GAME>/Mods` | import + library + plan | We extract into a managed library; an importer that scans `Games/*/Mods` and imports them as a batch would make Fluffy libraries first-class (E6 candidate) |
 | Per-mod metadata (`modinfo.ini`) | `package_metadata` (fabric/forge/bethesda/mcmeta) | **Done**: `fluffy-modinfo` format reads name/version from `key=value` or `key: value` |
 | Backup on install; restore on uninstall | journals + backup store + cleanup-run | Equivalent and stronger (atomic journals, hashes); no action |
-| Screenshot preview in the list | mod details window | Candidate: show `screenshot`/`screenshot.png` beside mod notes (UI parity) |
+| Screenshot preview in the list | mod details window | **Done**: `modinfo.ini` `screenshot` is recorded in package metadata and the Roots tab offers "Open screenshot" (system viewer) |
 | Category mod list view | mod categories | Equivalent |
 | Custom games (game info slots) | adapters + instance registry + `games --register` | Our registration requires an adapter; not every Capcom game would work without one (E7 territory) |
 | Trainer/jukebox | not in scope for a package manager | None |

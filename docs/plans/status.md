@@ -1172,3 +1172,12 @@ registration data, a repack operation the manager does not do; packages that
 ship both already surface the choice. Unit/analysis test covers hint present
 and silent cases; the imported car library ships both variants or add-on only.
 Tests 452 unit + 29 smoke, gate held at 400 blocking findings.
+
+E6's screenshot parity landed: Fluffy `modinfo.ini` `screenshot` values are
+recorded in package metadata (`screenshot` on `PackageMetadata`, printed by
+`mod info`), and the mod details Roots tab offers "Open screenshot" for a
+modinfo screenshot present in the library source, opening the file in the
+system viewer (no image-decoding dependency for one preview). Unit and
+analysis tests assert the field parses and is collected; schema and the DMC
+survey's feature map updated. Tests 452 unit + 29 smoke, gate held at 400
+blocking findings.
