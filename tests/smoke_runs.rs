@@ -479,6 +479,31 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.contains("modloader/shared/settings.ini winner=b"));
     assert!(printed.contains("quality=1"));
+
+    let output = run(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],
+    );
+    let summary: Vec<serde_json::Value> =
+        serde_json::from_slice(&output.stdout).expect("parse conflict summary");
+    let loser = summary
+        .iter()
+        .find(|entry| entry["mod_id"] == "a")
+        .expect("loser summary");
+    assert_eq!(loser["losses"], 1);
+    assert_eq!(loser["wins"], 0);
+    let winner = summary
+        .iter()
+        .find(|entry| entry["mod_id"] == "b")
+        .expect("winner summary");
+    assert_eq!(winner["wins"], 1);
+    assert_eq!(winner["losses"], 0);
+    let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
+    assert!(
+        String::from_utf8_lossy(&text.stdout).contains("b: wins 1, loses 0"),
+        "{}",
+        String::from_utf8_lossy(&text.stdout)
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

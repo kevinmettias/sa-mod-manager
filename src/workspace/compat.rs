@@ -371,6 +371,69 @@ pub(crate) fn collect_profile_conflicts(
     return Ok(conflicts);
 }
 
+/// How many conflicting files one mod wins and loses: the per-mod view of the
+/// same conflict list, for load-order decisions. A mod that only loses is the
+/// candidate to move later; one that wins a large share is effectively last
+/// for those files.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ModConflictSummary
+{
+    pub(crate) mod_id: String,
+    pub(crate) wins: usize,
+    pub(crate) losses: usize,
+    /// Shared files where no winner is decided (conflicting override claims).
+    pub(crate) undecided: usize,
+}
+
+pub(crate) fn collect_mod_conflict_summary(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<ModConflictSummary>, AppError>
+{
+    let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    return Ok(summarize_conflicts(&conflicts));
+}
+
+fn summarize_conflicts(conflicts: &[ProfileConflict]) -> Vec<ModConflictSummary>
+{
+    let mut counts: BTreeMap<String, ModConflictSummary> = BTreeMap::new();
+    for conflict in conflicts
+    {
+        for provider in &conflict.providers
+        {
+            let entry = counts
+                .entry(provider.clone())
+                .or_insert_with(|| ModConflictSummary {
+                    mod_id: provider.clone(),
+                    wins: 0,
+                    losses: 0,
+                    undecided: 0,
+                });
+            if conflict.winner.is_empty()
+            {
+                entry.undecided += 1;
+            }
+            else if conflict.winner == *provider
+            {
+                entry.wins += 1;
+            }
+            else
+            {
+                entry.losses += 1;
+            }
+        }
+    }
+    let mut summary: Vec<ModConflictSummary> = counts.into_values().collect();
+    summary.sort_by(|left, right| {
+        right
+            .losses
+            .cmp(&left.losses)
+            .then_with(|| right.wins.cmp(&left.wins))
+            .then_with(|| left.mod_id.cmp(&right.mod_id))
+    });
+    return summary;
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct TextConflictDifference
 {
@@ -1655,6 +1718,34 @@ mod tests
                 .any(|line| line.text == "format=int16")
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn conflict_summary_counts_wins_and_losses_per_mod()
+    {
+        let conflict = |winner: &str, providers: &[&str]| ProfileConflict {
+            target: "modloader/shared/settings.ini".to_string(),
+            providers: providers.iter().map(|id| id.to_string()).collect(),
+            winner: winner.to_string(),
+            winner_override: None,
+            mergeable: false,
+        };
+        let summary = summarize_conflicts(&[
+            conflict("a", &["a", "b"]),
+            conflict("a", &["b", "a"]),
+            conflict("", &["a", "b"]),
+        ]);
+
+        assert_eq!(summary.len(), 2);
+        // The mod that only loses sorts first: it is the ordering candidate.
+        assert_eq!(summary[0].mod_id, "b");
+        assert_eq!(summary[0].wins, 0);
+        assert_eq!(summary[0].losses, 2);
+        assert_eq!(summary[0].undecided, 1);
+        assert_eq!(summary[1].mod_id, "a");
+        assert_eq!(summary[1].wins, 2);
+        assert_eq!(summary[1].losses, 0);
+        assert_eq!(summary[1].undecided, 1);
     }
 
     #[test]

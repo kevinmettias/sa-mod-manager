@@ -636,6 +636,37 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
     return print_dependencies(&statuses, json);
 }
 
+/// Per-mod wins and losses across the profile's conflicting files, ordered by
+/// who loses most so the mods worth reordering come first.
+fn print_mod_conflict_summary(profile: &str, summary: &[ModConflictSummary])
+{
+    println!("profile: {profile}");
+    if summary.is_empty()
+    {
+        println!("no file conflicts in this profile");
+        return;
+    }
+    println!(
+        "{} mod(s) share conflicting files (wins = this mod's copy survives; losses = another mod's copy wins):",
+        summary.len()
+    );
+    for entry in summary
+    {
+        let undecided = if entry.undecided > 0
+        {
+            format!(", {} undecided", entry.undecided)
+        }
+        else
+        {
+            String::new()
+        };
+        println!(
+            "  {}: wins {}, loses {}{undecided}",
+            entry.mod_id, entry.wins, entry.losses
+        );
+    }
+}
+
 /// Print the profile-wide line evidence behind text conflicts: one header per
 /// target, then each provider's role, comparison and keyed line differences.
 fn print_conflict_differences(report: &ConflictDifferenceReport)

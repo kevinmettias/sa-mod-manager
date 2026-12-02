@@ -223,6 +223,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut diff = false;
+    let mut by_mod = false;
     let mut limit = 100usize;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
@@ -233,6 +234,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--diff" => diff = true,
+            "--by-mod" => by_mod = true,
             "--limit" => {
                 let value = iter
                     .next()
@@ -266,6 +268,19 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if by_mod
+    {
+        let summary = collect_mod_conflict_summary(&game_root, &profile)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&summary)
+                .map_err(|err| AppError::Tool(format!("serialize conflict summary: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        print_mod_conflict_summary(&profile, &summary);
+        return Ok(());
+    }
     if diff
     {
         let report = collect_conflict_differences(&game_root, &profile, limit)?;

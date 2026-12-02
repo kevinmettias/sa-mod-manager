@@ -2099,3 +2099,18 @@ smoke-covered; this tick adds the thin UI wrapper and the wording change.
 Tests 491 unit + 48 smoke; clippy 0 warnings; gate 398. No live UI
 interaction was possible without selecting a mod and clicking the tab, so the
 button is compile- and logic-verified rather than click-driven this tick.
+
+Conflict lists gained a per-mod load-order view. `conflicts [profile]
+--by-mod [--json]` aggregates the same conflict list into wins and losses for
+each mod (the winner after profile overrides counts a win for itself and a
+loss for every other provider; a target whose override suppresses every copy
+counts as undecided for each provider), sorted so the mod that only loses
+comes first — the candidate to move later. Real data: GTA IV shows the
+FusionFix hierarchy at a glance (v5.1.2 wins 148 files; three other FusionFix
+variants lose 148/117/117; responsive_plus wins 2 / loses 8), SA shows
+`earshotmod` losing its one shared config to the weapon-sounds pack, GTA V
+reports no file conflicts. The summary is derived from `collect_profile_conflicts`,
+so winner overrides and suppressions are reflected exactly as a run would
+apply them. Unit test pins wins/losses/undecided and the loser-first order; the
+cdiff smoke test checks the JSON summary and the "b: wins 1, loses 0" text
+line. Tests 492 unit + 48 smoke; clippy 0 warnings; gate 398.
