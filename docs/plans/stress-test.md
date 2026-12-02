@@ -1478,7 +1478,8 @@ that replace the main.scm and script.img files", RoSA's SAMPFuncs note and
 GotR's German-version warning — and exposed the four faults below. Health
 after F72: SA 86 roots / 4,136 files / 1 conflict, SR2 2 / 334 / 3
 (unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
-warnings 4 → 0, SR2 keeps the two `* Nude Mod` feature entries.
+warnings 4 → 0; SR2's two `* Nude Mod` feature entries were removed by F74
+below.
 
 ### F69. GPL license prose was read as installation guidance (fixed)
 
@@ -1593,3 +1594,19 @@ config. `prepare-run probe-skygfx --no-modloader-profile` materialized exactly
 was gone. The scratch profile, its automatic save snapshot and the journal
 were removed; the active profile remains `stress-test` and doctor is 0 errors
 / 0 warnings (6 info).
+
+
+### F74. A warning-shaped conflict accused every mod sharing the bullet's words (fixed)
+
+GotR stores the conflict entry `* Nude Mod — ## WARNING Incompatible with
+German version!`. Preflight matched the whole entry, so
+`sr2_female_nude_standalone_1-1-1558318499` was reported as listed-incompatible
+although the author's warning is about the German version, not that mod. A
+stored entry that combines a bullet with a warning/note rule now matches only
+the rule's object; a list-shaped rule ("These mods are NOT compatible with
+this preset:") keeps the whole entry because there the bullet is the named
+target. Real data: SR2 readme warnings 2 → 0 and SA stays 0; the genuine
+alpha/Beta smoke case and the FusionFix/DXVK matches are unchanged. Unit test
+covers the GotR entry (the standalone nude mod no longer matches, a
+`german_version_patch` id still does), the list shape and plain prose. Tests
+513 unit + 49 smoke; clippy 0; gate 397.

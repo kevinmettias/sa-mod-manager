@@ -2506,3 +2506,15 @@ back byte-identically; the directory was gone. The scratch profile, its
 automatic save snapshot and the journal were removed, the active profile
 remains `stress-test`, and doctor reads 0 errors / 0 warnings (6 info). No
 code change this tick; no scratch remains.
+
+Warning-shaped conflict entries no longer accuse mods that merely share the
+bullet's words. GotR's stored entry `* Nude Mod — ## WARNING Incompatible with
+German version!` made preflight report
+`sr2_female_nude_standalone_1-1-1558318499` as incompatible, although the
+warning is about the German version. When a stored entry combines a bullet
+with a warning/note rule, matching now uses only the rule's object;
+list-shaped rules ("These mods are NOT compatible with this preset:") still
+match the whole entry because the bullet is the named target. Real data: SR2
+readme warnings 2 → 0, SA stays 0, and the alpha/Beta smoke case plus the
+FusionFix/DXVK matches still pass. Tests 513 unit + 49 smoke; clippy 0; gate
+397.
