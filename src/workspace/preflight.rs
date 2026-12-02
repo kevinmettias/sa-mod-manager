@@ -353,26 +353,32 @@ pub(crate) fn preflight_profile_verified(
     // which provider's layer to install.
     match super::compat::collect_bootstrap_collisions(game_root, profile_name)
     {
-        Ok(collisions) if !collisions.is_empty() =>
+        Ok(collisions) =>
         {
-            let sample: Vec<String> = collisions
+            let undecided: Vec<&BootstrapCollision> = collisions
                 .iter()
-                .take(3)
-                .map(|collision| {
-                    format!(
-                        "{} ({})",
-                        collision.target,
-                        collision.providers.join(", ")
-                    )
-                })
+                .filter(|collision| collision.chosen.is_none())
                 .collect();
-            outcome.warnings.push(format!(
-                "{} runtime/bootstrap file(s) are provided by more than one enabled mod; runs never copy bootstrap roots, so install one provider's layer by hand. Examples: {}",
-                collisions.len(),
-                sample.join("; ")
-            ));
+            if !undecided.is_empty()
+            {
+                let sample: Vec<String> = undecided
+                    .iter()
+                    .take(3)
+                    .map(|collision| {
+                        format!(
+                            "{} ({})",
+                            collision.target,
+                            collision.providers.join(", ")
+                        )
+                    })
+                    .collect();
+                outcome.warnings.push(format!(
+                    "{} runtime/bootstrap file(s) are provided by more than one enabled mod; runs never copy bootstrap roots, so install one provider's layer by hand and record it with `step-choice <profile> <file> <provider>`. Examples: {}",
+                    undecided.len(),
+                    sample.join("; ")
+                ));
+            }
         }
-        Ok(_) => {}
         Err(err) => outcome.warnings.push(format!(
             "bootstrap collisions could not be checked against profile content: {err}"
         )),

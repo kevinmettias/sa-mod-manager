@@ -1658,5 +1658,9 @@ reports the collisions in text, JSON (`bootstrap_collisions`) and `--by-mod`,
 the profile panel lists them, and preflight warns that runs never copy these
 so the user must install one provider's layer. Preflight warning counts:
 SA 12 → 13, IV 35 → 36; doctor 0/0 unchanged. Unit test covers the real
-case-variant file names and single-provider filtering. Tests 515 unit + 49
-smoke; clippy 0; gate 397.
+case-variant file names, single-provider filtering and the recorded choice.
+`step-choice` accepts a bootstrap file, records and canonicalizes the provider,
+and preflight then counts only undecided duplicates: recording Silent's ASI
+Loader for `vorbisFile.dll` on the real profile changed the warning from 3 to
+2 collisions; `step-unchoice` restored it. Tests 515 unit + 49 smoke; clippy
+0; gate 397.

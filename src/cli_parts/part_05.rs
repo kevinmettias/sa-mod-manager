@@ -713,11 +713,7 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
         );
         for collision in report.cross_kind.iter().take(CROSS_KIND_ROWS_SHOWN)
         {
-            let chosen = collision
-                .chosen
-                .as_deref()
-                .map(|chosen| format!(" [apply: {chosen}]"))
-                .unwrap_or_default();
+            let chosen = apply_suffix(collision.chosen.as_deref());
             println!(
                 "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
@@ -741,8 +737,9 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
         );
         for collision in report.bootstrap.iter().take(CROSS_KIND_ROWS_SHOWN)
         {
+            let chosen = apply_suffix(collision.chosen.as_deref());
             println!(
-                "  {} (providers: {})",
+                "  {} (providers: {}){chosen}",
                 collision.target,
                 collision.providers.join(", ")
             );

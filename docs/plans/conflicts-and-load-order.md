@@ -361,7 +361,11 @@ patch:
    enabled mod's bootstrap roots to file destinations (case-insensitive),
    reports every target with more than one provider in `conflicts` (text, JSON
    `bootstrap_collisions`, `--by-mod`) and the profile panel, and preflight
-   warns that the user must install one provider's layer. Real profiles: SA
+   warns that the user must install one provider's layer. The same
+   `step-choice` records which provider was installed (validated against the
+   mods that ship the file, canonicalized to their spelling); preflight counts
+   only undecided files and `stale_step_choices` reports a decision whose mod
+   no longer ships it. Real profiles: SA
    reports `modloader.asi` (Mod Loader + Essentials Pack) and
    `vorbisFile.dll`/`vorbisHooked.dll` (Essentials Pack + Silent's ASI Loader);
    GTA IV reports `d3d9.dll` (Simple ENB + two FusionFix versions) and

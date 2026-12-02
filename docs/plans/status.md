@@ -2553,3 +2553,15 @@ reports `d3d9.dll` (Simple ENB + two FusionFix versions) and `dinput8.dll`
 (three FusionFix versions); SR2 none. Preflight 12 → 13 on SA and 35 → 36 on
 IV; doctor 0/0 unchanged. Unit test covers the real names and load-order
 providers. Tests 515 unit + 49 smoke; clippy 0; gate 397.
+
+Duplicated runtime/bootstrap files accept a recorded provider decision.
+`step-choice` now resolves a target through shared external-tool targets,
+copy-vs-step files and bootstrap files; the choice is validated against the
+mods that ship the file and canonicalized to their spelling, and appears as
+`chosen` in `conflicts` (text, JSON, `--by-mod`), `explain` and the profile
+panel. Preflight counts only undecided duplicates, and `stale_step_choices`
+reports a decision whose mod no longer ships the file. Verified on the real SA
+profile: recording Silent's ASI Loader for `vorbisFile.dll` changed the
+preflight warning from 3 to 2 collisions; `step-unchoice` restored it, leaving
+the profile unchanged. Unit test covers canonicalization and the undecided
+case. Tests 515 unit + 49 smoke; clippy 0; gate 397.

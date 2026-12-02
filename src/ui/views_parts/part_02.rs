@@ -340,8 +340,13 @@ impl SanAndreasModUi
                     ));
                     for collision in report.bootstrap.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                     {
+                        let chosen = collision
+                            .chosen
+                            .as_deref()
+                            .map(|chosen| format!(" [apply: {chosen}]"))
+                            .unwrap_or_default();
                         ui.monospace(format!(
-                            "  {} (providers: {})",
+                            "  {} (providers: {}){chosen}",
                             collision.target,
                             collision.providers.join(", ")
                         ));

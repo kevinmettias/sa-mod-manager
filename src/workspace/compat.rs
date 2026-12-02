@@ -743,6 +743,9 @@ pub(crate) struct BootstrapCollision
 {
     pub(crate) target: String,
     pub(crate) providers: Vec<String>,
+    /// The provider the user installed, when one is recorded (`step-choice`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) chosen: Option<String>,
 }
 
 /// Every bootstrap file provided by more than one enabled mod, keyed
@@ -793,7 +796,15 @@ pub(crate) fn collect_bootstrap_collisions(
         }
         per_mod.push((indexed.id.clone(), targets));
     }
-    return Ok(bootstrap_collisions_from(&per_mod));
+    let mut collisions = bootstrap_collisions_from(&per_mod);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    if let Ok(profile) = read_profile_json(&profile_path)
+    {
+        apply_bootstrap_choices(&mut collisions, &step_choices_from_profile(&profile));
+    }
+    return Ok(collisions);
 }
 
 fn bootstrap_target_path(target_root: &str, relative: &str) -> String
@@ -826,7 +837,11 @@ fn bootstrap_collisions_from(per_mod: &[(String, Vec<String>)]) -> Vec<Bootstrap
     let mut collisions: Vec<BootstrapCollision> = owners
         .into_values()
         .filter(|(_, providers)| providers.len() >= 2)
-        .map(|(target, providers)| BootstrapCollision { target, providers })
+        .map(|(target, providers)| BootstrapCollision {
+            target,
+            providers,
+            chosen: None,
+        })
         .collect();
     collisions.sort_by(|left, right| left.target.cmp(&right.target));
     return collisions;
@@ -965,6 +980,22 @@ impl CrossKindCollision
 /// Apply recorded decisions to collisions; a choice naming a provider that no
 /// longer copies or writes the file is ignored here and reported as stale by
 /// `stale_step_choices`.
+/// The recorded decision for a target, canonicalized to the provider spelling;
+/// a choice naming a provider that no longer offers the file is ignored here
+/// and reported as stale by `stale_step_choices`.
+fn chosen_provider(
+    target: &str,
+    providers: &[String],
+    choices: &BTreeMap<String, String>,
+) -> Option<String>
+{
+    let chosen = choices.get(&target.to_ascii_lowercase())?;
+    return providers
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(chosen))
+        .cloned();
+}
+
 fn apply_cross_kind_choices(
     collisions: &mut [CrossKindCollision],
     choices: &BTreeMap<String, String>,
@@ -972,14 +1003,18 @@ fn apply_cross_kind_choices(
 {
     for collision in collisions
     {
-        let chosen = choices.get(&collision.target.to_ascii_lowercase());
-        let providers = collision.providers();
-        collision.chosen = chosen.and_then(|chosen| {
-            providers
-                .iter()
-                .find(|provider| provider.eq_ignore_ascii_case(chosen))
-                .cloned()
-        });
+        collision.chosen = chosen_provider(&collision.target, &collision.providers(), choices);
+    }
+}
+
+fn apply_bootstrap_choices(
+    collisions: &mut [BootstrapCollision],
+    choices: &BTreeMap<String, String>,
+)
+{
+    for collision in collisions
+    {
+        collision.chosen = chosen_provider(&collision.target, &collision.providers, choices);
     }
 }
 
@@ -1193,7 +1228,7 @@ pub(crate) fn set_step_choice(
     if target.is_empty()
     {
         return Err(AppError::Usage(
-            "step choice needs an external-tool target or a copy-vs-step file".to_string(),
+            "step choice needs an external-tool target, copy-vs-step file, or duplicated bootstrap file".to_string(),
         ));
     }
     let resolved = match report
@@ -1202,25 +1237,7 @@ pub(crate) fn set_step_choice(
         .find(|shared| shared.target.eq_ignore_ascii_case(target))
     {
         Some(shared) => (shared.target, shared.providers),
-        None =>
-        {
-            // A copy-vs-step file has no shared step target to find above: its
-            // providers are the copying mods plus the step's mod.
-            let collisions = collect_cross_kind_collisions(game_root, profile_name)?;
-            let Some(collision) = collisions
-                .into_iter()
-                .find(|collision| collision.target.eq_ignore_ascii_case(target))
-            else
-            {
-                return Err(AppError::Usage(format!(
-                    "`{target}` is not a shared external-tool target or a copy-vs-step file in profile {profile_name}"
-                )));
-            };
-            {
-                let providers = collision.providers();
-                (collision.target, providers)
-            }
-        }
+        None => resolve_non_step_choice_target(game_root, profile_name, target)?,
     };
     let Some(provider) = resolved
         .1
@@ -1254,6 +1271,36 @@ pub(crate) fn set_step_choice(
         providers: resolved.1,
         chosen: Some(provider),
     });
+}
+
+/// Resolve a decision target that is not a shared external-tool step: a
+/// copy-vs-step file (providers are copies plus the step's mod) or a duplicated
+/// runtime/bootstrap file (providers are the mods that ship it).
+fn resolve_non_step_choice_target(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+) -> Result<(String, Vec<String>), AppError>
+{
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
+    if let Some(collision) = cross_kind
+        .into_iter()
+        .find(|collision| collision.target.eq_ignore_ascii_case(target))
+    {
+        let providers = collision.providers();
+        return Ok((collision.target, providers));
+    }
+    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
+    let Some(collision) = bootstrap
+        .into_iter()
+        .find(|collision| collision.target.eq_ignore_ascii_case(target))
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "`{target}` is not a shared external-tool target, copy-vs-step file, or duplicated bootstrap file in profile {profile_name}"
+        )));
+    };
+    return Ok((collision.target, collision.providers));
 }
 
 /// Forget the decision for one target (matched case-insensitively), returning
@@ -1444,12 +1491,17 @@ pub(crate) fn stale_step_choices(
     }
     let report = collect_manual_step_targets(game_root, profile_name)?;
     let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
+    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
     let shared_by_lower: BTreeMap<String, &ManualStepTarget> = report
         .targets
         .iter()
         .map(|target| (target.target.to_ascii_lowercase(), target))
         .collect();
     let cross_by_lower: BTreeMap<String, &CrossKindCollision> = cross_kind
+        .iter()
+        .map(|collision| (collision.target.to_ascii_lowercase(), collision))
+        .collect();
+    let bootstrap_by_lower: BTreeMap<String, &BootstrapCollision> = bootstrap
         .iter()
         .map(|collision| (collision.target.to_ascii_lowercase(), collision))
         .collect();
@@ -1490,8 +1542,25 @@ pub(crate) fn stale_step_choices(
             }
             continue;
         }
+        // A runtime/bootstrap decision is valid against the mods that ship it.
+        if let Some(collision) = bootstrap_by_lower.get(&target)
+        {
+            let provider_exists = collision
+                .providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(&chosen));
+            if !provider_exists
+            {
+                problems.push(format!(
+                    "step choice for `{}` names `{chosen}`, which no longer ships it (providers: {})",
+                    collision.target,
+                    collision.providers.join(", ")
+                ));
+            }
+            continue;
+        }
         problems.push(format!(
-            "step choice for `{target}` names no shared external-tool target or copy-vs-step file in profile {profile_name}"
+            "step choice for `{target}` names no shared external-tool target, copy-vs-step file, or duplicated bootstrap file in profile {profile_name}"
         ));
     }
     return Ok(problems);
@@ -2127,7 +2196,7 @@ mod tests
             ),
             ("solo".to_string(), vec!["d3d9.dll".to_string()]),
         ];
-        let collisions = bootstrap_collisions_from(&per_mod);
+        let mut collisions = bootstrap_collisions_from(&per_mod);
         assert_eq!(collisions.len(), 2, "a single-provider file is not a collision");
         assert_eq!(collisions[0].target, "vorbisFile.dll");
         assert_eq!(
@@ -2139,6 +2208,19 @@ mod tests
             "providers stay in load order and are not repeated"
         );
         assert_eq!(collisions[1].target, "vorbisHooked.dll");
+
+        let mut choices = BTreeMap::new();
+        choices.insert(
+            "vorbisfile.dll".to_string(),
+            "SILENTS_ASI_LOADER_13".to_string(),
+        );
+        apply_bootstrap_choices(&mut collisions, &choices);
+        assert_eq!(
+            collisions[0].chosen.as_deref(),
+            Some("silents_asi_loader_13"),
+            "the recorded provider is canonicalized"
+        );
+        assert_eq!(collisions[1].chosen, None, "an unchecked file stays undecided");
     }
 
     #[test]
