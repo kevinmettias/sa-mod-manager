@@ -671,6 +671,51 @@
     }
 
     #[test]
+    fn sibling_installer_versions_share_a_choice_group()
+    {
+        let root = test_root("installer_choice_group");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("traffic.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "Then in OpenIV go Tools->Package Installer and select one of the two mod versions to install.",
+                ),
+                ("Traffic/Realism Version.oiv", "oiv"),
+                ("Traffic/Variety Version.oiv", "oiv"),
+                ("Traffic/Setup Part One.oiv", "oiv"),
+                ("Traffic/Setup Part Two.oiv", "oiv"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let group = |suffix: &str| {
+            report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(suffix))
+                .and_then(|payload| payload.choice_group.clone())
+        };
+        let realism = group("Realism Version.oiv");
+        assert!(realism.is_some(), "the version pair is a choice");
+        assert_eq!(realism, group("Variety Version.oiv"));
+        assert!(
+            group("Setup Part One.oiv").is_none(),
+            "sequential installer parts are cumulative, not alternatives"
+        );
+        assert!(group("Setup Part Two.oiv").is_none());
+        assert!(report
+            .context_hints
+            .iter()
+            .any(|hint| hint.contains("alternative")));
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn wrapper_and_injector_versions_are_options()
     {
         let root = test_root("enb_delivery_modes");

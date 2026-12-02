@@ -52,6 +52,7 @@ pub(crate) fn collect_manual_payloads(
                 reason: "player save/profile data belongs in the user's save folder; back it up or restore it there, do not install it into the game root"
                     .to_string(),
                 readme_evidence: None,
+                choice_group: None,
             });
             continue;
         }
@@ -70,6 +71,7 @@ pub(crate) fn collect_manual_payloads(
                 reason: "restores the game's original files; keep it for removing the mod, do not apply it after installing"
                     .to_string(),
                 readme_evidence: None,
+                choice_group: None,
             });
             continue;
         }
@@ -85,6 +87,7 @@ pub(crate) fn collect_manual_payloads(
                 reason: "replaces the game executable itself; keep a backup and install it deliberately, or remove it from the package - a run never copies it"
                     .to_string(),
                 readme_evidence: None,
+                choice_group: None,
             });
             continue;
         }
@@ -105,6 +108,7 @@ pub(crate) fn collect_manual_payloads(
             tool: tool.to_string(),
             reason,
             readme_evidence: None,
+            choice_group: None,
         });
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
@@ -253,6 +257,7 @@ pub(crate) fn synthesize_unrecognized_payloads(
                     .to_string()
             },
             readme_evidence: None,
+            choice_group: None,
         });
     }
     payloads.sort_by(|left, right| left.path.cmp(&right.path));
@@ -442,6 +447,7 @@ mod tests
             tool: "OpenIV".to_string(),
             reason: "OpenIV package".to_string(),
             readme_evidence: None,
+            choice_group: None,
         }];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &manual, &[]);
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();

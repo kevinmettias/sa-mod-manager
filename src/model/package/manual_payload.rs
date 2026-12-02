@@ -16,4 +16,9 @@ pub(crate) struct ManualPayload
     /// author documented what the file is or which variant to choose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) readme_evidence: Option<String>,
+    /// Sibling installer payloads that are alternatives (one `.oiv` per
+    /// version) share this group name; the manager shows them as one choice,
+    /// not as steps that must all be applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) choice_group: Option<String>,
 }

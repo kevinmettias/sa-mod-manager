@@ -507,6 +507,10 @@ fn write_mod_config_manual_payloads(
                 json_escape(evidence)
             )?;
         }
+        if let Some(group) = &payload.choice_group
+        {
+            write!(file, ", \"choice_group\": \"{}\"", json_escape(group))?;
+        }
         write!(file, "}}")?;
         write_json_comma_or_newline(file, idx, total)?;
     }

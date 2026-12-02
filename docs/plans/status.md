@@ -754,3 +754,17 @@ open: sibling alternative *files* (`Sparky's … Realism Version.oiv` vs
 `… Variety Version.oiv`, RSE's pair) are not grouped as a choice, so both read
 as required steps; the proposed layer is an alternative group on manual
 payloads. Tests 426 unit + 25 smoke, gate held at 400 blocking findings.
+
+A manual-payload choice pass closed F56. Sibling installer files that are
+alternatives — Sparky's `Realism Version.oiv` / `Variety Version.oiv`, RSE's
+`StandardFull.oiv` / `OnlySound_NoMeta.oiv` — previously read as two required
+OpenIV steps. `ManualPayload` now carries an optional `choice_group`; the
+analysis groups sibling payloads with the same parent, extension and tool whose
+names carry a choice marker (`version`, `full`, `only`, `edition`, `replace`,
+`add-on`, …), records the group on each payload, adds a context hint
+("N alternative `.oiv` packages under `<folder>` — apply one"), and `mod info`
+prints "choice: <group> (apply one)". Sequential installers (`PART ONE`/`PART
+TWO`, disks, volumes) are excluded; the field is written to mod.json only when
+present. Verified on both real packages (RSE's four FiveM `.rpf` files stay
+ungrouped because all are needed; NaturalVision's two-part installer is not
+grouped). Tests 427 unit + 25 smoke, gate held at 400 blocking findings.

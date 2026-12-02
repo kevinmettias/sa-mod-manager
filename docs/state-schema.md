@@ -131,6 +131,10 @@ the profile's fields > the settings file > the install's default.
   and preflight surface them as manual steps. `readme_evidence` (optional) is
   the readme line that names the file or its folder, so a step carries the
   author's own description of what the payload is or which variant to pick.
+  `choice_group` (optional) marks sibling installer files that are
+  alternatives — one `.oiv` per version — so the step list shows one decision
+  ("apply one") instead of two files that look jointly required; sequential
+  parts (`PART ONE`/`PART TWO`) are never grouped.
 - `report state` records each profile mod's manual step count, detected option
   groups and readme load-after constraints, and the profile-level patch
   targets/operations, in both its JSON and Markdown forms.

@@ -994,23 +994,30 @@ superseded tree (`Old Versions`, `Previous Versions`, `Old ver. 1.9.3`).
 games (`GTA V Legacy`). Verified on the package: 3 steps → 1 (`ERO1.9.4.oiv`);
 unit test covers the abbreviation and the `Legacy`/`Old School Cars` negatives.
 
-### F56. Sibling alternative files are not grouped as choices (open)
+### F56. Sibling alternative files are not grouped as choices (fixed)
 
-`Sparky's Traffic Overhaul V1.8.1` ships
+`D:/GTA 5/Graphics/9270b7-Sparky's Traffic Overhaul V1.8.1.rar` ships
 `… - Realism Version.oiv` and `… - Variety Version.oiv`; its README says
-"select one of the two mod versions to install". Batch 11's
-`RSE5.3_Full` has the same shape (`StandardFull.oiv` / `OnlySound_NoMeta.oiv`)
-and already produces a `readme.choice-table` insight, but both files still
-appear as independent OpenIV steps — a reader cannot see from the step list
-that installing both is wrong.
+"select one of the two mod versions to install". Batch 11's `RSE5.3_Full` has
+the same shape (`RSE5.3_StandardFull.oiv` / `RSE5.3_OnlySound_NoMeta.oiv`,
+described by its readme choice table). Both files appeared as independent
+OpenIV steps — a reader could not tell that installing both is wrong.
 
-The variant-family/key vocabulary exists but only walks folders; alternatives
-among sibling *files* (`… Version.oiv`, `… HD.asi` / `… SD.asi`) have no model.
-Proposed layer: the analysis marks sibling payload files that share a variant
-key and same extension as one alternative group (an option-set insight plus a
-shared group id on the manual payloads), so `mod info` and the UI can show
-"choose one" and preflight does not read the pair as two required steps.
-Not implemented: it reaches the manual-payload model, not just name matching.
+Fix at the analysis/manual-payload layer: sibling payload files with the same
+parent, extension and tool whose names carry a choice marker (the existing
+`version`/`full`/`only`/`edition`/`replace`/`add-on` vocabulary) share a
+`choice_group` recorded on each payload; `mod info` prints
+"choice: <group> (apply one)" and the analysis adds the context hint
+"N alternative `.oiv` packages under `<folder>` — apply one". Sequential
+installers (`PART ONE` / `PART TWO`, disks, volumes) are cumulative and
+excluded. `ManualPayload` gained the optional field; `mod.json` writes it only
+when present and older configs load unchanged.
+
+Verified on the real packages: Sparky's pair shares the group
+`sparky's traffic overhaul v1.8.1`; RSE's pair shares `installer choice` while
+its four FiveM `.rpf` files stay ungrouped (they are all needed for FiveM);
+NaturalVision's `PART ONE`/`PART TWO` installers are not grouped. Analysis
+test covers a version pair beside sequential parts.
 
 ## Open GTA IV findings
 

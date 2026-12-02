@@ -64,6 +64,7 @@ pub(crate) fn analyze_package_with_options(
         &report.option_groups,
     ));
     attach_readme_payload_evidence(&mut report);
+    mark_manual_payload_choice_groups(&mut report);
     collect_wrap_manifest_roots(&mut report)?;
     collect_readme_insights(&mut report);
     if options.deep
@@ -494,6 +495,7 @@ fn archive_destination_payload(
             "{} line {}: {}",
             claim.document, claim.line_number, claim.line
         )),
+        choice_group: None,
     });
 }
 
@@ -570,6 +572,77 @@ fn attach_readme_payload_evidence(report: &mut PackageReport)
         let keys = payload_evidence_keys(&payload.path);
         payload.readme_evidence = find_readme_line(&report.readme_documents, &keys);
     }
+}
+
+/// Sibling installer payloads that are alternatives — one `.oiv` per version
+/// (`Realism Version` / `Variety Version`), `StandardFull` / `Only Sound` —
+/// share a choice group, so the step list shows one decision instead of two
+/// files that look jointly required. Sequential installers (`PART ONE` /
+/// `PART TWO`) are cumulative and never grouped.
+fn mark_manual_payload_choice_groups(report: &mut PackageReport)
+{
+    let mut groups: BTreeMap<(String, String, String), Vec<usize>> = BTreeMap::new();
+    for (index, payload) in report.manual_payloads.iter().enumerate()
+    {
+        let lower = payload.path.to_ascii_lowercase();
+        let Some((_, extension)) = lower.rsplit_once('.') else {
+            continue;
+        };
+        let name = lower.rsplit('/').next().unwrap_or(&lower);
+        if is_sequential_installer_name(name)
+        {
+            continue;
+        }
+        if !mentions_choice_marker(name, "")
+        {
+            continue;
+        }
+        let parent = lower
+            .rsplit_once('/')
+            .map(|(parent, _)| parent)
+            .unwrap_or("");
+        groups
+            .entry((parent.to_string(), extension.to_string(), payload.tool.clone()))
+            .or_default()
+            .push(index);
+    }
+    for ((parent, extension, _), members) in groups
+    {
+        if members.len() < 2
+        {
+            continue;
+        }
+        let count = members.len();
+        let label = if parent.is_empty()
+        {
+            "installer choice".to_string()
+        }
+        else
+        {
+            parent.clone()
+        };
+        for index in members
+        {
+            report.manual_payloads[index].choice_group = Some(label.clone());
+        }
+        let location = if parent.is_empty() {
+            "at the package root".to_string()
+        } else {
+            format!("under `{parent}`")
+        };
+        report.context_hints.insert(format!(
+            "{count} alternative `.{extension}` packages {location} — apply one"
+        ));
+    }
+}
+
+/// Installer parts that belong together: `PART ONE`/`PART TWO`, disks and
+/// volumes are cumulative, not alternatives.
+fn is_sequential_installer_name(name: &str) -> bool
+{
+    return name
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| matches!(token, "part" | "disk" | "disc" | "volume"));
 }
 
 fn payload_evidence_keys(path: &str) -> Vec<String>

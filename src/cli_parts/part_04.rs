@@ -1540,6 +1540,10 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
         for payload in &item.manual_payloads
         {
             println!("  {} [{}] — {}", payload.path, payload.tool, payload.reason);
+            if let Some(group) = &payload.choice_group
+            {
+                println!("    choice: {group} (apply one)");
+            }
             if let Some(evidence) = &payload.readme_evidence
             {
                 println!("    readme: {evidence}");
