@@ -388,8 +388,9 @@ pub(crate) struct ConflictDifferenceReport
     pub(crate) conflicts: usize,
     /// Text/config conflicts that resolved a winner and can be compared.
     pub(crate) with_differences: usize,
-    /// Text/config conflicts whose every provider ships the same bytes, so
-    /// load order decides which copy lands but nothing is actually overridden.
+    /// Conflicts whose every provider ships the same bytes (text or binary,
+    /// binary only when the files are small enough to prove), so load order
+    /// decides which copy lands but nothing is actually overridden.
     pub(crate) identical: usize,
     /// Entries left out by `limit`.
     pub(crate) truncated: usize,
@@ -416,8 +417,9 @@ fn all_copies_are_identical(differences: &[ProviderDifference]) -> bool
 /// Line-level evidence behind every text/config conflict in one pass: the same
 /// per-provider comparison `explain --diff` prints for one target, run over
 /// the whole profile so a 160-file conflict list can be reviewed without 160
-/// commands. Binary targets are counted but carry no lines, so they are left
-/// out of `entries`.
+/// commands. Binary targets are still compared (so an all-identical binary
+/// group counts toward `identical`) but carry no lines, so they are left out
+/// of `entries`.
 pub(crate) fn collect_conflict_differences(
     game_root: &Path,
     profile_name: &str,
@@ -437,10 +439,6 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         conflicts += 1;
-        if !is_text_conflict_target(&entry.target)
-        {
-            continue;
-        }
         let claims = winner_claims(&winners, &entry.target);
         let winner_id = pick_effective_winner(&entry.providers, &claims).unwrap_or_default();
         if winner_id.is_empty()
@@ -1603,6 +1601,53 @@ mod tests
     }
 
     #[test]
+    fn binary_copies_are_compared_for_identity()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-conflict-binary-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let old_root = root.join("old");
+        let new_root = root.join("new");
+        fs::create_dir_all(&old_root).expect("create fixture");
+        fs::create_dir_all(&new_root).expect("create fixture");
+        fs::write(old_root.join("probe.asi"), b"abcdef").expect("write fixture");
+        fs::write(new_root.join("probe.asi"), b"abcdef").expect("write fixture");
+        fs::write(old_root.join("other.asi"), b"abcdea").expect("write fixture");
+        fs::write(new_root.join("other.asi"), b"abcdez").expect("write fixture");
+        let root_json = || ModInstallRootJson {
+            source: ".".to_string(),
+            target: ".".to_string(),
+            kind: "direct_managed".to_string(),
+            enabled: true,
+            optional: false,
+        };
+        let mods = vec![
+            IndexedMod {
+                id: "old".to_string(),
+                source_root: old_root,
+                roots: vec![root_json()],
+            },
+            IndexedMod {
+                id: "new".to_string(),
+                source_root: new_root,
+                roots: vec![root_json()],
+            },
+        ];
+        let providers = ["old".to_string(), "new".to_string()];
+
+        let same = provider_differences(&mods, "probe.asi", &providers, "new");
+        assert_eq!(same[1].comparison, "identical");
+        assert!(all_copies_are_identical(&same));
+
+        let differing = provider_differences(&mods, "other.asi", &providers, "new");
+        assert_eq!(differing[1].comparison, "binary");
+        assert!(!all_copies_are_identical(&differing));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_lone_reference_is_not_an_identical_conflict()
     {
         let reference = ProviderDifference {
@@ -2037,6 +2082,70 @@ fn external_step_matches(
     return Ok(matches);
 }
 
+/// Largest pair of binary files the conflict review will read to prove them
+/// identical. Above this, reading gigabytes of game archive on every review
+/// would cost more than the answer is worth, so the target stays reported as
+/// `binary` — identity is only ever claimed when proven.
+const BINARY_COMPARE_LIMIT_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The inputs that decide how one provider's copy compares to the winner's.
+/// Bundled so the classification reads as one question and keeps the parameter
+/// count honest.
+struct ProviderComparison<'a>
+{
+    target: &'a str,
+    winner_source: Option<&'a Path>,
+    winner_text: Option<&'a str>,
+    source: Option<&'a Path>,
+    text: Option<&'a str>,
+}
+
+/// Whether two files hold the same bytes: `None` when the comparison was not
+/// attempted (unreadable, or larger than the review limit).
+fn files_are_identical(left: &Path, right: &Path) -> Option<bool>
+{
+    let left_metadata = fs::metadata(left).ok()?;
+    let right_metadata = fs::metadata(right).ok()?;
+    if left_metadata.len() != right_metadata.len()
+    {
+        return Some(false);
+    }
+    if left_metadata.len() > BINARY_COMPARE_LIMIT_BYTES
+    {
+        return None;
+    }
+    let left_bytes = fs::read(left).ok()?;
+    let right_bytes = fs::read(right).ok()?;
+    return Some(left_bytes == right_bytes);
+}
+
+fn provider_comparison(context: &ProviderComparison<'_>) -> &'static str
+{
+    let Some(source) = context.source else {
+        return "missing";
+    };
+    if let Some(loser) = context.text
+    {
+        let same_as_winner = context
+            .winner_text
+            .map(|winner| winner == loser)
+            .unwrap_or(false);
+        return if same_as_winner { "identical" } else { "text" };
+    }
+    if is_text_conflict_target(context.target)
+    {
+        return "too-large";
+    }
+    let proven = context
+        .winner_source
+        .and_then(|winner| files_are_identical(winner, source));
+    return match proven
+    {
+        Some(true) => "identical",
+        _ => "binary",
+    };
+}
+
 fn provider_differences(
     mods: &[IndexedMod],
     target: &str,
@@ -2066,27 +2175,13 @@ fn provider_differences(
         };
         let source = locate_source_for_target(indexed, target);
         let text = conflict_text(target, source.as_deref());
-        let identical = text.is_some() && winner_text == text;
-        let comparison = if source.is_none()
-        {
-            "missing"
-        }
-        else if text.is_none() && !is_text_conflict_target(target)
-        {
-            "binary"
-        }
-        else if text.is_none()
-        {
-            "too-large"
-        }
-        else if identical
-        {
-            "identical"
-        }
-        else
-        {
-            "text"
-        };
+        let comparison = provider_comparison(&ProviderComparison {
+            target,
+            winner_source: winner_source.as_deref(),
+            winner_text: winner_text.as_deref(),
+            source: source.as_deref(),
+            text: text.as_deref(),
+        });
         let (winner_lines, loser_lines) = match (&winner_text, &text, comparison)
         {
             (Some(winner), Some(loser), "text") if winner != loser =>

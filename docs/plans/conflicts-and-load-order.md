@@ -165,11 +165,14 @@ patch:
    GTA IV profile: 162 file conflicts, 33 with line-level differences, the
    `handling.dat` entry showing per-vehicle overrides with both sides' line
    numbers in about a second. A provider whose file matches the winner byte
-   for byte is classified `identical` rather than `text`, and a target where
-   every losing provider is identical is counted in a separate `identical`
-   total instead of being listed as a line-level difference: on the same
-   profile that moved 14 of the 33 entries into the byte-identical count
-   (nothing to review or patch; only the landing copy is decided). The mod-details Conflicts tab shows the same
+   for byte is classified `identical` rather than `text` (or than `binary`
+   for non-text targets, proven by size and content up to a 32 MiB review
+   limit), and a target where every losing provider is identical is counted
+   in a separate `identical` total instead of being listed as a line-level
+   difference: on the same profile 34 of the 162 conflicts were fully
+   byte-identical (shaders, `.gxt` text, `playerped.rpf`, …) with nothing to
+   review or patch and only the landing copy decided, leaving 19 with real
+   line-level differences. The mod-details Conflicts tab shows the same
    evidence inline: each overwritten file has a **Values** button that loads
    this mod's losing keyed lines (winner line number and text beside its own)
    beneath the header, capped at 40 lines; "Keep mine" and the preview draw

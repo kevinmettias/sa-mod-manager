@@ -498,7 +498,13 @@ fn conflicts_diff_separates_identical_copies()
             "[GENERAL]\nquality=1\n",
         )
         .expect("write payload");
+        fs::write(source.join("payload").join("model.wdr"), b"same-bytes")
+            .expect("write payload");
     }
+    fs::write(source_a.join("payload").join("other.wdr"), b"from-a")
+        .expect("write payload");
+    fs::write(source_b.join("payload").join("other.wdr"), b"from-b")
+        .expect("write payload");
     write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
     write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
     let config_a = root
@@ -530,14 +536,14 @@ fn conflicts_diff_separates_identical_copies()
     let output = run(&root, &["conflicts", "same", "--game", game, "--diff", "--json"]);
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflict diff");
-    assert_eq!(report["conflicts"], 1);
+    assert_eq!(report["conflicts"], 3);
     assert_eq!(report["with_differences"], 0);
-    assert_eq!(report["identical"], 1);
+    assert_eq!(report["identical"], 2);
     assert!(report["entries"].as_array().expect("entries").is_empty());
 
     let output = run(&root, &["conflicts", "same", "--game", game, "--diff"]);
     let printed = String::from_utf8_lossy(&output.stdout);
-    assert!(printed.contains("1 byte-identical"));
+    assert!(printed.contains("2 byte-identical"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

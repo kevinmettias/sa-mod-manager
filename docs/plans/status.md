@@ -2023,3 +2023,22 @@ stress profile (`responsive_plus_gta_iv` → 12 targets read back), probe output
 removed. This is the in-process half of "validate an oiv export package";
 applying one in OpenIV on a copied `update.rpf` still needs the owner.
 Tests 488 unit + 47 smoke; clippy 0 warnings; gate 398.
+
+Byte-identical detection now covers binary files too. The text-only pass left
+the largest share of GTA IV's 162 conflicts unclassified: a script rebuilt
+each provider's source path from its `mod.json` roots and hashed every pair,
+finding 34 conflict targets where all providers ship exactly the same bytes
+(shaders `.fxc`/`.sps`/`.dcl`, language `.gxt` files, `playerped.rpf`, …).
+`provider_differences` now classifies a non-text provider as `identical` when
+size and content match the winner (`files_are_identical`, bounded to 32 MiB so
+a review never streams gigabytes of archive; larger pairs stay `binary`, and
+identity is only claimed when proven). `collect_conflict_differences` no longer
+skips non-text targets, so those groups count toward the `identical` total
+while still staying out of the line-level `entries`. Verified live on the real
+profile: 162 conflicts, **19** with line-level differences, **34**
+byte-identical — exactly the independent hash measurement — in 1.5s; a
+different-bytes binary target stays `binary`. Unit test covers identical and
+differing same-size binaries; the identical-copies smoke fixture gained an
+identical `model.wdr` and a differing `other.wdr` and asserts 3 conflicts /
+2 identical / 0 with differences. Tests 489 unit + 47 smoke; clippy 0
+warnings; gate 398.
