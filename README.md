@@ -224,6 +224,61 @@ cargo run -- rollback ".sa-mod-manager\journals\<transaction>.journal"
 
 Bootstrap operations such as Mod Loader runtime files, executable replacements, and other root-level essentials are detected but blocked from automatic install for now. They need a dedicated bootstrap flow with stronger prompts.
 
+## Workbench: conflicts, presets, assets, interop, development
+
+Per-game behaviour (placement, overlays, saves, adoption, bootstrap, runtime
+logs, hazards) lives behind `GameAdapterId` strategies in
+`src/game_strategies.rs`; policy modules must not match game ids, and a test
+enforces that boundary. `docs/plans/expanded-scope.md` carries the adapter
+checklist for adding a game.
+
+```powershell
+# Conflicts with line-level evidence for every text/config conflict in one pass
+cargo run -- conflicts <profile> --diff --limit 100
+cargo run -- explain "data/handling.dat" --diff --profile <profile>
+cargo run -- explain "data/handling.dat" --patch-template --profile <profile>
+# Per-setting manual patching from the diff: profile-patch --op set-key ...
+
+# ReShade / ENB presets: inspect, diff, mix files and profiles, export patches
+cargo run -- preset inspect "ReShade.ini" --json
+cargo run -- preset diff base.ini overlay.ini
+cargo run -- preset mix base.ini overlay.ini --output mixed.ini --only "EFFECT/*"
+cargo run -- preset mix base.ini overlay.ini --output mixed.ini --only "EFFECT/Sharp" --save-plan recipe.json
+cargo run -- preset mix-plan base.ini --plan recipe.json --output remixed.ini
+cargo run -- preset diff-profile <profile> --target ReShade.ini --from <mod-id>
+cargo run -- preset mix-profile <profile> --target ReShade.ini --from <mod-id> --only "GENERAL/Key"
+cargo run -- preset export-patches base.ini overlay.ini --target ReShade.ini --output patches.json --only "EFFECT/*"
+
+# Asset picking: compose your own texture pack across mods, replayable recipes
+cargo run -- assets <profile> --family texture --match "*wheel*" --from <mod-id>
+cargo run -- assets <profile> --external        # files OpenIV steps declare they write
+cargo run -- compose "E:\Exports\MyPack" --take "models/txd/skin.txd" --from <mod-id>
+cargo run -- compose "E:\Exports\MyPack" --take-family texture --skip "*_n.txd" --save-plan pack.json --import
+cargo run -- compose "E:\Exports\MyPack" --plan pack.json
+
+# Other managers: MO2 modlists (with activation), Bethesda plugins.txt, LOOT rules
+cargo run -- load-order <profile> --import-list modlist.txt --mo2 --apply-activation
+cargo run -- load-order <profile> --export-list modlist.txt --mo2
+cargo run -- load-order <profile> --import-loot userlist.yaml --apply
+cargo run -- foreign scan "F:\...\Mod Manager\Games\DMC5\Mods" --json
+cargo run -- foreign state installed.ini
+cargo run -- foreign diff installed.ini --profile <profile>
+cargo run -- import-batch "F:\...\Mod Manager\Games\DMC5\Mods"
+
+# OpenIV packages: read what they write, and record which package to apply
+cargo run -- oiv inspect "Install.oiv" --json
+cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
+cargo run -- step-choice <profile> "update/update.rpf::common/data/ai/weapons.meta" <mod-id>
+cargo run -- step-unchoice <profile> "update/update.rpf::common/data/ai/weapons.meta"
+
+# Development loop: a working folder deployed in place, no re-import
+cargo run -- dev-link "F:\work\MyMod" --profile dev --target modloader/MyMod --source .
+```
+
+The window mirrors these surfaces (Mod Details: Files/Conflicts/Roots/Steps/
+Readme/Notes; Play: preset remix and profile patches; Game: adapter placement
+rules and OpenIV scaffolding).
+
 ## Archive Portability
 
 See `docs/architecture.md` for the module/strategy seam and state layout, and
