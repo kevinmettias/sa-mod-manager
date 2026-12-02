@@ -56,6 +56,7 @@ pub(crate) fn analyze_package_with_options(
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
     collect_readme_instructions(&mut report);
+    add_readme_install_options(&mut report);
     attach_readme_archive_destinations(&mut report);
     report.manual_payloads.extend(synthesize_unrecognized_payloads(
         &report.entries,
@@ -399,6 +400,198 @@ fn empty_package_report(
         shape: None,
         nested: Vec::new(),
     };
+}
+
+/// A readme often names install choices in prose ("two main different install
+/// options, HPS … and LED …", "you have the option to choose …"). When such a
+/// line names sibling folders by a distinctive word, those folders are
+/// alternatives; record them so the option machinery sees the same choice the
+/// readme states.
+fn add_readme_install_options(report: &mut PackageReport)
+{
+    let known: BTreeSet<String> = report.option_groups.iter().cloned().collect();
+    let mut options: BTreeSet<String> = BTreeSet::new();
+    for document in &report.readme_documents
+    {
+        for raw in document.text.lines()
+        {
+            options.extend(readme_install_option_paths(raw, &report.entries, &known));
+        }
+    }
+    if options.is_empty()
+    {
+        return;
+    }
+    report.context_hints.insert(
+        "readme names install choices; those folders are options — include one".to_string(),
+    );
+    report.option_groups.extend(options);
+}
+
+/// Option folders named by one readme line and confirmed as siblings; empty
+/// unless the line names at least two folders under one parent.
+fn readme_install_option_paths(
+    raw: &str,
+    entries: &[PackageEntry],
+    known: &BTreeSet<String>,
+) -> Vec<String>
+{
+    let line = raw.trim().to_ascii_lowercase();
+    if !mentions_install_choices(&line)
+    {
+        return Vec::new();
+    }
+    let words: BTreeSet<&str> = line
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| word.len() >= 2)
+        .collect();
+    let mut paths = Vec::new();
+    for (_, matched) in readme_matched_option_folders(entries, &words, known)
+    {
+        if matched.len() >= 2
+        {
+            paths.extend(matched);
+        }
+    }
+    return paths;
+}
+
+fn mentions_install_choices(line: &str) -> bool
+{
+    return line.contains("install option")
+        || line.contains("installation option")
+        || line.contains("option to choose")
+        || line.contains("options to choose")
+        || line.contains("choose one of")
+        || line.contains("choose between");
+}
+
+/// Sibling folders whose distinctive name words the line names, keyed by
+/// parent so a choice only forms among siblings.
+fn readme_matched_option_folders(
+    entries: &[PackageEntry],
+    words: &BTreeSet<&str>,
+    known: &BTreeSet<String>,
+) -> BTreeMap<String, Vec<String>>
+{
+    let mut by_parent: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for path in package_folder_paths(entries)
+    {
+        if folder_is_not_a_choice(&path, known)
+        {
+            continue;
+        }
+        let name = path
+            .rsplit('/')
+            .next()
+            .unwrap_or(&path)
+            .to_ascii_lowercase();
+        let matched = name
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|token| is_distinctive_option_label(token) && words.contains(token));
+        if !matched
+        {
+            continue;
+        }
+        let parent = path
+            .rsplit_once('/')
+            .map(|(parent, _)| parent.to_string())
+            .unwrap_or_default();
+        by_parent.entry(parent).or_default().push(path);
+    }
+    return by_parent;
+}
+
+/// Whether a folder is already an option, documentation, or an uninstall
+/// artifact — never a new readme-named choice.
+fn folder_is_not_a_choice(path: &str, known: &BTreeSet<String>) -> bool
+{
+    return known.contains(path)
+        || is_documentation_path(path)
+        || is_uninstall_path(path);
+}
+
+/// Every folder in the package, including folders implied only by a file's
+/// path (a zip need not store directory entries).
+fn package_folder_paths(entries: &[PackageEntry]) -> BTreeSet<String>
+{
+    let mut folders = BTreeSet::new();
+    for entry in entries
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        let folder_count = if entry.is_dir
+        {
+            parts.len()
+        }
+        else
+        {
+            parts.len().saturating_sub(1)
+        };
+        for index in 1..=folder_count
+        {
+            folders.insert(parts[..index].join("/"));
+        }
+    }
+    return folders;
+}
+
+/// Words that appear in every install readme and therefore identify nothing.
+fn is_distinctive_option_label(token: &str) -> bool
+{
+    const MIN_OPTION_LABEL_CHARS: usize = 3;
+    if token.len() < MIN_OPTION_LABEL_CHARS
+    {
+        return false;
+    }
+    return !matches!(
+        token,
+        "the" | "and"
+            | "for"
+            | "with"
+            | "you"
+            | "your"
+            | "use"
+            | "uses"
+            | "using"
+            | "also"
+            | "file"
+            | "files"
+            | "folder"
+            | "folders"
+            | "game"
+            | "gta"
+            | "mod"
+            | "mods"
+            | "option"
+            | "options"
+            | "install"
+            | "installation"
+            | "installer"
+            | "manual"
+            | "choose"
+            | "select"
+            | "selection"
+            | "version"
+            | "versions"
+            | "main"
+            | "two"
+            | "three"
+            | "different"
+            | "contains"
+            | "have"
+            | "this"
+            | "that"
+            | "from"
+            | "into"
+            | "put"
+            | "copy"
+            | "drag"
+            | "drop"
+            | "readme"
+            | "txt"
+            | "text"
+    );
 }
 
 /// A readme that states where a shipped file goes inside a game archive

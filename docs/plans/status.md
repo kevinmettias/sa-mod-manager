@@ -815,3 +815,16 @@ lists both delivery folders beside the four per-method Low/Medium LOD choices
 invisible because the labels exist only in readme prose; the readme-enumerated
 option-set insight is the remaining F59 item. Tests 429 unit + 25 smoke, gate
 held at 400 blocking findings.
+
+A readme-prose option pass completed F59: a line that talks about install
+choices ("install option", "option to choose", "choose one of", "choose
+between") and names sibling folders by a distinctive word now makes those
+folders option roots, with a context hint; generic words never count as
+labels and a choice needs at least two sibling folders. Verified on CityLights:
+the option tree now carries Manual/HPS, Manual/LED and their OIV counterparts
+beside the eight LOD choices (14 options), matching the readme. A sweep of all
+imported readmes using choice phrasing re-imported five mods; four were
+unchanged, and the fifth exposed F60: Storyline Improvement's core folder is
+listed as an option (and a manual placement) although its readme names it as
+the install — pre-existing on HEAD, recorded open with the proposed ordering
+fix. Tests 430 unit + 25 smoke, gate held at 400 blocking findings.

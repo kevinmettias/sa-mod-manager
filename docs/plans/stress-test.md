@@ -1055,7 +1055,7 @@ remainder as the source path and the game-relative tail as the target, with the
 folder name kept as evidence. Not implemented; the current routing is correct
 on this package.
 
-### F59. Readme-prose install choices are not detected (partly fixed)
+### F59. Readme-prose install choices are not detected (fixed)
 
 `D:/GTA 5/Graphics/f94ec8-citylights1_3.7z` ships every combination of HPS or
 LED lights × Low/Medium LOD × Manual install or OIV installer, and its readme
@@ -1077,11 +1077,40 @@ choice. Verified on the package: the option tree now lists
 `CityLights by VisualParadox/Manual install` and `…/OIV installer` beside the
 four per-method LOD choices (10 options). Unit test covers the pair.
 
-Still open (a): HPS vs LED remains invisible — the labels are only stated in
-readme prose ("two main different install options, HPS (4139 lights) and LED
-(4421 lights)"), which no folder vocabulary knows. Proposed layer: a
-readme-enumerated option-set insight that matches the named labels to sibling
-folders.
+Fixed (a) at the readme-analysis layer: a line that talks about install
+choices (`install option`, `option to choose`, `choose one of`, `choose
+between`) and names sibling folders by a distinctive word makes those folders
+option roots, with a context hint ("readme names install choices; those folders
+are options — include one"). Generic words (`install`, `options`, `files`,
+`version`, …) never count as labels, and a choice only forms among at least two
+siblings under one parent. Verified on CityLights: the option tree now carries
+`Manual install/HPS Lights`, `LED Lights` and their `OIV installer` counterparts
+beside the eight LOD choices (14 options), matching the readme's stated
+model. Analysis test covers the prose rule and a negative pair the line does
+not name.
+
+A sweep of all imported readmes using choice phrasing found five mods;
+re-importing them changed only CityLights and Storyline (the latter is F60,
+pre-existing and unrelated to this rule: HEAD reproduces it).
+
+### F60. The main payload folder became an option in Storyline Improvement (open)
+
+`E:/Mods/GTa Sa/New/Storyline Improvement-2952-v1-1766614258.7z` ships the
+core mod as `Storyline Improvement/` (`gta3.img`, `audio/`, `data/`, `text/`)
+beside `.Recommended/` (HTML pages describing recommended add-ons) and
+`.Bonus/`. Its `ReadMe.txt` lines 26/28 say "copy Storyline Improvement ->
+modloader" at 97%, yet `analyze` (on HEAD too — this predates the readme-prose
+change) lists `Storyline Improvement` as an option and leaves
+`install_roots` empty, so the main content is both an optional choice and a
+manual placement.
+
+The readme names the folder as the install; an alternative-folder rule
+(shared file names or the readme root reconciliation) is still turning it into
+a choice. Proposed layer: a folder a readme names as the install is a root,
+not an alternative — alternatives must exclude it, and the reconciliation
+order must let that readme root win over same-name sibling families. Recorded
+unfixed; no stress content was lost because the manual placement still names
+the folder.
 
 ## Open GTA IV findings
 
