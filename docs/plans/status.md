@@ -2664,3 +2664,11 @@ behind; taking it once the run is fully materialized and before the spawn
 gives the same pre-session save state with no snapshot for any failed prepare.
 The refused-profile smoke test still proves zero snapshots on a blocked run
 and one on a valid run. Tests 520 unit + 50 smoke; clippy 0; gate 397.
+
+The GTA IV stress profile was verified end to end without touching saves:
+`prepare-run --no-save-backup --force` materialized it in 1.7 s (27
+copy/new journal lines, one review-gated img-pack skipped), `cleanup-run`
+rolled back in 0.3 s, and file counts returned exactly (`plugins/` 3 → 9 → 3,
+`update/` 260 throughout, `scripts/` absent). Doctor stayed 0/0 (9 info) and
+the probe journal was removed. Recorded in `stress-test.md`; no code change
+this tick.

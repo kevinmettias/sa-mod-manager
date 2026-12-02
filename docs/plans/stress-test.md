@@ -1736,3 +1736,16 @@ The snapshot uses reason `launch`, which shares the automatic-snapshot reuse
 rule with `prepare-run`, so launching repeatedly without saving does not evict
 older snapshots. The reuse unit test now covers the `launch` reason for the
 unchanged case and `prepare-run` for the changed-save case.
+
+## GTA IV full-profile prepare/cleanup probe (2026-12-02)
+
+The GTA IV `stress-test` profile was materialized and rolled back on the live
+install: `prepare-run stress-test --no-save-backup --force` (one review-gated
+img-pack package skipped, `installation.through.fusion.overloader.part1`),
+journal 27 copy/new lines, 1.7 s; `cleanup-run` took 0.3 s. Counts before →
+after prepare → after cleanup: `plugins/` 3 → 9 → 3 (FusionFix, ZolikaPatch,
+menu/ASI files), `update/` 260 → 260 → 260 (existing overlay files replaced and
+restored), `scripts/` absent throughout. Doctor 0 errors / 0 warnings (9 info)
+before and after; the probe journal was removed. This is the GTA phase's
+equivalent of the SA activation probe (F79/F80 above), and `--no-save-backup`
+kept it from touching save snapshots.
