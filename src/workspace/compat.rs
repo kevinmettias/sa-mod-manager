@@ -525,6 +525,103 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
     return collisions;
 }
 
+/// One game file that two or more mods' external-tool steps would write.
+/// OpenIV packages declare these in `assembly.xml`; steps the manager cannot
+/// read (or tools that do not declare targets) contribute nothing.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ManualStepTarget
+{
+    /// `archive::destination`, e.g. `update/update.rpf::common/data/ai/weapons.meta`.
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ManualStepTargetReport
+{
+    pub(crate) targets: Vec<ManualStepTarget>,
+    /// Manifests that could not be read, so the caller knows the target list
+    /// may be incomplete instead of assuming silence means no overlap.
+    pub(crate) unreadable: Vec<String>,
+}
+
+/// Every game file two enabled mods' external steps would write, read from the
+/// packages' own manifests (OpenIV `.oiv` today). Removal and save steps are
+/// excluded for the same reason they are excluded from path collisions.
+pub(crate) fn collect_manual_step_targets(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ManualStepTargetReport, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let mut profile = read_profile_json(&path)?;
+    profile.mods.retain(|entry| entry.enabled);
+    let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
+    let mut unreadable = Vec::new();
+    for entry in &profile.mods
+    {
+        let config = read_mod_config_json(&entry.config)?;
+        let mut targets = Vec::new();
+        for payload in &config.manual_payloads
+        {
+            // A removal or save step does not compete for a game file.
+            let excluded_step = payload.tool == "uninstall" || payload.tool == "game saves";
+            let openiv_package = payload.path.to_ascii_lowercase().ends_with(".oiv");
+            if excluded_step || !openiv_package
+            {
+                continue;
+            }
+            let Some(source_root) = &config.source_root else {
+                continue;
+            };
+            let package = source_root.join(&payload.path);
+            match inspect_oiv_package(&package)
+            {
+                Ok(summary) =>
+                {
+                    for target in summary.targets
+                    {
+                        targets.push(format!("{}::{}", target.archive, target.destination));
+                    }
+                }
+                Err(_) => unreadable.push(format!("{} ({})", payload.path, config.id)),
+            }
+        }
+        per_mod.push((config.id, targets));
+    }
+    return Ok(ManualStepTargetReport {
+        targets: shared_manual_step_targets(&per_mod),
+        unreadable,
+    });
+}
+
+fn shared_manual_step_targets(per_mod: &[(String, Vec<String>)]) -> Vec<ManualStepTarget>
+{
+    let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
+    for (id, targets) in per_mod
+    {
+        for target in targets
+        {
+            let entry = owners
+                .entry(target.to_ascii_lowercase())
+                .or_insert_with(|| (target.clone(), BTreeSet::new()));
+            entry.1.insert(id.clone());
+        }
+    }
+    let mut shared: Vec<ManualStepTarget> = owners
+        .into_values()
+        .filter(|(_, ids)| ids.len() >= 2)
+        .map(|(target, ids)| ManualStepTarget {
+            target,
+            providers: ids.into_iter().collect(),
+        })
+        .collect();
+    shared.sort_by(|left, right| left.target.cmp(&right.target));
+    return shared;
+}
+
 /// Problems with a profile's `winners` overrides that would silently stop a file
 /// from being copied: a pattern naming a mod that provides none of the files it
 /// matches, or two patterns that disagree on the same target.
@@ -2008,5 +2105,42 @@ mod manual_step_collision_tests
             manual_step_collisions_from(&mods).is_empty(),
             "removal and save steps are alternatives, not shared targets"
         );
+    }
+}
+
+#[cfg(test)]
+mod manual_step_target_tests
+{
+    use super::*;
+
+    #[test]
+    fn shared_install_targets_are_reported_once_per_mod()
+    {
+        let per_mod = vec![
+            (
+                "alpha".to_string(),
+                vec![
+                    "update/update.rpf::common/data/ai/weapons.meta".to_string(),
+                    "Update/Update.rpf::common/data/ai/weapons.meta".to_string(),
+                ],
+            ),
+            (
+                "beta".to_string(),
+                vec![
+                    "update/update.rpf::common/data/ai/weapons.meta".to_string(),
+                    "common.rpf::data/pedhealth.meta".to_string(),
+                ],
+            ),
+        ];
+        let shared = shared_manual_step_targets(&per_mod);
+        assert_eq!(shared.len(), 1);
+        assert_eq!(
+            shared[0].providers,
+            vec!["alpha".to_string(), "beta".to_string()]
+        );
+        assert!(shared[0]
+            .target
+            .to_ascii_lowercase()
+            .starts_with("update/update.rpf::"));
     }
 }

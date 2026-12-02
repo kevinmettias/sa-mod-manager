@@ -1167,6 +1167,20 @@ path or follow a non-alphanumeric separator — so the SR2 package reports no
 components while the real SA Urbanize source still reports CLEO, ASI, IMG/DFF/
 TXD replacement and the ModLoader runtime. Unit test covers both sides.
 
+### F63. Two OpenIV packages edited the same game files invisibly (fixed)
+
+The GTA V stress profile's 48 `.oiv` packages declare their true destinations
+in `assembly.xml`, but the manager treated each package as one opaque manual
+step, so `conflicts` reported zero conflicts while mods genuinely overlapped:
+122 shared in-archive targets, e.g. Realistic Euphoria Reactions and E.R.O both
+write `update/update.rpf::x64/data/tune/physicstasks.ymt` and
+`common.rpf::data/naturalmotion/behaviours.xml`, the traffic overhaul and
+DriveV both write `common/data/ai/vehiclemodelsets.meta`, and three weapon mods
+share `common/data/ai/weapons.meta`. Manual steps are now read through their
+package manifests during `conflicts`: `conflicts` (text and `--json`) reports
+every target written by more than one mod, plus manifests it could not read, so
+silence no longer looks like agreement. Removal and save steps stay excluded.
+
 ## Open GTA IV findings
 
 - ~~Operations created from GTA IV overlay trees still record `kind:

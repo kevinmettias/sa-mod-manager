@@ -997,6 +997,110 @@ fn oiv_inspect_lists_a_packages_install_targets()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Two different OpenIV packages that write the same in-archive file are
+/// reported as one shared external-tool target, even though their package
+/// paths differ (so the same-path collision check does not fire).
+#[test]
+fn conflicts_json_reports_shared_external_tool_targets()
+{
+    let root = temp_root("step-targets");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let state = root.join(".sa-mod-manager");
+    let mut configs = Vec::new();
+    for (id, file) in [("alpha", "alpha.oiv"), ("beta", "beta.oiv")]
+    {
+        let source = root.join("sources").join(id);
+        fs::create_dir_all(&source).expect("create source");
+        let package = source.join(file);
+        write_zip(
+            &package,
+            &[(
+                "assembly.xml",
+                br#"<package version="2.0">
+<content>
+<archive path="update\update.rpf">
+<add source="weapons.meta">\common\data\ai\weapons.meta</add>
+</archive>
+</content>
+</package>"#,
+            )],
+        );
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create mod dir");
+        let config_path = dir.join("mod.json");
+        let document = serde_json::json!({
+            "version": 1,
+            "id": id,
+            "package": package.display().to_string(),
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [],
+            "manual_payloads": [{
+                "path": file,
+                "tool": "OpenIV",
+                "reason": "OpenIV package (.oiv); apply it in OpenIV, not as loose files",
+            }]
+        });
+        fs::write(
+            &config_path,
+            serde_json::to_string_pretty(&document).expect("serialize config"),
+        )
+        .expect("write config");
+        configs.push(config_path);
+    }
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "targets",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
+            {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+        ]
+    });
+    fs::write(
+        state.join("profiles").join("targets.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+
+    let output = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflicts report");
+    assert_eq!(
+        report["manual_step_collisions"]
+            .as_array()
+            .expect("step collisions")
+            .len(),
+        0,
+        "the package paths differ, so only the target collides"
+    );
+    let targets = report["manual_step_targets"]
+        .as_array()
+        .expect("manual step targets");
+    assert_eq!(targets.len(), 1);
+    assert_eq!(
+        targets[0]["target"],
+        "update/update.rpf::common/data/ai/weapons.meta"
+    );
+    let providers: Vec<&str> = targets[0]["providers"]
+        .as_array()
+        .expect("providers")
+        .iter()
+        .filter_map(|provider| provider.as_str())
+        .collect();
+    assert_eq!(providers, vec!["alpha", "beta"]);
+
+    let text = run(&root, &["conflicts", "targets", "--game", &game]);
+    let printed = String::from_utf8_lossy(&text.stdout);
+    assert!(
+        printed.contains("1 external-tool target(s) are written by more than one mod"),
+        "{printed}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// The NaturalVision-shaped package (stress batch 23) imports as manual
 /// OpenIV steps: cumulative installer parts, an INSTALL/UNINSTALL pair, and
 /// density choice folders recorded as options.

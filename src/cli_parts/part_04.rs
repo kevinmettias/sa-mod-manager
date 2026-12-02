@@ -215,6 +215,10 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// How many shared external-tool targets the text report prints before
+/// pointing at `--json` for the rest.
+const MANUAL_STEP_TARGETS_SHOWN: usize = 25;
+
 fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -277,14 +281,18 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let conflicts = collect_profile_conflicts(&game_root, &profile)?;
     let collisions = collect_manual_step_collisions(&game_root, &profile)?;
+    let step_targets = collect_manual_step_targets(&game_root, &profile)?;
     if json
     {
-        // One document for the whole conflict picture: copied-file conflicts
-        // and the external-tool steps two mods would both apply.
+        // One document for the whole conflict picture: copied-file conflicts,
+        // external-tool steps two mods would both apply, and the game files
+        // those packages declare they write.
         let document = serde_json::json!({
             "profile": profile,
             "conflicts": conflicts,
             "manual_step_collisions": collisions,
+            "manual_step_targets": step_targets.targets,
+            "unreadable_manual_steps": step_targets.unreadable,
         });
         let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
@@ -336,6 +344,43 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 collision.path,
                 collision.providers.join(", ")
             );
+        }
+    }
+    if !step_targets.unreadable.is_empty()
+    {
+        println!(
+            "{} external-tool manifest(s) could not be read:",
+            step_targets.unreadable.len()
+        );
+        for manifest in step_targets
+            .unreadable
+            .iter()
+            .take(MANUAL_STEP_TARGETS_SHOWN)
+        {
+            println!("  {manifest}");
+        }
+    }
+    if !step_targets.targets.is_empty()
+    {
+        println!(
+            "{} external-tool target(s) are written by more than one mod:",
+            step_targets.targets.len()
+        );
+        for target in step_targets.targets.iter().take(MANUAL_STEP_TARGETS_SHOWN)
+        {
+            println!(
+                "  {} (providers: {})",
+                target.target,
+                target.providers.join(", ")
+            );
+        }
+        let hidden = step_targets
+            .targets
+            .len()
+            .saturating_sub(MANUAL_STEP_TARGETS_SHOWN);
+        if hidden > 0
+        {
+            println!("  ... and {hidden} more (see `conflicts --json`)");
         }
     }
     return Ok(());

@@ -70,7 +70,7 @@ pub(crate) use compose::{
 };
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
-    collect_manual_step_collisions, collect_profile_conflicts,
+    collect_manual_step_collisions, collect_manual_step_targets, collect_profile_conflicts,
     losing_differences_for_mod, single_value_patch_document, ConflictDifferenceReport,
     ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,

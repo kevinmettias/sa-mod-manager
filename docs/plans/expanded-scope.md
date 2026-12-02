@@ -341,8 +341,12 @@ ergonomic environment", with xvpe providing code injection later.
   write. Verified on the real libraries: Realistic Euphoria Reactions lists 4
   targets across `update/update.rpf` and `common.rpf`; Sparky's Traffic
   Overhaul lists 118 targets under `update/update.rpf` — the knowledge a
-  manual OpenIV step previously hid. This is the groundwork for reporting
-  conflicts between two `.oiv` packages that edit the same in-archive file.
+  manual OpenIV step previously hid. That groundwork is now the conflict
+  report itself: `conflicts` reads every enabled `.oiv` payload's manifest and
+  lists each in-archive file written by more than one mod (text and JSON), with
+  unreadable manifests named rather than silently skipped. On the real GTA V
+  profile this surfaced 122 shared targets that the file-level conflict list
+  could never see.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

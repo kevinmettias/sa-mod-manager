@@ -1498,3 +1498,18 @@ two archives, self-closing `<add>`), and the smoke suite runs inspect in both
 text and JSON forms plus the refusal. This is the groundwork for cross-package
 `.oiv` conflict reporting. Tests 466 unit + 41 smoke; gate held at 400 blocking
 findings.
+
+OpenIV target conflicts became visible (F63): `conflicts` now reads every
+enabled `.oiv` payload's manifest from the mod's library source and reports
+each `archive::destination` written by more than one mod, alongside the
+existing same-package-path collisions, in both text (first 25 with a pointer to
+`--json`) and JSON (`manual_step_targets`, `unreadable_manual_steps`). Removal
+and save steps stay excluded; manifests that cannot be read are named instead
+of silently skipped. Verified on the real GTA V stress profile: 122 shared
+targets in ~1.2 s — Realistic Euphoria Reactions vs E.R.O on
+`physicstasks.ymt`/`behaviours.xml`, the traffic overhaul vs DriveV on
+`vehiclemodelsets.meta`, and three weapon mods on `weapons.meta` — all
+previously invisible because the file-level conflict count was zero. Unit test
+covers case-insensitive dedupe and per-mod uniqueness; the smoke suite drives
+two differently-named packages into one shared target and asserts the text and
+JSON forms. Tests 467 unit + 42 smoke; gate held at 400 blocking findings.
