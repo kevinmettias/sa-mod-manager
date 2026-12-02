@@ -1264,3 +1264,24 @@ SR3 2):
   Overwrites match the `conflicts` counts (SA 1, IV 165, V 2, SR2 3, SR3 0); the
   GTA V root count is small because most of its mods are manual OpenIV steps,
   not copied files.
+
+
+## Health re-audit (2026-12-01, after the workbench and F62 fixes)
+
+Re-run across the real installs:
+
+- `doctor`: SA 0 errors / 0 warnings (6 info), GTA IV 0 / 0 (9 info), SR2
+  0 / 0 (9 info), SR3 0 / 0 (7 info); GTA V 0 errors and its two known install
+  warnings (no ASI loader, `ScriptHookV.dll` missing).
+- `conflicts`: SA 1 file conflict (1 with line evidence, `alsoft.ini` winner
+  nextgen weapon sounds); GTA IV 162 (33 with line-level differences,
+  `TBoGT/common/data/handling.dat` resolving per vehicle); GTA V 0; SR2 3;
+  SR3 0.
+- `assets --family texture`: 1,647 targets on SA; 0 on GTA V (textures live in
+  archives), unchanged.
+- F62 fix verified on real data: the SR2 Gentlemen of the Row folder reports no
+  components (was a false `CLEO` from `CustVehicleOther.xtbl`), while the SA
+  Urbanize source still reports CLEO, ASI, IMG/DFF/TXD replacement and the
+  ModLoader runtime.
+- `compose --skip '*_1a.txd'` over the SA texture family reduced 1,647 targets
+  to 1,643, removing exactly the four matching files.

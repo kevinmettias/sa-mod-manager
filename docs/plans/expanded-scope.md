@@ -40,6 +40,26 @@ Those paths live on E:/D: and cannot be test dependencies; the durable form is:
 - a fixture inventory section (package → reproducing test) so gaps are
   visible.
 
+Fixture inventory (observed package → reproducing test; `A` = analysis-level
+unit test, `S` = smoke test through the real binary):
+
+| Observed package / batch | Shape | Test |
+|---|---|---|
+| NaturalVision Evolved (batch 23) | cumulative `.oiv` parts, INSTALL/UNINSTALL pairs, density options | A `naturalvision_style_parts_and_addon_pairs_are_classified`; S `naturalvision_style_package_imports_as_manual_openiv_steps` |
+| DriveV 7.0 (batch 23) | Install/Uninstall `.oiv`, FiveM resource, readme archive destination | A `drivev_style_package_separates_install_uninstall_and_destinations`; S `drivev_style_package_imports_as_manual_archive_steps` |
+| SR3 Female Nude (batch 7, F45) | loose `xtbl`/`str2_pc`, hair delivery alternatives | A `saints_row_loose_overrides_are_plan_content`, `loose_override_detection_is_adapter_scoped`; S `saints_row_3_loose_overrides_import_as_game_root_content` |
+| SR2 no-intro (batch 6, F14) | `videos/` payload with no rule | S `saints_row_2_unrecognised_payload_imports_as_manual_placement` |
+| Fluffy `Games/<GAME>/Mods` archive (E6) | `modinfo.ini` wrapper folder | A `fluffy_modinfo_metadata_is_collected`; S `fluffy_shaped_archive_imports_with_modinfo_metadata` |
+| QuantV / iCEnhancer ReShade+ENB (batches) | key=value presets, sections, duplicate keys | A `presets.rs`/`diff_tests` unit tests; S `preset_inspect_and_mix_work_on_reshade_style_configs`, `preset_mix_plan_takes_settings_from_several_presets` |
+| SA texture/asset libraries (stress profile) | loose `txd`/`dff` targets | S `compose_builds_a_package_from_picked_files_with_provenance` (winner/`--from`/`--skip`/plan) |
+| GTA IV handling/EFLC builds (batch 27) | per-vehicle token tables, line overrides | S `conflicts_diff_reports_lines_for_every_text_conflict`; real-state `explain`/`conflicts --diff` |
+| MO2/LOOT/Bethesda lists (interop) | `modlist.txt`, `plugins.txt`, LOOT YAML | S `loot_order_import_applies_rules_and_reports_a_missing_target`, `order_export_writes_tool_lists_and_round_trips_through_mo2` |
+
+Gaps left visible by the inventory: no synthetic fixture for the encrypted
+`sa_mixsets` path (password handling is unit/`--password-file` covered only),
+and no fixture for the GTA IV FusionFix multi-version external-tool collision
+(F61 is exercised on real state, not a fixture).
+
 Fixtures added so far reproduce real packages named in comments: the Fluffy
 `modinfo.ini` package, ReShade preset mixing (QuantV), a NaturalVision-shaped
 package (cumulative PART ONE/TWO installers, INSTALL/UNINSTALL `.oiv` pairs,

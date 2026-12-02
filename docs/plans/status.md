@@ -1458,3 +1458,16 @@ Gentlemen of the Row recreation was dropped as a fixture: its accepted readme
 root depends on details of the real archive that a synthetic copy did not
 reproduce, and pinning an invented variant would mislead.) No production code
 changed. Tests 462 unit + 39 smoke; gate held at 400 blocking findings.
+
+A post-fix health audit re-ran the workbench against every real stress install:
+doctor stays 0 errors / 0 warnings on SA, GTA IV, SR2 and SR3 (GTA V keeps its
+two known install warnings); conflicts are SA 1 (one with line evidence), GTA
+IV 162 (33 with line-level differences), GTA V 0, SR2 3, SR3 0; `assets
+--family texture` is still 1,647 on SA and 0 on GTA V. The F62 boundary fix was
+re-verified both ways on real packages, and the `compose --skip` exclusion
+count holds (1,647 → 1,643). No defect surfaced, so this tick recorded rather
+than changed code: the health audit section gained the dated re-audit, and
+`expanded-scope.md` gained the E1 fixture inventory (observed package →
+analysis/smoke test) with two visible gaps (encrypted `sa_mixsets` fixture, F61
+multi-version collision fixture). Tests unchanged at 462 unit + 39 smoke; gate
+held at 400 blocking findings.
