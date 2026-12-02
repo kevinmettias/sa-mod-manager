@@ -154,7 +154,29 @@ impl SanAndreasModUi
         // Report the same winner a run would materialize: profile `winners`
         // overrides can beat load order (or suppress every copy).
         let winners = profile_winner_map(&self.game_root(), &self.selected_profile).unwrap_or_default();
-        ui.label(format!("{} conflicting files", conflicts.len()));
+        let mut wins = 0usize;
+        let mut overwritten = 0usize;
+        let mut undecided = 0usize;
+        for entry in &conflicts
+        {
+            let claims = winner_claims(&winners, &entry.target);
+            match pick_effective_winner(&entry.providers, &claims)
+            {
+                None => undecided += 1,
+                Some(winner) if winner == id => wins += 1,
+                Some(_) => overwritten += 1,
+            }
+        }
+        ui.label(format!(
+            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided",
+            conflicts.len()
+        ));
+        if overwritten > 0
+        {
+            ui.weak(
+                "Move this mod later in the load order to win the overwritten files, or use Keep mine to patch the values you want.",
+            );
+        }
         let win_color = egui::Color32::from_rgb(
             RUNNING_STATUS_RED,
             RUNNING_STATUS_GREEN,
@@ -304,7 +326,22 @@ impl SanAndreasModUi
         }
         if shown == 0
         {
-            ui.weak("No keyed lines differ for this mod in this file.");
+            let identical = !differences.is_empty()
+                && differences
+                    .iter()
+                    .all(|difference| difference.comparison == "identical");
+            if identical
+            {
+                ui.weak(
+                    "This mod's copy is byte-identical to the winner — nothing is overridden to keep.",
+                );
+            }
+            else
+            {
+                ui.weak(
+                    "No keyed line differs on both sides for this mod; `conflicts --diff` shows one-sided and comment/ordering differences.",
+                );
+            }
         }
         return take;
     }

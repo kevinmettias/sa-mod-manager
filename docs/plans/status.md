@@ -2114,3 +2114,19 @@ so winner overrides and suppressions are reflected exactly as a run would
 apply them. Unit test pins wins/losses/undecided and the loser-first order; the
 cdiff smoke test checks the JSON summary and the "b: wins 1, loses 0" text
 line. Tests 492 unit + 48 smoke; clippy 0 warnings; gate 398.
+
+The mod-details Conflicts tab now answers "am I winning?" before the file
+rows: it counts the effective winners across this mod's conflicting files
+(respecting profile `winners` overrides, so a suppressed target reads
+undecided) and shows "N conflicting files: X won, Y overwritten, Z
+undecided", with a hint to move the mod later or use Keep mine when it is
+losing. Two dead ends in the same area are gone: an identical copy used to
+produce a "kept 0 value(s)" status and an empty patch write through Keep
+mine, and the Values preview now says the copy is byte-identical to the
+winner instead of only "no keyed lines differ"; Keep mine refuses with an
+explicit status when the template has zero operations. Verified by a 6-second
+live render of the UI against the real SA install (empty stderr) and by build,
+suite and gate; the tab itself needs a selected mod and a tab click, so the
+new line is compile- and logic-verified rather than click-driven. The same
+win/loss arithmetic matches the CLI `conflicts --by-mod` view. Tests 492
+unit + 48 smoke; clippy 0 warnings; gate 398.

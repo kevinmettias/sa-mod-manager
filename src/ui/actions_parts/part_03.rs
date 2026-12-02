@@ -716,6 +716,13 @@ impl SanAndreasModUi
             .and_then(serde_json::Value::as_array)
             .map(Vec::len)
             .unwrap_or(0);
+        if operations == 0
+        {
+            self.status = format!(
+                "{mod_id} has no keyed value to keep in {target} (identical copy or non-keyed lines only)"
+            );
+            return;
+        }
         match merge_patch_document(&game_root, &profile, &document, false)
         {
             Ok(_) =>
