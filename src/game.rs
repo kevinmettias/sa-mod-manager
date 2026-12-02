@@ -599,6 +599,25 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Catalog and loader-policy strategies: which adapter's semantic rules apply
+/// to a profile, and whether a game's mod folder needs an external patcher.
+impl GameAdapterId
+{
+    /// The compatibility catalog encodes GTA SA runtime semantics (ModLoader,
+    /// CLEO, IMG); another adapter must not match SA rules by coincidence.
+    pub(crate) fn uses_sa_compatibility_catalog(self) -> bool
+    {
+        return matches!(self, GameAdapterId::GtaSa);
+    }
+
+    /// Saints Row 2 only loads `Mods/` content through the Juiced patch; the
+    /// other adapters load their mod folders natively.
+    pub(crate) fn mod_folder_requires_patcher(self) -> bool
+    {
+        return matches!(self, GameAdapterId::SaintsRow2);
+    }
+}
+
 /// Unknown top-level payload folders: GTA IV and GTA V have no ModLoader, so a
 /// folder the manager does not recognise keeps its own name under the game root
 /// (`menyooStuff/` for Menyoo) instead of being flattened. SA and Saints Row
@@ -1099,6 +1118,17 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn catalog_and_patcher_rules_are_adapter_strategies()
+    {
+        assert!(GameAdapterId::GtaSa.uses_sa_compatibility_catalog());
+        assert!(!GameAdapterId::GtaIv.uses_sa_compatibility_catalog());
+        assert!(!GameAdapterId::SaintsRow2.uses_sa_compatibility_catalog());
+        assert!(GameAdapterId::SaintsRow2.mod_folder_requires_patcher());
+        assert!(!GameAdapterId::SaintsRow3.mod_folder_requires_patcher());
+        assert!(!GameAdapterId::GtaSa.mod_folder_requires_patcher());
     }
 
     #[test]

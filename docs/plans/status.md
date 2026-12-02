@@ -1648,3 +1648,14 @@ and `None` for SA/Saints Row; the planner now computes only whether the source
 is a file and delegates. A unit test pins the keep/flatten/file/dot cases, and
 the real plans are unchanged (SA 93 roots / 4,135 files, GTA IV 79 / 763, zero
 missing). Tests 475 unit + 42 smoke; gate held at 400 blocking findings.
+
+Catalog and loader policy moved behind the adapter: `uses_sa_compatibility_catalog`
+gates the SA-runtime compatibility rules (only SA profiles are checked; a
+detected non-SA install skips them exactly as before) and
+`mod_folder_requires_patcher` says SR2's `Mods/` needs the Juiced patch, so
+`compat` asks the adapter instead of matching ids. A unit test pins both
+predicates. Real check: the SR2 stress profile still reports its three usual
+warnings and no Juiced warning because the patch is installed
+(`Juiced/`, `JuicedSteamXDel.bat` present), which is the correct branch; the
+missing-patcher branch is unchanged code behind the predicate. Tests 476 unit +
+42 smoke; gate held at 400 blocking findings.

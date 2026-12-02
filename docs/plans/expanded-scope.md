@@ -393,7 +393,10 @@ save module keeps only the environment probing and traversal. Unknown-folder
 placement completed the planner's adapter moves: `unknown_folder_target` on the
 adapter says GTA IV/V keep an unrecognised top-level payload folder's name under
 the game root (no ModLoader to route into), while SA/SR return `None`; the
-planner computes only "is this source a file".
+planner computes only "is this source a file". Catalog policy followed:
+`uses_sa_compatibility_catalog` (only SA profiles are checked against the
+SA-runtime catalog) and `mod_folder_requires_patcher` (SR2's `Mods/` needs the
+Juiced patch) are adapter methods, so `compat` asks instead of matching ids.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

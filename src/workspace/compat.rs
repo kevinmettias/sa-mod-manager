@@ -91,9 +91,10 @@ pub(crate) fn check_profile_compat(
 {
     // The catalog encodes SA runtime semantics (ModLoader, CLEO, IMG). Another
     // adapter must not match SA rules by coincidence.
-    if discover_install_at(game_root)
-        .map(|install| install.adapter != GameAdapterId::GtaSa)
-        .unwrap_or(false)
+    let foreign_install = discover_install_at(game_root)
+        .map(|install| !install.adapter.uses_sa_compatibility_catalog())
+        .unwrap_or(false);
+    if foreign_install
     {
         return Ok(Vec::new());
     }
@@ -978,10 +979,10 @@ pub(crate) fn collect_saints_row_warnings(
     let juiced = game_root.join("Juiced").is_dir()
         || game_root.join("JuicedPatch.exe").is_file()
         || game_root.join("JuicedSteamXDel.bat").is_file();
-    let sr2 = discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::SaintsRow2)
+    let requires_patcher = discover_install_at(game_root)
+        .map(|install| install.adapter.mod_folder_requires_patcher())
         .unwrap_or(false);
-    if sr2 && mods_files > 0 && !juiced
+    if requires_patcher && mods_files > 0 && !juiced
     {
         warnings.push(format!(
             "this profile deploys {mods_files} file(s) under Mods/ but the Juiced patch was not found; SR2 will not load them"
