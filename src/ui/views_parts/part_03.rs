@@ -528,6 +528,14 @@ impl SanAndreasModUi
             .as_ref()
             .and_then(|profile| profile.variant.clone())
             .unwrap_or_default();
+        let saved_policy = self
+            .state
+            .selected_profile
+            .as_ref()
+            .and_then(|profile| profile.extra.get("online_policy"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("unspecified")
+            .to_string();
         ui.horizontal(|ui| {
             ui.label("Launch args");
             ui.add_sized(
@@ -588,6 +596,27 @@ impl SanAndreasModUi
                 .clicked()
             {
                 self.save_profile_variant();
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Online policy");
+            ui.monospace(&saved_policy);
+            if ui
+                .button("Single-player")
+                .on_hover_text(
+                    "Managed launches require a verified offline mode; otherwise the launch is refused",
+                )
+                .clicked()
+            {
+                self.set_profile_online_policy_from_ui(OnlinePolicy::SinglePlayer);
+            }
+            if ui.button("Online").clicked()
+            {
+                self.set_profile_online_policy_from_ui(OnlinePolicy::Online);
+            }
+            if ui.button("Clear").clicked()
+            {
+                self.set_profile_online_policy_from_ui(OnlinePolicy::Unspecified);
             }
         });
     }

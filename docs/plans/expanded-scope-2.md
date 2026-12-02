@@ -75,6 +75,14 @@ managed launches — a profile prepared for manual launch cannot be enforced by
 the manager, and that limitation is recorded rather than papered over with an
 unverified claim.
 
+The policy is now visible where it is used: the profile launch settings panel
+shows it with Single-player / Online / Clear buttons, and preflight names the
+consequence before any run — for GTA V, that managed launches add
+`-scofflineonly` and a manual launch must add it too; for IV and Saints Row,
+that managed launches are refused and a manual launch must not go online.
+Verified on the real GTA V and GTA IV stress profiles (set single-player,
+preflight showed the respective warning, then the policy was cleared again).
+
 ### G3. Special K integration
 
 Special K is already present on this machine and has broken games before (see

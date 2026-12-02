@@ -2905,3 +2905,13 @@ Unspecified/online profiles behave as before, so existing stress fixtures are
 unaffected. Unit tests cover policy round-trip (other extras preserved), the
 refusal, verified arguments and the no-online-services case. Tests 539 unit +
 50 smoke; clippy 0; gate 397.
+
+Online-policy usability: the profile launch settings panel now shows the
+declared policy with Single-player / Online / Clear buttons, and preflight
+warns before a run — GTA V profiles state that managed launches add
+`-scofflineonly` and a manual launch must add it too; IV/Saints Row profiles
+state that managed launches are refused and manual launch must stay offline.
+Verified on the real GTA V and GTA IV stress profiles by setting
+single-player, reading the warnings, and clearing the policy again. Unit test
+covers both warning shapes from adapter facts. Tests 540 unit + 50 smoke;
+clippy 0; gate 397.
