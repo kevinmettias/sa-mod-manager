@@ -214,18 +214,35 @@ fn merge_mod_config(
     }
 
     // Notes mix analysis output (context hints, risks, readme insights) with
-    // hand edits; a re-import keeps both instead of discarding the analysis.
+    // hand edits. `generated_notes` records what the last import's analysis
+    // produced: analysis notes that still match it are replaced by the fresh
+    // set (stale detections do not linger), while a note the snapshot does not
+    // contain was written by hand and survives. A file written before the
+    // snapshot existed keeps the old union behavior so no user text is lost,
+    // and `--refresh-roots` adopts the fresh set outright.
     let old_notes: Vec<serde_json::Value> = old
         .get("notes")
         .and_then(serde_json::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if let Some(notes) = merged
-        .get_mut("notes")
-        .and_then(serde_json::Value::as_array_mut)
+    let old_generated_notes: Option<Vec<serde_json::Value>> = old
+        .get("generated_notes")
+        .and_then(serde_json::Value::as_array)
+        .cloned();
+    if !refresh_roots
+        && let Some(notes) = merged
+            .get_mut("notes")
+            .and_then(serde_json::Value::as_array_mut)
     {
         for note in old_notes
         {
+            let stale = old_generated_notes
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.contains(&note));
+            if stale
+            {
+                continue;
+            }
             if !notes.contains(&note)
             {
                 notes.push(note);
@@ -618,7 +635,31 @@ fn write_json_string_array(
 
 fn write_mod_config_notes(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
 {
+    // `generated_notes` is the planner's snapshot of this import's analysis:
+    // the next import replaces notes that still match it and keeps hand-added
+    // ones, exactly like `generated_options` and `generated_roots`.
+    let notes = mod_config_notes(report);
+    write_json_string_array(file, "generated_notes", &notes)?;
     writeln!(file, "  \"notes\": [")?;
+    for (idx, note) in notes.iter().enumerate()
+    {
+        write!(file, "    \"{}\"", json_escape(note))?;
+        if idx + 1 != notes.len()
+        {
+            writeln!(file, ",")?;
+        }
+        else
+        {
+            writeln!(file)?;
+        }
+    }
+    return Ok(());
+}
+
+/// The notes a fresh analysis produces, sorted and deduplicated: context
+/// hints, risks and readme insights.
+fn mod_config_notes(report: &PackageReport) -> Vec<String>
+{
     let mut notes = Vec::new();
     let context_hints = report.context_hints.iter().cloned();
     notes.extend(context_hints);
@@ -640,19 +681,7 @@ fn write_mod_config_notes(file: &mut Vec<u8>, report: &PackageReport) -> Result<
     notes.extend(readme_insights);
     notes.sort();
     notes.dedup();
-    for (idx, note) in notes.iter().enumerate()
-    {
-        write!(file, "    \"{}\"", json_escape(note))?;
-        if idx + 1 != notes.len()
-        {
-            writeln!(file, ",")?;
-        }
-        else
-        {
-            writeln!(file)?;
-        }
-    }
-    return Ok(());
+    return notes;
 }
 
 pub(crate) fn update_mod_config_install_root(
@@ -897,7 +926,7 @@ mod tests
     }
 
     #[test]
-    fn reimport_unions_analysis_notes_with_hand_edits()
+    fn legacy_notes_without_a_snapshot_are_unioned()
     {
         let existing = serde_json::json!({
             "version": 1,
@@ -915,6 +944,52 @@ mod tests
         let notes = merged["notes"].as_array().expect("notes array");
         assert!(notes.contains(&serde_json::json!("readme insight from analysis")));
         assert!(notes.contains(&serde_json::json!("my hand-written note")));
+    }
+
+    #[test]
+    fn reimport_drops_stale_analysis_notes_and_keeps_hand_notes()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["fresh analysis", "stale analysis", "my hand-written note"],
+            "generated_notes": ["fresh analysis", "stale analysis"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["fresh analysis"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let notes = merged["notes"].as_array().expect("notes array");
+        assert!(notes.contains(&serde_json::json!("fresh analysis")));
+        assert!(notes.contains(&serde_json::json!("my hand-written note")));
+        assert!(
+            !notes.contains(&serde_json::json!("stale analysis")),
+            "a note the last snapshot produced is replaced by the fresh analysis"
+        );
+    }
+
+    #[test]
+    fn refresh_roots_adopts_fresh_notes_outright()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["analysis", "hand-written"],
+            "generated_notes": ["analysis"],
+            "install_roots": []
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["fresh analysis"],
+            "install_roots": []
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, true);
+        assert_eq!(merged["notes"], serde_json::json!(["fresh analysis"]));
     }
 
     #[test]

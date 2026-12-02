@@ -140,8 +140,14 @@ the profile's fields > the settings file > the install's default.
   the planner”); a root that differs — or a file that predates the snapshot —
   is treated as a hand edit and kept. `import --refresh-roots` is the explicit
   opt-in for adopting corrected routing in either case. `enabled` and
-  `optional` are always user-owned; `notes` unions analysis output with hand
-  edits so generated insights survive a re-import.
+  `optional` are always user-owned.
+- `generated_notes` records the analysis notes the last import produced
+  (context hints, risks, readme insights). On re-import, a note that still
+  matches this snapshot is replaced by the fresh analysis (stale detections do
+  not linger) while a note the snapshot does not contain — a hand edit — is
+  kept; `import --refresh-roots` adopts the fresh set outright. A config
+  written before this snapshot existed keeps the older union behavior, so
+  re-import once with `--refresh-roots` to clean up legacy notes.
 - `readme_order` records load-order constraints the package's readme states
   (`kind: "after"`, the named `target`, and the `evidence` line). The load-order
   solver consumes them as `readme` edges; a target no enabled mod matches is

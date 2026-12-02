@@ -671,3 +671,15 @@ plan installed. Two open items recorded in stress-test.md: F50 (GTAV Config's
 goal/multiplier option tree and readme-declared `update.rpf` destination) and
 F51 (re-import unions stale analysis notes with fresh ones). Tests 419 unit +
 25 smoke, gate held at 400 blocking findings.
+
+A re-import-staleness pass closed F51: `mod.json` now records
+`generated_notes`, the analysis notes the last import produced, mirroring
+`generated_options` and `generated_roots`. On re-import, a note still matching
+that snapshot is replaced by the fresh analysis — so a corrected readme parser
+no longer leaves its old contradictory notes behind — while a note outside the
+snapshot is a hand edit and survives; `import --refresh-roots` adopts the fresh
+set outright. Configs written before the snapshot keep the old union so no user
+text is lost, and one `--refresh-roots` re-import cleans them (verified on
+AddonSpawner: 18 notes with the stale "unknown target" line, 15 after, stable
+across further re-imports). Tests cover stale-drop, hand-note survival, legacy
+union and refresh adoption; gate held at 400 blocking findings.
