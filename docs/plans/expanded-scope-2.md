@@ -117,7 +117,14 @@ case-insensitively; profiles are matched by Steam's manifest name or the
 blacklist entries, 1 whitelist entry and 72 profiles; GTA IV and Saints Row 2
 are blacklisted (consistent with the earlier SR2 camera-spin episode), GTA SA
 and SR3 Remastered have SK profiles, and no game state was changed. Injection
-control, SK log parsing and SK-config composition remain future slices.
+control and SK-config composition remain future slices.
+
+Logs landed: `sk logs [--root dir] [--json]` inventories each registered
+game's SK profile `logs/` folder (file name, bytes, modification time) and
+includes the last non-empty `crash.log` lines (BOM stripped, large files named
+but not read). Real evidence: the SA profile has six logs including a 13 KB
+`SpecialK.log`, a crash log and `game_output.log`; the tail names the debug-
+symbol warning SK itself recorded. Read-only, like the rest of the integration.
 
 ### G4. Diagnostics and debugging
 

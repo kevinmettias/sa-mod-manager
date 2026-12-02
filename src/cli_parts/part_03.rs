@@ -26,7 +26,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
     "  steam status [--json]   Read Steam app manifests and workshop state for registered game installs (read-only)",
-    "  sk status [--root dir] [--json]   Read Special K's blacklist, whitelist and game profiles for registered installs (read-only)",
+    "  sk status|logs [--root dir] [--json]   Read Special K's blacklist, whitelist, game profiles and per-game logs (read-only)",
     "  deps [--json] [--write-catalog <path>] [--declared [--profile name] [--satisfy]]   Report dependencies; --declared shows package-metadata requirements for a profile and --satisfy enables imported providers; --write-catalog writes a fill-in catalog template",
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",

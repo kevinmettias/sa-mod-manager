@@ -1317,14 +1317,13 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut root_override: Option<PathBuf> = None;
+    let mut subcommand: Option<String> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
-            "status" =>
-            {}
             "--root" =>
             {
                 let value = iter
@@ -1332,8 +1331,24 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--root needs a path"))?;
                 root_override = Some(PathBuf::from(value));
             }
-            other => return Err(usage_error(&format!("unexpected argument `{other}`"))),
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if subcommand.is_some()
+                {
+                    return Err(usage_error("sk takes one subcommand: status or logs"));
+                }
+                subcommand = Some(other.to_string());
+            }
         }
+    }
+    let subcommand = subcommand.unwrap_or_else(|| "status".to_string());
+    if subcommand != "status" && subcommand != "logs"
+    {
+        return Err(usage_error("sk supports only `status` and `logs`"));
     }
     let roots: Vec<(String, PathBuf)> = load_instances()
         .into_iter()
@@ -1361,6 +1376,10 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
                 .ok_or_else(|| usage_error("Special K not found; pass --root <folder>"))?
         }
     };
+    if subcommand == "logs"
+    {
+        return special_k_logs_report(json, &special_k_root, &instances);
+    }
     let status = collect_special_k_status(&special_k_root, &instances)?;
     if json
     {

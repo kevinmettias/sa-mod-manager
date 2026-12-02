@@ -67,6 +67,120 @@ pub(crate) fn collect_special_k_status(
     });
 }
 
+/// Special K's own log files for one game profile. The manager reads them for
+/// diagnosis; it never edits, rotates or deletes them.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SpecialKGameLogs
+{
+    pub(crate) instance_id: String,
+    pub(crate) profile: String,
+    pub(crate) log_folder: String,
+    pub(crate) files: Vec<SpecialKLogFile>,
+    /// The last non-empty lines of `crash.log`, when present.
+    pub(crate) crash_tail: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SpecialKLogFile
+{
+    pub(crate) name: String,
+    pub(crate) bytes: u64,
+    pub(crate) modified_unix: u64,
+}
+
+/// Collect per-game Special K log inventories, plus a crash-log tail where one
+/// exists. Games without an SK profile are omitted (they never ran under SK).
+pub(crate) fn collect_special_k_logs(
+    special_k_root: &Path,
+    instances: &[SteamInstanceNames],
+) -> Result<Vec<SpecialKGameLogs>, AppError>
+{
+    if !special_k_root.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "Special K folder not found: {}",
+            special_k_root.display()
+        )));
+    }
+    let profiles = profile_folder_names(&special_k_root.join("Profiles"));
+    let mut games = Vec::new();
+    for instance in instances
+    {
+        let Some(profile) = profile_for_instance(instance, &profiles) else
+        {
+            continue;
+        };
+        let logs_folder = special_k_root.join("Profiles").join(&profile).join("logs");
+        if !logs_folder.is_dir()
+        {
+            continue;
+        }
+        games.push(SpecialKGameLogs {
+            instance_id: instance.instance_id.clone(),
+            profile,
+            log_folder: logs_folder.display().to_string(),
+            files: log_files(&logs_folder),
+            crash_tail: tail_lines(&logs_folder.join("crash.log"), 10),
+        });
+    }
+    return Ok(games);
+}
+
+fn log_files(logs_folder: &Path) -> Vec<SpecialKLogFile>
+{
+    let Ok(entries) = fs::read_dir(logs_folder) else
+    {
+        return Vec::new();
+    };
+    let mut files: Vec<SpecialKLogFile> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok()?;
+            return Some(SpecialKLogFile {
+                name: entry.file_name().to_str()?.to_string(),
+                bytes: metadata.len(),
+                modified_unix: metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+            });
+        })
+        .collect();
+    files.sort_by(|left, right| left.name.cmp(&right.name));
+    return files;
+}
+
+/// The last `limit` non-empty lines of a small text file. Large logs are not
+/// read: the inventory still names them, which is enough to point a reader at
+/// the file.
+fn tail_lines(path: &Path, limit: usize) -> Vec<String>
+{
+    let Ok(metadata) = fs::metadata(path) else
+    {
+        return Vec::new();
+    };
+    if metadata.len() > 1_048_576
+    {
+        return Vec::new();
+    }
+    let Ok(text) = fs::read_to_string(path) else
+    {
+        return Vec::new();
+    };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let lines: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    let start = lines.len().saturating_sub(limit);
+    return lines[start..].to_vec();
+}
+
 /// The names a Special K profile could use for one install: Steam's manifest
 /// name, when present, and the install's common folder name.
 pub(crate) struct SteamInstanceNames
@@ -270,6 +384,38 @@ mod tests
         assert!(instance.blacklist_matches.is_empty());
         assert!(instance.profile.is_none());
         assert!(!special_k_status_line(instance).contains("BLACKLISTED"));
+        fs::remove_dir_all(&special_k).expect("remove fixture");
+    }
+
+    #[test]
+    fn game_logs_are_inventoried_with_a_crash_tail()
+    {
+        let special_k = fixture_root("logs");
+        fs::create_dir_all(special_k.join("Profiles").join("Probe Game").join("logs"))
+            .expect("create fixture");
+        fs::write(
+            special_k.join("Profiles").join("Probe Game").join("logs").join("SpecialK.log"),
+            "info\n",
+        )
+        .expect("write log");
+        fs::write(
+            special_k.join("Profiles").join("Probe Game").join("logs").join("crash.log"),
+            "first line\n\nException caught\nGame crashed\n",
+        )
+        .expect("write crash log");
+        let instances = vec![SteamInstanceNames {
+            instance_id: "probe".to_string(),
+            root: special_k.join("Library").join("Probe Game"),
+            manifest_name: Some("Probe Game".to_string()),
+            common_folder: Some("Probe Game".to_string()),
+        }];
+        let games = collect_special_k_logs(&special_k, &instances).expect("logs");
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].files.len(), 2);
+        assert_eq!(
+            games[0].crash_tail,
+            vec!["first line".to_string(), "Exception caught".to_string(), "Game crashed".to_string()]
+        );
         fs::remove_dir_all(&special_k).expect("remove fixture");
     }
 }

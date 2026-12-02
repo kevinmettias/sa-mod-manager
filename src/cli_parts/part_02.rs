@@ -1188,3 +1188,49 @@ fn print_foreign_paths(label: &str, paths: &[String])
     }
 }
 
+
+/// Print or serialize the per-game Special K log inventory.
+fn special_k_logs_report(
+    json: bool,
+    special_k_root: &Path,
+    instances: &[SteamInstanceNames],
+) -> Result<(), AppError>
+{
+    let games = collect_special_k_logs(special_k_root, instances)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&games)
+            .map_err(|err| AppError::Tool(format!("serialize Special K logs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if games.is_empty()
+    {
+        println!("no Special K game logs for registered installs");
+        return Ok(());
+    }
+    for game in &games
+    {
+        println!(
+            "{}: profile \"{}\" logs at {}",
+            game.instance_id, game.profile, game.log_folder
+        );
+        for file in &game.files
+        {
+            println!(
+                "  {}: {} byte(s), modified unix {}",
+                file.name, file.bytes, file.modified_unix
+            );
+        }
+        if !game.crash_tail.is_empty()
+        {
+            println!("  crash.log tail:");
+            for line in &game.crash_tail
+            {
+                println!("    {line}");
+            }
+        }
+    }
+    return Ok(());
+}
+

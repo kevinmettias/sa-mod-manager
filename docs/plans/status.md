@@ -2957,3 +2957,12 @@ per root, avoiding a per-file stat in the hot copy loop. Real plans are
 byte-identical after the change: GTA V 77 files / 26,416,611 bytes / 1 runtime,
 SA 2,999 / 3,701,993,011 / 8 runtime / 1,129 review-held. Unit test pins both
 layout shapes. Tests 547 unit + 50 smoke; clippy 0; gate 397.
+
+Special K log diagnosis (G3 second slice): `sk logs [--root dir] [--json]`
+lists each registered game's SK profile `logs/` inventory (name, bytes,
+modification time) and the last non-empty `crash.log` lines, stripping the
+UTF-8 BOM SK writes and refusing to read logs over 1 MiB (named only). Real SA
+evidence: six logs including `SpecialK.log`, `crash.log`, `game_output.log`
+and `modules.log`; the crash tail reports SK's own missing-debug-symbol
+warning. Read-only; tests cover inventory and tail. Tests 548 unit + 50 smoke;
+clippy 0; gate 397.

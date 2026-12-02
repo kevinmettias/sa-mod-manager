@@ -170,7 +170,7 @@ mod prelude
         OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
         collect_steam_status, no_instances_error, steam_status_line,
         SteamInstanceNames, collect_special_k_status, default_special_k_roots,
-        special_k_status_line,
+        special_k_status_line, collect_special_k_logs,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
         list_save_snapshots,
         record_current_saves, restore_save_snapshot, set_profile_save_policy,

@@ -143,8 +143,8 @@ pub(crate) use online_policy::{
 };
 pub(crate) use steam::{collect_steam_status, no_instances_error, steam_status_line};
 pub(crate) use special_k::{
-    SteamInstanceNames, collect_special_k_status, default_special_k_roots,
-    special_k_status_line,
+    SteamInstanceNames, collect_special_k_logs, collect_special_k_status,
+    default_special_k_roots, special_k_status_line,
 };
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
