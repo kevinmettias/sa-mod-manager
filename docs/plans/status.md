@@ -1256,3 +1256,16 @@ accepts, so a texture-pack remix is built straight from the mod you are
 inspecting. No new semantics — the list is the same evidence `assets --from`
 prints, surfaced where the decision is made. Full suite green (453 unit + 31
 smoke) and the gate holds at 400 blocking with no new findings.
+
+Load order became two-way with external tools: `load-order --export-list
+<path>` writes the profile's current order as an MO2 `modlist.txt`
+(`--mo2`: highest priority first with `+`/`-` activation markers) or a
+Bethesda-style `plugins.txt` of enabled entries in load order — the exact
+inverse of the existing `--import-list`, so an order survives a round trip
+through MO2 or a Bethesda tool unchanged. The export is read-only (it refuses
+`--apply` and the import flags in the same invocation), the MO2 sort is
+`load_order` descending with an id tiebreak, and both formats are smoke-tested
+end to end (export → scrambled import → export; a Bethesda-style check) plus a
+unit test covering the disabled-entry marker. Verified against the real GTA IV
+stress profile (36 mods exported in both formats). Tests 454 unit + 32 smoke;
+gate held at 400 blocking findings.

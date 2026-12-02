@@ -1264,6 +1264,111 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+#[test]
+fn order_export_writes_tool_lists_and_round_trips_through_mo2()
+{
+    let root = temp_root("order-export");
+    write_two_mod_profile(&root, "export", "low_mod", "high_mod");
+    let game = root.to_str().expect("fixture path");
+    let mo2_path = root.join("modlist.txt");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse export report");
+    assert_eq!(report["format"], "mo2");
+    assert_eq!(report["enabled"], 2);
+    let exported = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(exported, "+high_mod\r\n+low_mod");
+
+    // A scrambled MO2 list imports with its top entry as highest priority.
+    let scrambled = root.join("scrambled.txt");
+    fs::write(&scrambled, "+low_mod\n+high_mod\n").expect("write scrambled list");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--import-list",
+            scrambled.to_str().expect("scrambled path"),
+            "--mo2",
+        ],
+    );
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+        ],
+    );
+    let text = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(text, "+low_mod\r\n+high_mod");
+
+    // Re-importing the original export restores the original order.
+    let original = root.join("original.txt");
+    fs::write(&original, exported.as_bytes()).expect("write original list");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--import-list",
+            original.to_str().expect("original path"),
+            "--mo2",
+        ],
+    );
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+        ],
+    );
+    let text = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(text, "+high_mod\r\n+low_mod");
+
+    // Bethesda-style export lists enabled mods in ascending load order.
+    let plugins_path = root.join("plugins.txt");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            plugins_path.to_str().expect("plugins path"),
+        ],
+    );
+    let text = fs::read_to_string(&plugins_path).expect("read plugin list");
+    assert_eq!(text, "*low_mod\r\n*high_mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 fn write_declared_mod(
     root: &Path,
     id: &str,

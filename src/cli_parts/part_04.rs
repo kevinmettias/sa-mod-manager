@@ -317,6 +317,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut mo2 = false;
     let mut import_list: Option<PathBuf> = None;
     let mut import_loot: Option<PathBuf> = None;
+    let mut export_list: Option<PathBuf> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -338,6 +339,12 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--import-loot needs a path"))?;
                 import_loot = Some(PathBuf::from(value));
+            }
+            "--export-list" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--export-list needs a path"))?;
+                export_list = Some(PathBuf::from(value));
             }
             GAME_FLAG => {
                 let value = iter
@@ -364,11 +371,38 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    if import_list.is_some() && import_loot.is_some()
+    let list_operations = usize::from(import_list.is_some())
+        + usize::from(import_loot.is_some())
+        + usize::from(export_list.is_some());
+    if list_operations > 1
     {
         return Err(usage_error(
-            "--import-list and --import-loot are separate imports; pass one",
+            "pass at most one of --import-list, --import-loot or --export-list",
         ));
+    }
+    if export_list.is_some() && apply
+    {
+        return Err(usage_error(
+            "--apply writes an imported order; --export-list only reads the current one",
+        ));
+    }
+    if let Some(path) = export_list
+    {
+        let report = export_profile_order(&game_root, &profile, &path, mo2)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize export: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: exported {} mod(s) ({} enabled, {} disabled) as {} to {}",
+                report.mods, report.enabled, report.disabled, report.format, report.path
+            );
+        }
+        return Ok(());
     }
     if let Some(path) = import_loot
     {

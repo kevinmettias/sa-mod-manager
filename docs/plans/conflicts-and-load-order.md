@@ -192,7 +192,14 @@ patch:
    to the profile, reports unmatched names, and keeps unlisted enabled mods in
    their current order. Verified on the SR3 stress profile. The same command
    reads Bethesda `plugins.txt`: its `*` enabled marker is stripped and the
-   file's first-to-last order is applied as load order.
+   file's first-to-last order is applied as load order. The export side is
+   the exact inverse: `load-order --export-list <path>` writes the profile's
+   current order as an MO2 `modlist.txt` (with `--mo2`: highest priority
+   first, `+`/`-` per activation, disabled entries included) or as a
+   Bethesda-style `plugins.txt` of the enabled entries in load order, so an
+   order can move through a mature tool and be read back unchanged (the smoke
+   suite proves export → scramble → import → export and the MO2 convention
+   both ways).
 5. **Done**: external import behind explicit commands; no network by default.
    `load-order --import-list` reads an MO2 `modlist.txt`, a Bethesda
    `plugins.txt` or a plain ordered list. `load-order --import-loot <yaml>`

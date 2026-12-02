@@ -53,7 +53,8 @@ pub(crate) use profile_patch::{
 };
 pub(crate) use load_order::{
     ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order,
-    import_profile_order, match_mods, matchable_for, plan_load_order,
+    export_profile_order, import_profile_order, match_mods, matchable_for, plan_load_order,
+    ExportOrderReport,
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};

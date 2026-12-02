@@ -251,6 +251,74 @@ pub(crate) fn import_profile_order(
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub(crate) struct ExportOrderReport
+{
+    pub(crate) profile: String,
+    /// `mo2` for a Mod Organizer `modlist.txt`, `plugins` for a Bethesda-style
+    /// `plugins.txt` list of enabled entries.
+    pub(crate) format: String,
+    pub(crate) path: String,
+    pub(crate) mods: usize,
+    pub(crate) enabled: usize,
+    pub(crate) disabled: usize,
+}
+
+/// Write the profile's current order in a format another manager reads: MO2's
+/// `modlist.txt` (highest priority first, `+`/`-` prefixed) or a Bethesda-style
+/// `plugins.txt` list of enabled entries (`*` prefixed, load order). This is the
+/// inverse of [`import_profile_order`], so an order can move through a mature
+/// tool and come back unchanged.
+pub(crate) fn export_profile_order(
+    game_root: &Path,
+    profile_name: &str,
+    path: &Path,
+    mo2: bool,
+) -> Result<ExportOrderReport, AppError>
+{
+    let profile = load_profile_for_edit(game_root, profile_name)?;
+    // A higher `load_order` loads later and wins; MO2 lists the winner first.
+    let mut entries: Vec<&ProfileModEntry> = profile.mods.iter().collect();
+    entries.sort_by(|left, right| {
+        right
+            .load_order
+            .cmp(&left.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let enabled = entries.iter().filter(|entry| entry.enabled).count();
+    let disabled = entries.len() - enabled;
+    let mut lines = Vec::new();
+    if mo2
+    {
+        for entry in &entries
+        {
+            let marker = if entry.enabled { '+' } else { '-' };
+            lines.push(format!("{marker}{}", entry.id));
+        }
+    }
+    else
+    {
+        for entry in entries.iter().rev().filter(|entry| entry.enabled)
+        {
+            lines.push(format!("*{}", entry.id));
+        }
+    }
+    write_text_atomic(path, &lines.join("\r\n"))?;
+    log_info!(
+        "exported load order of profile `{profile_name}` to {}",
+        path.display()
+    );
+    let format_name = if mo2 { "mo2" } else { "plugins" };
+    return Ok(ExportOrderReport {
+        profile: profile_name.to_string(),
+        format: format_name.to_string(),
+        path: path.display().to_string(),
+        mods: entries.len(),
+        enabled,
+        disabled,
+    });
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct LootImportReport
 {
     pub(crate) profile: String,
@@ -1183,5 +1251,57 @@ mod tests
             .iter()
             .any(|constraint| constraint.source == "readme" && constraint.status == "applied"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn export_entry(id: &str, enabled: bool, load_order: i32) -> ProfileModEntry
+    {
+        return ProfileModEntry {
+            id: id.to_string(),
+            enabled,
+            load_order,
+            config: PathBuf::from(format!("{id}.json")),
+            ..Default::default()
+        };
+    }
+
+    #[test]
+    fn profile_order_exports_as_mo2_and_plugin_lists()
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-export-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&game_root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "export".to_string(),
+            mods: vec![
+                export_entry("low", true, 0), // literal: allow test fixture value is the specimen under judgment
+                export_entry("off", false, 1), // literal: allow test fixture value is the specimen under judgment
+                export_entry("high", true, 2), // literal: allow test fixture value is the specimen under judgment
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&game_root, &profile).expect("write fixture profile");
+
+        let mo2_path = game_root.join("modlist.txt");
+        let report = export_profile_order(&game_root, "export", &mo2_path, true)
+            .expect("export MO2 list");
+        assert_eq!(report.format, "mo2");
+        assert_eq!(report.enabled, 2);
+        assert_eq!(report.disabled, 1);
+        assert_eq!(
+            fs::read_to_string(&mo2_path).expect("read MO2 list"),
+            "+high\r\n-off\r\n+low"
+        );
+
+        let plugins_path = game_root.join("plugins.txt");
+        export_profile_order(&game_root, "export", &plugins_path, false)
+            .expect("export plugin list");
+        assert_eq!(
+            fs::read_to_string(&plugins_path).expect("read plugin list"),
+            "*low\r\n*high"
+        );
+        fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 }
