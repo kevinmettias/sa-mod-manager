@@ -3425,6 +3425,98 @@ file=data\c.dat
 }
 
 #[test]
+fn foreign_apply_enables_the_mods_a_foreign_manager_has_installed()
+{
+    let root = temp_root("foreign-apply");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let low_source = root.join("sources").join("low");
+    let high_source = root.join("sources").join("high");
+    make_payload(&low_source, "low.asi");
+    make_payload(&high_source, "high.asi");
+    write_mod_config(&root, "low_mod", &low_source, "modloader/Low", "modloader");
+    write_mod_config(&root, "high_mod", &high_source, "modloader/High", "modloader");
+    let state = root.join(".sa-mod-manager");
+    let low_config = state.join("mods").join("low_mod").join("mod.json");
+    let high_config = state.join("mods").join("high_mod").join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "foreign",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "low_mod", "enabled": false, "load_order": 100, "config": low_config.display().to_string()},
+            {"id": "high_mod", "enabled": true, "load_order": 200, "config": high_config.display().to_string()},
+        ]
+    });
+    fs::create_dir_all(state.join("profiles")).expect("create profiles");
+    fs::write(
+        state.join("profiles").join("foreign.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let installed = root.join("installed.ini");
+    fs::write(
+        &installed,
+        "[low]\nModName=low_mod\ninstalltype=replace\nfile=modloader/Low/low.asi\n\
+         [unknown]\nModName=Unknown Package\nfile=x.file\n",
+    )
+    .expect("write installed.ini");
+    let game = root.to_str().expect("fixture path");
+
+    let preview = run(
+        &root,
+        &[
+            "foreign",
+            "apply",
+            installed.to_str().expect("installed path"),
+            "--profile",
+            "foreign",
+            "--game",
+            game,
+            "--json",
+        ],
+    );
+    let preview: serde_json::Value =
+        serde_json::from_slice(&preview.stdout).expect("parse preview report");
+    assert_eq!(preview["activated"], 1);
+    assert_eq!(preview["applied"], false);
+    let unmatched: Vec<&str> = preview["unmatched"]
+        .as_array()
+        .expect("unmatched")
+        .iter()
+        .filter_map(|name| name.as_str())
+        .collect();
+    assert!(unmatched.iter().any(|name| name.contains("Unknown Package")));
+
+    run(
+        &root,
+        &[
+            "foreign",
+            "apply",
+            installed.to_str().expect("installed path"),
+            "--profile",
+            "foreign",
+            "--game",
+            game,
+            "--apply",
+        ],
+    );
+    let profile: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(state.join("profiles").join("foreign.json")).expect("read profile"),
+    )
+    .expect("parse profile");
+    let mut low_enabled = None;
+    for entry in profile["mods"].as_array().expect("mods")
+    {
+        if entry["id"] == "low_mod"
+        {
+            low_enabled = entry["enabled"].as_bool();
+        }
+    }
+    assert_eq!(low_enabled, Some(true), "the foreign install enables the mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn dev_link_registers_a_working_folder_in_place()
 {
     let root = temp_root("dev-link");

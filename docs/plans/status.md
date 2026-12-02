@@ -1922,3 +1922,17 @@ a name pattern. Verified on the real GTA V profile: `--from
 files, ped bounds/health, and `physicstasks.ymt`), and `--match "*.ymt"` lists
 four targets. The smoke fixture asserts both filters. Tests 484 unit + 45
 smoke; gate at 398.
+
+Fluffy integration gained its write path: `foreign apply <installed.ini>
+--profile <name> [--apply] [--json]` enables the profile's mods the foreign
+manager records as installed, matching names like every other rule token
+(id/display name/metadata) and reporting unmatched names; it is a preview
+without `--apply` and writes enabled flags only when something would change.
+The smoke fixture drives a profile with one disabled mod and one already
+enabled: preview reports one activation without writing, `--apply` enables it,
+and an unknown installed name is reported unmatched. On the real DMC5
+`installed.ini` against the GTA V profile the preview matches nothing and
+changes nothing (six names unmatched), which is the intended safe behaviour when
+the foreign state belongs to another game. The dispatch arm's body was extracted
+into `foreign_apply_command` to keep the match a table (gate back to 398).
+Tests 484 unit + 46 smoke.

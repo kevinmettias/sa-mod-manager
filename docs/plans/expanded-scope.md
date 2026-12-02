@@ -341,7 +341,12 @@ ergonomic environment", with xvpe providing code injection later.
   <installed.ini> [--profile name]` compares that file set with a profile's
   plan targets and reports what a switch would drop and add; verified on the
   DMC5 state (433 installed files, no plan given) and end-to-end in the smoke
-  suite with a synthetic plan. Screenshot preview is implemented
+  suite with a synthetic plan. `foreign apply <installed.ini> --profile
+  <name> [--apply]` carries activation: names are matched like every rule
+  token, matched mods that are disabled are enabled (preview unless
+  `--apply`), and unmatched installed mods are reported; the real DMC5 state
+  against the GTA V profile previews safely with six unmatched names and no
+  changes. Screenshot preview is implemented
   (`modinfo.ini` screenshots are package metadata and the mod details Roots tab
   opens them in the system viewer), and bulk import exists generically:
   `import-batch <folder> [options]` imports every `.zip/.7z/.rar/.wrap` in a

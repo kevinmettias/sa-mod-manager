@@ -60,7 +60,10 @@ pub(crate) use load_order::{
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use dev_link::{DevLinkRequest, link_dev_folder};
-pub(crate) use foreign::{ForeignStateDiff, diff_foreign_state, read_installed_ini, scan_foreign_archives};
+pub(crate) use foreign::{
+    ForeignActivationReport, ForeignStateDiff, activate_profile_from_foreign, diff_foreign_state,
+    read_installed_ini, scan_foreign_archives,
+};
 pub(crate) use preset_profile::{
     MixProfilePresetRequest, PresetProfileDiffRequest, PresetProfileDifference,
     diff_profile_preset, mix_profile_preset,

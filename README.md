@@ -264,6 +264,7 @@ cargo run -- load-order <profile> --import-loot userlist.yaml --apply
 cargo run -- foreign scan "F:\...\Mod Manager\Games\DMC5\Mods" --json
 cargo run -- foreign state installed.ini
 cargo run -- foreign diff installed.ini --profile <profile>
+cargo run -- foreign apply installed.ini --profile <profile> --apply   # enable the mods it records as installed
 cargo run -- import-batch "F:\...\Mod Manager\Games\DMC5\Mods"
 
 # OpenIV packages: read what they write, and record which package to apply

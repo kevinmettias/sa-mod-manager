@@ -34,6 +34,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",
     "  conflicts [profile] [--json] [--diff [--limit N]]   List files overwritten by later mods and their winner; --diff adds the line-level config differences for every text conflict (limit defaults to 100)",
     "  foreign diff <installed.ini> [--profile name] [--game path] [--json]   Compare a foreign manager's installed files with a profile's plan targets (what a switch drops and adds)",
+    "  foreign apply <installed.ini> [--profile name] [--apply] [--json]   Enable the profile's mods the foreign manager records as installed (preview unless --apply)",
     "  foreign state <installed.ini> [--json]   List the mods a Fluffy Manager installation records (names, install types, file counts); read-only",
     "  foreign scan <dir> [--json]   Describe mod archives in a folder (Fluffy Games/<GAME>/Mods, downloads) with shape and declared metadata; read-only",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",

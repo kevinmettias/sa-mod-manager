@@ -551,6 +551,7 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
         .next()
         .ok_or_else(|| usage_error("foreign needs a subcommand: scan, state or diff"))?;
     let mut json = false;
+    let mut apply = false;
     let mut path: Option<PathBuf> = None;
     let mut profile: Option<String> = None;
     let mut game_root: Option<PathBuf> = None;
@@ -559,6 +560,7 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--apply" => apply = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -601,10 +603,82 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
             )?;
             foreign_diff_report(&diff, json)
         }
+        "apply" =>
+        {
+            let request = ForeignApplyRequest {
+                path: path.clone(),
+                game_root,
+                profile,
+                apply,
+                json,
+            };
+            foreign_apply_command(request)
+        }
         other => Err(AppError::Usage(format!(
-            "unknown foreign subcommand `{other}`; expected scan, state or diff"
+            "unknown foreign subcommand `{other}`; expected scan, state, diff or apply"
         ))),
     };
+}
+
+struct ForeignApplyRequest
+{
+    path: PathBuf,
+    game_root: Option<PathBuf>,
+    profile: Option<String>,
+    apply: bool,
+    json: bool,
+}
+
+fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
+{
+    let game_root = request
+        .game_root
+        .unwrap_or_else(default_game_root_path);
+    let profile = request
+        .profile
+        .unwrap_or_else(|| read_active_profile(&game_root));
+    let report = activate_profile_from_foreign(&game_root, &profile, &request.path, request.apply)?;
+    return foreign_apply_report(&report, request.json);
+}
+
+fn foreign_apply_report(
+    report: &ForeignActivationReport,
+    json: bool,
+) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(report)
+            .map_err(|err| AppError::Tool(format!("serialize foreign apply: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    let suffix = if report.applied
+    {
+        "; activation written"
+    }
+    else if report.activated > 0
+    {
+        " (preview; pass --apply to enable)"
+    }
+    else
+    {
+        ""
+    };
+    println!(
+        "profile {}: {} foreign mod(s), {} matched, {} activated, {} already enabled{}",
+        report.profile,
+        report.foreign_mods,
+        report.matched.len(),
+        report.activated,
+        report.already_enabled,
+        suffix
+    );
+    for name in &report.unmatched
+    {
+        println!("  unmatched: {name}");
+    }
+    return Ok(());
 }
 
 fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
