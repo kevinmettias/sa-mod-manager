@@ -1709,5 +1709,40 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
         listed.contains("[GENERAL] PreprocessorDefinitions = MY_DEF"),
         "{listed}"
     );
+
+    // The same mix can be exported as a portable profile patch document and
+    // imported into a profile, so a mix needs no materialized file.
+    let exported = run(
+        &root,
+        &[
+            "preset",
+            "export-patches",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--target",
+            "ReShade.ini",
+            "--output",
+            "mix-patches.json",
+            "--only",
+            "GENERAL/PreprocessorDefinitions",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&exported.stdout).contains("operations: 1"));
+    let root_text = root.to_str().expect("path");
+    run(&root, &["profile-new", "p", root_text]);
+    run(
+        &root,
+        &[
+            "profile-import-patches",
+            "p",
+            "mix-patches.json",
+            "--game",
+            root_text,
+        ],
+    );
+    let patches = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let patches = String::from_utf8_lossy(&patches.stdout);
+    assert!(patches.contains("ReShade.ini"), "{patches}");
+    assert!(patches.contains("PreprocessorDefinitions"), "{patches}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }

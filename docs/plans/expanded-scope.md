@@ -66,10 +66,22 @@ unit tests parse sections/comments/`=`-in-values and cover mixing and
 selector misses, and a smoke test runs inspect+mix end to end on
 ReShade-shaped files (fixture provenance comment names the real package).
 
-Next slice for E2: section-aware diff between two presets (list only differing
-settings with both values and line numbers), selection by value source
-(`--take-from overlay|base` per key), and applying a mix as a portable patch
-document so profiles can consume it directly rather than writing a new file.
+Second slice done: `preset diff <a> <b> [--json]` lists only settings that
+differ (or exist in one side), with both values and line numbers, and
+`preset export-patches <base> <overlay> --target <game-relative path>
+--output <file> [--only …]` writes the same selection as a portable profile
+patch document — validated through the parser the runner uses, so
+`profile-import-patches` consumes it directly and no config file is
+materialized. Verified on the real QuantV presets (diff lists overlay-only
+effect settings with lines; exporting the Techniques mix yields one
+`set-key` operation) and end to end in the smoke suite (export → new profile →
+import → `profile-patches` shows the target and key).
+
+Next slice for E2: a UI surface for diff/mix (the mod-details window or the
+Play panel), per-key value-source choice when three or more presets are in
+play, and recognizing ENB's non-`=` files (e.g. `enblocal.ini` is plain ini
+but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already covered) for
+the same mix flow.
 
 ### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
 

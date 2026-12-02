@@ -33,6 +33,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
     "  preset inspect <file> [--json]   List a key/value config's settings (ReShade preset, ENB ini) with sections and line numbers",
     "  preset mix <base> <overlay> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Apply chosen overlay settings onto the base; with no --only, every shared setting whose value differs takes the overlay value",
+    "  preset diff <a> <b> [--json]   List settings that differ between two configs with both values and line numbers",
+    "  preset export-patches <base> <overlay> --target <game-relative path> --output <file> [--only <Section/Key>|Key]... [--dry-run]   Write the mix as a portable profile patch document (profile-import-patches reads it)",
     "  load-order [profile] [--json] [--apply] [--import-list path [--mo2]] [--import-loot path]   Solve ordering constraints; --apply writes the order; --import-list applies an MO2 modlist.txt, Bethesda plugins.txt or plain ordered list (--mo2: top is highest priority); --import-loot reads LOOT userlist/masterlist YAML ordering rules (--apply writes the result)",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",

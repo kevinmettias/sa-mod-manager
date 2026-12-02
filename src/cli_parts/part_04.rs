@@ -2488,6 +2488,7 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut dry_run = false;
     let mut output: Option<PathBuf> = None;
+    let mut target: Option<String> = None;
     let mut only: Vec<String> = Vec::new();
     let mut positional: Vec<String> = Vec::new();
     while let Some(argument) = iter.next()
@@ -2501,6 +2502,12 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--output needs a path"))?;
                 output = Some(PathBuf::from(value));
+            }
+            "--target" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--target needs a game-relative path"))?;
+                target = Some(value);
             }
             "--only" => {
                 let value = iter
@@ -2517,11 +2524,120 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     return match subcommand.as_str()
     {
         "inspect" => handle_preset_inspect(&positional, json),
+        "diff" => handle_preset_diff(&positional, json),
         "mix" => handle_preset_mix(&positional, output, &only, dry_run),
+        "export-patches" => handle_preset_export(
+            &positional,
+            PresetExportRequest {
+                output,
+                target,
+                only,
+                dry_run,
+            },
+        ),
         other => Err(AppError::Usage(format!(
-            "unknown preset subcommand `{other}`; expected inspect or mix"
+            "unknown preset subcommand `{other}`; expected inspect, diff, mix or export-patches"
         ))),
     };
+}
+
+fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error("preset diff needs <base> and <overlay> files"));
+    }
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let differences = diff_presets(&base_text, &overlay);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&differences)
+            .map_err(|err| AppError::Tool(format!("serialize preset diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if differences.is_empty()
+    {
+        println!("no differences");
+        return Ok(());
+    }
+    for difference in &differences
+    {
+        let label = difference
+            .section
+            .as_deref()
+            .map(|section| format!("[{section}] {}", difference.key))
+            .unwrap_or_else(|| difference.key.clone());
+        match (&difference.base, &difference.overlay)
+        {
+            (Some(base), Some(overlay)) => println!(
+                "{label}: base={} (line {}) overlay={} (line {})",
+                base.value, base.line, overlay.value, overlay.line
+            ),
+            (Some(base), None) => {
+                println!(
+                    "{label}: base={} (line {}) (only in base)",
+                    base.value, base.line
+                );
+            }
+            (None, Some(overlay)) => println!(
+                "{label}: overlay={} (line {}) (only in overlay)",
+                overlay.value, overlay.line
+            ),
+            (None, None) => {}
+        }
+    }
+    return Ok(());
+}
+
+struct PresetExportRequest
+{
+    output: Option<PathBuf>,
+    target: Option<String>,
+    only: Vec<String>,
+    dry_run: bool,
+}
+
+fn handle_preset_export(
+    positional: &[String],
+    request: PresetExportRequest,
+) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error(
+            "preset export-patches needs <base> and <overlay> files",
+        ));
+    }
+    let Some(target) = request.target else {
+        return Err(usage_error(
+            "preset export-patches needs --target <game-relative path>",
+        ));
+    };
+    let Some(output) = request.output else {
+        return Err(usage_error("preset export-patches needs --output <file>"));
+    };
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let document = preset_patch_document(&base_text, &overlay, &request.only, &target)?;
+    let operations = document
+        .get("patches")
+        .and_then(|patches| patches.get(&target))
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    println!("operations: {operations}");
+    if request.dry_run
+    {
+        println!("dry run: would write {}", output.display());
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize preset patches: {err}")))?;
+    write_text_atomic(&output, &format!("{text}\n"))?;
+    println!("wrote: {}", output.display());
+    return Ok(());
 }
 
 fn handle_preset_inspect(positional: &[String], json: bool) -> Result<(), AppError>

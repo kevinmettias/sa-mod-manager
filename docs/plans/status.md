@@ -1023,3 +1023,14 @@ share. Verified on the real QuantV ReShade presets (cinematic `Techniques`
 into basic applied one line) and real enbseries.ini inspection; 3 unit tests +
 an end-to-end smoke test (fixture comment names the source package). Tests
 441 unit + 26 smoke, gate held at 400 blocking findings.
+
+E2's second slice landed: `preset diff <a> <b> [--json]` lists exactly the
+settings that differ between two configs (or exist in only one), with both
+values and line numbers, and `preset export-patches <base> <overlay>
+--target <game-relative path> --output <file> [--only …]` emits the same mix
+as a portable profile patch document, validated by the runner's own parser so
+`profile-import-patches` consumes it without materializing a config file.
+Verified on the real QuantV ReShade presets (diff and a one-operation
+Techniques export) and end to end in the smoke suite (export → profile-new →
+profile-import-patches → profile-patches shows the target/key). Tests 443
+unit + 26 smoke, gate held at 400 blocking findings.

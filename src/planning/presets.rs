@@ -1,4 +1,6 @@
-use crate::planning::patches::{LinePatch, PatchOperation, apply_line_patches};
+use crate::planning::patches::{
+    LinePatch, PatchOperation, apply_line_patches, parse_profile_patches,
+};
 use crate::prelude::{AppError, MAX_CONTROL_FILE_BYTES, read_capped};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -131,8 +133,25 @@ pub(crate) fn mix_presets(
     selectors: &[String],
 ) -> PresetMix
 {
-    let base_entries = parse_preset(base_text);
-    let base_values: BTreeMap<String, String> = base_entries
+    let (patches, unmatched_selectors) = selected_mix_patches(base_text, overlay, selectors);
+    let outcome = apply_line_patches(base_text, &patches);
+    return PresetMix {
+        text: outcome.text,
+        applied: outcome.applied,
+        unmatched_keys: outcome.unmatched,
+        unmatched_selectors,
+    };
+}
+
+/// The `set-key` operations a mix would apply, plus any selector that named
+/// nothing in the overlay.
+fn selected_mix_patches(
+    base_text: &str,
+    overlay: &[PresetEntry],
+    selectors: &[String],
+) -> (Vec<LinePatch>, Vec<String>)
+{
+    let base_values: BTreeMap<String, String> = parse_preset(base_text)
         .into_iter()
         .map(|entry| (entry_id(&entry), entry.value))
         .collect();
@@ -180,13 +199,134 @@ pub(crate) fn mix_presets(
         .filter(|selector| !used_selectors.contains(*selector))
         .cloned()
         .collect();
-    let outcome = apply_line_patches(base_text, &patches);
-    return PresetMix {
-        text: outcome.text,
-        applied: outcome.applied,
-        unmatched_keys: outcome.unmatched,
-        unmatched_selectors,
-    };
+    return (patches, unmatched_selectors);
+}
+
+/// One setting's value and where it was written.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetValueAt
+{
+    pub(crate) value: String,
+    pub(crate) line: usize,
+}
+
+/// A setting that differs between two documents (or exists in only one).
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetDifference
+{
+    /// `Section/Key`, or `Key` when the document has no sections.
+    pub(crate) identity: String,
+    pub(crate) key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) section: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) base: Option<PresetValueAt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) overlay: Option<PresetValueAt>,
+}
+
+/// Settings that differ between two documents, in identity order. Equal
+/// settings are omitted, so the list is exactly what a mix can choose from.
+pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<PresetDifference>
+{
+    let base_entries = parse_preset(base_text);
+    let base_by_id: BTreeMap<String, PresetEntry> = base_entries
+        .into_iter()
+        .map(|entry| (entry_id(&entry), entry))
+        .collect();
+    let overlay_by_id: BTreeMap<String, PresetEntry> = overlay
+        .iter()
+        .map(|entry| (entry_id(entry), entry.clone()))
+        .collect();
+    let mut identities: BTreeSet<String> = base_by_id.keys().cloned().collect();
+    identities.extend(overlay_by_id.keys().cloned());
+    let mut differences = Vec::new();
+    for identity in identities
+    {
+        let base = base_by_id.get(&identity);
+        let overlay = overlay_by_id.get(&identity);
+        if let (Some(base), Some(overlay)) = (base, overlay)
+            && base.value == overlay.value
+        {
+            continue;
+        }
+        let template = base.or(overlay);
+        let Some(template) = template else {
+            continue;
+        };
+        differences.push(PresetDifference {
+            identity: identity.clone(),
+            key: template.key.clone(),
+            section: template.section.clone(),
+            base: base.map(|entry| PresetValueAt {
+                value: entry.value.clone(),
+                line: entry.line,
+            }),
+            overlay: overlay.map(|entry| PresetValueAt {
+                value: entry.value.clone(),
+                line: entry.line,
+            }),
+        });
+    }
+    return differences;
+}
+
+/// A mix expressed as a portable profile patch document, so a profile can
+/// import it with `profile-import-patches` instead of materializing a new
+/// config file. Validated through the same parser the runner uses.
+pub(crate) fn preset_patch_document(
+    base_text: &str,
+    overlay: &[PresetEntry],
+    selectors: &[String],
+    target: &str,
+) -> Result<serde_json::Value, AppError>
+{
+    let (patches, _) = selected_mix_patches(base_text, overlay, selectors);
+    let operations: Vec<serde_json::Value> = patches
+        .iter()
+        .map(|patch| {
+            let mut object = serde_json::Map::new();
+            object.insert(
+                "op".to_string(),
+                serde_json::Value::String("set-key".to_string()),
+            );
+            if let Some(key) = &patch.key
+            {
+                object.insert("key".to_string(), serde_json::Value::String(key.clone()));
+            }
+            if let Some(value) = &patch.value
+            {
+                object.insert(
+                    "value".to_string(),
+                    serde_json::Value::String(value.clone()),
+                );
+            }
+            if let Some(section) = &patch.section
+            {
+                object.insert(
+                    "section".to_string(),
+                    serde_json::Value::String(section.clone()),
+                );
+            }
+            return serde_json::Value::Object(object);
+        })
+        .collect();
+    let mut targets = serde_json::Map::new();
+    targets.insert(target.to_string(), serde_json::Value::Array(operations));
+    let mut document = serde_json::Map::new();
+    document.insert("patches".to_string(), serde_json::Value::Object(targets));
+    let document = serde_json::Value::Object(document);
+    let extra: BTreeMap<String, serde_json::Value> = document
+        .as_object()
+        .map(|object| {
+            object
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    parse_profile_patches(&extra)?;
+    return Ok(document);
 }
 
 #[cfg(test)]
@@ -237,5 +377,57 @@ mod tests
         ]);
         assert_eq!(mixed.applied, 0);
         assert_eq!(mixed.unmatched_selectors, vec!["A/Missing".to_string()]);
+    }
+}
+
+#[cfg(test)]
+mod diff_tests
+{
+    use super::*;
+
+    #[test]
+    fn diff_lists_only_differing_settings_with_both_sides()
+    {
+        let base = "[A]\nSame=1\nChanged=1\n[OnlyBase]\nK=2\n";
+        let overlay = parse_preset("[A]\nSame=1\nChanged=2\nOnlyOverlay=3\n");
+        let differences = diff_presets(base, &overlay);
+        let ids: Vec<&str> = differences
+            .iter()
+            .map(|difference| difference.identity.as_str())
+            .collect();
+        assert_eq!(ids, vec!["A/Changed", "A/OnlyOverlay", "OnlyBase/K"]);
+        assert_eq!(
+            differences[0]
+                .base
+                .as_ref()
+                .map(|value| value.value.as_str()),
+            Some("1")
+        );
+        assert_eq!(
+            differences[0]
+                .overlay
+                .as_ref()
+                .map(|value| value.value.as_str()),
+            Some("2")
+        );
+        assert!(differences[1].base.is_none(), "only in the overlay");
+        assert!(differences[2].overlay.is_none(), "only in the base");
+    }
+
+    #[test]
+    fn a_mix_exports_as_a_profile_patch_document()
+    {
+        let base = "[EFFECT]\nSharp=1\n";
+        let overlay = parse_preset("[EFFECT]\nSharp=5\n");
+        let document =
+            preset_patch_document(base, &overlay, &[], "Presets/custom.ini").expect("document");
+        let operations = document["patches"]["Presets/custom.ini"]
+            .as_array()
+            .expect("operations");
+        assert_eq!(operations.len(), 1);
+        assert_eq!(operations[0]["op"], "set-key");
+        assert_eq!(operations[0]["key"], "Sharp");
+        assert_eq!(operations[0]["value"], "5");
+        assert_eq!(operations[0]["section"], "EFFECT");
     }
 }
