@@ -98,6 +98,9 @@ pub(super) struct ModDetailsView
     /// Content targets this mod provides in the selected profile, for copying
     /// an asset-picking command (computed when the window opens).
     pub(super) compose_targets: Vec<String>,
+    /// The lines this mod loses in one conflicted file, loaded on request from
+    /// the Conflicts tab (never recomputed per frame).
+    pub(super) conflict_preview: Option<(String, Vec<ProviderDifference>)>,
 }
 
 pub(super) struct UiInputs

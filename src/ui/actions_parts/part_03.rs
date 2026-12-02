@@ -703,29 +703,16 @@ impl SanAndreasModUi
                 return;
             }
         };
-        let Some(matched) = explanation
-            .matches
-            .iter()
-            .find(|matched| matched.target.eq_ignore_ascii_case(target))
-        else {
-            self.status = format!("no conflict explanation for {target}");
-            return;
-        };
-        let differences: Vec<_> = matched
-            .differences
-            .iter()
-            .filter(|difference| difference.role == "loser" && difference.mod_id == mod_id)
-            .cloned()
-            .collect();
+        let differences = losing_differences_for_mod(&explanation, mod_id, target);
         if differences.is_empty()
         {
             self.status = format!("{mod_id} has no differing values in {target}");
             return;
         }
-        let document = patch_template_for_target(&matched.target, &differences);
+        let document = patch_template_for_target(target, &differences);
         let operations = document
             .get("patches")
-            .and_then(|patches| patches.get(&matched.target))
+            .and_then(|patches| patches.get(target))
             .and_then(serde_json::Value::as_array)
             .map(Vec::len)
             .unwrap_or(0);
@@ -734,13 +721,33 @@ impl SanAndreasModUi
             Ok(_) =>
             {
                 self.last_error = None;
-                self.status = format!(
-                    "{profile}: kept {operations} value(s) from {mod_id} in {}",
-                    matched.target
-                );
+                self.status = format!("{profile}: kept {operations} value(s) from {mod_id} in {target}");
                 self.refresh();
             }
             Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Load the lines this mod loses in one conflicted file for the Conflicts
+    /// tab's inline preview. The tab renders every frame; this disk work runs
+    /// once per request and is stored on the open details window.
+    pub(super) fn load_conflict_values(&mut self, mod_id: &str, target: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let explanation = match explain_target_with_diff(&game_root, &profile, target, true)
+        {
+            Ok(explanation) => explanation,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let differences = losing_differences_for_mod(&explanation, mod_id, target);
+        if let Some(details) = self.mod_info.as_mut()
+        {
+            details.conflict_preview = Some((target.to_string(), differences));
         }
     }
 

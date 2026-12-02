@@ -248,6 +248,7 @@ impl SanAndreasModUi
             new_category: String::new(),
             manual_step_peers,
             compose_targets,
+            conflict_preview: None,
         });
     }
 

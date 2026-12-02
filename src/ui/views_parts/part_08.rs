@@ -161,7 +161,16 @@ impl SanAndreasModUi
             RUNNING_STATUS_BLUE,
         );
         let lose_color = ui.visuals().warn_fg_color;
+        let preview = self
+            .mod_info
+            .as_ref()
+            .and_then(|details| details.conflict_preview.as_ref());
+        if let Some((target, differences)) = preview
+        {
+            Self::mod_details_conflict_preview(ui, target, differences);
+        }
         let mut keep: Option<String> = None;
+        let mut values: Option<String> = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -196,14 +205,30 @@ impl SanAndreasModUi
                             {
                                 ui.label("");
                             }
-                            else if ui
-                                .small_button("Keep mine")
-                                .on_hover_text(
-                                    "Write this mod's differing values as a profile patch that runs after all copies",
-                                )
-                                .clicked()
+                            else
                             {
-                                keep = Some(entry.target.clone());
+                                ui.horizontal(|ui| {
+                                    let keep_clicked = ui
+                                        .small_button("Keep mine")
+                                        .on_hover_text(
+                                            "Write this mod's differing values as a profile patch that runs after all copies",
+                                        )
+                                        .clicked();
+                                    if keep_clicked
+                                    {
+                                        keep = Some(entry.target.clone());
+                                    }
+                                    let values_clicked = ui
+                                        .small_button("Values")
+                                        .on_hover_text(
+                                            "Show the keyed lines this mod sets that the winner overrides",
+                                        )
+                                        .clicked();
+                                    if values_clicked
+                                    {
+                                        values = Some(entry.target.clone());
+                                    }
+                                });
                             }
                             ui.end_row();
                         }
@@ -212,6 +237,48 @@ impl SanAndreasModUi
         if let Some(target) = keep
         {
             self.keep_conflict_values(id, &target);
+        }
+        if let Some(target) = values
+        {
+            self.load_conflict_values(id, &target);
+        }
+    }
+
+    /// Inline evidence for one conflicted file: the keyed lines this mod sets
+    /// that the winner overrides, capped so a large token table cannot flood
+    /// the tab while it stays readable at a glance.
+    fn mod_details_conflict_preview(ui: &mut egui::Ui, target: &str, differences: &[ProviderDifference])
+    {
+        ui.separator();
+        ui.strong(format!("This mod's values in {target}"));
+        let mut shown = 0;
+        for difference in differences
+        {
+            for pair in pair_lines_by_key(&difference.winner_lines, &difference.loser_lines)
+            {
+                let (Some(winner), Some(loser)) = (&pair.winner, &pair.loser) else {
+                    continue;
+                };
+                if shown == MOD_CONFLICT_PREVIEW_PAIRS
+                {
+                    ui.weak(format!(
+                        "capped at {MOD_CONFLICT_PREVIEW_PAIRS} lines; `conflicts --diff` shows the rest"
+                    ));
+                    return;
+                }
+                let key = key_value_of_line(&loser.text)
+                    .map(|(key, _)| key)
+                    .unwrap_or_else(|| loser.text.trim().to_string());
+                ui.monospace(format!(
+                    "override `{key}`: winner L{} {} / mine L{} {}",
+                    winner.line, winner.text, loser.line, loser.text
+                ));
+                shown += 1;
+            }
+        }
+        if shown == 0
+        {
+            ui.weak("No keyed lines differ for this mod in this file.");
         }
     }
 

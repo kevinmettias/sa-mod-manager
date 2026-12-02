@@ -1633,6 +1633,30 @@ fn provider_differences(
     return differences;
 }
 
+/// The line-level evidence for one mod in one conflict: the matching target's
+/// `loser` differences. Shared by the UI's inline preview and "Keep mine" so
+/// both show and apply exactly the same values.
+pub(crate) fn losing_differences_for_mod(
+    explanation: &Explanation,
+    mod_id: &str,
+    target: &str,
+) -> Vec<ProviderDifference>
+{
+    let Some(matched) = explanation
+        .matches
+        .iter()
+        .find(|matched| matched.target.eq_ignore_ascii_case(target))
+    else {
+        return Vec::new();
+    };
+    return matched
+        .differences
+        .iter()
+        .filter(|difference| difference.role == "loser" && difference.mod_id == mod_id)
+        .cloned()
+        .collect();
+}
+
 /// A portable patch document that keeps a losing provider's values: every key
 /// the winner overrides on the losing side becomes a `set-key` operation with
 /// that provider's value, applied after all copies. The output is the same
@@ -1827,5 +1851,55 @@ mod patch_template_tests
         assert!(operations
             .iter()
             .all(|operation| operation["op"] == "set-key"));
+    }
+}
+
+#[cfg(test)]
+mod losing_difference_tests
+{
+    use super::*;
+
+    fn difference(mod_id: &str, role: &str) -> ProviderDifference
+    {
+        return ProviderDifference {
+            mod_id: mod_id.to_string(),
+            role: role.to_string(),
+            source: None,
+            comparison: "text".to_string(),
+            winner_lines: Vec::new(),
+            loser_lines: Vec::new(),
+        };
+    }
+
+    #[test]
+    fn losing_differences_are_the_requested_mods_loser_entries()
+    {
+        let explanation = Explanation {
+            query: "settings.ini".to_string(),
+            profile: "p".to_string(),
+            matches: vec![ExplainedTarget {
+                target: "modloader/shared/settings.ini".to_string(),
+                category: "Config".to_string(),
+                providers: Vec::new(),
+                winner: "b".to_string(),
+                winner_override: None,
+                mergeable: false,
+                differences: vec![
+                    difference("b", "winner"),
+                    difference("a", "loser"),
+                    difference("c", "loser"),
+                ],
+            }],
+        };
+        let differences = losing_differences_for_mod(
+            &explanation,
+            "a",
+            "MODLOADER/SHARED/SETTINGS.INI",
+        );
+        assert_eq!(differences.len(), 1);
+        assert_eq!(differences[0].mod_id, "a");
+        let winner_differences =
+            losing_differences_for_mod(&explanation, "b", "modloader/shared/settings.ini");
+        assert!(winner_differences.is_empty(), "the winner is not a loser");
     }
 }

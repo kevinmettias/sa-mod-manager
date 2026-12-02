@@ -164,7 +164,12 @@ patch:
    override lines (or says only comments/ordering differ). Verified on the real
    GTA IV profile: 162 file conflicts, 33 with line-level differences, the
    `handling.dat` entry showing per-vehicle overrides with both sides' line
-   numbers in about a second.
+   numbers in about a second. The mod-details Conflicts tab shows the same
+   evidence inline: each overwritten file has a **Values** button that loads
+   this mod's losing keyed lines (winner line number and text beside its own)
+   beneath the header, capped at 40 lines; "Keep mine" and the preview draw
+   from one shared filter (`losing_differences_for_mod`), so what is shown is
+   exactly what a patch would keep.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]

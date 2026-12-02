@@ -54,7 +54,6 @@ pub(crate) use profile_patch::{
 pub(crate) use load_order::{
     ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order,
     export_profile_order, import_profile_order, match_mods, matchable_for, plan_load_order,
-    ExportOrderReport,
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
@@ -70,7 +69,7 @@ pub(crate) use compose::{
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
     collect_manual_step_collisions, collect_profile_conflicts,
-    ConflictDifferenceReport, TextConflictDifference, explain_target_with_diff,
+    losing_differences_for_mod, ConflictDifferenceReport, ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,
 };
 pub(crate) use content_identity::{hash_tree, sha256_file};

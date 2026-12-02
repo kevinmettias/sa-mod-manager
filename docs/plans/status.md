@@ -1313,3 +1313,17 @@ whole `GENERAL/*` section. Verified on the real GTA IV ENB pair: `EFFECT/*`
 from the simple ENB applied its two differing switches and left base-only
 EFFECT keys alone. Tests 457 unit + 34 smoke; gate held at 400 blocking
 findings.
+
+Conflict evidence reached the window: the mod-details Conflicts tab now has a
+per-file **Values** button that loads the keyed lines this mod sets and the
+winner overrides (winner and loser line numbers with both texts), rendered
+above the conflict grid and capped at 40 lines with a pointer to `conflicts
+--diff` for the rest. The load runs on request, never per frame, and stores
+the result on the open details view; "Keep mine" now selects its values
+through the same extracted filter (`losing_differences_for_mod`), so the
+preview and the patch it can become cannot drift. The filter is unit-tested
+(loser-only, case-insensitive target match, winner excluded); the window
+builds and the full suite is green, though interactive rendering was not
+exercised from this session. Also cleared three unused prelude re-exports so
+the build is warning-free again. Tests 458 unit + 34 smoke; gate held at 400
+blocking findings.

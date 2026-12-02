@@ -19,6 +19,8 @@ const RUNNING_STATUS_RED: u8 = 120;
 const RUNNING_STATUS_GREEN: u8 = 190;
 const RUNNING_STATUS_BLUE: u8 = 120;
 const ANALYSIS_NOTES_MAX_HEIGHT: f32 = 160.0;
+/// How many keyed override lines the Conflicts tab previews for one file.
+const MOD_CONFLICT_PREVIEW_PAIRS: usize = 40;
 const PATCH_OPERATIONS: [&str; 6] = [
     "set-key",
     "remove-key",
