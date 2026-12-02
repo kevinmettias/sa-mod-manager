@@ -334,7 +334,15 @@ ergonomic environment", with xvpe providing code injection later.
   such as DMC5, wait for E7).
 - GTA managers: survey the landscape (OpenIV handling is already modelled as
   manual steps; LOOT/MO2-style list import/export already exists for modlists)
-  and record which proven formats are worth reading/writing.
+  and record which proven formats are worth reading/writing. First reader
+  landed: `oiv inspect <package.oiv> [--json]` parses OpenIV's `assembly.xml`
+  through the normal archive path (zip, 7z or folder) and reports the package
+  name/version/author and every archive + destination its `<add>` elements
+  write. Verified on the real libraries: Realistic Euphoria Reactions lists 4
+  targets across `update/update.rpf` and `common.rpf`; Sparky's Traffic
+  Overhaul lists 118 targets under `update/update.rpf` — the knowledge a
+  manual OpenIV step previously hid. This is the groundwork for reporting
+  conflicts between two `.oiv` packages that edit the same in-archive file.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

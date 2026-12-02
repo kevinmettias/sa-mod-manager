@@ -1483,3 +1483,18 @@ profile: 162 file conflicts and the five FusionFix `.img`/`vulkan.dll` step
 collisions with all three provider versions listed. The E1 fixture inventory
 now maps the F61 shape to these tests and the gap note no longer lists it.
 Tests 464 unit + 40 smoke; gate held at 400 blocking findings.
+
+OpenIV packages became readable: `oiv inspect <package.oiv> [--json]` parses
+`assembly.xml` through the existing archive reader (native zip, 7-Zip fallback
+or a folder) and reports the package name, version, author and every
+`<archive path>`/`<add source>destination</add>` pair as an install target,
+with backslashes normalized and CDATA/comments skipped by a small
+dependency-free scanner. The `oiv` command now dispatches `inspect` and
+`export` separately. Verified on the real GTA V libraries: Realistic Euphoria
+Reactions reports its 4 targets (`update/update.rpf` + `common.rpf`) and
+Sparky's Traffic Overhaul its 118 targets; a zip without `assembly.xml` is
+refused with a clear message. Unit tests cover the manifest parse (metadata,
+two archives, self-closing `<add>`), and the smoke suite runs inspect in both
+text and JSON forms plus the refusal. This is the groundwork for cross-package
+`.oiv` conflict reporting. Tests 466 unit + 41 smoke; gate held at 400 blocking
+findings.

@@ -713,13 +713,71 @@ fn handle_oiv_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter
         .next()
-        .ok_or_else(|| usage_error("oiv needs a subcommand; try `oiv export <mod-id> --archive <rpf> --dest <path>`"))?;
-    if subcommand != "export"
+        .ok_or_else(|| usage_error("oiv needs a subcommand: inspect or export"))?;
+    return match subcommand.as_str()
     {
-        return Err(usage_error(&format!(
-            "unknown oiv subcommand `{subcommand}`; expected `export`"
-        )));
+        "inspect" => handle_oiv_inspect_command(iter.collect()),
+        "export" => handle_oiv_export_command(iter.collect()),
+        other => Err(usage_error(&format!(
+            "unknown oiv subcommand `{other}`; expected `inspect` or `export`"
+        ))),
+    };
+}
+
+fn handle_oiv_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut path: Option<PathBuf> = None;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if path.is_some()
+                {
+                    return Err(usage_error("oiv inspect takes exactly one package path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
     }
+    let path = path.ok_or_else(|| usage_error("oiv inspect needs a package path"))?;
+    let package = inspect_oiv_package(&path)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&package)
+            .map_err(|err| AppError::Tool(format!("serialize OpenIV package: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("package: {}", package.package);
+    if let Some(name) = &package.name
+    {
+        println!("name: {name}");
+    }
+    if let Some(version) = &package.version
+    {
+        println!("version: {version}");
+    }
+    if let Some(author) = &package.author
+    {
+        println!("author: {author}");
+    }
+    println!("{} install target(s):", package.targets.len());
+    for target in &package.targets
+    {
+        println!("  {} :: {}", target.archive, target.destination);
+    }
+    return Ok(());
+}
+
+fn handle_oiv_export_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
     let mut mod_id: Option<String> = None;
     let mut archive: Option<String> = None;
     let mut destination = String::new();

@@ -27,6 +27,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  deps [--json] [--write-catalog <path>] [--declared [--profile name] [--satisfy]]   Report dependencies; --declared shows package-metadata requirements for a profile and --satisfy enables imported providers; --write-catalog writes a fill-in catalog template",
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
+    "  oiv inspect <package.oiv> [--json]   List what an OpenIV package would write: archives, destinations, sources and its metadata",
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",

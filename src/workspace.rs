@@ -115,7 +115,7 @@ pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };
-pub(crate) use oiv::{OivExportRequest, export_oiv};
+pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package};
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};

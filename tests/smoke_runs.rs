@@ -924,6 +924,79 @@ fn conflicts_json_reports_shared_external_tool_steps()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// A real OpenIV package shape: `assembly.xml` plus `content/` files. The
+/// inspector reports the archives and destinations it would write, without
+/// OpenIV; a zip without the manifest is refused.
+#[test]
+fn oiv_inspect_lists_a_packages_install_targets()
+{
+    let root = temp_root("oiv-inspect");
+    let package = root.join("probe.oiv");
+    write_zip(
+        &package,
+        &[
+            (
+                "assembly.xml",
+                br#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" target="Five">
+<metadata>
+<name>Probe Reactions</name>
+<version><major>1</major><minor>2</minor></version>
+<author><displayName>Someone</displayName></author>
+</metadata>
+<content>
+<archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+<add source="tune\physicstasks.ymt">\x64\data\tune\physicstasks.ymt</add>
+</archive>
+<archive path="common.rpf">
+<add source="common\pedhealth.meta">\data\pedhealth.meta</add>
+</archive>
+</content>
+</package>"#,
+            ),
+            ("content/tune/physicstasks.ymt", b"y"),
+            ("content/common/pedhealth.meta", b"m"),
+        ],
+    );
+    let output = run(
+        &root,
+        &[
+            "oiv",
+            "inspect",
+            package.to_str().expect("package path"),
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse oiv report");
+    assert_eq!(report["name"], "Probe Reactions");
+    assert_eq!(report["version"], "1.2");
+    assert_eq!(report["author"], "Someone");
+    let targets = report["targets"].as_array().expect("targets");
+    assert_eq!(targets.len(), 2);
+    assert_eq!(targets[0]["archive"], "update/update.rpf");
+    assert_eq!(targets[0]["destination"], "x64/data/tune/physicstasks.ymt");
+    assert_eq!(targets[1]["archive"], "common.rpf");
+    assert_eq!(targets[1]["destination"], "data/pedhealth.meta");
+
+    let plain = run(
+        &root,
+        &["oiv", "inspect", package.to_str().expect("package path")],
+    );
+    let printed = String::from_utf8_lossy(&plain.stdout);
+    assert!(printed.contains("2 install target(s)"), "{printed}");
+
+    let plain_zip = root.join("plain.zip");
+    write_zip(&plain_zip, &[("readme.txt", b"nothing")]);
+    let failure = run_expect_failure(
+        &root,
+        &["oiv", "inspect", plain_zip.to_str().expect("plain path")],
+    );
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("assembly.xml"), "{message}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// The NaturalVision-shaped package (stress batch 23) imports as manual
 /// OpenIV steps: cumulative installer parts, an INSTALL/UNINSTALL pair, and
 /// density choice folders recorded as options.
