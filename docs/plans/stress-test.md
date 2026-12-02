@@ -1241,8 +1241,14 @@ SR3 2):
 - `report state --json` parses on every profile (warnings go to stderr), and
   each mod entry carries targets, manual steps, option groups and readme
   constraints.
+- Later tooling audit (after the workbench additions): `assets --family
+  texture` lists 1,647 targets on the SA profile and none on GTA V (its
+  textures are inside archives), `preset diff-profile` resolves the
+  `alsoft.ini` winner/overlay, and the DMC5 manager reads remain healthy
+  (`foreign scan` 22 archives, `foreign state` 6 mods, `foreign diff` 433
+  installed files).
 - `plan-run stress-test --json` builds the full plan on every profile with
-  **zero missing sources**: SA 92 roots / 4,135 files / 5.4 GB, GTA IV 79 /
+  **zero missing sources**: SA 93 roots / 4,135 files / 5.4 GB, GTA IV 79 /
   763 / 4.0 GB, GTA V 18 / 78 / 26 MB, SR2 2 / 334 / 396 MB, SR3 6 / 6 / 13 MB.
   Overwrites match the `conflicts` counts (SA 1, IV 165, V 2, SR2 3, SR3 0); the
   GTA V root count is small because most of its mods are manual OpenIV steps,

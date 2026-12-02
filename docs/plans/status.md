@@ -1236,3 +1236,13 @@ is unchanged (`stress-test`) and fixtures are intact. Nothing failed; this
 validates materialize/cleanup on a real install end to end with the recent
 dev-link feature. No code change; suite and gate unchanged (453 unit + 31
 smoke, 400 blocking).
+
+A tooling audit re-ran the new workbench commands against real state:
+`doctor` stays 0/0 on SA, IV, SR2 and SR3 (GTA V keeps its two real install
+warnings); `plan-run` builds every profile with zero missing sources (SA 93
+roots / 4,135 files — one more root than the earlier audit after later
+re-imports); `assets --family texture` lists 1,647 SA targets and honestly none
+for GTA V; `preset diff-profile` resolves the SA `alsoft.ini` conflict; and the
+DMC5 foreign readers stay healthy (22 archives, 6 installed mods, 433 files).
+No defects; the stress-test health section now records the current numbers. No
+code change; suite and gate unchanged.
