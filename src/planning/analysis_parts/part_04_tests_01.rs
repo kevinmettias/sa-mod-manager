@@ -1,9 +1,23 @@
 ﻿    use super::{
-        REVIEW_CONFIDENCE_ASSERTION, has_readme_injectable_table, is_streaming_nodes,
-        variant_family_key,
+        REVIEW_CONFIDENCE_ASSERTION, has_game_root_mention, has_readme_injectable_table,
+        is_streaming_nodes, variant_family_key,
     };
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
+
+    #[test]
+    fn main_qualified_folder_names_the_game_root()
+    {
+        assert!(has_game_root_mention(
+            "put addonspawner asi and the addonspawner folder in the main gta v folder"
+        ));
+        assert!(has_game_root_mention(
+            "copy the files into the main game directory"
+        ));
+        assert!(!has_game_root_mention(
+            "put the replacement files in the main mods folder"
+        ));
+    }
 
     #[test]
     fn gta_iv_scripts_folder_is_one_scripts_root()

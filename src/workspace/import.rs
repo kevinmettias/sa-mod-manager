@@ -89,12 +89,11 @@ pub(crate) fn import_package_with_options(
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
-    if !report.manual_payloads.is_empty()
+    let manual_steps = manual_payloads_not_planned(&report, &plan).len();
+    if manual_steps > 0
     {
         println!(
-            "manual steps: {} file(s) need an external tool; see `mod info {}`",
-            report.manual_payloads.len(),
-            package_id
+            "manual steps: {manual_steps} file(s) need an external tool; see `mod info {package_id}`"
         );
     }
     return Ok(());

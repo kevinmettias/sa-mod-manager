@@ -30,7 +30,45 @@ fn has_game_root_mention(line: &str) -> bool
         || line.contains("folderu gry")
         || line.contains("katalogu gry")
         || line.contains("papku s igroy")
-        || line.contains("papka igry");
+        || line.contains("papka igry")
+        || has_main_qualifier_folder_mention(line);
+}
+
+/// "main <qualifier> folder/directory" names the game root when the qualifier
+/// is a short game-title phrase ("main GTA V folder", "main game directory").
+/// A qualifier naming a game subfolder ("main mods folder") keeps its own
+/// meaning, so it is not treated as the root.
+fn has_main_qualifier_folder_mention(line: &str) -> bool
+{
+    const MAX_QUALIFIER_WORDS: usize = 3;
+    let subfolder_words = [
+        "data", "models", "text", "anim", "audio", "cleo", "modloader", "mods", "scripts",
+        "plugins", "update",
+    ];
+    let words: Vec<&str> = line.split_whitespace().collect();
+    for (index, word) in words.iter().enumerate()
+    {
+        if *word != "main"
+        {
+            continue;
+        }
+        let mut names_folder = false;
+        let mut names_subfolder = false;
+        for qualifier in words.iter().skip(index + 1).take(MAX_QUALIFIER_WORDS)
+        {
+            if matches!(*qualifier, "folder" | "directory")
+            {
+                names_folder = true;
+                break;
+            }
+            names_subfolder = names_subfolder || subfolder_words.contains(qualifier);
+        }
+        if names_folder && !names_subfolder
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 struct GameAssetFolderMention<'a>
@@ -751,7 +789,7 @@ fn mark_plugin_config_siblings(
             continue;
         }
         let name = lower.rsplit('/').next().unwrap_or(&lower);
-        let Some(stem) = name.strip_suffix(".ini") else {
+        let Some(stem) = plugin_config_stem(name) else {
             continue;
         };
         let Some(stem) = matching_plugin_stem(&plugin_stems, stem) else {
@@ -808,6 +846,22 @@ fn matching_plugin_stem(plugin_stems: &BTreeSet<String>, stem: &str) -> Option<S
         }
     }
     return None;
+}
+
+/// Config extensions a plugin may ship beside it. What binds a config to its
+/// plugin is the shared stem; the container format is incidental (a patch may
+/// use `.ini`, `.toml`, `.json`, `.yaml` or `.xml`), so any known config
+/// format counts.
+const PLUGIN_CONFIG_EXTENSIONS: [&str; 7] = ["ini", "cfg", "toml", "json", "yaml", "yml", "xml"];
+
+fn plugin_config_stem(name: &str) -> Option<&str>
+{
+    let (stem, extension) = name.rsplit_once('.')?;
+    if !PLUGIN_CONFIG_EXTENSIONS.contains(&extension)
+    {
+        return None;
+    }
+    return Some(stem);
 }
 
 fn plugin_stem(name: &str) -> Option<&str>

@@ -51,6 +51,7 @@ The profile is a test fixture; restore the real profile with
 | 19 | GTA IV `_2026-pack` remainder: `Console.Anims`, `Console.Clothing`, `Console.Fences`, `Console.Loading.Screens`, `Console.TBoGT.Hud.Colors`, `Console.Vegetation` | 6 imported into the GTA IV `stress-test` profile with no new findings. The episode-only package (`update/TBoGT/common` alone) routes as a normal ModLoader root — the F33 cumulative-variant rule holds on real data; remaining manual steps are `.wad`/texture OpenIV content |
 | 20 | GTA IV leftovers: `simple_enb`, `Excellent ENB`, two `FusionFix` variants (512/regular); `Radio Restoration` (1 GB) analyzed; `IVDowngrader` (tool) surveyed | 4 imported into the GTA IV `stress-test` profile (ENB configs and FusionFix `.img`/`.wtd` are manual OpenIV steps). Radio Restoration is OpenIV `.dat` resources — analyze-only (size). IVDowngrader exposes a tool-package misroute (F44) |
 | 21 | GTA V gameplay: `DriveV 7.0` (folder: `Install.oiv` + `Uninstall.oiv`, a FiveM resource, `Optional Traffic Edits` whose `Uninstall/` holds the game's original files), `Realistic Weapon Play` (`R.W.P..oiv` + `Uninstaller.oiv`) | 2 imported and added to the GTA V `stress-test` profile (21 mods). Both `.oiv` installers had been swallowed as readmes because their names contain "install" (F46); uninstall artifacts were listed as install steps (F47) |
+| 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree and archive destination (F50) and stale analysis notes on re-import (F51) are recorded as open |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -827,6 +828,70 @@ for removing the mod, do not apply it after installing" — and is never an
 install candidate (so it can never be planned, option-included or loose-
 installed). Verified on both real packages; unit tests cover install vs
 uninstall classification and path token matching.
+
+### F48. A plugin `.toml` config did not follow its plugin (fixed)
+
+`E:/Mods/Gta 5/Util/61369d-experimentall_fwBoxStreamerVariable and decals
+limit Patch.7z` ships `fwBoxStreamerVariable_DecalsLimit-Patch.asi` and a
+same-stem `.toml`. The sibling rule (F29/F36) only recognized `.ini`, so the
+config became a `manual placement` step while its plugin was planned — a user
+who follows the plan installs the patch with its settings file missing.
+
+Fix at the analysis layer: what binds a config to a plugin is the shared stem,
+not the container format. `plugin_config_stem` accepts `.ini`, `.cfg`,
+`.toml`, `.json`, `.yaml`/`.yml` and `.xml`, so any of them follows its
+plugin. Verified on the package: both files now share the root plan; the
+config-sibling test covers `.ini` and `.toml`.
+
+### F49. "The main GTA V folder" was not recognized as the game root (fixed)
+
+`E:/Mods/Gta 5/Util/5a8381-AddonSpawner-v1.5.4-rel.zip`'s `README.txt` line 8
+says "Put AddonSpawner.asi and the AddonSpawner folder in the main GTA V
+folder." The target vocabulary knew "main folder" but not a game-title
+qualifier ("main GTA V folder"), so the `.asi` was planned at the root while
+the folder it needs beside it stayed a manual placement (and the import summary
+reported a manual step that the config did not contain).
+
+Fix at the readme-target layer: "main <qualifier> folder/directory" names the
+game root when the qualifier is a short game-title phrase. A qualifier naming a
+game subfolder ("main mods folder", "main scripts folder") keeps its own
+meaning and is not treated as the root. The import summary now counts only
+manual steps the plan does not install (`manual_payloads_not_planned`, shared
+with the mod-config writer), so its message cannot contradict `mod info`.
+Verified on the package: roots `AddonSpawner.asi -> .` and
+`AddonSpawner -> .` (direct-managed), no manual steps.
+
+### F50. Multi-version config trees and archive destinations (open)
+
+`E:/Mods/Gta 5/Util/7fe83b-GTAV Config v30.rar` ships
+`Gta Config v30 for v 1.0.2802/{For Less Mods,For More Mods}/<multiplier>/gameconfig.xml`
+plus `Old Versions/` (whole earlier version trees) and `Backup/`. Its
+`Read Me.txt` gives the destination explicitly: "Gameconfig Installation path :
+Mods/Update/update.rpf/common/data/" and says to pick whichever file you want.
+
+Current outcome: three whole-folder `manual placement` steps, no options — the
+user is told to handle `Gta Config v30 for v 1.0.2802` as one blob. Proposed
+layers, none implemented yet:
+
+- Option vocabulary for goal-qualified alternatives ("For Less Mods" / "For
+  More Mods") and quantity tiers ("0,1x traffic", "5x peds"): mutually
+  exclusive choices stated as prose rather than folders named High/Medium.
+- Superseded-version trees (`Old Versions/`) are reference material: offer the
+  current version's folders as the live choice and keep the rest visible but
+  not installable.
+- A readme that names an archive destination (`update.rpf/common/data/`) could
+  attach tool = OpenIV and that destination to the named source files, so the
+  manual step is actionable instead of naming a whole folder tree.
+
+### F51. Re-import leaves stale, contradictory analysis notes (open)
+
+Re-importing `AddonSpawner` after F49 kept both the old note "needs review:
+AddonSpawner -> unknown target (78%)" and the fresh "will auto-propose:
+AddonSpawner -> . (97%)", because `notes` unions analysis output with hand
+edits and cannot tell them apart. Proposed layer: a `generated_notes` snapshot
+mirroring `generated_options` — on re-import, notes that still match the
+snapshot are regenerated (dropping stale ones) and hand-added notes survive;
+`--refresh-roots` adopts the fresh set outright.
 
 ## Open GTA IV findings
 

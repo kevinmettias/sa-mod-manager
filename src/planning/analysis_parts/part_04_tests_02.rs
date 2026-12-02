@@ -588,28 +588,32 @@
             &[
                 ("ZolikaPatch.asi", "plugin"),
                 ("ZolikaPatch.ini", "[Options]"),
+                ("ZolikaPatch.toml", "Option = true"),
                 ("unrelated.ini", "[Other]"),
             ],
         );
         let report = analyze_package(&package, &root)
             .expect("the test fixture is created before this assertion reads it");
-        assert!(
-            report
-                .install_candidates
-                .iter()
-                .any(|candidate| candidate
-                    .file_paths
+        for config in ["ZolikaPatch.ini", "ZolikaPatch.toml"]
+        {
+            assert!(
+                report
+                    .install_candidates
                     .iter()
-                    .any(|path| path == "ZolikaPatch.ini")),
-            "the plugin config is part of the plan"
-        );
-        assert!(
-            !report
-                .manual_payloads
-                .iter()
-                .any(|payload| payload.path == "ZolikaPatch.ini"),
-            "the plugin config is not a manual step"
-        );
+                    .any(|candidate| candidate
+                        .file_paths
+                        .iter()
+                        .any(|path| path == config)),
+                "{config} is part of the plan"
+            );
+            assert!(
+                !report
+                    .manual_payloads
+                    .iter()
+                    .any(|payload| payload.path == config),
+                "{config} is not a manual step"
+            );
+        }
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

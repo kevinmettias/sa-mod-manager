@@ -656,3 +656,18 @@ steps; a path whose segments name an uninstaller is now a removal step (tool
 `uninstall`) and never an install candidate. Both fixes are generalized at the
 name-vocabulary and payload layers with unit tests; findings F46/F47 recorded
 in stress-test.md, gate held at 400 blocking findings.
+
+A GTA V util stress batch imported `AddonSpawner 1.5.4`, `GTAV Config v30` and
+the `fwBoxStreamerVariable/DecalsLimit` patch into the GTA V `stress-test`
+profile (24 mods). Two generalizations came out of it: a plugin's config now
+follows it whatever its container format (the `.toml` beside the decals-limit
+`.asi` joined the plan; `plugin_config_stem` accepts ini/cfg/toml/json/yaml/xml
+by shared stem), and "main <game> folder" wording is recognized as the game
+root, so AddonSpawner's data folder is planned as `AddonSpawner -> .`
+(direct-managed) instead of being left manual, with game subfolder qualifiers
+("main mods folder") excluded. The import summary now reports only manual steps
+the plan does not install — it had claimed a manual step for a folder the same
+plan installed. Two open items recorded in stress-test.md: F50 (GTAV Config's
+goal/multiplier option tree and readme-declared `update.rpf` destination) and
+F51 (re-import unions stale analysis notes with fresh ones). Tests 419 unit +
+25 smoke, gate held at 400 blocking findings.
