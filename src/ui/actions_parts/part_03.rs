@@ -845,6 +845,45 @@ impl SanAndreasModUi
         }
     }
 
+    /// Record which provider's package to apply for one shared external target,
+    /// then reload the list so the decision shows immediately.
+    pub(super) fn choose_step_provider(&mut self, target: &str, provider: &str, open_mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_step_choice(&game_root, &profile, target, provider)
+        {
+            Ok(choice) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "{profile}: apply {} for {}",
+                    choice.chosen.unwrap_or_default(),
+                    choice.target
+                );
+                self.load_shared_step_targets(open_mod_id);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Forget the recorded provider for one shared external target.
+    pub(super) fn clear_step_provider(&mut self, target: &str, open_mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match clear_step_choice(&game_root, &profile, target)
+        {
+            Ok(removed) =>
+            {
+                self.last_error = None;
+                self.status = format!("{profile}: cleared step choice for {removed}");
+                self.load_shared_step_targets(open_mod_id);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Load the game file targets this mod's external steps share with another
     /// enabled mod (the Steps tab's "Shared targets" action). One profile-wide
     /// manifest scan per request, never per frame.

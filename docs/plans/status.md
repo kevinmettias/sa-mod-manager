@@ -1580,3 +1580,15 @@ expected warning, and the profile was restored from a byte-identical backup.
 Unit test covers the stale-entry case; the smoke fixture injects one and reads
 it back through the doctor JSON. Tests 470 unit + 42 smoke; gate held at 400
 blocking findings.
+
+The shared-target list in the mod-details Steps tab is now interactive: each
+game file written by more than one mod lists an "apply <mod>" button per
+provider (the recorded provider marked with a check), plus a clear button when
+a decision exists. Choosing calls the same validated `set_step_choice` path as
+the CLI and reloads the list so the decision shows immediately; clearing calls
+`clear_step_choice`. Two gate findings from the first draft (a four-deep
+nesting and a compound condition chaining UI calls) were fixed by extracting
+the per-row provider buttons into `mod_details_step_choice_row`, keeping the
+gate at its 400 baseline. The window builds warning-free and the suite is
+green; interactive rendering was not exercised from this session. Tests 470
+unit + 42 smoke.

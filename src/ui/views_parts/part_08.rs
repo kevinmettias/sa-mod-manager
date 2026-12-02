@@ -433,6 +433,8 @@ impl SanAndreasModUi
         {
             self.load_shared_step_targets(id);
         }
+        let mut apply_click: Option<(String, String)> = None;
+        let mut clear_click: Option<String> = None;
         let shared = self
             .mod_info
             .as_ref()
@@ -461,19 +463,75 @@ impl SanAndreasModUi
                             .map(String::as_str)
                             .filter(|provider| *provider != id)
                             .collect();
-                        let chosen = target
+                        let decision = target
                             .chosen
                             .as_deref()
                             .map(|chosen| format!(" [apply: {chosen}]"))
                             .unwrap_or_default();
                         ui.monospace(format!(
-                            "{} (also: {}){chosen}",
+                            "{} (also: {}){decision}",
                             target.target,
                             others.join(", ")
                         ));
+                        let (provider, cleared) =
+                            Self::mod_details_step_choice_row(ui, target);
+                        if provider.is_some()
+                        {
+                            apply_click =
+                                provider.map(|provider| (target.target.clone(), provider));
+                        }
+                        if cleared
+                        {
+                            clear_click = Some(target.target.clone());
+                        }
                     }
                 });
         }
+        if let Some((target, provider)) = apply_click
+        {
+            self.choose_step_provider(&target, &provider, id);
+        }
+        if let Some(target) = clear_click
+        {
+            self.clear_step_provider(&target, id);
+        }
+    }
+
+    /// Provider buttons for one shared target: "apply <mod>" per provider and a
+    /// clear button when a decision is recorded. Returns the provider clicked
+    /// and whether the decision was cleared.
+    fn mod_details_step_choice_row(
+        ui: &mut egui::Ui,
+        target: &ManualStepTarget,
+    ) -> (Option<String>, bool)
+    {
+        let mut provider_clicked: Option<String> = None;
+        let mut clear_clicked = false;
+        ui.horizontal(|ui| {
+            for provider in &target.providers
+            {
+                let chosen = target
+                    .chosen
+                    .as_deref()
+                    .map(|current| current.eq_ignore_ascii_case(provider))
+                    .unwrap_or(false);
+                let label = if chosen { format!("✓ {provider}") } else { format!("apply {provider}") };
+                let clicked = ui.small_button(label).clicked();
+                if clicked
+                {
+                    provider_clicked = Some(provider.clone());
+                }
+            }
+            if target.chosen.is_some()
+            {
+                let clicked = ui.small_button("clear").clicked();
+                if clicked
+                {
+                    clear_clicked = true;
+                }
+            }
+        });
+        return (provider_clicked, clear_clicked);
     }
 
     /// The mod's content targets in the selected profile: tick any to build a

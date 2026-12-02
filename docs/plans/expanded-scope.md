@@ -355,7 +355,9 @@ ergonomic environment", with xvpe providing code injection later.
   decides, `step-choice` records which package to apply per target; the
   decision is shown in every report and preflight stops counting that target as
   undecided; a decision that no longer matches a shared target is reported by
-  doctor instead of silently looking resolved.
+  doctor instead of silently looking resolved. The Steps tab itself offers an
+  "apply <mod>" button per provider (the chosen one marked) and a clear button,
+  so the decision can be recorded where the overlap is seen.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 
