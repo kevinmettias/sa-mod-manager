@@ -755,6 +755,85 @@
     }
 
     #[test]
+    fn naturalvision_style_parts_and_addon_pairs_are_classified()
+    {
+        // Real shape: NaturalVision Evolved (E:/Mods/Gta 5/Graphics): a
+        // two-part installer where the parts are cumulative, and Optional
+        // Add-Ons holding INSTALL/UNINSTALL .oiv pairs, with entry-level
+        // choices such as trash density.
+        let root = test_root("naturalvision_shape");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("nve.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("NV Installer - PART ONE.oiv", "PK"),
+                ("NV Installer - PART TWO.oiv", "PK"),
+                (
+                    "Optional Add-Ons/13. Darker Nights/INSTALL - Darker Nights.oiv",
+                    "PK",
+                ),
+                (
+                    "Optional Add-Ons/13. Darker Nights/UNINSTALL - Darker Nights.oiv",
+                    "PK",
+                ),
+                (
+                    "Optional Add-Ons/12. Trash Modifier/Default Trash Density/INSTALL - Default Trash Density.oiv",
+                    "PK",
+                ),
+                (
+                    "Optional Add-Ons/12. Trash Modifier/More Trash Density/INSTALL - More Trash Density.oiv",
+                    "PK",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let payload = |suffix: &str| {
+            report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(suffix))
+                .expect("payload is listed")
+        };
+        let part_one = payload("PART ONE.oiv");
+        let part_two = payload("PART TWO.oiv");
+        assert_eq!(part_one.tool, "OpenIV");
+        assert_eq!(part_two.tool, "OpenIV");
+        assert!(
+            part_one.choice_group.is_none() && part_two.choice_group.is_none(),
+            "installer parts are cumulative, not a choice"
+        );
+        assert_eq!(payload("INSTALL - Darker Nights.oiv").tool, "OpenIV");
+        assert_eq!(payload("UNINSTALL - Darker Nights.oiv").tool, "uninstall");
+        assert_eq!(payload("INSTALL - Default Trash Density.oiv").tool, "OpenIV");
+        assert_eq!(payload("INSTALL - More Trash Density.oiv").tool, "OpenIV");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.contains("Default Trash Density"))
+                && report
+                    .option_groups
+                    .iter()
+                    .any(|option| option.contains("More Trash Density")),
+            "the density folders are one level choice: {:?}",
+            report.option_groups
+        );
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.contains("Optional Add-Ons")),
+            "{:?}",
+            report.option_groups
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn drivev_style_package_separates_install_uninstall_and_destinations()
     {
         // Real shape: E:/Mods/Gta 5/gameplay/ab5ad3-DriveV 7.0 — an Install

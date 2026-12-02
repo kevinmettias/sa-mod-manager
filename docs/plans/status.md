@@ -1208,3 +1208,12 @@ anything failed — usable directly on a foreign manager's `Mods` folder for any
 game with an adapter. Smoke test covers a good archive beside a corrupt one
 (good imported, failure reported, `mod list` shows the imported mod). Tests
 452 unit + 31 smoke, gate held at 400 blocking findings.
+
+E1 added a NaturalVision-shaped integration fixture (the real 7.1 GB package's
+classified shape): PART ONE/PART TWO installers stay cumulative with no choice
+group, INSTALL `.oiv` pairs are OpenIV steps while their UNINSTALL counterparts
+are `uninstall` removal steps, the Default/More Trash Density folders form one
+level choice in the option list, and `Optional Add-Ons` is recognized as an
+option folder even though the zip stores no directory entries. No production
+change was needed — the existing rules hold on the larger shape. Tests 453
+unit + 31 smoke, gate held at 400 blocking findings.

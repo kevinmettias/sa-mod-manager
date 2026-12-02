@@ -41,8 +41,9 @@ Those paths live on E:/D: and cannot be test dependencies; the durable form is:
   visible.
 
 Fixtures added so far reproduce real packages named in comments: the Fluffy
-`modinfo.ini` package, ReShade preset mixing (QuantV), and a DriveV-shaped
-package (Install/Uninstall `.oiv`, FiveM resource, `Optional Traffic Edits`
+`modinfo.ini` package, ReShade preset mixing (QuantV), a NaturalVision-shaped
+package (cumulative PART ONE/TWO installers, INSTALL/UNINSTALL `.oiv` pairs,
+trash-density level choices), and a DriveV-shaped package (Install/Uninstall `.oiv`, FiveM resource, `Optional Traffic Edits`
 with originals under `Uninstall/`, readme-declared archive destination). That
 last fixture exposed a real inconsistency: option folders were only detected
 from stored directory entries, and a zip need not store them (Python's zipfile,
