@@ -740,3 +740,17 @@ evidence is not overwritten by the generic evidence pass. Verified on GTAV
 Config v30: 42 per-file OpenIV steps with the update.rpf destination instead of
 42 opaque folder placements; analysis test covers the mapping. Tests 426 unit
 + 25 smoke, gate held at 400 blocking findings.
+
+A GTA V graphics batch (D:/GTA 5/Graphics) imported six packages into the
+stress profile (30 mods): V Remastered World, Sparky's Traffic Overhaul,
+INTER QuantV/ReShade preset packs, E.R.O 1.9.4 and the INTER preset for
+Extended Camera Settings. The add-on `dlc.rpf` guidance, preset option
+families and root-level preset install all behaved as intended. F55 fixed: the
+superseded-folder rule now understands abbreviated names (first tokens
+old/older/previous/outdated + version(s)/ver/vers), so E.R.O's
+`Old ver. 1.9.3/` installers are reference material (3 steps → 1) while
+`Legacy`, a live build variant for some games, stays payload. F56 recorded
+open: sibling alternative *files* (`Sparky's … Realism Version.oiv` vs
+`… Variety Version.oiv`, RSE's pair) are not grouped as a choice, so both read
+as required steps; the proposed layer is an alternative group on manual
+payloads. Tests 426 unit + 25 smoke, gate held at 400 blocking findings.

@@ -53,6 +53,7 @@ The profile is a test fixture; restore the real profile with
 | 21 | GTA V gameplay: `DriveV 7.0` (folder: `Install.oiv` + `Uninstall.oiv`, a FiveM resource, `Optional Traffic Edits` whose `Uninstall/` holds the game's original files), `Realistic Weapon Play` (`R.W.P..oiv` + `Uninstaller.oiv`) | 2 imported and added to the GTA V `stress-test` profile (21 mods). Both `.oiv` installers had been swallowed as readmes because their names contain "install" (F46); uninstall artifacts were listed as install steps (F47) |
 | 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree became structured choices and its old/backup trees became reference material (F50, partly fixed); stale analysis notes on re-import are fixed (F51) |
 | 23 | GTA V graphics/util: `NaturalVision+Evolve...zip` (7.1 GB: two-part `.oiv` installer, `Optional Add-Ons/<numbered name>/INSTALL/UNINSTALL .oiv` pairs, nested trash-density choices), `300_openiv.zip` / `OpenIVSetup_offline.rar` / bare `ovisetup.exe` (OpenIV tools); `HeapAdjuster-ini` already imported (batch 5) | NaturalVision analyzed only (size); its Deflate64 zip was unreadable by the native reader, now listed and extracted through the 7-Zip fallback (F52). Tool packages are refused with guidance (installer payload for archives, generic unsupported type for a bare `.exe`) |
+| 24 | GTA V graphics (`D:/GTA 5/Graphics`): `V Remastered World 2.0b` (`mods/update/x64/dlcpacks/vremastered/dlc.rpf`), `Sparky's Traffic Overhaul V1.8.1` (Realism and Variety `.oiv`, readme says pick one), `INTER 'QuantV' 2023 ReShade Presets + ENB Settings`, `INTER 'RESHADE PRESETS PACK' 2023` (four named presets, one with a no-letterbox optional), `E.R.O 1.9.4` (`Old ver. 1.9.3/` beside the current `.oiv`), `INTER_Preset_for_Extended_Camera_Settings` (`CameraPresets.xml` + `ExtendedCameraSettings.ini` at the game root) | 6 imported and added to the GTA V `stress-test` profile (30 mods). E.R.O's abbreviated `Old ver. 1.9.3/` was still offered as a step; superseded-folder matching now understands `Old/Previous/Outdated ver` (F55). Sparky's two mutually exclusive `.oiv` files and the RSE pair from batch 11 share a remaining gap: sibling *files* that are alternatives are not grouped (F56, open). The add-on `dlc.rpf` guidance and preset option families behave as intended |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -977,6 +978,39 @@ Verified on GTAV Config v30: 42 per-file steps, e.g.
 "readme states this file goes inside `Mods/Update/update.rpf/common/data/`;
 apply it with OpenIV …", instead of 42 opaque folder placements. Analysis test
 covers the README.txt → gameconfig.xml mapping.
+
+### F55. An abbreviated old-version folder was still offered (fixed)
+
+`D:/GTA 5/Graphics/d41ca8-E.R.O 1.9.4 by MiGGousT.zip` ships the current
+`ERO1.9.4.oiv` beside `Old ver. 1.9.3/ERO1.9.3.oiv` and
+`Old ver. 1.9.3/ERO1.9.3GRAB.oiv`. The reference rule matched the whole phrases
+`old versions`/`old version`, not the abbreviation, so two superseded
+installers were presented as steps.
+
+Fix at the name-vocabulary layer: a folder whose first tokens are
+`old`/`older`/`previous`/`outdated` followed by `version(s)`/`ver`/`vers` is a
+superseded tree (`Old Versions`, `Previous Versions`, `Old ver. 1.9.3`).
+`Legacy` is deliberately not included — it is a live build variant for some
+games (`GTA V Legacy`). Verified on the package: 3 steps → 1 (`ERO1.9.4.oiv`);
+unit test covers the abbreviation and the `Legacy`/`Old School Cars` negatives.
+
+### F56. Sibling alternative files are not grouped as choices (open)
+
+`Sparky's Traffic Overhaul V1.8.1` ships
+`… - Realism Version.oiv` and `… - Variety Version.oiv`; its README says
+"select one of the two mod versions to install". Batch 11's
+`RSE5.3_Full` has the same shape (`StandardFull.oiv` / `OnlySound_NoMeta.oiv`)
+and already produces a `readme.choice-table` insight, but both files still
+appear as independent OpenIV steps — a reader cannot see from the step list
+that installing both is wrong.
+
+The variant-family/key vocabulary exists but only walks folders; alternatives
+among sibling *files* (`… Version.oiv`, `… HD.asi` / `… SD.asi`) have no model.
+Proposed layer: the analysis marks sibling payload files that share a variant
+key and same extension as one alternative group (an option-set insight plus a
+shared group id on the manual payloads), so `mod info` and the UI can show
+"choose one" and preflight does not read the pair as two required steps.
+Not implemented: it reaches the manual-payload model, not just name matching.
 
 ## Open GTA IV findings
 

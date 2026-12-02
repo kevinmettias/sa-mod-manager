@@ -128,20 +128,31 @@ pub(crate) fn is_documentation_folder_name(name: &str) -> bool
 pub(crate) fn is_reference_folder_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    if matches!(
-        lower.trim(),
-        "old versions"
-            | "old version"
-            | "older versions"
-            | "previous versions"
-            | "outdated versions"
-    )
+    let tokens: Vec<&str> = lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect();
+    // `Old Versions`, `Previous Versions`, and the abbreviated `Old ver. 1.9.3`
+    // all name a superseded tree.
+    if starts_with_superseded_version(&tokens)
     {
         return true;
     }
-    return lower
-        .split(|character: char| !character.is_ascii_alphanumeric())
-        .any(|token| matches!(token, "backup" | "backups"));
+    return tokens
+        .iter()
+        .any(|token| matches!(*token, "backup" | "backups"));
+}
+
+/// Whether a name's first two tokens are a superseded word and a version word.
+fn starts_with_superseded_version(tokens: &[&str]) -> bool
+{
+    let is_superseded_word = |token: &str| {
+        matches!(token, "old" | "older" | "previous" | "outdated")
+    };
+    let is_version_word = |token: &str| matches!(token, "version" | "versions" | "ver" | "vers");
+    let superseded = tokens.first().is_some_and(|token| is_superseded_word(token));
+    let versioned = tokens.get(1).is_some_and(|token| is_version_word(token));
+    return superseded && versioned;
 }
 
 /// Format a Unix timestamp (seconds) as a readable UTC datetime. Returns an
@@ -285,11 +296,13 @@ mod tests
     fn superseded_versions_and_backups_are_reference_material()
     {
         assert!(is_reference_folder_name("Old Versions"));
+        assert!(is_reference_folder_name("Old ver. 1.9.3"));
         assert!(is_reference_folder_name("Previous Versions"));
         assert!(is_reference_folder_name("Backup"));
         assert!(is_reference_folder_name("Backups"));
         assert!(!is_reference_folder_name("Versions"));
         assert!(!is_reference_folder_name("Old School Cars"));
+        assert!(!is_reference_folder_name("Legacy"));
         assert!(is_documentation_folder_name("advanced_plugin_management_example"));
         assert!(!is_documentation_folder_name("ExampleMod"));
         assert!(!is_documentation_folder_name("Old Versions"));
