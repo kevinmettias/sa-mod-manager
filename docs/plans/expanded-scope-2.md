@@ -148,6 +148,14 @@ warnings, doctor 0 errors / 0 warnings / 6 infos, 9 retained journals, Steam
 and Special K facts present. Session correlation with loaded modules and
 resource observations remains future work behind the XVPE contracts.
 
+Doctor now also reports the tools around the game: a Steam app whose
+`StateFlags` lacks the installed bit is a warning, a game root inside a Steam
+library without a matching `appmanifest` is an info, and a Special K install
+whose blacklist matches the game is an info naming the entries. Real evidence:
+GTA IV's doctor reports `Special K blacklists this game` (entry
+`common\Grand Theft Auto IV`), while SA — fully installed and not blacklisted
+— gains no new finding.
+
 ### G5. Mod-development loop
 
 Continue E5: dev-link, JSON deploy, recipe replay. Next ergonomic slice is the

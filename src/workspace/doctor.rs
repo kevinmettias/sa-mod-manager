@@ -170,8 +170,125 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // any game, and the development loop depends on the source folder existing.
     let mut findings = Vec::new();
     collect_local_package_findings(game_root, &mut findings);
+    let special_k_root = default_special_k_roots()
+        .into_iter()
+        .find(|path| path.is_dir());
+    collect_environment_integration_findings(game_root, special_k_root.as_deref(), &mut findings);
     report.append_findings(findings);
     return Ok(report);
+}
+
+/// Findings that come from the tools around the game rather than its files:
+/// Steam's own install state and Special K's blacklist. Both sources are
+/// read-only and authoritative; the manager only reports them.
+fn collect_environment_integration_findings(
+    game_root: &Path,
+    special_k_root: Option<&Path>,
+    findings: &mut Vec<Finding>,
+)
+{
+    let steam = collect_steam_status(&[(String::from("doctor"), game_root.to_path_buf())]);
+    if let Some(status) = steam.first()
+    {
+        push_steam_finding(status, findings);
+    }
+    let Some(root) = special_k_root else
+    {
+        return;
+    };
+    let instances: Vec<SteamInstanceNames> = steam
+        .iter()
+        .map(|status| SteamInstanceNames {
+            instance_id: status.instance_id.clone(),
+            root: PathBuf::from(&status.root),
+            manifest_name: status.name.clone(),
+            common_folder: status.common_folder.clone(),
+        })
+        .collect();
+    let Ok(special_k) = collect_special_k_status(root, &instances) else
+    {
+        return;
+    };
+    push_special_k_finding(&special_k, findings);
+}
+
+fn push_steam_finding(
+    status: &super::steam::SteamGameStatus,
+    findings: &mut Vec<Finding>,
+)
+{
+    let Some(library) = &status.library else
+    {
+        return;
+    };
+    let Some(app_id) = &status.app_id else
+    {
+        findings.push(Finding {
+            id: "steam-manifest-missing".to_string(),
+            severity: Severity::Info,
+            category: "steam".to_string(),
+            title: "Inside a Steam library without an app manifest".to_string(),
+            detail: format!(
+                "{} is under {library} but no appmanifest_<id>.acf names its common folder; Steam may not manage this install.",
+                status.root
+            ),
+            evidence: vec![library.clone(), status.root.clone()],
+            suppressed: false,
+            suggested_fix: None,
+        });
+        return;
+    };
+    let Some(flags) = status.state_flags else
+    {
+        return;
+    };
+    if flags & 4 != 0
+    {
+        return;
+    }
+    findings.push(Finding {
+        id: "steam-app-not-installed".to_string(),
+        severity: Severity::Warning,
+        category: "steam".to_string(),
+        title: "Steam reports this app is not fully installed".to_string(),
+        detail: format!(
+            "Steam app {app_id} has StateFlags {flags}; update or verify it in Steam before playing a modded profile."
+        ),
+        evidence: vec![
+            library.clone(),
+            status.name.clone().unwrap_or_default(),
+            status.root.clone(),
+        ],
+        suppressed: false,
+        suggested_fix: Some("Update or verify the game in Steam".to_string()),
+    });
+}
+
+fn push_special_k_finding(status: &super::special_k::SpecialKStatus, findings: &mut Vec<Finding>)
+{
+    let Some(instance) = status
+        .instances
+        .iter()
+        .find(|instance| !instance.blacklist_matches.is_empty())
+    else
+    {
+        return;
+    };
+    findings.push(Finding {
+        id: "special-k-blacklisted".to_string(),
+        severity: Severity::Info,
+        category: "special-k".to_string(),
+        title: "Special K blacklists this game".to_string(),
+        detail: format!(
+            "Special K at {} will not inject into {}; the blacklist names {}.",
+            status.root,
+            instance.root,
+            instance.blacklist_matches.join(", ")
+        ),
+        evidence: instance.blacklist_matches.clone(),
+        suppressed: false,
+        suggested_fix: None,
+    });
 }
 
 fn collect_adapter_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
@@ -3021,5 +3138,64 @@ mod tests
         assert!(finding.evidence.iter().any(|evidence| evidence.contains("gone")));
         assert!(report.summary.warnings >= 1);
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_steam_install_state_and_special_k_blacklists()
+    {
+        let library = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-tools-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = library
+            .join("steamapps")
+            .join("common")
+            .join("Probe Game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        let steamapps = library.join("steamapps");
+        fs::write(
+            steamapps.join("appmanifest_42.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"2\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",
+        )
+        .expect("write manifest");
+        let special_k = library.join("SpecialK");
+        fs::create_dir_all(special_k.join("Global")).expect("create fixture");
+        fs::write(
+            special_k.join("Global").join("blacklist.ini"),
+            "common\\\\Probe Game\n",
+        )
+        .expect("write blacklist");
+
+        let mut findings = Vec::new();
+        collect_environment_integration_findings(&game_root, Some(&special_k), &mut findings);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.id == "steam-app-not-installed"
+                    && finding.severity == Severity::Warning),
+            "{findings:?}"
+        );
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.id == "special-k-blacklisted"),
+            "{findings:?}"
+        );
+
+        fs::write(
+            steamapps.join("appmanifest_42.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",
+        )
+        .expect("write installed manifest");
+        let mut findings = Vec::new();
+        collect_environment_integration_findings(&game_root, None, &mut findings);
+        assert!(
+            !findings
+                .iter()
+                .any(|finding| finding.id.starts_with("steam-")),
+            "{findings:?}"
+        );
+        fs::remove_dir_all(&library).expect("remove fixture");
     }
 }

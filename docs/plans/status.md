@@ -2983,3 +2983,12 @@ README, with no mod sources copied and no game state changed. Real SA evidence:
 65 mods, 1 conflict, 8 preflight blockers, 13 warnings, doctor 0/0/6, 9
 retained journals, Steam and Special K facts present. Unit test covers file
 set and JSON parsing. Tests 549 unit + 50 smoke; clippy 0; gate 397.
+
+Doctor now integrates the surrounding tools (G4 diagnostic slice): Steam
+`StateFlags` without the installed bit is a warning, a Steam-library root
+without a matching appmanifest is an info, and a Special K blacklist match is
+an info naming the entries. Real evidence: GTA IV doctor reports "Special K
+blacklists this game" for `common\Grand Theft Auto IV`; SA (fully installed,
+not blacklisted) gains no new finding, and the SA doctor stays 0/0 with 6
+infos. Unit test covers both findings and the clean cases. Tests 550 unit + 50
+smoke; clippy 0; gate 397.
