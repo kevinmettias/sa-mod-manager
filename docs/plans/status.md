@@ -1153,3 +1153,11 @@ the same provider lookup as mix-profile; the difference printer is shared by
 (`alsoft.ini`: nextgen weapon sounds vs earshotmod) and in the smoke suite
 alongside the mix assertion. Tests 451 unit + 29 smoke, gate held at 400
 blocking findings.
+
+E3 gained the pick-list: `assets [profile] [--family texture|model] [--match
+pattern] [--json]` lists every content target a profile deploys with its
+providers in load order (winner last), filterable by adapter asset family and
+name pattern, sampled in text and full in JSON. Verified on the real SA stress
+profile (1,647 texture assets with their providers), with family filtering and
+the JSON listing covered in the compose smoke test. Tests 451 unit + 29 smoke,
+gate held at 400 blocking findings.

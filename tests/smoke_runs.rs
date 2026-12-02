@@ -1869,6 +1869,26 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         "--from takes the named mod's copy"
     );
 
+    let assets = run(
+        &root,
+        &[
+            "assets",
+            "stress",
+            "--family",
+            "texture",
+            "--json",
+            "--game",
+            root_text,
+        ],
+    );
+    let assets = String::from_utf8_lossy(&assets.stdout);
+    assert!(assets.contains("models/txd/skin.txd"), "{assets}");
+    assert!(assets.contains("unique.txd"), "{assets}");
+    assert!(
+        !assets.contains("vehicle.dff"),
+        "family filter lists only that family: {assets}"
+    );
+
     let texture_pack = root.join("texture_pack");
     run(
         &root,

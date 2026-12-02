@@ -467,3 +467,59 @@ mod tests
         assert!(both.is_err());
     }
 }
+
+/// One content target available to compose from, with its providers.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileAsset
+{
+    pub(crate) target: String,
+    /// In load order; the last provider is the winner.
+    pub(crate) providers: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) family: Option<String>,
+}
+
+/// List the profile's content targets (what a run would write), optionally
+/// filtered by an adapter asset family and a name pattern — the inventory a
+/// user picks assets from before composing.
+pub(crate) fn list_profile_assets(
+    game_root: &Path,
+    profile: &str,
+    family: Option<&str>,
+    pattern: Option<&str>,
+) -> Result<Vec<ProfileAsset>, AppError>
+{
+    let mods = profile_mods(game_root, profile)?;
+    let index = build_content_index(&mods);
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    if family.is_some() && adapter.is_none()
+    {
+        return Err(AppError::Usage(
+            "asset families need a detected game install (no adapter found)".to_string(),
+        ));
+    }
+    let mut assets = Vec::new();
+    for entry in &index.entries
+    {
+        let entry_family = adapter
+            .and_then(|adapter| target_family(adapter, &entry.target))
+            .map(str::to_string);
+        if let Some(wanted) = family
+            && entry_family.as_deref() != Some(wanted)
+        {
+            continue;
+        }
+        if let Some(pattern) = pattern
+            && !winner_pattern_matches(pattern, &entry.target)
+        {
+            continue;
+        }
+        assets.push(ProfileAsset {
+            target: entry.target.clone(),
+            providers: entry.providers.clone(),
+            family: entry_family,
+        });
+    }
+    assets.sort_by(|left, right| left.target.cmp(&right.target));
+    return Ok(assets);
+}

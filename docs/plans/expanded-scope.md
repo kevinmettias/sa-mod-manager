@@ -159,8 +159,15 @@ validated (exactly one of `take`/`family` per pick, version refused when newer
 than supported), verified on the real GTA V profile (save then replay picked
 the same preset `.ini`) and replay is covered in the smoke suite.
 
-Next slice: a UI picker over the content list, and (per E6) reading which asset
-paths other managers expose so imported picks can name the same assets.
+The pick-list itself is available: `assets [profile] [--family
+<texture|model>] [--match <pattern>] [--json]` lists every content target the
+profile deploys with its providers in load order, filterable by adapter asset
+family and name pattern — the inventory a user curates before `compose`
+(verified on the real SA profile: 1,647 texture assets with providers; family
+filtering covered in the smoke suite).
+
+Next slice: a UI picker over that list, and (per E6) reading which asset paths
+other managers expose so imported picks can name the same assets.
 
 ### E4. Replace-to-add-on conversion (game-dependent, GTA V first)
 

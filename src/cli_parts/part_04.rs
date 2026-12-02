@@ -3148,3 +3148,81 @@ fn handle_preset_diff_profile(request: PresetProfileRequest<'_>) -> Result<(), A
     print_preset_differences(&report.differences);
     return Ok(());
 }
+
+fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut family: Option<String> = None;
+    let mut pattern: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--family" => {
+                family = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--family needs a name"))?,
+                );
+            }
+            "--match" => {
+                pattern = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--match needs a pattern"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("assets takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let assets = list_profile_assets(
+        &game_root,
+        &profile,
+        family.as_deref(),
+        pattern.as_deref(),
+    )?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&assets)
+            .map_err(|err| AppError::Tool(format!("serialize assets: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} asset(s) in profile {profile}", assets.len());
+    for asset in assets.iter().take(ASSETS_SAMPLE)
+    {
+        println!("  {} [{}]", asset.target, asset.providers.join(", "));
+    }
+    if assets.len() > ASSETS_SAMPLE
+    {
+        println!("  … and {} more", assets.len() - ASSETS_SAMPLE);
+    }
+    return Ok(());
+}
+
+/// How many assets the text listing shows before summarizing.
+const ASSETS_SAMPLE: usize = 50;

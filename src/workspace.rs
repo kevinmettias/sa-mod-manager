@@ -61,7 +61,8 @@ pub(crate) use preset_profile::{
     MixProfilePresetRequest, PresetProfileDiffRequest, diff_profile_preset, mix_profile_preset,
 };
 pub(crate) use compose::{
-    ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,
+    ComposeOptions, ComposePick, compose_package, compose_plan_document,
+    list_profile_assets, read_compose_plan,
 };
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_manual_step_collisions,
