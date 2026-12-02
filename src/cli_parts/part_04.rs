@@ -492,6 +492,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
     let mut diff = false;
+    let mut patch_template = false;
     let mut game_root = None;
     let mut profile = None;
     let mut query = None;
@@ -502,6 +503,11 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--diff" => diff = true,
+            "--patch-template" =>
+            {
+                patch_template = true;
+                diff = true;
+            }
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -526,6 +532,36 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let explanation = explain_target_with_diff(&game_root, &profile, &query, diff)?;
+    if patch_template
+    {
+        // A portable patch document that keeps each losing provider's values;
+        // `profile-import-patches` reads this exact shape.
+        let mut patches = serde_json::Map::new();
+        for target in &explanation.matches
+        {
+            let document = patch_template_for_target(&target.target, &target.differences);
+            if let Some(operations) = document
+                .get("patches")
+                .and_then(|patches| patches.get(&target.target))
+                .filter(|operations| {
+                    operations
+                        .as_array()
+                        .map(|operations| !operations.is_empty())
+                        .unwrap_or(false)
+                })
+            {
+                patches.insert(target.target.clone(), operations.clone());
+            }
+        }
+        let document = serde_json::json!({
+            "version": 1,
+            "patches": patches,
+        });
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize patch template: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
     if json
     {
         let text = serde_json::to_string_pretty(&explanation)

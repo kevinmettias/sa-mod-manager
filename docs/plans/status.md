@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A conflict-to-patch pass connected analysis to the patch layer:
+`explain <target> --patch-template` emits a portable patch document whose
+`set-key` operations carry the losing provider's values for every key the
+winner overrides, in the shape `profile-import-patches` reads. Verified on the
+live GTA IV `handling.dat` conflict (APC/AVAN/… with the losing lines' values);
+unit test covers INI keys and token tables. This makes "patch it automatically
+or manually" a one-step review: explain → template → import/review.
+
 A doctor-hint pass distinguishes a missing bootstrap that was never imported
 from one that is imported but not materialized: the GTA V ASI-loader and
 ScriptHookV warnings now name the library mod that contains the file ("`dinput8.dll`

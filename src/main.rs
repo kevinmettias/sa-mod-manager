@@ -81,7 +81,7 @@ mod prelude
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
-        apply_line_patches, parse_profile_patches,
+        apply_line_patches, key_value_of_line, parse_profile_patches,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
@@ -107,7 +107,7 @@ mod prelude
         export_profile_patches, import_profile_patches, list_profile_patches,
         preview_profile_patch,
         create_profile, delete_profile,
-        explain_target_with_diff, learn_bootstrap_baseline,
+        explain_target_with_diff, learn_bootstrap_baseline, patch_template_for_target,
         collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,
         collect_declared_requirements, satisfy_declared_dependencies,
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,

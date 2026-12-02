@@ -29,7 +29,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
-    "  explain <target> [--profile] [--json] [--diff]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes",
+    "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",
     "  conflicts [profile] [--json]     List files overwritten by later mods and their winner",
     "  load-order [profile] [--json] [--apply] [--import-list path [--mo2]] [--import-loot path]   Solve ordering constraints; --apply writes the order; --import-list applies an MO2 modlist.txt, Bethesda plugins.txt or plain ordered list (--mo2: top is highest priority); --import-loot reads LOOT userlist/masterlist YAML ordering rules (--apply writes the result)",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",

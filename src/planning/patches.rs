@@ -313,6 +313,15 @@ struct KeyLineParts<'a>
     prefix: &'a str,
     key: &'a str,
     separator: &'a str,
+    value: &'a str,
+}
+
+/// The key and value of one key/value line, using the same grammar patches
+/// apply. Lets a conflict diff become a ready-to-apply `set-key` operation.
+pub(crate) fn key_value_of_line(line: &str) -> Option<(String, String)>
+{
+    let parts = parse_key_line(line)?;
+    return Some((parts.key.to_string(), parts.value.to_string()));
 }
 
 /// The separator a newly inserted key uses: `=` in files that already use it
@@ -392,6 +401,7 @@ fn parse_key_line(line: &str) -> Option<KeyLineParts<'_>>
         prefix,
         key,
         separator: &rest[..separator_len],
+        value: &rest[separator_len..],
     });
 }
 
@@ -414,6 +424,7 @@ fn split_key_parts<'a>(
         prefix,
         key,
         separator: &trimmed[key.len()..separator_end],
+        value,
     });
 }
 

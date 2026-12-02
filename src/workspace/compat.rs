@@ -1435,6 +1435,45 @@ fn provider_differences(
     return differences;
 }
 
+/// A portable patch document that keeps a losing provider's values: every key
+/// the winner overrides on the losing side becomes a `set-key` operation with
+/// that provider's value, applied after all copies. The output is the same
+/// format `profile-import-patches` reads, so a conflict can become a patch in
+/// one step without hand-writing offsets.
+pub(crate) fn patch_template_for_target(
+    target: &str,
+    differences: &[ProviderDifference],
+) -> serde_json::Value
+{
+    let mut operations: Vec<serde_json::Value> = Vec::new();
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    for difference in differences.iter().filter(|item| item.role == "loser")
+    {
+        for pair in pair_lines_by_key(&difference.winner_lines, &difference.loser_lines)
+        {
+            let (Some(_winner), Some(loser)) = (&pair.winner, &pair.loser) else {
+                continue;
+            };
+            let Some((key, value)) = key_value_of_line(&loser.text) else {
+                continue;
+            };
+            if !seen.insert((key.clone(), value.clone()))
+            {
+                continue;
+            }
+            operations.push(serde_json::json!({
+                "op": "set-key",
+                "key": key,
+                "value": value,
+            }));
+        }
+    }
+    return serde_json::json!({
+        "version": 1,
+        "patches": { target: operations },
+    });
+}
+
 fn is_text_conflict_target(target: &str) -> bool
 {
     let extension = target.rsplit_once('.').map(|(_, extension)| extension);
@@ -1530,4 +1569,65 @@ fn modloader_folder_for_target(target: &str) -> Option<String>
         return None;
     }
     return Some(folder.to_string());
+}
+
+#[cfg(test)]
+mod patch_template_tests
+{
+    use super::*;
+
+    #[test]
+    fn patch_template_keeps_the_losing_providers_values()
+    {
+        let differences = vec![
+            ProviderDifference {
+                mod_id: "winner".to_string(),
+                role: "winner".to_string(),
+                source: None,
+                comparison: "text".to_string(),
+                winner_lines: Vec::new(),
+                loser_lines: Vec::new(),
+            },
+            ProviderDifference {
+                mod_id: "loser".to_string(),
+                role: "loser".to_string(),
+                source: None,
+                comparison: "text".to_string(),
+                winner_lines: vec![
+                    LineAt {
+                        line: 2,
+                        text: "APC 13000 4.5".to_string(),
+                    },
+                    LineAt {
+                        line: 3,
+                        text: "Volume=0.5".to_string(),
+                    },
+                ],
+                loser_lines: vec![
+                    LineAt {
+                        line: 2,
+                        text: "APC 13000 2.5".to_string(),
+                    },
+                    LineAt {
+                        line: 3,
+                        text: "Volume=0.8".to_string(),
+                    },
+                ],
+            },
+        ];
+        let document = patch_template_for_target("data/x.dat", &differences);
+        let operations = document["patches"]["data/x.dat"]
+            .as_array()
+            .expect("operations array");
+        assert_eq!(operations.len(), 2);
+        assert!(operations.iter().any(|operation| {
+            operation["key"] == "APC" && operation["value"] == "13000 2.5"
+        }));
+        assert!(operations.iter().any(|operation| {
+            operation["key"] == "Volume" && operation["value"] == "0.8"
+        }));
+        assert!(operations
+            .iter()
+            .all(|operation| operation["op"] == "set-key"));
+    }
 }

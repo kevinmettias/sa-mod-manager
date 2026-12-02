@@ -151,7 +151,10 @@ patch:
    the first whitespace-separated token — so a config record reads as one
    `override \`APC\`: winner L89 … / loser L92 …` block (verified on the live
    GTA IV `handling.dat` conflict), with winner-only and loser-only lines
-   labelled separately.
+   labelled separately. `explain <target> --patch-template` turns the diff into
+   a portable patch document (`set-key` per overridden key, carrying the losing
+   provider's value) in the exact shape `profile-import-patches` reads — a
+   conflict can become a reviewed patch without hand-writing offsets.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]
