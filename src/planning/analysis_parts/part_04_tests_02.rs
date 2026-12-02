@@ -908,6 +908,43 @@
     }
 
     #[test]
+    fn edition_folders_inside_an_option_are_one_choice_with_cumulative_episodes()
+    {
+        let root = test_root("edition_family");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("extra.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Additional options/Filters/IV/pc/data/x.dat", "iv"),
+                ("Additional options/Filters/EFLC/TLAD/common/data/x.dat", "tlad"),
+                ("Additional options/Filters/EFLC/TBoGT/common/data/x.dat", "tbogt"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let has = |suffix: &str| {
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.ends_with(suffix))
+        };
+        assert!(has("Filters/IV"), "{:?}", report.option_groups);
+        assert!(has("Filters/EFLC"), "{:?}", report.option_groups);
+        assert!(
+            !report
+                .option_groups
+                .iter()
+                .any(|option| option.contains("TLAD") || option.contains("TBoGT")),
+            "episode trees inside an edition are cumulative: {:?}",
+            report.option_groups
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn extensionless_file_names_are_not_readme_evidence()
     {
         let root = test_root("extensionless_evidence");

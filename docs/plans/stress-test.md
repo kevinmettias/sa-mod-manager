@@ -1155,21 +1155,19 @@ covers the case-insensitive grouping.
   kind. Verified on the EFLC compatibility-files overlay (`common` →
   `direct-managed`) and Storyline (`modloader/100_…` stays `modloader`); unit
   test covers the rule.
-- Inside an optional `Additional options` tree, `IV/` and `EFLC/` copies
+- ~~Inside an optional `Additional options` tree, `IV/` and `EFLC/` copies
   target the same base-game paths; choosing the optional tree still needs a
-  variant decision. Evidence: `E:/Mods/GTA 4/Responsive Plus (GTA IV).7z`
-  (`Additional options/Clean Color Filters/{IV,EFLC}/pc`,
-  `…/Improved Animations Pack compatibility/{IV,EFLC}/…`); `analyze` currently
-  reports only `Additional options`, and including it installs every edition
-  tree at once (their targets overlap on `common`/`pc`).
-  A refinement that lets a variant segment count as a choice under an option
-  ancestor was tried and **rejected**: it also split EFLC's cumulative episode
-  trees into independent options
-  (`…/compatibility/EFLC/common` beside `…/EFLC/TLAD/common` and
-  `…/EFLC/TBoGT/common`), inviting a partial EFLC install. The model needs two
-  levels — IV-vs-EFLC as one choice, with TLAD/TBoGT cumulative inside EFLC —
-  before this is safe to ship. The trial and its fixture side effects were
-  reverted (`import --refresh-roots` restored the mod's option list).
+  variant decision.~~ **Done**: `mark_edition_option_families` treats adapter
+  edition folders (`IV/` beside `EFLC/`) as one choice when they sit inside an
+  explicit option tree, and keeps episode trees inside an edition (`TLAD/`,
+  `TBoGT/`) cumulative — the two-level model the first attempt lacked
+  (an earlier variant-as-choice rule split EFLC into three options and was
+  rejected; see status). Verified on
+  `E:/Mods/GTA 4/Responsive Plus (GTA IV).7z`: options are now
+  `Additional options`, `…/Clean Color Filters/{IV,EFLC}`,
+  `…/Improved Animations Pack compatibility/{IV,EFLC}` and
+  `…/The Hardcore Lost MC compatibility/{IV,EFLC}`, with no TLAD/TBoGT options;
+  analysis test covers the family and the cumulative-episode negatives.
 
 ## Observed requirements not yet generalized
 

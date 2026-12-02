@@ -391,6 +391,7 @@ fn classify_entries(report: &mut PackageReport)
     let variant_tokens = adapter
         .map(GameAdapterId::variant_folder_tokens)
         .unwrap_or(&[]);
+    mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
 
     report.readmes = state.readmes;
@@ -464,6 +465,75 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
             "mutually exclusive variant folders detected; include one with --include or the profile option list".to_string(),
         );
     }
+}
+
+/// Adapter edition folders (`IV/` beside `EFLC/`) are one delivery choice when
+/// a package offers them inside an explicit option tree. The choice is the
+/// edition folder itself; episode trees inside it (`TLAD/`, `TBoGT/`) stay
+/// cumulative parts of that edition, so they are never split into options.
+fn mark_edition_option_families(
+    entries: &[PackageEntry],
+    variant_tokens: &[&str],
+    state: &mut EntryClassificationState,
+)
+{
+    let mut families: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for path in package_folder_paths(entries)
+    {
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        let Some(name) = parts.last() else {
+            continue;
+        };
+        if !variant_tokens
+            .iter()
+            .any(|token| token.eq_ignore_ascii_case(name))
+        {
+            continue;
+        }
+        let ancestors = &parts[..parts.len().saturating_sub(1)];
+        // An episode tree inside an edition is cumulative, not a choice.
+        if ancestors
+            .last()
+            .is_some_and(|parent| {
+                variant_tokens
+                    .iter()
+                    .any(|token| token.eq_ignore_ascii_case(parent))
+            })
+        {
+            continue;
+        }
+        if !ancestors.iter().any(|segment| is_option_like_segment(segment))
+        {
+            continue;
+        }
+        families
+            .entry(ancestors.join("/"))
+            .or_default()
+            .insert(path);
+    }
+    let mut families_found = false;
+    for folders in families.values()
+    {
+        if folders.len() < 2
+        {
+            continue;
+        }
+        families_found = true;
+        state.option_roots.extend(folders.iter().cloned());
+    }
+    if families_found
+    {
+        state.context_hints.insert(
+            "edition folders (IV/EFLC) are one choice; episode trees inside an edition stay cumulative"
+                .to_string(),
+        );
+    }
+}
+
+fn is_option_like_segment(segment: &str) -> bool
+{
+    let lower = segment.to_ascii_lowercase();
+    return lower.contains("option") || is_conditional_folder_name(&lower);
 }
 
 /// Packages often ship several complete payloads — `Main Files/` and

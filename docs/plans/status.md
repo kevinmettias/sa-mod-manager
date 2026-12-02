@@ -906,3 +906,14 @@ is needed first; the finding now records that analysis and the rejected
 approach. The experimental import's option list was restored with
 `import --refresh-roots`; suite and gate unchanged (435 unit + 25 smoke, 400
 blocking) with no code change this tick.
+
+A two-level edition model closed the last open GTA IV finding. New
+`mark_edition_option_families` makes adapter edition folders (`IV/` beside
+`EFLC/`) one choice when a package offers them inside an explicit option tree,
+while episode trees inside an edition (`TLAD/`, `TBoGT/`) stay cumulative —
+exactly what the reverted first attempt lacked. Verified on Responsive Plus:
+options are now Additional options, and `{IV,EFLC}` under each of Clean Color
+Filters, Improved Animations Pack compatibility and The Hardcore Lost MC
+compatibility; no TLAD/TBoGT options are produced. Analysis test covers the
+family and the cumulative negatives. Tests 436 unit + 25 smoke, gate held at
+400 blocking findings.
