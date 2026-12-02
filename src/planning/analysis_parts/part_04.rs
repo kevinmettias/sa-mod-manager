@@ -387,6 +387,7 @@ fn classify_entries(report: &mut PackageReport)
         classify_package_entry(entry, &mut roots, &mut state, adapter);
     }
     mark_plugin_config_siblings(&mut roots, &report.entries);
+    mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
     let variant_tokens = adapter
         .map(GameAdapterId::variant_folder_tokens)
@@ -464,6 +465,24 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
         state.context_hints.insert(
             "mutually exclusive variant folders detected; include one with --include or the profile option list".to_string(),
         );
+    }
+}
+
+/// Option folders named by their own path, including folders implied only by a
+/// file's path: a zip need not store directory entries, so name-based option
+/// detection must not depend on how the archive was written.
+fn mark_named_option_folders(entries: &[PackageEntry], state: &mut EntryClassificationState)
+{
+    for path in package_folder_paths(entries)
+    {
+        if is_documentation_path(&path) || is_uninstall_path(&path)
+        {
+            continue;
+        }
+        if let Some(option) = detect_option_group(&path)
+        {
+            state.option_roots.insert(option);
+        }
     }
 }
 

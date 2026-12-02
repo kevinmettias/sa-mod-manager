@@ -711,6 +711,72 @@
     }
 
     #[test]
+    fn drivev_style_package_separates_install_uninstall_and_destinations()
+    {
+        // Real shape: E:/Mods/Gta 5/gameplay/ab5ad3-DriveV 7.0 — an Install
+        // and Uninstall OpenIV package, a FiveM resource folder, and Optional
+        // Traffic Edits holding the game's originals under Uninstall/. The
+        // readme gives the archive destination for the traffic files.
+        let root = test_root("drivev_shape");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("drivev.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Install.oiv", "PK"),
+                ("Uninstall.oiv", "PK"),
+                ("FiveM/vehicles.meta", "<xml/>"),
+                ("FiveM/__resource.lua", "resource"),
+                ("Optional Traffic Edits/popcycle.dat", "traffic"),
+                (
+                    "Optional Traffic Edits/Uninstall/popcycle.dat",
+                    "original",
+                ),
+                (
+                    "Installation readme.txt",
+                    "Optional Traffic Edits installation path : Mods/Update/update.rpf/common/data/
+",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let payload = |suffix: &str| {
+            report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(suffix))
+        };
+        assert_eq!(
+            payload("Install.oiv").map(|payload| payload.tool.as_str()),
+            Some("OpenIV")
+        );
+        assert_eq!(
+            payload("Uninstall.oiv").map(|payload| payload.tool.as_str()),
+            Some("uninstall")
+        );
+        assert_eq!(
+            payload("Optional Traffic Edits/popcycle.dat")
+                .map(|payload| payload.tool.as_str()),
+            Some("OpenIV"),
+            "the readme-declared archive destination makes this an OpenIV step"
+        );
+        assert_eq!(
+            payload("Optional Traffic Edits/Uninstall/popcycle.dat")
+                .map(|payload| payload.tool.as_str()),
+            Some("uninstall"),
+            "the originals under Uninstall/ are removal steps"
+        );
+        assert!(report
+            .option_groups
+            .iter()
+            .any(|option| option == "Optional Traffic Edits"));
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn fluffy_modinfo_metadata_is_collected()
     {
         let root = test_root("fluffy_modinfo");

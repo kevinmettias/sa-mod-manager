@@ -1130,3 +1130,16 @@ or from the other manager would drop and add. Verified on the real DMC5 state
 only-installed) and end-to-end in the smoke suite with a synthetic plan where
 each side has one unique file. Tests 450 unit + 29 smoke, gate held at 400
 blocking findings.
+
+E1 fixture work produced a real fix: a DriveV-shaped integration test
+(Install/Uninstall `.oiv`, FiveM resource, `Optional Traffic Edits` with the
+game's originals under `Uninstall/`, a readme-declared archive destination)
+first failed to see the `Optional Traffic Edits` option because the fixture zip
+stored no directory entries — option detection only ran on stored folders. Name-
+based option detection now derives folders from file paths as well
+(`mark_named_option_folders`, skipping documentation/uninstall paths), so a
+package behaves the same whether it is a folder or a zip written by any tool.
+The integration test covers the whole DriveV shape (install step OpenIV,
+uninstall steps `uninstall`, readme destination attached, option recorded) and
+names the real package in its comment. Tests 451 unit + 29 smoke, gate held at
+400 blocking findings.

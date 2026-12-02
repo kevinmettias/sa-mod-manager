@@ -40,6 +40,17 @@ Those paths live on E:/D: and cannot be test dependencies; the durable form is:
 - a fixture inventory section (package → reproducing test) so gaps are
   visible.
 
+Fixtures added so far reproduce real packages named in comments: the Fluffy
+`modinfo.ini` package, ReShade preset mixing (QuantV), and a DriveV-shaped
+package (Install/Uninstall `.oiv`, FiveM resource, `Optional Traffic Edits`
+with originals under `Uninstall/`, readme-declared archive destination). That
+last fixture exposed a real inconsistency: option folders were only detected
+from stored directory entries, and a zip need not store them (Python's zipfile,
+some packers), so the same content gave options in a folder import but not in
+a zip. Name-based option detection now derives folders from file paths too
+(`mark_named_option_folders`), making detection independent of how the archive
+was written.
+
 ### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
 
 Deep integration means: read presets, list their properties with file/line
