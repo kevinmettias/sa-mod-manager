@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::game::ContentHazardKind;
 
 /// The result of checking a profile before any mutation. Blockers stop the
 /// action unless `--force`; with force they become recorded overrides.
@@ -248,71 +249,15 @@ pub(crate) fn preflight_profile_verified(
         }
     }
 
-    // Semantic SA rules are advisory data; error-level findings block a run so a
-    // known-bad combination cannot be materialized silently.
-    if discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::GtaSa)
-        .unwrap_or(false)
+    // Catalog and content hazards are adapter-selected strategies.
+    if let Some(install) = discover_install_at(game_root)
     {
-        for finding in check_profile_compat(game_root, profile_name)?
-        {
-            let line = format!("{}: {}", finding.rule, finding.message);
-            match finding.severity.as_str()
-            {
-                "error" => outcome.blockers.push(line),
-                "warning" => outcome.warnings.push(line),
-                _ => {}
-            }
-        }
-    }
-    // GTA IV content hazards that need no compatibility catalog: replaced
-    // executables/archives and a mod-provided commandline.txt.
-    if discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::GtaIv)
-        .unwrap_or(false)
-    {
-        match super::compat::collect_gta_iv_warnings(game_root, profile_name)
-        {
-            Ok(warnings) => outcome.warnings.extend(warnings),
-            Err(err) => outcome.warnings.push(format!(
-                "GTA IV content hazards could not be checked against profile content: {err}"
-            )),
-        }
-    }
-    // GTA V content hazards: replaced executables/archive and missing
-    // ScriptHookV/dotnet loaders.
-    if discover_install_at(game_root)
-        .map(|install| install.adapter == GameAdapterId::GtaV)
-        .unwrap_or(false)
-    {
-        match super::compat::collect_gta_v_warnings(game_root, profile_name)
-        {
-            Ok(warnings) => outcome.warnings.extend(warnings),
-            Err(err) => outcome.warnings.push(format!(
-                "GTA V content hazards could not be checked against profile content: {err}"
-            )),
-        }
-    }
-    // Saints Row: Mods/ content without Juiced (SR2), and wholesale vpp
-    // replacements (all Saints Row games).
-    if discover_install_at(game_root)
-        .map(|install| {
-            matches!(
-                install.adapter,
-                GameAdapterId::SaintsRow2
-                    | GameAdapterId::SaintsRow3
-                    | GameAdapterId::SaintsRow3Remastered
-            )
-        })
-        .unwrap_or(false)
-    {
-        match super::compat::collect_saints_row_warnings(game_root, profile_name)
-        {
-            Ok(warnings) => outcome.warnings.extend(warnings),
-            Err(err) => outcome.warnings.push(format!(
-                "Saints Row content hazards could not be checked against profile content: {err}"
-            )),
-        }
+        push_content_hazards(
+            &mut outcome,
+            game_root,
+            profile_name,
+            install.adapter.content_hazard_kind(),
+        )?;
     }
     // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
     // Row loose files conflict the same way), so it runs for every install.
@@ -388,6 +333,98 @@ pub(crate) fn preflight_profile_verified(
         }
     }
     return Ok(outcome);
+}
+
+/// Dispatch catalog and content-hazard checks for one adapter strategy.
+fn push_content_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+    kind: ContentHazardKind,
+) -> Result<(), AppError>
+{
+    return match kind
+    {
+        ContentHazardKind::SaCatalog => push_sa_catalog_hazards(outcome, game_root, profile_name),
+        ContentHazardKind::GtaIv => push_gta_iv_hazards(outcome, game_root, profile_name),
+        ContentHazardKind::GtaV => push_gta_v_hazards(outcome, game_root, profile_name),
+        ContentHazardKind::SaintsRow => push_saints_row_hazards(outcome, game_root, profile_name),
+    };
+}
+
+/// Semantic SA rules are advisory data; error-level findings block a run so a
+/// known-bad combination cannot be materialized silently.
+fn push_sa_catalog_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    for finding in check_profile_compat(game_root, profile_name)?
+    {
+        let line = format!("{}: {}", finding.rule, finding.message);
+        match finding.severity.as_str()
+        {
+            "error" => outcome.blockers.push(line),
+            "warning" => outcome.warnings.push(line),
+            _ => {}
+        }
+    }
+    return Ok(());
+}
+
+/// GTA IV content hazards that need no compatibility catalog: replaced
+/// executables/archives and a mod-provided commandline.txt.
+fn push_gta_iv_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    match super::compat::collect_gta_iv_warnings(game_root, profile_name)
+    {
+        Ok(warnings) => outcome.warnings.extend(warnings),
+        Err(err) => outcome.warnings.push(format!(
+            "GTA IV content hazards could not be checked against profile content: {err}"
+        )),
+    }
+    return Ok(());
+}
+
+/// GTA V content hazards: replaced executables/archive and missing
+/// ScriptHookV/dotnet loaders.
+fn push_gta_v_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    match super::compat::collect_gta_v_warnings(game_root, profile_name)
+    {
+        Ok(warnings) => outcome.warnings.extend(warnings),
+        Err(err) => outcome.warnings.push(format!(
+            "GTA V content hazards could not be checked against profile content: {err}"
+        )),
+    }
+    return Ok(());
+}
+
+/// Saints Row: Mods/ content without Juiced (SR2), and wholesale vpp
+/// replacements (all Saints Row games).
+fn push_saints_row_hazards(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<(), AppError>
+{
+    match super::compat::collect_saints_row_warnings(game_root, profile_name)
+    {
+        Ok(warnings) => outcome.warnings.extend(warnings),
+        Err(err) => outcome.warnings.push(format!(
+            "Saints Row content hazards could not be checked against profile content: {err}"
+        )),
+    }
+    return Ok(());
 }
 
 /// Warn about shared external-tool targets that still have no recorded choice;

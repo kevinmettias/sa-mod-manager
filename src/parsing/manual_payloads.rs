@@ -98,11 +98,9 @@ pub(crate) fn collect_manual_payloads(
         let Some((tool, reason)) = adapter.manual_payload_rule(&extension) else {
             continue;
         };
-        let reason = match adapter
-        {
-            GameAdapterId::GtaV => addon_package_reason(&path).unwrap_or_else(|| reason.to_string()),
-            _ => reason.to_string(),
-        };
+        let reason = adapter
+            .dlc_pack_registration_reason(&path)
+            .unwrap_or_else(|| reason.to_string());
         payloads.push(ManualPayload {
             path,
             tool: tool.to_string(),
@@ -136,47 +134,6 @@ fn option_group_for(path: &str, option_groups: &[String]) -> Option<String>
 /// registering the folder in `dlclist.xml`, which lives inside an archive the
 /// manager cannot patch. The rule is structural — any package with this layout
 /// gets the same guidance — not tied to a particular mod.
-fn addon_package_reason(path: &str) -> Option<String>
-{
-    let folder = addon_package_folder(path)?;
-    return Some(format!(
-        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert \
-         `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to \
-         dlclist.xml with OpenIV"
-    ));
-}
-
-/// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
-/// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so
-/// it gets no registration guidance.
-fn addon_package_folder(path: &str) -> Option<String>
-{
-    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    let archive = parts.last()?;
-    if !archive.eq_ignore_ascii_case("dlc.rpf")
-    {
-        return None;
-    }
-    let folder = parts.get(parts.len().checked_sub(2)?)?;
-    let placeholders = ["files", "mods", "update", "x64", "dlcpacks"];
-    if placeholders
-        .iter()
-        .any(|placeholder| folder.eq_ignore_ascii_case(placeholder))
-    {
-        return None;
-    }
-    let is_under_dlcpacks = parts
-        .len()
-        .checked_sub(3)
-        .and_then(|index| parts.get(index))
-        .is_some_and(|parent| parent.eq_ignore_ascii_case("dlcpacks"));
-    if parts.len() == 2 || is_under_dlcpacks
-    {
-        return Some(folder.to_string());
-    }
-    return None;
-}
-
 /// Files and folders no install candidate claims become `manual placement`
 /// entries, so a payload is never silently absent. With no plan at all the
 /// top-level paths are named once; when a plan exists, an uncovered top-level
