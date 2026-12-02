@@ -833,13 +833,24 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
             .push(&mut findings);
         }
         None => {
+            // A loader that is imported but not materialized is a different
+            // problem from one that was never imported; name the provider.
+            let providers = library_bootstrap_providers(game_root, &["dinput8.dll", "version.dll"]);
+            let detail = if providers.is_empty() {
+                "ScriptHookV and .asi mods will not load without a proxy loader.".to_string()
+            } else {
+                format!(
+                    "ScriptHookV and .asi mods will not load without a proxy loader. {}",
+                    provider_hint(&providers)
+                )
+            };
             FindingDraft::new(
                 "bootstrap",
                 "gta-v.asi_loader_missing",
                 Severity::Warning,
                 "No dinput8.dll or version.dll ASI loader found",
             )
-            .detail("ScriptHookV and .asi mods will not load without a proxy loader.")
+            .detail(detail)
             .push(&mut findings);
         }
     }
@@ -856,13 +867,22 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     }
     else
     {
+        let providers = library_bootstrap_providers(game_root, &["ScriptHookV.dll"]);
+        let detail = if providers.is_empty() {
+            ".asi mods need ScriptHookV; install it beside GTA5.exe.".to_string()
+        } else {
+            format!(
+                ".asi mods need ScriptHookV beside GTA5.exe. {}",
+                provider_hint(&providers)
+            )
+        };
         FindingDraft::new(
             "bootstrap",
             "gta-v.scripthookv_missing",
             Severity::Warning,
             "ScriptHookV.dll is missing",
         )
-        .detail(".asi mods need ScriptHookV; install it beside GTA5.exe.")
+        .detail(detail)
         .push(&mut findings);
     }
     let script_files = collect_files_recursive(&game_root.join("scripts")).unwrap_or_default();
@@ -1345,6 +1365,66 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
         "Run `adopt --merge --apply --profile {profile}` to model them in this profile without copying files."
     ))
     .push(findings);
+}
+
+/// Imported mods whose source contains one of the named bootstrap files. A
+/// loader that exists in the library but not in the game needs enabling, not
+/// another download.
+fn library_bootstrap_providers(game_root: &Path, names: &[&str]) -> Vec<(String, String)>
+{
+    let wanted: BTreeSet<String> = names
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    let mut providers = Vec::new();
+    let Ok(mods) = fs::read_dir(state_directory(game_root).join("mods")) else {
+        return providers;
+    };
+    for entry in mods.filter_map(|entry| entry.ok())
+    {
+        let Ok(config) = read_mod_config_json(&entry.path().join("mod.json")) else {
+            continue;
+        };
+        let source = config
+            .source_root
+            .clone()
+            .unwrap_or_else(|| config.package.clone());
+        let files = if source.is_file() {
+            vec![source]
+        } else if source.is_dir() {
+            collect_files_recursive(&source).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        for file in files
+        {
+            let name = file
+                .file_name()
+                .map(|name| name.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default();
+            if wanted.contains(&name)
+            {
+                providers.push((config.id.clone(), name));
+                break;
+            }
+        }
+    }
+    providers.sort();
+    providers.dedup();
+    return providers;
+}
+
+fn provider_hint(providers: &[(String, String)]) -> String
+{
+    let listing: Vec<String> = providers
+        .iter()
+        .take(3)
+        .map(|(id, file)| format!("`{file}` is in imported mod `{id}`"))
+        .collect();
+    return format!(
+        "{}; enable it in the profile and run prepare-run.",
+        listing.join("; ")
+    );
 }
 
 /// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
@@ -2628,6 +2708,34 @@ mod tests
             .evidence
             .iter()
             .any(|item| item == "Immersive Weapons Pack"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn library_bootstrap_providers_name_the_imported_mod()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-providers-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join("library").join("shv").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("ScriptHookV.dll"), b"dll").expect("write fixture");
+        let dir = state_directory(&root).join("mods").join("shv");
+        fs::create_dir_all(&dir).expect("create fixture");
+        fs::write(
+            dir.join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"shv","package":"x","source_root":"{}","enabled":true,"install_roots":[]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let providers = super::library_bootstrap_providers(&root, &["ScriptHookV.dll"]);
+        assert_eq!(providers, vec![("shv".to_string(), "scripthookv.dll".to_string())]);
+        assert!(super::library_bootstrap_providers(&root, &["version.dll"]).is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

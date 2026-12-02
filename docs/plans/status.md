@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A doctor-hint pass distinguishes a missing bootstrap that was never imported
+from one that is imported but not materialized: the GTA V ASI-loader and
+ScriptHookV warnings now name the library mod that contains the file ("`dinput8.dll`
+is in imported mod `scripthookv_1.0.3095.0`; enable it in the profile and run
+prepare-run") — verified on the real GTA V install; unit test covers the
+provider lookup.
+
 A Saints Row loose-content pass closed F15's last gap: adapters declare the
 extensions their game loads as loose overrides (SR: `.xtbl`/`.str2_pc`/
 `.asm_pc`/`.crc`), and detection routes top-level files as game-root sources
