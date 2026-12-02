@@ -402,7 +402,10 @@ collector, SA's ModLoader collector), `adopt_bootstrap_items` (executables,
 loaders and runtime trees per game), `adopt_uses_identity_roots` and
 `is_runtime_patch_folder` (Juiced core is SR2's) live on the adapter; `adopt`
 holds no direct game-id matches and `doctor` asks the adapter for Juiced
-folders.
+folders. The save-snapshot policy joined it: `save_snapshot_kind` says which
+files a snapshot keeps (SR2 `.bbsave` + profile files, SR3 `.sr3s*`, Rockstar
+`Profiles/` + `controlmap.dat`, or the generic rule), while `saves` keeps the
+traversal and filtering code.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

@@ -972,6 +972,21 @@ pub(crate) enum SaveScanKind
     Generic,
 }
 
+/// Which files a save snapshot keeps for this adapter: the saves themselves
+/// plus the profile/settings files written beside them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SaveSnapshotKind
+{
+    /// `.bbsave` saves with `profile.dat`/`settings.dat`.
+    SaintsRow2,
+    /// `.sr3s_pc`/`.sr3s` saves.
+    SaintsRow3,
+    /// Rockstar `Profiles/<id>` trees with `controlmap.dat`.
+    RockstarProfile,
+    /// Everything the generic snapshot rule keeps.
+    Generic,
+}
+
 impl GameAdapterId
 {
     pub(crate) fn save_locations(self) -> SaveLocations
@@ -1017,6 +1032,20 @@ impl GameAdapterId
                 steam_app_id: None,
                 local_app_data_folder: None,
             },
+        };
+    }
+
+    pub(crate) fn save_snapshot_kind(self) -> SaveSnapshotKind
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => SaveSnapshotKind::SaintsRow2,
+            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
+            {
+                SaveSnapshotKind::SaintsRow3
+            }
+            GameAdapterId::GtaIv | GameAdapterId::GtaV => SaveSnapshotKind::RockstarProfile,
+            GameAdapterId::GtaSa => SaveSnapshotKind::Generic,
         };
     }
 
@@ -1316,6 +1345,26 @@ mod tests
             SaveScanKind::SaintsRow3
         );
         assert_eq!(GameAdapterId::GtaSa.save_scan_kind(), SaveScanKind::Generic);
+        assert_eq!(
+            GameAdapterId::SaintsRow2.save_snapshot_kind(),
+            SaveSnapshotKind::SaintsRow2
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3Remastered.save_snapshot_kind(),
+            SaveSnapshotKind::SaintsRow3
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.save_snapshot_kind(),
+            SaveSnapshotKind::RockstarProfile
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.save_snapshot_kind(),
+            SaveSnapshotKind::RockstarProfile
+        );
+        assert_eq!(
+            GameAdapterId::GtaSa.save_snapshot_kind(),
+            SaveSnapshotKind::Generic
+        );
     }
 
     #[test]

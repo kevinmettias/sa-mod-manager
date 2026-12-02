@@ -1673,3 +1673,13 @@ items, SR2 thirteen bootstrap items from its `Mods/` layout, SR3 two, and SA's
 ModLoader path still reports 32 candidates and eight bootstrap items. A unit
 test pins the strategies. Tests 477 unit + 42 smoke; gate held at 400 blocking
 findings.
+
+Save-snapshot policy moved behind the adapter: `SaveSnapshotKind` +
+`GameAdapterId::save_snapshot_kind` classify which files a snapshot keeps —
+SR2 `.bbsave` saves plus `profile.dat`/`settings.dat`, SR3/Remastered
+`.sr3s_pc`/`.sr3s`, Rockstar `Profiles/<id>` trees plus `controlmap.dat`, or
+the generic save-slot rule — and `saves.rs` matches on the kind while keeping
+traversal and the per-kind filters local. `saves.rs` now holds only the
+documented SA fallback outside its tests. A unit test extends the save-strategy
+case with all six adapters; suite green and gate at its 400 baseline. Tests 477
+unit + 42 smoke.

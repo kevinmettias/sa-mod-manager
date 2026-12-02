@@ -639,66 +639,65 @@ fn snapshot_candidates_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<PathBuf>, AppError>
 {
-    if adapter == Some(GameAdapterId::SaintsRow2)
+    let kind = adapter
+        .map(|adapter| adapter.save_snapshot_kind())
+        .unwrap_or(crate::game::SaveSnapshotKind::Generic);
+    return match kind
     {
-        let files = collect_files_recursive(root)?;
-        return Ok(files
-            .into_iter()
-            .filter(|path| {
-                let name = path
-                    .file_name()
-                    .and_then(OsStr::to_str)
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
-            })
-            .collect());
-    }
-    if matches!(
-        adapter,
-        Some(GameAdapterId::SaintsRow3) | Some(GameAdapterId::SaintsRow3Remastered)
-    )
-    {
-        let files = collect_files_recursive(root)?;
-        return Ok(files
-            .into_iter()
-            .filter(|path| {
-                let name = path
-                    .file_name()
-                    .and_then(OsStr::to_str)
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                name.ends_with(".sr3s_pc") || name.ends_with(".sr3s")
-            })
-            .collect());
-    }
-    if matches!(
-        adapter,
-        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
-    )
-    {
-        let files = collect_files_recursive(root)?;
-        return Ok(files
-            .into_iter()
-            .filter(|path| {
-                // Normalize separators: Windows paths use `\`, and the save
-                // folder is detected by its `Profiles/<id>` segment.
-                let lower = path
-                    .to_string_lossy()
-                    .replace('\\', "/")
-                    .to_ascii_lowercase();
-                let name = path
-                    .file_name()
-                    .and_then(OsStr::to_str)
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                return lower.contains("/profiles/") || name == "controlmap.dat";
-            })
-            .collect());
-    }
-    return snapshot_candidates(root);
+        crate::game::SaveSnapshotKind::SaintsRow2 =>
+        {
+            let files = collect_files_recursive(root)?;
+            Ok(files
+                .into_iter()
+                .filter(|path| {
+                    let name = path
+                        .file_name()
+                        .and_then(OsStr::to_str)
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    name.ends_with(".bbsave") || name == "profile.dat" || name == "settings.dat"
+                })
+                .collect())
+        }
+        crate::game::SaveSnapshotKind::SaintsRow3 =>
+        {
+            let files = collect_files_recursive(root)?;
+            Ok(files
+                .into_iter()
+                .filter(|path| {
+                    let name = path
+                        .file_name()
+                        .and_then(OsStr::to_str)
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    name.ends_with(".sr3s_pc") || name.ends_with(".sr3s")
+                })
+                .collect())
+        }
+        crate::game::SaveSnapshotKind::RockstarProfile =>
+        {
+            let files = collect_files_recursive(root)?;
+            Ok(files
+                .into_iter()
+                .filter(|path| {
+                    // Normalize separators: Windows paths use backslashes, and
+                    // the save folder is detected by its `Profiles/<id>` segment.
+                    let lower = path
+                        .to_string_lossy()
+                        .replace('\\', "/")
+                        .to_ascii_lowercase();
+                    let name = path
+                        .file_name()
+                        .and_then(OsStr::to_str)
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    lower.contains("/profiles/") || name == "controlmap.dat"
+                })
+                .collect())
+        }
+        crate::game::SaveSnapshotKind::Generic => snapshot_candidates(root),
+    };
 }
-
 fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
 {
     let entries = fs::read_dir(root)
