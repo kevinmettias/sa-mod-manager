@@ -792,3 +792,16 @@ prefixes ("Paste to your GTA IV directory/…") are routed correctly but kept as
 source prose (F58), and CityLights' readme-prose choices (HPS vs LED, Manual
 install vs OIV installer) are not detected as families (F59). Tests 428 unit +
 25 smoke, gate held at 400 blocking findings.
+
+A large-package SA batch imported the two remaining sizeable San Andreas mods
+(E:/Mods/GTa Sa): Jefferson and Idlewood Retextured (501 MB, two nested
+ModLoader loader folders) and Proper Fixes (527 MB, conditional `(optionals)`
+tree, plain and RoSA variants, four `.img` replacements). Both are in the SA
+stress profile (64 mods) with no new structural findings: Jefferson is one
+`modloader/100_…` root, Proper Fixes awaits review as an img-pack and lists 14
+honest OpenIV/manual steps (its `.ide`/`.ipl`/`.col` merge files genuinely need
+hand placement). Preflight afterwards exercised the conflict knowledge base on
+real data — `rules/sa-compat.json` fired "Storyline Improvement and Proper
+Fixes both replace the mission script; do not enable both" — and reported
+accurate review blockers and runtime-layer warnings. No code change this tick;
+F58/F59 remain the open findings.
