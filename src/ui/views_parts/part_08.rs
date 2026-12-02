@@ -89,7 +89,7 @@ impl SanAndreasModUi
                     ModDetailsTab::Conflicts => self.mod_details_conflicts_tab(ui, &id),
                     ModDetailsTab::Roots => self.mod_details_roots_tab(ui, &id),
                     ModDetailsTab::Steps => self.mod_details_steps_tab(ui, &id),
-                    ModDetailsTab::Readme => self.mod_details_readme_tab(ui),
+                    ModDetailsTab::Readme => self.mod_details_readme_tab(ui, &id),
                     ModDetailsTab::Notes => self.mod_details_notes_tab(ui, &id),
                 }
             });
@@ -726,8 +726,30 @@ impl SanAndreasModUi
         }
     }
 
-    fn mod_details_readme_tab(&mut self, ui: &mut egui::Ui)
+    fn mod_details_readme_tab(&mut self, ui: &mut egui::Ui, id: &str)
     {
+        let conflicts = self
+            .state
+            .mods
+            .iter()
+            .find(|item| item.config.id == id)
+            .map(|item| item.config.readme_conflicts.clone())
+            .unwrap_or_default();
+        if !conflicts.is_empty()
+        {
+            ui.strong(format!(
+                "Readme-declared incompatibilities ({})",
+                conflicts.len()
+            ));
+            ui.weak(
+                "Preflight warns when another enabled mod's name or id matches one of these lines.",
+            );
+            for conflict in &conflicts
+            {
+                ui.monospace(&conflict.text).on_hover_text(&conflict.evidence);
+            }
+            ui.separator();
+        }
         let Some(details) = &self.mod_info else {
             return;
         };

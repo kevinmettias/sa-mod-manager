@@ -2358,3 +2358,15 @@ schema documents the field; unit tests cover token matching (generic-word
 negatives, FusionFix and DXVK positives) and conflict-entry extraction, and a
 smoke test proves the preflight warning end to end. Tests 503 unit + 49 smoke;
 clippy 0; gate 397.
+
+Readme-declared incompatibilities reached the mod surfaces. `mod info` now
+lists `readme-declared incompatibilities` (the author's lines with file/line
+evidence; JSON carries the `readme_conflicts` array), and the mod-details
+Readme tab opens with the same list above the readme documents, each line
+showing its evidence on hover — on the real iCEnhancer import that is the
+heading plus the DXVK/FusionFix/shader lines from `Incompatible Mods.txt`.
+The smoke test that proves the preflight warning now also runs `mod info
+alpha --json` and asserts the persisted text and evidence. A 6-second live UI
+render produced no stderr; the tab needs a mod and a tab click, so the new
+section is compile-checked like the rest of the details pane. Tests 503 unit
++ 49 smoke; clippy 0; gate 397.

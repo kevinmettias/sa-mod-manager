@@ -366,6 +366,14 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("  ... and {} more", item.notes.len() - MOD_INFO_NOTE_LIMIT);
         }
     }
+    if !item.readme_conflicts.is_empty()
+    {
+        println!("readme-declared incompatibilities:");
+        for conflict in &item.readme_conflicts
+        {
+            println!("  {} ({})", conflict.text, conflict.evidence);
+        }
+    }
     if !item.manual_payloads.is_empty()
     {
         println!("manual steps:");

@@ -20,6 +20,8 @@ pub(crate) struct ImportedMod
     pub(crate) package_metadata: Vec<PackageMetadata>,
     pub(crate) available_options: Vec<String>,
     pub(crate) notes: Vec<String>,
+    /// Incompatibilities the package's own readme declares.
+    pub(crate) readme_conflicts: Vec<ReadmeConflictEntry>,
     pub(crate) profiles: Vec<String>,
     pub(crate) import_files: Option<usize>,
     pub(crate) import_bytes: Option<u64>,
@@ -68,6 +70,7 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
             package_metadata: config.package_metadata,
             available_options: config.available_options,
             notes: config.notes,
+            readme_conflicts: config.readme_conflicts,
             profiles: member_of,
             import_files: import.as_ref().map(|manifest| manifest.file_count),
             import_bytes: import.as_ref().map(|manifest| manifest.total_bytes),

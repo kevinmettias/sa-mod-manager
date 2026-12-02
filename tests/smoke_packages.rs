@@ -949,5 +949,17 @@ fn preflight_warns_when_a_readme_conflict_names_an_enabled_mod()
             .any(|warning| warning.contains("readme lists") && warning.contains("beta")),
         "{warnings:?}"
     );
+
+    // The same declarations are inspectable on the mod itself.
+    let info = run(&root, &["mod", "info", "alpha", "--json", "--game", &game]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(
+        info["readme_conflicts"][0]["text"],
+        "These mods are NOT compatible with Alpha: -Beta Blocker Mod"
+    );
+    assert!(info["readme_conflicts"][0]["evidence"]
+        .as_str()
+        .expect("evidence")
+        .contains("Incompatible Mods.txt"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
