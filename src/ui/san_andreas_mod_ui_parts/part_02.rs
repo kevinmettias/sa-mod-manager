@@ -94,6 +94,7 @@ impl SanAndreasModUi
             preflight_blocked: false,
             reconstruction_summary: None,
             preset_diff: None,
+            profile_configs: None,
             baseline_summary: None,
             run_plan_summary: None,
             activate_profile: false,

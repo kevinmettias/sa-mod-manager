@@ -524,6 +524,52 @@ impl SanAndreasModUi
                 "Take chosen key=value settings from a losing provider's copy; they run                  as patches after the winner is written.",
             );
             ui.horizontal(|ui| {
+                if ui
+                    .button("Find configs")
+                    .on_hover_text(
+                        "List the profile's key=value configs (ReShade/ENB presets, ini/cfg) with setting counts",
+                    )
+                    .clicked()
+                {
+                    self.load_profile_configs();
+                }
+                if let Some(configs) = self.profile_configs.as_ref()
+                {
+                    ui.weak(format!("{} config(s) listed", configs.len()));
+                }
+            });
+            if let Some(configs) = self.profile_configs.as_ref()
+            {
+                let rows: Vec<(String, String, usize)> = configs
+                    .iter()
+                    .map(|config| {
+                        (
+                            config.target.clone(),
+                            config.providers.join(", "),
+                            config.settings,
+                        )
+                    })
+                    .collect();
+                egui::ScrollArea::vertical()
+                    .id_salt("preset_config_list")
+                    .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for (target, providers, settings) in rows
+                        {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("use").clicked()
+                                {
+                                    self.inputs.preset_target = target.clone();
+                                }
+                                ui.monospace(format!(
+                                    "{target} [{providers}] {settings} setting(s)"
+                                ));
+                            });
+                        }
+                    });
+            }
+            ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.inputs.preset_target)

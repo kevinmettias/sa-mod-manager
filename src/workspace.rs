@@ -65,7 +65,7 @@ pub(crate) use preset_profile::{
     diff_profile_preset, mix_profile_preset,
 };
 pub(crate) use compose::{
-    AssetFilter, ComposeOptions, ComposePick, ConfigFilter, compose_command_line,
+    AssetFilter, ComposeOptions, ComposePick, ConfigFilter, ProfileConfig, compose_command_line,
     compose_package, compose_plan_document, list_profile_assets, list_profile_configs,
     read_compose_plan,
 };

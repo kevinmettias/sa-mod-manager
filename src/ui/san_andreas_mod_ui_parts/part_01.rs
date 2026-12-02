@@ -235,6 +235,8 @@ pub(super) struct SanAndreasModUi
     pub(super) reconstruction_summary: Option<String>,
     /// Last preset diff preview for the Play panel's remix form.
     pub(super) preset_diff: Option<PresetProfileDifference>,
+    /// The profile's key=value configs, loaded on request by the remix form.
+    pub(super) profile_configs: Option<Vec<ProfileConfig>>,
     /// Last baseline create/diff result, shown in Health.
     pub(super) baseline_summary: Option<String>,
     /// Last plan-run preview, shown in the Play panel.

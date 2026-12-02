@@ -1877,3 +1877,13 @@ settings from two providers; ZolikaPatch with 2,146), GTA V 13. The smoke
 fixture checks counts, provider lists, the omitted readme and `--from`
 filtering. The README workbench section lists it. Tests 484 unit + 45 smoke;
 gate at 399.
+
+The Play panel's preset remix form can now discover its inputs: a **Find
+configs** button loads the profile's key=value config inventory (the `configs`
+command's data) and lists each target with its providers and setting count;
+a "use" button fills the target field, so remixing starts from what the profile
+deploys instead of a hand-typed path. The data path is the smoke-tested
+`list_profile_configs` (real SA profile: 122 configs; GTA IV: FusionFix `.ini`
+from two providers, ZolikaPatch with 2,146 settings; GTA V: 13). Live-rendered
+the Play tab for six seconds with empty stderr; preferences restored and probe
+files removed. Window builds warning-free; suite 484 unit + 45 smoke; gate 399.
