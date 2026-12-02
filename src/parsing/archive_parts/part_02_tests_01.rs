@@ -1,4 +1,4 @@
-﻿    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file};
+﻿    use super::{ArchiveBackend, ExtractBudget, PARALLEL_ZIP_TEST_DIRECTORY_MODULUS, PARALLEL_ZIP_TEST_FILE_COUNT, archive_backend, ensure_contained_entry, entry_name_hazard, extract_archive_to_directory, extract_zip_to_directory, is_symlink_mode, list_archive_entries_native, missing_7zip_error_for_package, read_package_text_file, seven_zip_extract_error};
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
 
@@ -223,6 +223,19 @@
             assert_eq!(fs::read_to_string(target.join(name)).expect("the test fixture is created before this assertion reads it"), *content);
         }
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn encrypted_archive_error_names_the_password_route()
+    {
+        let error = seven_zip_extract_error(
+            Path::new("locked.zip"),
+            b"ERROR: The archive is encrypted",
+        )
+        .to_string();
+        assert!(error.contains("password-protected"), "{error}");
+        assert!(error.contains("--password-file"), "{error}");
+        assert!(error.contains("--password-env"), "{error}");
     }
 
     #[test]

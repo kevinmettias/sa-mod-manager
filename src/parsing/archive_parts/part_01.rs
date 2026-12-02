@@ -631,8 +631,16 @@ fn seven_zip_extract_error(package: &Path, stderr: &[u8]) -> AppError
     let lower = text.to_ascii_lowercase();
     if lower.contains("wrong password") || lower.contains("password") || lower.contains("encrypted")
     {
+        let guidance = if archive_password().is_some()
+        {
+            "the supplied password did not open it; check --password-file or --password-env"
+        }
+        else
+        {
+            "re-run with --password-file <path> or --password-env <VAR> (the password is never stored)"
+        };
         return AppError::Tool(format!(
-            "7-Zip could not extract {} because it is password-protected/encrypted, which is not supported",
+            "7-Zip could not extract {}: it is password-protected ({guidance})",
             package.display()
         ));
     }

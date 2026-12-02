@@ -777,3 +777,18 @@ steps were visible only through preflight, `mod info` and `report state`, so
 the conflicts-and-manual-tooling story that F46–F56 built was invisible in the
 UI. Compile- and suite-verified (egui view added beside Install roots; no state
 or schema change).
+
+A GTA V/IV stress batch imported QuantV SinglePlayer, Custom Muzzle Core
+Effects and CityLights into the GTA V profile (33 mods) and the EFLC vehicle
+compatibility files into the GTA IV install (first import went to the wrong
+install; removed and re-imported, and added to the IV stress profile). The SA
+`realistichnye-hd-jeffekty-nextgen` package is a single encrypted `txt.zip`
+inside a plain zip; its import aborted with "…which is not supported" even
+though --password-file/--password-env apply to nested archives too. The
+encryption error now names that route (and says when a supplied password did
+not open the archive), verified end to end with a nested encrypted probe that
+imports with the password. Two open findings recorded: instruction-named path
+prefixes ("Paste to your GTA IV directory/…") are routed correctly but kept as
+source prose (F58), and CityLights' readme-prose choices (HPS vs LED, Manual
+install vs OIV installer) are not detected as families (F59). Tests 428 unit +
+25 smoke, gate held at 400 blocking findings.

@@ -54,6 +54,7 @@ The profile is a test fixture; restore the real profile with
 | 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree became structured choices and its old/backup trees became reference material (F50, partly fixed); stale analysis notes on re-import are fixed (F51) |
 | 23 | GTA V graphics/util: `NaturalVision+Evolve...zip` (7.1 GB: two-part `.oiv` installer, `Optional Add-Ons/<numbered name>/INSTALL/UNINSTALL .oiv` pairs, nested trash-density choices), `300_openiv.zip` / `OpenIVSetup_offline.rar` / bare `ovisetup.exe` (OpenIV tools); `HeapAdjuster-ini` already imported (batch 5) | NaturalVision analyzed only (size); its Deflate64 zip was unreadable by the native reader, now listed and extracted through the 7-Zip fallback (F52). Tool packages are refused with guidance (installer payload for archives, generic unsupported type for a bare `.exe`) |
 | 24 | GTA V graphics (`D:/GTA 5/Graphics`): `V Remastered World 2.0b` (`mods/update/x64/dlcpacks/vremastered/dlc.rpf`), `Sparky's Traffic Overhaul V1.8.1` (Realism and Variety `.oiv`, readme says pick one), `INTER 'QuantV' 2023 ReShade Presets + ENB Settings`, `INTER 'RESHADE PRESETS PACK' 2023` (four named presets, one with a no-letterbox optional), `E.R.O 1.9.4` (`Old ver. 1.9.3/` beside the current `.oiv`), `INTER_Preset_for_Extended_Camera_Settings` (`CameraPresets.xml` + `ExtendedCameraSettings.ini` at the game root) | 6 imported and added to the GTA V `stress-test` profile (30 mods). E.R.O's abbreviated `Old ver. 1.9.3/` was still offered as a step; superseded-folder matching now understands `Old/Previous/Outdated ver` (F55). Sparky's two mutually exclusive `.oiv` files and the RSE pair from batch 11 share a remaining gap: sibling *files* that are alternatives are not grouped (F56, open). The add-on `dlc.rpf` guidance and preset option families behave as intended |
+| 25 | GTA V graphics: `QuantV SinglePlayer 21-12-30` (23 steps; `optionals/` tree with ENB performance-quality presets and named visual presets), `Custom Muzzle Core Effects` (`Optional Extras`, readme notes the NVE core.ypt overwrite), `f94ec8-citylights1_3` (HPS/LED × Low/Medium LOD × Manual/OIV installer); GTA IV `Compatibility Files for EFLC Vehicle Addon Pack` (`Paste to your GTA IV directory/common/data/…`); SA `realistichnye-hd-jeffekty-nextgen` (outer zip whose only entry is an encrypted `txt.zip`) | 4 imported and added (GTA V profile 33 mods; the compatibility files moved to the GTA IV install after the first import went to the wrong install). The encrypted nested archive first aborted with "not supported", though the password route exists; the error now names `--password-file`/`--password-env` and a nested encrypted probe imports with the password (F57). Two open findings: instruction-named path prefixes are kept as source paths (F58) and CityLights' readme-prose choices — HPS vs LED, Manual install vs OIV installer — are not detected as families (F59) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -1018,6 +1019,59 @@ Verified on the real packages: Sparky's pair shares the group
 its four FiveM `.rpf` files stay ungrouped (they are all needed for FiveM);
 NaturalVision's `PART ONE`/`PART TWO` installers are not grouped. Analysis
 test covers a version pair beside sequential parts.
+
+### F57. An encrypted nested archive claimed passwords were unsupported (fixed)
+
+`E:/Mods/GTa Sa/realistichnye-hd-jeffekty-nextgen_1678611309_111318.zip`
+contains a single entry, `txt.zip`, which is password-protected. The outer
+extraction succeeds, then the nested-archive pass fails and aborts the import
+with "7-Zip could not extract … because it is password-protected/encrypted,
+which is not supported" — untrue: `--password-file`/`--password-env` are
+applied to every 7-Zip call, nested archives included, and a nested encrypted
+probe imports correctly with the password supplied.
+
+Fix at the extraction-message layer: the encryption error now says the archive
+is password-protected and names the route — when a password was supplied, that
+it did not open the archive (check the file/env), otherwise to re-run with
+`--password-file`/`--password-env` (never stored). Verified end to end with a
+nested encrypted zip: without a password the message is actionable, with
+`--password-file` the inner files extract (then the probe mod and scratch were
+removed). Unit test covers the message.
+
+### F58. Instruction-named path prefixes are kept as source paths (open)
+
+`E:/Mods/GTA 4/Compatibility Files for EFLC Vehicle Addon Pack-195-1-1-1690468277.zip`
+ships its files under literal instruction folders:
+`Paste to your GTA IV directory/common/data/handling.dat` and
+`…/vehicles.ide`. Installation lands correctly because the destination tail is
+detected (root source `Paste to your GTA IV directory/common` → target
+`common`), but the source path reads as prose and the intent is not explicit.
+
+These packages encode the install instruction in the path itself. Proposed
+layer: detection strips a leading instruction phrase (`paste to`, `copy to`,
+`put in`, `extract to`, `drag and drop` …) followed by a game path, using the
+remainder as the source path and the game-relative tail as the target, with the
+folder name kept as evidence. Not implemented; the current routing is correct
+on this package.
+
+### F59. Readme-prose install choices are not detected (open)
+
+`D:/GTA 5/Graphics/f94ec8-citylights1_3.7z` ships every combination of HPS or
+LED lights × Low/Medium LOD × Manual install or OIV installer, and its readme
+states the model: "File contains two main different install options, HPS
+(4139 lights) and LED (4421 lights). You also have the option to choose
+'Medium LOD' or 'Low LOD'." LOD already forms a quality family, but the light
+set and the install method do not: the package presents 8 manual steps spanning
+all combinations with no HPS/LED or Manual-vs-OIV choice.
+
+Two generalizable gaps: (a) a readme sentence that enumerates "two/three/N
+main … options, X and Y" names alternatives the folder vocabulary does not
+know (a prose counterpart of the `readme.choice-table` insight); (b) an
+install-method pair named `Manual install` / `OIV installer` is an install
+mode just like wrapper/injector, but the marker list only knows `.oiv`-less
+runtimes. Proposed layer: extend the install-mode vocabulary with
+`installer`/`manual` and add a readme-enumerated option-set insight that
+matches the named labels to sibling folders.
 
 ## Open GTA IV findings
 
