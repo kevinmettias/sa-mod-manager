@@ -378,7 +378,11 @@ scattered through policy code. Placement moved first: `target_root` now lives
 in `game.rs` (GTA IV `plugins/`+`scripts/`, GTA V root+`scripts/`, Saints Row
 game root, SA ModLoader/CLEO), and the planner delegates to it; the planner's
 tests and the real SA (93 roots / 4,135 files) and GTA IV (79 / 763) plans are
-unchanged.
+unchanged. Overlay recognition moved next: `overlay_target` on the adapter
+decides whether a source already carries a tree the game uses (GTA IV
+`update/`/`common/`/`plugins/` with container aliases, GTA V's overlay folders
+with root aliases, Saints Row's `Mods/`/`packfiles/`/`cache/`) or is ordinary
+payload, replacing the planner-side dispatch.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

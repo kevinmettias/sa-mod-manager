@@ -1606,3 +1606,15 @@ roots / 4,135 files / 0 missing and GTA IV 79 / 763 / 0, exactly the health
 audit numbers. The rule is recorded in `expanded-scope.md` as the layer test for
 future game-specific work. Tests 471 unit + 42 smoke; gate held at 400 blocking
 findings.
+
+The strategy rule reached overlay recognition: `GameAdapterId::overlay_target`
+now owns the per-game question "does this source already carry a tree the
+install uses, and where does it land" — GTA IV's `update/`/`common/`/`plugins/`
+folders with `GTAIV`/`IV`/`EFLC` container aliases, GTA V's overlay folders
+with root aliases, Saints Row's `Mods/`/`packfiles/`/`cache/` — with the
+adapter helpers moved beside the method in `game.rs`; the planner's
+`adapter_overlay_target` is a one-line delegation. The planner's eight GTA IV
+overlay tests now call the strategy directly, a new unit test pins GTA V, SR
+and SA behaviour, and the real plans are unchanged (SA 93 roots / 4,135 files,
+GTA IV 79 / 763, zero missing). Tests 472 unit + 42 smoke; gate held at 400
+blocking findings.

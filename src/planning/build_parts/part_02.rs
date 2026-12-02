@@ -126,31 +126,31 @@ mod tests
         assert_eq!(target_root_for(&TargetKind::Scripts, &game, "pkg"), game.join("scripts"));
         assert_eq!(target_root_for(&TargetKind::Bootstrap, &game, "pkg"), game);
         assert_eq!(
-            gta_iv_overlay_target(&game, "update/pc"),
+            GameAdapterId::GtaIv.overlay_target(&game, "update/pc"),
             Some(game.join("update").join("pc"))
         );
         assert_eq!(
-            gta_iv_overlay_target(&game, "update"),
+            GameAdapterId::GtaIv.overlay_target(&game, "update"),
             Some(game.join("update"))
         );
-        assert_eq!(gta_iv_overlay_target(&game, "plugins"), Some(game.join("plugins")));
-        assert_eq!(gta_iv_overlay_target(&game, "docs"), None);
+        assert_eq!(GameAdapterId::GtaIv.overlay_target(&game, "plugins"), Some(game.join("plugins")));
+        assert_eq!(GameAdapterId::GtaIv.overlay_target(&game, "docs"), None);
         // Wrapper prefixes do not hide the game tree.
         assert_eq!(
-            gta_iv_overlay_target(&game, "Some Mod/Main Files/common"),
+            GameAdapterId::GtaIv.overlay_target(&game, "Some Mod/Main Files/common"),
             Some(game.join("common"))
         );
         // Install-container aliases are stripped, not nested.
         assert_eq!(
-            gta_iv_overlay_target(&game, "GTAIV/pc"),
+            GameAdapterId::GtaIv.overlay_target(&game, "GTAIV/pc"),
             Some(game.join("pc"))
         );
         assert_eq!(
-            gta_iv_overlay_target(&game, "EFLC/TBoGT/common"),
+            GameAdapterId::GtaIv.overlay_target(&game, "EFLC/TBoGT/common"),
             Some(game.join("TBoGT").join("common"))
         );
         assert_eq!(
-            gta_iv_overlay_target(&game, "Responsive Plus/IV/common"),
+            GameAdapterId::GtaIv.overlay_target(&game, "Responsive Plus/IV/common"),
             Some(game.join("common"))
         );
 

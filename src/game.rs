@@ -685,6 +685,112 @@ fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
     };
 }
 
+/// Overlay strategy: whether a package source already carries a tree this
+/// game's install uses (`common/...`, `update/...`, `Mods/<mod>`, ...) and
+/// where that tree lands. `None` means the source is ordinary payload.
+impl GameAdapterId
+{
+    pub(crate) fn overlay_target(self, game_root: &Path, source: &str) -> Option<PathBuf>
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => gta_iv_overlay_target(game_root, source),
+            GameAdapterId::GtaV => gta_v_overlay_target(game_root, source),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                saints_row_overlay_target(game_root, source)
+            }
+            GameAdapterId::GtaSa => None,
+        };
+    }
+}
+
+/// A Saints Row package that carries a `Mods/`, `packfiles/` or (Remastered)
+/// `cache/` tree keeps that tree; `Mods/<mod>` is how SR2's Juiced patch
+/// discovers its mods, and Remastered keeps its `.vpp_pc` archives in `cache/`.
+fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    let normalized = normalize_path(source);
+    let first = normalized.split('/').next()?.to_ascii_lowercase();
+    if first != "mods" && first != "packfiles" && first != "cache"
+    {
+        return None;
+    }
+    return Some(game_root.join(&normalized));
+}
+
+/// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
+/// `lml/`, ...) keeps the whole overlay-relative prefix, whether the tree sits
+/// at the archive root or under an author/locale wrapper folder.
+fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    const OVERLAY_FOLDERS: [&str; 9] = [
+        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye",
+    ];
+    const ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
+    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
+}
+
+/// A package that already carries a GTA IV game-folder tree (`update/`,
+/// `common/`, `plugins/`, ...) keeps that tree: its contents are copied into the
+/// matching folder rather than flattened into the game root.
+///
+/// `GTAIV`, `IV` and `EFLC` are *container* names for the install itself (or an
+/// episode set stored at the install root), so they are stripped: `GTAIV/pc`
+/// means `pc`, and `EFLC/TBoGT/common` means `TBoGT/common`. Wrapper prefixes
+/// before either kind of folder (`Some Mod/Main Files/common`) do not matter;
+/// the tree is found at any depth.
+fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
+{
+    const OVERLAY_FOLDERS: [&str; 8] = [
+        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
+    ];
+    const ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
+    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
+}
+
+/// Find the first path segment that names an overlay folder or a root alias.
+/// An overlay folder keeps everything from that segment onward; a root alias is
+/// dropped, leaving the install-relative suffix. Wrapper segments before the
+/// match are ignored, so `Author/Main Files/common` is the `common` tree.
+fn nested_overlay_target(
+    game_root: &Path,
+    source: &str,
+    root_aliases: &[&str],
+    overlay_folders: &[&str],
+) -> Option<PathBuf>
+{
+    let normalized = normalize_path(source);
+    let parts: Vec<&str> = normalized
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    for (index, part) in parts.iter().enumerate()
+    {
+        let lower = part.to_ascii_lowercase();
+        if root_aliases
+            .iter()
+            .any(|alias| alias.eq_ignore_ascii_case(&lower))
+        {
+            let suffix = parts[index + 1..].join("/");
+            if suffix.is_empty()
+            {
+                return Some(game_root.to_path_buf());
+            }
+            return Some(game_root.join(suffix));
+        }
+        if overlay_folders
+            .iter()
+            .any(|folder| folder.eq_ignore_ascii_case(&lower))
+        {
+            return Some(game_root.join(parts[index..].join("/")));
+        }
+    }
+    return None;
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -833,6 +939,28 @@ mod tests
         assert_eq!(
             GameAdapterId::GtaSa.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
             root.join("CLEO").join("cleo_plugins")
+        );
+    }
+
+    #[test]
+    fn overlay_recognition_is_an_adapter_strategy()
+    {
+        let root = PathBuf::from("game");
+        assert_eq!(
+            GameAdapterId::GtaV.overlay_target(&root, "update/update.rpf"),
+            Some(root.join("update").join("update.rpf"))
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3.overlay_target(&root, "Mods/MyMod/x.xtbl"),
+            Some(root.join("Mods").join("MyMod").join("x.xtbl"))
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3.overlay_target(&root, "optional_mod_stuff/x.xtbl"),
+            None
+        );
+        assert_eq!(
+            GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
+            None
         );
     }
 }
