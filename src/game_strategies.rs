@@ -445,18 +445,22 @@ fn trim_path_tail(text: &str) -> &str
     let mut end = text.len();
     for (index, character) in text.char_indices()
     {
-        if matches!(character, '.') && text[index..].starts_with("...")
-        {
-            end = index;
-            break;
-        }
         if matches!(character, ',' | ';' | ')' | ']' | '"' | '\'')
         {
             end = index;
             break;
         }
     }
-    return text[..end]
+    let tail = &text[..end];
+    let lower = tail.to_ascii_lowercase();
+    // Prose after the path ("…\dlcpacks and copy the files") is not part of it.
+    let prose = [" and ", " then ", " to ", " into ", " from ", " with ", " so ", " for "]
+        .iter()
+        .filter_map(|phrase| lower.find(phrase))
+        .filter(|index| lower[..*index].contains('/'))
+        .min()
+        .unwrap_or(tail.len());
+    return tail[..prose]
         .trim()
         .trim_end_matches(['.', ',', ';', ':', ')', ']', '"', '\'']);
 }
@@ -634,5 +638,72 @@ mod strategy_boundary_tests
                 "{name} matches game ids directly; ask the GameAdapterId strategy instead: {offending:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod readme_path_tests
+{
+    use super::*;
+
+    fn relative(adapter: GameAdapterId, line: &str) -> Option<String>
+    {
+        let root = Path::new("C:/GameRoot");
+        return adapter
+            .readme_path_target(root, line)
+            .and_then(|path| {
+                path.strip_prefix(root)
+                    .ok()
+                    .map(|relative| relative.to_path_buf())
+            })
+            .map(|path| {
+                path.to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/")
+            });
+    }
+
+    #[test]
+    fn absolute_readme_paths_map_to_game_relative_targets()
+    {
+        assert_eq!(
+            relative(GameAdapterId::GtaV, r"copy to x:\Grand Theft Auto V\update\x64\dlcpacks").as_deref(),
+            Some("update/x64/dlcpacks")
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks).").as_deref(),
+            Some("update/x64/dlcpacks"),
+            "closing punctuation is not part of the path"
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, r"x:\Grand Theft Auto V\update\x64\dlcpacks and copy the files").as_deref(),
+            Some("update/x64/dlcpacks"),
+            "prose after the path is not part of it"
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, "mods/update/x64/dlcpacks/mycar").as_deref(),
+            Some("mods/update/x64/dlcpacks/mycar")
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaIv, "GTAIV/pc/data").as_deref(),
+            Some("pc/data")
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaSa, r"x:\Games\GTA San Andreas\data\maps").as_deref(),
+            Some("data/maps")
+        );
+        assert_eq!(
+            relative(GameAdapterId::SaintsRow3, "mods/MyMod/file.vpp_pc").as_deref(),
+            Some("mods/MyMod/file.vpp_pc")
+        );
+    }
+
+    #[test]
+    fn ordinary_prose_does_not_invent_a_path_target()
+    {
+        assert_eq!(relative(GameAdapterId::GtaSa, "copy the data folder"), None);
+        assert_eq!(
+            relative(GameAdapterId::GtaV, "install the scripts folder manually"),
+            None
+        );
     }
 }

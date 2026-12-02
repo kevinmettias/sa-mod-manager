@@ -1912,3 +1912,16 @@ cleanup, the real `save-july-2026` profile to restore when the stress run is
 declared finished, and `F:\build\stress` (2.5 MB) to delete then. All four
 in-scope installs currently have `stress-test` active (SR3 Remastered has no
 active profile and is not part of the run).
+
+### F85. Prose after a readme path leaked into the destination (fixed)
+
+F84 mapped literal readme paths, but the tail after a path was only trimmed at
+closing punctuation: a line such as `…\dlcpacks and copy the files` would have
+produced a destination containing the prose. The tail now also stops at prose
+connectors (` and `, ` then `, ` to `, ` into `, ` from `, ` with `, ` so `,
+` for `) once a slash has been seen, then trims trailing punctuation. A
+game-strategies test module covers GTA V (drive + alias, closing punctuation,
+trailing prose, forward-slash path), GTA IV (`GTAIV/pc` → `pc/data`), SA
+(`…\GTA San Andreas\data\maps` → `data/maps`), Saints Row (`mods/…`), and the
+negatives (plain "copy the data folder", "install the scripts folder
+manually"), so ordinary prose cannot invent a destination.

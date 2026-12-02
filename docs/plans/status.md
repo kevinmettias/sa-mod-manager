@@ -2749,3 +2749,10 @@ the two historical `run-save-july-2026-*` journals on SA, restoring
 `save-july-2026`, and deleting `F:\build\stress` — all left untouched. All four
 in-scope installs have `stress-test` active. Recorded in `stress-test.md`; no
 code change. Tests 523 unit + 50 smoke; clippy 0; gate 397.
+
+Readme literal-path mapping was hardened: the tail after the path now stops at
+prose connectors and closing punctuation before trimming, so `…\dlcpacks and
+copy the files` maps to `update/x64/dlcpacks` rather than a destination with
+prose in it. A new `game_strategies` test module covers GTA V (drive/alias,
+punctuation, prose, forward-slash), GTA IV alias, SA absolute path, Saints Row
+`mods/`, and prose negatives. Tests 525 unit + 50 smoke; clippy 0; gate 397.
