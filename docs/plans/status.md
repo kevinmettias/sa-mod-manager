@@ -929,3 +929,16 @@ root outside a `modloader/` tree is `direct_managed`). The only remaining open
 items are owner-gated (F43's identity-root decision and the end-of-run
 cleanup) plus re-importing `sa_mixsets` when its password is supplied.
 Suite and gate unchanged (436 unit + 25 smoke, 400 blocking).
+
+A health audit ran across all five stress installs after the vocabulary
+changes. `doctor`: SA, GTA IV, SR2 and SR3 are 0 errors / 0 warnings; GTA V
+keeps its two known install-state warnings (no ASI loader, missing
+ScriptHookV.dll) with provider hints. `preflight` JSON parses for every
+profile (SA 8/12, IV 20/29, V 9/26, SR2 3/3, SR3 0/1 blockers/warnings — the
+blockers are deliberately unreviewed packages). `conflicts`: SA 1, IV 162 file
+conflicts plus 5 external-tool collisions, SR2 3, SR3 0. The audit surfaced
+one false positive in the new collision report: GTA V flagged `Uninstaller.oiv`
+shared by two unrelated mods; uninstall steps are now excluded from collision
+grouping (like save data), and the profile reports none while IV's FusionFix
+collisions remain. Suite 436 unit + 25 smoke, gate held at 400 blocking
+findings; audit results recorded under Verification in stress-test.md.

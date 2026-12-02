@@ -412,8 +412,10 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
         for payload in *payloads
         {
             // Save data goes to the user's save folder; two mods shipping a
-            // save are alternatives, but they are not applied anywhere.
-            if payload.tool == "game saves"
+            // save are alternatives, but they are not applied anywhere. An
+            // uninstaller is a removal step, and unrelated mods often name
+            // theirs `Uninstaller.oiv`; a shared name is not a shared target.
+            if payload.tool == "game saves" || payload.tool == "uninstall"
             {
                 continue;
             }
@@ -973,15 +975,24 @@ mod tests
         let second = vec![payload(
             "UPDATE/gtaiv.eflc.fusionfix/iv/GTAIV.FusionFix.img",
         )];
+        let uninstall = vec![ManualPayload {
+            path: "update/GTAIV.EFLC.FusionFix/IV/GTAIV.FusionFix.img".to_string(),
+            tool: "uninstall".to_string(),
+            reason: String::new(),
+            readme_evidence: None,
+            choice_group: None,
+        }];
         let mods = vec![
             ("a".to_string(), first.as_slice()),
             ("b".to_string(), second.as_slice()),
+            ("c".to_string(), uninstall.as_slice()),
         ];
         let collisions = manual_step_collisions_from(&mods);
-        assert_eq!(collisions.len(), 1, "only the shared path collides");
+        assert_eq!(collisions.len(), 1, "only the shared install path collides");
         assert_eq!(
             collisions[0].providers,
-            vec!["a".to_string(), "b".to_string()]
+            vec!["a".to_string(), "b".to_string()],
+            "uninstallers are removal steps, not shared targets"
         );
     }
 

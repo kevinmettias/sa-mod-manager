@@ -1145,6 +1145,13 @@ more than one mod; apply one" with examples. Verified on the real profile: five
 shared paths across the three FusionFix versions plus `vulkan.dll`. Unit test
 covers the case-insensitive grouping.
 
+Follow-up from the health audit: the GTA V profile reported one collision —
+`Uninstaller.oiv` shared by two unrelated mods. Uninstallers are removal steps,
+and unrelated packages often use that generic name; a shared name is not a
+shared target. Save data and uninstall steps are both excluded from collision
+grouping (unit test covers the uninstall case); the GTA V profile now reports
+none, while the IV FusionFix collisions remain.
+
 
 ## Open GTA IV findings
 
@@ -1208,3 +1215,22 @@ covers the case-insensitive grouping.
   bootstrap).
 - Live re-import with `--refresh-roots` updated the five affected configs;
   `generated_roots` is present in each.
+
+## Health audit (after the stress run)
+
+Run across all five stress installs (SA 64 mods, GTA IV 35, GTA V 33, SR2 4,
+SR3 2):
+
+- `doctor`: SA, GTA IV, SR2, SR3 report 0 errors / 0 warnings; GTA V reports
+  its two known install-state warnings (no ASI loader, `ScriptHookV.dll`
+  missing) with provider hints.
+- `preflight stress-test --json`: SA 8 blockers / 12 warnings, GTA IV 20/29,
+  GTA V 9/26, SR2 3/3, SR3 0/1 — blockers are the deliberately unreviewed
+  img-pack/installer packages, warnings are manual steps, runtime-layer skips
+  and conflict summaries.
+- `conflicts`: SA 1 file conflict, GTA IV 162 file conflicts + 5 external-tool
+  collisions (FusionFix versions), GTA V 0 after the uninstaller exclusion
+  below, SR2 3, SR3 0.
+- `report state --json` parses on every profile (warnings go to stderr), and
+  each mod entry carries targets, manual steps, option groups and readme
+  constraints.
