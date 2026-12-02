@@ -302,6 +302,13 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+The bootstrap-provider hint now covers every adapter: SA's missing runtime-layer
+checks (ModLoader/CLEO/ASI-loader files) and GTA IV's ASI-loader, ScriptHook and
+ScriptHookDotNet findings name the imported library mod that contains the
+missing file when one exists, with the same "enable it and run prepare-run"
+guidance as GTA V. Healthy installs are unchanged (both still 0 warnings);
+unit test covers the SA case.
+
 A UI parity pass surfaced two more pieces of recorded data: the Play panel's
 run-preview summary now says how many mods offer option groups (content
 included only when chosen at import), and the Install-roots tab lists a mod's

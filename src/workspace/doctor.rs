@@ -1075,13 +1075,22 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
             .push(&mut findings);
         }
         None => {
+            let providers = library_bootstrap_providers(game_root, &["dinput8.dll", "dsound.dll"]);
+            let detail = if providers.is_empty() {
+                "ASI plugins under plugins/ will not load without one.".to_string()
+            } else {
+                format!(
+                    "ASI plugins under plugins/ will not load without one. {}",
+                    provider_hint(&providers)
+                )
+            };
             FindingDraft::new(
                 "bootstrap",
                 "gta-iv.asi_loader_missing",
                 Severity::Warning,
                 "No dinput8.dll or dsound.dll ASI loader found",
             )
-            .detail("ASI plugins under plugins/ will not load without one.")
+            .detail(detail)
             .push(&mut findings);
         }
     }
@@ -1557,6 +1566,16 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
     }
     if !loader_present(&["ScriptHookDotNet.asi"])
     {
+        let providers = library_bootstrap_providers(game_root, &["ScriptHookDotNet.asi"]);
+        let base = "`.net.dll` scripts load only through ScriptHookDotNet; without it they never run.";
+        let detail = if providers.is_empty()
+        {
+            base.to_string()
+        }
+        else
+        {
+            format!("{base} {}", provider_hint(&providers))
+        };
         FindingDraft::new(
             "scripts",
             "gta-iv.scripts.missing_dotnet_loader",
@@ -1565,20 +1584,30 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
                 "{net_scripts} ScriptHookDotNet script(s) present but ScriptHookDotNet.asi is missing"
             ),
         )
-        .detail("`.net.dll` scripts load only through ScriptHookDotNet; without it they never run.")
+        .detail(detail)
         .evidence(vec![scripts.display().to_string()])
         .fix("Install ScriptHookDotNet.asi under plugins/ (it also needs ScriptHook.dll).")
         .push(findings);
     }
     if !loader_present(&["ScriptHook.dll"])
     {
+        let providers = library_bootstrap_providers(game_root, &["ScriptHook.dll"]);
+        let base = "ScriptHookDotNet depends on the ScriptHook.dll native loader.";
+        let detail = if providers.is_empty()
+        {
+            base.to_string()
+        }
+        else
+        {
+            format!("{base} {}", provider_hint(&providers))
+        };
         FindingDraft::new(
             "scripts",
             "gta-iv.scripts.missing_scripthook",
             Severity::Warning,
             "ScriptHook.dll is missing; ScriptHookDotNet scripts will not load",
         )
-        .detail("ScriptHookDotNet depends on the ScriptHook.dll native loader.")
+        .detail(detail)
         .fix("Place ScriptHook.dll in the game root or plugins/.")
         .push(findings);
     }
@@ -1779,8 +1808,17 @@ fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>
         {
             continue;
         }
+        let providers = library_bootstrap_providers(game_root, &[relative]);
+        let detail = if providers.is_empty() {
+            format!("{relative} is required by the runtime layer.")
+        } else {
+            format!(
+                "{relative} is required by the runtime layer. {}",
+                provider_hint(&providers)
+            )
+        };
         FindingDraft::new("bootstrap", &format!("bootstrap.{relative}.missing"), severity, title)
-            .detail(format!("{} is required by the runtime layer.", relative))
+            .detail(detail)
             .evidence(vec![game_root.join(relative).display().to_string()])
             .push(findings);
     }
@@ -2736,6 +2774,46 @@ mod tests
         let providers = super::library_bootstrap_providers(&root, &["ScriptHookV.dll"]);
         assert_eq!(providers, vec![("shv".to_string(), "scripthookv.dll".to_string())]);
         assert!(super::library_bootstrap_providers(&root, &["version.dll"]).is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn missing_sa_bootstrap_names_an_imported_provider()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-sa-provider-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("library").join("loader").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("vorbisFile.dll"), b"dll").expect("write fixture");
+        let dir = state_directory(&root).join("mods").join("loader");
+        fs::create_dir_all(&dir).expect("create fixture");
+        let document = serde_json::json!({
+            "version": 1,
+            "id": "loader",
+            "package": "x",
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": []
+        });
+        fs::write(dir.join("mod.json"), serde_json::to_string(&document).expect("json"))
+            .expect("write fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        let finding = report
+            .findings
+            .iter()
+            .find(|finding| finding.id == "bootstrap.vorbisFile.dll.missing")
+            .expect("missing loader finding");
+        assert!(
+            finding.detail.contains("imported mod `loader`"),
+            "detail: {}",
+            finding.detail
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
