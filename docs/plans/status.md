@@ -964,3 +964,13 @@ ships no documentation. With this, every size-feasible package on the scanned
 drives is imported; only `Radio.Restoration.Mod` (1 GB, OpenIV `.dat`
 resources) remains analyze-only by the earlier size decision. Suite and gate
 unchanged (436 unit + 25 smoke, 400 blocking).
+
+The last size-deferred package was re-examined: `Radio.Restoration.Mod` (1 GB)
+is not a set of OpenIV `.dat` resources to import but the standalone
+`IVCERadioRestoration.exe` tool with its `Resources/` data (including a bundled
+`7za.exe`). Import refuses it with the standalone-tool guidance (the same
+generalized gate as F44), which is the correct outcome; the stress records now
+say so instead of "analyze-only by size". With this, every package on the
+scanned drives is either imported, refused with a named reason, or blocked on
+supplied credentials (`sa_mixsets`), and no size deferrals remain. Suite and
+gate unchanged (436 unit + 25 smoke, 400 blocking).
