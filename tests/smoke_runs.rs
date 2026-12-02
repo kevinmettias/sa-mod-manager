@@ -852,6 +852,78 @@ fn gta_v_scripts_archive_installs_into_scripts_folder()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Two mods that would both apply the same external-tool step are reported by
+/// `conflicts --json` as one shared path with both providers (F61).
+#[test]
+fn conflicts_json_reports_shared_external_tool_steps()
+{
+    let root = temp_root("step-collisions");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let state = root.join(".sa-mod-manager");
+    let mut configs = Vec::new();
+    for id in ["first", "second"]
+    {
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create mod dir");
+        let config_path = dir.join("mod.json");
+        let document = serde_json::json!({
+            "version": 1,
+            "id": id,
+            "package": "x",
+            "enabled": true,
+            "install_roots": [],
+            "manual_payloads": [{
+                "path": "update/update.rpf/common/data/vehicles.meta",
+                "tool": "OpenIV",
+                "reason": "game archive content must be inserted with OpenIV",
+            }]
+        });
+        fs::write(
+            &config_path,
+            serde_json::to_string_pretty(&document).expect("serialize config"),
+        )
+        .expect("write config");
+        configs.push(config_path);
+    }
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "steps",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "first", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
+            {"id": "second", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+        ]
+    });
+    fs::write(
+        state.join("profiles").join("steps.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+
+    let output = run(&root, &["conflicts", "steps", "--game", &game, "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflicts report");
+    assert_eq!(report["conflicts"].as_array().expect("conflicts").len(), 0);
+    let collisions = report["manual_step_collisions"]
+        .as_array()
+        .expect("manual step collisions");
+    assert_eq!(collisions.len(), 1);
+    assert_eq!(
+        collisions[0]["path"],
+        "update/update.rpf/common/data/vehicles.meta"
+    );
+    let providers: Vec<&str> = collisions[0]["providers"]
+        .as_array()
+        .expect("providers")
+        .iter()
+        .filter_map(|provider| provider.as_str())
+        .collect();
+    assert_eq!(providers, vec!["first", "second"]);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// The NaturalVision-shaped package (stress batch 23) imports as manual
 /// OpenIV steps: cumulative installer parts, an INSTALL/UNINSTALL pair, and
 /// density choice folders recorded as options.

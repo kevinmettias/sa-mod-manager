@@ -1471,3 +1471,15 @@ than changed code: the health audit section gained the dated re-audit, and
 analysis/smoke test) with two visible gaps (encrypted `sa_mixsets` fixture, F61
 multi-version collision fixture). Tests unchanged at 462 unit + 39 smoke; gate
 held at 400 blocking findings.
+
+External-tool collisions reached the machine-readable surface: `conflicts
+--json` now emits one document with the profile, copied-file `conflicts` and
+`manual_step_collisions`, so a tool sees the F61 case (two mods naming the same
+external-tool step) without scraping text. The collector gained its first
+tests: unit cases for case/backslash normalization and for the deliberate
+exclusions (uninstall and game-save steps never collide), plus a smoke test
+with two mods sharing an `update/update.rpf` step. Verified on the real GTA IV
+profile: 162 file conflicts and the five FusionFix `.img`/`vulkan.dll` step
+collisions with all three provider versions listed. The E1 fixture inventory
+now maps the F61 shape to these tests and the gap note no longer lists it.
+Tests 464 unit + 40 smoke; gate held at 400 blocking findings.

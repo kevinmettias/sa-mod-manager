@@ -54,11 +54,13 @@ unit test, `S` = smoke test through the real binary):
 | SA texture/asset libraries (stress profile) | loose `txd`/`dff` targets | S `compose_builds_a_package_from_picked_files_with_provenance` (winner/`--from`/`--skip`/plan) |
 | GTA IV handling/EFLC builds (batch 27) | per-vehicle token tables, line overrides | S `conflicts_diff_reports_lines_for_every_text_conflict`; real-state `explain`/`conflicts --diff` |
 | MO2/LOOT/Bethesda lists (interop) | `modlist.txt`, `plugins.txt`, LOOT YAML | S `loot_order_import_applies_rules_and_reports_a_missing_target`, `order_export_writes_tool_lists_and_round_trips_through_mo2` |
+| FusionFix versions (batch 27, F61) | `.img` external-tool steps shared across versions | A `shared_external_tool_paths_collide_after_normalization`, `uninstall_and_save_steps_never_collide`; S `conflicts_json_reports_shared_external_tool_steps` |
 
 Gaps left visible by the inventory: no synthetic fixture for the encrypted
-`sa_mixsets` path (password handling is unit/`--password-file` covered only),
-and no fixture for the GTA IV FusionFix multi-version external-tool collision
-(F61 is exercised on real state, not a fixture).
+`sa_mixsets` path (password handling is unit/`--password-file` covered only).
+External-tool collisions are now fixture-covered, and `conflicts --json` reports
+them beside file conflicts (`manual_step_collisions`), matching the real GTA IV
+profile's five FusionFix step collisions.
 
 Fixtures added so far reproduce real packages named in comments: the Fluffy
 `modinfo.ini` package, ReShade preset mixing (QuantV), a NaturalVision-shaped

@@ -1950,3 +1950,63 @@ mod single_value_patch_tests
         assert_eq!(operation["value"], "2");
     }
 }
+
+#[cfg(test)]
+mod manual_step_collision_tests
+{
+    use super::*;
+
+    fn payload(path: &str, tool: &str) -> ManualPayload
+    {
+        return ManualPayload {
+            path: path.to_string(),
+            tool: tool.to_string(),
+            reason: String::new(),
+            readme_evidence: None,
+            choice_group: None,
+        };
+    }
+
+    #[test]
+    fn shared_external_tool_paths_collide_after_normalization()
+    {
+        let first = vec![payload("Update\\Update.rpf/common/data/x.ymt", "OpenIV")];
+        let second = vec![payload("update/update.rpf/common/data/x.ymt", "OpenIV")];
+        let mods = vec![
+            ("beta".to_string(), second.as_slice()),
+            ("alpha".to_string(), first.as_slice()),
+        ];
+        let collisions = manual_step_collisions_from(&mods);
+        assert_eq!(collisions.len(), 1);
+        assert_eq!(
+            collisions[0].path.to_ascii_lowercase(),
+            "update/update.rpf/common/data/x.ymt"
+        );
+        assert_eq!(
+            collisions[0].providers,
+            vec!["alpha".to_string(), "beta".to_string()]
+        );
+    }
+
+    #[test]
+    fn uninstall_and_save_steps_never_collide()
+    {
+        let first = vec![
+            payload("Uninstaller.oiv", "uninstall"),
+            payload("save.ini", "game saves"),
+            payload("same.dll", "manual placement"),
+        ];
+        let second = vec![
+            payload("Uninstaller.oiv", "uninstall"),
+            payload("save.ini", "game saves"),
+        ];
+        let mods = vec![
+            ("alpha".to_string(), first.as_slice()),
+            ("beta".to_string(), second.as_slice()),
+        ];
+        assert!(
+            manual_step_collisions_from(&mods).is_empty(),
+            "removal and save steps are alternatives, not shared targets"
+        );
+    }
+}

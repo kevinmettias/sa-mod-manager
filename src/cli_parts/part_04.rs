@@ -276,9 +276,17 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         return Ok(());
     }
     let conflicts = collect_profile_conflicts(&game_root, &profile)?;
+    let collisions = collect_manual_step_collisions(&game_root, &profile)?;
     if json
     {
-        let text = serde_json::to_string_pretty(&conflicts)
+        // One document for the whole conflict picture: copied-file conflicts
+        // and the external-tool steps two mods would both apply.
+        let document = serde_json::json!({
+            "profile": profile,
+            "conflicts": conflicts,
+            "manual_step_collisions": collisions,
+        });
+        let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
         println!("{text}");
         return Ok(());
@@ -315,7 +323,6 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             );
         }
     }
-    let collisions = collect_manual_step_collisions(&game_root, &profile)?;
     if !collisions.is_empty()
     {
         println!(
