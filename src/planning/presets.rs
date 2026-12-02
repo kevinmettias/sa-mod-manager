@@ -111,9 +111,19 @@ fn entry_id(entry: &PresetEntry) -> String
 }
 
 /// Whether a `--only` selector names this entry. A selector may be
-/// `Section/Key`, or a bare `Key` that matches in any section.
+/// `Section/Key`, a bare `Key` that matches in any section, `Section/*` for
+/// every setting in one section (adding keys the base lacks), or `*` for
+/// every setting in the overlay.
 fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
 {
+    if selector == "*"
+    {
+        return true;
+    }
+    if let Some(section) = selector.strip_suffix("/*")
+    {
+        return entry.section.as_deref() == Some(section);
+    }
     if entry.key == selector
     {
         return true;
@@ -444,6 +454,24 @@ mod tests
         assert!(only.text.contains("Sky=0"), "unselected settings are untouched");
         assert!(only.text.contains("Sharp=1"));
         assert_eq!(only.applied, 1);
+    }
+
+    #[test]
+    fn a_section_wildcard_selects_every_setting_in_the_section()
+    {
+        let base = "[EFFECT]\nA=1\nB=1\n[SHADOW]\nC=1\n";
+        let overlay = parse_preset("[EFFECT]\nA=2\nB=2\nD=9\n[SHADOW]\nC=2\n");
+        let mixed = mix_presets(base, &overlay, &["EFFECT/*".to_string()]);
+        assert!(mixed.text.contains("A=2"));
+        assert!(mixed.text.contains("B=2"));
+        assert!(mixed.text.contains("C=1"), "other sections are untouched");
+        assert!(mixed.text.contains("D=9"), "new keys in the section are added");
+        assert_eq!(mixed.applied, 3);
+        assert!(mixed.unmatched_selectors.is_empty());
+
+        let every = mix_presets(base, &overlay, &["*".to_string()]);
+        assert!(every.text.contains("C=2"));
+        assert!(every.unmatched_selectors.is_empty());
     }
 
     #[test]

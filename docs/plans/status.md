@@ -1299,3 +1299,17 @@ contributing BloomQuality (three settings applied, unselected settings
 untouched). Unit tests cover pick order and newer-version refusal, and the
 smoke suite runs the plan, dry run and JSON report end to end. Tests 456 unit +
 34 smoke; gate held at 400 blocking findings.
+
+Preset selectors gained whole-section and whole-overlay forms: `--only
+Section/*` matches every setting the overlay has in that section (including
+keys the base lacks, so a complete quality block can move in one selector) and
+`--only *` matches the entire overlay, distinct from passing no `--only`
+(which takes only settings the base already has). One matcher change covers
+every consumer — `preset mix`, mix-plan picks, `mix-profile`, export-patches
+and diff-profile — and unmatched selectors still report. Unit test covers the
+section wildcard (values replaced, new key added, other sections untouched,
+`*` applying a different section too); the smoke preset test now also takes a
+whole `GENERAL/*` section. Verified on the real GTA IV ENB pair: `EFFECT/*`
+from the simple ENB applied its two differing switches and left base-only
+EFFECT keys alone. Tests 457 unit + 34 smoke; gate held at 400 blocking
+findings.

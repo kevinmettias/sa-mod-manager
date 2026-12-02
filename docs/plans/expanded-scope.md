@@ -102,6 +102,14 @@ settings applied, every unselected setting untouched), with a newer plan
 version refused and a smoke test running the plan, a dry run and the JSON
 report.
 
+Selectors are gate-level too: `--only Section/*` takes every setting the
+overlay has in one section (adding keys the base lacks, which is how a whole
+quality block moves between presets) and `--only *` takes the entire overlay,
+in every command that accepts `--only` (mix, mix-plan picks, mix-profile,
+export-patches, diff-profile). Verified on the real ENB pair: `EFFECT/*` from
+the simple ENB applied its two differing EFFECT switches
+(`EnableBloom`, `EnableSkyLighting`) and left base-only EFFECT keys alone.
+
 Next slice for E2: a UI surface for diff/mix (the mod-details window or the
 Play panel) and recognizing ENB's non-`=` files (e.g. `enblocal.ini` is plain
 ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already covered)

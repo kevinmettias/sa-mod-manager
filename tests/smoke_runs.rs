@@ -1889,6 +1889,24 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
     assert!(!mixed.contains("Technique=Levels"), "only the selection applies");
     assert!(mixed.contains("; base preset"), "layout is preserved");
 
+    // A section wildcard takes every setting the overlay has in that section.
+    run(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--output",
+            "section.ini",
+            "--only",
+            "GENERAL/*",
+        ],
+    );
+    let section = fs::read_to_string(root.join("section.ini")).expect("read section mix");
+    assert!(section.contains("PreprocessorDefinitions=MY_DEF"), "{section}");
+    assert!(!section.contains("Technique=Levels"), "other sections stay out");
+
     let listed = run(&root, &["preset", "inspect", "mixed.ini"]);
     let listed = String::from_utf8_lossy(&listed.stdout);
     assert!(
