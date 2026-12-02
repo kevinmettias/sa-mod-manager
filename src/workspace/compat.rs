@@ -80,6 +80,11 @@ pub(crate) struct Explanation
     pub(crate) query: String,
     pub(crate) profile: String,
     pub(crate) matches: Vec<ExplainedTarget>,
+    /// External-tool targets (OpenIV writes inside archives) whose label
+    /// matches the query; these are not content-index targets, so they are
+    /// reported separately rather than forced into a provider winner model.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) external_matches: Vec<ManualStepTarget>,
 }
 
 /// SA-specific semantic checks driven by the bundled/user compatibility catalog.
@@ -1885,11 +1890,49 @@ pub(crate) fn explain_target_with_diff(
         });
     }
     matches.sort_by(|left, right| left.target.cmp(&right.target));
+    let external_matches = if matches.is_empty()
+    {
+        external_step_matches(game_root, profile_name, &normalized)?
+    }
+    else
+    {
+        Vec::new()
+    };
     return Ok(Explanation {
         query: query.to_string(),
         profile: profile_name.to_string(),
         matches,
+        external_matches,
     });
+}
+
+/// External-tool targets whose label matches an explain query, so a conflict
+/// reported as `archive::destination` can be explained too.
+fn external_step_matches(
+    game_root: &Path,
+    profile_name: &str,
+    normalized: &str,
+) -> Result<Vec<ManualStepTarget>, AppError>
+{
+    if normalized.is_empty()
+    {
+        return Ok(Vec::new());
+    }
+    let report = collect_manual_step_inventory(game_root, profile_name)?;
+    let matches: Vec<ManualStepTarget> = report
+        .targets
+        .into_iter()
+        .filter(|target| {
+            let label = target.target.to_ascii_lowercase();
+            let destination = label.rsplit("::").next().unwrap_or(&label);
+            let basename = destination.rsplit('/').next().unwrap_or(destination);
+            label == normalized
+                || label.ends_with(normalized)
+                || destination == normalized
+                || basename == normalized
+        })
+        .collect();
+    return Ok(matches);
 }
 
 fn provider_differences(
@@ -2227,6 +2270,7 @@ mod losing_difference_tests
         let explanation = Explanation {
             query: "settings.ini".to_string(),
             profile: "p".to_string(),
+            external_matches: Vec::new(),
             matches: vec![ExplainedTarget {
                 target: "modloader/shared/settings.ini".to_string(),
                 category: "Config".to_string(),

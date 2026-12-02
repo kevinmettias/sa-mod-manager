@@ -1827,3 +1827,13 @@ without a frame-time panic. The probe restored the original preferences
 (`tab: import`, untouched game root), killed every child process and removed
 its stderr/stdout files. No code change; recorded here because earlier ticks
 could only verify these panels at build and data-path level.
+
+`explain` now closes the loop for external-tool conflicts: when no content
+target matches, it resolves the query against the profile's external inventory
+(label, destination path or bare file name) and reports `external_matches` —
+each target with its providers and any recorded `step-choice` — in both text
+and JSON. Matching prefers a whole label/destination, so a file name finds every
+archive variant. Verified on the real GTA V profile: `explain physicstasks.ymt`
+lists both `update/update.rpf::x64/.../physicstasks.ymt` (RER + E.R.O) and
+`x64a.rpf::...` (E.R.O). The smoke fixture asserts the fallback for a shared and
+a single-provider target. Tests 483 unit + 43 smoke; gate at 399.

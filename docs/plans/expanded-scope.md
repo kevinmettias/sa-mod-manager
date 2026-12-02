@@ -360,6 +360,9 @@ ergonomic environment", with xvpe providing code injection later.
   every game file this mod's steps declare they write — marking the ones
   another mod writes too, and offering the provider buttons that record
   `step-choice` — plus `assets --external` for the whole profile's inventory.
+  `explain <name>` falls back to that inventory when no content target matches,
+  so a conflict reported as `archive::destination` can be explained too
+  (providers and any recorded decision, in text and JSON).
   Once the user
   decides, `step-choice` records which package to apply per target; the
   decision is shown in every report and preflight stops counting that target as

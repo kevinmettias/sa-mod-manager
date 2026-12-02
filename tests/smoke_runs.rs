@@ -1110,6 +1110,49 @@ fn conflicts_json_reports_shared_external_tool_targets()
         "common/data/ai/weapons.meta"
     );
 
+    // explain resolves an external-tool target instead of saying nothing
+    // matched, showing the mods that write it.
+    let explained = run(
+        &root,
+        &[
+            "explain",
+            "weapons.meta",
+            "--profile",
+            "targets",
+            "--game",
+            &game,
+            "--json",
+        ],
+    );
+    let explained: serde_json::Value =
+        serde_json::from_slice(&explained.stdout).expect("parse explanation");
+    let external = explained["external_matches"]
+        .as_array()
+        .expect("external matches");
+    assert_eq!(external.len(), 1);
+    let providers: Vec<&str> = external[0]["providers"]
+        .as_array()
+        .expect("providers")
+        .iter()
+        .filter_map(|provider| provider.as_str())
+        .collect();
+    assert_eq!(providers, vec!["alpha", "beta"]);
+    let explained = run(
+        &root,
+        &[
+            "explain",
+            "pedmaterials.meta",
+            "--profile",
+            "targets",
+            "--game",
+            &game,
+            "--json",
+        ],
+    );
+    let explained: serde_json::Value =
+        serde_json::from_slice(&explained.stdout).expect("parse explanation");
+    assert_eq!(explained["external_matches"][0]["providers"][0], "delta");
+
     // The complete inventory also lists targets only one mod writes.
     let external = run(
         &root,

@@ -728,9 +728,26 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     println!("query: {}", explanation.query);
     println!("profile: {}", explanation.profile);
-    if explanation.matches.is_empty()
+    if explanation.matches.is_empty() && explanation.external_matches.is_empty()
     {
         println!("no content target matched");
+    }
+    if !explanation.external_matches.is_empty()
+    {
+        println!("external-tool targets:");
+        for target in &explanation.external_matches
+        {
+            let chosen = target
+                .chosen
+                .as_deref()
+                .map(|chosen| format!(" [apply: {chosen}]"))
+                .unwrap_or_default();
+            println!(
+                "  {} (providers: {}){chosen}",
+                target.target,
+                target.providers.join(", ")
+            );
+        }
     }
     for target in explanation.matches
     {

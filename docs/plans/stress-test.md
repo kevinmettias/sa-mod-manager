@@ -1187,7 +1187,10 @@ so a launch cannot ignore 120 overlapping OpenIV steps just because no loose
 file collides. `mod info` shows each `.oiv` step's declared write list (capped
 in text, complete in JSON), so the step can be inspected where it is chosen;
 `assets --external` lists the whole inventory (630 targets on the real profile,
-including loose files such as `QuantV.asi` that OpenIV adds outside an archive).
+including loose files such as `QuantV.asi` that OpenIV adds outside an archive),
+and `explain` resolves an archive path or file name against that inventory when
+nothing in the content index matches (e.g. `physicstasks.ymt` lists both archive
+targets with their providers).
 `step-choice <profile> <archive::destination> <mod-id>` records which package
 the user will apply for one target: the decision shows in `conflicts` and the
 GUI, and preflight's warning counts only targets still undecided (the real
