@@ -1513,3 +1513,13 @@ previously invisible because the file-level conflict count was zero. Unit test
 covers case-insensitive dedupe and per-mod uniqueness; the smoke suite drives
 two differently-named packages into one shared target and asserts the text and
 JSON forms. Tests 467 unit + 42 smoke; gate held at 400 blocking findings.
+
+Shared OpenIV targets reached the pre-run gate: preflight now warns with the
+count of external-tool targets written by more than one mod plus three
+examples, and warns separately when any manifest could not be read (so silence
+never looks like agreement). Verified on the real GTA V stress profile:
+blockers 0 with `--force`, and the warning names the 122 shared targets —
+Realistic Euphoria Reactions vs E.R.O, the traffic overhaul vs DriveV, and
+three weapon mods — in the same ~1.3 s preflight. The smoke test now runs
+preflight on the two-package fixture and asserts the warning; suite green and
+gate at its 400 baseline. Tests 467 unit + 42 smoke.

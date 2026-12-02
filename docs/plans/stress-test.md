@@ -1180,6 +1180,9 @@ share `common/data/ai/weapons.meta`. Manual steps are now read through their
 package manifests during `conflicts`: `conflicts` (text and `--json`) reports
 every target written by more than one mod, plus manifests it could not read, so
 silence no longer looks like agreement. Removal and save steps stay excluded.
+Preflight warns with the shared-target count and three examples before a run,
+so a launch cannot ignore 122 overlapping OpenIV steps just because no loose
+file collides.
 
 ## Open GTA IV findings
 

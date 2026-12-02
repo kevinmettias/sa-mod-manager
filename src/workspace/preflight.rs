@@ -359,6 +359,34 @@ pub(crate) fn preflight_profile_verified(
         )),
     }
 
+    // Packages that declare what they write (OpenIV `.oiv`) can overlap inside
+    // an archive even when their package paths differ.
+    match super::compat::collect_manual_step_targets(game_root, profile_name)
+    {
+        Ok(report) if !report.targets.is_empty() =>
+        {
+            let sample: Vec<String> = report
+                .targets
+                .iter()
+                .take(3)
+                .map(|target| format!("{} ({})", target.target, target.providers.join(", ")))
+                .collect();
+            outcome.warnings.push(format!(
+                "{} external-tool target(s) are written by more than one mod; apply one per target (see `conflicts`). Examples: {}",
+                report.targets.len(),
+                sample.join("; ")
+            ));
+        }
+        Ok(report) if !report.unreadable.is_empty() => outcome.warnings.push(format!(
+            "{} external-tool manifest(s) could not be read; their targets are not in the conflict check",
+            report.unreadable.len()
+        )),
+        Ok(_) => {}
+        Err(err) => outcome.warnings.push(format!(
+            "external-tool targets could not be checked against profile content: {err}"
+        )),
+    }
+
     push_declared_findings(&mut outcome, game_root, profile_name);
 
     outcome.blockers.sort();

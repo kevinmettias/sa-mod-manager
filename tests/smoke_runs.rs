@@ -1098,6 +1098,25 @@ fn conflicts_json_reports_shared_external_tool_targets()
         printed.contains("1 external-tool target(s) are written by more than one mod"),
         "{printed}"
     );
+
+    let preflight = run(
+        &root,
+        &["preflight", "targets", "--game", &game, "--json", "--force"],
+    );
+    let preflight: serde_json::Value =
+        serde_json::from_slice(&preflight.stdout).expect("parse preflight report");
+    let warnings: Vec<&str> = preflight["warnings"]
+        .as_array()
+        .expect("warnings")
+        .iter()
+        .filter_map(|warning| warning.as_str())
+        .collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|warning| warning.contains("external-tool target(s)")),
+        "{warnings:?}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
