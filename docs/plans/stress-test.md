@@ -1897,3 +1897,18 @@ Real data: the same import now records `miura -> update/x64/dlcpacks/miura`
 at review confidence (84%, below the 85% auto threshold) instead of `unknown
 target`; the OpenIV `dlc.rpf` guidance is unchanged. Unit test builds the
 wrapped-line package and asserts source, target and folder append.
+
+## Scratch audit and pending owner-gated state (2026-12-02)
+
+A leftover `refactor-probe` run from an earlier loop pass was cleared: its
+`probe.dll` was already absent, `modloader.ini` already matched the pre-run
+backup, and `cleanup-run` correctly refused on its hash check rather than
+rewriting a file that changed after the transaction. The journal, profile,
+mod config and `F:\build\refactor-probe-src` are gone.
+
+What remains is owner-gated, not scratch: the SA install has two historical
+`run-save-july-2026-*` journals (2026-11-30) that doctor lists as pending
+cleanup, the real `save-july-2026` profile to restore when the stress run is
+declared finished, and `F:\build\stress` (2.5 MB) to delete then. All four
+in-scope installs currently have `stress-test` active (SR3 Remastered has no
+active profile and is not part of the run).

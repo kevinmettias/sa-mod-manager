@@ -2740,3 +2740,12 @@ below the configured auto mode and stay review-only, since the path may name an
 archive-internal location. Real import now records
 `miura -> update/x64/dlcpacks/miura` at 84% (auto threshold 85%) instead of
 unknown target. Tests 523 unit + 50 smoke; clippy 0; gate 397.
+
+Scratch audit: an old `refactor-probe` run was cleared (probe.dll already
+gone, modloader.ini already at the pre-run hash, journal/profile/mod config and
+`F:\build\refactor-probe-src` removed; cleanup refused on the hash mismatch by
+design instead of rewriting the file). Remaining pending items are owner-gated:
+the two historical `run-save-july-2026-*` journals on SA, restoring
+`save-july-2026`, and deleting `F:\build\stress` — all left untouched. All four
+in-scope installs have `stress-test` active. Recorded in `stress-test.md`; no
+code change. Tests 523 unit + 50 smoke; clippy 0; gate 397.
