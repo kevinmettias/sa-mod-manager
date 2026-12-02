@@ -599,6 +599,183 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Which runtime-layer collector a game's bootstrap verification uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BootstrapKind
+{
+    GtaIv,
+    GtaV,
+    SaintsRow,
+    GtaSa,
+}
+
+/// One runtime-layer entry a bootstrap report checks: a file or folder the
+/// game needs to load mods (an executable, a loader DLL, a pack tree).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RuntimeCheckSpec
+{
+    pub(crate) id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) relative: &'static str,
+    pub(crate) required: bool,
+    pub(crate) directory: bool,
+}
+
+/// Bootstrap strategy: the runtime collector, the executable the report names,
+/// the entries it checks and which executables must be large-address-aware.
+impl GameAdapterId
+{
+    pub(crate) fn bootstrap_kind(self) -> BootstrapKind
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => BootstrapKind::GtaIv,
+            GameAdapterId::GtaV => BootstrapKind::GtaV,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                BootstrapKind::SaintsRow
+            }
+            GameAdapterId::GtaSa => BootstrapKind::GtaSa,
+        };
+    }
+
+    pub(crate) fn runtime_executable(self) -> Option<&'static str>
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => Some("SR2_pc.exe"),
+            GameAdapterId::SaintsRow3 => Some("SaintsRowTheThird.exe"),
+            GameAdapterId::SaintsRow3Remastered => Some("SRTTR.exe"),
+            _ => None,
+        };
+    }
+
+    pub(crate) fn runtime_checks(self) -> &'static [RuntimeCheckSpec]
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => &[
+                // Juiced is the community patch that loads Mods/<folder> content.
+                RuntimeCheckSpec {
+                    id: "juiced",
+                    label: "Juiced patch",
+                    relative: "Juiced",
+                    required: false,
+                    directory: true,
+                },
+                RuntimeCheckSpec {
+                    id: "mods",
+                    label: "Loose mods folder",
+                    relative: "Mods",
+                    required: false,
+                    directory: true,
+                },
+                RuntimeCheckSpec {
+                    id: "d3d9",
+                    label: "d3d9.dll (proxy/loader)",
+                    relative: "d3d9.dll",
+                    required: false,
+                    directory: false,
+                },
+                RuntimeCheckSpec {
+                    id: "unpatched-backup",
+                    label: "Unpatched executable backup",
+                    relative: "sr2_pc_unpatched.exe",
+                    required: false,
+                    directory: false,
+                },
+                RuntimeCheckSpec {
+                    id: "xdelta",
+                    label: "Juiced xdelta patcher",
+                    relative: "patches/xdelta3.exe",
+                    required: false,
+                    directory: false,
+                },
+            ],
+            // Legacy SR3 keeps its packed data under packfiles/pc.
+            GameAdapterId::SaintsRow3 => &[RuntimeCheckSpec {
+                id: "packfiles",
+                label: "packfiles/pc data",
+                relative: "packfiles/pc",
+                required: true,
+                directory: true,
+            }],
+            // Remastered keeps its packed archives under cache/.
+            GameAdapterId::SaintsRow3Remastered => &[
+                RuntimeCheckSpec {
+                    id: "cache",
+                    label: "Remastered cache archives",
+                    relative: "cache",
+                    required: true,
+                    directory: true,
+                },
+                RuntimeCheckSpec {
+                    id: "videos",
+                    label: "Game videos",
+                    relative: "videos",
+                    required: false,
+                    directory: true,
+                },
+                RuntimeCheckSpec {
+                    id: "steam-api",
+                    label: "steam_api64.dll",
+                    relative: "steam_api64.dll",
+                    required: false,
+                    directory: false,
+                },
+            ],
+            _ => &[],
+        };
+    }
+
+    /// Executables whose large-address-aware flag the bootstrap report shows;
+    /// memory-heavy mods crash without the patch.
+    pub(crate) fn large_address_aware_executables(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => &["SR2_pc.exe"],
+            GameAdapterId::SaintsRow3 => &["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"],
+            _ => &[],
+        };
+    }
+
+    pub(crate) fn large_address_aware_id(self, exe: &str) -> String
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => "laa".to_string(),
+            _ => format!(
+                "laa-{}",
+                exe.trim_end_matches(".exe").to_ascii_lowercase()
+            ),
+        };
+    }
+
+    pub(crate) fn large_address_aware_label(self, exe: &str) -> String
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 => "4GB / large-address-aware patch".to_string(),
+            _ => format!("{exe} 4GB / LAA patch"),
+        };
+    }
+
+    pub(crate) fn large_address_aware_missing_detail(self) -> &'static str
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2 =>
+            {
+                "not large-address-aware (apply the 4GB patch via Juiced)"
+            }
+            _ => "not large-address-aware",
+        };
+    }
+}
+
 /// How a live install is adopted in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AdoptStyle
@@ -1246,6 +1423,41 @@ mod tests
         assert_eq!(
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
+        );
+    }
+
+    #[test]
+    fn bootstrap_is_an_adapter_strategy()
+    {
+        assert_eq!(GameAdapterId::GtaIv.bootstrap_kind(), BootstrapKind::GtaIv);
+        assert_eq!(GameAdapterId::GtaV.bootstrap_kind(), BootstrapKind::GtaV);
+        assert_eq!(
+            GameAdapterId::SaintsRow2.bootstrap_kind(),
+            BootstrapKind::SaintsRow
+        );
+        assert_eq!(GameAdapterId::GtaSa.bootstrap_kind(), BootstrapKind::GtaSa);
+        assert_eq!(
+            GameAdapterId::SaintsRow2.runtime_executable(),
+            Some("SR2_pc.exe")
+        );
+        assert_eq!(GameAdapterId::GtaV.runtime_executable(), None);
+        let sr2 = GameAdapterId::SaintsRow2.runtime_checks();
+        assert_eq!(sr2.len(), 5);
+        assert_eq!(sr2[0].id, "juiced");
+        assert!(sr2[0].directory);
+        assert!(!sr2[2].directory);
+        assert!(GameAdapterId::SaintsRow3.runtime_checks()[0].required);
+        assert_eq!(
+            GameAdapterId::SaintsRow3.large_address_aware_executables().len(),
+            2
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow2.large_address_aware_id("SR2_pc.exe"),
+            "laa"
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3.large_address_aware_id("SaintsRowTheThird_DX11.exe"),
+            "laa-saintsrowthethird_dx11"
         );
     }
 

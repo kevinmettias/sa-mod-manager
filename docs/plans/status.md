@@ -1683,3 +1683,14 @@ traversal and the per-kind filters local. `saves.rs` now holds only the
 documented SA fallback outside its tests. A unit test extends the save-strategy
 case with all six adapters; suite green and gate at its 400 baseline. Tests 477
 unit + 42 smoke.
+
+Bootstrap verification joined the adapter strategy: `bootstrap_kind` selects
+the runtime collector (GTA IV, GTA V, Saints Row, SA default), and the Saints
+Row collector now reads `runtime_executable` and `runtime_checks` as data
+(Juiced, Mods, d3d9, unpatched backup, xdelta; `packfiles/pc`; `cache/`,
+videos, `steam_api64.dll`), with `large_address_aware_executables`, id/label and
+missing detail also adapter data — `bootstrap.rs` keeps only filesystem
+probing. Verified on real installs: `bootstrap verify` reports SR2's seven
+checks (`exe`, Juiced, Mods, d3d9, backup, xdelta, LAA), SR3's four (`exe`,
+packfiles, two LAA ids), SA's fifteen and IV's twelve unchanged. Unit test pins
+the strategies. Tests 478 unit + 42 smoke; gate held at 400 blocking findings.

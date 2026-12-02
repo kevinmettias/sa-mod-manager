@@ -405,7 +405,12 @@ holds no direct game-id matches and `doctor` asks the adapter for Juiced
 folders. The save-snapshot policy joined it: `save_snapshot_kind` says which
 files a snapshot keeps (SR2 `.bbsave` + profile files, SR3 `.sr3s*`, Rockstar
 `Profiles/` + `controlmap.dat`, or the generic rule), while `saves` keeps the
-traversal and filtering code.
+traversal and filtering code. Bootstrap followed: `bootstrap_kind` picks the
+runtime collector (IV, V, Saints Row, SA), `runtime_executable` and
+`runtime_checks` are the Saints Row runtime entries as data (Juiced, Mods,
+`packfiles/pc`, `cache/`, ...), and the large-address-aware presentation
+(id/label/missing-detail and which executables to inspect) is adapter data;
+`bootstrap.rs` keeps only the filesystem probing.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

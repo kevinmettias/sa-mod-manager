@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::game::BootstrapKind;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct BootstrapCheck
@@ -25,24 +26,17 @@ pub(crate) struct BootstrapReport
 pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 {
     if let Some(install) = discover_install_at(game_root)
-        && install.adapter == GameAdapterId::GtaIv
     {
-        return collect_gta_iv_bootstrap(game_root);
-    }
-    if let Some(install) = discover_install_at(game_root)
-        && install.adapter == GameAdapterId::GtaV
-    {
-        return collect_gta_v_bootstrap(game_root);
-    }
-    if let Some(install) = discover_install_at(game_root)
-        && matches!(
-            install.adapter,
-            GameAdapterId::SaintsRow2
-                | GameAdapterId::SaintsRow3
-                | GameAdapterId::SaintsRow3Remastered
-        )
-    {
-        return collect_saints_row_bootstrap(game_root, install.adapter);
+        match install.adapter.bootstrap_kind()
+        {
+            BootstrapKind::GtaIv => return collect_gta_iv_bootstrap(game_root),
+            BootstrapKind::GtaV => return collect_gta_v_bootstrap(game_root),
+            BootstrapKind::SaintsRow =>
+            {
+                return collect_saints_row_bootstrap(game_root, install.adapter);
+            }
+            BootstrapKind::GtaSa => {}
+        }
     }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
@@ -210,102 +204,67 @@ fn collect_saints_row_bootstrap(
 ) -> BootstrapReport
 {
     let mut checks = Vec::new();
-    let exe = match adapter
+    let exe = adapter.runtime_executable().unwrap_or("game.exe");
+    check_file(
+        game_root,
+        "exe",
+        "Saints Row executable",
+        exe,
+        true,
+        &mut checks,
+    );
+    for spec in adapter.runtime_checks()
     {
-        GameAdapterId::SaintsRow2 => "SR2_pc.exe",
-        GameAdapterId::SaintsRow3 => "SaintsRowTheThird.exe",
-        GameAdapterId::SaintsRow3Remastered => "SRTTR.exe",
-        _ => "game.exe",
-    };
-    check_file(game_root, "exe", "Saints Row executable", exe, true, &mut checks);
-    match adapter
-    {
-        GameAdapterId::SaintsRow2 =>
+        if spec.directory
         {
-            // Juiced is the community patch that loads Mods/<folder> content.
-            check_dir(game_root, "juiced", "Juiced patch", "Juiced", false, &mut checks);
-            check_dir(game_root, "mods", "Loose mods folder", "Mods", false, &mut checks);
-            check_file(game_root, "d3d9", "d3d9.dll (proxy/loader)", "d3d9.dll", false, &mut checks);
-            check_file(
+            check_dir(
                 game_root,
-                "unpatched-backup",
-                "Unpatched executable backup",
-                "sr2_pc_unpatched.exe",
-                false,
+                spec.id,
+                spec.label,
+                spec.relative,
+                spec.required,
                 &mut checks,
             );
+        }
+        else
+        {
             check_file(
                 game_root,
-                "xdelta",
-                "Juiced xdelta patcher",
-                "patches/xdelta3.exe",
-                false,
+                spec.id,
+                spec.label,
+                spec.relative,
+                spec.required,
                 &mut checks,
             );
-            // Memory-heavy mods crash without the 4GB/LAA patch that Juiced sets.
-            if let Some(laa) = pe_large_address_aware(&game_root.join("SR2_pc.exe"))
-            {
-                checks.push(BootstrapCheck {
-                    id: "laa".to_string(),
-                    label: "4GB / large-address-aware patch".to_string(),
-                    path: "SR2_pc.exe".to_string(),
-                    required: false,
-                    present: laa,
-                    ok: laa,
-                    detail: if laa
-                    {
-                        "large-address-aware".to_string()
-                    }
-                    else
-                    {
-                        "not large-address-aware (apply the 4GB patch via Juiced)".to_string()
-                    },
-                });
-            }
         }
-        GameAdapterId::SaintsRow3 =>
+    }
+    for exe in adapter.large_address_aware_executables()
+    {
+        let path = game_root.join(exe);
+        if !path.is_file()
         {
-            // Legacy SR3 keeps its packed data under packfiles/pc.
-            check_dir(game_root, "packfiles", "packfiles/pc data", "packfiles/pc", true, &mut checks);
-            for exe in ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"]
-            {
-                let path = game_root.join(exe);
-                if !path.is_file()
-                {
-                    continue;
-                }
-                if let Some(laa) = pe_large_address_aware(&path)
-                {
-                    checks.push(BootstrapCheck {
-                        id: format!(
-                            "laa-{}",
-                            exe.trim_end_matches(".exe").to_ascii_lowercase()
-                        ),
-                        label: format!("{exe} 4GB / LAA patch"),
-                        path: exe.to_string(),
-                        required: false,
-                        present: laa,
-                        ok: laa,
-                        detail: if laa
-                        {
-                            "large-address-aware".to_string()
-                        }
-                        else
-                        {
-                            "not large-address-aware".to_string()
-                        },
-                    });
-                }
-            }
+            continue;
         }
-        GameAdapterId::SaintsRow3Remastered =>
+        let Some(laa) = pe_large_address_aware(&path) else {
+            continue;
+        };
+        let detail = if laa
         {
-            // Remastered keeps its packed archives under cache/.
-            check_dir(game_root, "cache", "Remastered cache archives", "cache", true, &mut checks);
-            check_dir(game_root, "videos", "Game videos", "videos", false, &mut checks);
-            check_file(game_root, "steam-api", "steam_api64.dll", "steam_api64.dll", false, &mut checks);
+            "large-address-aware".to_string()
         }
-        _ => {}
+        else
+        {
+            adapter.large_address_aware_missing_detail().to_string()
+        };
+        checks.push(BootstrapCheck {
+            id: adapter.large_address_aware_id(exe),
+            label: adapter.large_address_aware_label(exe),
+            path: exe.to_string(),
+            required: false,
+            present: laa,
+            ok: laa,
+            detail,
+        });
     }
     let errors = checks
         .iter()
