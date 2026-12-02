@@ -1539,3 +1539,14 @@ within limits. Verified on the real GTA V library: Realistic Euphoria
 Reactions shows its 4 declared writes under the installer and Sparky's traffic
 overhaul its 118, both in text and JSON. Tests 468 unit + 42 smoke; gate held
 at 400 blocking findings.
+
+The mod-details Steps tab can now explain manual-step overlap in place: a
+**Shared targets** button runs the profile-wide manifest scan on request (never
+per frame), keeps the shared targets that involve the open mod, and lists each
+`archive::destination` with the other mods that write it — the GTA V case where
+the file-conflict list is empty but OpenIV steps collide. The action reuses
+`collect_manual_step_targets`, so the window and `conflicts` agree by
+construction; one new gate finding (a four-statement match arm) was fixed by
+extracting the loaded-report handler, keeping the gate at its 400 baseline. The
+window builds warning-free and the suite is green; interactive rendering was
+not exercised from this session. Tests 468 unit + 42 smoke.

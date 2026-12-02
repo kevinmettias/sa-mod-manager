@@ -845,6 +845,39 @@ impl SanAndreasModUi
         }
     }
 
+    /// Load the game file targets this mod's external steps share with another
+    /// enabled mod (the Steps tab's "Shared targets" action). One profile-wide
+    /// manifest scan per request, never per frame.
+    pub(super) fn load_shared_step_targets(&mut self, mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match collect_manual_step_targets(&game_root, &profile)
+        {
+            Ok(report) => self.shared_step_targets_loaded(mod_id, report),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Keep the profile's shared external-tool targets that involve this mod.
+    fn shared_step_targets_loaded(&mut self, mod_id: &str, report: ManualStepTargetReport)
+    {
+        let shared: Vec<ManualStepTarget> = report
+            .targets
+            .into_iter()
+            .filter(|target| target.providers.iter().any(|provider| provider == mod_id))
+            .collect();
+        self.last_error = None;
+        self.status = format!(
+            "{} shared external-tool target(s) for {mod_id}",
+            shared.len()
+        );
+        if let Some(details) = self.mod_info.as_mut()
+        {
+            details.shared_step_targets = Some(shared);
+        }
+    }
+
     /// Keep one keyed line from a losing provider as a profile patch: the
     /// Conflicts tab's per-line action beneath the inline preview, so a single
     /// setting can be chosen without taking the mod's whole file.

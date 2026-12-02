@@ -349,7 +349,9 @@ ergonomic environment", with xvpe providing code injection later.
   could never see, preflight now warns with that count and three examples
   before a run, and `mod info` lists each step's declared written files (capped
   in text, complete in JSON). Uninstaller-named steps are excluded even when a
-  stale import tagged them OpenIV.
+  stale import tagged them OpenIV. The mod-details Steps tab has a **Shared
+  targets** button that runs the same scan on request and lists this mod's
+  overlapping game files with the other mods that write them.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

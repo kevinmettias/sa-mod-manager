@@ -377,6 +377,16 @@ impl SanAndreasModUi
             return;
         }
         ui.weak("Files a run never copies; apply each with the tool it names.");
+        let mut load_shared = false;
+        if ui
+            .button("Shared targets")
+            .on_hover_text(
+                "Read the OpenIV manifests for this profile and list game files another mod also writes",
+            )
+            .clicked()
+        {
+            load_shared = true;
+        }
         let choice_color = ui.visuals().warn_fg_color;
         let peers = self
             .mod_info
@@ -419,6 +429,46 @@ impl SanAndreasModUi
                     ui.separator();
                 }
             });
+        if load_shared
+        {
+            self.load_shared_step_targets(id);
+        }
+        let shared = self
+            .mod_info
+            .as_ref()
+            .and_then(|details| details.shared_step_targets.as_ref());
+        if let Some(targets) = shared
+        {
+            ui.separator();
+            if targets.is_empty()
+            {
+                ui.weak("No external-tool target is shared with another enabled mod.");
+                return;
+            }
+            ui.strong(format!(
+                "{} game file target(s) shared with another mod (apply one per target)",
+                targets.len()
+            ));
+            egui::ScrollArea::vertical()
+                .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for target in targets
+                    {
+                        let others: Vec<&str> = target
+                            .providers
+                            .iter()
+                            .map(String::as_str)
+                            .filter(|provider| *provider != id)
+                            .collect();
+                        ui.monospace(format!(
+                            "{} (also: {})",
+                            target.target,
+                            others.join(", ")
+                        ));
+                    }
+                });
+        }
     }
 
     /// The mod's content targets in the selected profile: tick any to build a
