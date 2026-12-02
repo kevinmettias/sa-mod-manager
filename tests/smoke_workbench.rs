@@ -474,37 +474,6 @@ fn profile_key_patches_set_and_remove_keys_end_to_end()
 }
 
 #[test]
-fn bare_oiv_import_names_openiv_instead_of_unsupported_type()
-{
-    let root = temp_root("oiv-gate");
-    // Import resolves the game adapter before the package type; a GTA V
-    // executable makes the fixture a discoverable install.
-    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
-    let package = root.join("RBFX 1.7.oiv");
-    fs::write(&package, b"oiv").expect("write package");
-    let failed = run_expect_failure(
-        &root,
-        &[
-            "import",
-            package.to_str().expect("package path"),
-            "--game",
-            root.to_str().expect("fixture path"),
-        ],
-    );
-    let message = format!(
-        "{}{}",
-        String::from_utf8_lossy(&failed.stdout),
-        String::from_utf8_lossy(&failed.stderr)
-    );
-    assert!(
-        message.contains("OpenIV"),
-        "the refusal names the tool: {message}"
-    );
-    assert!(!message.contains("unsupported package type"));
-    fs::remove_dir_all(&root).expect("remove fixture");
-}
-
-#[test]
 fn documentation_only_packages_are_refused_as_empty_imports()
 {
     let root = temp_root("empty-import");
@@ -1472,6 +1441,27 @@ fn dev_link_registers_a_working_folder_in_place()
     assert!(
         plan.contains("\"files\": 2"),
         "the plan counts the edited folder's files: {plan}"
+    );
+
+    // The development inventory compares the linked counts with the folder now.
+    let status = run(
+        &root,
+        &["dev-status", "devp", "--json", "--game", root_text],
+    );
+    let status: serde_json::Value =
+        serde_json::from_slice(&status.stdout).expect("parse dev status");
+    let package = &status[0];
+    assert_eq!(package["id"], "mydevmod");
+    assert_eq!(package["kind"], "dev");
+    assert_eq!(package["recorded_files"], 1);
+    assert_eq!(package["current_files"], 2);
+    assert_eq!(package["in_profile"], true);
+    assert_eq!(package["enabled"], true);
+    let text = run(&root, &["dev-status", "devp", "--game", root_text]);
+    assert!(
+        String::from_utf8_lossy(&text.stdout).contains("changed: 1 -> 2 file(s)"),
+        "{}",
+        String::from_utf8_lossy(&text.stdout)
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

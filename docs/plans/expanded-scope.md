@@ -317,7 +317,13 @@ ergonomic environment", with xvpe providing code injection later.
   <game-relative path> [--source <subpath>] [--id name]` registers a working
   folder as an in-place local package (manifest under `local-packages/`, no
   library copy) and adds it to the profile, so a run reads the live folder and
-  edits are picked up without re-importing. Verified on the real SA profile (a
+  edits are picked up without re-importing. `dev-status [profile] [--json]`
+  inventories every in-place package (dev links and adopted live folders):
+  source and target, current file/byte totals against the counts recorded at
+  link time (drift after an edit), whether the source still exists, and whether
+  the package is enabled in the profile; on the real SA profile it reports the
+  adopted `local_rosa_project_evolved` at 124 files, enabled, targeting
+  `modloader/RoSA Project Evolved`. Verified on the real SA profile (a
   scratch folder appeared in the plan and was removed cleanly) and end to end
   in the smoke suite (plan sees a file added after linking);
 - integration points for xvpe are future work; the manager should expose a

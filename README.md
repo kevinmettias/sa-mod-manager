@@ -281,6 +281,7 @@ cargo run -- step-suggest <profile> [--json] [--apply]
 
 # Development loop: a working folder deployed in place, no re-import
 cargo run -- dev-link "F:\work\MyMod" --profile dev --target modloader/MyMod --source .
+cargo run -- dev-status dev            # in-place packages, current file counts, drift
 ```
 
 The window mirrors these surfaces (Mod Details: Files/Conflicts/Roots/Steps/

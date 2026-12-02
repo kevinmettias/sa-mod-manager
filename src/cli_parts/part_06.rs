@@ -1196,6 +1196,100 @@ fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// List the in-place packages (dev links and adopted live folders) with their
+/// current file counts and profile state, so the edit → deploy loop can see
+/// what is stale or missing.
+fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("dev-status takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let packages = collect_local_packages(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&packages)
+            .map_err(|err| AppError::Tool(format!("serialize local packages: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("profile: {profile}");
+    if packages.is_empty()
+    {
+        println!("no local (in-place) packages");
+        return Ok(());
+    }
+    println!("{} local package(s):", packages.len());
+    for package in &packages
+    {
+        let target = package.target.as_deref().unwrap_or("(live folder)");
+        let missing = if package.source_exists
+        {
+            String::new()
+        }
+        else
+        {
+            " [source missing]".to_string()
+        };
+        let changed = if package.current_files == package.recorded_files
+        {
+            String::new()
+        }
+        else
+        {
+            format!(
+                ", changed: {} -> {} file(s)",
+                package.recorded_files, package.current_files
+            )
+        };
+        let state = if package.in_profile
+        {
+            if package.enabled
+            {
+                "enabled"
+            }
+            else
+            {
+                "disabled"
+            }
+        }
+        else
+        {
+            "not in profile"
+        };
+        println!(
+            "  {} [{}]{} {} -> {} ({} file(s){changed})",
+            package.id, package.kind, missing, package.source, target, package.current_files
+        );
+        println!("    profile: {state}");
+    }
+    return Ok(());
+}
+
 /// Import a composed package into the library and add it to the profile it was
 /// built from, so a remixed pack is usable in one step.
 fn import_composed_package(

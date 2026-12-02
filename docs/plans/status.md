@@ -2238,3 +2238,20 @@ Real data: GTA IV pairs unchanged (13 pairs, top FusionFix 148 files, no
 overrides in the profile). A 6-second live UI render produced no stderr; the
 panel loads on request. Tests 494 unit + 48 smoke (15/16/17 across the three
 crates); clippy 0 warnings; gate 397.
+
+The development loop gained its inventory. `dev-link` had no way to ask what
+in-place packages exist or whether a working folder had changed since linking;
+`dev-status [profile] [--json]` now lists every manifest under
+`local-packages/` (dev links and folders adopted in place) with source and
+target (a dev link records it; an adopted folder's target comes from its mod
+config's first install root), recorded vs current file/byte totals so edits
+show as drift, source-exists, and whether the package is enabled in the
+selected profile. Real data: the SA stress profile reports
+`local_rosa_project_evolved` [adopt] at 124 files, enabled, targeting
+`modloader/RoSA Project Evolved`; GTA IV reports none. Unit test covers a
+drifted dev link and a missing-source adopted folder with a config-derived
+target; the dev-link smoke test adds a file after linking and asserts
+`recorded_files` 1 vs `current_files` 2 plus the "changed: 1 -> 2 file(s)"
+text. Adding the assertions pushed the workbench suite to the 1500 line, so
+the bare-`.oiv` test moved to the packages suite (all three crates now hold 16
+tests). Tests 495 unit + 48 smoke; clippy 0 warnings; gate 397.

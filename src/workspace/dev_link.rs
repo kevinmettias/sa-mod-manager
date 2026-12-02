@@ -1,6 +1,6 @@
 use crate::prelude::{
-    AppError, add_mod_to_profile_json, collect_files_recursive, normalize_path, safe_name,
-    state_directory, unix_now, write_text_atomic,
+    AppError, ProfileJson, add_mod_to_profile_json, collect_files_recursive, normalize_path,
+    read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::compose::relative_target_path;
 use serde::Serialize;
@@ -149,4 +149,254 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         config: config_path.display().to_string(),
         manifest: manifest_path.display().to_string(),
     });
+}
+
+/// One registered in-place package — a `dev-link` working folder or an adopted
+/// live folder — with its current state, for the development loop's inventory.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LocalPackageStatus
+{
+    pub(crate) id: String,
+    /// `dev` for a working folder, `adopt` for a live folder adopted in place.
+    pub(crate) kind: String,
+    pub(crate) source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) target: Option<String>,
+    pub(crate) source_exists: bool,
+    /// Counts recorded at link/adopt time.
+    pub(crate) recorded_files: usize,
+    pub(crate) recorded_bytes: u64,
+    /// Counts now, so a working folder edited since the link shows the drift.
+    pub(crate) current_files: usize,
+    pub(crate) current_bytes: u64,
+    pub(crate) in_profile: bool,
+    pub(crate) enabled: bool,
+}
+
+pub(crate) fn collect_local_packages(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<LocalPackageStatus>, AppError>
+{
+    let state = state_directory(game_root);
+    let profile = read_profile_json(&state.join("profiles").join(format!("{profile_name}.json")))?;
+    let mut statuses = Vec::new();
+    let Ok(entries) = fs::read_dir(state.join("local-packages")) else {
+        return Ok(statuses);
+    };
+    for entry in entries
+    {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let manifest_path = entry.path().join("manifest.json");
+        let Ok(text) = fs::read_to_string(&manifest_path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        statuses.push(local_package_status(&manifest, &state, &profile));
+    }
+    statuses.sort_by(|left, right| left.id.cmp(&right.id));
+    return Ok(statuses);
+}
+
+fn local_package_status(
+    manifest: &serde_json::Value,
+    state: &Path,
+    profile: &ProfileJson,
+) -> LocalPackageStatus
+{
+    let id = manifest_string_field(manifest, "id");
+    let source = manifest_string_field(manifest, "source");
+    // A dev link records its target; an adopted live folder keeps it in the
+    // mod config's first install root instead.
+    let target = manifest
+        .get("target")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .or_else(|| config_install_target(state, &id));
+    let kind = manifest
+        .get("kind")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("adopt")
+        .to_string();
+    let source_path = Path::new(&source);
+    let source_exists = source_path.is_dir();
+    let (current_files, current_bytes) = folder_file_totals(source_path);
+    let entry = profile.mods.iter().find(|entry| entry.id == id);
+    return LocalPackageStatus {
+        id,
+        kind,
+        source,
+        target,
+        source_exists,
+        recorded_files: manifest
+            .get("files")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|value| usize::try_from(value).ok())
+            .unwrap_or(0),
+        recorded_bytes: manifest
+            .get("bytes")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0),
+        current_files,
+        current_bytes,
+        in_profile: entry.is_some(),
+        enabled: entry.map(|entry| entry.enabled).unwrap_or(false),
+    };
+}
+
+fn config_install_target(state: &Path, id: &str) -> Option<String>
+{
+    let path = state.join("mods").join(id).join("mod.json");
+    let text = fs::read_to_string(path).ok()?;
+    let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+    return document
+        .get("install_roots")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|roots| roots.first())
+        .and_then(|root| root.get("target"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+}
+
+fn manifest_string_field(manifest: &serde_json::Value, key: &str) -> String
+{
+    return manifest
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+}
+
+fn folder_file_totals(path: &Path) -> (usize, u64)
+{
+    if !path.is_dir()
+    {
+        return (0, 0);
+    }
+    let Ok(files) = collect_files_recursive(path) else {
+        return (0, 0);
+    };
+    let mut count = 0usize;
+    let mut bytes = 0u64;
+    for file in files.iter().filter(|file| file.is_file())
+    {
+        count += 1;
+        bytes += fs::metadata(file)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+    }
+    return (count, bytes);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use std::env;
+
+    #[test]
+    fn local_package_status_reports_drift_profile_state_and_missing_sources()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-dev-status-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("clear fixture");
+        }
+        let state = state_directory(&root);
+        let source = root.join("MyDevMod");
+        fs::create_dir_all(&source).expect("create source");
+        fs::write(source.join("a.cfg"), b"abc").expect("write source");
+        fs::write(source.join("b.cfg"), b"def").expect("write source");
+        let packages = state.join("local-packages");
+        fs::create_dir_all(packages.join("mymod")).expect("create manifest dir");
+        fs::write(
+            packages.join("mymod").join("manifest.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "mymod",
+                "name": "MyDevMod",
+                "source": source.display().to_string(),
+                "target": "modloader/MyDevMod",
+                "kind": "dev",
+                "files": 1,
+                "bytes": 3,
+                "created_unix": 1,
+            })
+            .to_string(),
+        )
+        .expect("write manifest");
+        fs::create_dir_all(packages.join("gone")).expect("create manifest dir");
+        fs::write(
+            packages.join("gone").join("manifest.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "gone",
+                "name": "gone",
+                "source": root.join("absent").display().to_string(),
+            })
+            .to_string(),
+        )
+        .expect("write manifest");
+        let gone_config = state.join("mods").join("gone");
+        fs::create_dir_all(&gone_config).expect("create config dir");
+        fs::write(
+            gone_config.join("mod.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "gone",
+                "package": "x",
+                "enabled": false,
+                "install_roots": [{
+                    "source": ".",
+                    "target": "modloader/Gone",
+                    "kind": "modloader",
+                    "enabled": true,
+                    "optional": false,
+                }],
+            })
+            .to_string(),
+        )
+        .expect("write config");
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "mymod", "enabled": true, "load_order": 0, "config": "x.json"}],
+            })
+            .to_string(),
+        )
+        .expect("write profile");
+
+        let statuses = collect_local_packages(&root, "p").expect("collect local packages");
+        assert_eq!(statuses.len(), 2);
+        let linked = statuses.iter().find(|status| status.id == "mymod").expect("linked");
+        assert_eq!(linked.kind, "dev");
+        assert_eq!(linked.target.as_deref(), Some("modloader/MyDevMod"));
+        assert!(linked.source_exists);
+        assert_eq!(linked.recorded_files, 1);
+        assert_eq!(linked.current_files, 2);
+        assert_eq!(linked.current_bytes, 6);
+        assert!(linked.in_profile);
+        assert!(linked.enabled);
+
+        let missing = statuses.iter().find(|status| status.id == "gone").expect("gone");
+        assert_eq!(missing.kind, "adopt");
+        assert_eq!(missing.target.as_deref(), Some("modloader/Gone"));
+        assert!(!missing.source_exists);
+        assert_eq!(missing.current_files, 0);
+        assert!(!missing.in_profile);
+        assert!(!missing.enabled);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }
