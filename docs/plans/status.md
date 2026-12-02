@@ -894,3 +894,15 @@ EFLC compatibility-files overlay now records `common` as `direct-managed` and
 Storyline's `modloader/100_…` root stays `modloader`; unit test covers the
 modloader/direct/other-kind cases. Tests 435 unit + 25 smoke, gate held at 400
 blocking findings.
+
+An attempt to close the open GTA IV edition-choice finding (IV/EFLC inside an
+optional tree need a variant decision) was designed, implemented, tested and
+then deliberately reverted. The candidate rule let a variant segment count as
+a choice when an option ancestor precedes it; verified on Responsive Plus it
+produced not just `IV` vs `EFLC` but also `EFLC/common`, `EFLC/TLAD/common` and
+`EFLC/TBoGT/common` as independent options, inviting a partial EFLC install. A
+two-level model (IV-vs-EFLC as one choice, TLAD/TBoGT cumulative inside EFLC)
+is needed first; the finding now records that analysis and the rejected
+approach. The experimental import's option list was restored with
+`import --refresh-roots`; suite and gate unchanged (436 unit + 25 smoke, 400
+blocking) with no code change this tick.

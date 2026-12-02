@@ -1157,7 +1157,19 @@ covers the case-insensitive grouping.
   test covers the rule.
 - Inside an optional `Additional options` tree, `IV/` and `EFLC/` copies
   target the same base-game paths; choosing the optional tree still needs a
-  variant decision.
+  variant decision. Evidence: `E:/Mods/GTA 4/Responsive Plus (GTA IV).7z`
+  (`Additional options/Clean Color Filters/{IV,EFLC}/pc`,
+  `…/Improved Animations Pack compatibility/{IV,EFLC}/…`); `analyze` currently
+  reports only `Additional options`, and including it installs every edition
+  tree at once (their targets overlap on `common`/`pc`).
+  A refinement that lets a variant segment count as a choice under an option
+  ancestor was tried and **rejected**: it also split EFLC's cumulative episode
+  trees into independent options
+  (`…/compatibility/EFLC/common` beside `…/EFLC/TLAD/common` and
+  `…/EFLC/TBoGT/common`), inviting a partial EFLC install. The model needs two
+  levels — IV-vs-EFLC as one choice, with TLAD/TBoGT cumulative inside EFLC —
+  before this is safe to ship. The trial and its fixture side effects were
+  reverted (`import --refresh-roots` restored the mod's option list).
 
 ## Observed requirements not yet generalized
 
