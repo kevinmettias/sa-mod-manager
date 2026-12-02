@@ -884,11 +884,23 @@ Fixed in two layers:
   steps, one per multiplier, instead of 3 opaque folders.
 - Superseded-version trees and backup copies are reference material: an
   `old/older/previous/outdated versions` folder (whole phrase) or a
-  `backup(s)` folder is documentation at the generic path layer, so it is
-  excluded from candidates, option families, manual payloads and synthesized
-  names. Without this the option list exploded to 754 because every old-version
-  tree produced families. Measured after the fix: no `Old Versions` or
-  `Backup` option or payload; the files stay visible in the library.
+  `backup(s)` folder is excluded from candidates, option families, manual
+  payloads and synthesized names. Without this the option list exploded to 754
+  because every old-version tree produced families. Measured after the fix: no
+  `Old Versions` or `Backup` option or payload; the files stay visible in the
+  library. The rule is exempt under an explicitly optional ancestor: iCEnhancer's
+  `Optionals/Miscellaneous/Older versions/` is a documented choice, not a
+  superseded tree, and survives (its re-import keeps the tree under the
+  Optionals option).
+- Sweep of all 127 imported mods after the vocabulary change: only three
+  configs have install roots whose paths carry a level word
+  (`sa_urbanize` `(settings)/2- Medium (default)`, Gentlemen of the Row's
+  `MY_CUSTOM_PATCH`, SR3 Female Nude's `customization_default_items.xtbl`).
+  None is reclassified — the first is a quality family already, the second has
+  no level-marked sibling, and the third is a file name, not a folder. Two
+  configs carried reference-named payloads: `beaten_bruised`'s `2. Backups/`
+  copies are now excluded (10 → 5 steps after re-import) and iCEnhancer's
+  optional older-version entries are kept, as above.
 
 Still open:
 

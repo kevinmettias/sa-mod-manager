@@ -260,8 +260,9 @@ pub(crate) fn synthesize_unrecognized_payloads(
 }
 
 /// Whether a package path is documentation rather than installable payload:
-/// a documentation file name, or any folder segment named as an example,
-/// sample, template or docs folder.
+/// a documentation file name, any folder segment named as an example, sample,
+/// template or docs folder, or a superseded/backup tree — unless an ancestor
+/// explicitly offers it as a choice (`Optionals/…/Older versions` is content).
 pub(crate) fn is_documentation_path(path: &str) -> bool
 {
     let parts: Vec<&str> = path
@@ -275,9 +276,29 @@ pub(crate) fn is_documentation_path(path: &str) -> bool
     {
         return true;
     }
-    return parts[..parts.len().saturating_sub(1)]
+    let ancestors = &parts[..parts.len().saturating_sub(1)];
+    if ancestors
         .iter()
-        .any(|folder| is_documentation_folder_name(folder));
+        .any(|folder| is_documentation_folder_name(folder))
+    {
+        return true;
+    }
+    if ancestors.iter().any(|folder| is_optional_folder_name(folder))
+    {
+        return false;
+    }
+    return is_reference_folder_name(name)
+        || ancestors
+            .iter()
+            .any(|folder| is_reference_folder_name(folder));
+}
+
+/// An ancestor that explicitly offers its contents as a choice: an `Optionals`
+/// folder, a conditional add-on sentence, or a folder whose name says options.
+fn is_optional_folder_name(folder: &str) -> bool
+{
+    let lower = folder.to_ascii_lowercase();
+    return lower.contains("option") || is_conditional_folder_name(&lower);
 }
 
 fn is_documentation_name(name: &str) -> bool
@@ -564,6 +585,15 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["Realistic Euphoria Reactions.oiv"]);
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn reference_trees_are_documentation_unless_explicitly_optional()
+    {
+        assert!(is_documentation_path("Old Versions/Gta Config v10/gameconfig.xml"));
+        assert!(is_documentation_path("Backup/handling.dat"));
+        assert!(!is_documentation_path("Optionals/Miscellaneous/Older versions/Files/mod.zip"));
+        assert!(!is_documentation_path("Traffic/popcycle.dat"));
     }
 
     #[test]

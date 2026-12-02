@@ -711,3 +711,17 @@ steps mid-pass (every old-version tree made families) → 44 options and 42
 manual steps after the exclusion, with no Old Versions or Backup entries while
 the files stay visible in the library. Tests cover level families and
 reference-folder names; gate held at 400 blocking findings.
+
+A regression-sweep pass refined F50's reference rule: superseded-version and
+backup trees are reference material only when they are not under an explicitly
+optional ancestor, because iCEnhancer ships `Optionals/Miscellaneous/Older
+versions/` as a documented choice. The predicates are now split —
+`is_documentation_folder_name` (examples/samples/templates/docs) and
+`is_reference_folder_name` (old/previous versions, backup) — with the reference
+half bypassed inside `Optionals`/conditional folders. Re-importing the two
+affected mods gives the intended results: `beaten_bruised` drops its `2.
+Backups/` copies (10 → 5 manual steps) while keeping all five main files, and
+iCEnhancer keeps its older-version entries under the Optionals choice. A sweep
+of all 127 imported mods found only three configs with level-word install roots
+and none is reclassified by the new family key. Tests cover the optional
+exemption and reference names; gate held at 400 blocking findings.

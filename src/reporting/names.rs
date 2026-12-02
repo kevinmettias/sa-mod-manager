@@ -97,10 +97,31 @@ pub(crate) fn is_system_metadata_name(name: &str) -> bool
 /// Folder names whose contents are documentation or examples rather than
 /// installable payload. Whole tokens are matched, so a real mod folder such as
 /// `ExampleMod` is not caught but `advanced_plugin_management_example` is.
-/// Superseded-version trees and backup copies are reference material too:
-/// offering them as payload would present a downgrade or a stale copy as a
-/// choice.
 pub(crate) fn is_documentation_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| {
+            matches!(
+                token,
+                "example"
+                    | "examples"
+                    | "sample"
+                    | "samples"
+                    | "template"
+                    | "templates"
+                    | "docs"
+                    | "documentation"
+            )
+        });
+}
+
+/// Folder names holding superseded or copied material rather than install
+/// content: an `Old Versions` tree offers a downgrade as if it were a choice,
+/// and a `Backup` folder is a stale copy. A caller that knows the folder is
+/// explicitly optional (an `Optionals/…/Older versions` entry) keeps it.
+pub(crate) fn is_reference_folder_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
     if matches!(
@@ -116,21 +137,7 @@ pub(crate) fn is_documentation_folder_name(name: &str) -> bool
     }
     return lower
         .split(|character: char| !character.is_ascii_alphanumeric())
-        .any(|token| {
-            matches!(
-                token,
-                "example"
-                    | "examples"
-                    | "sample"
-                    | "samples"
-                    | "template"
-                    | "templates"
-                    | "docs"
-                    | "documentation"
-                    | "backup"
-                    | "backups"
-            )
-        });
+        .any(|token| matches!(token, "backup" | "backups"));
 }
 
 /// Format a Unix timestamp (seconds) as a readable UTC datetime. Returns an
@@ -272,12 +279,14 @@ mod tests
     #[test]
     fn superseded_versions_and_backups_are_reference_material()
     {
-        assert!(is_documentation_folder_name("Old Versions"));
-        assert!(is_documentation_folder_name("Previous Versions"));
-        assert!(is_documentation_folder_name("Backup"));
-        assert!(is_documentation_folder_name("Backups"));
-        assert!(!is_documentation_folder_name("Versions"));
-        assert!(!is_documentation_folder_name("Old School Cars"));
+        assert!(is_reference_folder_name("Old Versions"));
+        assert!(is_reference_folder_name("Previous Versions"));
+        assert!(is_reference_folder_name("Backup"));
+        assert!(is_reference_folder_name("Backups"));
+        assert!(!is_reference_folder_name("Versions"));
+        assert!(!is_reference_folder_name("Old School Cars"));
+        assert!(is_documentation_folder_name("advanced_plugin_management_example"));
         assert!(!is_documentation_folder_name("ExampleMod"));
+        assert!(!is_documentation_folder_name("Old Versions"));
     }
 }
