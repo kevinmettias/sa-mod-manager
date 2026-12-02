@@ -502,7 +502,7 @@ and the desktop UI). What remains is tracked in `docs/plans/expanded-scope.md`:
 2. Real-play environmental feedback from the first games, folded back into the
    plans as findings and fixes.
 3. The stress run's owner-gated cleanup (restore the `save-july-2026` profile and
-   remove `F:uild\stress`) once the owner declares the run finished.
+   remove `F:\build\stress`) once the owner declares the run finished.
 
 ## Implemented Safety
 
