@@ -2574,3 +2574,11 @@ insensitive) and prints the providers with any recorded decision. Verified on
 the real profiles: SA shows Mod Loader + Essentials Pack for `modloader.asi`,
 GTA IV shows Simple ENB plus two FusionFix versions for `d3d9.dll`. Unit test
 covers the query matching. Tests 516 unit + 49 smoke; clippy 0; gate 397.
+
+The profile's "Conflict pairs" panel can now record decisions for files load
+order cannot settle. Cross-kind and duplicate runtime/bootstrap rows gained a
+"Use N" button per provider (the full mod id on hover), calling the same
+`step-choice` path as the CLI and reloading the panel so the `[apply: …]`
+marker appears immediately. The row helper is an associated function (no
+receiver) to satisfy the gate, and the panel stays compile-checked like the
+rest of the details pane. Tests 516 unit + 49 smoke; clippy 0; gate 397.

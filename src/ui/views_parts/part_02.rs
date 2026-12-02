@@ -291,6 +291,7 @@ impl SanAndreasModUi
     {
         let mut load = false;
         let mut prefer: Option<(String, String)> = None;
+        let mut choose: Option<(String, String)> = None;
         egui::CollapsingHeader::new("Conflict pairs (load order)")
             .id_salt("conflict_pair_panel")
             .default_open(false)
@@ -330,6 +331,12 @@ impl SanAndreasModUi
                             collision.copies.join(", "),
                             collision.steps.join(", ")
                         ));
+                        Self::provider_choice_row(
+                            ui,
+                            &collision.target,
+                            &collision.providers(),
+                            &mut choose,
+                        );
                     }
                 }
                 if !report.bootstrap.is_empty()
@@ -350,6 +357,12 @@ impl SanAndreasModUi
                             collision.target,
                             collision.providers.join(", ")
                         ));
+                        Self::provider_choice_row(
+                            ui,
+                            &collision.target,
+                            &collision.providers,
+                            &mut choose,
+                        );
                     }
                 }
                 let pairs = &report.pairs;
@@ -398,6 +411,34 @@ impl SanAndreasModUi
         {
             self.prefer_conflict_pair(&winner, &loser);
         }
+        if let Some((target, provider)) = choose
+        {
+            self.set_runtime_choice(&target, &provider);
+        }
+    }
+
+    /// One "Use N" button per provider for a file load order cannot decide;
+    /// hovering names the full mod id. Returns the clicked choice.
+    fn provider_choice_row(
+        ui: &mut egui::Ui,
+        target: &str,
+        providers: &[String],
+        choice: &mut Option<(String, String)>,
+    )
+    {
+        ui.horizontal(|ui| {
+            for (index, provider) in providers.iter().enumerate()
+            {
+                let clicked = ui
+                    .small_button(format!("Use {}", index + 1))
+                    .on_hover_text(provider)
+                    .clicked();
+                if clicked
+                {
+                    *choice = Some((target.to_string(), provider.clone()));
+                }
+            }
+        });
     }
 
     /// The right detail pane: a top tab strip over the secondary views. The mod

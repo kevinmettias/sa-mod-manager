@@ -335,7 +335,8 @@ patch:
    queried file. The profile's "Conflict pairs" panel also lists
    them with both provider sets, and its load status counts them. A decision for such a file is recorded with the same
    `step-choice`; its valid providers are the copying mods plus the
-   step's mod, preflight stops warning once one is recorded, and
+   step's mod, preflight stops warning once one is recorded (the profile
+   panel's "Use N" buttons record it with the provider on hover), and
    `stale_step_choices` reports a decision whose provider no longer
    copies or writes the file. Real GTA IV evidence: Rivers of Blood's
    step writes `pc/data/timecyclemodifiers2.dat`, which
@@ -365,7 +366,8 @@ patch:
    `step-choice` records which provider was installed (validated against the
    mods that ship the file, canonicalized to their spelling); preflight counts
    only undecided files and `stale_step_choices` reports a decision whose mod
-   no longer ships it. `explain <runtime-file>` also names the duplicated
+   no longer ships it; the profile panel offers the same "Use N" decision
+   buttons. `explain <runtime-file>` also names the duplicated
    providers (a bootstrap file is not a content target, so it needs its own
    match list). Real profiles: SA
    reports `modloader.asi` (Mod Loader + Essentials Pack) and

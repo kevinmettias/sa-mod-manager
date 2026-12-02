@@ -1665,4 +1665,5 @@ Loader for `vorbisFile.dll` on the real profile changed the warning from 3 to
 2 collisions; `step-unchoice` restored it. Tests 515 unit + 49 smoke; clippy
 0; gate 397. `explain modloader.asi` on SA and `explain d3d9.dll` on
 GTA IV now list the duplicated runtime providers instead of "no content target
-matched".
+matched". The profile panel lists both conflict classes with a "Use N" button
+per provider (full id on hover), recording the same decision as `step-choice`.

@@ -616,4 +616,25 @@ impl SanAndreasModUi
         self.refresh();
         self.load_conflict_pairs();
     }
+
+    /// Record which provider delivers a file that load order cannot decide (a
+    /// copy-vs-step file or a runtime/bootstrap file shipped twice), then
+    /// reload the panel so the decision shows immediately.
+    pub(super) fn set_runtime_choice(&mut self, target: &str, provider: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match set_step_choice(&game_root, &profile, target, provider)
+        {
+            Ok(_) => self.after_runtime_choice(&profile, target, provider),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    fn after_runtime_choice(&mut self, profile: &str, target: &str, provider: &str)
+    {
+        self.last_error = None;
+        self.status = format!("{profile}: use {provider} for {target}");
+        self.load_conflict_pairs();
+    }
 }
