@@ -225,6 +225,82 @@
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn unsupported_zip_compression_routes_to_seven_zip()
+    {
+        let root = test_root("zip_method_fallback");
+        let package = root.join("deflate64.zip");
+        write_zip_with_method(&package, 9);
+        assert_eq!(archive_backend(&package), ArchiveBackend::SevenZip);
+        assert!(
+            list_archive_entries_native(&package)
+                .expect("the test fixture is created before this assertion reads it")
+                .is_none(),
+            "the native listing yields to the 7-Zip backend"
+        );
+        let normal = root.join("normal.zip");
+        write_zip_package(&normal, &[("a.txt", "x")]);
+        assert_eq!(archive_backend(&normal), ArchiveBackend::NativeZip);
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    /// A structurally valid single-entry zip whose compression method is
+    /// unusual (9 = Deflate64), the shape the native reader refuses.
+    fn write_zip_with_method(path: &Path, method: u16)
+    {
+        fn push_u16(bytes: &mut Vec<u8>, value: u16)
+        {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        fn push_u32(bytes: &mut Vec<u8>, value: u32)
+        {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        let name = b"a";
+        let mut bytes: Vec<u8> = Vec::new();
+        push_u32(&mut bytes, 0x0403_4b50);
+        push_u16(&mut bytes, 20);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, method);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u16(&mut bytes, name.len() as u16);
+        push_u16(&mut bytes, 0);
+        bytes.extend_from_slice(name);
+        let central_offset = bytes.len() as u32;
+        push_u32(&mut bytes, 0x0201_4b50);
+        push_u16(&mut bytes, 20);
+        push_u16(&mut bytes, 20);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, method);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u16(&mut bytes, name.len() as u16);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        push_u32(&mut bytes, 0);
+        bytes.extend_from_slice(name);
+        let central_size = bytes.len() as u32 - central_offset;
+        push_u32(&mut bytes, 0x0605_4b50);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 0);
+        push_u16(&mut bytes, 1);
+        push_u16(&mut bytes, 1);
+        push_u32(&mut bytes, central_size);
+        push_u32(&mut bytes, central_offset);
+        push_u16(&mut bytes, 0);
+        fs::write(path, bytes).expect("the test fixture is created before this assertion reads it");
+    }
+
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])
     {
         let file = fs::File::create(path).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code

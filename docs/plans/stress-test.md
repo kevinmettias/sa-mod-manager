@@ -52,6 +52,7 @@ The profile is a test fixture; restore the real profile with
 | 20 | GTA IV leftovers: `simple_enb`, `Excellent ENB`, two `FusionFix` variants (512/regular); `Radio Restoration` (1 GB) analyzed; `IVDowngrader` (tool) surveyed | 4 imported into the GTA IV `stress-test` profile (ENB configs and FusionFix `.img`/`.wtd` are manual OpenIV steps). Radio Restoration is OpenIV `.dat` resources — analyze-only (size). IVDowngrader exposes a tool-package misroute (F44) |
 | 21 | GTA V gameplay: `DriveV 7.0` (folder: `Install.oiv` + `Uninstall.oiv`, a FiveM resource, `Optional Traffic Edits` whose `Uninstall/` holds the game's original files), `Realistic Weapon Play` (`R.W.P..oiv` + `Uninstaller.oiv`) | 2 imported and added to the GTA V `stress-test` profile (21 mods). Both `.oiv` installers had been swallowed as readmes because their names contain "install" (F46); uninstall artifacts were listed as install steps (F47) |
 | 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree and archive destination remain open (F50); stale analysis notes on re-import are fixed (F51) |
+| 23 | GTA V graphics/util: `NaturalVision+Evolve...zip` (7.1 GB: two-part `.oiv` installer, `Optional Add-Ons/<numbered name>/INSTALL/UNINSTALL .oiv` pairs, nested trash-density choices), `300_openiv.zip` / `OpenIVSetup_offline.rar` / bare `ovisetup.exe` (OpenIV tools); `HeapAdjuster-ini` already imported (batch 5) | NaturalVision analyzed only (size); its Deflate64 zip was unreadable by the native reader, now listed and extracted through the 7-Zip fallback (F52). Tool packages are refused with guidance (installer payload for archives, generic unsupported type for a bare `.exe`) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -899,6 +900,26 @@ old union so no user text is lost; one `--refresh-roots` re-import cleans it
 (verified on AddonSpawner: 18 → 15 notes, then stable at 15 across further
 re-imports). Unit tests cover stale-drop, hand-note survival, legacy union and
 refresh adoption.
+
+### F52. A Deflate64 zip was unreadable by the native reader (fixed)
+
+`E:/Mods/Gta 5/Graphics/NaturalVision+Evolve...zip` (7.1 GB, 79 entries) is a
+zip whose entries use **Deflate64** (7-Zip `-slt`: `Method = Deflate64`). The
+native zip reader implements only the common methods, so `analyze` — and any
+import — failed with a raw tool error ("unsupported Zip archive: Compression
+method not supported") even though the configured 7-Zip backend reads the
+archive fine.
+
+Fix at the archive-backend layer: `is_native_zip_supported` probes the
+archive's first entries (`native_zip_rejects`); when the native reader refuses
+one as an unsupported zip feature, every zip operation routes through 7-Zip —
+listing, readme previews and extraction stay consistent. Listing also falls
+back to the 7-Zip listing on an unsupported-method error as a second line of
+defense. Corrupt archives and encrypted-without-password archives keep their
+own explicit errors. Verified on the real package (`analyze`: 79 entries,
+readme parsed) and end to end on a synthetic Deflate64 zip (created with
+7-Zip, analyzed, imported, files extracted, then removed); unit test builds
+the same structure and asserts the backend choice.
 
 ## Open GTA IV findings
 

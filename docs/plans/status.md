@@ -683,3 +683,17 @@ text is lost, and one `--refresh-roots` re-import cleans them (verified on
 AddonSpawner: 18 notes with the stale "unknown target" line, 15 after, stable
 across further re-imports). Tests cover stale-drop, hand-note survival, legacy
 union and refresh adoption; gate held at 400 blocking findings.
+
+A GTA V graphics/util batch closed F52: `NaturalVision+Evolve...zip` (7.1 GB)
+uses Deflate64, which the native zip reader refuses ("unsupported Zip archive:
+Compression method not supported"), so analysis failed outright even though the
+configured 7-Zip backend reads the archive. `is_native_zip_supported` now probes
+the archive's first entries and routes every zip operation — listing, readme
+previews and extraction — through 7-Zip when the native reader refuses an
+unsupported zip feature; corrupt and encrypted archives keep their own errors,
+and listing falls back a second time on an unsupported-method error. Verified
+on the real package (79 entries listed, HTML install guide parsed) and end to
+end on a synthetic Deflate64 zip imported and removed; unit test covers the
+backend choice. The OpenIV setup packages (`300_openiv.zip`,
+`OpenIVSetup_offline.rar`, bare `ovisetup.exe`) are refused with tool guidance.
+Tests 422 unit + 25 smoke, gate held at 400 blocking findings.

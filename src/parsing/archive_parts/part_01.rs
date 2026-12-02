@@ -151,9 +151,19 @@ pub(crate) fn list_archive_entries_native(
         return Ok(None);
     }
     let file = fs::File::open(package)?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|err| {
-        AppError::Tool(format!("failed to read zip {}: {err}", package.display()))
-    })?;
+    let mut archive = match zip::ZipArchive::new(file)
+    {
+        Ok(archive) => archive,
+        // A zip feature the native reader does not implement (an uncommon
+        // compression method): the caller falls back to the 7-Zip listing.
+        Err(zip::result::ZipError::UnsupportedArchive(_)) => return Ok(None),
+        Err(err) => {
+            return Err(AppError::Tool(format!(
+                "failed to read zip {}: {err}",
+                package.display()
+            )));
+        }
+    };
     // A zip central directory can claim any number of entries; bound how many we
     // enumerate so a hostile archive cannot grow this vector without limit.
     if archive.len() > MAX_EXTRACT_ENTRIES
@@ -163,9 +173,12 @@ pub(crate) fn list_archive_entries_native(
     let mut entries = Vec::new();
     for idx in 0..archive.len()
     {
-        let file = archive
-            .by_index(idx)
-            .map_err(|err| zip_entry_error(package, &err))?;
+        let file = match archive.by_index(idx)
+        {
+            Ok(file) => file,
+            Err(zip::result::ZipError::UnsupportedArchive(_)) => return Ok(None),
+            Err(err) => return Err(zip_entry_error(package, &err)),
+        };
         let path = file.name().replace('\\', "/");
         if path.is_empty()
         {
