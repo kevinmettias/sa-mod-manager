@@ -1284,3 +1284,18 @@ conflicts and 33 with line-level differences, resolving the
 `TBoGT/common/data/handling.dat` build conflict into per-vehicle winners with
 both sides' line numbers in about a second. Tests 454 unit + 33 smoke; gate
 held at 400 blocking findings.
+
+ReShade/ENB remixing can now draw from several presets in one recipe: `preset
+mix-plan <base> --plan <file> --output <file> [--dry-run] [--json]` reads a
+versioned selection document (`{version, picks:[{from, only?}]}`, refused like
+the compose plan when newer than supported) and applies the picks in order
+with the same overlay engine as `preset mix`, so each pick contributes only the
+settings it names and later picks see earlier results. The report is per
+source — applied count, unmatched keys, unmatched selectors per pick, plus a
+total — and a dry run writes nothing; `--json` stays pure JSON. Verified on
+real GTA IV ENB configs: Excellent ENB's medium settings as the base, the Low
+settings preset contributing SHADOW/SSAO FilterQuality and a second ENB
+contributing BloomQuality (three settings applied, unselected settings
+untouched). Unit tests cover pick order and newer-version refusal, and the
+smoke suite runs the plan, dry run and JSON report end to end. Tests 456 unit +
+34 smoke; gate held at 400 blocking findings.
