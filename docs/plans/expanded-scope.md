@@ -55,7 +55,13 @@ cases: the NaturalVision-shaped package (batch 23) now goes through the real
 binary too — imported as six manual OpenIV steps (cumulative PART ONE/TWO, an
 INSTALL/UNINSTALL pair, `uninstall` classified as removal not installation)
 with the trash-density folders recorded as options and no install roots, which
-is exactly the shape the stress run produced.
+is exactly the shape the stress run produced. The DriveV-shaped package got the
+same treatment: the real binary records its Install/Uninstall `.oiv` pair
+(removal classified as `uninstall`), makes the traffic file an OpenIV step from
+the readme's declared archive destination (keeping the readme line as
+evidence), treats the originals under `Uninstall/` as removal steps, lists the
+`FiveM` folder as manual placement, and records `Optional Traffic Edits` as an
+option.
 
 ### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
 

@@ -1360,3 +1360,14 @@ without a choice group (cumulative), the UNINSTALL sibling classified as
 recorded as `available_options` under `Optional Add-Ons`. No production code
 changed; this pins the import pipeline and JSON surfaces to the observed
 package shape. Tests 460 unit + 35 smoke; gate held at 400 blocking findings.
+
+The DriveV-shaped package joined the real-binary fixture set: the smoke suite
+imports the 7-entry synthetic package and pins what the run actually produced —
+no install roots; `Install.oiv` as OpenIV and `Uninstall.oiv` as `uninstall`;
+`Optional Traffic Edits/popcycle.dat` as an OpenIV step because the readme
+declares `Mods/Update/update.rpf/common/data/`, with the readme file/line kept
+as `readme_evidence`; the originals under `Uninstall/` as removal steps; the
+`FiveM` folder as `manual placement`; and `Optional Traffic Edits` in
+`available_options`. No production code changed; the import pipeline and mod
+info JSON are now pinned to two real-world batch shapes. Tests 460 unit + 36
+smoke; gate held at 400 blocking findings.
