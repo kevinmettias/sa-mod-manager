@@ -144,6 +144,11 @@ pub(super) struct UiInputs
     pub(super) patch_key: String,
     pub(super) patch_value: String,
     pub(super) patch_section: String,
+    /// Preset remix form (Play panel): a deployed config target, the losing
+    /// provider to take settings from, and optional comma-separated selectors.
+    pub(super) preset_target: String,
+    pub(super) preset_from: String,
+    pub(super) preset_only: String,
     /// OpenIV package builder inputs (GTA IV): chosen mod, target .rpf and the
     /// destination folder inside that archive.
     pub(super) oiv_mod_id: String,
@@ -225,6 +230,8 @@ pub(super) struct SanAndreasModUi
     pub(super) preflight_blocked: bool,
     /// Last save-reconstruction result, shown in the Saves panel.
     pub(super) reconstruction_summary: Option<String>,
+    /// Last preset diff preview for the Play panel's remix form.
+    pub(super) preset_diff: Option<PresetProfileDifference>,
     /// Last baseline create/diff result, shown in Health.
     pub(super) baseline_summary: Option<String>,
     /// Last plan-run preview, shown in the Play panel.

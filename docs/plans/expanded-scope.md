@@ -132,10 +132,17 @@ export-patches, diff-profile). Verified on the real ENB pair: `EFFECT/*` from
 the simple ENB applied its two differing EFFECT switches
 (`EnableBloom`, `EnableSkyLighting`) and left base-only EFFECT keys alone.
 
-Next slice for E2: a UI surface for diff/mix (the mod-details window or the
-Play panel) and recognizing ENB's non-`=` files (e.g. `enblocal.ini` is plain
-ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already covered)
-for the same mix flow.
+The UI surface landed in the Play panel: a **Preset remix** section takes a
+game-relative config target and a losing mod id, **Preview differences** lists
+each differing setting with both values and line numbers, and every row has a
+**Take** button that records just that setting as a profile patch, while
+**Mix into patches** applies the comma-separated selectors from the form (or
+every shared setting when empty). It drives the same `diff_profile_preset` /
+`mix_profile_preset` engine the CLI smoke-tests, with no new mixing rules.
+
+Next slice for E2: recognizing ENB's non-`=` files (e.g. `enblocal.ini` is
+plain ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already
+covered) for the same mix flow, and exercising the new form interactively.
 
 ### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
 

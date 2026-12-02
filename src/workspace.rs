@@ -60,7 +60,8 @@ pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_boot
 pub(crate) use dev_link::{DevLinkRequest, link_dev_folder};
 pub(crate) use foreign::{ForeignStateDiff, diff_foreign_state, read_installed_ini, scan_foreign_archives};
 pub(crate) use preset_profile::{
-    MixProfilePresetRequest, PresetProfileDiffRequest, diff_profile_preset, mix_profile_preset,
+    MixProfilePresetRequest, PresetProfileDiffRequest, PresetProfileDifference,
+    diff_profile_preset, mix_profile_preset,
 };
 pub(crate) use compose::{
     AssetFilter, ComposeOptions, ComposePick, compose_package, compose_plan_document,

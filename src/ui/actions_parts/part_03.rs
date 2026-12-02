@@ -751,6 +751,100 @@ impl SanAndreasModUi
         }
     }
 
+    /// Load the settings that differ between a deployed config's winner and a
+    /// losing provider, for the Play panel's preset remix form.
+    pub(super) fn preview_preset_difference(&mut self)
+    {
+        let target = self.inputs.preset_target.trim().to_string();
+        if target.is_empty()
+        {
+            self.status = "preset remix needs a game-relative config target".to_string();
+            return;
+        }
+        let overlay = self.inputs.preset_from.trim();
+        let overlay_mod = if overlay.is_empty() { None } else { Some(overlay) };
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match diff_profile_preset(PresetProfileDiffRequest {
+            game_root: &game_root,
+            profile: &profile,
+            target: &target,
+            overlay_mod,
+        })
+        {
+            Ok(difference) => self.preset_diff_loaded(difference),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Store a loaded preset diff for the remix form and report its size.
+    fn preset_diff_loaded(&mut self, difference: PresetProfileDifference)
+    {
+        let count = difference.differences.len();
+        let target = difference.target.clone();
+        self.preset_diff = Some(difference);
+        self.last_error = None;
+        self.status = format!(
+            "{}: {count} differing setting(s) in {target}",
+            self.selected_profile
+        );
+    }
+
+    /// Record the form's chosen settings from the losing provider as profile
+    /// patches (an empty selector list takes every shared differing setting).
+    pub(super) fn mix_preset_from_inputs(&mut self)
+    {
+        let selectors: Vec<String> = self
+            .inputs
+            .preset_only
+            .split(',')
+            .map(str::trim)
+            .filter(|selector| !selector.is_empty())
+            .map(str::to_string)
+            .collect();
+        self.mix_preset_selectors(&selectors);
+    }
+
+    /// Take one setting from the previewed losing provider immediately.
+    pub(super) fn take_preset_setting(&mut self, identity: &str)
+    {
+        self.mix_preset_selectors(&[identity.to_string()]);
+    }
+
+    fn mix_preset_selectors(&mut self, selectors: &[String])
+    {
+        let target = self.inputs.preset_target.trim().to_string();
+        let overlay = self.inputs.preset_from.trim().to_string();
+        let missing_input = target.is_empty() || overlay.is_empty();
+        if missing_input
+        {
+            self.status = "preset remix needs a target and a losing provider".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match mix_profile_preset(MixProfilePresetRequest {
+            game_root: &game_root,
+            profile: &profile,
+            target: &target,
+            overlay_mod: &overlay,
+            selectors,
+            dry_run: false,
+        })
+        {
+            Ok(mix) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "{profile}: recorded {} setting(s) from {} in {}",
+                    mix.operations, mix.overlay_mod, mix.target
+                );
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Keep one keyed line from a losing provider as a profile patch: the
     /// Conflicts tab's per-line action beneath the inline preview, so a single
     /// setting can be chosen without taking the mod's whole file.

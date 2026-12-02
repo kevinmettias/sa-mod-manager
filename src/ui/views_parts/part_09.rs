@@ -70,6 +70,23 @@ fn is_readme_proposal_actionable(proposal: &ReadmeProposal) -> bool
     return proposal.action == "copy" && proposal.source.is_some() && proposal.target.is_some();
 }
 
+/// One preset difference as a single line: identity plus both values with
+/// their source line numbers, `(absent)` where only one side has the setting.
+fn preset_difference_label(setting: &PresetDifference) -> String
+{
+    let value_label = |value: Option<&PresetValueAt>| match value
+    {
+        Some(value) => format!("{} (L{})", value.value, value.line),
+        None => "(absent)".to_string(),
+    };
+    return format!(
+        "{}: base {} / overlay {}",
+        setting.identity,
+        value_label(setting.base.as_ref()),
+        value_label(setting.overlay.as_ref())
+    );
+}
+
 impl SanAndreasModUi
 {
     /// View, compare and edit every ModLoader mod's priority for this profile,
@@ -501,6 +518,74 @@ impl SanAndreasModUi
                 self.add_profile_patch_from_inputs();
             }
         });
+        let mut take_setting: Option<String> = None;
+        ui.collapsing("Preset remix (settings from a losing provider)", |ui| {
+            ui.weak(
+                "Take chosen key=value settings from a losing provider's copy; they run                  as patches after the winner is written.",
+            );
+            ui.horizontal(|ui| {
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.preset_target)
+                        .hint_text("game-relative config"),
+                );
+                ui.add_sized(
+                    [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.preset_from)
+                        .hint_text("losing mod-id"),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.preset_only)
+                        .hint_text("only: Section/Key, Key, Section/* (comma-separated)"),
+                );
+                if ui.button("Preview differences").clicked()
+                {
+                    self.preview_preset_difference();
+                }
+                if ui
+                    .button("Mix into patches")
+                    .on_hover_text(
+                        "Record the chosen settings from the losing provider as profile patches",
+                    )
+                    .clicked()
+                {
+                    self.mix_preset_from_inputs();
+                }
+            });
+            if let Some(difference) = self.preset_diff.as_ref()
+            {
+                ui.separator();
+                ui.monospace(format!(
+                    "{}: winner {} / overlay {} ({} differing)",
+                    difference.target,
+                    difference.base_mod,
+                    difference.overlay_mod,
+                    difference.differences.len()
+                ));
+                egui::ScrollArea::vertical()
+                    .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for setting in &difference.differences
+                        {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("Take").clicked()
+                                {
+                                    take_setting = Some(setting.identity.clone());
+                                }
+                                ui.monospace(preset_difference_label(setting));
+                            });
+                        }
+                    });
+            }
+        });
+        if let Some(identity) = take_setting
+        {
+            self.take_preset_setting(&identity);
+        }
         ui.horizontal(|ui| {
             if ui
                 .button("Clean selected")

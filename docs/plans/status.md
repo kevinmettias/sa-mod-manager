@@ -1391,3 +1391,16 @@ one manual-placement step for the folder (no install rule matches its
 the `mod info` surface end to end on the manager's own archive shape; DMC5
 itself still waits on an adapter. No production code changed. Tests 460 unit +
 38 smoke; gate held at 400 blocking findings.
+
+Preset remixing reached the Play panel: a "Preset remix (settings from a
+losing provider)" section takes the game-relative config target and the losing
+mod id, shows the differing settings with both values and line numbers on
+request, and lets each row be taken individually ("Take") or the whole
+comma-separated selection recorded with "Mix into patches" (empty selection
+means every shared differing setting). The form calls the already-tested
+`diff_profile_preset`/`mix_profile_preset` paths, so no mixing rules are
+duplicated; the preview is computed on request and stored, never per frame.
+The window builds warning-free and the suite is green; interactive rendering
+was not exercised from this session. One new gate finding (a four-statement
+match arm) was fixed by extracting the loaded-diff handler, keeping the gate at
+its 400 baseline. Tests 460 unit + 38 smoke.

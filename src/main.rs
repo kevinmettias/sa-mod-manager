@@ -82,8 +82,8 @@ mod prelude
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
         apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
-        mix_presets, preset_mix_plan_document, read_preset_mix_plan, PresetMixPlanPick,
-        preset_patch_document,
+        mix_presets, preset_mix_plan_document, read_preset_mix_plan, PresetDifference,
+        PresetMixPlanPick, PresetValueAt, preset_patch_document,
         parse_profile_patches,
     };
     pub(crate) use crate::reporting::{
@@ -106,8 +106,8 @@ mod prelude
         list_profile_assets, read_compose_plan,
         ForeignStateDiff, diff_foreign_state, read_installed_ini, scan_foreign_archives,
         DevLinkRequest, link_dev_folder,
-        MixProfilePresetRequest, PresetProfileDiffRequest, diff_profile_preset,
-        mix_profile_preset,
+        MixProfilePresetRequest, PresetProfileDiffRequest, PresetProfileDifference,
+        diff_profile_preset, mix_profile_preset,
         apply_compat_fixes, collect_conflict_differences, collect_manual_step_collisions,
         collect_profile_conflicts, losing_differences_for_mod, single_value_patch_document,
         ConflictDifferenceReport, ProviderDifference,
