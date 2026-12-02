@@ -172,7 +172,10 @@ patch:
    difference: on the same profile 34 of the 162 conflicts were fully
    byte-identical (shaders, `.gxt` text, `playerped.rpf`, …) with nothing to
    review or patch and only the landing copy decided, leaving 19 with real
-   line-level differences. The per-mod view `conflicts --by-mod [--json]`
+   line-level differences; the summary also counts the remaining **109 without
+   line review** (binary content or unreadable copies), so 19 + 34 + 109
+   accounts for all 162 instead of leaving a silent remainder. The per-mod
+   view `conflicts --by-mod [--json]`
    turns the same list into wins and losses per mod, sorted so the mod that
    only loses comes first — the ordering candidate — after resolving any
    `winners` overrides; on the real GTA IV profile it reads FusionFix v5.1.2

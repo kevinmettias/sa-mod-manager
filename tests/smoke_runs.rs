@@ -456,6 +456,8 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
         serde_json::from_slice(&output.stdout).expect("parse conflict diff");
     assert_eq!(report["conflicts"], 1);
     assert_eq!(report["with_differences"], 1);
+    assert_eq!(report["identical"], 0);
+    assert_eq!(report["without_line_review"], 0);
     let entry = &report["entries"][0];
     assert_eq!(entry["target"], "modloader/shared/settings.ini");
     assert_eq!(entry["winner"], "b");
@@ -567,11 +569,13 @@ fn conflicts_diff_separates_identical_copies()
     assert_eq!(report["conflicts"], 3);
     assert_eq!(report["with_differences"], 0);
     assert_eq!(report["identical"], 2);
+    assert_eq!(report["without_line_review"], 1);
     assert!(report["entries"].as_array().expect("entries").is_empty());
 
     let output = run(&root, &["conflicts", "same", "--game", game, "--diff"]);
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.contains("2 byte-identical"));
+    assert!(printed.contains("1 without line review"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

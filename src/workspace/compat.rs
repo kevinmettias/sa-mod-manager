@@ -513,6 +513,11 @@ pub(crate) struct ConflictDifferenceReport
     /// binary only when the files are small enough to prove), so load order
     /// decides which copy lands but nothing is actually overridden.
     pub(crate) identical: usize,
+    /// Conflicts with no line-level evidence and no identity proof: binary
+    /// content, unreadable copies, or an override that suppresses every copy.
+    /// Together with `with_differences` and `identical` this accounts for
+    /// every conflict.
+    pub(crate) without_line_review: usize,
     /// Entries left out by `limit`.
     pub(crate) truncated: usize,
     pub(crate) entries: Vec<TextConflictDifference>,
@@ -553,6 +558,7 @@ pub(crate) fn collect_conflict_differences(
     let mut entries = Vec::new();
     let mut conflicts = 0;
     let mut identical = 0;
+    let mut without_line_review = 0;
     for entry in &index.entries
     {
         if entry.providers.len() < 2
@@ -564,18 +570,21 @@ pub(crate) fn collect_conflict_differences(
         let winner_id = pick_effective_winner(&entry.providers, &claims).unwrap_or_default();
         if winner_id.is_empty()
         {
+            without_line_review += 1;
             continue;
         }
         let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
         if all_copies_are_identical(&differences)
         {
             identical += 1;
+            continue;
         }
         let has_line_evidence = differences
             .iter()
             .any(|difference| difference.comparison == "text");
         if !has_line_evidence
         {
+            without_line_review += 1;
             continue;
         }
         entries.push(TextConflictDifference {
@@ -594,6 +603,7 @@ pub(crate) fn collect_conflict_differences(
         conflicts,
         with_differences,
         identical,
+        without_line_review,
         truncated,
         entries,
     });

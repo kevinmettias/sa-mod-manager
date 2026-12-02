@@ -234,7 +234,7 @@ checklist for adding a game.
 
 ```powershell
 # Conflicts with line-level evidence for every text/config conflict in one pass;
-# copies whose bytes match the winner are counted separately as byte-identical
+# byte-identical copies and the remaining binary/unreadable ones are counted apart
 cargo run -- conflicts <profile> --diff --limit 100
 cargo run -- conflicts <profile> --by-mod   # wins/losses per mod and winner/loser pairs, for order decisions
 cargo run -- explain "data/handling.dat" --diff --profile <profile>

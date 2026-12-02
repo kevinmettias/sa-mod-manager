@@ -695,8 +695,8 @@ fn print_conflict_differences(report: &ConflictDifferenceReport)
         String::new()
     };
     println!(
-        "{} file conflict(s); {} with line-level differences; {} byte-identical (providers ship the same file){cap_note}",
-        report.conflicts, report.with_differences, report.identical
+        "{} file conflict(s); {} with line-level differences; {} byte-identical (providers ship the same file); {} without line review (binary or unreadable copies){cap_note}",
+        report.conflicts, report.with_differences, report.identical, report.without_line_review
     );
     for entry in &report.entries
     {

@@ -2156,3 +2156,17 @@ contribute no pair, matching the win/loss counts. Unit test covers pair
 counting, sorting, and the suppressed-target exclusion; the cdiff smoke test
 checks the JSON pair and the "b beats a on 1 file(s)" line. Tests 492 unit +
 48 smoke; clippy 0 warnings; gate 398.
+
+The conflict review now accounts for every file it reports. `conflicts
+--diff` said "162 conflicts; 19 with line-level differences; 34
+byte-identical" and left 109 unexplained. The report gained
+`without_line_review`: conflicts with no line evidence and no identity proof
+(binary content, unreadable copies, or an override that suppresses every
+copy), so the three buckets sum to the total. Real profiles after the change:
+GTA IV 19 + 34 + 109 = 162, SA 1 + 0 + 0 = 1, GTA V all zero. Classification
+is exclusive (all-identical first, then text evidence, else without review),
+and a suppressed target now counts in the unreviewed bucket instead of
+vanishing from every count. The printed summary names all three buckets; the
+identical-copies smoke fixture gained the differing `other.wdr` assertion
+(unreviewed 1) and the cdiff fixture asserts the two zero buckets. Tests 492
+unit + 48 smoke; clippy 0 warnings; gate 398.
