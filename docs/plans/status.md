@@ -1759,3 +1759,12 @@ scoped modules (per-game doctor collectors, UI wording, tests) are explicitly
 exempt. Mutation-proved: inserting a real id match into `preflight.rs` made the
 test fail with exactly that line, and the file was restored byte-identically.
 Tests 482 unit + 43 smoke; gate at 399 (one below baseline).
+
+The UI joined the strategy boundary: the game panel's per-game placement
+guidance is now `GameAdapterId::placement_rules`, the OpenIV scaffold panel is
+gated by `uses_openiv_scaffold`, and the SA-only panels/actions (Game Setup
+summary, ModLoader tab, dependency catalog, doctor fixes) ask
+`has_sa_runtime_mechanics`. The guard test now reads twelve modules, adding
+`ui/views_parts/part_02.rs`, `part_11_health.rs`, `part_13_game.rs` and
+`ui/actions_parts/part_05.rs`; all four contain zero direct game-id matches.
+Window builds warning-free; suite 482 unit + 43 smoke green; gate at 399.

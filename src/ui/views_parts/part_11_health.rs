@@ -106,7 +106,7 @@ impl SanAndreasModUi
         // repeated every frame.
         ui.collapsing("Dependencies (SA catalog)", |ui| {
             let is_sa = discover_install_at(&self.game_root())
-                .map(|install| install.adapter == GameAdapterId::GtaSa)
+                .map(|install| install.adapter.has_sa_runtime_mechanics())
                 .unwrap_or(false);
             if !is_sa
             {

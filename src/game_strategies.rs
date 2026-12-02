@@ -12,6 +12,53 @@ use std::path::{Path, PathBuf};
 /// GTA IV and GTA V route into their own loader layouts, Saints Row installs
 /// loose content at the game root, and anything unrecognised keeps the
 /// historical GTA SA placement so existing behaviour is unchanged.
+/// Presentation and scaffold strategies: the placement guidance the game panel
+/// shows, and whether OpenIV `.oiv` scaffolding applies (RPF/IMG edits are
+/// manual there).
+impl GameAdapterId
+{
+    /// What the manager does with content for this adapter. The strings mirror
+    /// `docs/gta-semantics.md`; the strategies themselves are the methods on
+    /// this type.
+    pub(crate) fn placement_rules(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &[
+                "Mod Loader content goes to modloader/<priority>_<mod>.",
+                "CLEO scripts and their text/modules live under CLEO/.",
+                "Root ASI and proxy DLLs are bootstrap actions and are never auto-applied.",
+                "gta3.img edits are written through Mod Loader mirrors.",
+            ],
+            GameAdapterId::GtaIv => &[
+                "ASI/plugins go to plugins/; scripts go to scripts/.",
+                "Packages carrying update/, common/, pc/, platform/, TLAD/, TBoGT/, EFLC/ keep that tree.",
+                "Proxy DLLs (dinput8, d3d9/vulkan) stay at the game root.",
+                "RPF/IMG packages are gated for review; edit them with OpenIV, then import loose results.",
+            ],
+            GameAdapterId::GtaV => &[
+                "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
+                "ScriptHookVDotNet scripts (.net.dll) go to scripts/.",
+                "Packages carrying update/, common/, platform/, x64/, mods/, lml/ keep that tree.",
+                "RPF/DLC edits (update.rpf, dlcpacks) are gated for review; build a .oiv scaffold and apply it in OpenIV.",
+            ],
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[
+                "Loose files are copied to the game root with a journal and backup.",
+                "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",
+                "VPP/xdelta/Juiced archive edits are not automated; a .vpp_pc replacement is gated for review and copied wholesale only after approval.",
+            ],
+        };
+    }
+
+    /// OpenIV `.oiv` scaffolding applies where RPF/IMG edits stay manual.
+    pub(crate) fn uses_openiv_scaffold(self) -> bool
+    {
+        return matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
+    }
+}
+
 /// Package-content strategies: which path prefixes a game treats as a
 /// loadable tree, which delivery shapes its runtime understands, and whether
 /// the GTA SA runtime mechanics (ModLoader, CLEO, catalog) apply at all.
@@ -384,6 +431,22 @@ mod strategy_boundary_tests
             include_str!("planning/run_parts/part_01.rs"),
         ),
         ("cli_parts/part_04.rs", include_str!("cli_parts/part_04.rs")),
+        (
+            "ui/views_parts/part_02.rs",
+            include_str!("ui/views_parts/part_02.rs"),
+        ),
+        (
+            "ui/views_parts/part_11_health.rs",
+            include_str!("ui/views_parts/part_11_health.rs"),
+        ),
+        (
+            "ui/views_parts/part_13_game.rs",
+            include_str!("ui/views_parts/part_13_game.rs"),
+        ),
+        (
+            "ui/actions_parts/part_05.rs",
+            include_str!("ui/actions_parts/part_05.rs"),
+        ),
     ];
 
     #[test]

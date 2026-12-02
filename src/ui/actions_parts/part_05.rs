@@ -190,7 +190,7 @@ impl SanAndreasModUi
         // These fixes are SA-specific (ModLoader profiles, IgnoreFiles,
         // per-folder priorities); other adapters use different mechanics.
         let sa_install = discover_install_at(&game_root)
-            .map(|install| install.adapter == GameAdapterId::GtaSa)
+            .map(|install| install.adapter.has_sa_runtime_mechanics())
             .unwrap_or(false);
         if !sa_install
         {

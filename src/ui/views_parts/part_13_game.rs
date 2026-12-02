@@ -131,15 +131,12 @@ impl SanAndreasModUi
 
         ui.separator();
         ui.strong("Placement");
-        for line in placement_rules(install.adapter)
+        for line in install.adapter.placement_rules()
         {
             ui.label(format!("• {line}"));
         }
 
-        if matches!(
-            install.adapter,
-            GameAdapterId::GtaIv | GameAdapterId::GtaV
-        )
+        if install.adapter.uses_openiv_scaffold()
         {
             ui.separator();
             ui.strong("OpenIV package (.oiv)");
@@ -202,7 +199,7 @@ impl SanAndreasModUi
             });
         }
 
-        if install.adapter == GameAdapterId::GtaSa
+        if install.adapter.has_sa_runtime_mechanics()
         {
             ui.separator();
             ui.collapsing("Dependencies (SA catalog)", |ui| {
@@ -220,34 +217,3 @@ impl SanAndreasModUi
     }
 }
 
-/// What the manager does with content for each adapter. The strings mirror
-/// `docs/gta-semantics.md`; the strategies themselves are in `src/game.rs`.
-fn placement_rules(adapter: GameAdapterId) -> &'static [&'static str]
-{
-    return match adapter
-    {
-        GameAdapterId::GtaSa => &[
-            "Mod Loader content goes to modloader/<priority>_<mod>.",
-            "CLEO scripts and their text/modules live under CLEO/.",
-            "Root ASI and proxy DLLs are bootstrap actions and are never auto-applied.",
-            "gta3.img edits are written through Mod Loader mirrors.",
-        ],
-        GameAdapterId::GtaIv => &[
-            "ASI/plugins go to plugins/; scripts go to scripts/.",
-            "Packages carrying update/, common/, pc/, platform/, TLAD/, TBoGT/, EFLC/ keep that tree.",
-            "Proxy DLLs (dinput8, d3d9/vulkan) stay at the game root.",
-            "RPF/IMG packages are gated for review; edit them with OpenIV, then import loose results.",
-        ],
-        GameAdapterId::GtaV => &[
-            "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
-            "ScriptHookVDotNet scripts (.net.dll) go to scripts/.",
-            "Packages carrying update/, common/, platform/, x64/, mods/, lml/ keep that tree.",
-            "RPF/DLC edits (update.rpf, dlcpacks) are gated for review; build a .oiv scaffold and apply it in OpenIV.",
-        ],
-        GameAdapterId::SaintsRow2 | GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered => &[
-            "Loose files are copied to the game root with a journal and backup.",
-            "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",
-            "VPP/xdelta/Juiced archive edits are not automated; a .vpp_pc replacement is gated for review and copied wholesale only after approval.",
-        ],
-    };
-}

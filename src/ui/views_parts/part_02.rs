@@ -10,7 +10,7 @@ impl SanAndreasModUi
         let install = discover_install_at(&self.game_root());
         match &install
         {
-            Some(install) if install.adapter != GameAdapterId::GtaSa => {
+            Some(install) if !install.adapter.has_sa_runtime_mechanics() => {
                 game_descriptor_summary(ui, install);
             }
             _ => game_setup_summary(ui, &self.state.infrastructure),
@@ -295,13 +295,16 @@ impl SanAndreasModUi
         let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
         // ModLoader is San Andreas-only; a persisted tab on another install
         // would render SA diagnostics against a GTA IV/Saints Row folder.
-        if self.tab == UiTab::ModLoader && adapter != Some(GameAdapterId::GtaSa)
+        let sa_runtime = adapter
+            .map(|adapter| adapter.has_sa_runtime_mechanics())
+            .unwrap_or(false);
+        if self.tab == UiTab::ModLoader && !sa_runtime
         {
             self.tab = UiTab::Game;
         }
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
-            if adapter == Some(GameAdapterId::GtaSa)
+            if sa_runtime
             {
                 ui.selectable_value(&mut self.tab, UiTab::ModLoader, "ModLoader");
             }

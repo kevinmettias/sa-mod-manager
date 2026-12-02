@@ -426,10 +426,13 @@ paths keep working through a re-export. Package-content rules joined them:
 `supports_add_on_delivery` (GTA V) and `has_sa_runtime_mechanics` (SA's
 ModLoader/CLEO/catalog runtime) replace the remaining id matches in analysis,
 preflight, run, load-order and the CLI. A compile-time guard test
-(`strategy_boundary_tests`) reads the eight policy modules and fails if any of
-them mentions `GameAdapterId::` again, so the discipline is enforced rather
-than remembered; adapter-scoped modules (per-game doctor collectors, UI
-wording, tests) are deliberately exempt. Runtime logs followed:
+(`strategy_boundary_tests`) reads the policy modules — now twelve, including
+the four UI files that gate panels by game — and fails if any mentions
+`GameAdapterId::` again, so the discipline is enforced rather than remembered;
+adapter-scoped modules (the per-game doctor collectors and tests) are
+deliberately exempt. The game panel's placement guidance moved too:
+`placement_rules` and `uses_openiv_scaffold` are adapter data, and the UI's
+SA-only gates use `has_sa_runtime_mechanics`. Runtime logs followed:
 `runtime_log_files` lists the loader/script-hook logs a failed run writes and
 how many tail lines the doctor keeps (IV's ScriptHook trio, V's two, SA's
 ModLoader/CLEO pair as the Saints Row fallback), replacing five hardcoded lists
