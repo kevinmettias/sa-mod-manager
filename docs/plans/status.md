@@ -1800,3 +1800,12 @@ zero unreadable manifests, while the shared-target count stays 120. Unit tests
 cover loose adds and both label forms; the smoke fixture gained a fourth mod with
 a single-provider target and asserts the inventory lists it. Tests 483 unit +
 43 smoke; gate at 399.
+
+The Steps tab now shows a mod's complete external write list rather than only
+its shared targets: the **External-tool writes** button loads the profile's
+inventory (single-provider targets included), annotates each row with the other
+mods writing it when there are any, and keeps the per-provider `step-choice`
+buttons and clear action. This reuses `collect_manual_step_inventory`, so the
+window, `assets --external`, `mod info` and `conflicts` all report the same
+targets and labels (including bare loose adds such as `QuantV.asi`). Window
+builds warning-free; suite 483 unit + 43 smoke green; gate at 399.

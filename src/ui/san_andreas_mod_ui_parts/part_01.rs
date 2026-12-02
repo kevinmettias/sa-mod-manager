@@ -101,9 +101,9 @@ pub(super) struct ModDetailsView
     /// The lines this mod loses in one conflicted file, loaded on request from
     /// the Conflicts tab (never recomputed per frame).
     pub(super) conflict_preview: Option<(String, Vec<ProviderDifference>)>,
-    /// Game file targets this mod's external steps share with another mod,
-    /// loaded on request from the Steps tab.
-    pub(super) shared_step_targets: Option<Vec<ManualStepTarget>>,
+    /// Game file targets this mod's external steps declare they write (with
+    /// any other mods writing the same), loaded on request from the Steps tab.
+    pub(super) step_targets: Option<Vec<ManualStepTarget>>,
 }
 
 pub(super) struct UiInputs

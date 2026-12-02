@@ -355,9 +355,12 @@ ergonomic environment", with xvpe providing code injection later.
   could never see, preflight now warns with that count and three examples
   before a run, and `mod info` lists each step's declared written files (capped
   in text, complete in JSON). Uninstaller-named steps are excluded even when a
-  stale import tagged them OpenIV. The mod-details Steps tab has a **Shared
-  targets** button that runs the same scan on request and lists this mod's
-  overlapping game files with the other mods that write them. Once the user
+  stale import tagged them OpenIV. The mod-details Steps tab has an
+  **External-tool writes** button that runs the same scan on request and lists
+  every game file this mod's steps declare they write — marking the ones
+  another mod writes too, and offering the provider buttons that record
+  `step-choice` — plus `assets --external` for the whole profile's inventory.
+  Once the user
   decides, `step-choice` records which package to apply per target; the
   decision is shown in every report and preflight stops counting that target as
   undecided; a decision that no longer matches a shared target is reported by

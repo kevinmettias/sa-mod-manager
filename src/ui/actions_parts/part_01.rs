@@ -249,7 +249,7 @@ impl SanAndreasModUi
             manual_step_peers,
             compose_targets,
             conflict_preview: None,
-            shared_step_targets: None,
+            step_targets: None,
         });
     }
 

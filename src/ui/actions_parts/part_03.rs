@@ -861,7 +861,7 @@ impl SanAndreasModUi
                     choice.chosen.unwrap_or_default(),
                     choice.target
                 );
-                self.load_shared_step_targets(open_mod_id);
+                self.load_step_targets(open_mod_id);
             }
             Err(err) => self.record_error(err),
         }
@@ -878,42 +878,42 @@ impl SanAndreasModUi
             {
                 self.last_error = None;
                 self.status = format!("{profile}: cleared step choice for {removed}");
-                self.load_shared_step_targets(open_mod_id);
+                self.load_step_targets(open_mod_id);
             }
             Err(err) => self.record_error(err),
         }
     }
 
-    /// Load the game file targets this mod's external steps share with another
-    /// enabled mod (the Steps tab's "Shared targets" action). One profile-wide
-    /// manifest scan per request, never per frame.
-    pub(super) fn load_shared_step_targets(&mut self, mod_id: &str)
+    /// Load every game file this mod's external steps declare they write (the
+    /// Steps tab's "External-tool writes" action), including targets only this
+    /// mod writes. One profile-wide manifest scan per request, never per frame.
+    pub(super) fn load_step_targets(&mut self, mod_id: &str)
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match collect_manual_step_targets(&game_root, &profile)
+        match collect_manual_step_inventory(&game_root, &profile)
         {
-            Ok(report) => self.shared_step_targets_loaded(mod_id, report),
+            Ok(report) => self.step_targets_loaded(mod_id, report),
             Err(err) => self.record_error(err),
         }
     }
 
-    /// Keep the profile's shared external-tool targets that involve this mod.
-    fn shared_step_targets_loaded(&mut self, mod_id: &str, report: ManualStepTargetReport)
+    /// Keep the profile's external-tool targets that involve this mod.
+    fn step_targets_loaded(&mut self, mod_id: &str, report: ManualStepTargetReport)
     {
-        let shared: Vec<ManualStepTarget> = report
+        let written: Vec<ManualStepTarget> = report
             .targets
             .into_iter()
             .filter(|target| target.providers.iter().any(|provider| provider == mod_id))
             .collect();
         self.last_error = None;
         self.status = format!(
-            "{} shared external-tool target(s) for {mod_id}",
-            shared.len()
+            "{} declared external-tool target(s) for {mod_id}",
+            written.len()
         );
         if let Some(details) = self.mod_info.as_mut()
         {
-            details.shared_step_targets = Some(shared);
+            details.step_targets = Some(written);
         }
     }
 

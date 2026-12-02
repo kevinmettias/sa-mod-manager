@@ -379,9 +379,9 @@ impl SanAndreasModUi
         ui.weak("Files a run never copies; apply each with the tool it names.");
         let mut load_shared = false;
         if ui
-            .button("Shared targets")
+            .button("External-tool writes")
             .on_hover_text(
-                "Read the OpenIV manifests for this profile and list game files another mod also writes",
+                "Read the OpenIV manifests for this profile and list every game file this mod's steps declare they write",
             )
             .clicked()
         {
@@ -431,24 +431,24 @@ impl SanAndreasModUi
             });
         if load_shared
         {
-            self.load_shared_step_targets(id);
+            self.load_step_targets(id);
         }
         let mut apply_click: Option<(String, String)> = None;
         let mut clear_click: Option<String> = None;
         let shared = self
             .mod_info
             .as_ref()
-            .and_then(|details| details.shared_step_targets.as_ref());
+            .and_then(|details| details.step_targets.as_ref());
         if let Some(targets) = shared
         {
             ui.separator();
             if targets.is_empty()
             {
-                ui.weak("No external-tool target is shared with another enabled mod.");
+                ui.weak("No external-tool step declares a game file to write.");
                 return;
             }
             ui.strong(format!(
-                "{} game file target(s) shared with another mod (apply one per target)",
+                "{} game file(s) written by this mod's external steps",
                 targets.len()
             ));
             egui::ScrollArea::vertical()
@@ -468,11 +468,15 @@ impl SanAndreasModUi
                             .as_deref()
                             .map(|chosen| format!(" [apply: {chosen}]"))
                             .unwrap_or_default();
-                        ui.monospace(format!(
-                            "{} (also: {}){decision}",
-                            target.target,
-                            others.join(", ")
-                        ));
+                        let also = if others.is_empty()
+                        {
+                            String::new()
+                        }
+                        else
+                        {
+                            format!(" (also: {})", others.join(", "))
+                        };
+                        ui.monospace(format!("{}{also}{decision}", target.target));
                         let (provider, cleared) =
                             Self::mod_details_step_choice_row(ui, target);
                         if provider.is_some()
