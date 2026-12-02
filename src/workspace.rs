@@ -76,6 +76,8 @@ pub(crate) use compose::{
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
     collect_cross_kind_collisions, collect_manual_step_collisions, collect_manual_step_inventory,
+    collect_bootstrap_collisions,
+    BootstrapCollision,
     collect_manual_step_targets,
     collect_profile_conflicts, collect_mod_conflict_summary,
     CrossKindCollision,

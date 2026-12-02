@@ -354,6 +354,19 @@ patch:
    responsive_plus writes `visualsettings.dat`; conflicts 162 → 163 with the
    merged entry. SA (1) and SR2 (3) counts are unchanged.
 
+10. **Done: runtime/bootstrap collisions.** Bootstrap roots are never copied by a
+   run (an ASI loader, proxy DLL or the ModLoader runtime is installed by hand),
+   so two enabled mods shipping the same file were only visible as two separate
+   "has bootstrap root(s)" warnings. `collect_bootstrap_collisions` walks each
+   enabled mod's bootstrap roots to file destinations (case-insensitive),
+   reports every target with more than one provider in `conflicts` (text, JSON
+   `bootstrap_collisions`, `--by-mod`) and the profile panel, and preflight
+   warns that the user must install one provider's layer. Real profiles: SA
+   reports `modloader.asi` (Mod Loader + Essentials Pack) and
+   `vorbisFile.dll`/`vorbisHooked.dll` (Essentials Pack + Silent's ASI Loader);
+   GTA IV reports `d3d9.dll` (Simple ENB + two FusionFix versions) and
+   `dinput8.dll` (three FusionFix versions); SR2 has none.
+
 ## Non-goals
 
 - Reimplementing VFS deployment.

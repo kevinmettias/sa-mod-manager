@@ -298,11 +298,13 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let collisions = collect_manual_step_collisions(&game_root, &profile)?;
     let step_targets = collect_manual_step_targets(&game_root, &profile)?;
     let cross_kind = collect_cross_kind_collisions(&game_root, &profile)?;
+    let bootstrap = collect_bootstrap_collisions(&game_root, &profile)?;
     if json
     {
         // One document for the whole conflict picture: copied-file conflicts,
         // external-tool steps two mods would both apply, the game files those
-        // packages declare they write, and files a copy and a step both claim.
+        // packages declare they write, files a copy and a step both claim, and
+        // runtime-layer files more than one mod ships.
         let document = serde_json::json!({
             "profile": profile,
             "conflicts": conflicts,
@@ -310,6 +312,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             "manual_step_targets": step_targets.targets,
             "unreadable_manual_steps": step_targets.unreadable,
             "cross_kind_collisions": cross_kind,
+            "bootstrap_collisions": bootstrap,
         });
         let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
@@ -363,34 +366,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             );
         }
     }
-    if !cross_kind.is_empty()
-    {
-        println!(
-            "{} file(s) are both copied by a mod and written by another mod's external-tool step (the step overwrites the copy; apply one):",
-            cross_kind.len()
-        );
-        for collision in cross_kind.iter().take(MANUAL_STEP_TARGETS_SHOWN)
-        {
-                let chosen = collision
-                    .chosen
-                    .as_deref()
-                    .map(|chosen| format!(" [apply: {chosen}]"))
-                    .unwrap_or_default();
-            println!(
-                "  {} (copied: {}; step: {}){chosen}",
-                collision.target,
-                collision.copies.join(", "),
-                collision.steps.join(", ")
-            );
-        }
-        if cross_kind.len() > MANUAL_STEP_TARGETS_SHOWN
-        {
-            println!(
-                "  … and {} more",
-                cross_kind.len() - MANUAL_STEP_TARGETS_SHOWN
-            );
-        }
-    }
+    print_shared_non_file_conflicts(&cross_kind, &bootstrap);
     if !step_targets.unreadable.is_empty()
     {
         println!(

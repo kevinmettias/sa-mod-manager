@@ -429,6 +429,9 @@ pub(crate) struct ModConflictReport
     /// Files a copy and an external-tool step both claim.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) cross_kind: Vec<CrossKindCollision>,
+    /// Runtime-layer files more than one enabled mod ships.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) bootstrap: Vec<BootstrapCollision>,
 }
 
 pub(crate) fn collect_mod_conflict_summary(
@@ -439,11 +442,13 @@ pub(crate) fn collect_mod_conflict_summary(
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
     let steps = suggest_step_choices(game_root, profile_name)?;
     let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
+    let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
     return Ok(ModConflictReport {
         mods: summarize_conflicts(&conflicts),
         pairs: summarize_conflict_pairs(&conflicts),
         steps: summarize_step_suggestions(&steps),
         cross_kind,
+        bootstrap,
     });
 }
 
@@ -728,6 +733,103 @@ pub(crate) struct ManualStepCollision
 {
     pub(crate) path: String,
     pub(crate) providers: Vec<String>,
+}
+
+/// One runtime-layer file two enabled mods both ship (an ASI loader, proxy DLL
+/// or ModLoader runtime). Runs never copy bootstrap roots, so load order cannot
+/// pick between them; the user installs one provider's layer by hand.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapCollision
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+}
+
+/// Every bootstrap file provided by more than one enabled mod, keyed
+/// case-insensitively because Windows resolves both spellings to one file.
+pub(crate) fn collect_bootstrap_collisions(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<BootstrapCollision>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
+    for indexed in &mods
+    {
+        let mut targets = Vec::new();
+        for root in &indexed.roots
+        {
+            if !root.kind.eq_ignore_ascii_case("bootstrap")
+            {
+                continue;
+            }
+            let Ok(relative) = path_from_package_root(&root.source) else {
+                continue;
+            };
+            let source = indexed.source_root.join(&relative);
+            let Ok(files) = collect_files_recursive(&source)
+            else
+            {
+                continue;
+            };
+            for file in files
+            {
+                let Ok(relative_file) = file.strip_prefix(&source) else {
+                    continue;
+                };
+                let name = if relative_file.as_os_str().is_empty()
+                {
+                    file.file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or_default()
+                        .to_string()
+                }
+                else
+                {
+                    relative_file.to_string_lossy().replace('\\', "/")
+                };
+                targets.push(bootstrap_target_path(&root.target, &name));
+            }
+        }
+        per_mod.push((indexed.id.clone(), targets));
+    }
+    return Ok(bootstrap_collisions_from(&per_mod));
+}
+
+fn bootstrap_target_path(target_root: &str, relative: &str) -> String
+{
+    let base = normalize_path(target_root);
+    if base.is_empty() || base == "."
+    {
+        return relative.to_string();
+    }
+    return format!("{}/{relative}", base.trim_end_matches('/'));
+}
+
+fn bootstrap_collisions_from(per_mod: &[(String, Vec<String>)]) -> Vec<BootstrapCollision>
+{
+    let mut owners: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
+    for (id, targets) in per_mod
+    {
+        for target in targets
+        {
+            let identity = target.to_ascii_lowercase();
+            let entry = owners
+                .entry(identity)
+                .or_insert_with(|| (target.clone(), Vec::new()));
+            if !entry.1.iter().any(|provider| provider == id)
+            {
+                entry.1.push(id.clone());
+            }
+        }
+    }
+    let mut collisions: Vec<BootstrapCollision> = owners
+        .into_values()
+        .filter(|(_, providers)| providers.len() >= 2)
+        .map(|(target, providers)| BootstrapCollision { target, providers })
+        .collect();
+    collisions.sort_by(|left, right| left.target.cmp(&right.target));
+    return collisions;
 }
 
 pub(crate) fn collect_manual_step_collisions(
@@ -2003,6 +2105,40 @@ mod tests
             vec!["simple_enb".to_string(), "responsive_plus_gta_iv".to_string()]
         );
         assert_eq!(collisions[0].steps, vec!["rivers_of_blood".to_string()]);
+    }
+
+    #[test]
+    fn duplicate_bootstrap_files_are_reported_once_per_provider()
+    {
+        let per_mod = vec![
+            (
+                "sa_essentials_pack".to_string(),
+                vec![
+                    "vorbisFile.dll".to_string(),
+                    "vorbisHooked.dll".to_string(),
+                ],
+            ),
+            (
+                "silents_asi_loader_13".to_string(),
+                vec![
+                    "VORBISFILE.DLL".to_string(),
+                    "vorbisHooked.dll".to_string(),
+                ],
+            ),
+            ("solo".to_string(), vec!["d3d9.dll".to_string()]),
+        ];
+        let collisions = bootstrap_collisions_from(&per_mod);
+        assert_eq!(collisions.len(), 2, "a single-provider file is not a collision");
+        assert_eq!(collisions[0].target, "vorbisFile.dll");
+        assert_eq!(
+            collisions[0].providers,
+            vec![
+                "sa_essentials_pack".to_string(),
+                "silents_asi_loader_13".to_string()
+            ],
+            "providers stay in load order and are not repeated"
+        );
+        assert_eq!(collisions[1].target, "vorbisHooked.dll");
     }
 
     #[test]

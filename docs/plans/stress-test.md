@@ -1643,3 +1643,20 @@ install root has no `stress-test` profile.
 - Preflight (`preflight stress-test --force`, warning lines counted): SA 12,
   GTA IV 35, SR2 5, zero blockers; readme-declared incompatibility warnings
   are 0 on both SA and SR2 after F71/F74.
+
+
+### F76. Runtime/bootstrap files shipped twice were invisible (fixed)
+
+Bootstrap roots are never copied by a run, so two enabled mods shipping the
+same loader were only reported as separate "has bootstrap root(s)" warnings.
+Walking every enabled mod's bootstrap roots to file destinations shows SA
+ships `modloader.asi` twice (Mod Loader 0.3.7 and SA Essentials Pack) and
+`vorbisFile.dll`/`vorbisHooked.dll` twice (Essentials Pack and Silent's ASI
+Loader); GTA IV ships `d3d9.dll` (Simple ENB plus two FusionFix versions) and
+`dinput8.dll` (three FusionFix versions); SR2 has none. `conflicts` now
+reports the collisions in text, JSON (`bootstrap_collisions`) and `--by-mod`,
+the profile panel lists them, and preflight warns that runs never copy these
+so the user must install one provider's layer. Preflight warning counts:
+SA 12 → 13, IV 35 → 36; doctor 0/0 unchanged. Unit test covers the real
+case-variant file names and single-provider filtering. Tests 515 unit + 49
+smoke; clippy 0; gate 397.

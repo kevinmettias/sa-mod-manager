@@ -348,6 +348,35 @@ pub(crate) fn preflight_profile_verified(
             "copy-vs-step collisions could not be checked against profile content: {err}"
         )),
     }
+    // Runtime layers (ASI loaders, proxy DLLs, the ModLoader runtime) are never
+    // copied by a run; two mods shipping the same file mean the user must pick
+    // which provider's layer to install.
+    match super::compat::collect_bootstrap_collisions(game_root, profile_name)
+    {
+        Ok(collisions) if !collisions.is_empty() =>
+        {
+            let sample: Vec<String> = collisions
+                .iter()
+                .take(3)
+                .map(|collision| {
+                    format!(
+                        "{} ({})",
+                        collision.target,
+                        collision.providers.join(", ")
+                    )
+                })
+                .collect();
+            outcome.warnings.push(format!(
+                "{} runtime/bootstrap file(s) are provided by more than one enabled mod; runs never copy bootstrap roots, so install one provider's layer by hand. Examples: {}",
+                collisions.len(),
+                sample.join("; ")
+            ));
+        }
+        Ok(_) => {}
+        Err(err) => outcome.warnings.push(format!(
+            "bootstrap collisions could not be checked against profile content: {err}"
+        )),
+    }
     push_stale_step_choice_warning(&mut outcome, game_root, profile_name);
 
     push_declared_findings(&mut outcome, game_root, profile_name);

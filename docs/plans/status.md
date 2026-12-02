@@ -2539,3 +2539,17 @@ SA 12, IV 35, SR2 5, zero blockers; readme-declared incompatibility warnings
 are 0 on SA and SR2. GTA V and SR3 could not be re-checked (no modded install
 or profile present). Recorded in `stress-test.md`; scratch JSON removed. No
 code change this tick.
+
+Runtime/bootstrap collisions are now reported. Bootstrap roots are never
+copied by a run, so two mods shipping the same loader (an ASI loader, proxy
+DLL, or the ModLoader runtime) appeared only as separate "has bootstrap
+root(s)" warnings. A collector walks each enabled mod's bootstrap roots to
+file destinations (case-insensitive) and reports every duplicated target in
+`conflicts` (text, JSON `bootstrap_collisions`, `--by-mod`) and the profile
+panel; preflight warns that one provider's layer must be installed by hand.
+Real data: SA reports `modloader.asi` (Mod Loader + Essentials Pack) and
+`vorbisFile.dll`/`vorbisHooked.dll` (Essentials + Silent's loader); GTA IV
+reports `d3d9.dll` (Simple ENB + two FusionFix versions) and `dinput8.dll`
+(three FusionFix versions); SR2 none. Preflight 12 → 13 on SA and 35 → 36 on
+IV; doctor 0/0 unchanged. Unit test covers the real names and load-order
+providers. Tests 515 unit + 49 smoke; clippy 0; gate 397.

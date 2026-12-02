@@ -115,6 +115,8 @@ mod prelude
         diff_profile_preset, mix_profile_preset,
         apply_compat_fixes, collect_conflict_differences, collect_manual_step_collisions,
         collect_cross_kind_collisions, collect_manual_step_inventory, collect_manual_step_targets,
+        collect_bootstrap_collisions,
+        BootstrapCollision,
         collect_profile_conflicts,
         CrossKindCollision,
         collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy,

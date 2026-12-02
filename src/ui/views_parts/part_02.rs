@@ -319,16 +319,31 @@ impl SanAndreasModUi
                     ));
                     for collision in report.cross_kind.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                     {
-                            let chosen = collision
-                                .chosen
-                                .as_deref()
-                                .map(|chosen| format!(" [apply: {chosen}]"))
-                                .unwrap_or_default();
+                        let chosen = collision
+                            .chosen
+                            .as_deref()
+                            .map(|chosen| format!(" [apply: {chosen}]"))
+                            .unwrap_or_default();
                         ui.monospace(format!(
                             "  {} (copied: {}; step: {}){chosen}",
                             collision.target,
                             collision.copies.join(", "),
                             collision.steps.join(", ")
+                        ));
+                    }
+                }
+                if !report.bootstrap.is_empty()
+                {
+                    ui.weak(format!(
+                        "{} runtime/bootstrap file(s) are provided by more than one mod (runs never copy them; install one provider)",
+                        report.bootstrap.len()
+                    ));
+                    for collision in report.bootstrap.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
+                    {
+                        ui.monospace(format!(
+                            "  {} (providers: {})",
+                            collision.target,
+                            collision.providers.join(", ")
                         ));
                     }
                 }

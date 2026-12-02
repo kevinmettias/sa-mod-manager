@@ -644,10 +644,10 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
     return print_dependencies(&statuses, json);
 }
 
-/// Per-mod wins and losses across the profile's conflicting files, ordered by
-/// who loses most, then the winner/loser pairs those losses come from.
 const CROSS_KIND_ROWS_SHOWN: usize = 20;
 
+/// Per-mod wins and losses across the profile's conflicting files, ordered by
+/// who loses most, then the winner/loser pairs those losses come from.
 fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
 {
     println!("profile: {profile}");
@@ -713,11 +713,11 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
         );
         for collision in report.cross_kind.iter().take(CROSS_KIND_ROWS_SHOWN)
         {
-                let chosen = collision
-                    .chosen
-                    .as_deref()
-                    .map(|chosen| format!(" [apply: {chosen}]"))
-                    .unwrap_or_default();
+            let chosen = collision
+                .chosen
+                .as_deref()
+                .map(|chosen| format!(" [apply: {chosen}]"))
+                .unwrap_or_default();
             println!(
                 "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
@@ -730,6 +730,21 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
             println!(
                 "  … and {} more",
                 report.cross_kind.len() - CROSS_KIND_ROWS_SHOWN
+            );
+        }
+    }
+    if !report.bootstrap.is_empty()
+    {
+        println!(
+            "{} runtime/bootstrap file(s) are provided by more than one mod (runs never copy them; install one provider):",
+            report.bootstrap.len()
+        );
+        for collision in report.bootstrap.iter().take(CROSS_KIND_ROWS_SHOWN)
+        {
+            println!(
+                "  {} (providers: {})",
+                collision.target,
+                collision.providers.join(", ")
             );
         }
     }
