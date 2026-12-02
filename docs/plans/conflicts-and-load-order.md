@@ -333,7 +333,11 @@ patch:
    warning naming both provider sets; `explain` now lists the external half even
    when a copied target matched and names the copy-vs-step collision for the
    queried file. The profile's "Conflict pairs" panel also lists
-   them with both provider sets, and its load status counts them. Real GTA IV evidence: Rivers of Blood's
+   them with both provider sets, and its load status counts them. A decision for such a file is recorded with the same
+   `step-choice`; its valid providers are the copying mods plus the
+   step's mod, preflight stops warning once one is recorded, and
+   `stale_step_choices` reports a decision whose provider no longer
+   copies or writes the file. Real GTA IV evidence: Rivers of Blood's
    step writes `pc/data/timecyclemodifiers2.dat`, which
    `responsive_plus_gta_iv` and `simple_enb` also copy; SA has no such
    overlap. Unit test covers the case-insensitive match and the archive-target

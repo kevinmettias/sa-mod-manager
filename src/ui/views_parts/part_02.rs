@@ -319,8 +319,13 @@ impl SanAndreasModUi
                     ));
                     for collision in report.cross_kind.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
                     {
+                            let chosen = collision
+                                .chosen
+                                .as_deref()
+                                .map(|chosen| format!(" [apply: {chosen}]"))
+                                .unwrap_or_default();
                         ui.monospace(format!(
-                            "{} (copied: {}; step: {})",
+                            "  {} (copied: {}; step: {}){chosen}",
                             collision.target,
                             collision.copies.join(", "),
                             collision.steps.join(", ")

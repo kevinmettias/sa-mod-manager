@@ -317,26 +317,33 @@ pub(crate) fn preflight_profile_verified(
     // decided by load order: the step runs after the copies and overwrites them.
     match super::compat::collect_cross_kind_collisions(game_root, profile_name)
     {
-        Ok(collisions) if !collisions.is_empty() => {
-            let sample: Vec<String> = collisions
+        Ok(collisions) =>
+        {
+            let undecided: Vec<&CrossKindCollision> = collisions
                 .iter()
-                .take(3)
-                .map(|collision| {
-                    format!(
-                        "{} (copied: {}; step: {})",
-                        collision.target,
-                        collision.copies.join(", "),
-                        collision.steps.join(", ")
-                    )
-                })
+                .filter(|collision| collision.chosen.is_none())
                 .collect();
-            outcome.warnings.push(format!(
-                "{} file(s) are copied by one mod and also written by another mod's external-tool step; applying the step overwrites the copy. Examples: {}",
-                collisions.len(),
-                sample.join("; ")
-            ));
+            if !undecided.is_empty()
+            {
+                let sample: Vec<String> = undecided
+                    .iter()
+                    .take(3)
+                    .map(|collision| {
+                        format!(
+                            "{} (copied: {}; step: {})",
+                            collision.target,
+                            collision.copies.join(", "),
+                            collision.steps.join(", ")
+                        )
+                    })
+                    .collect();
+                outcome.warnings.push(format!(
+                    "{} file(s) are copied by one mod and also written by another mod's external-tool step; applying the step overwrites the copy; record which provider to use with `step-choice <profile> <file> <provider>`. Examples: {}",
+                    undecided.len(),
+                    sample.join("; ")
+                ));
+            }
         }
-        Ok(_) => {}
         Err(err) => outcome.warnings.push(format!(
             "copy-vs-step collisions could not be checked against profile content: {err}"
         )),

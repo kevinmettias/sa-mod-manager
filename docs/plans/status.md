@@ -2481,3 +2481,17 @@ report status line counts them alongside pairs and shared step targets.
 Compile-checked like the rest of the details pane; the CLI surfaces were
 verified on the real GTA IV profile in the previous tick. Tests 511 unit + 49
 smoke; clippy 0; gate 397.
+
+Copy-vs-step files now accept a recorded decision. `step-choice` resolves a
+target through shared external-tool targets first and then through cross-kind
+collisions, where the valid providers are the copying mods plus the step's
+mod; the stored choice is canonicalized to the provider's spelling. The
+decision appears as `chosen` in `conflicts` (text, JSON, `--by-mod`, `explain`
+and the profile panel), preflight's copy-vs-step warning counts only
+undecided files and stops warning once one is recorded, and
+`stale_step_choices` rejects a decision whose provider no longer copies or
+writes the file. Verified on the real GTA IV profile: recording the Rivers of
+Blood provider removed the warning and surfaced `chosen`; clearing it restored
+the warning, leaving the stress profile unchanged. Unit test covers canonical
+spelling and the stale-provider case. Tests 512 unit + 49 smoke; clippy 0;
+gate 397.

@@ -713,8 +713,13 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
         );
         for collision in report.cross_kind.iter().take(CROSS_KIND_ROWS_SHOWN)
         {
+                let chosen = collision
+                    .chosen
+                    .as_deref()
+                    .map(|chosen| format!(" [apply: {chosen}]"))
+                    .unwrap_or_default();
             println!(
-                "  {} (copied: {}; step: {})",
+                "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
                 collision.copies.join(", "),
                 collision.steps.join(", ")

@@ -371,8 +371,13 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         );
         for collision in cross_kind.iter().take(MANUAL_STEP_TARGETS_SHOWN)
         {
+                let chosen = collision
+                    .chosen
+                    .as_deref()
+                    .map(|chosen| format!(" [apply: {chosen}]"))
+                    .unwrap_or_default();
             println!(
-                "  {} (copied: {}; step: {})",
+                "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
                 collision.copies.join(", "),
                 collision.steps.join(", ")
@@ -779,8 +784,13 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("copied and also written by an external-tool step:");
         for collision in &explanation.cross_kind
         {
+                let chosen = collision
+                    .chosen
+                    .as_deref()
+                    .map(|chosen| format!(" [apply: {chosen}]"))
+                    .unwrap_or_default();
             println!(
-                "  {} (copied: {}; step: {})",
+                "  {} (copied: {}; step: {}){chosen}",
                 collision.target,
                 collision.copies.join(", "),
                 collision.steps.join(", ")

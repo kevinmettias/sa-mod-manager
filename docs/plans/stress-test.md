@@ -1577,4 +1577,7 @@ file), SA cross-kind 0, doctor unchanged at 0/0 (9 info); IV preflight
 warnings 30 → 31. Unit test covers the real path's case difference and the
 archive-target exclusion. `explain pc/data/timecyclemodifiers2.dat` on the
 real profile lists the copied winner providers, the step provider and the
-collision line together.
+collision line together. Recording a decision with `step-choice` (tested
+with the Rivers of Blood provider) adds `chosen` to the report and removes
+the preflight warning; `step-unchoice` restores the warning and the
+profile to its previous state.

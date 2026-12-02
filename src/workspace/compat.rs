@@ -835,6 +835,50 @@ pub(crate) struct CrossKindCollision
     pub(crate) copies: Vec<String>,
     /// Enabled mods whose external-tool steps declare the same file.
     pub(crate) steps: Vec<String>,
+    /// The provider the user will use for this file, when one is recorded
+    /// (`step-choice`); covers copy providers and step providers alike.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) chosen: Option<String>,
+}
+
+impl CrossKindCollision
+{
+    /// Every provider that could deliver the file: copies first, then steps.
+    pub(crate) fn providers(&self) -> Vec<String>
+    {
+        let mut providers = self.copies.clone();
+        for step in &self.steps
+        {
+            if !providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(step))
+            {
+                providers.push(step.clone());
+            }
+        }
+        return providers;
+    }
+}
+
+/// Apply recorded decisions to collisions; a choice naming a provider that no
+/// longer copies or writes the file is ignored here and reported as stale by
+/// `stale_step_choices`.
+fn apply_cross_kind_choices(
+    collisions: &mut [CrossKindCollision],
+    choices: &BTreeMap<String, String>,
+)
+{
+    for collision in collisions
+    {
+        let chosen = choices.get(&collision.target.to_ascii_lowercase());
+        let providers = collision.providers();
+        collision.chosen = chosen.and_then(|chosen| {
+            providers
+                .iter()
+                .find(|provider| provider.eq_ignore_ascii_case(chosen))
+                .cloned()
+        });
+    }
 }
 
 /// Every game file claimed by both a copied root and an external-tool step.
@@ -855,6 +899,13 @@ pub(crate) fn collect_cross_kind_collisions(
         .map(|entry| (entry.target.clone(), entry.providers.clone()))
         .collect();
     let mut collisions = cross_kind_collisions_from(&copies, &inventory.targets);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    if let Ok(profile) = read_profile_json(&profile_path)
+    {
+        apply_cross_kind_choices(&mut collisions, &step_choices_from_profile(&profile));
+    }
     collisions.sort_by(|left, right| left.target.cmp(&right.target));
     return Ok(collisions);
 }
@@ -888,6 +939,7 @@ fn cross_kind_collisions_from(
             target: step.target.clone(),
             copies: providers.clone(),
             steps,
+            chosen: None,
         });
     }
     return collisions;
@@ -1039,28 +1091,45 @@ pub(crate) fn set_step_choice(
     if target.is_empty()
     {
         return Err(AppError::Usage(
-            "step choice needs an archive::destination target".to_string(),
+            "step choice needs an external-tool target or a copy-vs-step file".to_string(),
         ));
     }
-    let Some(shared) = report
+    let resolved = match report
         .targets
         .into_iter()
         .find(|shared| shared.target.eq_ignore_ascii_case(target))
-    else {
-        return Err(AppError::Usage(format!(
-            "`{target}` is not an external-tool target written by more than one mod in profile {profile_name}"
-        )));
+    {
+        Some(shared) => (shared.target, shared.providers),
+        None =>
+        {
+            // A copy-vs-step file has no shared step target to find above: its
+            // providers are the copying mods plus the step's mod.
+            let collisions = collect_cross_kind_collisions(game_root, profile_name)?;
+            let Some(collision) = collisions
+                .into_iter()
+                .find(|collision| collision.target.eq_ignore_ascii_case(target))
+            else
+            {
+                return Err(AppError::Usage(format!(
+                    "`{target}` is not a shared external-tool target or a copy-vs-step file in profile {profile_name}"
+                )));
+            };
+            {
+                let providers = collision.providers();
+                (collision.target, providers)
+            }
+        }
     };
-    let Some(provider) = shared
-        .providers
+    let Some(provider) = resolved
+        .1
         .iter()
         .find(|provider| provider.eq_ignore_ascii_case(mod_id.trim()))
         .cloned()
     else {
         return Err(AppError::Usage(format!(
-            "`{mod_id}` does not write `{}` (providers: {})",
-            shared.target,
-            shared.providers.join(", ")
+            "`{mod_id}` does not copy or write `{}` (providers: {})",
+            resolved.0,
+            resolved.1.join(", ")
         )));
     };
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
@@ -1074,13 +1143,14 @@ pub(crate) fn set_step_choice(
         ));
     };
     object.insert(
-        shared.target.clone(),
+        resolved.0.clone(),
         serde_json::Value::String(provider.clone()),
     );
     write_profile_json(game_root, &profile)?;
     return Ok(ManualStepTarget {
+        target: resolved.0,
+        providers: resolved.1,
         chosen: Some(provider),
-        ..shared
     });
 }
 
@@ -1271,32 +1341,56 @@ pub(crate) fn stale_step_choices(
         return Ok(Vec::new());
     }
     let report = collect_manual_step_targets(game_root, profile_name)?;
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
     let shared_by_lower: BTreeMap<String, &ManualStepTarget> = report
         .targets
         .iter()
         .map(|target| (target.target.to_ascii_lowercase(), target))
         .collect();
+    let cross_by_lower: BTreeMap<String, &CrossKindCollision> = cross_kind
+        .iter()
+        .map(|collision| (collision.target.to_ascii_lowercase(), collision))
+        .collect();
     let mut problems = Vec::new();
     for (target, chosen) in choices
     {
-        let Some(shared) = shared_by_lower.get(&target) else {
-            problems.push(format!(
-                "step choice for `{target}` names no shared external-tool target in profile {profile_name}"
-            ));
-            continue;
-        };
-        let provider_exists = shared
-            .providers
-            .iter()
-            .any(|provider| provider.eq_ignore_ascii_case(&chosen));
-        if !provider_exists
+        if let Some(shared) = shared_by_lower.get(&target)
         {
-            problems.push(format!(
-                "step choice for `{}` names `{chosen}`, which no longer writes it (providers: {})",
-                shared.target,
-                shared.providers.join(", ")
-            ));
+            let provider_exists = shared
+                .providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(&chosen));
+            if !provider_exists
+            {
+                problems.push(format!(
+                    "step choice for `{}` names `{chosen}`, which no longer writes it (providers: {})",
+                    shared.target,
+                    shared.providers.join(", ")
+                ));
+            }
+            continue;
         }
+        // A copy-vs-step decision is valid against the union of copy and step
+        // providers.
+        if let Some(collision) = cross_by_lower.get(&target)
+        {
+            let providers = collision.providers();
+            let provider_exists = providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(&chosen));
+            if !provider_exists
+            {
+                problems.push(format!(
+                    "step choice for `{}` names `{chosen}`, which no longer copies or writes it (providers: {})",
+                    collision.target,
+                    providers.join(", ")
+                ));
+            }
+            continue;
+        }
+        problems.push(format!(
+            "step choice for `{target}` names no shared external-tool target or copy-vs-step file in profile {profile_name}"
+        ));
     }
     return Ok(problems);
 }
@@ -1909,6 +2003,39 @@ mod tests
             vec!["simple_enb".to_string(), "responsive_plus_gta_iv".to_string()]
         );
         assert_eq!(collisions[0].steps, vec!["rivers_of_blood".to_string()]);
+    }
+
+    #[test]
+    fn recorded_choices_apply_to_copy_and_step_collisions()
+    {
+        let mut collisions = vec![CrossKindCollision {
+            target: "pc/data/timecyclemodifiers2.dat".to_string(),
+            copies: vec!["earlier".to_string()],
+            steps: vec!["stepper".to_string()],
+            chosen: None,
+        }];
+        assert_eq!(
+            collisions[0].providers(),
+            vec!["earlier".to_string(), "stepper".to_string()],
+            "a choice may name either half"
+        );
+        let mut choices = BTreeMap::new();
+        choices.insert(
+            "PC/Data/TimecycleModifiers2.dat".to_ascii_lowercase(),
+            "Stepper".to_string(),
+        );
+        apply_cross_kind_choices(&mut collisions, &choices);
+        assert_eq!(
+            collisions[0].chosen.as_deref(),
+            Some("stepper"),
+            "the stored decision uses the provider's canonical spelling"
+        );
+        choices.insert(
+            "pc/data/timecyclemodifiers2.dat".to_string(),
+            "gone".to_string(),
+        );
+        apply_cross_kind_choices(&mut collisions, &choices);
+        assert_eq!(collisions[0].chosen, None, "a stale provider name is not applied");
     }
 
     #[test]
