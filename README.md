@@ -239,7 +239,8 @@ cargo run -- explain "data/handling.dat" --diff --profile <profile>
 cargo run -- explain "data/handling.dat" --patch-template --profile <profile>
 # Per-setting manual patching from the diff: profile-patch --op set-key ...
 
-# ReShade / ENB presets: inspect, diff, mix files and profiles, export patches
+# ReShade / ENB presets: discover, inspect, diff, mix files and profiles, export patches
+cargo run -- configs <profile> --match "*ReShade*" --json
 cargo run -- preset inspect "ReShade.ini" --json
 cargo run -- preset diff base.ini overlay.ini
 cargo run -- preset mix base.ini overlay.ini --output mixed.ini --only "EFFECT/*"

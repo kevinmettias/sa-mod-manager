@@ -1,6 +1,6 @@
 use crate::planning::{
     IndexedMod, build_content_index, effective_install_roots, locate_source_for_target,
-    winner_pattern_matches,
+    parse_preset, winner_pattern_matches,
 };
 use crate::prelude::{
     AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, read_capped,
@@ -196,6 +196,92 @@ pub(crate) struct ComposeOptions
     /// Skip patterns applied to every pick (each pick may also carry its own).
     pub(crate) skips: Vec<String>,
     pub(crate) dry_run: bool,
+}
+
+/// One key=value config the profile deploys, with the winner's setting count —
+/// the discovery list for preset remixing over any adapter's configs.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileConfig
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+    pub(crate) settings: usize,
+}
+
+pub(crate) struct ConfigFilter<'a>
+{
+    pub(crate) pattern: Option<&'a str>,
+    pub(crate) from_mod: Option<&'a str>,
+}
+
+/// Config extensions whose content can be key=value settings. Binary tables
+/// (`.dat` token files, `.set` blobs) are not listed; a file that parses to no
+/// settings is skipped, so the list is exactly what the preset tools can read.
+fn is_config_extension(target: &str) -> bool
+{
+    let extension = target
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    return matches!(extension.as_deref(), Some("ini" | "cfg" | "conf"));
+}
+
+pub(crate) fn list_profile_configs(
+    game_root: &Path,
+    profile: &str,
+    filter: ConfigFilter<'_>,
+) -> Result<Vec<ProfileConfig>, AppError>
+{
+    let mods = profile_mods(game_root, profile)?;
+    let index = build_content_index(&mods);
+    let by_id: BTreeMap<String, &IndexedMod> = mods
+        .iter()
+        .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
+        .collect();
+    let mut configs = Vec::new();
+    for entry in &index.entries
+    {
+        if !is_config_extension(&entry.target)
+        {
+            continue;
+        }
+        if let Some(pattern) = filter.pattern
+            && !winner_pattern_matches(pattern, &entry.target)
+        {
+            continue;
+        }
+        if let Some(from_mod) = filter.from_mod
+            && !entry
+                .providers
+                .iter()
+                .any(|provider| provider.eq_ignore_ascii_case(from_mod))
+        {
+            continue;
+        }
+        let Some(provider) = entry.providers.last() else {
+            continue;
+        };
+        let Some(indexed) = by_id.get(&provider.to_ascii_lowercase()) else {
+            continue;
+        };
+        let Some(source) = locate_source_for_target(indexed, &entry.target) else {
+            continue;
+        };
+        let Ok(text) = read_capped(&source, MAX_CONTROL_FILE_BYTES) else {
+            continue;
+        };
+        let settings = parse_preset(&text).len();
+        if settings == 0
+        {
+            continue;
+        }
+        configs.push(ProfileConfig {
+            target: entry.target.clone(),
+            providers: entry.providers.clone(),
+            settings,
+        });
+    }
+    configs.sort_by(|left, right| left.target.cmp(&right.target));
+    return Ok(configs);
 }
 
 /// One picked file, with its provenance: which mod it came from and where that

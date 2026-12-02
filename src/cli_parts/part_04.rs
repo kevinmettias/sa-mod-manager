@@ -3723,6 +3723,88 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_configs_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut pattern: Option<String> = None;
+    let mut from_mod: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--match" => {
+                pattern = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--match needs a pattern"))?,
+                );
+            }
+            "--from" => {
+                from_mod = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from needs a mod id"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("configs takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let configs = list_profile_configs(
+        &game_root,
+        &profile,
+        ConfigFilter {
+            pattern: pattern.as_deref(),
+            from_mod: from_mod.as_deref(),
+        },
+    )?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&configs)
+            .map_err(|err| AppError::Tool(format!("serialize configs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} config(s) in profile {profile}", configs.len());
+    for config in configs.iter().take(ASSETS_SAMPLE)
+    {
+        println!(
+            "  {} [{}] {} setting(s)",
+            config.target,
+            config.providers.join(", "),
+            config.settings
+        );
+    }
+    if configs.len() > ASSETS_SAMPLE
+    {
+        println!("  … and {} more", configs.len() - ASSETS_SAMPLE);
+    }
+    return Ok(());
+}
+
 /// How many assets the text listing shows before summarizing.
 const ASSETS_SAMPLE: usize = 50;
 

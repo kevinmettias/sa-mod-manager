@@ -109,6 +109,13 @@ properties from preset A and B to write a new preset. Build on what exists:
 - the conflict index already routes ReShade/ENB files (`.ini`, `.fx`, textures)
   through normal mods.
 
+Discovery came first: `configs [profile] [--match <pattern>] [--from
+<mod-id>] [--json]` lists the key=value configs a profile deploys (`.ini`,
+`.cfg`, `.conf` whose winner parses to settings) with provider list and setting
+count — the inventory preset tools work from (real SA profile: 122 configs;
+GTA IV: FusionFix `.ini` with 78 settings from two providers and ZolikaPatch
+with 2,146; GTA V: 13).
+
 First slice done: `preset inspect <file> [--json]` lists every setting with
 its `[Section]`, value and line number, and `preset mix <base> <overlay>
 --output <file> [--only <Section/Key>|Key]... [--dry-run]` applies chosen

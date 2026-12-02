@@ -1866,3 +1866,14 @@ MO2/Bethesda/LOOT interop with activation, Fluffy `foreign` readers and
 stale "Next Implementation Steps" foundation list was replaced with the real
 remaining work (E7 after the owner's phase declaration, environmental feedback,
 and the owner-gated stress cleanup). No code change.
+
+Preset work gained its discovery list: `configs [profile] [--match <pattern>]
+[--from <mod-id>] [--json]` lists the profile's key=value configs (`.ini`,
+`.cfg`, `.conf` whose winning file parses to settings) with providers and
+setting counts, so ReShade/ENB remixing starts from what the profile actually
+deploys instead of hand-known paths. Verified on real profiles: SA 122 configs
+(Urbanize 12 settings, RagDoll 22, …), GTA IV 3 (FusionFix `.ini` with 78
+settings from two providers; ZolikaPatch with 2,146), GTA V 13. The smoke
+fixture checks counts, provider lists, the omitted readme and `--from`
+filtering. The README workbench section lists it. Tests 484 unit + 45 smoke;
+gate at 399.
