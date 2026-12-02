@@ -30,6 +30,9 @@ pub(crate) struct PrepareRunOptions
     /// launch-target checks pass but before anything is materialized or the
     /// game starts. `None` (the default) takes none.
     pub(crate) save_policy: Option<ResolvedSavePolicy>,
+    /// Arguments a verified single-player launch requires (from the profile's
+    /// online policy); empty for ordinary launches.
+    pub(crate) offline_launch_args: Vec<String>,
 }
 
 impl Default for PrepareRunOptions
@@ -42,6 +45,7 @@ impl Default for PrepareRunOptions
             activate: false,
             force: false,
             save_policy: None,
+            offline_launch_args: Vec::new(),
         };
     }
 }
@@ -135,6 +139,7 @@ pub(crate) fn prepare_run(
         });
     }
     let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
+    launch_args.extend(options.offline_launch_args);
     // Activate the manager-owned ModLoader profile written during materialize so
     // ModLoader applies this profile's per-folder priority natively for the run â€”
     // unless the user's own launch args already choose a ModLoader mode. `-nomods`,

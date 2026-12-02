@@ -166,6 +166,7 @@ mod prelude
         prune_save_snapshots, resolve_save_policy, save_history, scan_roots,
         profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
+        OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
         list_save_snapshots,
         record_current_saves, restore_save_snapshot, set_profile_save_policy,

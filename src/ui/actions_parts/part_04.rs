@@ -226,7 +226,12 @@ fn materialize_and_launch_profile(
     force: bool,
 ) -> Result<(ActiveRun, std::process::Child), AppError>
 {
-    let (launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
+    let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile)?;
+    // Fail closed before materializing: a single-player profile needs a
+    // verified offline launch, which the adapter either supplies or the gate
+    // refuses.
+    let online_policy = profile_online_policy(game_root, profile)?;
+    launch_args.extend(online_launch_gate(game_root, profile, online_policy)?);
     let variant = variant
         .map(str::to_string)
         .or(profile_variant(game_root, profile)?);

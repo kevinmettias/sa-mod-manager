@@ -322,6 +322,19 @@ fn handle_profile_launcher_command(arguments: Vec<String>) -> Result<(), AppErro
     return set_profile_launch_executable(&game_root, &safe_name(&profile), launcher);
 }
 
+fn handle_profile_online_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = cursor.required("profile name")?;
+    let policy_name = cursor.required("single-player, online or unspecified")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    let policy =
+        OnlinePolicy::from_name(&policy_name).ok_or_else(|| {
+            usage_error("policy must be single-player, online or unspecified")
+        })?;
+    return set_profile_online_policy(&game_root, &safe_name(&profile), policy);
+}
+
 fn handle_profile_root_command(arguments: Vec<String>) -> Result<(), AppError>
 {    let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;

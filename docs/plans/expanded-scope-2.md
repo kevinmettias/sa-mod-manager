@@ -58,6 +58,23 @@ names the adapter's evidence and refuses an unproven single-player launch.
 Verify each game's supported flags from its own documentation/readme evidence
 before adding them.
 
+Landed: `profile-online <profile> <single-player|online|unspecified>` stores
+`online_policy` in the profile (unspecified removes it; other profile extras
+are untouched). Both managed launch paths (CLI `prepare-run --launch` and the
+UI's launch action) run `online_launch_gate` before materializing: unspecified
+and online profiles are unchanged; a single-player profile on a game with
+online services either receives the adapter's documented offline arguments or
+is refused with an explanation — never a network block, proxy or anti-cheat
+manipulation. GTA V supplies `-scofflineonly` (Rockstar support, "Launching
+Grand Theft Auto V on PC in offline mode":
+https://support.rockstargames.com/articles/25mTxnG63MfCGZua50IhjH/ and the
+full command-line parameter list); IV and the Saints Row adapters have
+no verified switch and therefore refuse; vanilla San Andreas declares no
+online services and needs no argument. The gate is deliberately limited to
+managed launches — a profile prepared for manual launch cannot be enforced by
+the manager, and that limitation is recorded rather than papered over with an
+unverified claim.
+
 ### G3. Special K integration
 
 Special K is already present on this machine and has broken games before (see

@@ -31,6 +31,7 @@ mod mod_remove;
 mod modloader_cleanup;
 mod modloader_priority;
 mod oiv;
+mod online_policy;
 mod overwrite;
 mod preflight;
 mod profile_bundle;
@@ -135,6 +136,9 @@ pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_targ
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
+pub(crate) use online_policy::{
+    OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
+};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,

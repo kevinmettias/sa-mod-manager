@@ -76,6 +76,8 @@ cargo run -- profile-save-policy <profile> --mode snapshot --retention 10
 cargo run -- profile-variant <profile> eflc          # bind a profile to a launch variant
 cargo run -- profile-launcher <profile> PlayGTAIV.exe
 cargo run -- profile-variant <profile> none          # clear back to the install default
+cargo run -- profile-online <profile> single-player  # managed launch requires a verified offline mode
+cargo run -- profile-online <profile> online
 
 # Save policy, snapshots, and provenance
 cargo run -- saves discover

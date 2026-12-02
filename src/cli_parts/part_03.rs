@@ -97,6 +97,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-save-policy <profile> [--mode] [--save-root] [--backup-dir] [--retention] [--clear]   Set profile save policy",
     "  profile-variant <profile> <id|none>   Bind a profile to a launch variant",
     "  profile-launcher <profile> <exe|none>   Set a profile's launcher executable",
+    "  profile-online <profile> <single-player|online|unspecified>   Declare whether the profile is for online or single-player play; a single-player managed launch requires verified offline arguments",
     "  profile-remove <profile> <mod>   Remove a mod from a profile",
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",

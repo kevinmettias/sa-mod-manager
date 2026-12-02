@@ -244,6 +244,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-args" => handle_profile_args_command(arguments),
         "profile-variant" => handle_profile_variant_command(arguments),
         "profile-launcher" => handle_profile_launcher_command(arguments),
+        "profile-online" => handle_profile_online_command(arguments),
         "profile-root" => handle_profile_root_command(arguments),
         "profile-root-target" => handle_profile_root_target_command(arguments),
         "game" => handle_game_command(arguments),
@@ -1211,6 +1212,17 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
         None => read_active_profile(&game_root),
     };
     let policy = resolve_save_policy(&game_root, &profile_name, &save_overrides);
+    // A single-player profile refuses a managed launch the game cannot verify as
+    // offline, before anything is materialized.
+    let offline_launch_args = if launch
+    {
+        let online_policy = profile_online_policy(&game_root, &profile_name)?;
+        online_launch_gate(&game_root, &profile_name, online_policy)?
+    }
+    else
+    {
+        Vec::new()
+    };
     // The snapshot is taken inside the run, after preflight and the launch
     // target pass but before materializing or starting the game: a refused run
     // takes none, and `--launch` cannot race the game's own save writes.
@@ -1223,6 +1235,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             activate,
             force,
             save_policy: Some(policy),
+            offline_launch_args,
         },
     )?;
     if json

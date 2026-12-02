@@ -2891,3 +2891,17 @@ over duplicated records. No code change this tick; verification of Steam,
 Special K and per-game offline-launch facts is the first work for their
 respective slices, and the owner-gated items from `stress-test.md` remain
 blocked. Tests 535 unit + 50 smoke; clippy 0; gate 397.
+
+First-class online/single-player profile isolation landed (G2 first slice).
+`profile-online <profile> <single-player|online|unspecified>` stores an
+`online_policy` profile extra; both managed launch paths (CLI `prepare-run
+--launch` and the UI launch action) call `online_launch_gate` before
+materializing. A single-player profile on a game with online services gets the
+adapter's verified offline arguments or a refusal; never a network block or
+anti-cheat manipulation. Adapter facts: GTA V `-scofflineonly` (Rockstar
+support documents offline mode and the command-line list), IV and Saints Row
+have no verified switch (refuse), vanilla SA declares no online services.
+Unspecified/online profiles behave as before, so existing stress fixtures are
+unaffected. Unit tests cover policy round-trip (other extras preserved), the
+refusal, verified arguments and the no-online-services case. Tests 539 unit +
+50 smoke; clippy 0; gate 397.
