@@ -297,17 +297,19 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let conflicts = collect_profile_conflicts(&game_root, &profile)?;
     let collisions = collect_manual_step_collisions(&game_root, &profile)?;
     let step_targets = collect_manual_step_targets(&game_root, &profile)?;
+    let cross_kind = collect_cross_kind_collisions(&game_root, &profile)?;
     if json
     {
         // One document for the whole conflict picture: copied-file conflicts,
-        // external-tool steps two mods would both apply, and the game files
-        // those packages declare they write.
+        // external-tool steps two mods would both apply, the game files those
+        // packages declare they write, and files a copy and a step both claim.
         let document = serde_json::json!({
             "profile": profile,
             "conflicts": conflicts,
             "manual_step_collisions": collisions,
             "manual_step_targets": step_targets.targets,
             "unreadable_manual_steps": step_targets.unreadable,
+            "cross_kind_collisions": cross_kind,
         });
         let text = serde_json::to_string_pretty(&document)
             .map_err(|err| AppError::Tool(format!("serialize conflicts: {err}")))?;
@@ -358,6 +360,29 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 "  {} (providers: {})",
                 collision.path,
                 collision.providers.join(", ")
+            );
+        }
+    }
+    if !cross_kind.is_empty()
+    {
+        println!(
+            "{} file(s) are both copied by a mod and written by another mod's external-tool step (the step overwrites the copy; apply one):",
+            cross_kind.len()
+        );
+        for collision in cross_kind.iter().take(MANUAL_STEP_TARGETS_SHOWN)
+        {
+            println!(
+                "  {} (copied: {}; step: {})",
+                collision.target,
+                collision.copies.join(", "),
+                collision.steps.join(", ")
+            );
+        }
+        if cross_kind.len() > MANUAL_STEP_TARGETS_SHOWN
+        {
+            println!(
+                "  … and {} more",
+                cross_kind.len() - MANUAL_STEP_TARGETS_SHOWN
             );
         }
     }

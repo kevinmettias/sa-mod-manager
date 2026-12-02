@@ -1559,3 +1559,20 @@ asserts one folder root, and the existing CLEO split test still passes. GTA V
 and SR3 were not re-checked because their stress profiles are not available in
 this environment now (`D:/GTA 5` holds mod downloads only; the SR3 install root
 has no `stress-test` profile).
+
+## GTA IV cross-kind conflict finding (2026-12-02)
+
+### F73. A copied file and an OpenIV step could claim the same game file invisibly (fixed)
+
+`conflicts` compared copied files with copied files, and external-tool steps
+with external-tool steps, but never the two against each other. On the real
+GTA IV stress profile, Rivers of Blood's OpenIV package declares it writes
+`pc/data/timecyclemodifiers2.dat`, while `responsive_plus_gta_iv` and
+`simple_enb` copy the same file; nothing reported the overlap. `conflicts` now
+intersects physical copy destinations with the external-target inventory
+(case-insensitive; archive-internal `archive::destination` labels and
+ModLoader virtual paths excluded), reports each collision with both provider
+sets, and preflight warns before a run. Real data: IV 1 collision (that
+file), SA cross-kind 0, doctor unchanged at 0/0 (9 info); IV preflight
+warnings 30 → 31. Unit test covers the real path's case difference and the
+archive-target exclusion.

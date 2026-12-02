@@ -313,6 +313,34 @@ pub(crate) fn preflight_profile_verified(
             "external-tool targets could not be checked against profile content: {err}"
         )),
     }
+    // A copied file and an external-tool write to the same game path cannot be
+    // decided by load order: the step runs after the copies and overwrites them.
+    match super::compat::collect_cross_kind_collisions(game_root, profile_name)
+    {
+        Ok(collisions) if !collisions.is_empty() => {
+            let sample: Vec<String> = collisions
+                .iter()
+                .take(3)
+                .map(|collision| {
+                    format!(
+                        "{} (copied: {}; step: {})",
+                        collision.target,
+                        collision.copies.join(", "),
+                        collision.steps.join(", ")
+                    )
+                })
+                .collect();
+            outcome.warnings.push(format!(
+                "{} file(s) are copied by one mod and also written by another mod's external-tool step; applying the step overwrites the copy. Examples: {}",
+                collisions.len(),
+                sample.join("; ")
+            ));
+        }
+        Ok(_) => {}
+        Err(err) => outcome.warnings.push(format!(
+            "copy-vs-step collisions could not be checked against profile content: {err}"
+        )),
+    }
     push_stale_step_choice_warning(&mut outcome, game_root, profile_name);
 
     push_declared_findings(&mut outcome, game_root, profile_name);

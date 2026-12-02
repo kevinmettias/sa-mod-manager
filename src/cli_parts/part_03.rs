@@ -32,7 +32,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  oiv export <mod-id> --archive <rpf> --dest <path> [--include ext] [--all-files]  Build an OpenIV package scaffold for GTA IV/V (manual apply)",
     "  compat [--profile] [--fix] [--json]      Check semantic SA compatibility rules (--fix applies safe fixes)",
     "  explain <target> [--profile] [--json] [--diff] [--patch-template]   Show providers, winner, ModLoader priority and (--diff) the settings lines each copy changes; --patch-template prints a portable patch that keeps the losing mod's values",
-    "  conflicts [profile] [--json] [--diff [--limit N]] [--by-mod]   List files overwritten by later mods and their winner; --diff adds line-level config differences, --by-mod summarizes wins/losses per mod for ordering decisions",
+    "  conflicts [profile] [--json] [--diff [--limit N]] [--by-mod]   List files overwritten by later mods and their winner, external-tool steps two mods share, and files a copy and a step both claim; --diff adds line-level config differences, --by-mod summarizes wins/losses per mod for ordering decisions",
     "  conflict-prefer <profile> <winner> <loser>   Move the losing mod after the winning one so its copies win the pair's shared files",
     "  foreign diff <installed.ini> [--profile name] [--game path] [--json]   Compare a foreign manager's installed files with a profile's plan targets (what a switch drops and adds)",
     "  foreign apply <installed.ini> [--profile name] [--apply] [--json]   Enable the profile's mods the foreign manager records as installed (preview unless --apply)",

@@ -646,6 +646,8 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
 
 /// Per-mod wins and losses across the profile's conflicting files, ordered by
 /// who loses most, then the winner/loser pairs those losses come from.
+const CROSS_KIND_ROWS_SHOWN: usize = 20;
+
 fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
 {
     println!("profile: {profile}");
@@ -700,6 +702,29 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
             println!(
                 "  {} would be applied for {} undecided target(s)",
                 provider.mod_id, provider.targets
+            );
+        }
+    }
+    if !report.cross_kind.is_empty()
+    {
+        println!(
+            "{} file(s) are both copied by a mod and written by another mod's external-tool step (the step overwrites the copy; apply one):",
+            report.cross_kind.len()
+        );
+        for collision in report.cross_kind.iter().take(CROSS_KIND_ROWS_SHOWN)
+        {
+            println!(
+                "  {} (copied: {}; step: {})",
+                collision.target,
+                collision.copies.join(", "),
+                collision.steps.join(", ")
+            );
+        }
+        if report.cross_kind.len() > CROSS_KIND_ROWS_SHOWN
+        {
+            println!(
+                "  … and {} more",
+                report.cross_kind.len() - CROSS_KIND_ROWS_SHOWN
             );
         }
     }

@@ -2450,3 +2450,16 @@ SR2 2/334/3 match the recorded plan. GTA V/SR3 profiles were not available to
 re-check here (D:/GTA 5 holds mod downloads; the SR3 install root has no
 `stress-test` profile). Unit tests cover the SkyGfx-shaped package and the
 preserved CLEO split. Tests 510 unit + 49 smoke; clippy 0; gate 397.
+
+Copy-vs-external-step conflicts are now reported. The conflict picture had two
+halves that never met: copied files were compared with copied files, and
+external-tool steps (OpenIV manifests) with other steps, so a file one mod
+copies and another mod's step writes was invisible. `conflicts` now
+intersects physical copy destinations with the external-target inventory
+(case-insensitive, excluding archive-internal and ModLoader virtual targets)
+and reports both provider sets in text, JSON (`cross_kind_collisions`) and
+`--by-mod`; preflight warns with examples. Real GTA IV evidence: Rivers of
+Blood's step writes `pc/data/timecyclemodifiers2.dat`, which
+`responsive_plus_gta_iv` and `simple_enb` also copy — now 1 reported collision;
+SA reports 0; doctor 0/0 unchanged and IV preflight warnings 30 → 31. Unit
+test uses the real path casing. Tests 511 unit + 49 smoke; clippy 0; gate 397.

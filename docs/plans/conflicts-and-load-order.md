@@ -322,6 +322,19 @@ patch:
    provider, naming `deps --satisfy`. The same pass made package metadata part
    of every rule-token haystack, so load-order and dependency rules can name
    ecosystem ids.
+8. **Done: copy-vs-external-step collisions.** A copied file and an
+   external-tool step that declares it writes the same game path are a
+   conflict load order cannot decide: the step runs outside the manager after
+   the copies. `collect_cross_kind_collisions` compares the content index's
+   physical destinations with the external-target inventory (OpenIV manifests)
+   case-insensitively, excluding archive-internal `archive::destination` labels
+   and ModLoader virtual paths. It is reported by `conflicts` (text and JSON
+   `cross_kind_collisions`), by `conflicts --by-mod`, and as a preflight
+   warning naming both provider sets. Real GTA IV evidence: Rivers of Blood's
+   step writes `pc/data/timecyclemodifiers2.dat`, which
+   `responsive_plus_gta_iv` and `simple_enb` also copy; SA has no such
+   overlap. Unit test covers the case-insensitive match and the archive-target
+   exclusion.
 
 ## Non-goals
 

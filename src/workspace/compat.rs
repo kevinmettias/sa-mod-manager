@@ -422,6 +422,9 @@ pub(crate) struct ModConflictReport
     pub(crate) mods: Vec<ModConflictSummary>,
     pub(crate) pairs: Vec<ConflictPairSummary>,
     pub(crate) steps: StepConflictSummary,
+    /// Files a copy and an external-tool step both claim.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) cross_kind: Vec<CrossKindCollision>,
 }
 
 pub(crate) fn collect_mod_conflict_summary(
@@ -431,10 +434,12 @@ pub(crate) fn collect_mod_conflict_summary(
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
     let steps = suggest_step_choices(game_root, profile_name)?;
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
     return Ok(ModConflictReport {
         mods: summarize_conflicts(&conflicts),
         pairs: summarize_conflict_pairs(&conflicts),
         steps: summarize_step_suggestions(&steps),
+        cross_kind,
     });
 }
 
@@ -812,6 +817,76 @@ pub(crate) struct ManualStepTargetReport
     /// Manifests that could not be read, so the caller knows the target list
     /// may be incomplete instead of assuming silence means no overlap.
     pub(crate) unreadable: Vec<String>,
+}
+
+/// One game file claimed twice in different ways: an enabled mod copies it, and
+/// another enabled mod's external step (OpenIV) declares it writes the same
+/// path. Load order cannot decide this — the step runs outside the manager and
+/// overwrites whatever the copy produced — so it must be reported as a choice.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CrossKindCollision
+{
+    pub(crate) target: String,
+    /// Enabled mods that copy the file, in load order.
+    pub(crate) copies: Vec<String>,
+    /// Enabled mods whose external-tool steps declare the same file.
+    pub(crate) steps: Vec<String>,
+}
+
+/// Every game file claimed by both a copied root and an external-tool step.
+/// Archive-internal step targets (`archive::destination`) and ModLoader virtual
+/// paths are excluded: neither names a file another root copies to disk.
+pub(crate) fn collect_cross_kind_collisions(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<CrossKindCollision>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let inventory = collect_manual_step_inventory(game_root, profile_name)?;
+    let copies: Vec<(String, Vec<String>)> = index
+        .entries
+        .iter()
+        .filter(|entry| !entry.target.to_ascii_lowercase().starts_with("modloader/"))
+        .map(|entry| (entry.target.clone(), entry.providers.clone()))
+        .collect();
+    let mut collisions = cross_kind_collisions_from(&copies, &inventory.targets);
+    collisions.sort_by(|left, right| left.target.cmp(&right.target));
+    return Ok(collisions);
+}
+
+fn cross_kind_collisions_from(
+    copies: &[(String, Vec<String>)],
+    steps: &[ManualStepTarget],
+) -> Vec<CrossKindCollision>
+{
+    let copy_by_target: BTreeMap<String, Vec<String>> = copies
+        .iter()
+        .map(|(target, providers)| (target.to_ascii_lowercase(), providers.clone()))
+        .collect();
+    let mut collisions = Vec::new();
+    for step in steps
+    {
+        let key = step.target.to_ascii_lowercase();
+        if key.contains("::")
+        {
+            continue;
+        }
+        let Some(providers) = copy_by_target.get(&key)
+        else
+        {
+            continue;
+        };
+        let mut steps = step.providers.clone();
+        steps.sort();
+        steps.dedup();
+        collisions.push(CrossKindCollision {
+            target: step.target.clone(),
+            copies: providers.clone(),
+            steps,
+        });
+    }
+    return collisions;
 }
 
 /// Every game file two enabled mods' external steps would write, read from the
@@ -1790,6 +1865,46 @@ mod tests
             vec!["a".to_string(), "b".to_string()],
             "uninstallers are removal steps, not shared targets"
         );
+    }
+
+    #[test]
+    fn a_copied_file_and_an_external_step_on_the_same_target_collide()
+    {
+        let copies = vec![
+            (
+                "pc/data/timecyclemodifiers2.dat".to_string(),
+                vec![
+                    "simple_enb".to_string(),
+                    "responsive_plus_gta_iv".to_string(),
+                ],
+            ),
+            ("plugins/only.asi".to_string(), vec!["only".to_string()]),
+        ];
+        // Real GTA IV evidence: the case differs and the path is a game file.
+        let steps = vec![
+            ManualStepTarget {
+                target: "PC/Data/TimecycleModifiers2.dat".to_string(),
+                providers: vec!["rivers_of_blood".to_string()],
+                chosen: None,
+            },
+            ManualStepTarget {
+                target: "update/update.rpf::common/data/ai/weapons.meta".to_string(),
+                providers: vec!["only".to_string()],
+                chosen: None,
+            },
+        ];
+        let collisions = cross_kind_collisions_from(&copies, &steps);
+        assert_eq!(
+            collisions.len(),
+            1,
+            "only a game file both claimed by a copy and a step collides"
+        );
+        assert_eq!(collisions[0].target, "PC/Data/TimecycleModifiers2.dat");
+        assert_eq!(
+            collisions[0].copies,
+            vec!["simple_enb".to_string(), "responsive_plus_gta_iv".to_string()]
+        );
+        assert_eq!(collisions[0].steps, vec!["rivers_of_blood".to_string()]);
     }
 
     #[test]
