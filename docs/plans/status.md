@@ -1780,3 +1780,11 @@ and the active profile is back to `stress-test`. No code change: this tick
 recorded the verification and wrote the E7 "adding a game is a strategy
 implementation" checklist (methods, detector, and the real-package
 analysis+smoke evidence pattern) into `expanded-scope.md`.
+
+A consolidated post-sweep health audit confirms no regressions: doctor is 0/0
+on SA, GTA IV, SR2 and SR3 (GTA V keeps its two known install warnings);
+`plan-run stress-test` is zero-missing on all five installs with exactly the
+recorded root/file counts (SA 93/4,135, GTA IV 79/763, GTA V 18/78, SR2
+2/334, SR3 6/6); conflicts are SA 1, GTA IV 162 + 5 step-path collisions,
+GTA V 0 files + 120 shared step targets, SR2 3, SR3 0. Recorded in
+`stress-test.md` as the 2026-12-02 health block. No code change.

@@ -1312,3 +1312,20 @@ Re-run across the real installs:
   ModLoader runtime.
 - `compose --skip '*_1a.txd'` over the SA texture family reduced 1,647 targets
   to 1,643, removing exactly the four matching files.
+
+
+## Health re-audit (2026-12-02, after the adapter-strategy sweep)
+
+Every real install re-checked after the strategy migration, activation import
+and UI moves:
+
+- `doctor`: SA 0/0 (6 info), GTA IV 0/0 (9), SR2 0/0 (9), SR3 0/0 (7); GTA V
+  0 errors and its two known install warnings.
+- `plan-run stress-test --json`: SA 93 roots / 4,135 files, GTA IV 79 / 763,
+  GTA V 18 / 78, SR2 2 / 334, SR3 6 / 6 — zero missing sources on all five.
+- `conflicts stress-test --json`: SA 1 file conflict, GTA IV 162 plus its five
+  external-step path collisions, GTA V 0 files plus 120 shared external-step
+  targets, SR2 3, SR3 0.
+- The live prepare/cleanup probe on SA (dev-linked scratch profile) materialized
+  and restored its file at the strategy-computed ModLoader target; probe state
+  removed, active profile `stress-test`, doctor clean.
