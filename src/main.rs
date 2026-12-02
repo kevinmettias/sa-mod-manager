@@ -104,6 +104,7 @@ mod prelude
         ComposeOptions, ComposePick, compose_package, compose_plan_document,
         list_profile_assets, read_compose_plan,
         ForeignStateDiff, diff_foreign_state, read_installed_ini, scan_foreign_archives,
+        DevLinkRequest, link_dev_folder,
         MixProfilePresetRequest, PresetProfileDiffRequest, diff_profile_preset,
         mix_profile_preset,
         apply_compat_fixes, collect_manual_step_collisions, collect_profile_conflicts,

@@ -269,6 +269,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "preset" => handle_preset_command(arguments),
         "compose" => handle_compose_command(arguments),
         "assets" => handle_assets_command(arguments),
+        "dev-link" => handle_dev_link_command(arguments),
         "foreign" => handle_foreign_command(arguments),
         "load-order" => handle_load_order_command(arguments),
         "report" => handle_report_command(arguments),

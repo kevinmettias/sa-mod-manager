@@ -1181,3 +1181,14 @@ system viewer (no image-decoding dependency for one preview). Unit and
 analysis tests assert the field parses and is collected; schema and the DMC
 survey's feature map updated. Tests 452 unit + 29 smoke, gate held at 400
 blocking findings.
+
+E5's first slice landed: `dev-link <folder> --profile <name> --target
+<game-relative path> [--source <subpath>] [--id name]` registers a working
+folder as an in-place local package (manifest under `local-packages/`, config
+under `mods/`, nothing copied to the library) and adds it to the profile, so a
+prepare/run reads the live folder and edits are picked up without re-import —
+the mod-development loop for working folders. Verified on the real SA profile
+(a scratch folder appeared in `plan-run` and `mod remove` cleaned the config,
+manifest and profile entry) and end to end in the smoke suite (a file added
+after linking is counted by the plan). Tests 452 unit + 30 smoke, gate held at
+400 blocking findings.

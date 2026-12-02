@@ -196,7 +196,14 @@ ergonomic environment", with xvpe providing code injection later.
 - a local package that is *editable in place* (adopted folders already model
   this) plus a deploy/iterate loop: materialize picks, run the game, capture
   conflicts, iterate;
-- a "dev root" profile that references working folders without copying;
+- a "dev root" profile that references working folders without copying.
+  First slice landed: `dev-link <folder> --profile <name> --target
+  <game-relative path> [--source <subpath>] [--id name]` registers a working
+  folder as an in-place local package (manifest under `local-packages/`, no
+  library copy) and adds it to the profile, so a run reads the live folder and
+  edits are picked up without re-importing. Verified on the real SA profile (a
+  scratch folder appeared in the plan and was removed cleanly) and end to end
+  in the smoke suite (plan sees a file added after linking);
 - integration points for xvpe are future work; the manager should expose a
   stable "deploy this profile / run this executable / collect the journal and
   diagnostics" surface that xvpe (or any tool) can drive.

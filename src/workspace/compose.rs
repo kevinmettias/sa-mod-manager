@@ -353,7 +353,7 @@ fn target_family(adapter: GameAdapterId, target: &str) -> Option<&'static str>
 
 /// A compose target as a relative path under the output package; absolute
 /// paths and `..` segments are refused so a target can never escape it.
-fn relative_target_path(target: &str) -> Result<PathBuf, AppError>
+pub(crate) fn relative_target_path(target: &str) -> Result<PathBuf, AppError>
 {
     let mut path = PathBuf::new();
     for part in target.replace('\\', "/").split('/')

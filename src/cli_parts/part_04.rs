@@ -3231,3 +3231,95 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
 
 /// How many assets the text listing shows before summarizing.
 const ASSETS_SAMPLE: usize = 50;
+
+fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut target: Option<String> = None;
+    let mut id: Option<String> = None;
+    let mut source_subpath: Option<String> = None;
+    let mut source: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--profile" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--profile needs a name"))?;
+                profile = Some(safe_name(&value));
+            }
+            "--target" => {
+                target = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--target needs a game-relative path"))?,
+                );
+            }
+            "--id" => {
+                id = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--id needs a name"))?,
+                );
+            }
+            "--source" => {
+                source_subpath = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--source needs a relative path"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if source.is_some()
+                {
+                    return Err(usage_error("dev-link takes one source folder"));
+                }
+                source = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(source) = source else {
+        return Err(usage_error("dev-link needs a working folder"));
+    };
+    let Some(target) = target else {
+        return Err(usage_error("dev-link needs --target <game-relative path>"));
+    };
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let report = link_dev_folder(DevLinkRequest {
+        game_root: &game_root,
+        profile: &profile,
+        source: &source,
+        target: &target,
+        id: id.as_deref(),
+        source_subpath: source_subpath.as_deref(),
+    })?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize dev link: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "linked: {} ({} file(s)) from {} into profile {}",
+        report.id,
+        report.files,
+        report.source,
+        report.profile
+    );
+    println!("target: {}", report.target);
+    println!("config : {}", report.config);
+    println!("manifest: {}", report.manifest);
+    return Ok(());
+}
