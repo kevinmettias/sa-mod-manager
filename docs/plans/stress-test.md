@@ -1041,21 +1041,23 @@ nested encrypted zip: without a password the message is actionable, with
 `--password-file` the inner files extract (then the probe mod and scratch were
 removed). Unit test covers the message.
 
-### F58. Instruction-named path prefixes are kept as source paths (open)
+### F58. Instruction-named path prefixes are kept as source paths (decided)
 
 `E:/Mods/GTA 4/Compatibility Files for EFLC Vehicle Addon Pack-195-1-1-1690468277.zip`
 ships its files under literal instruction folders:
 `Paste to your GTA IV directory/common/data/handling.dat` and
 `…/vehicles.ide`. Installation lands correctly because the destination tail is
 detected (root source `Paste to your GTA IV directory/common` → target
-`common`), but the source path reads as prose and the intent is not explicit.
+`common`, recorded `direct-managed` after the kind pass), but the source path
+reads as prose.
 
-These packages encode the install instruction in the path itself. Proposed
-layer: detection strips a leading instruction phrase (`paste to`, `copy to`,
-`put in`, `extract to`, `drag and drop` …) followed by a game path, using the
-remainder as the source path and the game-relative tail as the target, with the
-folder name kept as evidence. Not implemented; the current routing is correct
-on this package.
+Decision: keep it. Stripping the phrase would require renaming the extracted
+folder during staging and keeping the analysis and staging renames in lockstep;
+any divergence would point a root at a path that does not exist. The source is
+also the package's own truth — it shows where the files really came from and
+reminds a reader that the author encoded the instruction in the folder name.
+When a package's tail is ambiguous, the readme parser and manual steps carry
+the destination; only the display is prose, not the placement.
 
 ### F59. Readme-prose install choices are not detected (fixed)
 

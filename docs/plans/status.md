@@ -917,3 +917,15 @@ Filters, Improved Animations Pack compatibility and The Hardcore Lost MC
 compatibility; no TLAD/TBoGT options are produced. Analysis test covers the
 family and the cumulative negatives. Tests 436 unit + 25 smoke, gate held at
 400 blocking findings.
+
+A docs pass closed the two remaining non-owner items in the stress record.
+F58 (instruction-named path prefixes such as `Paste to your GTA IV
+directory/common/data/…`) is decided, not pursued: routing is already correct
+(the destination tail is detected and recorded `direct-managed`), while
+stripping the phrase would require renaming the extracted folder during staging
+and keeping analysis and staging renames in lockstep; the source path is also
+the package's own truth. The state schema now documents the kind relabel (a
+root outside a `modloader/` tree is `direct_managed`). The only remaining open
+items are owner-gated (F43's identity-root decision and the end-of-run
+cleanup) plus re-importing `sa_mixsets` when its password is supplied.
+Suite and gate unchanged (436 unit + 25 smoke, 400 blocking).

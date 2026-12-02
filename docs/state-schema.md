@@ -169,9 +169,12 @@ the profile's fields > the settings file > the install's default.
   catalog, and block preflight when unsatisfied.
 - `kind` selects the target semantics: `modloader`, `cleo`, `cleo_text`,
   `cleo_plugins`, `cleo_modules`, `cleo_saves`, `asi`, `plugin`, `bootstrap`,
-  `runtime`, `direct`, `direct_managed`. Adopted in-place folders use the
-  ordinary kind and point `source_root` at the live folder, with their manifest
-  under `local-packages/`.
+  `runtime`, `direct`, `direct_managed`. A root whose target is not inside a
+  `modloader/` tree is recorded `direct_managed` even when the payload was
+  detected as ModLoader content, so a game-tree copy on a game without
+  ModLoader (GTA IV/V, Saints Row) never claims that runtime. Adopted in-place
+  folders use the ordinary kind and point `source_root` at the live folder,
+  with their manifest under `local-packages/`.
 - Readers accept missing optional fields and default them; a `version` newer
   than the manager supports is refused rather than guessed at.
 
