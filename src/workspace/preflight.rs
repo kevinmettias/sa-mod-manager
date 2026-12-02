@@ -508,9 +508,10 @@ fn push_declared_findings(outcome: &mut PreflightOutcome, game_root: &Path, prof
 
 /// Words too generic to identify a mod in an author's incompatibility line;
 /// matching them would warn about unrelated mods.
-const GENERIC_README_CONFLICT_WORDS: [&str; 19] = [
+const GENERIC_README_CONFLICT_WORDS: [&str; 21] = [
     "with", "from", "version", "latest", "other", "files", "file", "folder", "mods", "mod",
     "the", "and", "enb", "reshade", "preset", "presets", "shader", "shaders", "settings",
+    "first", "main",
 ];
 
 struct EnabledModFacts
@@ -555,7 +556,7 @@ fn push_owner_readme_conflicts(
         let line = conflict.text.to_ascii_lowercase();
         for other in mods.iter().filter(|other| other.id != owner.id)
         {
-            if !mod_named_in_readme_conflict(&line, other)
+            if !mod_named_in_readme_conflict(&line, other, owner)
             {
                 continue;
             }
@@ -567,22 +568,54 @@ fn push_owner_readme_conflicts(
     }
 }
 
-fn mod_named_in_readme_conflict(line: &str, other: &EnabledModFacts) -> bool
+fn mod_named_in_readme_conflict(
+    line: &str,
+    other: &EnabledModFacts,
+    owner: &EnabledModFacts,
+) -> bool
 {
-    if tokens_mentioned_in_line(line, &other.id)
+    // A token the author uses to name their own mod is the sentence's subject,
+    // not a named target: "RoSA is not compatible with servers that modify the
+    // map" must not accuse every mod whose name also contains RoSA.
+    let subject_tokens = distinctive_tokens(owner);
+    if tokens_mentioned_in_line(line, &other.id, &subject_tokens)
     {
         return true;
     }
     return other
         .name
         .as_deref()
-        .is_some_and(|name| tokens_mentioned_in_line(line, name));
+        .is_some_and(|name| tokens_mentioned_in_line(line, name, &subject_tokens));
+}
+
+/// The tokens of a mod's id and name that can meaningfully name a mod: long
+/// enough to be distinctive, not numeric, not generic mod vocabulary.
+fn distinctive_tokens(facts: &EnabledModFacts) -> BTreeSet<String>
+{
+    let sources = std::iter::once(&facts.id).chain(facts.name.as_ref());
+    let mut tokens = BTreeSet::new();
+    for source in sources
+    {
+        for token in source
+            .to_ascii_lowercase()
+            .split(|character: char| !character.is_ascii_alphanumeric())
+        {
+            let distinctive = token.len() >= 4
+                && !token.chars().all(|character| character.is_ascii_digit())
+                && !GENERIC_README_CONFLICT_WORDS.contains(&token);
+            if distinctive
+            {
+                tokens.insert(token.to_string());
+            }
+        }
+    }
+    return tokens;
 }
 
 /// Whether any distinctive token of `haystack` appears as a whole word in the
 /// lowercased line. Numeric fragments, short words and generic mod vocabulary
 /// are ignored, so "other ENB preset" cannot accuse every ENB mod.
-fn tokens_mentioned_in_line(line: &str, haystack: &str) -> bool
+fn tokens_mentioned_in_line(line: &str, haystack: &str, subject_tokens: &BTreeSet<String>) -> bool
 {
     let words: BTreeSet<&str> = line
         .split(|character: char| !character.is_alphanumeric())
@@ -594,6 +627,7 @@ fn tokens_mentioned_in_line(line: &str, haystack: &str) -> bool
             token.len() >= 4
                 && !token.chars().all(|character| character.is_ascii_digit())
                 && !GENERIC_README_CONFLICT_WORDS.contains(&token)
+                && !subject_tokens.contains(token)
                 && words.contains(token)
         });
 }
@@ -672,13 +706,18 @@ mod tests
     #[test]
     fn readme_conflict_names_match_whole_distinctive_tokens()
     {
+        let owner = EnabledModFacts {
+            id: "some_owner".to_string(),
+            name: None,
+            conflicts: Vec::new(),
+        };
         let enb = EnabledModFacts {
             id: "1464389030_simple_enb1.2by_danvsw".to_string(),
             name: Some("Simple ENB".to_string()),
             conflicts: Vec::new(),
         };
         // "ENB" alone is generic vocabulary; it must not accuse every ENB mod.
-        assert!(!mod_named_in_readme_conflict("any other enb preset", &enb));
+        assert!(!mod_named_in_readme_conflict("any other enb preset", &enb, &owner));
 
         let fusion = EnabledModFacts {
             id: "gtaiv.eflc.fusionfix-v5.1.2".to_string(),
@@ -687,16 +726,64 @@ mod tests
         };
         assert!(mod_named_in_readme_conflict(
             "-latest fusionfix version with color filters and new graphic settings",
-            &fusion
+            &fusion,
+            &owner
         ));
-        assert!(!mod_named_in_readme_conflict("-dxvk, dxwrapper, wined3d", &fusion));
+        assert!(!mod_named_in_readme_conflict("-dxvk, dxwrapper, wined3d", &fusion, &owner));
 
         let dxvk = EnabledModFacts {
             id: "stutter_and_low_fps_fix_dxvk_2.3_stable".to_string(),
             name: None,
             conflicts: Vec::new(),
         };
-        assert!(mod_named_in_readme_conflict("-dxvk, dxwrapper", &dxvk));
+        assert!(mod_named_in_readme_conflict("-dxvk, dxwrapper", &dxvk, &owner));
+    }
+
+    #[test]
+    fn an_incompatibility_line_does_not_accuse_by_ordinary_prose_or_subject()
+    {
+        let storyline = EnabledModFacts {
+            id: "storyline_improvement-2952-v1-1766614258".to_string(),
+            name: Some("Storyline Improvement".to_string()),
+            conflicts: Vec::new(),
+        };
+        let first_person = EnabledModFacts {
+            id: "first_person_mod_fixed".to_string(),
+            name: Some("First Person Mod Fixed".to_string()),
+            conflicts: Vec::new(),
+        };
+        let hd_cj = EnabledModFacts {
+            id: "hd_carl_johnson_main_file-2483-latest-1584399292".to_string(),
+            name: Some("HD Carl Johnson".to_string()),
+            conflicts: Vec::new(),
+        };
+        // "for the first time" and "main.scm" are prose and payload vocabulary,
+        // not names of the mods in the profile.
+        let line = "of course it is not compatible with other mods that replace the main.scm and script.img files. always start a new game if you will use this mod for the first time.";
+        assert!(!mod_named_in_readme_conflict(line, &first_person, &storyline));
+        assert!(!mod_named_in_readme_conflict(line, &hd_cj, &storyline));
+
+        // The author's own mod name is the sentence subject: "RoSA is not
+        // compatible with servers ..." is not an accusation of the RoSA family.
+        let rosa = EnabledModFacts {
+            id: "rosa_evolved_june".to_string(),
+            name: Some("RoSA Evolved".to_string()),
+            conflicts: Vec::new(),
+        };
+        let local_rosa = EnabledModFacts {
+            id: "local_rosa_project_evolved".to_string(),
+            name: Some("RoSA Project Evolved".to_string()),
+            conflicts: Vec::new(),
+        };
+        let proper_fixes = EnabledModFacts {
+            id: "proper_fixes_for_rosa_evolved".to_string(),
+            name: Some("Proper Fixes for RoSA Evolved".to_string()),
+            conflicts: Vec::new(),
+        };
+        let server_line =
+            "rosa is not compatible with servers that heavily modify the map, usually servers with custom launchers.";
+        assert!(!mod_named_in_readme_conflict(server_line, &local_rosa, &rosa));
+        assert!(!mod_named_in_readme_conflict(server_line, &proper_fixes, &rosa));
     }
 
     #[test]

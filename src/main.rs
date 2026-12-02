@@ -92,7 +92,7 @@ mod prelude
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
         is_readme_name, is_reference_folder_name, is_system_metadata_name, is_text_document_name,
-        is_uninstall_path,
+        is_legal_document_name, is_uninstall_path,
         json_escape, list_matching, normalize_path, option_tree_lines, package_id, print_report,
         read_capped, safe_name, safe_profile_name,
         state_directory, unescape_value, unix_now, write_text_atomic,

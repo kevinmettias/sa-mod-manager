@@ -448,7 +448,12 @@ fn should_probe_document(entry: &PackageEntry, probes_left: &mut usize) -> bool
         return false;
     }
     let name = file_name(&entry.path.to_ascii_lowercase()).to_string();
-    if is_readme_name(&name) || !is_text_document_name(&name)
+    // Probe only text documents that carry no readme keyword: a readme is
+    // already collected, and license prose is never installation guidance.
+    let probeable_document = !is_readme_name(&name)
+        && is_text_document_name(&name)
+        && !is_legal_document_name(&name);
+    if !probeable_document
     {
         return false;
     }

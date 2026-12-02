@@ -1464,3 +1464,81 @@ and UI moves:
 - Preflight warnings: SA 12, GTA IV 30, GTA V 26, SR2 3, SR3 1 — zero
   blockers everywhere (the review-gated img-pack/installer packages are
   approved or gone).
+
+## GTA SA / Saints Row 2 findings (2026-12-02, after the F67 real-data re-import)
+
+F67 was verified by re-importing every SA/SR2 package whose source text
+mentioned incompatibility (`--refresh-roots`): `first_person_mod_fixed`,
+`sa_skygfx_extended`, `rosa_evolved_june`,
+`storyline_improvement-2952-v1-1766614258`,
+`gentlemen_of_the_row-43-v1-9-2-1708090388` and `saintsrow2-fullmodpack`.
+`sa_mixsets` stays skipped (password-protected archive). The re-imports did
+persist the expected evidence — Storyline's "not compatible with other mods
+that replace the main.scm and script.img files", RoSA's SAMPFuncs note and
+GotR's German-version warning — and exposed the four faults below. Health
+after the re-imports: SA 98 roots / 4,136 files / 1 conflict, SR2 2 / 334 / 3
+(unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
+warnings 4 → 0, SR2 keeps the two `* Nude Mod` feature entries.
+
+### F69. GPL license prose was read as installation guidance (fixed)
+
+`saintsrow2-fullmodpack` ships `GameFiles/license.txt` (GPLv3). The text says
+"Installation Information" and "fundamentally incompatible with the aim of",
+so the content probe promoted it to a readme and the conflict parser persisted
+"can do so. This is fundamentally incompatible with the aim of" as an
+author-declared incompatibility. `is_legal_document_name` now recognises
+license/licence/COPYING/GPL[v…]/AGPL/LGPL/EULA/copyright names, and both
+`is_readme_name` and the content probe refuse them. Re-import: the licence
+entry is gone; the two GotR lines remain. Tests: a names unit test over real
+legal file names and a zip fixture proving GPL text is never probed into
+readmes.
+
+### F70. An inherited conflict named the bullet, not the rule (fixed)
+
+GotR's install instructions list `* Nude Mod` with
+`## WARNING Incompatible with German version!` in the same paragraph. The
+bullet inherited the conflict, but the persisted text was only `* Nude Mod`,
+which reads as if the label itself were the incompatibility. Inherited
+entries now quote the declaring line:
+`* Nude Mod — ## WARNING Incompatible with German version!`. F64's
+heading-plus-bullets evidence is unchanged (each item still carries its own
+label). Unit test covers the real paragraph shape.
+
+### F71. Incompatibility warnings accused mods by ordinary prose and subject (fixed)
+
+Preflight matched a conflict line against every enabled mod sharing any token
+of 4+ characters. On the real SA profile that produced four false warnings:
+"always start a new game … for the first time" accused
+`first_person_mod_fixed` through `first`; "replace the main.scm" accused
+`hd_carl_johnson_main_file-…` through `main`; and "RoSA is not compatible with
+servers that …" accused `local_rosa_project_evolved` and
+`proper_fixes_for_rosa_evolved` through `rosa`/`evolved`, which are the
+owner's own name tokens (the sentence subject, not a target). The owner's
+distinctive tokens are now excluded from matching, and `first`/`main` join the
+generic vocabulary. Re-run: SA readme warnings 4 → 0; the genuine
+alpha/Beta smoke case and the FusionFix/DXVK matches still pass. Tests: the
+extended matcher unit test plus a regression test built from the real
+sentences.
+
+### F72. A readme's "not ModLoader" placement rule is overridden; roots fragment (open)
+
+Re-importing `first_person_mod_fixed` now plans source `.` →
+`modloader/100_first_person_mod_fixed`, plus `FirstPersonModFix.asi` and
+`Hooks.asi` at `.`, although its readme says "Extract the files to your GTA SA
+folder (not compatible with ModLoader installation)." The line is stored as a
+readme conflict rather than a layout constraint, so the data/models mirror
+heuristic still classifies the package as modloader content; the ASIs are then
+delivered twice (inside the `.` root and again as game-root roots).
+`sa_skygfx_extended` went from 2 roots (`SkyGfx`→modloader,
+`SkyGfx/data`→data) to 11 file-level roots (asi/inis to `.`, each
+data/model/neo file to its own `modloader/100_sa_skygfx_extended` root),
+although its readme's 97%-confidence instruction says "Extract the 'SkyGfx'
+folder to the ModLoader folder". Net health is unchanged and the counts
+account for the 93 → 98 root delta (first_person −4, skygfx +9), but the plan
+no longer follows the authors' placement rules and the multi-root shape is
+noisy for overwrite/priority reasoning. Next fix: treat "not compatible with
+ModLoader installation" (and equivalent placement vetoes, through the
+adapter's layout vocabulary so other games' readmes can express the same veto)
+as a layout constraint that suppresses modloader roots, and let an ancestor
+readme copy root absorb the child roots it contains instead of splitting per
+file.

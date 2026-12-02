@@ -2383,3 +2383,34 @@ and health unchanged (79/763, doctor 0/0). Unit test covers the real negation
 phrase, the positive control, the extracted target and the absence of the
 negated instruction. Gate kept at 397 by lifting the negation phrase list and
 window condition into named forms. Tests 504 unit + 49 smoke; clippy 0.
+
+F67 was verified against the real imports. Six SA/SR2 packages whose source
+text mentioned incompatibility were re-imported with `--refresh-roots`
+(`first_person_mod_fixed`, `sa_skygfx_extended`, `rosa_evolved_june`,
+`storyline_improvement-2952-v1-1766614258`, GotR and
+`saintsrow2-fullmodpack`; `sa_mixsets` stays skipped: password). The expected
+evidence persisted (Storyline's main.scm note, RoSA's SAMPFuncs note, GotR's
+German-version warning) and the re-imports exposed four faults, all recorded
+in `stress-test.md`:
+
+- F69 (fixed): GPL `license.txt` in the FullModPack said "Installation
+  Information" and "fundamentally incompatible", so it was probed as a readme
+  and persisted as a conflict. Legal document names (license/licence/COPYING/
+  GPLv…/AGPL/LGPL/EULA/copyright) are now refused by `is_readme_name` and the
+  content probe; re-import removed the bogus entry.
+- F70 (fixed): an inherited conflict kept only the bullet text (`* Nude Mod`);
+  it now quotes the declaring line (`* Nude Mod — ## WARNING Incompatible with
+  German version!`), preserving F64's heading-plus-items evidence.
+- F71 (fixed): preflight accused unrelated mods through ordinary prose and the
+  owner's own name tokens ("first", "main.scm", the RoSA family). Owner tokens
+  are excluded from matching and "first"/"main" are generic; SA readme
+  warnings 4 → 0 while the genuine alpha/Beta, FusionFix and DXVK cases pass.
+- F72 (open): a readme's "not compatible with ModLoader installation" is not
+  honoured — `first_person_mod_fixed` gets a modloader root (ASIs delivered
+  twice) and `sa_skygfx_extended` fragmented 2 → 11 roots despite its explicit
+  "extract SkyGfx to ModLoader" line. The 93 → 98 root delta is exactly
+  first_person −4 / skygfx +9; files 4,135 → 4,136; conflicts 1; SR2 unchanged
+  at 2 / 334 / 3; doctor 0/0 on both.
+
+Tests 508 unit + 49 smoke; clippy 0; gate 397. Re-import scratch and gate
+dumps removed; active profile remains `stress-test`.

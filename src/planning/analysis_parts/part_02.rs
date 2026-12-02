@@ -207,6 +207,7 @@ struct ReadmeLineContext
     original: String,
     normalized: String,
     paragraph: String,
+    paragraph_original: String,
     section: Option<String>,
 }
 
@@ -264,6 +265,7 @@ fn readme_line_contexts(text: &str) -> Vec<ReadmeLineContext>
             original: trimmed.to_string(),
             normalized,
             paragraph: readme_paragraph_context(&lines, idx),
+            paragraph_original: readme_paragraph_context_original(&lines, idx),
             section: section.clone(),
         });
     }
@@ -293,6 +295,30 @@ fn readme_paragraph_context(lines: &[&str], index: usize) -> String
 fn has_readme_line_paragraph_text(line: &str) -> bool
 {
     return !line.trim().is_empty();
+}
+
+/// The paragraph as the author wrote it (case and punctuation preserved), for
+/// evidence that will be shown back to the user.
+fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
+{
+    let mut start = index;
+    while start > 0 && has_readme_line_paragraph_text(lines[start - 1])
+    {
+        start -= 1;
+    }
+    let mut end = index;
+    while end + 1 < lines.len() && has_readme_line_paragraph_text(lines[end + 1])
+    {
+        end += 1;
+    }
+    return lines[start..=end]
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| {
+            !line.is_empty() && !is_readme_section_heading(&normalize_readme_line(line))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
 }
 
 fn readme_instruction_from_line(
@@ -337,7 +363,7 @@ fn readme_instruction_from_line(
     let list_item = trimmed.starts_with(['-', '*', '•', '–', '—']);
     let inherited_incompatibility =
         list_item && paragraph_declares_incompatibility(&context.paragraph);
-    if has_conflict_marker(lower) || inherited_incompatibility
+    if has_conflict_marker(lower)
     {
         return Some(readme_instruction(
             &instruction_context,
@@ -351,6 +377,11 @@ fn readme_instruction_from_line(
                 },
             },
         ));
+    }
+    if inherited_incompatibility
+    {
+        let clause = paragraph_incompatibility_clause(&context.paragraph_original);
+        return Some(inherited_conflict_instruction(&instruction_context, clause.as_deref()));
     }
     if has_load_after_marker(lower)
     {
@@ -501,5 +532,32 @@ fn readme_instruction(
         text: context.text.to_string(),
         normalized_text: context.normalized_text.to_string(),
         confidence_reasons: draft.confidence.reasons,
+    };
+}
+
+/// A list item under a paragraph that declares incompatibilities. The item
+/// names the thing, the paragraph states the rule, so the evidence carries
+/// both: `* Nude Mod` alone reads as an accusation the author never wrote.
+fn inherited_conflict_instruction(
+    context: &ReadmeInstructionContext<'_>,
+    clause: Option<&str>,
+) -> ReadmeInstruction
+{
+    let item = context.text.trim();
+    let text = match clause
+    {
+        Some(clause) if !clause.is_empty() => format!("{item} — {clause}"),
+        _ => item.to_string(),
+    };
+    return ReadmeInstruction {
+        source_readme: context.document.path.clone(),
+        line_number: context.line_number,
+        action: ReadmeAction::Conflict,
+        source: None,
+        target: None,
+        confidence: CLEO_TEXT_CONFIDENCE,
+        normalized_text: text.to_ascii_lowercase(),
+        text,
+        confidence_reasons: vec!["incompatibility inherited from the paragraph".to_string()],
     };
 }

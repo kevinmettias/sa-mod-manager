@@ -97,6 +97,33 @@
     }
 
     #[test]
+    fn license_text_is_never_read_as_installation_guidance()
+    {
+        let root = test_root("license_probe");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("license.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "license.txt",
+                    "GNU GENERAL PUBLIC LICENSE\n\nThe Corresponding Source includes any Installation Information needed to install and execute modified versions. This is fundamentally incompatible with the aim of protecting users' freedom.\n",
+                ),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            !report.readmes.iter().any(|path| path.ends_with("license.txt")),
+            "license prose is not a readme even when it says installation: {:?}",
+            report.readmes
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn requirement_lines_are_named_and_negations_are_ignored()
     {
         assert!(super::has_negated_requirement(
@@ -265,6 +292,36 @@
         assert!(
             conflicts.iter().any(|text| text.contains("FusionFix")),
             "every list item is evidence: {conflicts:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn an_inherited_conflict_quotes_the_rule_not_just_the_label()
+    {
+        let root = test_root("inherited_conflict");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("options.zip");
+        write_zip_package(
+            &package,
+            &[(
+                "readme.txt",
+                "Options\n* Nude Mod\nRemoves the pixelation effects so you can see naughty bits. Client side only\n## WARNING Incompatible with German version!\n",
+            )],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let conflicts: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| instruction.action == ReadmeAction::Conflict)
+            .map(|instruction| instruction.text.as_str())
+            .collect();
+        assert!(
+            conflicts.iter().any(|text| text.contains("Nude Mod")
+                && text.contains("Incompatible with German version")),
+            "the inherited entry quotes the author's rule: {conflicts:?}"
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }

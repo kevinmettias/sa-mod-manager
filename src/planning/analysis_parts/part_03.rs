@@ -605,6 +605,23 @@ pub(crate) fn paragraph_declares_incompatibility(paragraph: &str) -> bool
     return paragraph.contains("not compatible") || paragraph.contains("incompatible");
 }
 
+/// The line of a compatibility paragraph that actually declares the
+/// incompatibility. A list item inheriting that meaning must quote the author's
+/// warning (`WARNING Incompatible with German version!`), not only its own label
+/// (`* Nude Mod`), or the conflict reads as if the label were the accusation.
+pub(crate) fn paragraph_incompatibility_clause(paragraph: &str) -> Option<String>
+{
+    for line in paragraph.lines()
+    {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("not compatible") || lower.contains("incompatible")
+        {
+            return Some(line.trim().to_string());
+        }
+    }
+    return None;
+}
+
 fn has_load_after_marker(line: &str) -> bool
 {
     return order_phrase_index(line, &["priority after", "load after", "loads after"]).is_some();

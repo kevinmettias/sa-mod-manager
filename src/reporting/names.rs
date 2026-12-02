@@ -33,6 +33,13 @@ pub(crate) fn file_name(path: &str) -> &str
 pub(crate) fn is_readme_name(name: &str) -> bool
 {
     let lower = name.trim().to_ascii_lowercase();
+    // License text is never installation guidance. GPL prose contains both
+    // "installation" and "incompatible", so reading it as a readme invents
+    // requirements and conflicts the author never wrote.
+    if is_legal_document_name(&lower)
+    {
+        return false;
+    }
     // A readme is a text document. A binary payload whose name happens to
     // contain "install" (e.g. `Install.oiv`, `Install.dll`) must not be
     // swallowed as documentation; it is the payload and must surface as a
@@ -72,6 +79,34 @@ pub(crate) fn is_text_document_name(name: &str) -> bool
     let lower = name.trim().to_ascii_lowercase();
     let extension = lower.rsplit_once('.').map(|(_, extension)| extension);
     return extension.is_some_and(is_text_document_extension);
+}
+
+/// Legal text a package ships beside its payload (GNU GPL, EULA, COPYING).
+/// These files describe distribution rights, not installation, so no readme
+/// rule may treat their prose as instructions.
+pub(crate) fn is_legal_document_name(name: &str) -> bool
+{
+    let lower = name.trim().to_ascii_lowercase();
+    let stem = lower
+        .rsplit_once('.')
+        .map(|(stem, _)| stem)
+        .unwrap_or(&lower);
+    return stem
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .any(is_legal_file_token);
+}
+
+fn is_legal_file_token(token: &str) -> bool
+{
+    return token.starts_with("licens") || token.starts_with("licenc")
+        || token == "copying"
+        || token == "copyright"
+        || token == "eula"
+        || token == "agpl"
+        || token == "lgpl"
+        || token == "gpl"
+        || token.starts_with("gplv");
 }
 
 /// Extensions whose files are read as text: the document formats the readme
@@ -326,6 +361,28 @@ mod tests
         ]
         {
             assert!(!is_readme_name(name), "{name} is payload, not a readme");
+        }
+    }
+
+    #[test]
+    fn legal_documents_are_not_readmes()
+    {
+        for name in [
+            "license.txt",
+            "LICENCE.rtf",
+            "COPYING.txt",
+            "GPLv3.txt",
+            "lgpl-2.1.md",
+            "EULA.txt",
+            "Copyright Notice.txt",
+        ]
+        {
+            assert!(is_legal_document_name(name), "{name} is legal text");
+            assert!(!is_readme_name(name), "{name} must not be read as a readme");
+        }
+        for name in ["README.txt", "informations.txt", "Install notes.txt"]
+        {
+            assert!(!is_legal_document_name(name), "{name} is not legal text");
         }
     }
 
