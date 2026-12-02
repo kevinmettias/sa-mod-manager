@@ -942,3 +942,13 @@ shared by two unrelated mods; uninstall steps are now excluded from collision
 grouping (like save data), and the profile reports none while IV's FusionFix
 collisions remain. Suite 436 unit + 25 smoke, gate held at 400 blocking
 findings; audit results recorded under Verification in stress-test.md.
+
+A docs-truth pass closed the last non-owner bullet in the stress record. The
+Verification section's stale suite line now distinguishes the early batch
+count (306 unit + 16 smoke) from the current suite (436 unit + 25 smoke, gate
+at its 400 baseline), and the remaining "Observed requirements" entry about
+readme-table options is marked done: tables stay explicit insights (F28),
+readme prose choices become option folders (F59), and alternative installers
+share choice groups (F56); only RSE5.3 in ~140 imports produced a choice-table
+insight and its pair is already grouped, so no table-specific application was
+added without evidence. No code change; suite and gate unchanged.

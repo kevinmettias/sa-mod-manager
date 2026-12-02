@@ -1197,18 +1197,22 @@ none, while the IV FusionFix collisions remain.
   translation, and guessing could merge two genuinely different instructions.
   The plan already deduplicates equivalent operations, and each insight keeps
   its own line as honest evidence.
-- Option groups represented as sibling folders (`EN/`, language packs,
-  presets) are imported as roots; the option machinery exists but packages
-  that expose options only through readme tables still need manual
-  `--include`. **Partially done (F28)**: a readme table describing two or
-  more same-kind payloads with choice wording is now an explicit
-  `readme.choice-table` option-set insight (shown by `analyze`, stored in the
-  mod's notes), so the choice is visible even though it is not applied
-  automatically.
+- ~~Option groups represented as sibling folders (`EN/`, language packs,
+  presets) are imported as roots; packages that expose options only through
+  readme tables still need manual `--include`.~~ **Done (F28, F59, F56)**: a
+  readme table describing two or more same-kind payloads with choice wording
+  is an explicit `readme.choice-table` insight; readme prose that names
+  install choices now becomes option folders automatically (F59); and
+  alternative installers named in a table share a `choice_group` (F56). Only
+  RSE5.3 in ~140 imports produced a choice-table insight, and its `.oiv` pair
+  is already grouped by the name-marker rule, so no table-specific
+  application was added without further evidence.
 
 ## Verification
 
-- `cargo test`: 306 unit + 16 smoke tests green, zero warnings.
+- `cargo test` at the time of the first batches: 306 unit + 16 smoke tests
+  green. Current suite (end of run): 436 unit + 25 smoke, gate at its
+  400-finding baseline (the running log is `status.md`).
 - `dry-install` on the affected packages: no duplicate roots; Prop Vehicles
   becomes one `modloader/<pkg>` operation; Essentials becomes ten precise
   roots (CLEO plugins, four ASIs, ModLoader runtime, two loader DLLs as
