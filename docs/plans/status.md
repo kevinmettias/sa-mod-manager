@@ -1848,3 +1848,11 @@ test relies on 7-Zip for extraction (the manager already requires it for
 documentation-only payload is refused after a correct password, which is the
 existing "no installable content" rule working as intended. Tests 483 unit +
 44 smoke; gate at 399.
+
+The command surface now has a help-coverage guard: a unit test reads the
+dispatcher (`cli_parts/part_01.rs`) and the usage text (`part_03.rs`) at compile
+time and fails if any top-level command the dispatcher accepts has no help
+line. The audit it encodes found one gap, the `save-history` alias (which
+defaults to the saves history view), and that line was added. Mutation-proved:
+removing the new line made the test fail naming `save-history`, and the file
+was restored byte-identically. Tests 484 unit + 44 smoke; gate at 399.
