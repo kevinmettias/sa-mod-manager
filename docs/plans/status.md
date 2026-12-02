@@ -2207,3 +2207,19 @@ arithmetic and the per-provider counts; the cdiff smoke test asserts
 `steps.shared == 0`, and the external-tool targets smoke test asserts
 `shared/decided/undecided` 1/0/1 with beta suggested. Tests 494 unit + 48
 smoke; clippy 0 warnings; gate 398.
+
+The integration suite was split rather than allowed to keep growing in one
+file. `tests/smoke_runs.rs` had reached ~3,900 lines (a 1500-line blocking
+finding) and every tick added to it. The shared fixtures — temp root, real
+binary invocation, profile/mod/zip writers and the failure runner — moved to
+`tests/common/mod.rs` (declared by each test crate; a documented
+`#![allow(dead_code)]` covers helpers a given crate does not use), and the 48
+tests were grouped into three crates: `smoke_runs` (16: run path, conflicts,
+GTA deployment, external-tool inspection), `smoke_packages` (15:
+package-shape imports, adoption, encrypted package, batch import) and
+`smoke_workbench` (17: load order, configs, declared dependencies, patches,
+refusals, readme order, presets, compose, foreign state, dev-link). The split
+was generated from the original item boundaries and the moved doc comments
+checked, so no test text changed. Suite: 494 unit + 48 smoke green across the
+three binaries; clippy 0 warnings; gate **397** (the smoke file-size finding
+is gone; compat.rs and doctor.rs remain the two oversized files).

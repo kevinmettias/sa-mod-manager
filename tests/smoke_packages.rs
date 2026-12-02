@@ -1,0 +1,846 @@
+//! Package-shape smoke tests: imports, adoption and external-tool steps across
+//! the supported adapters, run through the real binary against temp folders.
+
+mod common;
+
+use std::fs;
+use std::path::PathBuf;
+
+use common::*;
+
+/// An AES-encrypted package exercises the password path end to end: without a
+/// password the error names the flags (F57), and with `--password-file` the
+/// manager extracts through 7-Zip. The committed fixture is an AES-256 zip;
+/// extraction requires 7-Zip, which the manager already depends on for .7z/.rar
+/// packages.
+#[test]
+fn an_encrypted_package_needs_the_password_flags()
+{
+    let root = temp_root("encrypted");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("encrypted-package.zip");
+    let package = package.to_str().expect("fixture path");
+
+    let failure = run_expect_failure(&root, &["import", package, "--game", &game]);
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("password-protected"), "{message}");
+    assert!(message.contains("--password-file"), "{message}");
+
+    let password_file = root.join("password.txt");
+    fs::write(&password_file, "stress-pw\n").expect("write password");
+    run(
+        &root,
+        &[
+            "import",
+            package,
+            "--game",
+            &game,
+            "--password-file",
+            password_file.to_str().expect("password path"),
+        ],
+    );
+    let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
+    let listed: serde_json::Value =
+        serde_json::from_slice(&listed.stdout).expect("parse mods");
+    assert_eq!(listed.as_array().expect("mods list").len(), 1);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// The NaturalVision-shaped package (stress batch 23) imports as manual
+/// OpenIV steps: cumulative installer parts, an INSTALL/UNINSTALL pair, and
+/// density choice folders recorded as options.
+#[test]
+fn naturalvision_style_package_imports_as_manual_openiv_steps()
+{
+    let root = temp_root("naturalvision-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("nve.zip");
+    write_zip(
+        &package,
+        &[
+            ("NV Installer - PART ONE.oiv", b"PK"),
+            ("NV Installer - PART TWO.oiv", b"PK"),
+            (
+                "Optional Add-Ons/13. Darker Nights/INSTALL - Darker Nights.oiv",
+                b"PK",
+            ),
+            (
+                "Optional Add-Ons/13. Darker Nights/UNINSTALL - Darker Nights.oiv",
+                b"PK",
+            ),
+            (
+                "Optional Add-Ons/12. Trash Modifier/Default Trash Density/INSTALL - Default Trash Density.oiv",
+                b"PK",
+            ),
+            (
+                "Optional Add-Ons/12. Trash Modifier/More Trash Density/INSTALL - More Trash Density.oiv",
+                b"PK",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "nve", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["shape"], "mixed");
+    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
+    let payloads = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    let payload = |suffix: &str| {
+        payloads
+            .iter()
+            .find(|payload| {
+                payload["path"]
+                    .as_str()
+                    .map(|path| path.ends_with(suffix))
+                    .unwrap_or(false)
+            })
+            .expect("payload listed")
+    };
+    assert_eq!(payloads.len(), 6);
+    assert_eq!(payload("PART ONE.oiv")["tool"], "OpenIV");
+    assert_eq!(payload("PART TWO.oiv")["tool"], "OpenIV");
+    assert!(
+        payload("PART ONE.oiv").get("choice_group").is_none(),
+        "installer parts are cumulative, not a choice"
+    );
+    assert_eq!(payload("UNINSTALL - Darker Nights.oiv")["tool"], "uninstall");
+    let options: Vec<&str> = info["available_options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .filter_map(|option| option.as_str())
+        .collect();
+    assert!(options.contains(&"Optional Add-Ons"));
+    assert!(options
+        .iter()
+        .any(|option| option.contains("Default Trash Density")));
+    assert!(options
+        .iter()
+        .any(|option| option.contains("More Trash Density")));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// The DriveV-shaped package (stress batch 23's optional block) imports as
+/// manual steps: an Install/Uninstall `.oiv` pair, a readme-declared archive
+/// destination for the traffic data, its originals under `Uninstall/`, and a
+/// FiveM resource that no rule recognises.
+#[test]
+fn drivev_style_package_imports_as_manual_archive_steps()
+{
+    let root = temp_root("drivev-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("drivev.zip");
+    write_zip(
+        &package,
+        &[
+            ("Install.oiv", b"PK"),
+            ("Uninstall.oiv", b"PK"),
+            ("FiveM/vehicles.meta", b"<xml/>"),
+            ("FiveM/__resource.lua", b"resource"),
+            ("Optional Traffic Edits/popcycle.dat", b"traffic"),
+            (
+                "Optional Traffic Edits/Uninstall/popcycle.dat",
+                b"original",
+            ),
+            (
+                "Installation readme.txt",
+                b"Optional Traffic Edits installation path : Mods/Update/update.rpf/common/data/\n",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
+    let payloads = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    let payload = |suffix: &str| {
+        payloads
+            .iter()
+            .find(|payload| {
+                payload["path"]
+                    .as_str()
+                    .map(|path| path.ends_with(suffix))
+                    .unwrap_or(false)
+            })
+            .expect("payload listed")
+    };
+    assert_eq!(payloads.len(), 5);
+    assert_eq!(payload("Install.oiv")["tool"], "OpenIV");
+    assert_eq!(payload("Uninstall.oiv")["tool"], "uninstall");
+    assert_eq!(
+        payload("Optional Traffic Edits/popcycle.dat")["tool"],
+        "OpenIV",
+        "the readme destination makes the traffic file an archive step"
+    );
+    let evidence = payload("Optional Traffic Edits/popcycle.dat")["readme_evidence"]
+        .as_str()
+        .expect("readme evidence");
+    assert!(evidence.contains("Installation readme.txt line 1"), "{evidence}");
+    assert!(evidence.contains("Mods/Update/update.rpf/common/data/"), "{evidence}");
+    assert_eq!(
+        payload("Optional Traffic Edits/Uninstall/popcycle.dat")["tool"],
+        "uninstall",
+        "the originals under Uninstall/ are removal steps"
+    );
+    assert_eq!(payload("FiveM")["tool"], "manual placement");
+    let options: Vec<&str> = info["available_options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .filter_map(|option| option.as_str())
+        .collect();
+    assert!(options.contains(&"Optional Traffic Edits"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// The SR2 no-intro shape (stress batch 6, F14): a `videos/` payload with no
+/// install rule imports as a named manual-placement step instead of an empty
+/// mod, and the readme's vague "copy" instruction does not become a root.
+#[test]
+fn saints_row_2_unrecognised_payload_imports_as_manual_placement()
+{
+    let root = temp_root("sr2-no-intro");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("no-intro.zip");
+    write_zip(
+        &package,
+        &[
+            ("videos/sr2_logo.bik", b"video"),
+            (
+                "readme.txt",
+                b"Replaces the intro videos. Copy them over your install.
+",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "no-intro", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
+    let payloads = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    assert_eq!(payloads.len(), 1);
+    assert_eq!(payloads[0]["path"], "videos");
+    assert_eq!(payloads[0]["tool"], "manual placement");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// The SR3-shaped loose-override package (stress batch 7, F45) installs its
+/// `.xtbl`/`.str2_pc` files to the install folder and treats the two hair
+/// delivery folders as alternatives instead of manual steps.
+#[test]
+fn saints_row_3_loose_overrides_import_as_game_root_content()
+{
+    let root = temp_root("sr3-loose");
+    fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("female-nude.zip");
+    write_zip(
+        &package,
+        &[
+            ("customization_default_items.xtbl", b"table"),
+            ("Female Player.str2_pc", b"str2"),
+            ("Pubic Hair/customize_player.asm_pc", b"asm"),
+            ("Pubic Hair/Female Hair.str2_pc", b"str2"),
+            ("Waxed/customize_player.asm_pc", b"asm"),
+            ("Waxed/Female Hair.str2_pc", b"str2"),
+            (
+                "readme.txt",
+                b"Move the STR2_PC and XTBL files into the install folder and pick one hair option.
+",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(
+        &root,
+        &["mod", "info", "female-nude", "--game", &game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    assert_eq!(roots.len(), 2);
+    let sources: Vec<&str> = roots
+        .iter()
+        .filter_map(|root| root["source"].as_str())
+        .collect();
+    assert!(sources.contains(&"customization_default_items.xtbl"));
+    assert!(sources.contains(&"Female Player.str2_pc"));
+    assert!(
+        roots.iter().all(|root| root["target"] == "."),
+        "loose overrides land in the install folder"
+    );
+    assert_eq!(
+        info["manual_payloads"].as_array().expect("payloads").len(),
+        0,
+        "known loose formats are content, not manual steps"
+    );
+    let options: Vec<&str> = info["available_options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .filter_map(|option| option.as_str())
+        .collect();
+    assert!(options.iter().any(|option| option.starts_with("Pubic Hair/")));
+    assert!(options.iter().any(|option| option.starts_with("Waxed/")));
+    let notes: Vec<&str> = info["notes"]
+        .as_array()
+        .expect("notes")
+        .iter()
+        .filter_map(|note| note.as_str())
+        .collect();
+    assert!(
+        notes.iter().any(|note| note.contains("treated as alternatives")),
+        "{notes:?}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A Fluffy Manager-shaped archive (the DMC5 manager's layout) carries its
+/// `modinfo.ini` as package metadata through the real import pipeline; the
+/// archive is reproduced on a GTA V root because DMC5 itself waits for an
+/// adapter.
+#[test]
+fn fluffy_shaped_archive_imports_with_modinfo_metadata()
+{
+    let root = temp_root("fluffy-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("pink-sherry.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "PinkSherry/modinfo.ini",
+                b"name: Pink Sherry
+version: v1.0
+author: Someone
+screenshot: SS.png
+",
+            ),
+            ("PinkSherry/natives/x64/test.tex", b"texture"),
+            ("PinkSherry/SS.png", b"PNG"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(
+        &root,
+        &["mod", "info", "pink-sherry", "--game", &game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["shape"], "wrapper-folder");
+    let metadata = info["package_metadata"]
+        .as_array()
+        .expect("package metadata")
+        .iter()
+        .find(|metadata| metadata["format"] == "fluffy-modinfo")
+        .expect("modinfo is package metadata");
+    assert_eq!(metadata["name"], "Pink Sherry");
+    assert_eq!(metadata["version"], "v1.0");
+    assert_eq!(metadata["screenshot"], "SS.png");
+    assert_eq!(metadata["source"], "PinkSherry/modinfo.ini");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A loose GTA V .asi plugin lands at the game root (ScriptHookV loads there).
+#[test]
+fn gta_v_root_asi_lands_at_the_game_root()
+{
+    let root = temp_root("gta-v-asi");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("asi-mod.zip");
+    write_zip(&package, &[("Mod.asi", b"asi")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(root.join("Mod.asi").is_file());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!root.join("Mod.asi").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A GTA V LML package keeps its lml/<Mod>/... tree instead of flattening.
+#[test]
+fn gta_v_lml_overlay_keeps_its_tree()
+{
+    let root = temp_root("gta-v-lml");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("lml-mod.zip");
+    write_zip(&package, &[("lml/MyMod/data/tune.dat", b"data")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("lml")
+        .join("MyMod")
+        .join("data")
+        .join("tune.dat");
+    assert!(expected.is_file(), "LML tree was flattened");
+    assert!(!root.join("lml").join("data").join("tune.dat").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// Saints Row 2 mods live under the game-root Mods/ folder; adoption must
+/// reference those folders in place.
+#[test]
+fn saints_row2_adopt_cli_creates_identity_roots()
+{
+    let root = temp_root("sr2-adopt");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    fs::create_dir_all(root.join("Mods").join("MyTextureMod")).expect("create mods");
+    fs::write(
+        root.join("Mods").join("MyTextureMod").join("a.xtbl"),
+        b"x",
+    )
+    .expect("write mod file");
+    // Juiced core content is patch data, not an adoptable user mod.
+    fs::create_dir_all(root.join("Mods").join("JUICED - Textures")).expect("create core");
+    fs::write(
+        root.join("Mods").join("JUICED - Textures").join("core.xtbl"),
+        b"core",
+    )
+    .expect("write core file");
+    // A user mod whose name merely starts with "Juiced" is still a mod.
+    fs::create_dir_all(root.join("Mods").join("JuicedFix")).expect("create mods");
+    fs::write(root.join("Mods").join("JuicedFix").join("fix.xtbl"), b"fix")
+        .expect("write mod file");
+
+    run(
+        &root,
+        &[
+            "adopt",
+            "--apply",
+            "--profile",
+            "adopted-sr2",
+            "--game",
+            &game,
+        ],
+    );
+
+    let profile_path = root
+        .join(".sa-mod-manager")
+        .join("profiles")
+        .join("adopted-sr2.json");
+    let profile: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
+            .expect("parse profile");
+    let mut targets: Vec<String> = Vec::new();
+    for entry in profile["mods"].as_array().expect("profile mods")
+    {
+        let config_path = entry["config"].as_str().expect("config path");
+        let config: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(config_path).expect("read mod config"))
+                .expect("parse mod config");
+        for root in config["install_roots"].as_array().expect("install roots")
+        {
+            assert_ne!(root["kind"].as_str(), Some("modloader"));
+            targets.push(root["target"].as_str().unwrap_or_default().to_string());
+        }
+    }
+    assert!(targets
+        .iter()
+        .any(|target| target == "Mods/MyTextureMod"));
+    assert!(targets.iter().any(|target| target == "Mods/JuicedFix"));
+    // Juiced core folders stay out of the adopted profile.
+    assert!(!targets
+        .iter()
+        .any(|target| target.starts_with("Mods/JUICED")));
+    assert!(!targets.iter().any(|target| target.starts_with("modloader/")));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// An SR2 package carrying Mods/<mod>/ must keep that tree so Juiced loads it.
+#[test]
+fn saints_row2_mods_archive_keeps_the_mods_tree()
+{
+    let root = temp_root("sr2-mods");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("mods-mod.zip");
+    write_zip(
+        &package,
+        &[
+            ("Mods/MyMod/textures/a.xtbl", b"x"),
+            ("Mods/MyMod/readme.txt", b"readme"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("Mods")
+        .join("MyMod")
+        .join("textures")
+        .join("a.xtbl");
+    assert!(expected.is_file(), "SR2 Mods tree was not preserved");
+    assert!(!root.join("textures").join("a.xtbl").exists());
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn saints_row2_vpp_package_requires_review_before_it_runs()
+{
+    let root = temp_root("sr2-vpp-review");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("archive-mod.zip");
+    write_zip(&package, &[("anims.vpp_pc", b"vpp")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+
+    let blocked = run_expect_failure(
+        &root,
+        &["prepare-run", "default", "--game", &game],
+    );
+    let message = String::from_utf8_lossy(&blocked.stderr).to_string();
+    assert!(
+        message.contains("review") || message.contains("img-pack"),
+        "unexpected refusal: {message}"
+    );
+    assert!(!root.join("anims.vpp_pc").exists());
+
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(root.join("anims.vpp_pc").is_file());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!root.join("anims.vpp_pc").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// A legacy SR3 package that ships packfiles/pc content keeps that tree and is
+/// review-gated as an archive replacement.
+#[test]
+fn saints_row3_packfiles_archive_keeps_its_tree()
+{
+    let root = temp_root("sr3-packfiles");
+    fs::write(root.join("SaintsRowTheThird.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("archive-mod.zip");
+    write_zip(&package, &[("packfiles/pc/cache/mod.vpp_pc", b"vpp")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    run_expect_failure(&root, &["prepare-run", "default", "--game", &game]);
+    assert!(!root.join("packfiles").join("pc").join("cache").join("mod.vpp_pc").exists());
+
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(&root, &["prepare-run", "default", "--game", &game]);
+    let expected = root
+        .join("packfiles")
+        .join("pc")
+        .join("cache")
+        .join("mod.vpp_pc");
+    assert!(expected.is_file(), "SR3 packfiles tree was flattened");
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!expected.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+/// Remastered keeps its archives in cache/; a package replacing one must keep
+/// that folder, not flatten into the game root.
+#[test]
+fn saints_row3_remastered_cache_archive_keeps_its_folder()
+{
+    let root = temp_root("sr3r-cache");
+    fs::write(root.join("SRTTR.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("cache-mod.zip");
+    write_zip(&package, &[("cache/characters.vpp_pc", b"vpp")]);
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let mods_root = root.join(".sa-mod-manager").join("mods");
+    let config = fs::read_dir(&mods_root)
+        .expect("read mods")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .expect("imported mod config");
+    let document: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    let mod_id = document["id"].as_str().expect("mod id").to_string();
+    run(
+        &root,
+        &[
+            "profile-add",
+            "default",
+            &config.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    run_expect_failure(&root, &["prepare-run", "default", "--game", &game]);
+    run(&root, &["review", &mod_id, "approved", "--game", &game]);
+    run(&root, &["prepare-run", "default", "--game", &game]);
+
+    let in_cache = root.join("cache").join("characters.vpp_pc");
+    assert!(in_cache.is_file(), "cache/ was flattened into the game root");
+    assert!(!root.join("characters.vpp_pc").exists());
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &[
+            "cleanup-run",
+            &journal.display().to_string(),
+            "--game",
+            &game,
+        ],
+    );
+    assert!(!in_cache.exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn loot_order_import_applies_rules_and_reports_a_missing_target()
+{
+    let root = temp_root("loot-import");
+    write_two_mod_profile(&root, "loot", "extension_mod", "base_mod");
+    let userlist = root.join("userlist.yaml");
+    fs::write(
+        &userlist,
+        "plugins:\n  - name: 'extension_mod'\n    after: ['base_mod']\n    req: ['absent_mod']\n",
+    )
+    .expect("write userlist");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "loot",
+            "--game",
+            root.to_str().expect("fixture path"),
+            "--import-loot",
+            userlist.to_str().expect("userlist path"),
+            "--apply",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
+    assert_eq!(report["applied"], true);
+    assert_eq!(report["order"][0]["id"], "base_mod");
+    assert_eq!(report["order"][1]["id"], "extension_mod");
+    let statuses: Vec<&str> = report["constraints"]
+        .as_array()
+        .expect("constraints list")
+        .iter()
+        .map(|constraint| constraint["status"].as_str().expect("status"))
+        .collect();
+    assert!(statuses.contains(&"applied"));
+    assert!(statuses.contains(&"missing-mod"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn import_batch_imports_good_packages_and_reports_failures()
+{
+    let root = temp_root("import-batch");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let batch = root.join("packages");
+    fs::create_dir_all(&batch).expect("create fixture");
+    write_zip(&batch.join("good.zip"), &[("CLEO/thing.cs", b"content")]);
+    fs::write(batch.join("bad.rar"), b"not a rar archive").expect("write fixture");
+    let root_text = root.to_str().expect("path");
+    let output = run_expect_failure(
+        &root,
+        &[
+            "import-batch",
+            batch.to_str().expect("path"),
+            "--game",
+            root_text,
+        ],
+    );
+    let output = String::from_utf8_lossy(&output.stdout);
+    assert!(output.contains("failed:"), "{output}");
+    assert!(output.contains("imported 1 of 2"), "{output}");
+    let listed = run(&root, &["mod", "list", "--json", "--game", root_text]);
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    assert!(listed.contains("\"good\""), "{listed}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

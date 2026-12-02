@@ -1,0 +1,231 @@
+//! Shared fixtures for the smoke-test binaries: a temporary game root, the real
+//! manager binary and writers for profiles, mod configs and zip packages.
+
+// Each smoke-test binary compiles this module and uses a different subset, so a
+// helper unused in one crate is still used by another.
+#![allow(dead_code)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+pub fn binary() -> &'static str
+{
+    return env!("CARGO_BIN_EXE_sa-mod-manager");
+}
+
+pub fn temp_root(name: &str) -> PathBuf
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-smoke-{name}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    ));
+    if root.exists()
+    {
+        fs::remove_dir_all(&root).expect("clear fixture");
+    }
+    fs::create_dir_all(&root).expect("create fixture");
+    return root;
+}
+
+pub fn run(root: &Path, args: &[&str]) -> Output
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.args(args);
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        output.status.success(),
+        "command {:?} failed\nstdout:\n{}\nstderr:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    return output;
+}
+
+pub fn latest_journal(root: &Path) -> PathBuf
+{
+    let journals = root.join(".sa-mod-manager").join("journals");
+    let mut paths: Vec<PathBuf> = fs::read_dir(&journals)
+        .expect("read journals")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("journal"))
+        .collect();
+    paths.sort();
+    return paths.pop().expect("a journal was written");
+}
+
+pub fn write_profile(root: &Path, name: &str, mod_id: &str, config: &Path)
+{
+    write_profile_with_skip(root, name, mod_id, config, &[]);
+}
+
+pub fn write_profile_with_skip(
+    root: &Path,
+    name: &str,
+    mod_id: &str,
+    config: &Path,
+    skip_files: &[&str],
+)
+{
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let mut document = serde_json::json!({
+        "version": 1,
+        "name": name,
+        "game_root": root.display().to_string(),
+        "mods": [{
+            "id": mod_id,
+            "enabled": true,
+            "load_order": 100,
+            "config": config.display().to_string(),
+        }]
+    });
+    if !skip_files.is_empty()
+    {
+        document["skip_files"] = serde_json::json!(skip_files);
+    }
+    fs::write(
+        profiles.join(format!("{name}.json")),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+}
+
+pub fn write_mod_config(
+    root: &Path,
+    mod_id: &str,
+    source: &Path,
+    target: &str,
+    kind: &str,
+)
+{
+    let dir = root.join(".sa-mod-manager").join("mods").join(mod_id);
+    fs::create_dir_all(&dir).expect("create mod dir");
+    let document = serde_json::json!({
+        "version": 1,
+        "id": mod_id,
+        "package": source.display().to_string(),
+        "source_root": source.display().to_string(),
+        "enabled": true,
+        "install_roots": [{
+            "source": "payload",
+            "target": target,
+            "kind": kind,
+            "enabled": true,
+            "optional": false
+        }]
+    });
+    fs::write(
+        dir.join("mod.json"),
+        serde_json::to_string_pretty(&document).expect("serialize mod"),
+    )
+    .expect("write mod config");
+}
+
+pub fn make_payload(source: &Path, file_name: &str)
+{
+    fs::create_dir_all(source.join("payload")).expect("create source");
+    fs::write(source.join("payload").join(file_name), b"payload").expect("write payload");
+}
+
+pub fn write_zip(path: &Path, entries: &[(&str, &[u8])])
+{
+    use std::io::Write;
+    let file = fs::File::create(path).expect("create package");
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default();
+    for (name, contents) in entries
+    {
+        zip.start_file(*name, options).expect("start zip entry");
+        zip.write_all(contents).expect("write zip entry");
+    }
+    zip.finish().expect("finish package");
+}
+
+pub fn run_expect_failure(root: &Path, args: &[&str]) -> Output
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.args(args);
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        !output.status.success(),
+        "command {:?} unexpectedly succeeded\nstdout:\n{}\nstderr:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    return output;
+}
+
+/// A Saints Row 2 .vpp_pc package must be review-gated: no run until approved,
+/// then it materializes and cleans up.
+pub fn write_two_mod_profile(root: &Path, name: &str, first: &str, second: &str)
+{
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let document = serde_json::json!({
+        "version": 1,
+        "name": name,
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": first, "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": second, "enabled": true, "load_order": 1, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        profiles.join(format!("{name}.json")),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+}
+
+pub fn write_declared_mod(
+    root: &Path,
+    id: &str,
+    metadata_id: &str,
+    requires: &[&str],
+)
+{
+    let dir = root.join(".sa-mod-manager").join("mods").join(id);
+    fs::create_dir_all(&dir).expect("create mod dir");
+    let dependencies: Vec<serde_json::Value> = requires
+        .iter()
+        .map(|dependency| {
+            serde_json::json!({
+                "id": dependency,
+                "kind": "requires",
+                "mandatory": true,
+            })
+        })
+        .collect();
+    let document = serde_json::json!({
+        "version": 1,
+        "id": id,
+        "package": root.join("packages").join(id).display().to_string(),
+        "enabled": true,
+        "install_roots": [],
+        "package_metadata": [{
+            "source": "fabric.mod.json",
+            "format": "fabric",
+            "id": metadata_id,
+            "name": metadata_id,
+            "version": "1.0.0",
+            "dependencies": dependencies
+        }]
+    });
+    fs::write(
+        dir.join("mod.json"),
+        serde_json::to_string_pretty(&document).expect("serialize mod"),
+    )
+    .expect("write mod config");
+}
+

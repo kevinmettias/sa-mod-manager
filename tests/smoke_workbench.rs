@@ -1,0 +1,1477 @@
+//! Workbench smoke tests: load order, config files, declared dependencies, profile
+//! patches, refusals, readme order, presets, compose, foreign state and dev links.
+
+mod common;
+
+use std::fs;
+
+use common::*;
+
+#[test]
+fn order_export_writes_tool_lists_and_round_trips_through_mo2()
+{
+    let root = temp_root("order-export");
+    write_two_mod_profile(&root, "export", "low_mod", "high_mod");
+    let game = root.to_str().expect("fixture path");
+    let mo2_path = root.join("modlist.txt");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse export report");
+    assert_eq!(report["format"], "mo2");
+    assert_eq!(report["enabled"], 2);
+    let exported = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(exported, "+high_mod\r\n+low_mod");
+
+    // A scrambled MO2 list imports with its top entry as highest priority.
+    let scrambled = root.join("scrambled.txt");
+    fs::write(&scrambled, "+low_mod\n+high_mod\n").expect("write scrambled list");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--import-list",
+            scrambled.to_str().expect("scrambled path"),
+            "--mo2",
+        ],
+    );
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+        ],
+    );
+    let text = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(text, "+low_mod\r\n+high_mod");
+
+    // Re-importing the original export restores the original order.
+    let original = root.join("original.txt");
+    fs::write(&original, exported.as_bytes()).expect("write original list");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--import-list",
+            original.to_str().expect("original path"),
+            "--mo2",
+        ],
+    );
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            mo2_path.to_str().expect("modlist path"),
+            "--mo2",
+        ],
+    );
+    let text = fs::read_to_string(&mo2_path).expect("read modlist");
+    assert_eq!(text, "+high_mod\r\n+low_mod");
+
+    // Bethesda-style export lists enabled mods in ascending load order.
+    let plugins_path = root.join("plugins.txt");
+    run(
+        &root,
+        &[
+            "load-order",
+            "export",
+            "--game",
+            game,
+            "--export-list",
+            plugins_path.to_str().expect("plugins path"),
+        ],
+    );
+    let text = fs::read_to_string(&plugins_path).expect("read plugin list");
+    assert_eq!(text, "*low_mod\r\n*high_mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn configs_lists_key_value_configs_with_setting_counts()
+{
+    let root = temp_root("configs");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let state = root.join(".sa-mod-manager");
+    let mut configs = Vec::new();
+    for (id, files) in [
+        ("alpha", [("settings.ini", "[A]\nK=1\n"), ("readme.txt", "docs")]),
+        ("beta", [("settings.ini", "[A]\nK=2\n"), ("extra.cfg", "[B]\nX=1\nY=2\n")]),
+    ]
+    {
+        let source = root.join("sources").join(id);
+        fs::create_dir_all(&source).expect("create source");
+        for (name, text) in files
+        {
+            fs::write(source.join(name), text).expect("write file");
+        }
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create mod dir");
+        let config_path = dir.join("mod.json");
+        let document = serde_json::json!({
+            "version": 1,
+            "id": id,
+            "package": source.display().to_string(),
+            "source_root": source.display().to_string(),
+            "enabled": true,
+            "install_roots": [{
+                "source": ".",
+                "target": ".",
+                "kind": "direct",
+                "enabled": true,
+                "optional": false
+            }]
+        });
+        fs::write(
+            &config_path,
+            serde_json::to_string_pretty(&document).expect("serialize config"),
+        )
+        .expect("write config");
+        configs.push(config_path);
+    }
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "configs",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
+            {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
+        ]
+    });
+    fs::write(
+        state.join("profiles").join("configs.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+
+    let listed = run(&root, &["configs", "configs", "--game", &game, "--json"]);
+    let listed: serde_json::Value =
+        serde_json::from_slice(&listed.stdout).expect("parse configs");
+    let entries = listed.as_array().expect("configs list");
+    assert_eq!(entries.len(), 2);
+    let settings = entries
+        .iter()
+        .find(|entry| entry["target"] == "settings.ini")
+        .expect("settings.ini listed");
+    assert_eq!(settings["settings"], 1);
+    let providers: Vec<&str> = settings["providers"]
+        .as_array()
+        .expect("providers")
+        .iter()
+        .filter_map(|provider| provider.as_str())
+        .collect();
+    assert_eq!(providers, vec!["alpha", "beta"]);
+    let extra = entries
+        .iter()
+        .find(|entry| entry["target"] == "extra.cfg")
+        .expect("extra.cfg listed");
+    assert_eq!(extra["settings"], 2);
+
+    let alpha_only = run(
+        &root,
+        &[
+            "configs", "configs", "--game", &game, "--from", "alpha", "--json",
+        ],
+    );
+    let alpha_only: serde_json::Value =
+        serde_json::from_slice(&alpha_only.stdout).expect("parse alpha configs");
+    assert_eq!(alpha_only.as_array().expect("alpha list").len(), 1);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn mo2_import_applies_activation_markers()
+{
+    let root = temp_root("order-activation");
+    write_two_mod_profile(&root, "act", "low_mod", "high_mod");
+    let list = root.join("modlist.txt");
+    fs::write(&list, "-low_mod
++high_mod
+").expect("write list");
+    let game = root.to_str().expect("fixture path");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "act",
+            "--game",
+            game,
+            "--import-list",
+            list.to_str().expect("list path"),
+            "--mo2",
+            "--apply-activation",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse import report");
+    assert_eq!(report["activated"], 0);
+    assert_eq!(report["deactivated"], 1);
+    let profile: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(
+            root.join(".sa-mod-manager")
+                .join("profiles")
+                .join("act.json"),
+        )
+        .expect("read profile"),
+    )
+    .expect("parse profile");
+    let mut low_enabled = None;
+    for entry in profile["mods"].as_array().expect("mods")
+    {
+        if entry["id"] == "low_mod"
+        {
+            low_enabled = entry["enabled"].as_bool();
+        }
+    }
+    assert_eq!(low_enabled, Some(false), "the - marker disables the mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn declared_dependencies_are_reported_satisfied_and_block_a_run()
+{
+    let root = temp_root("declared-deps");
+    write_declared_mod(&root, "app", "app", &["librarymod", "absentmod"]);
+    write_declared_mod(&root, "library", "librarymod", &[]);
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = |id: &str| {
+        root.join(".sa-mod-manager")
+            .join("mods")
+            .join(id)
+            .join("mod.json")
+            .display()
+            .to_string()
+    };
+    let document = serde_json::json!({
+        "version": 1,
+        "name": "declared",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "app", "enabled": true, "load_order": 0, "config": config("app")},
+            {"id": "library", "enabled": false, "load_order": 1, "config": config("library")},
+        ]
+    });
+    fs::write(
+        profiles.join("declared.json"),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+
+    let output = run(
+        &root,
+        &[
+            "deps",
+            "--game",
+            root.to_str().expect("fixture path"),
+            "--profile",
+            "declared",
+            "--declared",
+            "--json",
+        ],
+    );
+    let requirements: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse declared requirements");
+    let status = |dependency: &str| {
+        requirements
+            .as_array()
+            .expect("requirements array")
+            .iter()
+            .find(|requirement| requirement["dependency"] == dependency)
+            .map(|requirement| requirement["status"].as_str().expect("status").to_string())
+            .expect("requirement is listed")
+    };
+    assert_eq!(status("librarymod"), "available");
+    assert_eq!(status("absentmod"), "missing");
+
+    let output = run(
+        &root,
+        &[
+            "deps",
+            "--game",
+            root.to_str().expect("fixture path"),
+            "--profile",
+            "declared",
+            "--satisfy",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse satisfy report");
+    assert_eq!(report["enabled"].as_array().map(|rows| rows.len()), Some(1));
+    assert_eq!(report["enabled"][0]["provider"], "library");
+
+    // The remaining unsatisfied requirement blocks a run and names the evidence.
+    let failed = run_expect_failure(
+        &root,
+        &[
+            "prepare-run",
+            "declared",
+            "--game",
+            root.to_str().expect("fixture path"),
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(message.contains("declares required dependency `absentmod`"));
+    assert!(!message.contains("provided by imported mod `library`"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn profile_key_patches_set_and_remove_keys_end_to_end()
+{
+    let root = temp_root("key-patch");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let modloader = root.join("modloader");
+    fs::create_dir_all(&modloader).expect("create modloader");
+    fs::write(
+        modloader.join("modloader.ini"),
+        b"[Folder.Config]\nProfile = Default\n",
+    )
+    .expect("write ini");
+    fs::create_dir_all(root.join("data")).expect("create data");
+    let target = root.join("data").join("settings.ini");
+    let original = b"[health]\nmax=100\narmor=100\n[audio]\nmax=1\n";
+    fs::write(&target, original).expect("write target");
+    let game = root.display().to_string();
+
+    run(&root, &["init", "--game", &game]);
+    run(&root, &["profile-new", "patched", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "set-key",
+            "--key",
+            "max",
+            "--value",
+            "777",
+            "--section",
+            "health",
+            "--game",
+            &game,
+        ],
+    );
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "remove-key",
+            "--key",
+            "armor",
+            "--section",
+            "health",
+            "--game",
+            &game,
+        ],
+    );
+    // The preview applies the same patches in memory and never writes.
+    let preview = run(
+        &root,
+        &[
+            "profile-patches",
+            "patched",
+            "--preview",
+            "data/settings.ini",
+            "--game",
+            &game,
+        ],
+    );
+    let preview_text = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview_text.contains("max=777"),
+        "preview shows the new value: {preview_text}"
+    );
+    assert_eq!(
+        fs::read(&target).expect("read preview target"),
+        original,
+        "the preview does not write"
+    );
+
+    // Portable patch files carry the same map to another profile.
+    let patch_file = root.join("patches.json");
+    run(
+        &root,
+        &[
+            "profile-export-patches",
+            "patched",
+            "--output",
+            patch_file.to_str().expect("patch file path"),
+            "--game",
+            &game,
+        ],
+    );
+    run(&root, &["profile-new", "imported-patches", "--game", &game]);
+    run(
+        &root,
+        &[
+            "profile-import-patches",
+            "imported-patches",
+            patch_file.to_str().expect("patch file path"),
+            "--game",
+            &game,
+        ],
+    );
+    let imported = run(
+        &root,
+        &["profile-patches", "imported-patches", "--game", &game],
+    );
+    assert!(String::from_utf8_lossy(&imported.stdout).contains("data/settings.ini"));
+
+    run(&root, &["prepare-run", "patched", "--game", &game]);
+    let patched = fs::read_to_string(&target).expect("read patched file");
+    assert_eq!(patched, "[health]\nmax=777\n[audio]\nmax=1\n");
+
+    let journal = latest_journal(&root);
+    run(
+        &root,
+        &["cleanup-run", &journal.display().to_string(), "--game", &game],
+    );
+    assert_eq!(
+        fs::read(&target).expect("read restored file"),
+        original,
+        "cleanup restores the pre-run bytes"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn bare_oiv_import_names_openiv_instead_of_unsupported_type()
+{
+    let root = temp_root("oiv-gate");
+    // Import resolves the game adapter before the package type; a GTA V
+    // executable makes the fixture a discoverable install.
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let package = root.join("RBFX 1.7.oiv");
+    fs::write(&package, b"oiv").expect("write package");
+    let failed = run_expect_failure(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            root.to_str().expect("fixture path"),
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(
+        message.contains("OpenIV"),
+        "the refusal names the tool: {message}"
+    );
+    assert!(!message.contains("unsupported package type"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn documentation_only_packages_are_refused_as_empty_imports()
+{
+    let root = temp_root("empty-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let package = root.join("link-only.zip");
+    write_zip(
+        &package,
+        &[(
+            "LINK.txt",
+            b"Download the real package from https://example.invalid/mod".as_slice(),
+        )],
+    );
+    let failed = run_expect_failure(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            root.to_str().expect("fixture path"),
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(
+        message.contains("no installable content"),
+        "the refusal explains the package is empty: {message}"
+    );
+    assert!(!root.join(".sa-mod-manager/mods").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn standalone_tool_packages_are_refused_with_tool_guidance()
+{
+    let root = temp_root("tool-package");
+    fs::write(root.join("GTAIV.exe"), b"exe").expect("write exe");
+    let package = root.join("downgrader.zip");
+    write_zip(
+        &package,
+        &[
+            ("IVDowngrader.exe", b"exe".as_slice()),
+            ("IVDowngrader.exe.config", b"<config/>".as_slice()),
+            ("Data/bin/ClonksCodingLib.dll", b"dll".as_slice()),
+        ],
+    );
+    let failed = run_expect_failure(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            root.to_str().expect("fixture path"),
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failed.stdout),
+        String::from_utf8_lossy(&failed.stderr)
+    );
+    assert!(
+        message.contains("standalone tool"),
+        "the refusal names the tool: {message}"
+    );
+    assert!(!root.join(".sa-mod-manager/mods").exists());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn readme_order_instructions_are_recorded_at_import()
+{
+    let root = temp_root("readme-order");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let package = root.join("ordered.zip");
+    write_zip(
+        &package,
+        &[
+            ("OrderedFix.asi", b"asi".as_slice()),
+            (
+                "Readme.txt",
+                b"Load after Proper Fixes.\nLoad before Overlay Base.\n".as_slice(),
+            ),
+        ],
+    );
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    run(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("package path"),
+            "--game",
+            &game,
+        ],
+    );
+    let mods = root.join(".sa-mod-manager").join("mods");
+    let config_text = fs::read_dir(&mods)
+        .expect("mods dir")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("mod.json"))
+        .find(|path| path.is_file())
+        .and_then(|path| fs::read_to_string(path).ok())
+        .expect("imported config");
+    assert!(
+        config_text.contains("readme_order"),
+        "readme ordering is recorded: {config_text}"
+    );
+    assert!(config_text.contains("Proper Fixes"));
+    assert!(config_text.contains("\"kind\":\"after\""), "{config_text}");
+    assert!(config_text.contains("\"kind\":\"before\""), "{config_text}");
+    assert!(config_text.contains("Overlay Base"), "{config_text}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn readme_order_edges_apply_in_both_directions()
+{
+    let root = temp_root("readme-before");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let state = root.join(".sa-mod-manager");
+    let mod_a = state.join("mods").join("a").join("mod.json");
+    let mod_b = state.join("mods").join("b").join("mod.json");
+    fs::create_dir_all(mod_a.parent().expect("mod dir")).expect("create mods");
+    fs::create_dir_all(mod_b.parent().expect("mod dir")).expect("create mods");
+    fs::write(
+        &mod_a,
+        r#"{"version":1,"id":"a","package":"x","enabled":true,"install_roots":[]}"#,
+    )
+    .expect("write mod a");
+    for (profile, kind) in [("before", "before"), ("after", "after")]
+    {
+        fs::write(
+            &mod_b,
+            format!(
+                r#"{{"version":1,"id":"b","package":"x","enabled":true,"install_roots":[],"readme_order":[{{"kind":"{kind}","target":"a","evidence":"Readme.txt line 3: load {kind} a"}}]}}"#
+            ),
+        )
+        .expect("write mod b");
+        let document = serde_json::json!({
+            "version": 1,
+            "name": profile,
+            "mods": [
+                {"id": "a", "enabled": true, "load_order": 0, "config": mod_a.display().to_string()},
+                {"id": "b", "enabled": true, "load_order": 1, "config": mod_b.display().to_string()},
+            ]
+        });
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::write(
+            profiles.join(format!("{profile}.json")),
+            serde_json::to_string_pretty(&document).expect("serialize profile"),
+        )
+        .expect("write profile");
+
+        let output = run(&root, &["load-order", profile, "--game", &game, "--json"]);
+        let report: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("parse load order");
+        let ids: Vec<&str> = report["order"]
+            .as_array()
+            .expect("order list")
+            .iter()
+            .map(|entry| entry["id"].as_str().expect("order id"))
+            .collect();
+        let expected: Vec<&str> = if kind == "before" {
+            vec!["b", "a"]
+        } else {
+            vec!["a", "b"]
+        };
+        assert_eq!(ids, expected, "readme `{kind}` direction: {}", output.stdout.escape_ascii());
+        let edge = report["constraints"]
+            .as_array()
+            .expect("constraints")
+            .iter()
+            .find(|constraint| constraint["source"] == "readme")
+            .expect("readme edge");
+        assert_eq!(edge["status"], "applied");
+    }
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+// Real-world shape: `INTER 'QuantV' 2023 ReShade Presets` (D:/GTA 5/Graphics)
+// ships Presets/QuantV_basic.ini and QuantV_cinematic.ini differing mainly in
+// the top-level Techniques line and per-effect [*.fx] settings.
+#[test]
+fn preset_inspect_and_mix_work_on_reshade_style_configs()
+{
+    let root = temp_root("preset-mix");
+    let base = root.join("ReShade.ini");
+    fs::write(
+        &base,
+        "; base preset\n[GENERAL]\nEffectSearchPaths=.\nPreprocessorDefinitions=RESHADE_\n",
+    )
+    .expect("write fixture");
+    let overlay = root.join("Preset.ini");
+    fs::write(
+        &overlay,
+        "[GENERAL]\nPreprocessorDefinitions=MY_DEF\n[Effects]\nTechnique=Levels\n",
+    )
+    .expect("write fixture");
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--output",
+            "mixed.ini",
+            "--only",
+            "GENERAL/PreprocessorDefinitions",
+            "--save-plan",
+            "saved-plan.json",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("applied: 1"));
+    let mixed = fs::read_to_string(root.join("mixed.ini")).expect("read mixed preset");
+    assert!(mixed.contains("PreprocessorDefinitions=MY_DEF"), "{mixed}");
+    assert!(!mixed.contains("Technique=Levels"), "only the selection applies");
+    assert!(mixed.contains("; base preset"), "layout is preserved");
+
+    // The saved recipe replays the same mix through mix-plan.
+    let saved = fs::read_to_string(root.join("saved-plan.json")).expect("read saved plan");
+    let plan: serde_json::Value = serde_json::from_str(&saved).expect("parse saved plan");
+    assert_eq!(plan["version"], 1);
+    assert_eq!(plan["picks"][0]["only"][0], "GENERAL/PreprocessorDefinitions");
+    run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("path"),
+            "--plan",
+            "saved-plan.json",
+            "--output",
+            "replayed.ini",
+        ],
+    );
+    let replayed = fs::read_to_string(root.join("replayed.ini")).expect("read replayed preset");
+    assert_eq!(replayed, mixed, "a saved plan replays the same mix");
+
+    // A section wildcard takes every setting the overlay has in that section.
+    run(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--output",
+            "section.ini",
+            "--only",
+            "GENERAL/*",
+        ],
+    );
+    let section = fs::read_to_string(root.join("section.ini")).expect("read section mix");
+    assert!(section.contains("PreprocessorDefinitions=MY_DEF"), "{section}");
+    assert!(!section.contains("Technique=Levels"), "other sections stay out");
+
+    let listed = run(&root, &["preset", "inspect", "mixed.ini"]);
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.contains("[GENERAL] PreprocessorDefinitions = MY_DEF"),
+        "{listed}"
+    );
+
+    // The same mix can be exported as a portable profile patch document and
+    // imported into a profile, so a mix needs no materialized file.
+    let exported = run(
+        &root,
+        &[
+            "preset",
+            "export-patches",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--target",
+            "ReShade.ini",
+            "--output",
+            "mix-patches.json",
+            "--only",
+            "GENERAL/PreprocessorDefinitions",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&exported.stdout).contains("operations: 1"));
+    let root_text = root.to_str().expect("path");
+    run(&root, &["profile-new", "p", root_text]);
+    run(
+        &root,
+        &[
+            "profile-import-patches",
+            "p",
+            "mix-patches.json",
+            "--game",
+            root_text,
+        ],
+    );
+    let patches = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let patches = String::from_utf8_lossy(&patches.stdout);
+    assert!(patches.contains("ReShade.ini"), "{patches}");
+    assert!(patches.contains("PreprocessorDefinitions"), "{patches}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn preset_mix_plan_takes_settings_from_several_presets()
+{
+    let root = temp_root("preset-mix-plan");
+    let base = root.join("Base.ini");
+    fs::write(&base, "; base\n[GENERAL]\nSharp=1\nSky=0\nCloud=0\n").expect("write base");
+    let cinematic = root.join("Cinematic.ini");
+    fs::write(&cinematic, "[GENERAL]\nSharp=5\nSky=2\nCloud=6\n").expect("write overlay");
+    let bright = root.join("Bright.ini");
+    fs::write(&bright, "[GENERAL]\nSky=9\nCloud=8\n").expect("write overlay");
+    let plan = root.join("plan.json");
+    fs::write(
+        &plan,
+        serde_json::to_string_pretty(&serde_json::json!({
+            "version": 1,
+            "picks": [
+                {"from": cinematic.display().to_string(), "only": ["GENERAL/Sharp"]},
+                {"from": bright.display().to_string(), "only": ["GENERAL/Sky"]},
+            ]
+        }))
+        .expect("serialize plan"),
+    )
+    .expect("write plan");
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("base path"),
+            "--plan",
+            plan.to_str().expect("plan path"),
+            "--output",
+            "mixed.ini",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse mix plan report");
+    assert_eq!(report["applied"], 2);
+    assert_eq!(report["picks"][0]["applied"], 1);
+    assert_eq!(report["picks"][1]["applied"], 1);
+    let mixed = fs::read_to_string(root.join("mixed.ini")).expect("read mixed preset");
+    assert!(mixed.contains("Sharp=5"), "{mixed}");
+    assert!(mixed.contains("Sky=9"), "{mixed}");
+    assert!(mixed.contains("Cloud=0"), "unselected settings keep the base value");
+
+    let dry = run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("base path"),
+            "--plan",
+            plan.to_str().expect("plan path"),
+            "--output",
+            "dry.ini",
+            "--dry-run",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&dry.stdout).contains("dry run"));
+    assert!(!root.join("dry.ini").exists(), "a dry run writes nothing");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn compose_builds_a_package_from_picked_files_with_provenance()
+{
+    let root = temp_root("compose");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let alpha = root.join("alpha_src");
+    let beta = root.join("beta_src");
+    for source in [&alpha, &beta]
+    {
+        fs::create_dir_all(source.join("models").join("txd")).expect("create fixture");
+    }
+    fs::write(alpha.join("models").join("txd").join("skin.txd"), b"alpha-skin")
+        .expect("write fixture");
+    fs::write(beta.join("models").join("txd").join("skin.txd"), b"beta-skin")
+        .expect("write fixture");
+    fs::write(alpha.join("unique.txd"), b"unique").expect("write fixture");
+    fs::write(alpha.join("vehicle.dff"), b"model").expect("write fixture");
+
+    let state = root.join(".sa-mod-manager");
+    let mut config_paths = Vec::new();
+    for (id, source, load_order) in [("alpha", &alpha, 100), ("beta", &beta, 200)]
+    {
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create fixture");
+        let config_path = dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        config_paths.push((load_order, config_path));
+    }
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("stress.json"),
+        format!(
+            r#"{{"version":1,"name":"stress","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
+            config_paths[1].1.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let root_text = root.to_str().expect("path");
+
+    let winner_pack = root.join("winner_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            winner_pack.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--save-plan",
+            "plan.json",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(winner_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read composed file"),
+        b"beta-skin",
+        "the profile winner is taken by default"
+    );
+    assert!(root.join("plan.json").is_file(), "the pick list is saved");
+
+    // A saved plan replays the same selection.
+    let replay_pack = root.join("replay_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            replay_pack.to_str().expect("path"),
+            "--plan",
+            "plan.json",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(replay_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read replayed file"),
+        b"beta-skin",
+    );
+    let manifest =
+        fs::read_to_string(root.join("winner_pack.compose.json")).expect("read manifest");
+    assert!(manifest.contains("\"mod_id\": \"beta\""), "{manifest}");
+    let readme = fs::read_to_string(winner_pack.join("README.txt")).expect("read provenance");
+    assert!(readme.contains("Composition provenance"), "{readme}");
+    assert!(readme.contains("models/txd/skin.txd <- beta"), "{readme}");
+
+    let from_pack = root.join("from_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            from_pack.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--from",
+            "alpha",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(from_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read composed file"),
+        b"alpha-skin",
+        "--from takes the named mod's copy"
+    );
+
+    // A skip pattern curates the pick: family textures minus one target.
+    let skip_pack = root.join("skip_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            skip_pack.to_str().expect("path"),
+            "--take-family",
+            "texture",
+            "--skip",
+            "models/txd/skin.txd",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(
+        skip_pack.join("unique.txd").is_file(),
+        "unskipped texture is copied"
+    );
+    assert!(
+        !skip_pack.join("models").join("txd").join("skin.txd").exists(),
+        "a skipped target is left out of the package"
+    );
+
+    let picked = root.join("picked_pack");
+    let picked_output = run(
+        &root,
+        &[
+            "compose",
+            picked.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--import",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&picked_output.stdout)
+        .contains("imported composed package: picked_pack"));
+    let listed = run(&root, &["mod", "list", "--json", "--game", root_text]);
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("picked_pack"));
+    let profile = fs::read_to_string(root.join(".sa-mod-manager").join("profiles").join("stress.json"))
+        .expect("read profile");
+    assert!(profile.contains("picked_pack"), "{profile}");
+
+    let assets = run(
+        &root,
+        &[
+            "assets",
+            "stress",
+            "--family",
+            "texture",
+            "--json",
+            "--game",
+            root_text,
+        ],
+    );
+    let assets = String::from_utf8_lossy(&assets.stdout);
+    assert!(assets.contains("models/txd/skin.txd"), "{assets}");
+    assert!(assets.contains("unique.txd"), "{assets}");
+    assert!(
+        !assets.contains("vehicle.dff"),
+        "family filter lists only that family: {assets}"
+    );
+
+    let beta_assets = run(
+        &root,
+        &[
+            "assets",
+            "stress",
+            "--from",
+            "beta",
+            "--json",
+            "--game",
+            root_text,
+        ],
+    );
+    let beta_assets = String::from_utf8_lossy(&beta_assets.stdout);
+    assert!(
+        beta_assets.contains("models/txd/skin.txd"),
+        "{beta_assets}"
+    );
+    assert!(
+        !beta_assets.contains("unique.txd"),
+        "the mod filter lists only that mod's targets: {beta_assets}"
+    );
+
+    let texture_pack = root.join("texture_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            texture_pack.to_str().expect("path"),
+            "--take-family",
+            "texture",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(texture_pack
+        .join("models")
+        .join("txd")
+        .join("skin.txd")
+        .is_file());
+    assert!(texture_pack.join("unique.txd").is_file());
+    assert!(
+        !texture_pack.join("vehicle.dff").exists(),
+        "an asset family pick takes only that family"
+    );
+
+    let empty_pack = root.join("empty_pack");
+    let output = run(
+        &root,
+        &[
+            "compose",
+            empty_pack.to_str().expect("path"),
+            "--take",
+            "nothing/*.xyz",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("unmatched: nothing/*.xyz"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn preset_mix_profile_records_chosen_overlay_values_as_patches()
+{
+    let root = temp_root("preset-mix-profile");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let alpha = root.join("alpha_src");
+    let beta = root.join("beta_src");
+    fs::create_dir_all(&alpha).expect("create fixture");
+    fs::create_dir_all(&beta).expect("create fixture");
+    fs::write(alpha.join("ReShade.ini"), "[GENERAL]\nKey=alpha\nShared=1\n")
+        .expect("write fixture");
+    fs::write(beta.join("ReShade.ini"), "[GENERAL]\nKey=beta\nShared=1\n")
+        .expect("write fixture");
+    let state = root.join(".sa-mod-manager");
+    let mut config_paths = Vec::new();
+    for (id, source, load_order) in [("alpha", &alpha, 100), ("beta", &beta, 200)]
+    {
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create fixture");
+        let config_path = dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        config_paths.push((load_order, config_path));
+    }
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("p.json"),
+        format!(
+            r#"{{"version":1,"name":"p","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
+            config_paths[1].1.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let root_text = root.to_str().expect("path");
+
+    let diff = run(
+        &root,
+        &[
+            "preset",
+            "diff-profile",
+            "--target",
+            "ReShade.ini",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    let diff = String::from_utf8_lossy(&diff.stdout);
+    assert!(diff.contains("[GENERAL] Key"), "{diff}");
+    assert!(diff.contains("base=beta"), "{diff}");
+    assert!(diff.contains("overlay=alpha"), "{diff}");
+
+    // Without --from the nearest losing provider is the overlay, like
+    // diff-profile's default.
+    let default_loser = run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+            "--dry-run",
+            "--json",
+        ],
+    );
+    let default_loser: serde_json::Value =
+        serde_json::from_slice(&default_loser.stdout).expect("parse default-loser mix");
+    assert_eq!(default_loser["overlay_mod"], "alpha");
+    assert_eq!(default_loser["operations"], 1);
+    assert_eq!(default_loser["applied"], false);
+
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--from",
+            "alpha",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("operations: 1"));
+    let patches = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let patches = String::from_utf8_lossy(&patches.stdout);
+    assert!(patches.contains("ReShade.ini"), "{patches}");
+    assert!(patches.contains("set-key"), "{patches}");
+    assert!(patches.contains("alpha"), "{patches}");
+
+    // A dry run reports the same operation without writing a second patch.
+    run(
+        &root,
+        &[
+            "preset",
+            "mix-profile",
+            "--target",
+            "ReShade.ini",
+            "--from",
+            "alpha",
+            "--only",
+            "GENERAL/Key",
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+            "--dry-run",
+        ],
+    );
+    let again = run(&root, &["profile-patches", "p", "--json", "--game", root_text]);
+    let again = String::from_utf8_lossy(&again.stdout);
+    assert_eq!(
+        again.matches("set-key").count(),
+        1,
+        "dry run wrote no extra patch: {again}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn foreign_diff_compares_installed_files_with_a_plan()
+{
+    let root = temp_root("foreign-diff");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let source = root.join("alpha_src");
+    fs::create_dir_all(source.join("data")).expect("create fixture");
+    fs::write(source.join("data").join("a.dat"), b"a").expect("write fixture");
+    fs::write(source.join("data").join("b.dat"), b"b").expect("write fixture");
+    let state = root.join(".sa-mod-manager");
+    let dir = state.join("mods").join("alpha");
+    fs::create_dir_all(&dir).expect("create fixture");
+    let config_path = dir.join("mod.json");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"alpha","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("p.json"),
+        format!(
+            r#"{{"version":1,"name":"p","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+            config_path.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let installed = root.join("installed.ini");
+    fs::write(
+        &installed,
+        r#"[Some Mod]
+ModName=Some Mod
+installtype=invalidate
+file=data\a.dat
+file=data\c.dat
+"#,
+    )
+    .expect("write fixture");
+
+    let root_text = root.to_str().expect("path");
+    let output = run(
+        &root,
+        &[
+            "foreign",
+            "diff",
+            installed.to_str().expect("path"),
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    let output = String::from_utf8_lossy(&output.stdout);
+    assert!(output.contains("installed files: 2; plan targets: 2"), "{output}");
+    assert!(output.contains("only installed: data/c.dat"), "{output}");
+    assert!(output.contains("only plan: data/b.dat"), "{output}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn foreign_apply_enables_the_mods_a_foreign_manager_has_installed()
+{
+    let root = temp_root("foreign-apply");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let low_source = root.join("sources").join("low");
+    let high_source = root.join("sources").join("high");
+    make_payload(&low_source, "low.asi");
+    make_payload(&high_source, "high.asi");
+    write_mod_config(&root, "low_mod", &low_source, "modloader/Low", "modloader");
+    write_mod_config(&root, "high_mod", &high_source, "modloader/High", "modloader");
+    let state = root.join(".sa-mod-manager");
+    let low_config = state.join("mods").join("low_mod").join("mod.json");
+    let high_config = state.join("mods").join("high_mod").join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "foreign",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "low_mod", "enabled": false, "load_order": 100, "config": low_config.display().to_string()},
+            {"id": "high_mod", "enabled": true, "load_order": 200, "config": high_config.display().to_string()},
+        ]
+    });
+    fs::create_dir_all(state.join("profiles")).expect("create profiles");
+    fs::write(
+        state.join("profiles").join("foreign.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let installed = root.join("installed.ini");
+    fs::write(
+        &installed,
+        "[low]\nModName=low_mod\ninstalltype=replace\nfile=modloader/Low/low.asi\n\
+         [unknown]\nModName=Unknown Package\nfile=x.file\n",
+    )
+    .expect("write installed.ini");
+    let game = root.to_str().expect("fixture path");
+
+    let preview = run(
+        &root,
+        &[
+            "foreign",
+            "apply",
+            installed.to_str().expect("installed path"),
+            "--profile",
+            "foreign",
+            "--game",
+            game,
+            "--json",
+        ],
+    );
+    let preview: serde_json::Value =
+        serde_json::from_slice(&preview.stdout).expect("parse preview report");
+    assert_eq!(preview["activated"], 1);
+    assert_eq!(preview["applied"], false);
+    let unmatched: Vec<&str> = preview["unmatched"]
+        .as_array()
+        .expect("unmatched")
+        .iter()
+        .filter_map(|name| name.as_str())
+        .collect();
+    assert!(unmatched.iter().any(|name| name.contains("Unknown Package")));
+
+    run(
+        &root,
+        &[
+            "foreign",
+            "apply",
+            installed.to_str().expect("installed path"),
+            "--profile",
+            "foreign",
+            "--game",
+            game,
+            "--apply",
+        ],
+    );
+    let profile: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(state.join("profiles").join("foreign.json")).expect("read profile"),
+    )
+    .expect("parse profile");
+    let mut low_enabled = None;
+    for entry in profile["mods"].as_array().expect("mods")
+    {
+        if entry["id"] == "low_mod"
+        {
+            low_enabled = entry["enabled"].as_bool();
+        }
+    }
+    assert_eq!(low_enabled, Some(true), "the foreign install enables the mod");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn dev_link_registers_a_working_folder_in_place()
+{
+    let root = temp_root("dev-link");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let working = root.join("MyDevMod");
+    fs::create_dir_all(working.join("data")).expect("create fixture");
+    fs::write(working.join("data").join("handling.cfg"), b"data").expect("write fixture");
+    let root_text = root.to_str().expect("path");
+    run(&root, &["profile-new", "devp", root_text]);
+
+    let output = run(
+        &root,
+        &[
+            "dev-link",
+            working.to_str().expect("path"),
+            "--profile",
+            "devp",
+            "--target",
+            "modloader/MyDevMod",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("linked: mydevmod"));
+    let state = root.join(".sa-mod-manager");
+    assert!(state.join("mods").join("mydevmod").join("mod.json").is_file());
+    assert!(
+        !state.join("library").join("mydevmod").exists(),
+        "dev links never copy into the library"
+    );
+    let profile = fs::read_to_string(state.join("profiles").join("devp.json"))
+        .expect("read profile");
+    assert!(profile.contains("\"mydevmod\""), "{profile}");
+
+    // The run plan reads the live folder, so edits are picked up without a
+    // re-import.
+    fs::write(working.join("data").join("new.cfg"), b"new").expect("write edit");
+    let plan = run(
+        &root,
+        &["plan-run", "devp", "--json", "--game", root_text],
+    );
+    let plan = String::from_utf8_lossy(&plan.stdout);
+    assert!(plan.contains("modloader/MyDevMod"), "{plan}");
+    assert!(
+        plan.contains("\"files\": 2"),
+        "the plan counts the edited folder's files: {plan}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
