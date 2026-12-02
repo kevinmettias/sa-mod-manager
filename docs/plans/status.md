@@ -2645,3 +2645,14 @@ so the row returns to its undecided state without a CLI trip. The row helpers
 were split (provider buttons and clear control) to keep the gate's parameter
 cap and named-condition rules satisfied. Compile-checked like the rest of the
 details pane. Tests 520 unit + 50 smoke; clippy 0; gate 397.
+
+The automatic save snapshot now lives inside the run, before materialization
+and launch. F79's first cut took it after `prepare_run` returned, which for
+`prepare-run --launch` meant snapshotting while the game was already starting
+and possibly writing saves. `PrepareRunOptions.save_policy` carries the
+resolved policy; `prepare_run` snapshots after preflight and the launch-target
+check and before the run lock, copying or spawn, so refused runs take none and
+a launch cannot race the game. The CLI resolves the policy (honouring
+`--save-backup`/`--save-root`) and passes it; other callers default to none.
+The refused-snapshot smoke test still passes. Tests 520 unit + 50 smoke;
+clippy 0; gate 397.

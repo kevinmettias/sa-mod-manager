@@ -1714,10 +1714,12 @@ directory, same id), then changes a save and asserts a new one.
 
 The probe's first `prepare-run` was refused by preflight for unapproved
 review-gated packages, yet it had already written a save snapshot (and the
-retention accounting in F78 followed). The CLI now prepares the run first and
-takes the automatic snapshot only after `prepare_run` succeeds; a refused
-preflight or an unresolvable launch target leaves the backup directory
-untouched. Smoke test: a profile with a missing mod config fails preflight and
+retention accounting in F78 followed). The snapshot is now taken inside
+`prepare_run`, after preflight and the launch target pass but before anything
+is materialized or the game starts, so a refused preflight or unresolvable
+launch target leaves the backup directory untouched and `--launch` cannot race
+the game's own save writes (a first attempt that snapped after the spawn was
+corrected). Smoke test: a profile with a missing mod config fails preflight and
 leaves zero snapshots, then the same profile made valid prepares and leaves
 exactly one. Unit coverage for unchanged/changed saves remains in F78.
 

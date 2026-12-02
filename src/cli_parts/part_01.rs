@@ -1179,6 +1179,9 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
         None => read_active_profile(&game_root),
     };
     let policy = resolve_save_policy(&game_root, &profile_name, &save_overrides);
+    // The snapshot is taken inside the run, after preflight and the launch
+    // target pass but before materializing or starting the game: a refused run
+    // takes none, and `--launch` cannot race the game's own save writes.
     prepare_run(
         &game_root,
         &profile_name,
@@ -1187,15 +1190,9 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             modloader_profile,
             activate,
             force,
+            save_policy: Some(policy),
         },
     )?;
-    // Take the automatic snapshot only once the run has actually been prepared:
-    // a refused preflight (or a launch target that cannot resolve) must not
-    // consume save-snapshot retention.
-    if let Err(err) = snapshot_saves(&game_root, &profile_name, &policy, "prepare-run")
-    {
-        log_warn!("save snapshot failed (continuing): {err}");
-    }
     return Ok(());
 }
 

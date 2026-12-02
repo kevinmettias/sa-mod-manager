@@ -15,7 +15,7 @@ use super::rollback::rollback_journal;
 /// default: the user launches the game from Steam or the manager UI, then
 /// `cleanup-run` restores the manual install. `launch: true` preserves the
 /// manager-run workflow: launch, wait, record the outcome, then roll back.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct PrepareRunOptions
 {
     pub(crate) launch: bool,
@@ -26,6 +26,10 @@ pub(crate) struct PrepareRunOptions
     /// Run even when preflight finds review/compat blockers; each override is
     /// recorded in the journal.
     pub(crate) force: bool,
+    /// Take an automatic save snapshot with this policy after preflight and
+    /// launch-target checks pass but before anything is materialized or the
+    /// game starts. `None` (the default) takes none.
+    pub(crate) save_policy: Option<ResolvedSavePolicy>,
 }
 
 impl Default for PrepareRunOptions
@@ -37,6 +41,7 @@ impl Default for PrepareRunOptions
             modloader_profile: true,
             activate: false,
             force: false,
+            save_policy: None,
         };
     }
 }
@@ -78,6 +83,16 @@ pub(crate) fn prepare_run(
     {
         None
     };
+    // Capture the saves now: preflight and the launch target are known good, and
+    // nothing has been copied or started yet, so the snapshot reflects the state
+    // the game will resume from. A refused run never reaches this point.
+    if let Some(policy) = &options.save_policy
+    {
+        if let Err(err) = snapshot_saves(game_root, profile_name, policy, "prepare-run")
+        {
+            log_warn!("save snapshot failed (continuing): {err}");
+        }
+    }
     // Hold the run lock across materialization *and* the managed launch, so a
     // second prepare/cleanup cannot touch the game folder while the game runs.
     let _run_lock = acquire_run_lock(game_root)?;
