@@ -272,6 +272,10 @@ impl SanAndreasModUi
         }
         ui.weak("Files a run never copies; apply each with the tool it names.");
         let choice_color = ui.visuals().warn_fg_color;
+        let peers = self
+            .mod_info
+            .as_ref()
+            .map(|details| &details.manual_step_peers);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -279,6 +283,25 @@ impl SanAndreasModUi
                 {
                     ui.monospace(&payload.path);
                     ui.label(format!("{} — {}", payload.tool, payload.reason));
+                    let peer_key = payload.path.to_ascii_lowercase();
+                    if let Some(providers) = peers.and_then(|peers| peers.get(&peer_key))
+                    {
+                        let others: Vec<&str> = providers
+                            .iter()
+                            .map(String::as_str)
+                            .filter(|provider| *provider != id)
+                            .collect();
+                        if !others.is_empty()
+                        {
+                            ui.colored_label(
+                                choice_color,
+                                format!(
+                                    "shared with {} (apply one)",
+                                    others.join(", ")
+                                ),
+                            );
+                        }
+                    }
                     if let Some(group) = &payload.choice_group
                     {
                         ui.colored_label(choice_color, format!("choice: {group} (apply one)"));

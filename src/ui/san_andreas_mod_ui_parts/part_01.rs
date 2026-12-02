@@ -92,6 +92,9 @@ pub(super) struct ModDetailsView
     /// Edit buffers for the Notes tab, seeded from the mod's metadata on open.
     pub(super) note_edit: String,
     pub(super) new_category: String,
+    /// External-tool step paths this mod shares with another enabled mod, keyed
+    /// by lowercase package path (computed when the window opens).
+    pub(super) manual_step_peers: BTreeMap<String, Vec<String>>,
 }
 
 pub(super) struct UiInputs

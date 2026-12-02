@@ -856,3 +856,12 @@ conflicts (even when there are none), while preflight warns with examples
 (F61). Verified on the real profile: five shared paths across the three
 FusionFix versions. Tests 432 unit + 25 smoke, gate held at 400 blocking
 findings.
+
+A UI parity pass surfaced F61's manual-step collisions where the user works:
+opening a mod's details now records which of that mod's external-tool step
+paths another enabled mod shares (computed once at open from the profile's
+mod configs), and the Manual steps tab marks each colliding step "shared with
+<mods> (apply one)" in the warning color beside its readme evidence and choice
+group. The mod details view carries the peer map; no state or schema change.
+Compile- and suite-verified (432 unit + 25 smoke), gate held at 400 blocking
+findings.

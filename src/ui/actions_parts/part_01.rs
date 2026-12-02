@@ -218,6 +218,7 @@ impl SanAndreasModUi
             .get(mod_id)
             .map(|meta| meta.note.clone())
             .unwrap_or_default();
+        let manual_step_peers = manual_step_peer_map(self);
         self.mod_info = Some(ModDetailsView {
             id: mod_id.to_string(),
             tab: ModDetailsTab::Files,
@@ -226,6 +227,7 @@ impl SanAndreasModUi
             source_root,
             note_edit,
             new_category: String::new(),
+            manual_step_peers,
         });
     }
 
@@ -483,4 +485,19 @@ impl SanAndreasModUi
             remove_mod_from_profile_json(game_root, ProfileModSelection { profile_name: &profile, mod_id: &mod_id })
         });
     }
+}
+
+/// External-tool step paths shared by more than one enabled mod in the selected
+/// profile, keyed by lowercase package path so the Steps tab can mark a mod's
+/// own steps that collide with another mod.
+fn manual_step_peer_map(ui: &SanAndreasModUi) -> BTreeMap<String, Vec<String>>
+{
+    let Ok(collisions) = collect_manual_step_collisions(&ui.game_root(), &ui.selected_profile)
+    else {
+        return BTreeMap::new();
+    };
+    return collisions
+        .into_iter()
+        .map(|collision| (collision.path.to_ascii_lowercase(), collision.providers))
+        .collect();
 }
