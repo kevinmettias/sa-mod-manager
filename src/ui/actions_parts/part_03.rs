@@ -941,6 +941,13 @@ impl SanAndreasModUi
                         plan.already_present_files
                     ));
                 }
+                if !plan.option_choices.is_empty()
+                {
+                    text.push_str(&format!(
+                        "\n{} mod(s) offer option groups; their content is included only when chosen at import",
+                        plan.option_choices.len()
+                    ));
+                }
                 self.last_error = None;
                 self.run_plan_summary = Some(text);
             }

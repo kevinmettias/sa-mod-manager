@@ -16,6 +16,22 @@ fn mod_details_option_groups(ui: &mut egui::Ui, options: &[String])
     }
 }
 
+/// Readme load-after constraints the solver consumes, with their evidence.
+fn mod_details_readme_order(ui: &mut egui::Ui, order: &[ReadmeOrderEntry])
+{
+    if order.is_empty()
+    {
+        return;
+    }
+    ui.separator();
+    ui.strong("Readme load order");
+    for entry in order
+    {
+        ui.monospace(format!("{} `{}`", entry.kind, entry.target))
+            .on_hover_text(&entry.evidence);
+    }
+}
+
 /// Notes recorded at import: risks, context hints and readme insights.
 fn mod_details_analysis_notes(ui: &mut egui::Ui, notes: &[String])
 {
@@ -209,6 +225,7 @@ impl SanAndreasModUi
             ui.monospace(format!("library: {}", source_root.display()));
         }
         mod_details_option_groups(ui, &item.config.available_options);
+        mod_details_readme_order(ui, &item.config.readme_order);
         ui.separator();
         if item.config.install_roots.is_empty()
         {

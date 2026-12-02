@@ -302,6 +302,12 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A UI parity pass surfaced two more pieces of recorded data: the Play panel's
+run-preview summary now says how many mods offer option groups (content
+included only when chosen at import), and the Install-roots tab lists a mod's
+readme load-after constraints with their evidence line on hover. Compile- and
+suite-verified.
+
 A durable-state pass completed `report state`: each profile mod now records its
 option-group and readme-constraint counts beside manual steps, and the report
 records the profile's patch targets and operations. The Markdown table gained
