@@ -327,6 +327,56 @@
     }
 
     #[test]
+    fn a_readme_that_rejects_modloader_places_the_payload_in_the_game_tree()
+    {
+        let root = test_root("modloader_veto");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("veto.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme (or die).txt",
+                    "Extract the files to your GTA SA folder (not compatible with ModLoader installation).\n",
+                ),
+                ("FirstPerson.asi", "asi"),
+                ("FirstPerson.ini", "ini"),
+                ("data/fonts/fp_font.dat", "dat"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let strategies: Vec<&str> = report
+            .install_candidates
+            .iter()
+            .map(|candidate| candidate.target_strategy.as_str())
+            .collect();
+        assert!(
+            strategies.iter().all(|strategy| !strategy.contains("modloader")),
+            "the readme veto removes every loader root: {strategies:?}"
+        );
+        let whole_package = report
+            .install_candidates
+            .iter()
+            .find(|candidate| candidate.source_root == ".")
+            .expect("the payload is one game-tree root");
+        assert!(
+            whole_package.component_paths.contains(&Component::Asi),
+            "the absorbed ASI evidence is kept: {:?}",
+            whole_package.component_paths
+        );
+        assert!(
+            !report
+                .install_candidates
+                .iter()
+                .any(|candidate| candidate.source_root == "FirstPerson.asi"),
+            "a file already covered by the whole-package root is not planned twice"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn streaming_nodes_files_are_recognized()
     {
         assert!(is_streaming_nodes("modloader/x/nodes0.dat"));

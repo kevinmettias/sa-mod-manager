@@ -1476,8 +1476,8 @@ mentioned incompatibility (`--refresh-roots`): `first_person_mod_fixed`,
 persist the expected evidence — Storyline's "not compatible with other mods
 that replace the main.scm and script.img files", RoSA's SAMPFuncs note and
 GotR's German-version warning — and exposed the four faults below. Health
-after the re-imports: SA 98 roots / 4,136 files / 1 conflict, SR2 2 / 334 / 3
-(unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
+after the veto fix (F72): SA 96 roots / 4,134 files / 1 conflict, SR2 2 / 334
+/ 3 (unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
 warnings 4 → 0, SR2 keeps the two `* Nude Mod` feature entries.
 
 ### F69. GPL license prose was read as installation guidance (fixed)
@@ -1520,25 +1520,41 @@ alpha/Beta smoke case and the FusionFix/DXVK matches still pass. Tests: the
 extended matcher unit test plus a regression test built from the real
 sentences.
 
-### F72. A readme's "not ModLoader" placement rule is overridden; roots fragment (open)
+### F72. A readme's "not ModLoader" placement rule was overridden; fragmentation fidelity open
 
-Re-importing `first_person_mod_fixed` now plans source `.` →
+Re-importing `first_person_mod_fixed` planned source `.` →
 `modloader/100_first_person_mod_fixed`, plus `FirstPersonModFix.asi` and
 `Hooks.asi` at `.`, although its readme says "Extract the files to your GTA SA
-folder (not compatible with ModLoader installation)." The line is stored as a
+folder (not compatible with ModLoader installation)." The line was stored as a
 readme conflict rather than a layout constraint, so the data/models mirror
-heuristic still classifies the package as modloader content; the ASIs are then
-delivered twice (inside the `.` root and again as game-root roots).
-`sa_skygfx_extended` went from 2 roots (`SkyGfx`→modloader,
-`SkyGfx/data`→data) to 11 file-level roots (asi/inis to `.`, each
-data/model/neo file to its own `modloader/100_sa_skygfx_extended` root),
+heuristic still classified the package as modloader content and the ASIs were
+delivered twice.
+
+Fixed: `GameAdapterId::placement_veto_phrases` gives the SA adapter the
+phrases its readmes use to rule out the loader layout; after the readmes are
+read, `apply_readme_placement_vetoes` rewrites every loader-strategy candidate
+to a direct game-tree root and absorbs candidates the whole-package root
+already delivers (merging their component/notes evidence). The rewritten
+target strategy is not `game root`, which maps to the bootstrap kind and would
+never run. Re-import and plan now show exactly one operation: `.` → `.`
+(10 files, 2.1 MB). SA plan 98 roots → 96, files 4,136 → 4,134, conflicts 1,
+doctor 0/0; SR2 untouched. Unit test builds the real package shape (SA exe,
+`Readme (or die).txt`, ASI, ini, data file) and asserts no loader strategy
+remains, the ASI evidence is absorbed and the file-level root is not planned
+twice.
+
+Still open, and now understood better: `sa_skygfx_extended` keeps 11
+file-level roots (asi/inis to `.`, each data/model/neo file to its own
+`modloader/100_sa_skygfx_extended` root) where the previous import had 2,
 although its readme's 97%-confidence instruction says "Extract the 'SkyGfx'
-folder to the ModLoader folder". Net health is unchanged and the counts
-account for the 93 → 98 root delta (first_person −4, skygfx +9), but the plan
-no longer follows the authors' placement rules and the multi-root shape is
-noisy for overwrite/priority reasoning. Next fix: treat "not compatible with
-ModLoader installation" (and equivalent placement vetoes, through the
-adapter's layout vocabulary so other games' readmes can express the same veto)
-as a layout constraint that suppresses modloader roots, and let an ancestor
-readme copy root absorb the child roots it contains instead of splitting per
-file.
+folder to the ModLoader folder". The whole-folder instruction is discarded as
+coarser than the per-file candidate layout (the same rule that keeps generic
+prose from rewriting a self-describing package). The current placement is
+functionally valid — root ASI/ini beside the executable, TXD/data under a
+ModLoader sandbox — so this is a fidelity/noise question: the readme's single
+deliberate root should not be split per file when the author names the folder
+explicitly. The 13-file `.`→`modloader/SkyGfx` plan entry seen nearby belongs
+to the separate `skygfx` mod, not this package. Next fix: let an explicit
+whole-folder readme copy root claim the package's files under it (one root)
+instead of losing to per-file candidates, without weakening the refinement
+rule for coarse prose.

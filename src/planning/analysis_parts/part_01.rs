@@ -55,6 +55,7 @@ pub(crate) fn analyze_package_with_options(
     report.package_metadata = collect_package_metadata(&report.package, &report.entries);
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
+    apply_readme_placement_vetoes(&mut report);
     collect_readme_instructions(&mut report);
     add_readme_install_options(&mut report);
     attach_readme_archive_destinations(&mut report);
@@ -919,6 +920,74 @@ fn find_readme_line(documents: &[ReadmeDocument], keys: &[String]) -> Option<Str
     }
     return None;
 }
+
+/// A package whose readme rules out the adapter's loader layout must not get a
+/// loader root from the mirror heuristic. GTA SA readmes say "not compatible
+/// with ModLoader installation" for packages meant to sit directly in the game
+/// tree; without this the detector still routes `data/`/`models/` into
+/// `modloader/<mod>` and delivers any root-level ASI a second time.
+fn apply_readme_placement_vetoes(report: &mut PackageReport)
+{
+    let Some(adapter) = discover_install_at(&report.game_root).map(|install| install.adapter)
+    else
+    {
+        return;
+    };
+    let phrases = adapter.placement_veto_phrases();
+    if phrases.is_empty()
+    {
+        return;
+    }
+    let vetoed = report.readme_documents.iter().any(|document| {
+        let lower = document.text.to_ascii_lowercase();
+        phrases.iter().any(|phrase| lower.contains(phrase))
+    });
+    if !vetoed
+    {
+        return;
+    }
+    let mut kept = Vec::with_capacity(report.install_candidates.len());
+    let mut absorbed_components = BTreeSet::new();
+    let mut absorbed_notes = BTreeSet::new();
+    let candidates = std::mem::take(&mut report.install_candidates);
+    let has_whole_package_root = candidates
+        .iter()
+        .any(|candidate| candidate.source_root == ".");
+    for mut candidate in candidates
+    {
+        if !candidate.target_strategy.contains("modloader")
+        {
+            kept.push(candidate);
+            continue;
+        }
+        candidate.target_strategy = README_VETO_TARGET_STRATEGY.to_string();
+        candidate.component_paths.remove(&Component::ModLoaderContent);
+        if has_whole_package_root && candidate.source_root != "."
+        {
+            // The whole-package root mirrored into the game tree already
+            // delivers this candidate's files; merge its evidence instead of
+            // planning the same destination twice.
+            absorbed_components.extend(candidate.component_paths);
+            absorbed_notes.extend(candidate.notes);
+            continue;
+        }
+        kept.push(candidate);
+    }
+    if let Some(root) = kept.iter_mut().find(|candidate| candidate.source_root == ".")
+    {
+        root.component_paths.extend(absorbed_components);
+        root.notes.extend(absorbed_notes);
+    }
+    report.install_candidates = kept;
+    report.context_hints.insert(
+        "readme rules out the loader layout; the payload is planned directly in the game tree"
+            .to_string(),
+    );
+}
+
+/// Target strategy for a package whose readme vetoes the loader: not
+/// `game root`, which maps to the bootstrap kind and never runs.
+const README_VETO_TARGET_STRATEGY: &str = "game directory (loader layout vetoed)";
 
 fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
 {

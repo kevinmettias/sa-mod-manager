@@ -2414,3 +2414,20 @@ in `stress-test.md`:
 
 Tests 508 unit + 49 smoke; clippy 0; gate 397. Re-import scratch and gate
 dumps removed; active profile remains `stress-test`.
+
+Placement vetoes from readmes now drive root selection. GTA SA readmes can
+rule out the loader layout ("… not compatible with ModLoader installation"),
+and the adapter owns those phrases (`placement_veto_phrases`); after the
+readmes are read, loader-strategy candidates are rewritten to a direct
+game-tree root, with candidates the whole-package root already delivers
+absorbed and their evidence merged. On the real package
+`first_person_mod_fixed` now plans one root `.` → `.` (10 files) instead of a
+modloader root plus two duplicated game-root ASI roots; SA plan 98 → 96 roots,
+4,136 → 4,134 files, conflicts 1, doctor 0/0, SR2 untouched. The unit test
+builds the real shape (SA exe, "Readme (or die).txt", ASI, ini, data file) and
+asserts no loader strategy remains, the ASI evidence is absorbed and no file
+is planned twice. F72's remaining half — a readme's explicit whole-folder root
+losing to per-file candidates on `sa_skygfx_extended` (11 roots vs the
+instruction's single root; functionally valid but noisy) — stays open in
+`stress-test.md` with the next design step. Tests 509 unit + 49 smoke; clippy
+0; gate 397.

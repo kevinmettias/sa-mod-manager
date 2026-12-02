@@ -96,6 +96,31 @@ impl GameAdapterId
     {
         return matches!(self, GameAdapterId::GtaSa);
     }
+
+    /// Phrases with which a package's own readme rules out this adapter's
+    /// loader layout. GTA SA readmes sometimes say "not compatible with
+    /// ModLoader installation": the mirror heuristic must then route the
+    /// payload into the game tree instead of inventing a loader root the author
+    /// rejects. GTA IV/V and Saints Row ship no bundled loader to opt out of.
+    pub(crate) fn placement_veto_phrases(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &[
+                "not compatible with modloader",
+                "not compatible with mod loader",
+                "not compatible with mod-loader",
+                "do not use modloader",
+                "don't use modloader",
+                "without modloader",
+            ],
+            GameAdapterId::GtaIv
+            | GameAdapterId::GtaV
+            | GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &[],
+        };
+    }
 }
 
 impl GameAdapterId
