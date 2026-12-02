@@ -102,7 +102,7 @@ mod prelude
         AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         apply_adopt,
         ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,
-        scan_foreign_archives,
+        read_installed_ini, scan_foreign_archives,
         MixProfilePresetRequest, mix_profile_preset,
         apply_compat_fixes, collect_manual_step_collisions, collect_profile_conflicts,
         create_baseline, diff_baseline,

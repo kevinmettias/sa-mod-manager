@@ -56,7 +56,7 @@ pub(crate) use load_order::{
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
-pub(crate) use foreign::scan_foreign_archives;
+pub(crate) use foreign::{read_installed_ini, scan_foreign_archives};
 pub(crate) use preset_profile::{MixProfilePresetRequest, mix_profile_preset};
 pub(crate) use compose::{
     ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,

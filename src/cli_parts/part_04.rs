@@ -2867,15 +2867,9 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter
         .next()
-        .ok_or_else(|| usage_error("foreign needs a subcommand: scan"))?;
-    if subcommand != "scan"
-    {
-        return Err(AppError::Usage(format!(
-            "unknown foreign subcommand `{subcommand}`; expected scan"
-        )));
-    }
+        .ok_or_else(|| usage_error("foreign needs a subcommand: scan or state"))?;
     let mut json = false;
-    let mut directory: Option<PathBuf> = None;
+    let mut path: Option<PathBuf> = None;
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
@@ -2885,18 +2879,32 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
                 return Err(AppError::Usage(format!("unexpected argument `{other}`")));
             }
             other => {
-                if directory.is_some()
+                if path.is_some()
                 {
-                    return Err(usage_error("foreign scan takes one directory"));
+                    return Err(usage_error("foreign takes one path"));
                 }
-                directory = Some(PathBuf::from(other));
+                path = Some(PathBuf::from(other));
             }
         }
     }
-    let Some(directory) = directory else {
-        return Err(usage_error("foreign scan needs a folder of mod archives"));
+    let Some(path) = path else {
+        return Err(usage_error(
+            "foreign scan needs a folder of mod archives; foreign state needs an installed.ini",
+        ));
     };
-    let archives = scan_foreign_archives(&directory)?;
+    return match subcommand.as_str()
+    {
+        "scan" => foreign_scan_report(&path, json),
+        "state" => foreign_state_report(&path, json),
+        other => Err(AppError::Usage(format!(
+            "unknown foreign subcommand `{other}`; expected scan or state"
+        ))),
+    };
+}
+
+fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
+{
+    let archives = scan_foreign_archives(directory)?;
     if json
     {
         let text = serde_json::to_string_pretty(&archives)
@@ -2936,6 +2944,33 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
             "  {name}: {} entries, shape {}{metadata}",
             archive.entries,
             archive.shape.as_deref().unwrap_or("unknown")
+        );
+    }
+    return Ok(());
+}
+
+fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
+{
+    let mods = read_installed_ini(path)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&mods)
+            .map_err(|err| AppError::Tool(format!("serialize foreign state: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} installed mod(s) in {}", mods.len(), path.display());
+    for installed in &mods
+    {
+        let name = installed.name.as_deref().unwrap_or(&installed.section);
+        let install_type = installed
+            .install_type
+            .as_deref()
+            .map(|install_type| format!(" [{install_type}]"))
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} file(s){install_type}",
+            installed.files.len()
         );
     }
     return Ok(());

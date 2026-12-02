@@ -38,9 +38,12 @@ dmc5`). No CLI; GUI only. State and configuration:
 
 Per installed mod: a `[Section]` with `ModID_v1`/`ShortModID_v1` (64-bit
 numeric ids), `ModName`, `installtype` (`invalidate` seen; likely also
-`replace`), then one `file=<game-relative path>.<number>` line per installed
-file. The trailing number is not documented; do not guess its meaning
-(candidate: a per-file hash/size marker used to detect files a patch changed).
+`replace`), then one `file=<game-relative path>` line per installed file.
+Some names end in a numeric suffix (`….efx.1769672`, `….uvs.7`); checked
+against the game install and the source archives: the suffix is **part of the
+mod's file name** (RE Engine mod files are named that way and Fluffy copies
+them verbatim), not manager-added metadata. `foreign state <installed.ini>`
+now lists the mods, install types and file counts read-only.
 Backups keep the original file so uninstall restores it; the readme explains
 that a game patch while mods are installed breaks this model (delete
 `installed.ini` and verify game files).
@@ -69,8 +72,10 @@ that a game patch while mods are installed breaks this model (delete
 
 ## Open questions
 
-1. `installed.ini`'s per-file numeric suffix — confirm from several mods
-   (same file installed twice? patched file?) before importing install state.
+1. ~~`installed.ini`'s per-file numeric suffix~~ **Answered**: it is part of
+   the mod file's name; `installed.ini` lists verbatim game-relative paths, so
+   a foreign install state can be compared with our plan once an adapter for
+   the game exists.
 2. `installtype` values beyond `invalidate`.
 3. Whether other Fluffy games (RE, DMC4) share the same `modinfo.ini` shape —
    sample more packages before broadening the parser.

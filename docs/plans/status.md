@@ -1111,3 +1111,12 @@ copy, then removed via profile-unpatch), with a smoke test proving the patch
 lands and a dry run adds none. `profile-patches` now prints key operations with
 key/value/section instead of empty backticks. Tests 449 unit + 28 smoke, gate
 held at 400 blocking findings.
+
+E6's foreign install-state reader landed: `foreign state <installed.ini>
+[--json]` parses Fluffy Manager's installed-mod records (section, ModName,
+install type, game-relative file list). Investigating the survey's open
+question showed the per-file numeric suffixes (`….efx.1769672`, `….uvs.7`) are
+part of the mod file names (they appear identically in the source archives), not
+manager metadata, so install state is a verbatim path list. Verified on the
+real DMC5 file: six installed mods with their file counts. Unit test covers the
+format. Tests 450 unit + 28 smoke, gate held at 400 blocking findings.

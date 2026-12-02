@@ -103,6 +103,32 @@ mod tests
     }
 
     #[test]
+    fn installed_ini_lists_mods_and_their_files()
+    {
+        let text = r#"[Style Switch Text Short]
+ModID_v1=1
+ShortModID_v1=2
+ModName=Style Switch Text Effects - Short
+installtype=invalidate
+file=natives\a.efx.7
+file=natives\b.tex.11
+
+[Other]
+ModName=Other
+"#;
+        let mods = parse_installed_ini(text);
+        assert_eq!(mods.len(), 2);
+        assert_eq!(
+            mods[0].name.as_deref(),
+            Some("Style Switch Text Effects - Short")
+        );
+        assert_eq!(mods[0].install_type.as_deref(), Some("invalidate"));
+        assert_eq!(mods[0].files.len(), 2);
+        assert_eq!(mods[0].files[0], r"natives\a.efx.7");
+        assert!(mods[1].files.is_empty());
+    }
+
+    #[test]
     fn foreign_archives_report_their_declared_metadata()
     {
         let directory = fixture_root("scan");
@@ -140,4 +166,82 @@ mod tests
         assert_eq!(plain.entries, 1);
         fs::remove_dir_all(&directory).expect("remove fixture");
     }
+}
+
+/// One mod recorded in Fluffy Manager's `installed.ini`.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ForeignInstalledMod
+{
+    /// The `[Section]` label the manager used for the mod.
+    pub(crate) section: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// `invalidate`, `replace`, … as the manager wrote it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) install_type: Option<String>,
+    /// Game-relative paths the mod installed, verbatim (RE Engine mod files can
+    /// carry numeric name suffixes; those are part of the file name).
+    pub(crate) files: Vec<String>,
+}
+
+/// Parse Fluffy Manager's `installed.ini`: `[Section]` per mod, `ModName`,
+/// `installtype` and repeated `file=` lines. Unknown keys are ignored so a
+/// newer manager version still reads.
+pub(crate) fn parse_installed_ini(text: &str) -> Vec<ForeignInstalledMod>
+{
+    let mut mods: Vec<ForeignInstalledMod> = Vec::new();
+    let mut current: Option<ForeignInstalledMod> = None;
+    for raw in text.lines()
+    {
+        let line = raw.trim();
+        if is_foreign_comment_or_blank(line)
+        {
+            continue;
+        }
+        if let Some(section) = line.strip_prefix('[').and_then(|rest| rest.strip_suffix(']'))
+        {
+            if let Some(finished) = current.take()
+            {
+                mods.push(finished);
+            }
+            current = Some(ForeignInstalledMod {
+                section: section.trim().to_string(),
+                name: None,
+                install_type: None,
+                files: Vec::new(),
+            });
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let Some(active) = current.as_mut() else {
+            continue;
+        };
+        let value = value.trim();
+        match key.trim().to_ascii_lowercase().as_str()
+        {
+            "modname" => active.name = Some(value.to_string()),
+            "installtype" => active.install_type = Some(value.to_string()),
+            "file" if !value.is_empty() => active.files.push(value.to_string()),
+            _ => {}
+        }
+    }
+    if let Some(finished) = current
+    {
+        mods.push(finished);
+    }
+    return mods;
+}
+
+fn is_foreign_comment_or_blank(line: &str) -> bool
+{
+    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
+}
+
+/// Read and parse an `installed.ini`.
+pub(crate) fn read_installed_ini(path: &Path) -> Result<Vec<ForeignInstalledMod>, AppError>
+{
+    let text = crate::prelude::read_capped(path, crate::prelude::MAX_CONTROL_FILE_BYTES)?;
+    return Ok(parse_installed_ini(&text));
 }
