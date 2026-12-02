@@ -472,6 +472,15 @@ fn readme_instruction_from_line(
             source_containing_named_file(report, &named_files)
         };
     }
+    // A readme inside one option variant describes that variant. A source
+    // inferred into a sibling choice folder belongs to the other variant, so
+    // the instruction must not claim it.
+    if source.as_deref().is_some_and(|source| {
+        source_belongs_to_another_option(source, &document.path, &report.option_groups)
+    })
+    {
+        source = None;
+    }
     let confidence = copy_instruction_score(CopyInstructionScoreInput {
         source: &source,
         target: &target,
@@ -489,6 +498,42 @@ fn readme_instruction_from_line(
         },
     ));
 }
+/// Whether a readme under one install option inferred a source inside a
+/// different option of the same package: the readme describes its own variant,
+/// so the sibling's files are not its payload.
+fn source_belongs_to_another_option(
+    source: &str,
+    document_path: &str,
+    option_groups: &[String],
+) -> bool
+{
+    let source = normalize_path(source).to_ascii_lowercase();
+    let document = normalize_path(document_path).to_ascii_lowercase();
+    let options: Vec<String> = option_groups
+        .iter()
+        .map(|option| normalize_path(option).to_ascii_lowercase())
+        .collect();
+    let Some(owner) = options
+        .iter()
+        .find(|option| path_is_under_folder(&document, option))
+    else
+    {
+        return false;
+    };
+    if path_is_under_folder(&source, owner)
+    {
+        return false;
+    }
+    return options
+        .iter()
+        .any(|option| option != owner && path_is_under_folder(&source, option));
+}
+
+fn path_is_under_folder(path: &str, folder: &str) -> bool
+{
+    return path == folder || path.starts_with(&format!("{folder}/"));
+}
+
 struct ReadmeContextParts<'a>
 {
     line: &'a str,

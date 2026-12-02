@@ -56,8 +56,10 @@ pub(crate) fn analyze_package_with_options(
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
     apply_readme_placement_vetoes(&mut report);
-    collect_readme_instructions(&mut report);
+    // Install options are discovered before instructions are parsed so a readme
+    // inside one variant can be kept from borrowing its sibling's files.
     add_readme_install_options(&mut report);
+    collect_readme_instructions(&mut report);
     attach_readme_archive_destinations(&mut report);
     report.manual_payloads.extend(synthesize_unrecognized_payloads(
         &report.entries,

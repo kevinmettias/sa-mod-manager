@@ -1845,3 +1845,28 @@ E3 was exercised on the live SA stress profile:
   afterwards; no profile changed.
 
 That covers the texture-pack remix path end to end on real data.
+
+## GTA V car packaging check and F83 (2026-12-02)
+
+With no GTA V install available, a temporary stub root (`GTA5.exe`) was used
+only to run the V adapter over real car archives from `E:/Mods/Gta 5/Cars`;
+the root and its library were deleted afterwards. The Mercedes-Benz 300SL
+archive (`[Add-on & Replace]`) classifies well: the two variant folders become
+mutually exclusive options, the add-on `dlc.rpf` becomes an OpenIV step with
+correct `dlcpacks`/`dlclist.xml` guidance, and the replace parts are OpenIV
+steps. One defect was visible: the Replace readme's generic lines ("To install
+the car go to …", "And drop the files") borrowed
+`…/Add-on/x64` as their source, pointing a Replace instruction at the sibling
+variant's files.
+
+### F83. A variant readme borrowed its sibling option's files (fixed)
+
+Option groups were only discovered after readme instructions were parsed, so
+instruction source inference could not respect variant boundaries. Install
+options are now discovered *before* instructions, and a readme inside one
+option variant refuses a source inferred inside a different option of the same
+package (sources inside its own variant, or outside every option, still pass).
+Real data: the Replace readme lines now stay `unknown source` warnings instead
+of naming `Add-on/x64`, while the Add-on readme keeps its own `Add-on/x64`.
+Unit test builds the two-variant package and asserts both directions. Tests
+522 unit + 50 smoke; clippy 0; gate 397.

@@ -227,6 +227,72 @@
     }
 
     #[test]
+    fn a_variant_readme_does_not_borrow_its_sibling_options_files()
+    {
+        let root = test_root("option_borrow");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("variants.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Mod/ReadMe.txt",
+                    "There are two install options: Add-on or Replace.
+",
+                ),
+                ("Mod/Add-on/x64/file.dat", "addon"),
+                ("Mod/Add-on/ReadMe.txt", "Extract the x64 folder to the game root.
+"),
+                ("Mod/Replace/file.dat", "replace"),
+                ("Mod/Replace/ReadMe.txt", "To install the car go to x64
+"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|group| group.ends_with("Add-on"))
+                && report
+                    .option_groups
+                    .iter()
+                    .any(|group| group.ends_with("Replace")),
+            "both variants are options: {:?}",
+            report.option_groups
+        );
+        let replace_sources: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| {
+                instruction.source_readme.ends_with("Replace/ReadMe.txt")
+                    && matches!(instruction.action, ReadmeAction::Copy)
+            })
+            .filter_map(|instruction| instruction.source.as_deref())
+            .collect();
+        assert!(
+            replace_sources.iter().all(|source| !source.contains("Add-on")),
+            "a Replace readme must not claim the Add-on variant: {replace_sources:?}"
+        );
+        let addon_sources: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| {
+                instruction.source_readme.ends_with("Add-on/ReadMe.txt")
+                    && matches!(instruction.action, ReadmeAction::Copy)
+            })
+            .filter_map(|instruction| instruction.source.as_deref())
+            .collect();
+        assert!(
+            addon_sources.iter().any(|source| source.contains("Add-on")),
+            "an Add-on readme keeps its own folder: {addon_sources:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn instruction_documents_are_ordered_before_readme_named_samples()
     {
         let root = test_root("probe_readme_order");

@@ -2718,3 +2718,14 @@ targets plus README and manifest with a replayable `--save-plan` recipe. The
 scratch output, manifest and plan were removed; the profile was not changed.
 Together with the preset checks this closes the remix path on real configs and
 assets. Tests 521 unit + 50 smoke; clippy 0; gate 397.
+
+F83 fixed a cross-variant readme bleed found with a real GTA V car package
+(Mercedes-Benz 300SL `[Add-on & Replace]`, analyzed under a temporary stub
+root that was deleted). Option groups are now detected before instructions are
+parsed, and a readme inside one variant refuses a source inferred inside a
+sibling option, while its own files and shared base files still pass. The
+replace readme's generic lines stay unknown-source warnings instead of naming
+`Add-on/x64`; the add-on readme keeps its own folder. The package otherwise
+classifies correctly (mutually exclusive options, OpenIV dlc step with
+dlclist guidance). Unit test covers both variants. Tests 522 unit + 50 smoke;
+clippy 0; gate 397.
