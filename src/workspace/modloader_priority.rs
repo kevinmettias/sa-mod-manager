@@ -57,7 +57,7 @@ pub(crate) fn write_modloader_overrides(
 pub(crate) fn active_profile(ini: &str) -> String
 {
     return ini_value(IniQuery {
-        ini: ini,
+        ini,
         section: "folder.config",
         key: "profile",
     })
@@ -68,7 +68,7 @@ pub(crate) fn active_profile(ini: &str) -> String
 pub(crate) fn priority_limit(ini: &str) -> i32
 {
     return ini_value(IniQuery {
-        ini: ini,
+        ini,
         section: "folder.config",
         key: "prioritylimit",
     })
@@ -212,8 +212,8 @@ pub(crate) fn apply_modloader_priorities(
     let updated = write_priority_section(PrioritySectionWrite {
         existing: &existing,
         profile: &profile,
-        limit: limit,
-        overrides: overrides,
+        limit,
+        overrides,
     });
     write_text_atomic(&path, &updated).with_context(|| format!("write {}", path.display()))?;
     return Ok(());

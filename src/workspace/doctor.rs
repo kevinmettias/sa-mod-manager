@@ -1776,7 +1776,7 @@ fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
         });
         if status.has_source
         {
-            draft = draft.fix(&format!(
+            draft = draft.fix(format!(
                 "Fetch it explicitly with `fetch {} --yes`",
                 status.id
             ));

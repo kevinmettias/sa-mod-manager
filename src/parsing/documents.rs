@@ -66,7 +66,7 @@ pub(crate) fn rich_text_to_text(rich_text: &str) -> String
             }
             b'\\' =>
             {
-                index = consume_control(&bytes, index, skip_depth.is_none(), &mut output);
+                index = consume_control(bytes, index, skip_depth.is_none(), &mut output);
             }
             b'\r' | b'\n' =>
             {

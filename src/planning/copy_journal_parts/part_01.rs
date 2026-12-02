@@ -324,9 +324,7 @@ pub(crate) fn winner_claims(winners: &BTreeMap<String, String>, relative: &str) 
 {
     return winners
         .iter()
-        .filter_map(|(pattern, winner)| {
-            winner_pattern_matches(pattern, relative).then(|| winner.clone())
-        })
+        .filter(|&(pattern, _winner)| winner_pattern_matches(pattern, relative)).map(|(_pattern, winner)| winner.clone())
         .collect();
 }
 

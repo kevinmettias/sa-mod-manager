@@ -25,7 +25,7 @@ fn infer_source_from_line(line: &str, candidates: &[String]) -> Option<String>
 {
     let mut matches = candidates
         .iter()
-        .filter(|candidate| is_source_candidate_match_for_line(SourceCandidateLine { candidate: candidate, line: line }))
+        .filter(|candidate| is_source_candidate_match_for_line(SourceCandidateLine { candidate, line }))
         .cloned()
         .collect::<Vec<_>>();
     matches.sort_by(|left, right| right.len().cmp(&left.len()).then_with(|| left.cmp(right)));
@@ -42,8 +42,8 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
     {
         return false;
     }
-    return has_line_path(LinePath { line: line, path: &lower })
-        || has_line_token(LineNeedle { line: line, needle: name })
+    return has_line_path(LinePath { line, path: &lower })
+        || has_line_token(LineNeedle { line, needle: name })
         || line.contains(&format!("folder {name}"))
         || line.contains(&format!("directory {name}"))
         || line.contains(&format!("contents of {name}"))
@@ -77,23 +77,23 @@ fn infer_target_from_line(
     {
         return Some("modloader".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line: line, folder: "data" })
+    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "data" })
     {
         return Some("data".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line: line, folder: "models" })
+    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "models" })
     {
         return Some("models".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line: line, folder: "text" })
+    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "text" })
     {
         return Some("text".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line: line, folder: "anim" })
+    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "anim" })
     {
         return Some("anim".to_string());
     }
-    if has_game_asset_folder_mention(GameAssetFolderMention { line: line, folder: "audio" })
+    if has_game_asset_folder_mention(GameAssetFolderMention { line, folder: "audio" })
     {
         return Some("audio".to_string());
     }
@@ -372,25 +372,25 @@ fn has_install_verb(line: &str) -> bool
         "ustanovka",
     ]
     .iter()
-    .any(|word| has_line_token(LineNeedle { line: line, needle: word }))
+    .any(|word| has_line_token(LineNeedle { line, needle: word }))
 }
 
 fn is_readme_section_heading(line: &str) -> bool
 {
     return is_install_section_heading(line)
-        || has_line_token(LineNeedle { line: line, needle: "optional" })
-        || has_line_token(LineNeedle { line: line, needle: "requirements" })
-        || has_line_token(LineNeedle { line: line, needle: "requirement" })
-        || has_line_token(LineNeedle { line: line, needle: "compatibility" })
+        || has_line_token(LineNeedle { line, needle: "optional" })
+        || has_line_token(LineNeedle { line, needle: "requirements" })
+        || has_line_token(LineNeedle { line, needle: "requirement" })
+        || has_line_token(LineNeedle { line, needle: "compatibility" })
 }
 
 fn is_install_section_heading(line: &str) -> bool
 {
     let words = line.split_whitespace().count();
     return words <= SHORT_LINE_WORD_LIMIT
-        && (has_line_token(LineNeedle { line: line, needle: "install" })
-            || has_line_token(LineNeedle { line: line, needle: "installation" })
-            || has_line_token(LineNeedle { line: line, needle: "manual" }))
+        && (has_line_token(LineNeedle { line, needle: "install" })
+            || has_line_token(LineNeedle { line, needle: "installation" })
+            || has_line_token(LineNeedle { line, needle: "manual" }))
 }
 
 fn has_requirement(line: &str) -> bool
@@ -408,8 +408,8 @@ fn has_requirement(line: &str) -> bool
 
 fn has_optional_marker(line: &str) -> bool
 {
-    return has_line_token(LineNeedle { line: line, needle: "optional" })
-        || has_line_token(LineNeedle { line: line, needle: "bonus" })
+    return has_line_token(LineNeedle { line, needle: "optional" })
+        || has_line_token(LineNeedle { line, needle: "bonus" })
         || line.contains("for rosa")
         || line.contains("compatibility patch")
         || line.contains("if you want")
@@ -529,7 +529,7 @@ fn shortest_source(roots: BTreeSet<String>) -> Option<String>
 
 fn has_cleo_mention(line: &str) -> bool
 {
-    return has_line_token(LineNeedle { line: line, needle: "cleo" })
+    return has_line_token(LineNeedle { line, needle: "cleo" })
         || line.contains("cleo folder")
         || line.contains("cleo directory")
         || line.contains("cleo dir")

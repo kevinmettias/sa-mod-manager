@@ -73,7 +73,7 @@ fn is_text_document_extension(extension: &str) -> bool
 pub(crate) fn is_uninstall_path(path: &str) -> bool
 {
     return path
-        .split(|character: char| character == '/' || character == '\\')
+        .split(['/', '\\'])
         .filter(|segment| !segment.is_empty())
         .any(is_uninstall_name);
 }

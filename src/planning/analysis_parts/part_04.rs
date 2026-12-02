@@ -81,7 +81,7 @@ fn has_game_asset_folder_mention(mention: GameAssetFolderMention<'_>) -> bool
 {
     let line = mention.line;
     let folder = mention.folder;
-    return has_line_token(LineNeedle { line: line, needle: folder })
+    return has_line_token(LineNeedle { line, needle: folder })
         && (line.contains("folder") || line.contains("directory") || line.contains("copy"));
 }
 
@@ -95,7 +95,7 @@ fn has_line_path(line_path: LinePath<'_>) -> bool
 {
     let line = line_path.line;
     let path = line_path.path;
-    if has_line_token(LineNeedle { line: line, needle: path })
+    if has_line_token(LineNeedle { line, needle: path })
     {
         return true;
     }

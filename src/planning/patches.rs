@@ -588,7 +588,7 @@ mod tests
     {
         let text = "APC 1\nBUFFALO 2\nPOLICE 3\n";
         let outcome = apply_line_patches(
-            &text,
+            text,
             &[
                 patch(PatchOperation::ReplaceLine, Some("APC"), Some("APC 9")),
                 patch(PatchOperation::RemoveLine, Some("BUFFALO"), None),

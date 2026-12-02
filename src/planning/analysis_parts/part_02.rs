@@ -449,7 +449,7 @@ fn combined_readme_context(context: ReadmeContextParts<'_>) -> String
     {
         parts.push(paragraph);
     }
-    if !parts.iter().any(|part| *part == line)
+    if !parts.contains(&line)
     {
         parts.push(line);
     }

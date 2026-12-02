@@ -824,7 +824,7 @@ fn journal_value(text: &str, prefix: &str) -> Option<String>
     return text
         .lines()
         .find_map(|line| line.strip_prefix(prefix))
-        .map(|value| unescape_value(value));
+        .map(unescape_value);
 }
 
 /// Read the provenance JSONL, newest last. Malformed lines are skipped.

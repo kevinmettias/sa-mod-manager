@@ -182,7 +182,7 @@ fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Option<Instal
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "CLEO/cleo_plugins",
             },
             size,
@@ -209,7 +209,7 @@ fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> Option<Insta
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "CLEO/cleo_modules",
             },
             size,
@@ -235,7 +235,7 @@ fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Option<Install
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "CLEO/cleo_saves",
             },
             size,
@@ -260,7 +260,7 @@ fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Option<InstallC
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "CLEO/cleo_text",
             },
             size,
@@ -285,7 +285,7 @@ fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<InstallCandid
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "CLEO or game root",
             },
             size,
@@ -314,7 +314,7 @@ fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandida
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "game root or modloader/<mod>",
             },
             size,
@@ -335,9 +335,7 @@ fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<Insta
         return None;
     }
     let name = detection.parts[0];
-    if !crate::constants::loader_proxy_file_names()
-        .iter()
-        .any(|known| *known == name)
+    if !crate::constants::loader_proxy_file_names().contains(&name)
     {
         return None;
     }
@@ -422,7 +420,7 @@ fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<Inst
     let size = detection.size;
     let mut component_paths = BTreeSet::new();
     let mut notes = BTreeSet::new();
-    if lower.ends_with(".ini") && is_plugin_config_candidate(&lower)
+    if lower.ends_with(".ini") && is_plugin_config_candidate(lower)
     {
         component_paths.insert(Component::Asi);
         let note = "Config file should stay beside its matching ASI/plugin".to_string();
@@ -431,7 +429,7 @@ fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<Inst
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "same target as plugin",
             },
             size,
@@ -505,7 +503,7 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
     let size = detection.size;
     let mut component_paths = BTreeSet::new();
     let notes = BTreeSet::new();
-    if has_known_game_directory(&parts, detection.adapter)
+    if has_known_game_directory(parts, detection.adapter)
     {
         component_paths.insert(Component::ModLoaderContent);
         let source_root = root_before_known_game_directory(path, detection.adapter);
@@ -590,7 +588,7 @@ fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandida
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "modloader/<mod>",
             },
             size,
@@ -616,7 +614,7 @@ fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCand
         let metadata = CandidateMetadata { component_paths, notes };
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
-                source_root: source_root,
+                source_root,
                 target: "modloader/<mod>/data/script",
             },
             size,

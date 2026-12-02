@@ -100,14 +100,14 @@ pub(crate) fn modloader_folder_from_target(target: &str) -> Option<String>
 /// writes into it rather than assuming `Default`.
 pub(crate) fn modloader_active_profile(ini: &str) -> String
 {
-    return ini_value_in_section(IniLookup { ini: ini, section: "folder.config", key: "profile" }).unwrap_or_else(|| "Default".to_string());
+    return ini_value_in_section(IniLookup { ini, section: "folder.config", key: "profile" }).unwrap_or_else(|| "Default".to_string());
 }
 
 /// The `PriorityLimit` from `[Folder.Config]`, defaulting to 100 and floored at
 /// 2 so a spread of distinct priorities is always possible.
 pub(crate) fn modloader_priority_limit(ini: &str) -> i32
 {
-    return ini_value_in_section(IniLookup { ini: ini, section: "folder.config", key: "prioritylimit" })
+    return ini_value_in_section(IniLookup { ini, section: "folder.config", key: "prioritylimit" })
         .and_then(|value| value.parse::<i32>().ok())
         .unwrap_or(MODLOADER_DEFAULT_PRIORITY_LIMIT)
         .max(MODLOADER_PRIORITY_PAIR_DIVISOR_I32);

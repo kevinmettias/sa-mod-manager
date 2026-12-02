@@ -69,39 +69,6 @@ fn is_component_boundary(haystack: &str, position: usize) -> bool
         .unwrap_or(false);
 }
 
-#[cfg(test)]
-mod tests
-{
-    use super::*;
-    use crate::model::Component;
-
-    fn cleo_rule() -> ComponentRule
-    {
-        return ComponentRule {
-            component: Component::Cleo,
-            contains: vec!["cleo".to_string()],
-            prefixes: Vec::new(),
-            suffixes: Vec::new(),
-        };
-    }
-
-    #[test]
-    fn a_component_name_inside_a_longer_word_does_not_match()
-    {
-        let rule = cleo_rule();
-        assert!(
-            !is_component_rule_match(
-                "optional_mod_stuff/original_patch/custvehicleother.xtbl",
-                &rule
-            ),
-            "the tail of `vehicle` is not CLEO content"
-        );
-        assert!(is_component_rule_match("cleo/urbanize/urbanize.txd", &rule));
-        assert!(is_component_rule_match("data/cleo/script.cs", &rule));
-        assert!(is_component_rule_match("cleo_text/readme.txt", &rule));
-    }
-}
-
 fn has_any_prefix_match(lower: &str, prefixes: &[String]) -> bool
 {
     return prefixes
@@ -167,9 +134,7 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
         risks.insert(risk);
     }
     let file_name = lower.rsplit('/').next().unwrap_or(lower);
-    if crate::constants::loader_proxy_file_names()
-        .iter()
-        .any(|name| *name == file_name)
+    if crate::constants::loader_proxy_file_names().contains(&file_name)
     {
         let risk = "contains loader/proxy DLL files".to_string();
         risks.insert(risk);
@@ -187,5 +152,38 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
             "contains binary patches (apply them with the game's own patcher, not by copying)"
                 .to_string();
         risks.insert(risk);
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::model::Component;
+
+    fn cleo_rule() -> ComponentRule
+    {
+        return ComponentRule {
+            component: Component::Cleo,
+            contains: vec!["cleo".to_string()],
+            prefixes: Vec::new(),
+            suffixes: Vec::new(),
+        };
+    }
+
+    #[test]
+    fn a_component_name_inside_a_longer_word_does_not_match()
+    {
+        let rule = cleo_rule();
+        assert!(
+            !is_component_rule_match(
+                "optional_mod_stuff/original_patch/custvehicleother.xtbl",
+                &rule
+            ),
+            "the tail of `vehicle` is not CLEO content"
+        );
+        assert!(is_component_rule_match("cleo/urbanize/urbanize.txd", &rule));
+        assert!(is_component_rule_match("data/cleo/script.cs", &rule));
+        assert!(is_component_rule_match("cleo_text/readme.txt", &rule));
     }
 }

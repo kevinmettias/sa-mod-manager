@@ -117,8 +117,8 @@ fn load_journal_telemetry(
 
 fn journal_title(text: &str, path: &Path) -> String
 {
-    return telemetry_line_value(TelemetryLineKey { text: text, key: "profile" })
-        .or_else(|| telemetry_line_value(TelemetryLineKey { text: text, key: "package_id" }))
+    return telemetry_line_value(TelemetryLineKey { text, key: "profile" })
+        .or_else(|| telemetry_line_value(TelemetryLineKey { text, key: "package_id" }))
         .unwrap_or_else(|| file_name(&path.display().to_string()).to_string());
 }
 
@@ -179,11 +179,11 @@ fn add_run_mod_telemetry(summary: &mut TelemetrySummary, text: &str, created_uni
 
 fn accumulate_journal_file_counts(summary: &mut TelemetrySummary, text: &str)
 {
-    summary.copied_files += line_count(TelemetryLinePattern { text: text, pattern: "copy=" });
-    summary.new_files += line_count(TelemetryLinePattern { text: text, pattern: "new=" });
-    summary.overwritten_files += line_count(TelemetryLinePattern { text: text, pattern: "backup=" });
-    summary.blocked_bootstrap += line_count(TelemetryLinePattern { text: text, pattern: "blocked_bootstrap=" });
-    summary.missing_sources += line_count(TelemetryLinePattern { text: text, pattern: "missing_source=" });
+    summary.copied_files += line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    summary.new_files += line_count(TelemetryLinePattern { text, pattern: "new=" });
+    summary.overwritten_files += line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    summary.blocked_bootstrap += line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
+    summary.missing_sources += line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
 }
 
 /// Append the recorded exit status and duration to a run's event detail, when an
@@ -201,13 +201,13 @@ fn run_event_detail(text: &str, outcome: Option<&RunOutcome>) -> String
 
 fn add_install_mod_telemetry(summary: &mut TelemetrySummary, text: &str, created_unix: u64)
 {
-    let Some(package_id) = telemetry_line_value(TelemetryLineKey { text: text, key: "package_id" }) else {
+    let Some(package_id) = telemetry_line_value(TelemetryLineKey { text, key: "package_id" }) else {
         return;
     };
-    let copies = line_count(TelemetryLinePattern { text: text, pattern: "copy=" });
-    let backups = line_count(TelemetryLinePattern { text: text, pattern: "backup=" });
-    let missing = line_count(TelemetryLinePattern { text: text, pattern: "missing_source=" });
-    let blocked = line_count(TelemetryLinePattern { text: text, pattern: "blocked_bootstrap=" });
+    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
+    let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
     upsert_mod_telemetry(summary, &package_id, |mod_row| {
         mod_row.installs += 1;
         mod_row.copied_files += copies;
@@ -380,11 +380,11 @@ fn upsert_mod_telemetry(
 
 fn journal_event_detail(text: &str) -> String
 {
-    let copies = line_count(TelemetryLinePattern { text: text, pattern: "copy=" });
-    let new_files = line_count(TelemetryLinePattern { text: text, pattern: "new=" });
-    let backups = line_count(TelemetryLinePattern { text: text, pattern: "backup=" });
-    let blocked = line_count(TelemetryLinePattern { text: text, pattern: "blocked_bootstrap=" });
-    let missing = line_count(TelemetryLinePattern { text: text, pattern: "missing_source=" });
+    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let new_files = line_count(TelemetryLinePattern { text, pattern: "new=" });
+    let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
+    let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
+    let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
     return format!(
         "{copies} copied, {new_files} new, {backups} overwritten, {blocked} blocked, {missing} missing"
     );

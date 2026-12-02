@@ -15,26 +15,26 @@ fn categorize_by_path(lower: &str) -> ContentCategory
     {
         ContentCategory::Img
     }
-    else if lower.ends_with(".gxt") || has_segment_needle(SegmentNeedle { lower: lower, needle: "text" })
+    else if lower.ends_with(".gxt") || has_segment_needle(SegmentNeedle { lower, needle: "text" })
     {
         ContentCategory::Text
     }
-    else if lower.ends_with(".ifp") || has_segment_needle(SegmentNeedle { lower: lower, needle: "anim" })
+    else if lower.ends_with(".ifp") || has_segment_needle(SegmentNeedle { lower, needle: "anim" })
     {
         ContentCategory::Anim
     }
-    else if has_segment_needle(SegmentNeedle { lower: lower, needle: "audio" }) || lower.ends_with(".ogg")
+    else if has_segment_needle(SegmentNeedle { lower, needle: "audio" }) || lower.ends_with(".ogg")
     {
         ContentCategory::Audio
     }
-    else if has_segment_needle(SegmentNeedle { lower: lower, needle: "models" })
+    else if has_segment_needle(SegmentNeedle { lower, needle: "models" })
     {
         ContentCategory::Models
     }
     else if lower.ends_with(".scm") || lower.ends_with(".cm")
     {
         ContentCategory::Script
-    } else if has_segment_needle(SegmentNeedle { lower: lower, needle: "data" })
+    } else if has_segment_needle(SegmentNeedle { lower, needle: "data" })
         || lower.ends_with(".dat")
         || lower.ends_with(".ide")
         || lower.ends_with(".ipl")
@@ -175,7 +175,7 @@ pub(crate) fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
         }
         if in_priority_section
         {
-            apply_modloader_priority_value(ModLoaderPriorityEntry { key: key, value: value }, &mut priorities);
+            apply_modloader_priority_value(ModLoaderPriorityEntry { key, value }, &mut priorities);
         }
     }
     return priorities;

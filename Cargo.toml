@@ -3,6 +3,16 @@ name = "sa-mod-manager"
 version = "0.1.0"
 edition = "2024"
 
+[lints.clippy]
+# House style, enforced by the lint gate: functions exit with explicit
+# `return expr;`, and control flow keeps Allman braces and guard-clause nesting
+# rather than collapsed `if`/`else if` chains. Clippy's suggestions for those
+# conflict with the style rules, so they stay off; the remaining clippy lints
+# still apply.
+needless_return = "allow"
+collapsible_if = "allow"
+collapsible_else_if = "allow"
+
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
 rfd = "0.15"

@@ -526,8 +526,8 @@ fn declared_metadata_round_trips_through_import()
     let game = root.display().to_string();
     run(&root, &["init", "--game", &game]);
     let mut plugin_data = Vec::new();
-    for master in ["Skyrim.esm"]
     {
+        let master = "Skyrim.esm";
         plugin_data.extend_from_slice(b"MAST");
         let mut name = master.as_bytes().to_vec();
         name.push(0);

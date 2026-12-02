@@ -121,8 +121,8 @@ fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
             infrastructure_item(
                 game_root,
                 InfrastructureItemCheck {
-                    label: label,
-                    relative: relative,
+                    label,
+                    relative,
                 },
             )
         })
@@ -134,8 +134,8 @@ fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
         let item = infrastructure_item(
             game_root,
             InfrastructureItemCheck {
-                label: label,
-                relative: relative,
+                label,
+                relative,
             },
         );
         items.push(item);

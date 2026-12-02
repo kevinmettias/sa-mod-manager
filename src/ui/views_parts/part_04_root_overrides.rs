@@ -85,11 +85,11 @@
         if enabled_changed
         {
             let state = ProfileRootEnabledState::from_bool(enabled);
-            self.set_profile_root_enabled(ProfileRootToggle { mod_id: mod_id, source: &root.source, state: state });
+            self.set_profile_root_enabled(ProfileRootToggle { mod_id, source: &root.source, state });
         }
         if let Some(target) = save_target
         {
-            self.save_profile_root_target(ProfileRootTargetEdit { mod_id: mod_id, source: &root.source, target: &target });
+            self.save_profile_root_target(ProfileRootTargetEdit { mod_id, source: &root.source, target: &target });
             self.profile_root_target_edits.remove(&key);
         }
     }

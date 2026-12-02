@@ -730,7 +730,7 @@ fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
         return false;
     }
     let is_boundary = |character: Option<char>| {
-        character.map_or(true, |character| !character.is_ascii_alphanumeric())
+        character.is_none_or(|character| !character.is_ascii_alphanumeric())
     };
     let mut start = 0;
     while let Some(position) = line_lower[start..].find(stem)

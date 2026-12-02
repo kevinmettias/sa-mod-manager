@@ -130,9 +130,9 @@ fn merge_root_field(
     }
 }
 
-fn root_map<'a>(
-    roots: Option<&'a serde_json::Value>,
-) -> BTreeMap<String, &'a serde_json::Value>
+fn root_map(
+    roots: Option<&serde_json::Value>,
+) -> BTreeMap<String, &serde_json::Value>
 {
     return roots
         .and_then(serde_json::Value::as_array)

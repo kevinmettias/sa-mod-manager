@@ -19,7 +19,7 @@ pub(crate) fn list_profiles(game_root: &Path) -> Result<(), AppError>
 fn profile_files(profiles: &Path) -> Result<Vec<PathBuf>, AppError>
 {
     let mut found = Vec::new();
-    for entry in fs::read_dir(&profiles)?
+    for entry in fs::read_dir(profiles)?
     {
         let entry = entry?;
         let path = entry.path();
