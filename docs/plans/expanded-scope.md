@@ -344,7 +344,15 @@ ergonomic environment", with xvpe providing code injection later.
   in the smoke suite (plan sees a file added after linking);
 - integration points for xvpe are future work; the manager should expose a
   stable "deploy this profile / run this executable / collect the journal and
-  diagnostics" surface that xvpe (or any tool) can drive.
+  diagnostics" surface that xvpe (or any tool) can drive. First slice landed:
+  `prepare-run --json` returns `{profile, journal, overrides, launched,
+  launch_args}` on stdout (logs stay on stderr), so a driver can deploy, keep
+  the journal path for `cleanup-run`, and see exactly which preflight blockers
+  `--force` waived. A launching run reports `launched: true` and the arguments
+  it used; its outcome is already recorded for `last-run --json`. Verified on
+  the real GTA IV stress profile: a `--force --no-save-backup --json` deploy
+  printed the journal plus all 21 review overrides, then `cleanup-run` rolled
+  back and the journal was removed. Unit and smoke tests cover the report.
 
 ### E6. External manager integration (GTA/SR now, others later)
 

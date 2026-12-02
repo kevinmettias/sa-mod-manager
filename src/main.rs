@@ -76,6 +76,7 @@ mod prelude
         is_mergeable_game_resource_file, cached_content_hash, flush_hash_cache,
         locate_source_for_target, modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
+        PrepareRunReport,
         print_install_plan, read_modloader_log, read_modloader_priorities,
         rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
         winner_claims, winner_pattern_matches,

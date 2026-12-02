@@ -2782,3 +2782,16 @@ winner (dry run only). The smoke test covers the recorded patch count and the
 saved recipe. The CLI preset block moved the foreign-manager handlers to
 part_02 and split the preset smoke tests into `smoke_presets.rs` to stay under
 the 1500-line gate. Tests 526 unit + 50 smoke; clippy 0; gate 397.
+
+`prepare-run --json` now gives tools a machine-readable deploy result:
+`{profile, journal, overrides, launched, launch_args}` on stdout (log lines
+stay on stderr). A driver can materialize a profile, keep the journal path for
+`cleanup-run`, and see every preflight blocker `--force` waived; a launching
+run reports `launched: true` and the arguments used, with its outcome already
+available through `last-run --json`. `prepare_run` accordingly returns a
+`PrepareRunReport`. Verified on the real GTA IV stress profile: a
+`prepare-run stress-test --force --no-save-backup --json` printed the journal
+and all 21 review overrides, `cleanup-run` rolled the 27-file probe back
+completely, doctor stayed clean, and the probe journal was removed. Unit test
+asserts the report names a real journal for a materializing run; the smoke
+suite parses the CLI JSON. Tests 527 unit + 50 smoke; clippy 0; gate 397.

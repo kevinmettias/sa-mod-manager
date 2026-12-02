@@ -101,7 +101,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-all-off <profile>        Disable every mod (vanilla mode)",
     "  profile-all-on <profile>         Enable every mod in a profile",
     "  plan-run [profile] [--json] [--game]   Preview files, sizes and overwrites without writing",
-    "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--force] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile; --force overrides preflight blockers",
+    "  prepare-run [profile] [--launch] [--no-modloader-profile] [--activate] [--force] [--json] [--game]   Materialize a profile (default: active); --activate sets the managed ModLoader profile; --force overrides preflight blockers; --json reports the journal and overrides",
     "  cleanup-run <journal> [--keep-ini] [--game]   Remove temporary materialized files",
     "  extract-stage <package> [options] Extract package into managed staging only",
     "  rollback <journal> [--game path] Restore a recorded install transaction",

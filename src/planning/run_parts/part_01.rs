@@ -46,11 +46,26 @@ impl Default for PrepareRunOptions
     }
 }
 
+/// What a `prepare-run` did, for machine-readable callers: the CLI's `--json`
+/// output and tools driving the manager (xvpe, watch scripts). A materializing
+/// run leaves the journal for `cleanup-run`; a launching run rolls it back.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PrepareRunReport
+{
+    pub(crate) profile: String,
+    pub(crate) journal: String,
+    /// Blockers the run proceeded past because of `--force`.
+    pub(crate) overrides: Vec<String>,
+    pub(crate) launched: bool,
+    /// Arguments the game was launched with; empty when only materializing.
+    pub(crate) launch_args: Vec<String>,
+}
+
 pub(crate) fn prepare_run(
     game_root: &Path,
     profile_name: &str,
     options: PrepareRunOptions,
-) -> Result<(), AppError>
+) -> Result<PrepareRunReport, AppError>
 {
     let preflight = preflight_profile(game_root, profile_name, options.force)?;
     if preflight.is_blocked()
@@ -111,7 +126,13 @@ pub(crate) fn prepare_run(
             "run prepared; launch the game, then restore with `sa-mod-manager cleanup-run {}`",
             journal_path.display()
         );
-        return Ok(());
+        return Ok(PrepareRunReport {
+            profile: profile_name.to_string(),
+            journal: journal_path.display().to_string(),
+            overrides: preflight.overrides,
+            launched: false,
+            launch_args: Vec::new(),
+        });
     }
     let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
     // Activate the manager-owned ModLoader profile written during materialize so
@@ -149,8 +170,16 @@ pub(crate) fn prepare_run(
     record_run_outcome(outcome_context, &status_result);
     let launch_result = interpret_launch_status(status_result);
     let rollback_result = rollback_journal(&journal_path, game_root);
+    let report = PrepareRunReport {
+        profile: profile_name.to_string(),
+        journal: journal_path.display().to_string(),
+        overrides: preflight.overrides,
+        launched: true,
+        launch_args,
+    };
     launch_result?;
-    return rollback_result;
+    rollback_result?;
+    return Ok(report);
 }
 
 struct RunOutcomeContext<'a>

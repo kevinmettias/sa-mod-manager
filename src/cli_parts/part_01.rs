@@ -1157,6 +1157,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     let mut modloader_profile = true;
     let mut activate = false;
     let mut force = false;
+    let mut json = false;
     let mut rest = Vec::new();
     for arg in arguments
     {
@@ -1168,6 +1169,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             "--activate" => activate = true,
             "--no-activate" => activate = false,
             "--force" => force = true,
+            "--json" => json = true,
             "--no-save-backup" => save_overrides.mode = Some(SaveBackupMode::Off),
             _ if profile.is_none() && !arg.starts_with("--") => profile = Some(arg),
             _ => rest.push(arg),
@@ -1182,7 +1184,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
     // The snapshot is taken inside the run, after preflight and the launch
     // target pass but before materializing or starting the game: a refused run
     // takes none, and `--launch` cannot race the game's own save writes.
-    prepare_run(
+    let report: PrepareRunReport = prepare_run(
         &game_root,
         &profile_name,
         PrepareRunOptions {
@@ -1193,6 +1195,12 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             save_policy: Some(policy),
         },
     )?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize prepare-run report: {err}")))?;
+        println!("{text}");
+    }
     return Ok(());
 }
 

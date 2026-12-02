@@ -48,6 +48,48 @@
     }
 
     #[test]
+    fn prepare_run_reports_the_journal_for_a_materializing_run()
+    {
+        let game_root = test_root("prepare_report");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        fs::write(source.join("payload").join("m.txt"), "m").expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        ensure_state(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+
+        let report = prepare_run(&game_root, "default", PrepareRunOptions::default())
+            .expect("a materializing prepare run succeeds");
+
+        assert_eq!(report.profile, "default");
+        assert!(!report.launched);
+        assert!(report.overrides.is_empty());
+        assert!(report.launch_args.is_empty());
+        assert!(
+            Path::new(&report.journal).is_file(),
+            "the report names the journal it left in place: {}",
+            report.journal
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it"); // error-type: allow included only from cfg(test) harness code
+    }
+
+    #[test]
     fn user_modloader_flags_suppress_our_modprof()
     {
         // A user who set any ModLoader mode keeps it; we don't append a dead -modprof.

@@ -58,6 +58,26 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
         "incremental run copied files: {second}"
     );
 
+    // A machine-readable deploy report names the journal a tool can hand back
+    // to cleanup-run and the arguments a launched run would use.
+    let report = run(
+        &root,
+        &[
+            "prepare-run",
+            "smoke",
+            "--json",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&report.stdout).expect("parse prepare-run report");
+    assert_eq!(report["profile"], "smoke");
+    assert_eq!(report["launched"], false);
+    assert_eq!(report["launch_args"].as_array().map(Vec::len), Some(0));
+    let journal = report["journal"].as_str().expect("report names a journal");
+    assert!(PathBuf::from(journal).is_file(), "{journal}");
+
     // Clean newest first, then the activation run.
     let mut journals: Vec<PathBuf> = fs::read_dir(root.join(".sa-mod-manager").join("journals"))
         .expect("journals")

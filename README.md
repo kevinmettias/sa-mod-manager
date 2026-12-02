@@ -333,6 +333,8 @@ cargo run -- cleanup-run ".sa-mod-manager\journals\<run-transaction>.journal"
 cargo run -- prepare-run vanilla-plus --launch
 # If the managed ModLoader profile causes a launch failure:
 cargo run -- prepare-run vanilla-plus --launch --no-modloader-profile
+# A tool (watch script, xvpe) can read the journal path and forced overrides:
+cargo run -- prepare-run vanilla-plus --json
 ```
 
 `import` extracts the package once into `.sa-mod-manager/library/<mod>/source` and writes a matching `.sa-mod-manager/mods/<mod>/mod.json`. `prepare-run` reads `.sa-mod-manager/profiles/<profile>.json`, sorts enabled mods by `load_order`, reads each mod JSON, then copies the configured source roots from the pre-extracted library into the configured game targets. Later mods overwrite earlier mods according to load order. Every file change is journaled so cleanup can remove new files and restore overwritten files. By default `prepare-run` only materializes; launch the game yourself, then run `cleanup-run`. Pass `--launch` to have the manager launch and wait, and add `--no-modloader-profile` to omit the managed `-modprof` argument when a ModLoader build rejects it.
