@@ -570,3 +570,45 @@ impl SanAndreasModUi
         self.refresh_saves();
     }
 }
+
+impl SanAndreasModUi
+{
+    /// Load the profile's winner/loser conflict pairs for the center panel's
+    /// order tools. One content scan per request, never per frame.
+    pub(super) fn load_conflict_pairs(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match collect_mod_conflict_summary(&game_root, &profile)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = format!("{profile}: {} conflict pair(s)", report.pairs.len());
+                self.conflict_pairs = Some(report.pairs);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Move a pair's loser after its winner, then reload the pairs so the new
+    /// order is reflected immediately.
+    pub(super) fn prefer_conflict_pair(&mut self, winner: &str, loser: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match prefer_conflict_copy(&game_root, &profile, winner, loser)
+        {
+            Ok(()) => self.after_prefer_conflict(winner, loser),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    fn after_prefer_conflict(&mut self, winner: &str, loser: &str)
+    {
+        self.last_error = None;
+        self.status = format!("{loser} now loads after {winner}");
+        self.refresh();
+        self.load_conflict_pairs();
+    }
+}

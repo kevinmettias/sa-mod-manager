@@ -2170,3 +2170,23 @@ vanishing from every count. The printed summary names all three buckets; the
 identical-copies smoke fixture gained the differing `other.wdr` assertion
 (unreviewed 1) and the cdiff fixture asserts the two zero buckets. Tests 492
 unit + 48 smoke; clippy 0 warnings; gate 398.
+
+A conflict pair is now actionable, not just readable. `conflict-prefer
+<profile> <winner> <loser>` moves the losing mod immediately after the
+winning one in the profile's load order (every other mod keeps its relative
+position), so the loser's copies win the pair's shared files on the next run;
+unknown mods and identical arguments are refused. The center panel gained a
+**Conflict pairs (load order)** section: "Show pairs" loads the profile's
+`conflicts --by-mod` pairs on request (one content scan, never per frame) and
+each row offers `Prefer <loser>`, which applies the same move and reloads the
+pair list — the ergonomic version of reading the CLI report and hand-editing
+order. Unit test proves the move rewrites the loser after the winner and that
+an unknown mod is refused; the cdiff smoke test runs `conflict-prefer`, then
+sees the pair flip (`a beats b`) in the next `--by-mod --json`. A 6-second
+live UI render against the real SA install produced no stderr. Two gate
+events from the growth were fixed rather than baselined: the actions part
+crossed 1500 lines (the two new methods moved to part_05) and the new
+`Ok(())` match arm held four statements (success body extracted to
+`after_prefer_conflict`). No stress profile was reordered by the
+verification; only the throwaway fixtures were. Tests 493 unit + 48 smoke;
+clippy 0 warnings; gate 398.

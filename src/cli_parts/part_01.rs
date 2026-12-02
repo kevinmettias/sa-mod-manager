@@ -270,6 +270,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "conflicts" => handle_conflicts_command(arguments),
+        "conflict-prefer" => handle_conflict_prefer_command(arguments),
         "preset" => handle_preset_command(arguments),
         "compose" => handle_compose_command(arguments),
         "assets" => handle_assets_command(arguments),

@@ -1,4 +1,8 @@
 ﻿
+/// Conflict pairs the center panel lists before pointing at the CLI for the
+/// rest; a 160-file profile can have dozens of distinct pairs.
+const CONFLICT_PAIR_ROWS_SHOWN: usize = 20;
+
 impl SanAndreasModUi
 {
     /// The left filters column (MO2's Categories/filters pane): narrows the mod
@@ -274,9 +278,77 @@ impl SanAndreasModUi
                 self.solve_load_order();
             }
         });
+        self.conflict_pair_panel(ui);
         let visible = self.compute_visible_mods(&entries);
         self.profile_mod_order_list(ui, &entries, visible.as_ref());
         self.profile_root_overrides_panel(ui, &entries);
+    }
+
+    /// Winner/loser conflict pairs for the profile, with a button per pair that
+    /// moves the losing mod after the winning one. Loaded on request (one
+    /// content scan), never recomputed per frame.
+    fn conflict_pair_panel(&mut self, ui: &mut egui::Ui)
+    {
+        let mut load = false;
+        let mut prefer: Option<(String, String)> = None;
+        egui::CollapsingHeader::new("Conflict pairs (load order)")
+            .id_salt("conflict_pair_panel")
+            .default_open(false)
+            .show(ui, |ui| {
+                load = ui
+                    .button("Show pairs")
+                    .on_hover_text(
+                        "Winner/loser pairs across conflicting files; moving the loser after the winner flips those files",
+                    )
+                    .clicked();
+                let Some(pairs) = self.conflict_pairs.as_ref() else {
+                    return;
+                };
+                if pairs.is_empty()
+                {
+                    ui.weak("No conflicting file pairs in this profile.");
+                    return;
+                }
+                egui::ScrollArea::vertical()
+                    .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for pair in pairs.iter().take(CONFLICT_PAIR_ROWS_SHOWN)
+                        {
+                            ui.horizontal(|ui| {
+                                let clicked = ui
+                                    .small_button(format!("Prefer {}", pair.loser))
+                                    .on_hover_text(
+                                        "Move the losing mod after the winning one so its copies win the pair's shared files",
+                                    )
+                                    .clicked();
+                                if clicked
+                                {
+                                    prefer = Some((pair.winner.clone(), pair.loser.clone()));
+                                }
+                                ui.monospace(format!(
+                                    "{} beats {} on {} file(s)",
+                                    pair.winner, pair.loser, pair.files
+                                ));
+                            });
+                        }
+                        if pairs.len() > CONFLICT_PAIR_ROWS_SHOWN
+                        {
+                            ui.weak(format!(
+                                "{} more pair(s); `conflicts --by-mod` lists all",
+                                pairs.len() - CONFLICT_PAIR_ROWS_SHOWN
+                            ));
+                        }
+                    });
+            });
+        if load
+        {
+            self.load_conflict_pairs();
+        }
+        if let Some((winner, loser)) = prefer
+        {
+            self.prefer_conflict_pair(&winner, &loser);
+        }
     }
 
     /// The right detail pane: a top tab strip over the secondary views. The mod

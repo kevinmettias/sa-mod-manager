@@ -961,6 +961,20 @@ fn handle_oiv_export_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Apply one conflict-pair decision: the losing mod is moved immediately after
+/// the winning one, so its copies win their shared files on the next run.
+fn handle_conflict_prefer_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = safe_name(&cursor.required("profile name")?);
+    let winner = cursor.required("winning mod id")?;
+    let loser = cursor.required("losing mod id")?;
+    let game_root = game_root_from_cli_arguments(cursor)?;
+    prefer_conflict_copy(&game_root, &profile, &winner, &loser)?;
+    println!("profile {profile}: {loser} now loads after {winner}");
+    return Ok(());
+}
+
 fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut profile: Option<String> = None;

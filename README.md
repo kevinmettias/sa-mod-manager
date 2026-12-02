@@ -237,6 +237,7 @@ checklist for adding a game.
 # byte-identical copies and the remaining binary/unreadable ones are counted apart
 cargo run -- conflicts <profile> --diff --limit 100
 cargo run -- conflicts <profile> --by-mod   # wins/losses per mod and winner/loser pairs, for order decisions
+cargo run -- conflict-prefer <profile> <winner> <loser>   # move the loser after the winner
 cargo run -- explain "data/handling.dat" --diff --profile <profile>
 cargo run -- explain "data/handling.dat" --patch-template --profile <profile>
 # Per-setting manual patching from the diff: profile-patch --op set-key ...

@@ -509,6 +509,22 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     let printed = String::from_utf8_lossy(&text.stdout);
     assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
     assert!(printed.contains("b beats a on 1 file(s)"), "{printed}");
+
+    // Prefer the losing copy: the loser moves after the winner and the pair
+    // flips on the next review.
+    run(
+        &root,
+        &["conflict-prefer", "cdiff", "b", "a", "--game", game],
+    );
+    let flipped_raw = run(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],
+    );
+    let flipped: serde_json::Value =
+        serde_json::from_slice(&flipped_raw.stdout).expect("parse flipped summary");
+    assert_eq!(flipped["pairs"][0]["winner"], "a");
+    assert_eq!(flipped["pairs"][0]["loser"], "b");
+    assert_eq!(flipped["pairs"][0]["files"], 1);
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

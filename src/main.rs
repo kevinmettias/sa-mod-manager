@@ -113,7 +113,7 @@ mod prelude
         diff_profile_preset, mix_profile_preset,
         apply_compat_fixes, collect_conflict_differences, collect_manual_step_collisions,
         collect_manual_step_inventory, collect_manual_step_targets, collect_profile_conflicts,
-        collect_mod_conflict_summary, ModConflictReport,
+        collect_mod_conflict_summary, ConflictPairSummary, ModConflictReport, prefer_conflict_copy,
         losing_differences_for_mod,
         single_value_patch_document, clear_step_choice, set_step_choice,
         apply_step_suggestions, suggest_step_choices,

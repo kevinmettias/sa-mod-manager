@@ -185,7 +185,11 @@ patch:
    from, sorted by file count — the smallest actionable ordering unit (on GTA
    IV, `gtaiv.eflc.fusionfix-v5.1.2 beats fusion_fix-234-… on 117 file(s)`
    twice over, which is the whole FusionFix-version decision in two lines).
-   The mod-details Conflicts tab shows the same
+   Each pair has an explicit action: `conflict-prefer <profile> <winner>
+   <loser>` moves the loser immediately after the winner (every other mod
+   keeps its relative position), and the center panel's **Conflict pairs**
+   section lists the pairs with a `Prefer <loser>` button per row, loading
+   on request so no content scan runs per frame. The mod-details Conflicts tab shows the same
    evidence inline: each overwritten file has a **Values** button that loads
    this mod's losing keyed lines (winner line number and text beside its own)
    beneath the header, capped at 40 lines; "Keep mine" and the preview draw

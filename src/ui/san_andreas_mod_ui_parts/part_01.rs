@@ -237,6 +237,9 @@ pub(super) struct SanAndreasModUi
     pub(super) preset_diff: Option<PresetProfileDifference>,
     /// The profile's key=value configs, loaded on request by the remix form.
     pub(super) profile_configs: Option<Vec<ProfileConfig>>,
+    /// Winner/loser conflict pairs for the selected profile, loaded on request
+    /// by the center panel's order tools (never recomputed per frame).
+    pub(super) conflict_pairs: Option<Vec<ConflictPairSummary>>,
     /// Last baseline create/diff result, shown in Health.
     pub(super) baseline_summary: Option<String>,
     /// Last plan-run preview, shown in the Play panel.

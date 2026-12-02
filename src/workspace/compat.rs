@@ -452,6 +452,55 @@ fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSu
     return pairs;
 }
 
+/// Move `loser` immediately after `winner` in the profile's load order, so the
+/// loser's copies win the files the pair shares (profile `winners` overrides
+/// still take precedence). The explicit human action behind a conflict pair;
+/// every other mod keeps its relative position.
+pub(crate) fn prefer_conflict_copy(
+    game_root: &Path,
+    profile_name: &str,
+    winner: &str,
+    loser: &str,
+) -> Result<(), AppError>
+{
+    if winner == loser
+    {
+        return Err(AppError::Usage(
+            "a conflict pair needs two different mods".to_string(),
+        ));
+    }
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let mut ordered: Vec<(i32, String)> = profile
+        .mods
+        .iter()
+        .map(|entry| (entry.load_order, entry.id.clone()))
+        .collect();
+    ordered.sort();
+    let mut ids: Vec<String> = ordered.into_iter().map(|(_, id)| id).collect();
+    let Some(loser_index) = ids.iter().position(|id| id == loser) else {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no mod `{loser}`"
+        )));
+    };
+    if !ids.iter().any(|id| id == winner)
+    {
+        return Err(AppError::Usage(format!(
+            "profile {profile_name} has no mod `{winner}`"
+        )));
+    }
+    let moved = ids.remove(loser_index);
+    let winner_index = ids
+        .iter()
+        .position(|id| id == winner)
+        .expect("the winner remains after removing a different mod");
+    ids.insert(winner_index + 1, moved);
+    set_profile_mod_order_list(game_root, profile_name, &ids)?;
+    return Ok(());
+}
+
 fn summarize_conflicts(conflicts: &[ProfileConflict]) -> Vec<ModConflictSummary>
 {
     let mut counts: BTreeMap<String, ModConflictSummary> = BTreeMap::new();
@@ -1828,6 +1877,59 @@ mod tests
         assert_eq!(pairs[1].winner, "c");
         assert_eq!(pairs[1].loser, "a");
         assert_eq!(pairs[1].files, 1);
+    }
+
+    #[test]
+    fn preferring_a_pair_moves_the_loser_after_the_winner()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-prefer-pair-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture");
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        let profile = serde_json::json!({
+            "version": 1,
+            "name": "p",
+            "mods": [
+                {"id": "b", "enabled": true, "load_order": 0, "config": "b.json"},
+                {"id": "a", "enabled": true, "load_order": 1, "config": "a.json"},
+            ]
+        });
+        let profile_path = profiles.join("p.json");
+        fs::write(
+            &profile_path,
+            serde_json::to_string_pretty(&profile).expect("serialize profile"),
+        )
+        .expect("write profile");
+
+        // a currently wins; preferring b moves b after a.
+        prefer_conflict_copy(&root, "p", "a", "b").expect("prefer the losing copy");
+        let written: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&profile_path).expect("read profile"))
+                .expect("parse profile");
+        let mods = written["mods"].as_array().expect("mods");
+        let a_order = mods
+            .iter()
+            .find(|entry| entry["id"] == "a")
+            .expect("a entry")["load_order"]
+            .as_i64()
+            .expect("a order");
+        let b_order = mods
+            .iter()
+            .find(|entry| entry["id"] == "b")
+            .expect("b entry")["load_order"]
+            .as_i64()
+            .expect("b order");
+        assert!(b_order > a_order, "b must load after a: {written}");
+
+        let missing = prefer_conflict_copy(&root, "p", "a", "absent")
+            .expect_err("unknown loser refused")
+            .to_string();
+        assert!(missing.contains("absent"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
