@@ -69,6 +69,7 @@ pub(crate) fn build_install_plan_with(
                 report,
                 index: &index,
                 options,
+                package_id: &package_id,
                 auto_confidence: thresholds.auto,
             },
             &mut collections,
@@ -91,6 +92,7 @@ struct PlanReadmeContext<'a>
     report: &'a PackageReport,
     index: &'a SourceStatsIndex,
     options: &'a CommandOptions,
+    package_id: &'a str,
     auto_confidence: f32,
 }
 fn build_plan_warnings(report: &PackageReport) -> Vec<String>
@@ -177,10 +179,11 @@ fn add_readme_operations(
     collections: &mut PlanBuildCollections,
 ) -> usize
 {
+    let folder_roots = readme_folder_roots(&context);
     let mut count = 0;
     for instruction in &context.report.readme_instructions
     {
-        if should_push_readme_operation(instruction, &context, collections)
+        if should_push_readme_operation(instruction, &context, &folder_roots, collections)
         {
             count += 1;
         }
@@ -188,9 +191,54 @@ fn add_readme_operations(
     return count;
 }
 
+/// A folder the author names as one install root, with the destination kind the
+/// sentence gives it. Per-file sentences inside such a folder are notes about
+/// one file, not a competing placement: without this the note dismantles the
+/// author's folder into one operation per file.
+struct ReadmeFolderRoot
+{
+    source: String,
+    kind: TargetKind,
+}
+
+fn readme_folder_roots(context: &PlanReadmeContext<'_>) -> Vec<ReadmeFolderRoot>
+{
+    let mut roots = Vec::new();
+    for instruction in &context.report.readme_instructions
+    {
+        if !matches!(instruction.action, ReadmeAction::Copy)
+            || instruction.confidence < context.auto_confidence
+        {
+            continue;
+        }
+        let (Some(source), Some(target)) = (instruction.source.as_deref(), instruction.target.as_deref())
+        else
+        {
+            continue;
+        };
+        let source = normalize_path(source);
+        // A whole-package sentence ("extract everything") is generic guidance,
+        // and one file is not a folder.
+        if source == "." || source_is_a_file(&source, &context.report.entries)
+        {
+            continue;
+        }
+        if context.index.stats(&source).file_count < 2
+        {
+            continue;
+        }
+        roots.push(ReadmeFolderRoot {
+            source,
+            kind: readme_target_kind(target),
+        });
+    }
+    return roots;
+}
+
 fn should_push_readme_operation(
     instruction: &ReadmeInstruction,
     context: &PlanReadmeContext<'_>,
+    folder_roots: &[ReadmeFolderRoot],
     collections: &mut PlanBuildCollections,
 ) -> bool
 {
@@ -229,8 +277,36 @@ fn should_push_readme_operation(
         return false;
     }
     let target_kind = readme_target_kind(&target);
+    // An author-named folder root outranks a note about one file inside it when
+    // the note moves that file to a different kind of destination (usually the
+    // game root); otherwise the note adds a side copy and stands.
+    if let Some(folder) = folder_roots
+        .iter()
+        .find(|folder| source_strictly_contains(&folder.source, &source))
+    {
+        if folder.kind != target_kind
+        {
+            collections.warnings.push(format!(
+                "readme instruction skipped: the readme names {} as one install root, and this sentence moves one file inside it to a different target: {}",
+                folder.source, instruction.text
+            ));
+            return false;
+        }
+    }
     let target_root = match path_from_package_root(&target) {
-        Ok(path) => context.options.game_root.join(path),
+        Ok(path) => {
+            if is_canonical_readme_target(&target)
+            {
+                // Canonical loader words resolve through the adapter so a bare
+                // "modloader" lands in the manager's own package folder, the
+                // same target the detector candidates use.
+                target_root_for(&target_kind, &context.options.game_root, context.package_id)
+            }
+            else
+            {
+                context.options.game_root.join(path)
+            }
+        }
         Err(err) => {
             collections
                 .warnings
@@ -272,14 +348,23 @@ fn should_push_readme_operation(
     if !overlapping.is_empty()
     {
         // The readme confirms an existing root: keep one operation and attach
-        // the prose as evidence.
-        if let Some(existing) = collections.operations.iter_mut().find(|operation| {
+        // the prose as evidence. Naming a source as one destination also
+        // resolves that source's other candidate placements — they are
+        // alternatives, not additional copies.
+        let confirmed = collections.operations.iter().position(|operation| {
             same_source_root(&operation.source_root, &source)
                 && operation.target_kind == target_kind
                 && same_target_root(&operation.target_root, &target_root)
-        })
+        });
+        if let Some(index) = confirmed
         {
-            existing.notes.extend(notes);
+            collections.operations[index].notes.extend(notes);
+            drop_alternative_source_operations(
+                collections.operations,
+                collections.warnings,
+                &source,
+                &target_root,
+            );
             collections.warnings.push(format!(
                 "readme instruction confirms package layout: {}",
                 instruction.text
@@ -287,10 +372,51 @@ fn should_push_readme_operation(
             return true;
         }
         // Package detection is finer than the sentence ("copy modloader",
-        // "extract everything"): the specific roots keep their destinations.
-        if overlapping.iter().any(|index| {
-            source_strictly_contains(&source, &collections.operations[*index].source_root)
-        })
+        // "extract everything"): the specific roots keep their destinations —
+        // unless the sentence names a real folder and every finer root is one of
+        // its files. Then the author has stated the folder's destination, and
+        // any file candidate that would send part of it elsewhere is an
+        // alternative placement, not an additional copy. When every candidate
+        // already lands inside the named target (a script going to CLEO/, text to
+        // CLEO/cleo_text/), the split is the more precise plan and stands.
+        let contained: Vec<usize> = overlapping
+            .iter()
+            .copied()
+            .filter(|index| {
+                source_strictly_contains(&source, &collections.operations[*index].source_root)
+            })
+            .collect();
+        let all_inside_target = contained
+            .iter()
+            .all(|index| collections.operations[*index].target_root.starts_with(&target_root));
+        let names_one_folder = !contained.is_empty()
+            && contained.len() == overlapping.len()
+            && !source_is_a_file(&source, &context.report.entries)
+            && !all_inside_target;
+        if names_one_folder
+        {
+            drop_refined_operations(
+                collections.operations,
+                collections.warnings,
+                &contained,
+                &format!("the author's folder root {source} -> {target}"),
+            );
+            collections.operations.push(InstallOperation {
+                source_root: source,
+                target_kind,
+                target_root,
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes,
+                optional: false,
+            });
+            collections.warnings.push(format!(
+                "readme instruction applied: {}",
+                instruction.text
+            ));
+            return true;
+        }
+        if !contained.is_empty()
         {
             collections.warnings.push(format!(
                 "readme instruction skipped: package layout is more specific than {source}: {}",
@@ -362,6 +488,30 @@ fn sources_overlap(left: &str, right: &str) -> bool
     return left == right
         || left.starts_with(&format!("{right}/"))
         || right.starts_with(&format!("{left}/"));
+}
+
+/// Remove the other candidate placements of a source the readme names as one
+/// destination: the same folder cannot be both mirrored to the game root and
+/// sandboxed under the loader when the author says where it goes.
+fn drop_alternative_source_operations(
+    operations: &mut Vec<InstallOperation>,
+    warnings: &mut Vec<String>,
+    source: &str,
+    keep_root: &Path,
+)
+{
+    operations.retain(|operation| {
+        if !same_source_root(&operation.source_root, source)
+            || same_target_root(&operation.target_root, keep_root)
+        {
+            return true;
+        }
+        warnings.push(format!(
+            "readme instruction consolidates {source}: dropped an alternative placement to {}",
+            operation.target_root.display()
+        ));
+        return false;
+    });
 }
 
 /// Remove the coarse operations a more specific readme instruction replaces,
@@ -991,4 +1141,37 @@ fn readme_target_kind(target: &str) -> TargetKind
         "." => TargetKind::DirectManaged,
         _ => TargetKind::DirectManaged,
     };
+}
+
+/// Target words that name a destination kind rather than a literal path, so
+/// they resolve through the adapter's placement strategy.
+fn is_canonical_readme_target(target: &str) -> bool
+{
+    return matches!(
+        normalize_path(target).to_ascii_lowercase().as_str(),
+        "cleo"
+            | "cleo_text"
+            | "cleo_plugins"
+            | "cleo_plugin"
+            | "cleo_modules"
+            | "cleo_module"
+            | "cleo_saves"
+            | "cleo_save"
+            | "cleo/cleo_text"
+            | "cleo/cleo_plugins"
+            | "cleo/cleo_modules"
+            | "cleo/cleo_saves"
+            | "scripts"
+            | "script"
+            | "modloader"
+            | "."
+    );
+}
+
+fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
+{
+    let source = normalize_path(source);
+    return entries
+        .iter()
+        .any(|entry| !entry.is_dir && normalize_path(&entry.path) == source);
 }

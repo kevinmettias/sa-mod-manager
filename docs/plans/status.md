@@ -2431,3 +2431,22 @@ losing to per-file candidates on `sa_skygfx_extended` (11 roots vs the
 instruction's single root; functionally valid but noisy) — stays open in
 `stress-test.md` with the next design step. Tests 509 unit + 49 smoke; clippy
 0; gate 397.
+
+Readme folder roots now resolve the split that per-file candidates create.
+When one source folder produces candidates of different kinds, the plan had
+been splitting it into one operation per file; a readme that names the folder
+explicitly ("Extract the SkyGfx folder to the ModLoader folder") was then
+discarded as coarser. Now, when the named source is a real folder, every finer
+operation is one of its files, and any of them would land outside the named
+target, the sentence is applied as one folder copy and the alternative
+placements are dropped with plan warnings; if all candidates already land
+inside the named target (CLEO script + CLEO text) the split still wins. A bare
+canonical target ("modloader") now resolves through the adapter to the
+manager's own package folder, so the author's instruction lines up with the
+detector's root. Real data: `sa_skygfx_extended` re-imports to one root
+SkyGfx → modloader/100_sa_skygfx_extended (13 files), SA plan 96 → 86 roots and
+4,134 → 4,136 files, conflicts 1, doctor 0/0 (6 info); GTA IV 79/763/165 and
+SR2 2/334/3 match the recorded plan. GTA V/SR3 profiles were not available to
+re-check here (D:/GTA 5 holds mod downloads; the SR3 install root has no
+`stress-test` profile). Unit tests cover the SkyGfx-shaped package and the
+preserved CLEO split. Tests 510 unit + 49 smoke; clippy 0; gate 397.

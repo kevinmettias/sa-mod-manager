@@ -1476,8 +1476,8 @@ mentioned incompatibility (`--refresh-roots`): `first_person_mod_fixed`,
 persist the expected evidence — Storyline's "not compatible with other mods
 that replace the main.scm and script.img files", RoSA's SAMPFuncs note and
 GotR's German-version warning — and exposed the four faults below. Health
-after the veto fix (F72): SA 96 roots / 4,134 files / 1 conflict, SR2 2 / 334
-/ 3 (unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
+after F72: SA 86 roots / 4,136 files / 1 conflict, SR2 2 / 334 / 3
+(unchanged); doctor 0 errors / 0 warnings on both; SA preflight readme
 warnings 4 → 0, SR2 keeps the two `* Nude Mod` feature entries.
 
 ### F69. GPL license prose was read as installation guidance (fixed)
@@ -1520,7 +1520,7 @@ alpha/Beta smoke case and the FusionFix/DXVK matches still pass. Tests: the
 extended matcher unit test plus a regression test built from the real
 sentences.
 
-### F72. A readme's "not ModLoader" placement rule was overridden; fragmentation fidelity open
+### F72. A readme's "not ModLoader" placement rule was overridden, and folder roots fragmented (fixed)
 
 Re-importing `first_person_mod_fixed` planned source `.` →
 `modloader/100_first_person_mod_fixed`, plus `FirstPersonModFix.asi` and
@@ -1528,33 +1528,34 @@ Re-importing `first_person_mod_fixed` planned source `.` →
 folder (not compatible with ModLoader installation)." The line was stored as a
 readme conflict rather than a layout constraint, so the data/models mirror
 heuristic still classified the package as modloader content and the ASIs were
-delivered twice.
+delivered twice. A second fault appeared on `sa_skygfx_extended`: its readme's
+97%-confidence "Extract the 'SkyGfx' folder to the ModLoader folder" was
+discarded as coarser than the per-file candidates that one source folder
+produces when its files map to different kinds, leaving 11 file-level roots.
 
-Fixed: `GameAdapterId::placement_veto_phrases` gives the SA adapter the
-phrases its readmes use to rule out the loader layout; after the readmes are
-read, `apply_readme_placement_vetoes` rewrites every loader-strategy candidate
-to a direct game-tree root and absorbs candidates the whole-package root
-already delivers (merging their component/notes evidence). The rewritten
-target strategy is not `game root`, which maps to the bootstrap kind and would
-never run. Re-import and plan now show exactly one operation: `.` → `.`
-(10 files, 2.1 MB). SA plan 98 roots → 96, files 4,136 → 4,134, conflicts 1,
-doctor 0/0; SR2 untouched. Unit test builds the real package shape (SA exe,
-`Readme (or die).txt`, ASI, ini, data file) and asserts no loader strategy
-remains, the ASI evidence is absorbed and the file-level root is not planned
-twice.
+Both are fixed:
 
-Still open, and now understood better: `sa_skygfx_extended` keeps 11
-file-level roots (asi/inis to `.`, each data/model/neo file to its own
-`modloader/100_sa_skygfx_extended` root) where the previous import had 2,
-although its readme's 97%-confidence instruction says "Extract the 'SkyGfx'
-folder to the ModLoader folder". The whole-folder instruction is discarded as
-coarser than the per-file candidate layout (the same rule that keeps generic
-prose from rewriting a self-describing package). The current placement is
-functionally valid — root ASI/ini beside the executable, TXD/data under a
-ModLoader sandbox — so this is a fidelity/noise question: the readme's single
-deliberate root should not be split per file when the author names the folder
-explicitly. The 13-file `.`→`modloader/SkyGfx` plan entry seen nearby belongs
-to the separate `skygfx` mod, not this package. Next fix: let an explicit
-whole-folder readme copy root claim the package's files under it (one root)
-instead of losing to per-file candidates, without weakening the refinement
-rule for coarse prose.
+- `GameAdapterId::placement_veto_phrases` gives the SA adapter the phrases its
+  readmes use to rule out the loader layout; after the readmes are read,
+  `apply_readme_placement_vetoes` rewrites every loader-strategy candidate to a
+  direct game-tree root and absorbs candidates the whole-package root already
+  delivers (merging their component/notes evidence). The rewritten target
+  strategy is not `game root`, which maps to the bootstrap kind and would never
+  run. `first_person_mod_fixed` now plans exactly one operation `.` → `.`
+  (10 files, 2.1 MB).
+- When a readme names a real folder and every finer operation is one of its
+  files, and any of those operations would land outside the named target, the
+  sentence is applied as one folder operation and the alternative placements
+  are dropped with plan warnings. If every candidate already lands inside the
+  named target (a CLEO script to `CLEO/`, its text to `CLEO/cleo_text/`), the
+  split is the more precise plan and still wins. `sa_skygfx_extended` re-imports
+  to one root `SkyGfx` → `modloader/100_sa_skygfx_extended` (13 files).
+
+SA plan 96 → 86 roots, files 4,134 → 4,136 (the 11 per-file operations become
+one 13-file folder copy), conflicts 1, doctor 0/0 (6 info); GTA IV 79 / 763 /
+165 and SR2 2 / 334 / 3 unchanged. Tests: the first_person-shaped fixture
+asserts the veto, absorption and no double planning; the SkyGfx-shaped fixture
+asserts one folder root, and the existing CLEO split test still passes. GTA V
+and SR3 were not re-checked because their stress profiles are not available in
+this environment now (`D:/GTA 5` holds mod downloads only; the SR3 install root
+has no `stress-test` profile).

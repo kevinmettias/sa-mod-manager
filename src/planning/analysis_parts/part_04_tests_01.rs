@@ -794,3 +794,49 @@
         assert_eq!(plan.operations[0].target_root, root);
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+#[test]
+    fn an_authors_named_folder_root_outranks_per_file_notes()
+    {
+        let root = test_root("readme_folder_root");
+        let package = root.join("skygfx.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme (or die).txt",
+                    "Extract the \"SkyGfx\" folder to the ModLoader folder.\nPlace \"skygfx.asi\" in the game folder.\n",
+                ),
+                ("SkyGfx/skygfx.asi", "asi"),
+                ("SkyGfx/skygfx1.ini", "ini"),
+                ("SkyGfx/data/colorcycle.dat", "dat"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let operations: Vec<(&str, &Path)> = plan
+            .operations
+            .iter()
+            .map(|operation| (operation.source_root.as_str(), operation.target_root.as_path()))
+            .collect();
+        assert_eq!(
+            plan.operations.len(),
+            1,
+            "the author's folder is one root, not one root per file: {operations:?}"
+        );
+        assert_eq!(plan.operations[0].source_root, "SkyGfx");
+        assert_eq!(plan.operations[0].target_kind, TargetKind::ModLoader);
+        assert_eq!(
+            plan.operations[0].target_root.parent(),
+            Some(root.join("modloader").as_path())
+        );
+        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+    }
