@@ -410,7 +410,10 @@ runtime collector (IV, V, Saints Row, SA), `runtime_executable` and
 `runtime_checks` are the Saints Row runtime entries as data (Juiced, Mods,
 `packfiles/pc`, `cache/`, ...), and the large-address-aware presentation
 (id/label/missing-detail and which executables to inspect) is adapter data;
-`bootstrap.rs` keeps only the filesystem probing. Runtime logs followed:
+`bootstrap.rs` keeps only the filesystem probing. The strategies live in
+`src/game_strategies.rs` (inherent `impl GameAdapterId` blocks plus private
+helpers) so `game.rs` stays under the file-size limit while `crate::game::…`
+paths keep working through a re-export. Runtime logs followed:
 `runtime_log_files` lists the loader/script-hook logs a failed run writes and
 how many tail lines the doctor keeps (IV's ScriptHook trio, V's two, SA's
 ModLoader/CLEO pair as the Saints Row fallback), replacing five hardcoded lists

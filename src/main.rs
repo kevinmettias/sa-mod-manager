@@ -2,6 +2,7 @@
 mod cli;
 mod constants;
 mod game;
+mod game_strategies;
 mod game_launch;
 mod logging;
 mod model;

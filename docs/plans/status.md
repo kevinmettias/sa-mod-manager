@@ -1705,3 +1705,14 @@ Verified on real installs: `last-run` on SA prints the ModLoader/CLEO tails and
 on GTA IV the three ScriptHook/asiloader tails, and doctor summaries are
 unchanged. A unit test pins the lists. Tests 479 unit + 42 smoke; gate held at
 400 blocking findings.
+
+The accumulated adapter strategies now live in their own module,
+`src/game_strategies.rs` (placement, overlay recognition, unknown-folder
+placement, save locations/scans/snapshots), split out of `game.rs` when the
+migrations pushed it past the 1500-line gate trigger. `game.rs` re-exports the
+three save strategy types so existing `crate::game::…` paths and the game
+tests' `super::*` keep working; the new module imports its names explicitly
+rather than by wildcard. Mechanical split: suite green (479 unit + 42 smoke),
+gate back at its 400 baseline, and real behaviour unchanged — GTA V preflight
+still reports 26 warnings / 9 overrides and adopt still reports two bootstrap
+items.

@@ -599,6 +599,87 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Which catalog/hazard checks apply to a detected install: the SA runtime
+/// catalog, GTA IV's content hazards, GTA V's, or the Saints Row ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ContentHazardKind
+{
+    SaCatalog,
+    GtaIv,
+    GtaV,
+    SaintsRow,
+}
+
+/// Adapter-owned content guidance that is not a catalog rule: GTA V add-on DLC
+/// packages need registration in `dlclist.xml`, which other adapters have no
+/// concept of.
+impl GameAdapterId
+{
+    pub(crate) fn content_hazard_kind(self) -> ContentHazardKind
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => ContentHazardKind::SaCatalog,
+            GameAdapterId::GtaIv => ContentHazardKind::GtaIv,
+            GameAdapterId::GtaV => ContentHazardKind::GtaV,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                ContentHazardKind::SaintsRow
+            }
+        };
+    }
+
+    pub(crate) fn dlc_pack_registration_reason(self, path: &str) -> Option<String>
+    {
+        if !matches!(self, GameAdapterId::GtaV)
+        {
+            return None;
+        }
+        return addon_package_reason(path);
+    }
+}
+
+fn addon_package_reason(path: &str) -> Option<String>
+{
+    let folder = addon_package_folder(path)?;
+    return Some(format!(
+        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV"
+    ));
+}
+
+/// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
+/// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so
+/// it gets no registration guidance.
+fn addon_package_folder(path: &str) -> Option<String>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let archive = parts.last()?;
+    if !archive.eq_ignore_ascii_case("dlc.rpf")
+    {
+        return None;
+    }
+    let folder = parts.get(parts.len().checked_sub(2)?)?;
+    let placeholders = ["files", "mods", "update", "x64", "dlcpacks"];
+    if placeholders
+        .iter()
+        .any(|placeholder| folder.eq_ignore_ascii_case(placeholder))
+    {
+        return None;
+    }
+    let is_under_dlcpacks = parts
+        .len()
+        .checked_sub(3)
+        .and_then(|index| parts.get(index))
+        .is_some_and(|parent| parent.eq_ignore_ascii_case("dlcpacks"));
+    if parts.len() == 2 || is_under_dlcpacks
+    {
+        return Some(folder.to_string());
+    }
+    return None;
+}
+
 /// A runtime log whose tail helps explain a failed run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RuntimeLogFile
@@ -993,323 +1074,7 @@ impl GameAdapterId
     }
 }
 
-/// Placement strategy: where a target kind materializes for one adapter.
-/// GTA IV and GTA V route into their own loader layouts, Saints Row installs
-/// loose content at the game root, and anything unrecognised keeps the
-/// historical GTA SA placement so existing behaviour is unchanged.
-impl GameAdapterId
-{
-    pub(crate) fn target_root(
-        self,
-        kind: &TargetKind,
-        game_root: &Path,
-        package_id: &str,
-    ) -> PathBuf
-    {
-        return match self
-        {
-            GameAdapterId::GtaIv => gta_iv_target_root(kind, game_root),
-            GameAdapterId::GtaV => gta_v_target_root(kind, game_root),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                game_root.to_path_buf()
-            }
-            GameAdapterId::GtaSa => gta_sa_target_root(kind, game_root, package_id),
-        };
-    }
-}
-
-fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
-{
-    return match kind
-    {
-        TargetKind::ModLoader => game_root
-            .join("modloader")
-            .join(crate::settings::modloader_folder_name(package_id)),
-        TargetKind::Cleo => game_root.join("CLEO"),
-        TargetKind::CleoText => game_root.join("CLEO").join("cleo_text"),
-        TargetKind::CleoPlugin => game_root.join("CLEO").join("cleo_plugins"),
-        TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
-        TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
-        TargetKind::Asi => game_root.to_path_buf(),
-        // SA has no script folder; a `.net.dll` script is not an SA artifact, so
-        // keep it beside the executable rather than inventing a loader layout.
-        TargetKind::Scripts => game_root.to_path_buf(),
-        TargetKind::Bootstrap => game_root.to_path_buf(),
-        TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
-}
-
-/// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in
-/// `scripts/`, and proxy DLLs stay at the game root. There is no Mod Loader
-/// equivalent.
-fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
-{
-    return match kind
-    {
-        TargetKind::ModLoader | TargetKind::Asi | TargetKind::CleoPlugin | TargetKind::CleoModules =>
-        {
-            game_root.join("plugins")
-        }
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
-        TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
-}
-
-/// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
-/// scripts load from `scripts/`, and packages that already carry a game tree
-/// keep it.
-fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
-{
-    return match kind
-    {
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves | TargetKind::Scripts =>
-        {
-            game_root.join("scripts")
-        }
-        TargetKind::ModLoader
-        | TargetKind::CleoPlugin
-        | TargetKind::CleoModules
-        | TargetKind::Asi
-        | TargetKind::Bootstrap
-        | TargetKind::DirectManaged => game_root.to_path_buf(),
-    };
-}
-
-/// Overlay strategy: whether a package source already carries a tree this
-/// game's install uses (`common/...`, `update/...`, `Mods/<mod>`, ...) and
-/// where that tree lands. `None` means the source is ordinary payload.
-impl GameAdapterId
-{
-    pub(crate) fn overlay_target(self, game_root: &Path, source: &str) -> Option<PathBuf>
-    {
-        return match self
-        {
-            GameAdapterId::GtaIv => gta_iv_overlay_target(game_root, source),
-            GameAdapterId::GtaV => gta_v_overlay_target(game_root, source),
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered =>
-            {
-                saints_row_overlay_target(game_root, source)
-            }
-            GameAdapterId::GtaSa => None,
-        };
-    }
-}
-
-/// A Saints Row package that carries a `Mods/`, `packfiles/` or (Remastered)
-/// `cache/` tree keeps that tree; `Mods/<mod>` is how SR2's Juiced patch
-/// discovers its mods, and Remastered keeps its `.vpp_pc` archives in `cache/`.
-fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
-{
-    let normalized = normalize_path(source);
-    let first = normalized.split('/').next()?.to_ascii_lowercase();
-    if first != "mods" && first != "packfiles" && first != "cache"
-    {
-        return None;
-    }
-    return Some(game_root.join(&normalized));
-}
-
-/// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
-/// `lml/`, ...) keeps the whole overlay-relative prefix, whether the tree sits
-/// at the archive root or under an author/locale wrapper folder.
-fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
-{
-    const OVERLAY_FOLDERS: [&str; 9] = [
-        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye",
-    ];
-    const ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
-    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
-}
-
-/// A package that already carries a GTA IV game-folder tree (`update/`,
-/// `common/`, `plugins/`, ...) keeps that tree: its contents are copied into the
-/// matching folder rather than flattened into the game root.
-///
-/// `GTAIV`, `IV` and `EFLC` are *container* names for the install itself (or an
-/// episode set stored at the install root), so they are stripped: `GTAIV/pc`
-/// means `pc`, and `EFLC/TBoGT/common` means `TBoGT/common`. Wrapper prefixes
-/// before either kind of folder (`Some Mod/Main Files/common`) do not matter;
-/// the tree is found at any depth.
-fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
-{
-    const OVERLAY_FOLDERS: [&str; 8] = [
-        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
-    ];
-    const ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
-    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
-}
-
-/// Find the first path segment that names an overlay folder or a root alias.
-/// An overlay folder keeps everything from that segment onward; a root alias is
-/// dropped, leaving the install-relative suffix. Wrapper segments before the
-/// match are ignored, so `Author/Main Files/common` is the `common` tree.
-fn nested_overlay_target(
-    game_root: &Path,
-    source: &str,
-    root_aliases: &[&str],
-    overlay_folders: &[&str],
-) -> Option<PathBuf>
-{
-    let normalized = normalize_path(source);
-    let parts: Vec<&str> = normalized
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    for (index, part) in parts.iter().enumerate()
-    {
-        let lower = part.to_ascii_lowercase();
-        if root_aliases
-            .iter()
-            .any(|alias| alias.eq_ignore_ascii_case(&lower))
-        {
-            let suffix = parts[index + 1..].join("/");
-            if suffix.is_empty()
-            {
-                return Some(game_root.to_path_buf());
-            }
-            return Some(game_root.join(suffix));
-        }
-        if overlay_folders
-            .iter()
-            .any(|folder| folder.eq_ignore_ascii_case(&lower))
-        {
-            return Some(game_root.join(parts[index..].join("/")));
-        }
-    }
-    return None;
-}
-
-/// Where a game keeps its saves, as data the save module turns into
-/// filesystem candidates: Documents-relative folders in preference order, an
-/// optional Steam cloud app id, and an optional LOCALAPPDATA-relative folder
-/// that outranks Documents (SR2 keeps saves beside its local game data).
-pub(crate) struct SaveLocations
-{
-    pub(crate) documents_folders: &'static [&'static [&'static str]],
-    pub(crate) steam_app_id: Option<&'static str>,
-    pub(crate) local_app_data_folder: Option<&'static [&'static str]>,
-}
-
-/// How a save folder is scanned for this adapter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SaveScanKind
-{
-    /// Rockstar save files with this prefix (`sgta4`, `sgta5`).
-    Star(&'static str),
-    SaintsRow2,
-    SaintsRow3,
-    Generic,
-}
-
-/// Which files a save snapshot keeps for this adapter: the saves themselves
-/// plus the profile/settings files written beside them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SaveSnapshotKind
-{
-    /// `.bbsave` saves with `profile.dat`/`settings.dat`.
-    SaintsRow2,
-    /// `.sr3s_pc`/`.sr3s` saves.
-    SaintsRow3,
-    /// Rockstar `Profiles/<id>` trees with `controlmap.dat`.
-    RockstarProfile,
-    /// Everything the generic snapshot rule keeps.
-    Generic,
-}
-
-impl GameAdapterId
-{
-    pub(crate) fn save_locations(self) -> SaveLocations
-    {
-        return match self
-        {
-            GameAdapterId::GtaIv => SaveLocations {
-                documents_folders: &[
-                    &["Rockstar Games", "GTA IV"],
-                    // Episodes from Liberty City keeps its own profile folder.
-                    &["Rockstar Games", "EFLC"],
-                ],
-                steam_app_id: None,
-                local_app_data_folder: None,
-            },
-            GameAdapterId::GtaV => SaveLocations {
-                documents_folders: &[&["Rockstar Games", "GTA V"]],
-                steam_app_id: None,
-                local_app_data_folder: None,
-            },
-            GameAdapterId::SaintsRow2 => SaveLocations {
-                documents_folders: &[&["My Games", "Saints Row 2"]],
-                steam_app_id: None,
-                // SR2 keeps saves and settings beside its local game data.
-                local_app_data_folder: Some(&["THQ", "Saints Row 2"]),
-            },
-            GameAdapterId::SaintsRow3 => SaveLocations {
-                documents_folders: &[&["My Games", "Saints Row The Third"]],
-                // SR3 stores saves in Steam cloud; keep a Documents fallback.
-                steam_app_id: Some("55230"),
-                local_app_data_folder: None,
-            },
-            GameAdapterId::SaintsRow3Remastered => SaveLocations {
-                documents_folders: &[&["My Games", "Saints Row The Third Remastered"]],
-                steam_app_id: Some("978300"),
-                local_app_data_folder: None,
-            },
-            GameAdapterId::GtaSa => SaveLocations {
-                documents_folders: &[
-                    &["GTA San Andreas User Files"],
-                    &["Rockstar Games", "GTA IV"],
-                ],
-                steam_app_id: None,
-                local_app_data_folder: None,
-            },
-        };
-    }
-
-    pub(crate) fn save_snapshot_kind(self) -> SaveSnapshotKind
-    {
-        return match self
-        {
-            GameAdapterId::SaintsRow2 => SaveSnapshotKind::SaintsRow2,
-            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
-            {
-                SaveSnapshotKind::SaintsRow3
-            }
-            GameAdapterId::GtaIv | GameAdapterId::GtaV => SaveSnapshotKind::RockstarProfile,
-            GameAdapterId::GtaSa => SaveSnapshotKind::Generic,
-        };
-    }
-
-    pub(crate) fn save_scan_kind(self) -> SaveScanKind
-    {
-        return match self
-        {
-            GameAdapterId::GtaIv => SaveScanKind::Star("sgta4"),
-            GameAdapterId::GtaV => SaveScanKind::Star("sgta5"),
-            GameAdapterId::SaintsRow2 => SaveScanKind::SaintsRow2,
-            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
-            {
-                SaveScanKind::SaintsRow3
-            }
-            GameAdapterId::GtaSa => SaveScanKind::Generic,
-        };
-    }
-
-    /// A standalone Episodes install prefers `Rockstar Games\EFLC` when both
-    /// save folders exist.
-    pub(crate) fn save_folder_prefers_eflc(self, variant: Option<&str>) -> bool
-    {
-        let Some(variant) = variant else {
-            return false;
-        };
-        let eflc_variant = variant.eq_ignore_ascii_case("eflc");
-        return eflc_variant && self == GameAdapterId::GtaIv;
-    }
-}
+pub(crate) use crate::game_strategies::{SaveScanKind, SaveSnapshotKind};
 
 #[cfg(test)]
 mod tests
