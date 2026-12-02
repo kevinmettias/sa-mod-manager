@@ -148,6 +148,43 @@
     }
 
     #[test]
+    fn case_variant_targets_are_one_conflict()
+    {
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-content-case-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let a = base.join("a");
+        let b = base.join("b");
+        write_file(&a.join("Data").join("Thing.cfg"), "a");
+        write_file(&b.join("data").join("thing.cfg"), "b");
+        let mods = vec![
+            IndexedMod {
+                id: "a".to_string(),
+                source_root: a.clone(),
+                roots: vec![install_root_fixture(TestInstallRoot { source: "Data", target: ".", kind: "direct" })],
+            },
+            IndexedMod {
+                id: "b".to_string(),
+                source_root: b.clone(),
+                roots: vec![install_root_fixture(TestInstallRoot { source: "data", target: ".", kind: "direct" })],
+            },
+        ];
+        let index = build_content_index(&mods);
+        assert_eq!(
+            index.conflict_count(),
+            1,
+            "Windows paths differing only by case name the same file"
+        );
+        assert_eq!(
+            index.entries[0].providers,
+            vec!["a".to_string(), "b".to_string()]
+        );
+        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn cleo_saves_are_excluded_from_the_content_index()
     {
         let base = env::temp_dir().join(format!(

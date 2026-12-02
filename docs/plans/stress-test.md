@@ -1610,3 +1610,18 @@ alpha/Beta smoke case and the FusionFix/DXVK matches are unchanged. Unit test
 covers the GotR entry (the standalone nude mod no longer matches, a
 `german_version_patch` id still does), the list shape and plain prose. Tests
 513 unit + 49 smoke; clippy 0; gate 397.
+
+
+### F75. Case-variant paths were two targets, so their conflict was invisible (fixed)
+
+The GTA IV stress profile has `simple_enb` writing
+`common/data/visualSettings.dat` and `responsive_plus_gta_iv` writing
+`common/data/visualsettings.dat`. On Windows those are the same file, but the
+content index keyed targets by exact spelling, so `conflicts` showed two
+single-provider targets and no collision. Target identity is now case-folded
+(the first spelling is kept for display), which merges the pair: IV conflicts
+162 → 163 (`common/data/visualsettings.dat`, winner `simple_enb` by load
+order) and `explain common/data/visualsettings.dat` lists both providers.
+SA (1) and SR2 (3) conflict counts are unchanged. Unit test builds two roots
+whose `Data/Thing.cfg` and `data/thing.cfg` differ only by case and asserts
+one conflict. Tests 514 unit + 49 smoke; clippy 0; gate 397.

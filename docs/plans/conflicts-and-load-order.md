@@ -343,6 +343,17 @@ patch:
    overlap. Unit test covers the case-insensitive match and the archive-target
    exclusion.
 
+9. **Done: case-insensitive target identity.** The content index keyed
+   destinations by their exact spelling, so on Windows two mods writing
+   `common/data/visualSettings.dat` and `common/data/visualsettings.dat` were
+   two single-provider targets and their conflict was invisible. The index now
+   folds the identity to lowercase (the target path is the file the OS will
+   write) while keeping the first spelling for display, so conflicts,
+   `explain`, per-mod win/loss counts, cross-kind matching and preflight all
+   agree. Real GTA IV evidence: simple_enb writes `visualSettings.dat` and
+   responsive_plus writes `visualsettings.dat`; conflicts 162 → 163 with the
+   merged entry. SA (1) and SR2 (3) counts are unchanged.
+
 ## Non-goals
 
 - Reimplementing VFS deployment.

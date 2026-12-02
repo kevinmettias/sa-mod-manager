@@ -276,9 +276,11 @@ impl ProviderConflict
 /// the reported winner matches what a real run produces.
 pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentIndex
 {
-    // target path -> (category, providers in load order). BTreeMap keeps the
-    // output stable and sorted by target for a predictable viewer.
-    let mut by_target: BTreeMap<String, (ContentCategory, Vec<String>)> = BTreeMap::new();
+    // target identity -> (display spelling, category, providers in load order).
+    // The identity is case-folded: the manager runs on Windows, where
+    // `Data/Thing.cfg` and `data/thing.cfg` are the same file. BTreeMap keeps
+    // the output stable and sorted for a predictable viewer.
+    let mut by_target: BTreeMap<String, (String, ContentCategory, Vec<String>)> = BTreeMap::new();
     let mut not_indexed = Vec::new();
 
     for indexed in mods_in_load_order
@@ -301,7 +303,7 @@ pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentI
 
     let entries = by_target
         .into_iter()
-        .map(|(target, (category, providers))| ContentEntry {
+        .map(|(_identity, (target, category, providers))| ContentEntry {
             target,
             category,
             providers,
@@ -380,7 +382,7 @@ impl ContentIndex
 fn index_content_root(
     indexed: &IndexedMod,
     root: &ModInstallRootJson,
-    by_target: &mut BTreeMap<String, (ContentCategory, Vec<String>)>,
+    by_target: &mut BTreeMap<String, (String, ContentCategory, Vec<String>)>,
 ) -> Result<bool, ()>
 {
     if root.kind.eq_ignore_ascii_case("bootstrap")
@@ -456,7 +458,7 @@ pub(crate) fn locate_source_for_target(indexed: &IndexedMod, target: &str) -> Op
 fn index_content_file(
     context: ContentRootIndexContext<'_>,
     file: &Path,
-    by_target: &mut BTreeMap<String, (ContentCategory, Vec<String>)>,
+    by_target: &mut BTreeMap<String, (String, ContentCategory, Vec<String>)>,
 )
 {
     let Some(target) = target_path_for(context.source_abs, file, &context.root.target) else {
@@ -467,10 +469,11 @@ fn index_content_file(
         return;
     }
     let category = categorize_content_target(ContentCategoryTarget { kind: &context.root.kind, target_lower: &target });
+    let identity = target.to_ascii_lowercase();
     let entry = by_target
-        .entry(target)
-        .or_insert_with(|| (category, Vec::new()));
-    push_provider(&mut entry.1, &context.indexed.id);
+        .entry(identity)
+        .or_insert_with(|| (target.clone(), category, Vec::new()));
+    push_provider(&mut entry.2, &context.indexed.id);
 }
 
 /// The materialized target for one source file: `target_root` joined with the

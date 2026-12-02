@@ -2518,3 +2518,14 @@ match the whole entry because the bullet is the named target. Real data: SR2
 readme warnings 2 → 0, SA stays 0, and the alpha/Beta smoke case plus the
 FusionFix/DXVK matches still pass. Tests 513 unit + 49 smoke; clippy 0; gate
 397.
+
+Conflict identity now ignores case, matching what Windows actually writes.
+`common/data/visualSettings.dat` (simple_enb) and
+`common/data/visualsettings.dat` (responsive_plus_gta_iv) were indexed as two
+single-provider targets on the real GTA IV profile, so their collision was
+invisible. The content index folds identities to lowercase and keeps the first
+spelling for display; conflicts, `explain`, per-mod flags, cross-kind matching
+and preflight all use the same identity. Real data: IV conflicts 162 → 163
+with the merged entry (winner simple_enb by load order); SA 1 and SR2 3
+unchanged; doctor 0/0. Unit test covers the case-variant fixture. Tests 514
+unit + 49 smoke; clippy 0; gate 397.
