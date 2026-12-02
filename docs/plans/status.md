@@ -1200,3 +1200,11 @@ Urbanize mod's texture subset). Filters are bundled in an `AssetFilter` so the
 function stays within the arity rule; the compose smoke test now also asserts
 that a `--from` listing excludes another mod's targets. Tests 452 unit + 30
 smoke, gate held at 400 blocking findings.
+
+A generic bulk import landed: `import-batch <folder> [options]` imports every
+`.zip/.7z/.rar/.wrap` in a folder serially under one run lock, prints each
+failure and continues, then summarizes imported/failed and exits non-zero when
+anything failed — usable directly on a foreign manager's `Mods` folder for any
+game with an adapter. Smoke test covers a good archive beside a corrupt one
+(good imported, failure reported, `mod list` shows the imported mod). Tests
+452 unit + 31 smoke, gate held at 400 blocking findings.

@@ -198,6 +198,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "install" => handle_install_command(arguments),
         "config-new" => handle_config_new_command(arguments),
         "import" => handle_import_command(arguments),
+        "import-batch" => handle_import_batch_command(arguments),
         "profile-json" => handle_profile_json_command(arguments),
         "profile-export" => handle_profile_export_command(arguments),
         "profile-import" => handle_profile_import_command(arguments),
@@ -464,6 +465,79 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         include_all_options,
         refresh_roots,
     );
+}
+
+fn is_batch_archive(name: &str) -> bool
+{
+    return is_nested_archive_entry(name) || name.to_ascii_lowercase().ends_with(".wrap");
+}
+
+fn handle_import_batch_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut arguments = arguments;
+    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    arguments.retain(|arg| arg != "--all-options");
+    let refresh_roots = arguments.iter().any(|arg| arg == "--refresh-roots");
+    arguments.retain(|arg| arg != "--refresh-roots");
+    let mut cursor = CliArguments::new(arguments);
+    let directory = PathBuf::from(cursor.required("folder of packages")?);
+    let options = options_from_cli_arguments(cursor)?;
+    if !directory.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "import-batch needs a folder of packages: {}",
+            directory.display()
+        )));
+    }
+    let mut packages = Vec::new();
+    for entry in fs::read_dir(&directory)?.filter_map(|entry| entry.ok())
+    {
+        let path = entry.path();
+        if !path.is_file()
+        {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if is_batch_archive(&name)
+        {
+            packages.push(path);
+        }
+    }
+    packages.sort();
+    if packages.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "no package archives in {}",
+            directory.display()
+        )));
+    }
+    // Serialize the whole batch with runs/cleanup: imports mutate shared state.
+    let _run_lock = acquire_run_lock(&options.game_root)?;
+    let mut imported = 0usize;
+    let mut failed = 0usize;
+    for package in &packages
+    {
+        match import_package_with_options(package, &options, include_all_options, refresh_roots)
+        {
+            Ok(()) => imported += 1,
+            Err(err) => {
+                failed += 1;
+                println!("failed: {}: {err}", package.display());
+            }
+        }
+    }
+    println!(
+        "imported {imported} of {} package(s) from {}",
+        packages.len(),
+        directory.display()
+    );
+    if failed > 0
+    {
+        return Err(AppError::Tool(format!(
+            "{failed} package(s) failed to import"
+        )));
+    }
+    return Ok(());
 }
 
 fn handle_profile_json_command(arguments: Vec<String>) -> Result<(), AppError>
