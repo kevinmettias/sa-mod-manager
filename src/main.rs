@@ -81,7 +81,8 @@ mod prelude
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
-        apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_presets,
+        apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
+        mix_presets, read_preset_mix_plan, PresetMixPlanPick, PresetMixPlanPickReport,
         preset_patch_document,
         parse_profile_patches,
     };

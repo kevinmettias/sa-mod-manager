@@ -1934,6 +1934,70 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
 }
 
 #[test]
+fn preset_mix_plan_takes_settings_from_several_presets()
+{
+    let root = temp_root("preset-mix-plan");
+    let base = root.join("Base.ini");
+    fs::write(&base, "; base\n[GENERAL]\nSharp=1\nSky=0\nCloud=0\n").expect("write base");
+    let cinematic = root.join("Cinematic.ini");
+    fs::write(&cinematic, "[GENERAL]\nSharp=5\nSky=2\nCloud=6\n").expect("write overlay");
+    let bright = root.join("Bright.ini");
+    fs::write(&bright, "[GENERAL]\nSky=9\nCloud=8\n").expect("write overlay");
+    let plan = root.join("plan.json");
+    fs::write(
+        &plan,
+        serde_json::to_string_pretty(&serde_json::json!({
+            "version": 1,
+            "picks": [
+                {"from": cinematic.display().to_string(), "only": ["GENERAL/Sharp"]},
+                {"from": bright.display().to_string(), "only": ["GENERAL/Sky"]},
+            ]
+        }))
+        .expect("serialize plan"),
+    )
+    .expect("write plan");
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("base path"),
+            "--plan",
+            plan.to_str().expect("plan path"),
+            "--output",
+            "mixed.ini",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse mix plan report");
+    assert_eq!(report["applied"], 2);
+    assert_eq!(report["picks"][0]["applied"], 1);
+    assert_eq!(report["picks"][1]["applied"], 1);
+    let mixed = fs::read_to_string(root.join("mixed.ini")).expect("read mixed preset");
+    assert!(mixed.contains("Sharp=5"), "{mixed}");
+    assert!(mixed.contains("Sky=9"), "{mixed}");
+    assert!(mixed.contains("Cloud=0"), "unselected settings keep the base value");
+
+    let dry = run(
+        &root,
+        &[
+            "preset",
+            "mix-plan",
+            base.to_str().expect("base path"),
+            "--plan",
+            plan.to_str().expect("plan path"),
+            "--output",
+            "dry.ini",
+            "--dry-run",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&dry.stdout).contains("dry run"));
+    assert!(!root.join("dry.ini").exists(), "a dry run writes nothing");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn compose_builds_a_package_from_picked_files_with_provenance()
 {
     let root = temp_root("compose");

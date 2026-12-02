@@ -2600,6 +2600,7 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut output: Option<PathBuf> = None;
     let mut target: Option<String> = None;
     let mut overlay_from: Option<String> = None;
+    let mut plan: Option<PathBuf> = None;
     let mut profile: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut only: Vec<String> = Vec::new();
@@ -2627,6 +2628,12 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--from needs a mod id"))?;
                 overlay_from = Some(value);
+            }
+            "--plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--plan needs a path"))?;
+                plan = Some(PathBuf::from(value));
             }
             GAME_FLAG => {
                 let value = iter
@@ -2657,6 +2664,15 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
         "inspect" => handle_preset_inspect(&positional, json),
         "diff" => handle_preset_diff(&positional, json),
         "mix" => handle_preset_mix(&positional, output, &only, dry_run),
+        "mix-plan" => handle_preset_mix_plan(
+            &positional,
+            PresetMixPlanRequest {
+                plan,
+                output,
+                dry_run,
+                json,
+            },
+        ),
         "export-patches" => handle_preset_export(
             &positional,
             PresetExportRequest {
@@ -2858,6 +2874,83 @@ fn handle_preset_mix(
     }
     write_text_atomic(&output, &mixed.text)?;
     println!("wrote: {}", output.display());
+    return Ok(());
+}
+
+struct PresetMixPlanRequest
+{
+    plan: Option<PathBuf>,
+    output: Option<PathBuf>,
+    dry_run: bool,
+    json: bool,
+}
+
+fn handle_preset_mix_plan(
+    positional: &[String],
+    request: PresetMixPlanRequest,
+) -> Result<(), AppError>
+{
+    let Some(base_path) = positional.first() else {
+        return Err(usage_error("preset mix-plan needs a <base> file"));
+    };
+    let Some(plan_path) = request.plan else {
+        return Err(usage_error("preset mix-plan needs --plan <file>"));
+    };
+    let Some(output) = request.output else {
+        return Err(usage_error(
+            "preset mix-plan needs --output <file> (or --dry-run)",
+        ));
+    };
+    let base_text = read_capped(Path::new(base_path), MAX_CONTROL_FILE_BYTES)?;
+    let picks = read_preset_mix_plan(&plan_path)?;
+    let (mixed_text, reports) = mix_preset_plan(&base_text, &picks)?;
+    let applied: usize = reports.iter().map(|report| report.applied).sum();
+    if request.json
+    {
+        let document = serde_json::json!({
+            "base": base_path,
+            "output": output.display().to_string(),
+            "applied": applied,
+            "picks": reports,
+        });
+        let report_text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
+        println!("{report_text}");
+    }
+    else
+    {
+        println!("applied: {applied}");
+        for (index, report) in reports.iter().enumerate()
+        {
+            println!(
+                "pick {}: {} applied {}",
+                index + 1,
+                report.source,
+                report.applied
+            );
+            for key in &report.unmatched_keys
+            {
+                println!("  unmatched key: {key}");
+            }
+            for selector in &report.unmatched_selectors
+            {
+                println!("  selector matched nothing: {selector}");
+            }
+        }
+    }
+    if request.dry_run
+    {
+        if !request.json
+        {
+            println!("dry run: would write {}", output.display());
+        }
+        return Ok(());
+    }
+    write_text_atomic(&output, &mixed_text)?;
+    if !request.json
+    {
+        println!("wrote: {}", output.display());
+    }
     return Ok(());
 }
 

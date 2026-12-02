@@ -2,7 +2,7 @@ use crate::planning::patches::{
     LinePatch, PatchOperation, apply_line_patches, parse_profile_patches,
 };
 use crate::prelude::{AppError, MAX_CONTROL_FILE_BYTES, read_capped};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -120,6 +120,83 @@ fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
     }
     return entry.section.as_deref() == selector.rsplit_once('/').map(|(section, _)| section)
         && selector.ends_with(&format!("/{}", entry.key));
+}
+
+const PRESET_MIX_PLAN_VERSION: u32 = 1;
+
+/// One overlay of a `preset mix-plan` document: a source preset and the
+/// settings it contributes. With no `only`, every setting the current result
+/// already has takes the source's value when the values differ.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PresetMixPlanPick
+{
+    pub(crate) from: String,
+    #[serde(default)]
+    pub(crate) only: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct PresetMixPlanFile
+{
+    version: u32,
+    picks: Vec<PresetMixPlanPick>,
+}
+
+/// Read a reusable mix recipe: ordered overlays, each applied only for the
+/// selectors it names (every shared setting when it names none). Versioned like
+/// the compose plan, so a newer document is refused rather than misread.
+pub(crate) fn read_preset_mix_plan(path: &Path) -> Result<Vec<PresetMixPlanPick>, AppError>
+{
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
+    let plan: PresetMixPlanFile = serde_json::from_str(&text).map_err(|err| {
+        AppError::Usage(format!("invalid preset mix plan {}: {err}", path.display()))
+    })?;
+    if plan.version > PRESET_MIX_PLAN_VERSION
+    {
+        return Err(AppError::Usage(format!(
+            "preset mix plan {} is version {}, newer than this manager supports (max {PRESET_MIX_PLAN_VERSION})",
+            path.display(),
+            plan.version
+        )));
+    }
+    return Ok(plan.picks);
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct PresetMixPlanPickReport
+{
+    pub(crate) source: String,
+    pub(crate) applied: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unmatched_keys: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unmatched_selectors: Vec<String>,
+}
+
+/// Apply an ordered mix recipe: each pick is one preset file whose selected
+/// settings replace the current result's values, so later picks see earlier
+/// results — the same outcome as running `preset mix` once per overlay, but a
+/// single document names where every value came from.
+pub(crate) fn mix_preset_plan(
+    base_text: &str,
+    picks: &[PresetMixPlanPick],
+) -> Result<(String, Vec<PresetMixPlanPickReport>), AppError>
+{
+    let mut text = base_text.to_string();
+    let mut reports = Vec::new();
+    for pick in picks
+    {
+        let overlay = inspect_preset(Path::new(&pick.from))?;
+        let mixed = mix_presets(&text, &overlay, &pick.only);
+        text = mixed.text;
+        reports.push(PresetMixPlanPickReport {
+            source: pick.from.clone(),
+            applied: mixed.applied,
+            unmatched_keys: mixed.unmatched_keys,
+            unmatched_selectors: mixed.unmatched_selectors,
+        });
+    }
+    return Ok((text, reports));
 }
 
 /// Mix an overlay document into a base: the base keeps its layout, comments and
@@ -429,5 +506,60 @@ mod diff_tests
         assert_eq!(operations[0]["key"], "Sharp");
         assert_eq!(operations[0]["value"], "5");
         assert_eq!(operations[0]["section"], "EFFECT");
+    }
+
+    fn mix_plan_fixture(name: &str) -> std::path::PathBuf
+    {
+        use crate::prelude::{env, fs, unix_now};
+        let dir = env::temp_dir().join(format!(
+            "sa-mix-plan-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&dir).expect("create fixture dir");
+        return dir;
+    }
+
+    #[test]
+    fn a_mix_plan_applies_each_pick_in_order()
+    {
+        use crate::prelude::fs;
+        let dir = mix_plan_fixture("order");
+        let first = dir.join("first.ini");
+        let second = dir.join("second.ini");
+        fs::write(&first, "[EFFECT]\nSharp=5\nSky=7\n").expect("write first overlay");
+        fs::write(&second, "[EFFECT]\nSharp=9\n").expect("write second overlay");
+        let picks = vec![
+            PresetMixPlanPick {
+                from: first.display().to_string(),
+                only: vec!["EFFECT/Sharp".to_string()],
+            },
+            PresetMixPlanPick {
+                from: second.display().to_string(),
+                only: Vec::new(),
+            },
+        ];
+        let (text, reports) = mix_preset_plan("[EFFECT]\nSharp=1\nSky=0\n", &picks)
+            .expect("apply mix plan");
+        assert_eq!(text, "[EFFECT]\nSharp=9\nSky=0\n");
+        assert_eq!(reports.len(), 2);
+        assert_eq!(reports[0].applied, 1);
+        assert_eq!(reports[1].applied, 1);
+        fs::remove_dir_all(&dir).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_newer_mix_plan_version_is_refused()
+    {
+        use crate::prelude::fs;
+        let dir = mix_plan_fixture("version");
+        let plan_path = dir.join("plan.json");
+        fs::write(&plan_path, r#"{"version": 9, "picks": []}"#).expect("write plan");
+        let error = read_preset_mix_plan(&plan_path).expect_err("newer version is refused");
+        assert!(
+            format!("{error}").contains("newer than this manager supports"),
+            "{error}"
+        );
+        fs::remove_dir_all(&dir).expect("remove fixture");
     }
 }
