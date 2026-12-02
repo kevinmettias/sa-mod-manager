@@ -1384,8 +1384,8 @@ held at 400 blocking findings.
 
 The Fluffy Manager layout got its real-binary integration case: importing a
 synthetic `PinkSherry/` archive on a GTA V root yields shape `wrapper-folder`,
-one manual-placement step for the folder (no install rule matches Flyff/DMC
-natives), and `package_metadata` carrying the `fluffy-modinfo` entry read from
+one manual-placement step for the folder (no install rule matches its
+`natives/` layout), and `package_metadata` carrying the `fluffy-modinfo` entry read from
 `PinkSherry/modinfo.ini` — name `Pink Sherry`, version `v1.0`, screenshot
 `SS.png`, with the source path recorded. This pins the E6 metadata reader and
 the `mod info` surface end to end on the manager's own archive shape; DMC5
