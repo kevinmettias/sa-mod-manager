@@ -249,11 +249,17 @@ than supported), verified on the real GTA V profile (save then replay picked
 the same preset `.ini`) and replay is covered in the smoke suite.
 
 The pick-list itself is available: `assets [profile] [--family
-<texture|model>] [--match <pattern>] [--from <mod-id>] [--json]` lists every
+<texture|model>] [--match <pattern>] [--from <mod-id>] [--external] [--json]`
+lists every
 content target the profile deploys with its providers in load order,
 filterable by adapter asset family, name pattern and providing mod — the inventory a user curates before `compose`
 (verified on the real SA profile: 1,647 texture assets with providers; family
-filtering covered in the smoke suite).
+filtering covered in the smoke suite). `--external` lists the game files
+external-tool steps declare they write (OpenIV manifests) — including targets
+only one mod writes and loose game files written outside an archive — so the
+archive content GTA V hides from the content index is visible for picking:
+630 declared targets on the real GTA V profile, with loose adds such as
+`QuantV.asi` labelled by their bare destination.
 
 The UI picker landed: the mod-details window's Roots tab lists the selected
 mod's content targets in the profile under a collapsible `Compose assets (N)`

@@ -1788,3 +1788,15 @@ recorded root/file counts (SA 93/4,135, GTA IV 79/763, GTA V 18/78, SR2
 2/334, SR3 6/6); conflicts are SA 1, GTA IV 162 + 5 step-path collisions,
 GTA V 0 files + 120 shared step targets, SR2 3, SR3 0. Recorded in
 `stress-test.md` as the 2026-12-02 health block. No code change.
+
+Asset visibility completed for archive content: `assets --external [--json]`
+lists every game file external-tool steps declare they write (not only those
+shared by several mods), using the same manifest reader as conflicts and
+`mod info`. Loose OpenIV adds (files written outside an archive, e.g.
+`QuantV.asi`) are now labelled by their bare destination instead of an empty
+`::` prefix, via a shared `oiv_target_label` used by conflicts and `mod info`.
+Verified on the real GTA V profile: 630 declared targets across 48 packages with
+zero unreadable manifests, while the shared-target count stays 120. Unit tests
+cover loose adds and both label forms; the smoke fixture gained a fourth mod with
+a single-provider target and asserts the inventory lists it. Tests 483 unit +
+43 smoke; gate at 399.

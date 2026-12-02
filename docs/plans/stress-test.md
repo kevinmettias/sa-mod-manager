@@ -1185,7 +1185,9 @@ silence no longer looks like agreement. Removal and save steps stay excluded.
 Preflight warns with the shared-target count and three examples before a run,
 so a launch cannot ignore 120 overlapping OpenIV steps just because no loose
 file collides. `mod info` shows each `.oiv` step's declared write list (capped
-in text, complete in JSON), so the step can be inspected where it is chosen.
+in text, complete in JSON), so the step can be inspected where it is chosen;
+`assets --external` lists the whole inventory (630 targets on the real profile,
+including loose files such as `QuantV.asi` that OpenIV adds outside an archive).
 `step-choice <profile> <archive::destination> <mod-id>` records which package
 the user will apply for one target: the decision shows in `conflicts` and the
 GUI, and preflight's warning counts only targets still undecided (the real
