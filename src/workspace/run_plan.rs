@@ -29,6 +29,13 @@ pub(crate) struct RunPlan
     /// Files whose source already is the destination (adopted identity roots);
     /// the copy engine skips identical files, so these are not copies.
     pub(crate) already_present_files: usize,
+    /// Runtime-layer files (bootstrap roots, loader DLLs, the game executable)
+    /// a run never copies; they are installed explicitly outside the run.
+    pub(crate) runtime_files: usize,
+    /// Save-data files a run never copies; they belong in the user's save folder.
+    pub(crate) save_files: usize,
+    /// Files held back because their package still needs review.
+    pub(crate) review_blocked_files: usize,
     /// Detected option groups per enabled mod (quality tiers, variants,
     /// distributions). Their content is included only when chosen at import;
     /// the preview names them so excluded payloads are not a mystery.
@@ -86,6 +93,9 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
         skipped_files: 0,
         suppressed_files: 0,
         already_present_files: 0,
+        runtime_files: 0,
+        save_files: 0,
+        review_blocked_files: 0,
         option_choices: BTreeMap::new(),
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
@@ -129,7 +139,7 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 },
                 mod_id: &entry.id,
             };
-            let mut files: Vec<PathBuf> = if source_exists
+            let mut planned_files: Vec<PathBuf> = if source_exists
             {
                 if source.is_file()
                 {
@@ -145,39 +155,66 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                 plan.missing_sources.push(format!("{}: {}", entry.id, source.display()));
                 Vec::new()
             };
-            files.retain(|file| {
-                let (relative, destination) = planned_destination(file, &source, &target_root);
-                if paths_equal_ignore_case(file, &destination)
-                {
-                    // Adopted identity root: the source already is the
-                    // destination, so materialization skips it as identical.
-                    plan.already_present_files += 1;
-                    return false;
-                }
-                if should_skip_file(&skip_files, &relative)
-                {
-                    plan.skipped_files += 1;
-                    return false;
-                }
-                if !destination_winner_allows(&policy, &destination, game_root)
-                {
-                    plan.suppressed_files += 1;
-                    return false;
-                }
-                true
-            });
-            let bytes: u64 = files
+            // Mirror what a run actually does with this root: a needs-review
+            // package and a bootstrap root are never materialized, so their
+            // files are previewed separately, not as planned copies.
+            if config.review.as_deref() == Some("needs-review")
+            {
+                plan.review_blocked_files += planned_files.len();
+                planned_files.clear();
+            }
+            else if root.kind.eq_ignore_ascii_case("bootstrap")
+            {
+                plan.runtime_files += planned_files.len();
+                planned_files.clear();
+            }
+            else
+            {
+                planned_files.retain(|file| {
+                    let (relative, destination) =
+                        planned_destination(file, &source, &target_root);
+                    if is_runtime_layer_file(file)
+                    {
+                        plan.runtime_files += 1;
+                        return false;
+                    }
+                    if is_save_file(file, game_root)
+                    {
+                        plan.save_files += 1;
+                        return false;
+                    }
+                    if paths_equal_ignore_case(file, &destination)
+                    {
+                        // Adopted identity root: the source already is the
+                        // destination, so materialization skips it as identical.
+                        plan.already_present_files += 1;
+                        return false;
+                    }
+                    if should_skip_file(&skip_files, &relative)
+                    {
+                        plan.skipped_files += 1;
+                        return false;
+                    }
+                    if !destination_winner_allows(&policy, &destination, game_root)
+                    {
+                        plan.suppressed_files += 1;
+                        return false;
+                    }
+                    true
+                });
+            }
+            let bytes: u64 = planned_files
                 .iter()
                 .filter_map(|file| fs::metadata(file).ok())
                 .map(|metadata| metadata.len())
                 .sum();
-            let file_count = files.len();
+            let file_count = planned_files.len();
             plan.total_files += file_count;
             plan.total_bytes += bytes;
             // Track which root claims each destination for overwrite detection.
             if source_exists
             {
-                for file in &files
+                for file in &planned_files
                 {
                     let (_, destination) = planned_destination(file, &source, &target_root);
                     let key = destination
@@ -427,6 +464,70 @@ mod tests
             "a single-file root is matched by its own file name"
         );
         assert!(skipped.overwrites.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn run_plan_excludes_what_a_run_never_copies()
+    {
+        // Real shapes: FusionFix/ENB ship d3d9.dll as a bootstrap root, an
+        // ordinary root can contain a loader DLL by accident, SA save files can
+        // sit beside scripts, and a needs-review package is skipped entirely.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-run-plan-protected-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let state = state_directory(&root);
+        let source = state.join("library").join("a").join("source");
+        fs::create_dir_all(source.join("payload")).expect("create fixture");
+        fs::write(source.join("payload").join("script.cs"), b"script").expect("write fixture");
+        fs::write(source.join("payload").join("d3d9.dll"), b"proxy").expect("write fixture");
+        fs::write(source.join("payload").join("GTASAsf1.b"), b"save").expect("write fixture");
+        fs::write(source.join("d3d9.dll"), b"proxy").expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("a").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"CLEO","kind":"cleo","enabled":true,"optional":false}},{{"source":"d3d9.dll","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let blocked_source = state.join("library").join("blocked").join("source");
+        fs::create_dir_all(&blocked_source).expect("create fixture");
+        fs::write(blocked_source.join("payload.asi"), b"pending").expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("blocked")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("blocked").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"blocked","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":".","target":".","kind":"asi","enabled":true,"optional":false}}]}}"#,
+                blocked_source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"blocked","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\"),
+                state.join("mods").join("blocked").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let plan = collect_run_plan(&root, "p").expect("plan");
+        assert_eq!(
+            plan.total_files, 1,
+            "only the ordinary script is a planned copy"
+        );
+        assert_eq!(plan.runtime_files, 2, "payload d3d9.dll and the bootstrap root");
+        assert_eq!(plan.save_files, 1, "the SA save beside the script");
+        assert_eq!(plan.review_blocked_files, 1, "the needs-review package");
+        assert!(plan.overwrites.is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -249,18 +249,34 @@ impl ProtectedFileKind
 /// trainer ASI) and game saves (which belong in the user's save folder).
 fn protected_file_kind(file: &Path, game_root: &Path) -> Option<ProtectedFileKind>
 {
-    if is_protected_runtime_file(file)
+    if is_runtime_layer_file(file)
     {
         return Some(ProtectedFileKind::RuntimeLayer);
     }
-    let name = file.file_name().and_then(OsStr::to_str)?;
-    let save = discover_install_at(game_root)
-        .is_some_and(|install| install.adapter.is_save_file_name(name));
-    return if save {
+    return if is_save_file(file, game_root) {
         Some(ProtectedFileKind::SaveData)
     } else {
         None
     };
+}
+
+/// Whether a file is a loader proxy DLL or the game executable itself: a run
+/// never copies one, so previews must not count it as installable content.
+pub(crate) fn is_runtime_layer_file(file: &Path) -> bool
+{
+    return is_protected_runtime_file(file);
+}
+
+/// Whether the adapter treats this file name as game save data, which belongs
+/// in the user's save folder and is never materialized.
+pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
+{
+    let Some(name) = file.file_name().and_then(OsStr::to_str) else
+    {
+        return false;
+    };
+    return discover_install_at(game_root)
+        .is_some_and(|install| install.adapter.is_save_file_name(name));
 }
 
 /// Runtime-layer files must never be materialized by an ordinary mod copy,

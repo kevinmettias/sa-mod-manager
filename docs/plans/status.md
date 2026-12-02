@@ -2855,3 +2855,13 @@ incremental single-file behavior on GTA IV: a second consecutive
 `prepare-run` journaled only 6 state lines (4 copies across the two genuine
 `handling.dat`/`hud.dat` conflicts) instead of 34; both probe journals and
 backup sets were cleaned up. Tests 533 unit + 50 smoke; clippy 0; gate 397.
+
+`plan-run` stopped counting files a run never copies: review-blocked packages,
+bootstrap roots, runtime-layer file names inside ordinary roots, and adapter
+save files are excluded from planned totals and overwrite detection and are
+reported as separate `review_blocked_files`, `runtime_files` and `save_files`
+counters. The predicates are the copy engine's own, so preview and
+materialization cannot drift. Real evidence: GTA IV 763 → 21 planned (742
+review-held), GTA V 78 → 77 (1 runtime DLL inside an ordinary root), SA 2,999
+planned with 8 runtime files and 1,129 review-held. Unit test covers all four
+classes. Tests 534 unit + 50 smoke; clippy 0; gate 397.

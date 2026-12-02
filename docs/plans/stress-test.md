@@ -2035,3 +2035,29 @@ root to 51 files, removed `menyooStuff/` and both readme spellings; journals,
 backup sets and plan/probe files were removed. Unit test covers the identical
 and changed cases for a single-file root. Tests 533 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F91. plan-run counted files a run never copies (fixed)
+
+`plan-run` iterated every enabled install root and counted every file, but a
+run refuses to materialize three classes: bootstrap roots (loader DLLs, the
+ModLoader runtime), loader-proxy/executable file names inside ordinary roots,
+and save data (the adapter's save-file names). It also counted files belonging
+to packages still marked `needs-review`, which a forced run skips entirely. The
+preview therefore overstated the work, listed runtime layers as installable,
+and could report conflicts a run would never create.
+
+The plan now mirrors materialization: review-blocked packages, bootstrap roots,
+runtime-layer files and save files are excluded from `total_files`,
+`total_bytes` and overwrite detection, and reported as separate
+`review_blocked_files`, `runtime_files` and `save_files` counters (text and
+JSON). The predicates are the copy engine's own (`is_runtime_layer_file`,
+`is_save_file`), exposed through planning so the preview cannot drift from the
+guard.
+
+Real data: GTA IV 763 files → 21 planned, 742 held by `needs-review`
+img-packs, 0 runtime (FusionFix/ENB bootstrap roots belong to those packages);
+GTA V 78 → 77 planned with 1 runtime file (a loader DLL inside an ordinary
+root); SA 2,999 planned with 8 runtime files and 1,129 held by unapproved
+packages. Unit test covers a runtime DLL in an ordinary root, a bootstrap root,
+an SA save file beside a script, and a needs-review package. Tests 534 unit +
+50 smoke; clippy 0; gate 397.

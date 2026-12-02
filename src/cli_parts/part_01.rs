@@ -1068,6 +1068,20 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
             plan.skipped_files, plan.suppressed_files
         );
     }
+    if plan.runtime_files > 0 || plan.save_files > 0
+    {
+        println!(
+            "not copied: {} runtime/bootstrap file(s) and {} save file(s) (a run never installs these; install the runtime layer explicitly)",
+            plan.runtime_files, plan.save_files
+        );
+    }
+    if plan.review_blocked_files > 0
+    {
+        println!(
+            "not copied: {} file(s) from package(s) awaiting review; approve them or the run skips them",
+            plan.review_blocked_files
+        );
+    }
     if plan.already_present_files > 0
     {
         println!(

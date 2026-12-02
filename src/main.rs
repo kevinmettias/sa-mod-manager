@@ -79,6 +79,7 @@ mod prelude
         PrepareRunReport,
         print_install_plan, read_modloader_log, read_modloader_priorities,
         rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
+        is_runtime_layer_file, is_save_file,
         winner_claims, winner_pattern_matches,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
