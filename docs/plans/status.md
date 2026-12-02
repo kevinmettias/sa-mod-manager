@@ -1694,3 +1694,14 @@ probing. Verified on real installs: `bootstrap verify` reports SR2's seven
 checks (`exe`, Juiced, Mods, d3d9, backup, xdelta, LAA), SR3's four (`exe`,
 packfiles, two LAA ids), SA's fifteen and IV's twelve unchanged. Unit test pins
 the strategies. Tests 478 unit + 42 smoke; gate held at 400 blocking findings.
+
+Runtime-log knowledge moved behind the adapter: `runtime_log_files` returns
+the log paths and tail-line counts for a failed run — IV's `ScriptHook.log`/
+`ScriptHookDotNet.log`/`asiloader.log`, V's `ScriptHookV.log`/
+`ScriptHookVDotNet.log`, and SA's `modloader/modloader.log` + `cleo.log` as the
+Saints Row fallback. The doctor's last-run tails, the IV and V script-hook
+finding collectors now read that strategy instead of five duplicated lists.
+Verified on real installs: `last-run` on SA prints the ModLoader/CLEO tails and
+on GTA IV the three ScriptHook/asiloader tails, and doctor summaries are
+unchanged. A unit test pins the lists. Tests 479 unit + 42 smoke; gate held at
+400 blocking findings.

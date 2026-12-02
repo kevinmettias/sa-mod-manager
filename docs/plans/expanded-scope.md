@@ -410,7 +410,11 @@ runtime collector (IV, V, Saints Row, SA), `runtime_executable` and
 `runtime_checks` are the Saints Row runtime entries as data (Juiced, Mods,
 `packfiles/pc`, `cache/`, ...), and the large-address-aware presentation
 (id/label/missing-detail and which executables to inspect) is adapter data;
-`bootstrap.rs` keeps only the filesystem probing.
+`bootstrap.rs` keeps only the filesystem probing. Runtime logs followed:
+`runtime_log_files` lists the loader/script-hook logs a failed run writes and
+how many tail lines the doctor keeps (IV's ScriptHook trio, V's two, SA's
+ModLoader/CLEO pair as the Saints Row fallback), replacing five hardcoded lists
+across the doctor and the last-run report.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

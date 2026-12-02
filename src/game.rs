@@ -599,6 +599,64 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// A runtime log whose tail helps explain a failed run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RuntimeLogFile
+{
+    pub(crate) path: &'static str,
+    pub(crate) lines: usize,
+}
+
+/// Runtime-log strategy: the loader/script-hook logs a failed run writes,
+/// with how many tail lines the doctor keeps. Saints Row reports the GTA SA
+/// runtime logs as its fallback until it has dedicated tails.
+impl GameAdapterId
+{
+    pub(crate) fn runtime_log_files(self) -> &'static [RuntimeLogFile]
+    {
+        const GTA_IV: [RuntimeLogFile; 3] = [
+            RuntimeLogFile {
+                path: "ScriptHook.log",
+                lines: 30,
+            },
+            RuntimeLogFile {
+                path: "ScriptHookDotNet.log",
+                lines: 30,
+            },
+            RuntimeLogFile {
+                path: "asiloader.log",
+                lines: 30,
+            },
+        ];
+        const GTA_V: [RuntimeLogFile; 2] = [
+            RuntimeLogFile {
+                path: "ScriptHookV.log",
+                lines: 30,
+            },
+            RuntimeLogFile {
+                path: "ScriptHookVDotNet.log",
+                lines: 30,
+            },
+        ];
+        const SA: [RuntimeLogFile; 2] = [
+            RuntimeLogFile {
+                path: "modloader/modloader.log",
+                lines: 30,
+            },
+            RuntimeLogFile {
+                path: "cleo.log",
+                lines: 20,
+            },
+        ];
+        return match self
+        {
+            GameAdapterId::GtaIv => &GTA_IV,
+            GameAdapterId::GtaV => &GTA_V,
+            _ => &SA,
+        };
+    }
+}
+
 /// Which runtime-layer collector a game's bootstrap verification uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BootstrapKind
@@ -1424,6 +1482,23 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn runtime_logs_are_an_adapter_strategy()
+    {
+        let iv = GameAdapterId::GtaIv.runtime_log_files();
+        assert_eq!(iv.len(), 3);
+        assert_eq!(iv[0].path, "ScriptHook.log");
+        assert_eq!(iv[0].lines, 30);
+        let v = GameAdapterId::GtaV.runtime_log_files();
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0].path, "ScriptHookV.log");
+        let sa = GameAdapterId::GtaSa.runtime_log_files();
+        assert_eq!(sa[0].path, "modloader/modloader.log");
+        assert_eq!(sa[1].path, "cleo.log");
+        assert_eq!(sa[1].lines, 20);
+        assert_eq!(GameAdapterId::SaintsRow2.runtime_log_files(), sa);
     }
 
     #[test]

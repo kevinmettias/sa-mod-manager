@@ -978,12 +978,12 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
     let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
-    collect_scripthook_log_findings(
-        game_root,
-        &["ScriptHookV.log", "ScriptHookVDotNet.log"],
-        "gta-v",
-        &mut findings,
-    );
+    let script_hook_logs: Vec<&str> = GameAdapterId::GtaV
+        .runtime_log_files()
+        .iter()
+        .map(|log| log.path)
+        .collect();
+    collect_scripthook_log_findings(game_root, &script_hook_logs, "gta-v", &mut findings);
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
@@ -1218,27 +1218,16 @@ pub(crate) fn print_last_run(game_root: &Path) -> Result<(), AppError>
             print_journal_mods(journal);
         }
     }
-    // Log tails differ by runtime: ModLoader/CLEO on SA, ScriptHook and the ASI
-    // loader on GTA IV.
+    // Log tails differ by runtime; the adapter lists them.
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    if adapter == Some(GameAdapterId::GtaIv)
+    let log_files = adapter
+        .map(|adapter| adapter.runtime_log_files())
+        .unwrap_or(GameAdapterId::GtaSa.runtime_log_files());
+    for log in log_files
     {
-        for name in ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"]
-        {
-            print_tail(&game_root.join(name), name, 30);
-        }
-    }
-    else if adapter == Some(GameAdapterId::GtaV)
-    {
-        for name in ["ScriptHookV.log", "ScriptHookVDotNet.log"]
-        {
-            print_tail(&game_root.join(name), name, 30);
-        }
-    }
-    else
-    {
-        print_tail(&game_root.join("modloader").join("modloader.log"), "modloader.log", 30);
-        print_tail(&game_root.join("cleo.log"), "cleo.log", 20);
+        let path = game_root.join(log.path);
+        let name = path.file_name().and_then(OsStr::to_str).unwrap_or(log.path);
+        print_tail(&path, name, log.lines);
     }
     for name in ["CrashInfo.log", "crashinfo.log"]
     {
@@ -1704,7 +1693,11 @@ fn collect_scripthook_log_findings(
 
 fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
-    let names = ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"];
+    let names: Vec<&str> = GameAdapterId::GtaIv
+        .runtime_log_files()
+        .iter()
+        .map(|log| log.path)
+        .collect();
     collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }
 
