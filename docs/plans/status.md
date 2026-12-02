@@ -2370,3 +2370,16 @@ alpha --json` and asserts the persisted text and evidence. A 6-second live UI
 render produced no stderr; the tab needs a mod and a tab click, so the new
 section is compile-checked like the rest of the details pane. Tests 503 unit
 + 49 smoke; clippy 0; gate 397.
+
+Requirement lines got both a name and a negation guard. The line "no
+additional mod like a map loader is needed" was becoming a dependency insight
+because it contains "needed", and "You need OpenIV to install these files"
+recorded target `unknown`. Requirement detection now skips negated clauses
+("no … is needed", "not required", "don't need", …) and names the needed tool
+from the original text up to a purpose/qualifier stop word ("OpenIV"), keeping
+canonical CLEO/ModLoader/ASI-loader/SilentPatch targets first. Real data on
+iCEnhancer: the false note is gone and the OpenIV requirement is named; plan
+and health unchanged (79/763, doctor 0/0). Unit test covers the real negation
+phrase, the positive control, the extracted target and the absence of the
+negated instruction. Gate kept at 397 by lifting the negation phrase list and
+window condition into named forms. Tests 504 unit + 49 smoke; clippy 0.

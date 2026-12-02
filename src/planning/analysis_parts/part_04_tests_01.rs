@@ -97,6 +97,57 @@
     }
 
     #[test]
+    fn requirement_lines_are_named_and_negations_are_ignored()
+    {
+        assert!(super::has_negated_requirement(
+            "no additional mod like a map loader is needed"
+        ));
+        assert!(!super::has_negated_requirement(
+            "you need openiv to install these files"
+        ));
+        let root = test_root("requirement_negation");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("readme.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    "You need OpenIV to install these files.\nThe added props work like the default ones and no additional mod like a map loader is needed.\n",
+                ),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let requires: Vec<&ReadmeInstruction> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| instruction.action == ReadmeAction::Requires)
+            .collect();
+        let named: Vec<(&str, Option<&str>)> = requires
+            .iter()
+            .map(|instruction| (instruction.text.as_str(), instruction.target.as_deref()))
+            .collect();
+        assert!(
+            requires
+                .iter()
+                .any(|instruction| instruction.text.contains("OpenIV")
+                    && instruction.target.as_deref() == Some("OpenIV")),
+            "the requirement names OpenIV: {named:?}"
+        );
+        assert!(
+            !report
+                .readme_instructions
+                .iter()
+                .any(|instruction| instruction.text.contains("no additional mod")),
+            "a negated need is not an instruction"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn readme_choices_that_contain_main_payload_are_not_options()
     {
         let candidates = vec![

@@ -398,14 +398,14 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    if has_requirement(lower)
+    if has_requirement(lower) && !has_negated_requirement(lower)
     {
         return Some(readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {
                 action: ReadmeAction::Requires,
                 source: None,
-                target: requirement_target_from_line(&evidence_context),
+                target: requirement_target_from_line(&evidence_context, trimmed),
                 confidence: ConfidenceScore {
                     value: GTA3_IMG_CONFIDENCE,
                     reasons: vec!["requirement wording".to_string()],

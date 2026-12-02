@@ -1283,6 +1283,19 @@ DXVK line flags the enabled stutter/DXVK fix. No ENB mod was falsely accused;
 preflight warnings went 30 → 34 and doctor/plan are unchanged (0/0;
 79/763, 0 missing).
 
+### F68. A negated need became a dependency and a needed tool was unnamed (fixed)
+
+Reading `Informations.txt` (F66) exposed two requirement-parser faults. The
+line "the added props/assets work like default IV props/assets and no
+additional mod like a map loader is needed" contains "needed", so it became a
+dependency insight for something the author says is **not** required.
+Meanwhile "You need OpenIV to install these files" was recorded with target
+`unknown`, although the sentence names the tool. Requirement lines now skip
+negated clauses ("no … is needed", "not required", "don't need", …) and name
+the needed tool from the original text up to a stop word — the same import now
+records `dependency requirement: OpenIV` for the real line and no note for the
+negated one. Plan and health are unchanged (79/763, doctor 0/0).
+
 ## Open GTA IV findings
 
 - ~~Readme-vs-plan reconciliation is fragile when many option readmes are

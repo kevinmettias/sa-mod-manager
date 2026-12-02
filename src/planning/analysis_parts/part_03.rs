@@ -308,7 +308,7 @@ fn source_with_game_mirror(report: &PackageReport) -> Option<String>
     return shortest_source(roots)
 }
 
-fn requirement_target_from_line(line: &str) -> Option<String>
+fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
 {
     if has_cleo_mention(line)
     {
@@ -333,7 +333,122 @@ fn requirement_target_from_line(line: &str) -> Option<String>
     {
         return Some("GTA SA 1.0 executable".to_string());
     }
+    return needed_tool_from_raw(raw);
+}
+
+/// The tool or package a "need/require" sentence names ("You need OpenIV to
+/// install these files"), read from the original text so its case is kept.
+/// Words after `to`/`for`/`the` are the purpose, not the requirement.
+fn needed_tool_from_raw(raw: &str) -> Option<String>
+{
+    const MARKERS: [&str; 4] = ["you need ", "need ", "requires ", "require "];
+    let lower = raw.to_ascii_lowercase();
+    for marker in MARKERS
+    {
+        let Some(index) = lower.find(marker) else {
+            continue;
+        };
+        let mut words: Vec<&str> = Vec::new();
+        for word in raw[index + marker.len()..].split_whitespace()
+        {
+            let cleaned = word.trim_matches(|character: char| {
+                !character.is_alphanumeric() && character != '-' && character != '_'
+            });
+            if cleaned.is_empty()
+            {
+                continue;
+            }
+            let cleaned_lower = cleaned.to_ascii_lowercase();
+            if is_need_stop_word(&cleaned_lower)
+            {
+                break;
+            }
+            words.push(cleaned);
+            if words.len() == 3
+            {
+                break;
+            }
+        }
+        let target = words.join(" ");
+        if !target.is_empty() && target.len() <= 40
+        {
+            return Some(target);
+        }
+    }
     return None;
+}
+
+/// Words that end a requirement's name: what follows is the reason or a
+/// qualifier, not part of the dependency.
+fn is_need_stop_word(word: &str) -> bool
+{
+    return matches!(
+        word,
+        "to" | "for"
+            | "in"
+            | "and"
+            | "or"
+            | "with"
+            | "which"
+            | "that"
+            | "the"
+            | "a"
+            | "an"
+            | "version"
+            | "from"
+            | "before"
+            | "after"
+            | "if"
+            | "when"
+            | "this"
+            | "your"
+            | "are"
+            | "is"
+            | "at"
+            | "on"
+            | "of"
+            | "you"
+            | "we"
+            | "it"
+            | "as"
+            | "like"
+    );
+}
+
+/// A requirement marker inside a negated clause ("no additional mod … is
+/// needed") states the opposite: nothing has to be installed.
+fn has_negated_requirement(line: &str) -> bool
+{
+    const NEGATED_PHRASES: [&str; 15] = [
+        "not needed",
+        "no need",
+        "don't need",
+        "dont need",
+        "do not need",
+        "doesn't need",
+        "does not need",
+        "isn't needed",
+        "is not needed",
+        "aren't needed",
+        "are not needed",
+        "not required",
+        "isn't required",
+        "is not required",
+        "without needing",
+    ];
+    if NEGATED_PHRASES.iter().any(|phrase| line.contains(phrase))
+    {
+        return true;
+    }
+    let Some(needed_at) = line.find("needed") else {
+        return false;
+    };
+    let window_start = needed_at.saturating_sub(80);
+    let window = &line[window_start..needed_at];
+    let before_is_negated = window.contains(" no ")
+        || window.ends_with("no ")
+        || window.contains("without ");
+    return before_is_negated || line.trim_start().starts_with("no ");
 }
 
 fn copy_instruction_score(input: CopyInstructionScoreInput<'_>) -> ConfidenceScore
