@@ -139,7 +139,7 @@ pub(crate) fn preflight_profile_verified(
             && config.review.as_deref() != Some("approved")
         {
             outcome.blockers.push(format!(
-                "{} is a {} package awaiting review; run `review <id> approved` after checking its install roots",
+                "{} is a {} package awaiting review; this run will skip it until you run `review <id> approved` after checking its install roots",
                 config.id, shape
             ));
             review_blocked = true;

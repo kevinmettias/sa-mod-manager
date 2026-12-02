@@ -1749,3 +1749,27 @@ restored), `scripts/` absent throughout. Doctor 0 errors / 0 warnings (9 info)
 before and after; the probe journal was removed. This is the GTA phase's
 equivalent of the SA activation probe (F79/F80 above), and `--no-save-backup`
 kept it from touching save snapshots.
+
+## Saints Row 2 prepare/cleanup probe and review state (2026-12-02)
+
+The SR2 `stress-test` profile was probed the same way
+(`prepare-run --no-save-backup --force` → `cleanup-run`). Re-imports had reset
+its three img-pack mods to `needs-review`; with `--force` the run correctly
+skipped all three and copied nothing, which surfaced the wording fixed in F81.
+The mods were then reviewed and approved (`gentlemen_of_the_row…`,
+`saintsrow2-fullmodpack`, `sr2_female_nude_standalone…` — the last has no
+install roots), restoring the profile's intended reviewed state. The re-run
+showed 2 roots / 334 planned files, but the live game root already held the
+same content: only `juiced.ini` differed (backup + copy), 330 files were
+incremental no-ops, and the package's `d3d9.dll` runtime layer was protected
+(`blocked_bootstrap`, by design). `cleanup-run` restored `juiced.ini`; file
+count stayed 522 before/after, doctor 0 errors / 0 warnings (9 info), no
+review blockers remain, and the probe journal was removed.
+
+### F81. `--force` wording implied review-gated mods would materialize (fixed)
+
+The preflight override said "X is a img-pack package awaiting review; run
+`review <id> approved`", which reads as if `--force` had let X run. The run
+then skipped it (`blocked_review` in the journal). The message now says "this
+run will skip it until you run `review <id> approved`", matching what happens;
+the CLI already prints one such line per skipped mod. No behavior changed.

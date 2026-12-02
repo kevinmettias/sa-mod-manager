@@ -2672,3 +2672,14 @@ rolled back in 0.3 s, and file counts returned exactly (`plugins/` 3 → 9 → 3
 `update/` 260 throughout, `scripts/` absent). Doctor stayed 0/0 (9 info) and
 the probe journal was removed. Recorded in `stress-test.md`; no code change
 this tick.
+
+The SR2 stress profile was probed end to end. Its three img-pack mods had been
+reset to `needs-review` by the re-imports; `--force` correctly skipped them
+(and F81 now says so: "this run will skip it until you run `review <id>
+approved`"). The mods were reviewed/approved to restore the profile's intended
+state, and the re-run planned 2 roots / 334 files but the live install already
+held identical content: only `juiced.ini` differed (backup + copy), 330 files
+were incremental no-ops, and the package's `d3d9.dll` runtime layer stayed
+protected. Cleanup restored `juiced.ini`, file count stayed 522, doctor 0/0
+(9 info), no review blockers, journal removed. Tests 520 unit + 50 smoke;
+clippy 0; gate 397.
