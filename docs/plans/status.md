@@ -1817,3 +1817,13 @@ targets without offering a `step-choice` that the CLI would reject. The guard
 lives inside `mod_details_step_choice_row`, keeping the tab's rendering within
 the gate's nesting limit (one new nesting finding was fixed this way; gate back
 to 399). Window builds warning-free; suite 483 unit + 43 smoke green.
+
+The new window code was exercised live for the first time: with the UI
+preferences backed up, the app was launched against the real SA install and
+each of the Game, Play (Run), Content and Health tabs was left rendering for six
+seconds; all four stayed alive with empty stderr, so the strategy-driven game
+panel, the preset remix/patch-editor panels and the content/health views render
+without a frame-time panic. The probe restored the original preferences
+(`tab: import`, untouched game root), killed every child process and removed
+its stderr/stdout files. No code change; recorded here because earlier ticks
+could only verify these panels at build and data-path level.
