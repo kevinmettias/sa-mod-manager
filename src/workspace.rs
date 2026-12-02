@@ -43,6 +43,7 @@ mod saves;
 mod saves_reconstruction;
 mod scan;
 mod separators;
+mod special_k;
 mod state;
 mod state_report;
 mod steam;
@@ -141,6 +142,10 @@ pub(crate) use online_policy::{
     OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
 };
 pub(crate) use steam::{collect_steam_status, no_instances_error, steam_status_line};
+pub(crate) use special_k::{
+    SteamInstanceNames, collect_special_k_status, default_special_k_roots,
+    special_k_status_line,
+};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,

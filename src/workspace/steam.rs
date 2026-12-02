@@ -17,6 +17,9 @@ pub(crate) struct SteamGameStatus
     pub(crate) app_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
+    /// The `steamapps/common/<folder>` name the install lives under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) common_folder: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) state_flags: Option<u64>,
     /// Installed workshop items from Steam's content folder for this app.
@@ -44,6 +47,7 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
                 library: None,
                 app_id: None,
                 name: None,
+                common_folder: None,
                 state_flags: None,
                 workshop_items: 0,
             });
@@ -63,6 +67,7 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
             library: Some(library.root.display().to_string()),
             app_id,
             name: fields.get("name").cloned(),
+            common_folder: Some(library.install_folder.clone()),
             state_flags: fields
                 .get("stateflags")
                 .and_then(|value| value.parse::<u64>().ok()),

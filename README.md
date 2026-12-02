@@ -102,6 +102,7 @@ cargo run -- games --json
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
 cargo run -- games --forget <instance-id>        # drop a registered install (files untouched)
 cargo run -- steam status                        # read Steam app ids and workshop state (read-only)
+cargo run -- sk status                           # read Special K blacklist/whitelist and profiles (read-only)
 cargo run -- --install <instance-id> game
 cargo run -- --install <instance-id> --variant eflc prepare-run <profile>
 

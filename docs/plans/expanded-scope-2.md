@@ -107,6 +107,18 @@ owns injection behavior; the manager must not patch SK or the game to force
 it. The next slice is a survey of SK's on-disk formats and an
 `sk status <game-root>` read-only report; no injection changes.
 
+Landed (read-only): `sk status [--root dir] [--json]` finds the Special K
+install (default `%ProgramFiles%\Special K`), reads `Global/blacklist.ini`,
+`Global/whitelist.ini` and the `Profiles/` game folders, and reports which
+registered installs are blacklisted/whitelisted and which have a local SK
+profile. Matching normalizes SK's escaped backslashes and the game path
+case-insensitively; profiles are matched by Steam's manifest name or the
+`steamapps/common` folder name. Real evidence: SK is installed with 9
+blacklist entries, 1 whitelist entry and 72 profiles; GTA IV and Saints Row 2
+are blacklisted (consistent with the earlier SR2 camera-spin episode), GTA SA
+and SR3 Remastered have SK profiles, and no game state was changed. Injection
+control, SK log parsing and SK-config composition remain future slices.
+
 ### G4. Diagnostics and debugging
 
 Grow the existing doctor/last-run/journal surface into a session diagnosis:

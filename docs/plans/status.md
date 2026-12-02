@@ -2935,3 +2935,13 @@ file-level diff instead of inventing one, and deployment still compares content
 bytes. Unit test covers a clean link, an edit, an addition and a deletion; the
 real SA `dev-status` still reports the adopted RoSA folder with counts and no
 false drift. Tests 544 unit + 50 smoke; clippy 0; gate 397.
+
+Special K integration began read-only (G3 first slice): `sk status [--root
+dir] [--json]` probes the Special K install, reads `Global/blacklist.ini`,
+`Global/whitelist.ini` and `Profiles/`, and matches registered installs by
+normalized game path plus Steam manifest/common-folder names. Real evidence:
+Special K at `C:\Program Files\Special K` with 9 blacklist entries, 1
+whitelist entry and 72 game profiles; GTA IV and Saints Row 2 are blacklisted,
+GTA SA and SR3 Remastered have profiles, GTA IV has none (it never ran under
+SK). No injection or SK config was changed. Tests 546 unit + 50 smoke;
+clippy 0; gate 397.

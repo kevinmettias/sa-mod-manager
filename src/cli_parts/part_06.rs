@@ -1311,6 +1311,78 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Read-only Special K state: the install folder, blacklist/whitelist counts
+/// and which registered games are matched or have a local profile.
+fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut root_override: Option<PathBuf> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "status" =>
+            {}
+            "--root" =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--root needs a path"))?;
+                root_override = Some(PathBuf::from(value));
+            }
+            other => return Err(usage_error(&format!("unexpected argument `{other}`"))),
+        }
+    }
+    let roots: Vec<(String, PathBuf)> = load_instances()
+        .into_iter()
+        .filter(|instance| Path::new(&instance.root).is_dir())
+        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
+        .collect();
+    let steam = collect_steam_status(&roots);
+    let instances: Vec<SteamInstanceNames> = steam
+        .iter()
+        .map(|status| SteamInstanceNames {
+            instance_id: status.instance_id.clone(),
+            root: PathBuf::from(&status.root),
+            manifest_name: status.name.clone(),
+            common_folder: status.common_folder.clone(),
+        })
+        .collect();
+    let special_k_root = match root_override
+    {
+        Some(root) => root,
+        None =>
+        {
+            default_special_k_roots()
+                .into_iter()
+                .find(|path| path.is_dir())
+                .ok_or_else(|| usage_error("Special K not found; pass --root <folder>"))?
+        }
+    };
+    let status = collect_special_k_status(&special_k_root, &instances)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&status)
+            .map_err(|err| AppError::Tool(format!("serialize Special K status: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "Special K: {} ({} blacklist, {} whitelist entry(ies), {} profile(s))",
+        status.root,
+        status.blacklist_entries,
+        status.whitelist_entries,
+        status.profile_games.len()
+    );
+    for instance in &status.instances
+    {
+        println!("  {}", special_k_status_line(instance));
+    }
+    return Ok(());
+}
+
 #[cfg(test)]
 mod usage_coverage_tests
 {
