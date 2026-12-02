@@ -1381,3 +1381,13 @@ and the `Pubic Hair`/`Waxed` delivery files listed as options with the
 This pins the adapter-scoped loose-content rule end to end, not just in the
 analysis layer. No production code changed. Tests 460 unit + 37 smoke; gate
 held at 400 blocking findings.
+
+The Fluffy Manager layout got its real-binary integration case: importing a
+synthetic `PinkSherry/` archive on a GTA V root yields shape `wrapper-folder`,
+one manual-placement step for the folder (no install rule matches Flyff/DMC
+natives), and `package_metadata` carrying the `fluffy-modinfo` entry read from
+`PinkSherry/modinfo.ini` — name `Pink Sherry`, version `v1.0`, screenshot
+`SS.png`, with the source path recorded. This pins the E6 metadata reader and
+the `mod info` surface end to end on the manager's own archive shape; DMC5
+itself still waits on an adapter. No production code changed. Tests 460 unit +
+38 smoke; gate held at 400 blocking findings.

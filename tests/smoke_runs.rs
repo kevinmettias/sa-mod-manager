@@ -1080,6 +1080,54 @@ fn saints_row_3_loose_overrides_import_as_game_root_content()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// A Fluffy Manager-shaped archive (the DMC5 manager's layout) carries its
+/// `modinfo.ini` as package metadata through the real import pipeline; the
+/// archive is reproduced on a GTA V root because DMC5 itself waits for an
+/// adapter.
+#[test]
+fn fluffy_shaped_archive_imports_with_modinfo_metadata()
+{
+    let root = temp_root("fluffy-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("pink-sherry.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "PinkSherry/modinfo.ini",
+                b"name: Pink Sherry
+version: v1.0
+author: Someone
+screenshot: SS.png
+",
+            ),
+            ("PinkSherry/natives/x64/test.tex", b"texture"),
+            ("PinkSherry/SS.png", b"PNG"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(
+        &root,
+        &["mod", "info", "pink-sherry", "--game", &game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["shape"], "wrapper-folder");
+    let metadata = info["package_metadata"]
+        .as_array()
+        .expect("package metadata")
+        .iter()
+        .find(|metadata| metadata["format"] == "fluffy-modinfo")
+        .expect("modinfo is package metadata");
+    assert_eq!(metadata["name"], "Pink Sherry");
+    assert_eq!(metadata["version"], "v1.0");
+    assert_eq!(metadata["screenshot"], "SS.png");
+    assert_eq!(metadata["source"], "PinkSherry/modinfo.ini");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// A loose GTA V .asi plugin lands at the game root (ScriptHookV loads there).
 #[test]
 fn gta_v_root_asi_lands_at_the_game_root()

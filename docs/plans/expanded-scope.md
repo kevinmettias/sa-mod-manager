@@ -64,7 +64,11 @@ evidence), treats the originals under `Uninstall/` as removal steps, lists the
 option. The SR3 loose-override package (batch 7, F45) is pinned the same way:
 its `.xtbl`/`.str2_pc` files become two game-root install roots with no manual
 payloads, and the `Pubic Hair`/`Waxed` delivery folders are listed as
-alternatives with the "include one" note.
+alternatives with the "include one" note. The Fluffy Manager layout (E6) is
+pinned through `import` too: a `PinkSherry/` wrapper folder imports as
+`wrapper-folder`, keeps `PinkSherry/modinfo.ini` as `fluffy-modinfo` metadata
+with name, version and screenshot, and lands as one manual-placement step on a
+supported root (DMC5 itself still waits for an adapter).
 
 ### E2. ReShade and ENB as first-class configs (in scope now, GTA/SR)
 
