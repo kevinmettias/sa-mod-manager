@@ -804,6 +804,103 @@ fn nested_overlay_target(
     return None;
 }
 
+/// Where a game keeps its saves, as data the save module turns into
+/// filesystem candidates: Documents-relative folders in preference order, an
+/// optional Steam cloud app id, and an optional LOCALAPPDATA-relative folder
+/// that outranks Documents (SR2 keeps saves beside its local game data).
+pub(crate) struct SaveLocations
+{
+    pub(crate) documents_folders: &'static [&'static [&'static str]],
+    pub(crate) steam_app_id: Option<&'static str>,
+    pub(crate) local_app_data_folder: Option<&'static [&'static str]>,
+}
+
+/// How a save folder is scanned for this adapter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SaveScanKind
+{
+    /// Rockstar save files with this prefix (`sgta4`, `sgta5`).
+    Star(&'static str),
+    SaintsRow2,
+    SaintsRow3,
+    Generic,
+}
+
+impl GameAdapterId
+{
+    pub(crate) fn save_locations(self) -> SaveLocations
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => SaveLocations {
+                documents_folders: &[
+                    &["Rockstar Games", "GTA IV"],
+                    // Episodes from Liberty City keeps its own profile folder.
+                    &["Rockstar Games", "EFLC"],
+                ],
+                steam_app_id: None,
+                local_app_data_folder: None,
+            },
+            GameAdapterId::GtaV => SaveLocations {
+                documents_folders: &[&["Rockstar Games", "GTA V"]],
+                steam_app_id: None,
+                local_app_data_folder: None,
+            },
+            GameAdapterId::SaintsRow2 => SaveLocations {
+                documents_folders: &[&["My Games", "Saints Row 2"]],
+                steam_app_id: None,
+                // SR2 keeps saves and settings beside its local game data.
+                local_app_data_folder: Some(&["THQ", "Saints Row 2"]),
+            },
+            GameAdapterId::SaintsRow3 => SaveLocations {
+                documents_folders: &[&["My Games", "Saints Row The Third"]],
+                // SR3 stores saves in Steam cloud; keep a Documents fallback.
+                steam_app_id: Some("55230"),
+                local_app_data_folder: None,
+            },
+            GameAdapterId::SaintsRow3Remastered => SaveLocations {
+                documents_folders: &[&["My Games", "Saints Row The Third Remastered"]],
+                steam_app_id: Some("978300"),
+                local_app_data_folder: None,
+            },
+            GameAdapterId::GtaSa => SaveLocations {
+                documents_folders: &[
+                    &["GTA San Andreas User Files"],
+                    &["Rockstar Games", "GTA IV"],
+                ],
+                steam_app_id: None,
+                local_app_data_folder: None,
+            },
+        };
+    }
+
+    pub(crate) fn save_scan_kind(self) -> SaveScanKind
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => SaveScanKind::Star("sgta4"),
+            GameAdapterId::GtaV => SaveScanKind::Star("sgta5"),
+            GameAdapterId::SaintsRow2 => SaveScanKind::SaintsRow2,
+            GameAdapterId::SaintsRow3 | GameAdapterId::SaintsRow3Remastered =>
+            {
+                SaveScanKind::SaintsRow3
+            }
+            GameAdapterId::GtaSa => SaveScanKind::Generic,
+        };
+    }
+
+    /// A standalone Episodes install prefers `Rockstar Games\EFLC` when both
+    /// save folders exist.
+    pub(crate) fn save_folder_prefers_eflc(self, variant: Option<&str>) -> bool
+    {
+        let Some(variant) = variant else {
+            return false;
+        };
+        let eflc_variant = variant.eq_ignore_ascii_case("eflc");
+        return eflc_variant && self == GameAdapterId::GtaIv;
+    }
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -975,6 +1072,37 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn save_locations_and_scans_are_adapter_strategies()
+    {
+        let iv = GameAdapterId::GtaIv.save_locations();
+        assert_eq!(iv.documents_folders.len(), 2);
+        assert_eq!(
+            iv.documents_folders[1],
+            ["Rockstar Games", "EFLC"].as_slice()
+        );
+        assert!(GameAdapterId::GtaIv.save_folder_prefers_eflc(Some("eflc")));
+        assert!(!GameAdapterId::GtaV.save_folder_prefers_eflc(Some("eflc")));
+        let sr2 = GameAdapterId::SaintsRow2.save_locations();
+        assert_eq!(
+            sr2.local_app_data_folder.map(|folder| folder.join("/")),
+            Some("THQ/Saints Row 2".to_string())
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.save_scan_kind(),
+            SaveScanKind::Star("sgta4")
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.save_scan_kind(),
+            SaveScanKind::Star("sgta5")
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow3Remastered.save_scan_kind(),
+            SaveScanKind::SaintsRow3
+        );
+        assert_eq!(GameAdapterId::GtaSa.save_scan_kind(), SaveScanKind::Generic);
     }
 
     #[test]

@@ -222,10 +222,9 @@ pub(crate) fn discover_save_root_for_variant(
     {
         return Ok(root.to_path_buf());
     }
-    let prefer_eflc = adapter == Some(GameAdapterId::GtaIv)
-        && variant
-            .map(|id| id.eq_ignore_ascii_case("eflc"))
-            .unwrap_or(false);
+    let prefer_eflc = adapter
+        .map(|adapter| adapter.save_folder_prefers_eflc(variant))
+        .unwrap_or(false);
     let candidates = ordered_save_candidates(adapter, prefer_eflc);
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
@@ -279,6 +278,9 @@ fn ordered_save_candidates(adapter: Option<GameAdapterId>, prefer_eflc: bool) ->
 
 fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
 {
+    let locations = adapter
+        .unwrap_or(GameAdapterId::GtaSa)
+        .save_locations();
     let mut candidates = Vec::new();
     let profile = env::var_os("USERPROFILE").map(PathBuf::from);
     let mut add = |relative: &[&str]| {
@@ -310,57 +312,26 @@ fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
             }
         }
     };
-    let mut sr2_local = false;
-    let mut steam_app_id: Option<&str> = None;
-    match adapter
+    for folder in locations.documents_folders
     {
-        Some(GameAdapterId::GtaIv) =>
-        {
-            add(&["Rockstar Games", "GTA IV"]);
-            // Episodes from Liberty City keeps its own profile folder.
-            add(&["Rockstar Games", "EFLC"]);
-        }
-        Some(GameAdapterId::GtaV) => add(&["Rockstar Games", "GTA V"]),
-        Some(GameAdapterId::SaintsRow2) =>
-        {
-            // SR2 keeps saves and settings beside its local game data.
-            sr2_local = true;
-            add(&["My Games", "Saints Row 2"]);
-        }
-        Some(GameAdapterId::SaintsRow3) =>
-        {
-            // SR3 stores saves in Steam cloud; keep a Documents fallback.
-            steam_app_id = Some("55230");
-            add(&["My Games", "Saints Row The Third"]);
-        }
-        Some(GameAdapterId::SaintsRow3Remastered) =>
-        {
-            // Remastered saves live in Steam cloud under app id 978300.
-            steam_app_id = Some("978300");
-            add(&["My Games", "Saints Row The Third Remastered"]);
-        }
-        Some(GameAdapterId::GtaSa) | None =>
-        {
-            add(&["GTA San Andreas User Files"]);
-            add(&["Rockstar Games", "GTA IV"]);
-        }
+        add(folder);
     }
-    if let Some(app_id) = steam_app_id
+    if let Some(folder) = locations.local_app_data_folder
+        && let Some(local) = env::var_os("LOCALAPPDATA")
+    {
+        // Preferred over the Documents fallback.
+        let mut path = PathBuf::from(local);
+        for segment in folder
+        {
+            path = path.join(segment);
+        }
+        candidates.insert(0, path);
+    }
+    if let Some(app_id) = locations.steam_app_id
     {
         let mut steam = steam_userdata_remote_candidates(app_id);
         steam.append(&mut candidates);
         candidates = steam;
-    }
-    if sr2_local
-        && let Some(local) = env::var_os("LOCALAPPDATA")
-    {
-        // Preferred over the Documents fallback.
-        candidates.insert(
-            0,
-            PathBuf::from(local)
-                .join("THQ")
-                .join("Saints Row 2"),
-        );
     }
     // USERPROFILE\OneDrive and the OneDrive env var often resolve to the same
     // folder; deduplicate so the ambiguity check does not warn about one path
@@ -442,17 +413,16 @@ pub(crate) fn scan_saves_for_adapter(
     adapter: Option<GameAdapterId>,
 ) -> Result<Vec<SaveFile>, AppError>
 {
-    match adapter
+    let kind = adapter
+        .map(|adapter| adapter.save_scan_kind())
+        .unwrap_or(crate::game::SaveScanKind::Generic);
+    return match kind
     {
-        Some(GameAdapterId::GtaIv) => return scan_rstar_saves(root, "sgta4"),
-        Some(GameAdapterId::GtaV) => return scan_rstar_saves(root, "sgta5"),
-        Some(GameAdapterId::SaintsRow2) => return scan_saints_row2_saves(root),
-        Some(GameAdapterId::SaintsRow3) | Some(GameAdapterId::SaintsRow3Remastered) => {
-            return scan_saints_row3_saves(root)
-        }
-        _ => {}
-    }
-    return scan_saves(root);
+        crate::game::SaveScanKind::Star(prefix) => scan_rstar_saves(root, prefix),
+        crate::game::SaveScanKind::SaintsRow2 => scan_saints_row2_saves(root),
+        crate::game::SaveScanKind::SaintsRow3 => scan_saints_row3_saves(root),
+        crate::game::SaveScanKind::Generic => scan_saves(root),
+    };
 }
 
 /// Saints Row 3/Remastered saves are `*.sr3s_pc` (Remastered) or `*.sr3s`

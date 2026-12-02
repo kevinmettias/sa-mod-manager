@@ -386,7 +386,10 @@ payload, replacing the planner-side dispatch. The detection vocabulary rule
 followed: `game_directories_only_below_root` on the adapter says that GTA IV/V
 packages treat a top-level `Data/` as tool data while SA/SR packages use the
 SA-style tree from the root, and `detect` asks the adapter instead of matching
-ids.
+ids. Save handling followed: `save_locations` (Documents folders, Steam cloud
+app id, SR2's LOCALAPPDATA folder), `save_scan_kind` (Rockstar `sgta4`/`sgta5`,
+SR2, SR3, generic) and `save_folder_prefers_eflc` sit on the adapter, while the
+save module keeps only the environment probing and traversal.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

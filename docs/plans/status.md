@@ -1627,3 +1627,16 @@ so behaviour is unchanged (the existing detection test that pins IV's
 `Data/bin/...` tool-data case and the SA/None case still passes). A unit test
 pins the strategy for all five adapters. Tests 473 unit + 42 smoke; gate held
 at 400 blocking findings.
+
+Save handling moved behind the adapter strategy: `save_locations` returns the
+Documents-relative folders (including GTA IV's `EFLC` sibling), the Steam cloud
+app id (SR3 `55230`, Remastered `978300`) and SR2's LOCALAPPDATA folder;
+`save_scan_kind` returns the scanner (Rockstar `sgta4`/`sgta5`, SR2, SR3,
+generic); `save_folder_prefers_eflc` owns the standalone-Episodes preference.
+`workspace/saves.rs` now performs only environment probing and traversal over
+that data, with undetected installs falling back to the SA strategy. Verified
+on every real install: `saves discover` still finds SA (GTASAsf2), GTA IV
+(SGTA40x), GTA V (SGTA50), and SR2's LOCALAPPDATA `THQ\Saints Row 2` saves;
+SR3 reports its usual "not launched yet" because no Steam cloud folder exists,
+unchanged from before. Tests 474 unit + 42 smoke; gate held at 400 blocking
+findings.
