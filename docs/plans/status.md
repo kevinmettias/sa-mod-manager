@@ -2865,3 +2865,16 @@ materialization cannot drift. Real evidence: GTA IV 763 → 21 planned (742
 review-held), GTA V 78 → 77 (1 runtime DLL inside an ordinary root), SA 2,999
 planned with 8 runtime files and 1,129 review-held. Unit test covers all four
 classes. Tests 534 unit + 50 smoke; clippy 0; gate 397.
+
+`plan-run --check-identical` reports what a repeat run would actually skip or
+replace: destinations whose bytes already match are counted as
+`identical_files` (the copy engine skips them) and differing existing files as
+`existing_files` (backed up and replaced), using the same
+`destination_is_identical` predicate as materialization. Without the flag the
+counters stay zero so an unverified destination is never called identical.
+Real evidence on the materialized GTA V stress profile: planned 1, identical
+76, existing 1, runtime 1; cleanup restored the root to 51 files and the probe
+journal/backup set were removed. A fixture-name collision between two unit
+tests (same temp prefix) surfaced under parallel execution and was fixed by
+making the new test's prefix distinct. Tests 535 unit + 50 smoke; clippy 0;
+gate 397.

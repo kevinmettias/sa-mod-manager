@@ -59,6 +59,7 @@ cargo run -- mod info <mod-id>
 cargo run -- profile-export <profile> --output "E:\Exports\profile.bundle.json"
 cargo run -- profile-import "E:\Exports\profile.bundle.json" --name restored
 cargo run -- plan-run <profile>
+cargo run -- plan-run <profile> --check-identical   # what a run would skip or replace
 cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
 
 # Vanilla baseline, conflicts, and ModLoader housekeeping

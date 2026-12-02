@@ -1019,6 +1019,7 @@ fn handle_profile_remove_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
+    let mut check_identical = false;
     let mut profile: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
@@ -1027,6 +1028,7 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--check-identical" => check_identical = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -1046,7 +1048,7 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let plan = collect_run_plan(&game_root, &profile)?;
+    let plan = collect_run_plan_with_identity(&game_root, &profile, check_identical)?;
     if json
     {
         let text = serde_json::to_string_pretty(&plan)
@@ -1087,6 +1089,20 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
         println!(
             "already in place: {} file(s) from adopted identity root(s)",
             plan.already_present_files
+        );
+    }
+    if plan.identical_files > 0
+    {
+        println!(
+            "already identical on disk: {} file(s) (a run skips them)",
+            plan.identical_files
+        );
+    }
+    if plan.existing_files > 0
+    {
+        println!(
+            "replaces {} existing destination file(s); the run backs them up first",
+            plan.existing_files
         );
     }
     if !plan.option_choices.is_empty()

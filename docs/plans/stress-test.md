@@ -2061,3 +2061,25 @@ root); SA 2,999 planned with 8 runtime files and 1,129 held by unapproved
 packages. Unit test covers a runtime DLL in an ordinary root, a bootstrap root,
 an SA save file beside a script, and a needs-review package. Tests 534 unit +
 50 smoke; clippy 0; gate 397.
+
+### F92. plan-run could not tell what a repeat run would skip (fixed)
+
+The preview counted every planned file as a copy even when the destination
+already held identical bytes, which materialization skips. On a real install
+that overstates the work dramatically: while the GTA V stress profile was
+materialized, `plan-run` reported 77 planned files although a repeat run would
+rewrite only the one genuine `readme.txt` collision (the winner's copy is
+identical; the losing copy replaces then is replaced).
+
+`plan-run --check-identical` hashes each destination through the copy engine's
+own `destination_is_identical` (size-cached, so a repeat preview re-stats rather
+than re-reads) and reports `identical_files` (a run skips them) and
+`existing_files` (the run backs them up and replaces them) in text and JSON.
+Without the flag the counters stay zero, so an unverified destination is never
+claimed identical; the default preview remains cheap.
+
+Real evidence, GTA V while materialized: `planned 1, identical 76,
+existing 1, runtime 1`; after `cleanup-run` the root returned to 51 files and
+the probe journal/backup set were removed. Unit test covers an identical, a
+changed and an absent destination through both entry points. Tests 535 unit +
+50 smoke; clippy 0; gate 397.

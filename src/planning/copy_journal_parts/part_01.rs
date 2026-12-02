@@ -702,7 +702,11 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
 /// checked first so a different-sized file never pays for two hashes. Hashes
 /// come from the size+mtime cache, so an unchanged profile re-stats files
 /// instead of re-reading them.
-fn destination_is_identical(source: &Path, dest: &Path, game_root: &Path) -> Result<bool, AppError>
+pub(crate) fn destination_is_identical(
+    source: &Path,
+    dest: &Path,
+    game_root: &Path,
+) -> Result<bool, AppError>
 {
     if !dest.exists()
     {

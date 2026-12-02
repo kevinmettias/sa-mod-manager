@@ -30,8 +30,8 @@ pub(crate) use content::{
     read_modloader_log, read_modloader_priorities,
 };
 pub(crate) use copy_journal::{
-    CopyPolicy, destination_winner_allows, is_runtime_layer_file, is_save_file,
-    should_skip_file, winner_claims, winner_pattern_matches,
+    CopyPolicy, destination_is_identical, destination_winner_allows, is_runtime_layer_file,
+    is_save_file, should_skip_file, winner_claims, winner_pattern_matches,
 };
 pub(crate) use hash_cache::{cached_content_hash, flush_hash_cache};
 pub(crate) use install_lock::{interrupted_install, recover_interrupted_install};

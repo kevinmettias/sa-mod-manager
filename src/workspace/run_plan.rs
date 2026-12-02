@@ -29,6 +29,13 @@ pub(crate) struct RunPlan
     /// Files whose source already is the destination (adopted identity roots);
     /// the copy engine skips identical files, so these are not copies.
     pub(crate) already_present_files: usize,
+    /// Destinations already holding identical bytes, counted only when the
+    /// preview asked for content checks; a run skips them.
+    pub(crate) identical_files: usize,
+    /// Planned files that would replace an existing destination file (the run
+    /// backs it up first). Counted only when the preview asked for content
+    /// checks, so an unverified destination is never claimed as identical.
+    pub(crate) existing_files: usize,
     /// Runtime-layer files (bootstrap roots, loader DLLs, the game executable)
     /// a run never copies; they are installed explicitly outside the run.
     pub(crate) runtime_files: usize,
@@ -45,6 +52,17 @@ pub(crate) struct RunPlan
 /// A read-only preview of what a profile run would copy: roots, sizes, and
 /// files claimed by more than one root (later load order wins).
 pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<RunPlan, AppError>
+{
+    return collect_run_plan_with_identity(game_root, profile_name, false);
+}
+
+/// The same preview, optionally hashing each destination to report what the
+/// run would skip as already identical and what it would replace.
+pub(crate) fn collect_run_plan_with_identity(
+    game_root: &Path,
+    profile_name: &str,
+    check_identical: bool,
+) -> Result<RunPlan, AppError>
 {
     let path = state_directory(game_root)
         .join("profiles")
@@ -93,6 +111,8 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
         skipped_files: 0,
         suppressed_files: 0,
         already_present_files: 0,
+        identical_files: 0,
+        existing_files: 0,
         runtime_files: 0,
         save_files: 0,
         review_blocked_files: 0,
@@ -203,6 +223,16 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
                     true
                 });
             }
+            planned_files = classify_plan_destinations(
+                &mut plan,
+                planned_files,
+                PlanDestinationCheck {
+                    source: &source,
+                    target_root: &target_root,
+                    game_root,
+                    check_identical,
+                },
+            );
             let bytes: u64 = planned_files
                 .iter()
                 .filter_map(|file| fs::metadata(file).ok())
@@ -243,6 +273,48 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
     }
     plan.overwrites.sort();
     return Ok(plan);
+}
+
+/// Where one root's files land, plus whether the preview should hash them.
+#[derive(Clone, Copy)]
+struct PlanDestinationCheck<'a>
+{
+    source: &'a Path,
+    target_root: &'a Path,
+    game_root: &'a Path,
+    check_identical: bool,
+}
+
+/// Split a root's planned files into the ones a run would skip (destination
+/// already identical) and the rest, counting the existing destinations the run
+/// would back up and replace. Without content checks the list passes through
+/// unchanged, so an unverified destination is never claimed identical.
+fn classify_plan_destinations(
+    plan: &mut RunPlan,
+    files: Vec<PathBuf>,
+    check: PlanDestinationCheck<'_>,
+) -> Vec<PathBuf>
+{
+    if !check.check_identical
+    {
+        return files;
+    }
+    let mut remaining = Vec::with_capacity(files.len());
+    for file in files
+    {
+        let (_, destination) = planned_destination(&file, check.source, check.target_root);
+        if destination_is_identical(&file, &destination, check.game_root).unwrap_or(false)
+        {
+            plan.identical_files += 1;
+            continue;
+        }
+        if destination.exists()
+        {
+            plan.existing_files += 1;
+        }
+        remaining.push(file);
+    }
+    return remaining;
 }
 
 /// The source-relative path skip patterns see and the absolute destination a
@@ -528,6 +600,54 @@ mod tests
         assert_eq!(plan.save_files, 1, "the SA save beside the script");
         assert_eq!(plan.review_blocked_files, 1, "the needs-review package");
         assert!(plan.overwrites.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn identity_check_reports_skipped_and_replaced_destinations()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-run-plan-identical-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("a").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("same.txt"), b"same").expect("write fixture");
+        fs::write(source.join("changed.txt"), b"new").expect("write fixture");
+        fs::write(source.join("absent.txt"), b"absent").expect("write fixture");
+        fs::write(root.join("same.txt"), b"same").expect("write fixture");
+        fs::write(root.join("changed.txt"), b"old").expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("a")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("a").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"a","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+                state.join("mods").join("a").join("mod.json").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let plain = collect_run_plan(&root, "p").expect("plain plan");
+        assert_eq!(plain.total_files, 3);
+        assert_eq!(plain.identical_files, 0, "content is not checked by default");
+        assert_eq!(plain.existing_files, 0);
+
+        let checked =
+            collect_run_plan_with_identity(&root, "p", true).expect("identity plan");
+        assert_eq!(checked.identical_files, 1, "same.txt is skipped by a run");
+        assert_eq!(checked.existing_files, 1, "changed.txt replaces existing bytes");
+        assert_eq!(checked.total_files, 2, "the identical file is not a copy");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
