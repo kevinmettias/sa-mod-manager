@@ -493,13 +493,16 @@ or require a background service.
 
 ## Next Implementation Steps
 
-1. Add manifest serialization for packages, profiles, and install journals.
-2. Add a dry-run install planner that turns candidates and selected options into copy operations.
-3. Add controlled extraction to a manager staging directory.
-4. Add profile creation and load-order operations.
-5. Add actual install/enable/disable only after backup/journal support exists.
-6. Add rollback for install journals.
-7. Expand the `egui` desktop UI with richer readme viewing, option-group editing, conflict prompts, and file dialogs.
+The original foundation list above is implemented (manifests, dry-run plans,
+staging extraction, profiles, load order, installs with journals and rollback,
+and the desktop UI). What remains is tracked in `docs/plans/expanded-scope.md`:
+
+1. Multi-game adapters (E7) start only after the owner declares the GTA/SR
+   phases finished; the adapter checklist and fixture pattern are recorded there.
+2. Real-play environmental feedback from the first games, folded back into the
+   plans as findings and fixes.
+3. The stress run's owner-gated cleanup (restore the `save-july-2026` profile and
+   remove `F:uild\stress`) once the owner declares the run finished.
 
 ## Implemented Safety
 

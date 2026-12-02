@@ -1856,3 +1856,13 @@ line. The audit it encodes found one gap, the `save-history` alias (which
 defaults to the saves history view), and that line was added. Mutation-proved:
 removing the new line made the test fail naming `save-history`, and the file
 was restored byte-identically. Tests 484 unit + 44 smoke; gate at 399.
+
+The README caught up with the workbench: a new section documents line-level
+conflicts, ReShade/ENB preset inspect/diff/mix/mix-plan and profile-level
+mix/diff, asset composition with families/skips/plans, `assets --external`,
+MO2/Bethesda/LOOT interop with activation, Fluffy `foreign` readers and
+`import-batch`, `oiv inspect`/`oiv export` with `step-choice`, and the
+`dev-link` development loop — plus the adapter-strategy boundary rule. The
+stale "Next Implementation Steps" foundation list was replaced with the real
+remaining work (E7 after the owner's phase declaration, environmental feedback,
+and the owner-gated stress cleanup). No code change.
