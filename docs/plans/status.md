@@ -2529,3 +2529,13 @@ and preflight all use the same identity. Real data: IV conflicts 162 → 163
 with the merged entry (winner simple_enb by load order); SA 1 and SR2 3
 unchanged; doctor 0/0. Unit test covers the case-variant fixture. Tests 514
 unit + 49 smoke; clippy 0; gate 397.
+
+Cross-profile health re-audit after the readme, conflict-identity and decision
+work. `doctor`: SA 0/0 (6 info), GTA IV 0/0 (9), SR2 0/0 (9). `plan-run`:
+SA 86 roots / 4,136 files / 1 overwrite, IV 79 / 763 / 165, SR2 2 / 334 / 3,
+zero missing sources. `conflicts`: SA 1, IV 163, SR2 3, with IV also reporting
+5 shared external-step paths and 1 copy-vs-step file. Preflight warning lines:
+SA 12, IV 35, SR2 5, zero blockers; readme-declared incompatibility warnings
+are 0 on SA and SR2. GTA V and SR3 could not be re-checked (no modded install
+or profile present). Recorded in `stress-test.md`; scratch JSON removed. No
+code change this tick.

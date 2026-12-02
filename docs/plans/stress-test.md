@@ -1625,3 +1625,21 @@ order) and `explain common/data/visualsettings.dat` lists both providers.
 SA (1) and SR2 (3) conflict counts are unchanged. Unit test builds two roots
 whose `Data/Thing.cfg` and `data/thing.cfg` differ only by case and asserts
 one conflict. Tests 514 unit + 49 smoke; clippy 0; gate 397.
+
+## Health re-audit (2026-12-02, after the readme, conflict-identity and decision work)
+
+Re-checked every profile whose install is present in this environment. GTA V
+and SR3 are not re-checked: `D:/GTA 5` holds mod downloads only and the SR3
+install root has no `stress-test` profile.
+
+- `doctor`: SA 0 errors / 0 warnings (6 info), GTA IV 0/0 (9), SR2 0/0 (9).
+- `plan-run stress-test --json`: SA 86 roots / 4,136 files / 1 overwrite,
+  GTA IV 79 / 763 / 165, SR2 2 / 334 / 3; zero missing sources.
+- `conflicts stress-test --json`: SA 1, GTA IV 163, SR2 3; GTA IV also reports
+  5 shared external-step paths and 1 copy-vs-step file
+  (`pc/data/timecyclemodifiers2.dat`), both other profiles 0. SA and SR2 counts
+  are unchanged from the pre-session audit; IV rose 162 → 163 when
+  case-variant destinations became one identity (`visualSettings.dat`).
+- Preflight (`preflight stress-test --force`, warning lines counted): SA 12,
+  GTA IV 35, SR2 5, zero blockers; readme-declared incompatibility warnings
+  are 0 on both SA and SR2 after F71/F74.
