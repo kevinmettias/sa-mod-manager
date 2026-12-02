@@ -51,6 +51,10 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         || lower.contains("install")
         || lower.contains("changelog")
         || lower.contains("compatibility")
+        // Packages often ship the author's incompatibility list as its own
+        // document (`Incompatible Mods.txt`, `Incompatibilities.txt`); it is
+        // guidance, not payload.
+        || lower.contains("incompatib")
         || lower.contains("bugs")
         || lower.contains("misc")
         || lower.ends_with(".url");
@@ -290,6 +294,8 @@ mod tests
             "README",
             "changelog.nfo",
             "readme.html",
+            "Incompatible Mods.txt",
+            "Incompatibilities.txt",
         ]
         {
             assert!(is_readme_name(name), "{name} is a readme");

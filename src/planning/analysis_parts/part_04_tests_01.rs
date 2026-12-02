@@ -64,6 +64,46 @@
     }
 
     #[test]
+    fn an_incompatibility_list_becomes_readme_conflict_evidence()
+    {
+        let root = test_root("incompatible_mods");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("preset.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("d3d9.dll", "dll"),
+                (
+                    "Incompatible Mods.txt",
+                    "These mods are NOT compatible with this preset:\n-DXVK, DxWrapper\n-Latest FusionFix\n-Any other ENB preset\n",
+                ),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let conflicts: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| instruction.action == ReadmeAction::Conflict)
+            .map(|instruction| instruction.text.as_str())
+            .collect();
+        assert!(
+            conflicts.iter().any(|text| text.contains("NOT compatible")),
+            "the heading is conflict evidence: {conflicts:?}"
+        );
+        assert!(
+            conflicts.iter().any(|text| text.contains("DXVK")),
+            "list items inherit the paragraph's incompatibility: {conflicts:?}"
+        );
+        assert!(
+            conflicts.iter().any(|text| text.contains("FusionFix")),
+            "every list item is evidence: {conflicts:?}"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn streaming_nodes_files_are_recognized()
     {
         assert!(is_streaming_nodes("modloader/x/nodes0.dat"));

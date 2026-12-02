@@ -2267,3 +2267,20 @@ installs: SA (the adopted RoSA folder's source exists), GTA IV and SR2 still
 report 0 errors / 0 warnings. Unit test builds a profile plus a dev manifest
 whose source is gone and asserts the warning id, severity and evidence.
 Tests 496 unit + 48 smoke; clippy 0 warnings; gate 397.
+
+The real-data pass found an author document that was never read at all.
+iCEnhancer 3.0 Natural ships `Incompatible Mods.txt` with a heading and a
+bullet list of incompatible mods (DXVK, latest FusionFix with color filters,
+Shader Fixes, decompiled shaders, any ENB, anything replacing `d3d9.dll`);
+the readme-name check knew "compatibility" but not "incompatib…", and even a
+read file's bullets carried no marker. Fixed generically: `incompatib*`
+documents count as readmes, "not compatible" is a conflict marker, and a
+bullet line in a paragraph that declares incompatibility inherits the meaning
+so each list item becomes its own quoted conflict insight (paragraph context
+only, so a bare "Compatibility" section heading marks nothing). Unit tests
+cover the name check (incompatible/incompatibilities) and a full package
+analysis asserting the heading plus the DXVK and FusionFix bullets. Re-imported
+the real package with `--refresh-roots`: 7 conflict insights (74%) now exist
+where the file previously produced none, and the IV profile kept its exact
+plan/health (79/763/0 missing, 162 conflicts, doctor 0/0). Recorded as F64 in
+the stress-test findings. Tests 497 unit + 48 smoke; clippy 0; gate 397.

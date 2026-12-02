@@ -1200,6 +1200,30 @@ target that is no longer shared is stale rather than silently resolved: both
 doctor and preflight warn with the target and name `step-choice`/
 `step-unchoice` as the fix.
 
+### F64. An author's incompatibility list was not read at all (fixed)
+
+`iCEnhancer 3.0 Natural` ships `Incompatible Mods.txt` — a heading ("These
+mods are NOT compatible with iCEnhancer 3.0 Natural:") followed by a bullet
+list naming DXVK/DxWrapper/Wined3d/dgVoodoo, the newest FusionFix with color
+filters, Shader Fixes by ParallelLines, decompiled shaders, other ENB/visual
+mods and anything replacing `d3d9.dll`. The file was neither recognised as a
+readme (the name check knew "compatibility", not "incompatib…") nor would its
+bullets have been classified once read. Now:
+
+- `is_readme_name` treats `incompatib*` documents as readmes;
+- "not compatible" is a conflict marker, so the heading itself is evidence;
+- a bullet line inside a paragraph that declares incompatibility inherits
+  that meaning, so every list item becomes its own quoted conflict insight
+  (paragraph context, not section context, so a "Compatibility" section
+  heading alone marks nothing).
+
+Re-imported the real package with `--refresh-roots`: all seven lines are now
+recorded (`readme.conflict`, 74%), e.g. "evidence: -Latest FusionFix version
+with color filters…", where the file previously produced no notes at all. The
+IV profile's plan and health are unchanged after the refresh (79 roots / 763
+files / 0 missing; conflicts 162; doctor 0/0), so the refreshed roots did not
+alter the running plan.
+
 ## Open GTA IV findings
 
 - ~~Operations created from GTA IV overlay trees still record `kind:

@@ -334,7 +334,10 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    if has_conflict_marker(lower)
+    let list_item = trimmed.starts_with(['-', '*', '•', '–', '—']);
+    let inherited_incompatibility =
+        list_item && paragraph_declares_incompatibility(&context.paragraph);
+    if has_conflict_marker(lower) || inherited_incompatibility
     {
         return Some(readme_instruction(
             &instruction_context,
