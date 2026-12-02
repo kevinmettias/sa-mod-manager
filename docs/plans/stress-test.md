@@ -1224,6 +1224,29 @@ IV profile's plan and health are unchanged after the refresh (79 roots / 763
 files / 0 missing; conflicts 162; doctor 0/0), so the refreshed roots did not
 alter the running plan.
 
+### F65. The ENB instructions file was unread, and a download was blamed on a package folder
+
+The same package's main install document is `ENB Files (READ or nothing will
+work!).txt`: download ENB's `d3d9.dll` from enbdev.com, then "ONLY move
+\"d3d9.dll\" from the Wrapper version folder to your GTA IV main folder". The
+name has neither "readme" nor "install", so the file was not read at all
+(two real misses in one package). Once read, the move line produced a copy
+instruction whose source was inferred from the package contents as
+`Optionals -> .` at 97% — the package has no `d3d9.dll`, and `Optionals`
+merely happened to contain an `.ini`. Two general fixes:
+
+- a standalone word "read" in a text document's name makes it a readme;
+- when a copy line quotes a file name (`"d3d9.dll"`), the contents-based source
+  fallback only accepts a package folder that actually contains that file, so
+  a download stays `unknown source` (84%, needs review) instead of
+  auto-proposing an unrelated folder. Unquoted names such as `gta_sa.exe` in
+  "the folder where gta_sa.exe is" still locate the target normally.
+
+Re-imported with `--refresh-roots`: the file now yields the dependency insight
+("You'll need to download ENB's d3d9.dll"), and the move line reads "unknown
+source -> . (needs review)" with the real evidence. Roots, plan and health are
+unchanged (79/763, 0 missing, doctor 0/0).
+
 ## Open GTA IV findings
 
 - ~~Operations created from GTA IV overlay trees still record `kind:

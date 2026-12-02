@@ -2284,3 +2284,21 @@ the real package with `--refresh-roots`: 7 conflict insights (74%) now exist
 where the file previously produced none, and the IV profile kept its exact
 plan/health (79/763/0 missing, 162 conflicts, doctor 0/0). Recorded as F64 in
 the stress-test findings. Tests 497 unit + 48 smoke; clippy 0; gate 397.
+
+A second unread author document surfaced in the same package. `ENB Files
+(READ or nothing will work!).txt` holds the real install steps (download
+ENB's d3d9.dll from enbdev.com, move only that file from the wrapper folder
+to the game root); its name has neither "readme" nor "install", so the
+readme-name check skipped it. Once read (a standalone word "read" in a text
+document's name now counts), the move line produced a bogus copy instruction:
+the contents-based source fallback picked `Optionals` (which merely contains
+an .ini) and proposed `Optionals -> .` at 97%, though the package ships no
+`d3d9.dll` at all. The fallback now applies only when a package folder
+actually contains the file the line quotes; a download stays unknown-source
+at 84% (needs review) instead of being auto-proposed. Unquoted references
+like "the folder where gta_sa.exe is" still locate the target, which the
+pre-existing fuzzy-formatting test pins. Re-import of the real package: the
+dependency insight ("You'll need to download ENB's d3d9.dll") appears and the
+move line reads unknown-source; the IV plan/health are unchanged (79/763,
+0 missing, doctor 0/0). Recorded as F65. Tests 498 unit + 48 smoke; clippy 0;
+gate 397.

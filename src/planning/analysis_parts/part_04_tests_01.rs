@@ -64,6 +64,38 @@
     }
 
     #[test]
+    fn a_named_download_file_does_not_borrow_a_package_folder()
+    {
+        let root = test_root("named_download_file");
+        fs::write(root.join("GTAIV.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("enb.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "ENB Files (READ or nothing will work!).txt",
+                    "You'll need to download ENB's \"d3d9.dll\" file.\n\nInstallation:\n\n1. Open up the \"Wrapper version\" folder from the downloaded .zip file\n\n2. ONLY move \"d3d9.dll\" from the Wrapper version folder to your GTA IV main folder\n",
+                ),
+                ("Optionals/readme.ini", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let move_instruction = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.contains("ONLY move"))
+            .expect("the move line is read as an instruction");
+        assert_eq!(move_instruction.action, ReadmeAction::Copy);
+        assert_eq!(
+            move_instruction.source, None,
+            "a file named from a download must not borrow an unrelated package folder"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn an_incompatibility_list_becomes_readme_conflict_evidence()
     {
         let root = test_root("incompatible_mods");

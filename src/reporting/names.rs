@@ -55,6 +55,11 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         // document (`Incompatible Mods.txt`, `Incompatibilities.txt`); it is
         // guidance, not payload.
         || lower.contains("incompatib")
+        // A standalone "read" is instructions too: real packages name their
+        // critical notes `ENB Files (READ or nothing will work!).txt`.
+        || lower
+            .split(|character: char| !character.is_alphanumeric())
+            .any(|word| word == "read")
         || lower.contains("bugs")
         || lower.contains("misc")
         || lower.ends_with(".url");
@@ -296,6 +301,7 @@ mod tests
             "readme.html",
             "Incompatible Mods.txt",
             "Incompatibilities.txt",
+            "ENB Files (READ or nothing will work!).txt",
         ]
         {
             assert!(is_readme_name(name), "{name} is a readme");
@@ -306,6 +312,8 @@ mod tests
             "installer.exe",
             "Install.dll",
             "install_package.7z",
+            "spread_sheet.txt",
+            "reader_notes.txt",
         ]
         {
             assert!(!is_readme_name(name), "{name} is payload, not a readme");

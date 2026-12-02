@@ -427,7 +427,19 @@ fn readme_instruction_from_line(
     let target = infer_target_from_line(&evidence_context, source.as_deref(), report);
     if source.is_none()
     {
-        source = infer_source_from_target_and_contents(target.as_deref(), report);
+        // A line that quotes a specific file ("move \"d3d9.dll\" …") must only
+        // map to a package folder that actually contains that file; otherwise
+        // the instruction refers to a download and must stay source-less
+        // rather than borrowing an unrelated folder that happens to exist.
+        let named_files = quoted_file_names_in_text(trimmed);
+        source = if named_files.is_empty()
+        {
+            infer_source_from_target_and_contents(target.as_deref(), report)
+        }
+        else
+        {
+            source_containing_named_file(report, &named_files)
+        };
     }
     let confidence = copy_instruction_score(CopyInstructionScoreInput {
         source: &source,

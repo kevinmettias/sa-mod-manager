@@ -201,6 +201,65 @@ fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option
     return shortest_source(roots)
 }
 
+/// File names a raw readme line quotes (`move "d3d9.dll" …`). The normalized
+/// line strips dots and quotes, so this must read the original text. Only
+/// quoted names are used: an unquoted `gta_sa.exe` usually locates the game
+/// folder rather than naming a file to copy.
+pub(crate) fn quoted_file_names_in_text(text: &str) -> Vec<String>
+{
+    let mut names: Vec<String> = Vec::new();
+    for (index, segment) in text
+        .split(['"', '\u{201c}', '\u{201d}', '\''])
+        .enumerate()
+    {
+        if index % 2 == 0
+        {
+            continue;
+        }
+        let lower = segment.trim().to_ascii_lowercase();
+        if lower.contains(char::is_whitespace)
+        {
+            continue;
+        }
+        let Some((stem, extension)) = lower.rsplit_once('.') else {
+            continue;
+        };
+        let plausible = stem.len() >= 2
+            && extension.len() >= 2
+            && extension.len() <= 5
+            && extension
+                .chars()
+                .all(|character| character.is_ascii_alphabetic());
+        if plausible && !names.contains(&lower)
+        {
+            names.push(lower);
+        }
+    }
+    return names;
+}
+
+/// The package source that actually contains one of the named files, so an
+/// instruction about a downloaded file never borrows an unrelated folder.
+fn source_containing_named_file(report: &PackageReport, names: &[String]) -> Option<String>
+{
+    let mut roots = BTreeSet::new();
+    for entry in &report.entries
+    {
+        if entry.is_dir
+        {
+            continue;
+        }
+        let path = normalize_path(&entry.path);
+        let name = file_name(&path).to_ascii_lowercase();
+        if !names.contains(&name)
+        {
+            continue;
+        }
+        roots.insert(top_level_or_parent_source(&path));
+    }
+    return shortest_source(roots);
+}
+
 fn source_named_like(report: &PackageReport, names: &[&str]) -> Option<String>
 {
     return package_source_candidates(report)
