@@ -1,0 +1,1139 @@
+fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("preset needs a subcommand: inspect or mix"))?;
+    let mut json = false;
+    let mut dry_run = false;
+    let mut output: Option<PathBuf> = None;
+    let mut target: Option<String> = None;
+    let mut overlay_from: Option<String> = None;
+    let mut plan: Option<PathBuf> = None;
+    let mut save_plan: Option<PathBuf> = None;
+    let mut profile: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut only: Vec<String> = Vec::new();
+    let mut positional: Vec<String> = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--dry-run" => dry_run = true,
+            "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--output needs a path"))?;
+                output = Some(PathBuf::from(value));
+            }
+            "--target" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--target needs a game-relative path"))?;
+                target = Some(value);
+            }
+            "--from" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--from needs a mod id"))?;
+                overlay_from = Some(value);
+            }
+            "--plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--plan needs a path"))?;
+                plan = Some(PathBuf::from(value));
+            }
+            "--save-plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--save-plan needs a path"))?;
+                save_plan = Some(PathBuf::from(value));
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            "--only" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--only needs a selector"))?;
+                only.push(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "inspect" => handle_preset_inspect(&positional, json),
+        "diff" => handle_preset_diff(&positional, json),
+        "mix" => handle_preset_mix(
+            &positional,
+            PresetMixRequest {
+                output,
+                only,
+                dry_run,
+                save_plan,
+            },
+        ),
+        "mix-plan" => handle_preset_mix_plan(
+            &positional,
+            PresetMixPlanRequest {
+                plan,
+                output,
+                dry_run,
+                json,
+            },
+        ),
+        "export-patches" => handle_preset_export(
+            &positional,
+            PresetExportRequest {
+                output,
+                target,
+                only,
+                dry_run,
+            },
+        ),
+        "diff-profile" => {
+            let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+            handle_preset_diff_profile(PresetProfileRequest {
+                game_root: &game_root,
+                profile: &profile,
+                target,
+                overlay_from,
+                only: &only,
+                dry_run,
+                json,
+            })
+        }
+        "mix-profile" => {
+            let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+            handle_preset_mix_profile(PresetProfileRequest {
+                game_root: &game_root,
+                profile: &profile,
+                target,
+                overlay_from,
+                only: &only,
+                dry_run,
+                json,
+            })
+        }
+        other => Err(AppError::Usage(format!(
+            "unknown preset subcommand `{other}`; expected inspect, diff, mix, export-patches or mix-profile"
+        ))),
+    };
+}
+
+fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error("preset diff needs <base> and <overlay> files"));
+    }
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let differences = diff_presets(&base_text, &overlay);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&differences)
+            .map_err(|err| AppError::Tool(format!("serialize preset diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if differences.is_empty()
+    {
+        println!("no differences");
+        return Ok(());
+    }
+    print_preset_differences(&differences);
+    return Ok(());
+}
+
+fn print_preset_differences(differences: &[crate::planning::PresetDifference])
+{
+    for difference in differences
+    {
+        let label = difference
+            .section
+            .as_deref()
+            .map(|section| format!("[{section}] {}", difference.key))
+            .unwrap_or_else(|| difference.key.clone());
+        match (&difference.base, &difference.overlay)
+        {
+            (Some(base), Some(overlay)) => println!(
+                "{label}: base={} (line {}) overlay={} (line {})",
+                base.value, base.line, overlay.value, overlay.line
+            ),
+            (Some(base), None) => {
+                println!(
+                    "{label}: base={} (line {}) (only in base)",
+                    base.value, base.line
+                );
+            }
+            (None, Some(overlay)) => println!(
+                "{label}: overlay={} (line {}) (only in overlay)",
+                overlay.value, overlay.line
+            ),
+            (None, None) => {}
+        }
+    }
+}
+
+struct PresetExportRequest
+{
+    output: Option<PathBuf>,
+    target: Option<String>,
+    only: Vec<String>,
+    dry_run: bool,
+}
+
+fn handle_preset_export(
+    positional: &[String],
+    request: PresetExportRequest,
+) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error(
+            "preset export-patches needs <base> and <overlay> files",
+        ));
+    }
+    let Some(target) = request.target else {
+        return Err(usage_error(
+            "preset export-patches needs --target <game-relative path>",
+        ));
+    };
+    let Some(output) = request.output else {
+        return Err(usage_error("preset export-patches needs --output <file>"));
+    };
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let document = preset_patch_document(&base_text, &overlay, &request.only, &target)?;
+    let operations = document
+        .get("patches")
+        .and_then(|patches| patches.get(&target))
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    println!("operations: {operations}");
+    if request.dry_run
+    {
+        println!("dry run: would write {}", output.display());
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&document)
+        .map_err(|err| AppError::Tool(format!("serialize preset patches: {err}")))?;
+    write_text_atomic(&output, &format!("{text}\n"))?;
+    println!("wrote: {}", output.display());
+    return Ok(());
+}
+
+fn handle_preset_inspect(positional: &[String], json: bool) -> Result<(), AppError>
+{
+    let path = positional
+        .first()
+        .ok_or_else(|| usage_error("preset inspect needs a file"))?;
+    let entries = inspect_preset(Path::new(path))?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&entries)
+            .map_err(|err| AppError::Tool(format!("serialize preset: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    for entry in &entries
+    {
+        let section = entry
+            .section
+            .as_deref()
+            .map(|section| format!("[{section}] "))
+            .unwrap_or_default();
+        println!("{section}{} = {} (line {})", entry.key, entry.value, entry.line);
+    }
+    return Ok(());
+}
+
+struct PresetMixRequest
+{
+    output: Option<PathBuf>,
+    only: Vec<String>,
+    dry_run: bool,
+    save_plan: Option<PathBuf>,
+}
+
+fn handle_preset_mix(
+    positional: &[String],
+    request: PresetMixRequest,
+) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error("preset mix needs <base> and <overlay> files"));
+    }
+    let Some(output) = request.output else {
+        return Err(usage_error("preset mix needs --output <file> (or --dry-run)"));
+    };
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let mixed = mix_presets(&base_text, &overlay, &request.only);
+    println!("applied: {}", mixed.applied);
+    for key in &mixed.unmatched_keys
+    {
+        println!("unmatched key: {key}");
+    }
+    for selector in &mixed.unmatched_selectors
+    {
+        println!("selector matched nothing: {selector}");
+    }
+    if let Some(plan_path) = &request.save_plan
+    {
+        let picks = vec![PresetMixPlanPick {
+            from: positional[1].clone(),
+            only: request.only.clone(),
+        }];
+        let document = preset_mix_plan_document(&picks);
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
+        write_text_atomic(plan_path, &format!("{text}\n"))?;
+        println!("plan: {}", plan_path.display());
+    }
+    if request.dry_run
+    {
+        println!("dry run: would write {}", output.display());
+        return Ok(());
+    }
+    write_text_atomic(&output, &mixed.text)?;
+    println!("wrote: {}", output.display());
+    return Ok(());
+}
+
+struct PresetMixPlanRequest
+{
+    plan: Option<PathBuf>,
+    output: Option<PathBuf>,
+    dry_run: bool,
+    json: bool,
+}
+
+fn handle_preset_mix_plan(
+    positional: &[String],
+    request: PresetMixPlanRequest,
+) -> Result<(), AppError>
+{
+    let Some(base_path) = positional.first() else {
+        return Err(usage_error("preset mix-plan needs a <base> file"));
+    };
+    let Some(plan_path) = request.plan else {
+        return Err(usage_error("preset mix-plan needs --plan <file>"));
+    };
+    let Some(output) = request.output else {
+        return Err(usage_error(
+            "preset mix-plan needs --output <file> (or --dry-run)",
+        ));
+    };
+    let base_text = read_capped(Path::new(base_path), MAX_CONTROL_FILE_BYTES)?;
+    let picks = read_preset_mix_plan(&plan_path)?;
+    let (mixed_text, reports) = mix_preset_plan(&base_text, &picks)?;
+    let applied: usize = reports.iter().map(|report| report.applied).sum();
+    if request.json
+    {
+        let document = serde_json::json!({
+            "base": base_path,
+            "output": output.display().to_string(),
+            "applied": applied,
+            "picks": reports,
+        });
+        let report_text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix plan: {err}")))?;
+        println!("{report_text}");
+    }
+    else
+    {
+        println!("applied: {applied}");
+        for (index, report) in reports.iter().enumerate()
+        {
+            println!(
+                "pick {}: {} applied {}",
+                index + 1,
+                report.source,
+                report.applied
+            );
+            for key in &report.unmatched_keys
+            {
+                println!("  unmatched key: {key}");
+            }
+            for selector in &report.unmatched_selectors
+            {
+                println!("  selector matched nothing: {selector}");
+            }
+        }
+    }
+    if request.dry_run
+    {
+        if !request.json
+        {
+            println!("dry run: would write {}", output.display());
+        }
+        return Ok(());
+    }
+    write_text_atomic(&output, &mixed_text)?;
+    if !request.json
+    {
+        println!("wrote: {}", output.display());
+    }
+    return Ok(());
+}
+
+fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut picks: Vec<ComposePick> = Vec::new();
+    let mut skips: Vec<String> = Vec::new();
+    let mut save_plan: Option<PathBuf> = None;
+    let mut import_after = false;
+    let mut dry_run = false;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--take" => {
+                let pattern = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--take needs a target pattern"))?;
+                picks.push(ComposePick {
+                    pattern,
+                    family: None,
+                    from: None,
+                    skip: Vec::new(),
+                });
+            }
+            "--plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--plan needs a compose plan file"))?;
+                picks.extend(read_compose_plan(Path::new(&value))?);
+            }
+            "--save-plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--save-plan needs a path"))?;
+                save_plan = Some(PathBuf::from(value));
+            }
+            "--skip" => {
+                let pattern = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--skip needs a target pattern"))?;
+                skips.push(pattern);
+            }
+            "--take-family" => {
+                let family = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--take-family needs a family name"))?;
+                picks.push(ComposePick {
+                    pattern: String::new(),
+                    family: Some(family),
+                    from: None,
+                    skip: Vec::new(),
+                });
+            }
+            "--from" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--from needs a mod id"))?;
+                let Some(last) = picks.last_mut() else {
+                    return Err(usage_error("--from must follow a --take"));
+                };
+                last.from = Some(value);
+            }
+            "--dry-run" => dry_run = true,
+            "--json" => json = true,
+            "--import" => import_after = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if output.is_some()
+                {
+                    return Err(usage_error("compose takes exactly one output folder"));
+                }
+                output = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(output) = output else {
+        return Err(usage_error("compose needs an output package folder"));
+    };
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let options = ComposeOptions {
+        profile: profile.clone(),
+        output,
+        picks,
+        skips,
+        dry_run,
+    };
+    let report = compose_package(&game_root, &options)?;
+    if import_after
+    {
+        if report.dry_run
+        {
+            return Err(usage_error("--import cannot be combined with --dry-run"));
+        }
+        import_composed_package(&game_root, &profile, &options.output)?;
+    }
+    if let Some(plan_path) = &save_plan
+    {
+        let document = compose_plan_document(&options.picks);
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize compose plan: {err}")))?;
+        write_text_atomic(plan_path, &format!("{text}
+"))?;
+        println!("plan: {}", plan_path.display());
+    }
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize compose report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "composed: {} file(s) from profile {}",
+        report.files.len(),
+        report.profile
+    );
+    for file in &report.files
+    {
+        println!("  {} <- {}", file.target, file.mod_id);
+    }
+    for unmatched in &report.unmatched
+    {
+        println!("unmatched: {unmatched}");
+    }
+    if !report.dry_run
+    {
+        println!("manifest: {}", report.manifest);
+    }
+    return Ok(());
+}
+
+fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("foreign needs a subcommand: scan, state or diff"))?;
+    let mut json = false;
+    let mut path: Option<PathBuf> = None;
+    let mut profile: Option<String> = None;
+    let mut game_root: Option<PathBuf> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if path.is_some()
+                {
+                    return Err(usage_error("foreign takes one path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(path) = path else {
+        return Err(usage_error(
+            "foreign scan needs a folder of archives; state/diff need an installed.ini",
+        ));
+    };
+    return match subcommand.as_str()
+    {
+        "scan" => foreign_scan_report(&path, json),
+        "state" => foreign_state_report(&path, json),
+        "diff" =>
+        {
+            let diff = diff_foreign_state(
+                &path,
+                game_root.as_deref(),
+                profile.as_deref(),
+            )?;
+            foreign_diff_report(&diff, json)
+        }
+        other => Err(AppError::Usage(format!(
+            "unknown foreign subcommand `{other}`; expected scan, state or diff"
+        ))),
+    };
+}
+
+fn foreign_scan_report(directory: &Path, json: bool) -> Result<(), AppError>
+{
+    let archives = scan_foreign_archives(directory)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&archives)
+            .map_err(|err| AppError::Tool(format!("serialize foreign scan: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "{} archive(s) in {}",
+        archives.len(),
+        directory.display()
+    );
+    for archive in &archives
+    {
+        let name = Path::new(&archive.path)
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Some(error) = &archive.error
+        {
+            println!("  {name}: error: {error}");
+            continue;
+        }
+        let metadata = archive
+            .metadata
+            .iter()
+            .find(|metadata| metadata.name.is_some())
+            .map(|metadata| {
+                format!(
+                    " [{}: {}]",
+                    metadata.format,
+                    metadata.name.as_deref().unwrap_or("")
+                )
+            })
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} entries, shape {}{metadata}",
+            archive.entries,
+            archive.shape.as_deref().unwrap_or("unknown")
+        );
+    }
+    return Ok(());
+}
+
+fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
+{
+    let mods = read_installed_ini(path)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&mods)
+            .map_err(|err| AppError::Tool(format!("serialize foreign state: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} installed mod(s) in {}", mods.len(), path.display());
+    for installed in &mods
+    {
+        let name = installed.name.as_deref().unwrap_or(&installed.section);
+        let install_type = installed
+            .install_type
+            .as_deref()
+            .map(|install_type| format!(" [{install_type}]"))
+            .unwrap_or_default();
+        println!(
+            "  {name}: {} file(s){install_type}",
+            installed.files.len()
+        );
+    }
+    return Ok(());
+}
+
+/// How many differing paths the text report shows before summarizing.
+const FOREIGN_DIFF_SAMPLE: usize = 20;
+
+fn foreign_diff_report(diff: &ForeignStateDiff, json: bool) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(diff)
+            .map_err(|err| AppError::Tool(format!("serialize foreign diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "installed files: {}; plan targets: {}",
+        diff.installed_files, diff.plan_targets
+    );
+    if diff.profile.is_empty()
+    {
+        println!("(no --profile given: every installed file is reported as only-installed)");
+    }
+    print_foreign_paths("only installed", &diff.only_installed);
+    print_foreign_paths("only plan", &diff.only_plan);
+    return Ok(());
+}
+
+fn print_foreign_paths(label: &str, paths: &[String])
+{
+    for path in paths.iter().take(FOREIGN_DIFF_SAMPLE)
+    {
+        println!("  {label}: {path}");
+    }
+    if paths.len() > FOREIGN_DIFF_SAMPLE
+    {
+        println!(
+            "  {label}: … and {} more",
+            paths.len() - FOREIGN_DIFF_SAMPLE
+        );
+    }
+}
+
+struct PresetProfileRequest<'a>
+{
+    game_root: &'a Path,
+    profile: &'a str,
+    target: Option<String>,
+    overlay_from: Option<String>,
+    only: &'a [String],
+    dry_run: bool,
+    json: bool,
+}
+
+fn handle_preset_mix_profile(request: PresetProfileRequest<'_>) -> Result<(), AppError>
+{
+    let Some(target) = request.target else {
+        return Err(usage_error("preset mix-profile needs --target <game-relative path>"));
+    };
+    let Some(overlay_from) = request.overlay_from else {
+        return Err(usage_error(
+            "preset mix-profile needs --from <mod-id> (the losing provider to remix from)",
+        ));
+    };
+    let report = mix_profile_preset(MixProfilePresetRequest {
+        game_root: request.game_root,
+        profile: request.profile,
+        target: &target,
+        overlay_mod: &overlay_from,
+        selectors: request.only,
+        dry_run: request.dry_run,
+    })?;
+    if request.json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize preset mix report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "target: {} (winner {})",
+        report.target, report.base_mod
+    );
+    println!("overlay: {}", report.overlay_mod);
+    println!("operations: {}", report.operations);
+    for key in &report.unmatched_keys
+    {
+        println!("unmatched key: {key}");
+    }
+    for selector in &report.unmatched_selectors
+    {
+        println!("selector matched nothing: {selector}");
+    }
+    if report.applied
+    {
+        println!("patches written to profile {}", report.profile);
+    }
+    else
+    {
+        println!("dry run: no patches written");
+    }
+    return Ok(());
+}
+
+fn handle_preset_diff_profile(request: PresetProfileRequest<'_>) -> Result<(), AppError>
+{
+    let Some(target) = request.target else {
+        return Err(usage_error("preset diff-profile needs --target <game-relative path>"));
+    };
+    let report = diff_profile_preset(PresetProfileDiffRequest {
+        game_root: request.game_root,
+        profile: request.profile,
+        target: &target,
+        overlay_mod: request.overlay_from.as_deref(),
+    })?;
+    if request.json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize preset diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "target: {} (winner {})",
+        report.target, report.base_mod
+    );
+    println!("overlay: {}", report.overlay_mod);
+    if report.differences.is_empty()
+    {
+        println!("no differences");
+        return Ok(());
+    }
+    print_preset_differences(&report.differences);
+    return Ok(());
+}
+
+fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut family: Option<String> = None;
+    let mut pattern: Option<String> = None;
+    let mut from_mod: Option<String> = None;
+    let mut external = false;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--external" => external = true,
+            "--family" => {
+                family = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--family needs a name"))?,
+                );
+            }
+            "--match" => {
+                pattern = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--match needs a pattern"))?,
+                );
+            }
+            "--from" => {
+                from_mod = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from needs a mod id"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("assets takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if external
+    {
+        // Files external-tool steps declare they write (OpenIV manifests), even
+        // when only one mod writes one: the inventory asset picking misses when
+        // content lives inside archives.
+        let report = collect_manual_step_inventory(&game_root, &profile)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize external targets: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        println!(
+            "{} external-tool target(s) in profile {profile}",
+            report.targets.len()
+        );
+        for target in report.targets.iter().take(ASSETS_SAMPLE)
+        {
+            println!("  {} [{}]", target.target, target.providers.join(", "));
+        }
+        if report.targets.len() > ASSETS_SAMPLE
+        {
+            println!(
+                "  … and {} more",
+                report.targets.len() - ASSETS_SAMPLE
+            );
+        }
+        for manifest in &report.unreadable
+        {
+            println!("  unreadable manifest: {manifest}");
+        }
+        return Ok(());
+    }
+    let assets = list_profile_assets(
+        &game_root,
+        &profile,
+        AssetFilter {
+            family: family.as_deref(),
+            pattern: pattern.as_deref(),
+            from_mod: from_mod.as_deref(),
+        },
+    )?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&assets)
+            .map_err(|err| AppError::Tool(format!("serialize assets: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} asset(s) in profile {profile}", assets.len());
+    for asset in assets.iter().take(ASSETS_SAMPLE)
+    {
+        println!("  {} [{}]", asset.target, asset.providers.join(", "));
+    }
+    if assets.len() > ASSETS_SAMPLE
+    {
+        println!("  … and {} more", assets.len() - ASSETS_SAMPLE);
+    }
+    return Ok(());
+}
+
+fn handle_configs_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut pattern: Option<String> = None;
+    let mut from_mod: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--match" => {
+                pattern = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--match needs a pattern"))?,
+                );
+            }
+            "--from" => {
+                from_mod = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from needs a mod id"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("configs takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let configs = list_profile_configs(
+        &game_root,
+        &profile,
+        ConfigFilter {
+            pattern: pattern.as_deref(),
+            from_mod: from_mod.as_deref(),
+        },
+    )?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&configs)
+            .map_err(|err| AppError::Tool(format!("serialize configs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} config(s) in profile {profile}", configs.len());
+    for config in configs.iter().take(ASSETS_SAMPLE)
+    {
+        println!(
+            "  {} [{}] {} setting(s)",
+            config.target,
+            config.providers.join(", "),
+            config.settings
+        );
+    }
+    if configs.len() > ASSETS_SAMPLE
+    {
+        println!("  … and {} more", configs.len() - ASSETS_SAMPLE);
+    }
+    return Ok(());
+}
+
+/// How many assets the text listing shows before summarizing.
+const ASSETS_SAMPLE: usize = 50;
+
+fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut target: Option<String> = None;
+    let mut id: Option<String> = None;
+    let mut source_subpath: Option<String> = None;
+    let mut source: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--profile" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--profile needs a name"))?;
+                profile = Some(safe_name(&value));
+            }
+            "--target" => {
+                target = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--target needs a game-relative path"))?,
+                );
+            }
+            "--id" => {
+                id = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--id needs a name"))?,
+                );
+            }
+            "--source" => {
+                source_subpath = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--source needs a relative path"))?,
+                );
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if source.is_some()
+                {
+                    return Err(usage_error("dev-link takes one source folder"));
+                }
+                source = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(source) = source else {
+        return Err(usage_error("dev-link needs a working folder"));
+    };
+    let Some(target) = target else {
+        return Err(usage_error("dev-link needs --target <game-relative path>"));
+    };
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let report = link_dev_folder(DevLinkRequest {
+        game_root: &game_root,
+        profile: &profile,
+        source: &source,
+        target: &target,
+        id: id.as_deref(),
+        source_subpath: source_subpath.as_deref(),
+    })?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize dev link: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "linked: {} ({} file(s)) from {} into profile {}",
+        report.id,
+        report.files,
+        report.source,
+        report.profile
+    );
+    println!("target: {}", report.target);
+    println!("config : {}", report.config);
+    println!("manifest: {}", report.manifest);
+    return Ok(());
+}
+
+/// Import a composed package into the library and add it to the profile it was
+/// built from, so a remixed pack is usable in one step.
+fn import_composed_package(
+    game_root: &Path,
+    profile: &str,
+    output: &Path,
+) -> Result<(), AppError>
+{
+    let import_options = CommandOptions {
+        game_root: game_root.to_path_buf(),
+        profile: profile.to_string(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::new(),
+        write_manifest: false,
+    };
+    let _run_lock = acquire_run_lock(game_root)?;
+    import_package_with_options(output, &import_options, false, false)?;
+    let config = state_directory(game_root)
+        .join("mods")
+        .join(package_id(output))
+        .join("mod.json");
+    add_mod_to_profile_json(game_root, profile, &config)?;
+    println!("imported composed package: {}", package_id(output));
+    return Ok(());
+}

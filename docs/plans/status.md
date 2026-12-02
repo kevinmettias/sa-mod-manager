@@ -1887,3 +1887,15 @@ deploys instead of a hand-typed path. The data path is the smoke-tested
 from two providers, ZolikaPatch with 2,146 settings; GTA V: 13). Live-rendered
 the Play tab for six seconds with empty stderr; preferences restored and probe
 files removed. Window builds warning-free; suite 484 unit + 45 smoke; gate 399.
+
+The CLI's oversized handler file was split rather than baselined:
+`cli_parts/part_04.rs` (3,770 lines) became three include!-ed parts at handler
+boundaries — part_04 keeps doctor/report/compat/conflicts/load-order/explain/
+oiv/preflight/saves-through-gc (1,405 lines), part_05 keeps garbage collection
+through saves (1,383), part_06 keeps preset/compose/foreign/assets/configs/
+dev-link (1,139). The lone `handle_gc_command` was renamed
+`handle_garbage_collection_command` (dispatch string unchanged) to clear an
+abbreviation finding, so the gate stays at 399 even though the two new include
+parts each add the known orphan-module finding. CLI checked after the move:
+`gc --dry-run`, `configs` (122 on the real SA profile) and `help` all behave.
+Tests 484 unit + 45 smoke.

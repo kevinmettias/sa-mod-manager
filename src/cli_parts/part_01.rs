@@ -258,7 +258,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "review" => handle_review_command(arguments),
         "oiv" => handle_oiv_command(arguments),
         "preflight" => handle_preflight_command(arguments),
-        "gc" => handle_gc_command(arguments),
+        "gc" => handle_garbage_collection_command(arguments),
         "trash" => handle_trash_command(arguments),
         "baseline" => handle_baseline_command(arguments),
         "modloader" => handle_modloader_command(arguments),
