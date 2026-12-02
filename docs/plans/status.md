@@ -2004,3 +2004,22 @@ counts and the printed summary on an identical-copy fixture, and unit tests
 cover the identical classification, the `all_copies_are_identical` guard
 (a lone reference is not a conflict), and the changed-copy negative. Tests
 486 unit + 47 smoke; clippy 0 warnings; gate 398.
+
+OpenIV packages now read back exactly what they declare. The `.oiv` reader
+did not decode XML entities, so an assembly that escaped a real file name
+(`Drum &amp; Bass/hit.wav`, which our own `oiv export` writes via
+`xml_escape`) was reported with the literal `&amp;`, drifting from the file
+the game would receive and from collision matching against other packages.
+`xml_unescape` now decodes the five predefined entities in attribute values
+and element text (one level only, so `&amp;amp;` stays a literal sequence),
+applied at the two extraction points every target, destination and metadata
+field flows through. A round-trip unit test exports a package containing
+`models/car&co.wdr` and reads it back through `inspect_oiv_package`,
+asserting the unescaped source and destination; a parser test covers an
+escaped source/destination and metadata name; the `oiv inspect` smoke fixture
+gained an escaped `sounds/Drum & Bass/hit.wav` add and asserts the CLI JSON
+returns it decoded. Live-verified the export→inspect loop on the real GTA IV
+stress profile (`responsive_plus_gta_iv` → 12 targets read back), probe output
+removed. This is the in-process half of "validate an oiv export package";
+applying one in OpenIV on a copied `update.rpf` still needs the owner.
+Tests 488 unit + 47 smoke; clippy 0 warnings; gate 398.

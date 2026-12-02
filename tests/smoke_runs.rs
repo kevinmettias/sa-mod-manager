@@ -1009,6 +1009,7 @@ fn oiv_inspect_lists_a_packages_install_targets()
 </archive>
 <archive path="common.rpf">
 <add source="common\pedhealth.meta">\data\pedhealth.meta</add>
+<add source="sounds\Drum &amp; Bass\hit.wav">\data\Drum &amp; Bass\hit.wav</add>
 </archive>
 </content>
 </package>"#,
@@ -1032,18 +1033,20 @@ fn oiv_inspect_lists_a_packages_install_targets()
     assert_eq!(report["version"], "1.2");
     assert_eq!(report["author"], "Someone");
     let targets = report["targets"].as_array().expect("targets");
-    assert_eq!(targets.len(), 2);
+    assert_eq!(targets.len(), 3);
     assert_eq!(targets[0]["archive"], "update/update.rpf");
     assert_eq!(targets[0]["destination"], "x64/data/tune/physicstasks.ymt");
     assert_eq!(targets[1]["archive"], "common.rpf");
     assert_eq!(targets[1]["destination"], "data/pedhealth.meta");
+    assert_eq!(targets[2]["source"], "sounds/Drum & Bass/hit.wav");
+    assert_eq!(targets[2]["destination"], "data/Drum & Bass/hit.wav");
 
     let plain = run(
         &root,
         &["oiv", "inspect", package.to_str().expect("package path")],
     );
     let printed = String::from_utf8_lossy(&plain.stdout);
-    assert!(printed.contains("2 install target(s)"), "{printed}");
+    assert!(printed.contains("3 install target(s)"), "{printed}");
 
     let plain_zip = root.join("plain.zip");
     write_zip(&plain_zip, &[("readme.txt", b"nothing")]);

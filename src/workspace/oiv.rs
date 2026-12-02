@@ -279,7 +279,7 @@ fn push_oiv_text(nodes: &mut Vec<OivNode>, text: &str)
     let trimmed = text.trim();
     if !trimmed.is_empty()
     {
-        nodes.push(OivNode::Text(trimmed.to_string()));
+        nodes.push(OivNode::Text(xml_unescape(trimmed)));
     }
 }
 
@@ -331,7 +331,9 @@ fn oiv_attribute(attributes: &str, wanted: &str) -> Option<String>
             if let Some(quote) = quoted
             {
                 let inner = &after[1..];
-                return inner.find(quote).map(|end| inner[..end].to_string());
+                return inner
+                    .find(quote)
+                    .map(|end| xml_unescape(&inner[..end]));
             }
         }
         rest = &rest[position + pattern.len()..];
@@ -617,6 +619,26 @@ fn xml_escape(value: &str) -> String
         .replace('"', "&quot;");
 }
 
+/// Decode the predefined XML entities a writer escapes into attribute values
+/// and element text, so a destination read back names the real file
+/// (`Drum & Bass.wav`, not `Drum &amp; Bass.wav`). `&amp;` is replaced last so
+/// a doubly escaped sequence decodes exactly one level, matching XML rules;
+/// numeric character references are left as written because writers do not
+/// emit them for package paths.
+fn xml_unescape(value: &str) -> String
+{
+    if !value.contains('&')
+    {
+        return value.to_string();
+    }
+    return value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&");
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -711,6 +733,40 @@ mod tests
     fn xml_escapes_file_names()
     {
         assert_eq!(xml_escape("a&b<c>\"d\""), "a&amp;b&lt;c&gt;&quot;d&quot;");
+        assert_eq!(
+            xml_unescape("a&amp;b&lt;c&gt;&quot;d&quot;"),
+            "a&b<c>\"d\""
+        );
+        // One level only: a doubly escaped ampersand stays a literal sequence.
+        assert_eq!(xml_unescape("&amp;amp;"), "&amp;");
+    }
+
+    #[test]
+    fn exported_package_reads_back_with_unescaped_names()
+    {
+        let root = test_root("roundtrip");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("models")).expect("create fixture");
+        fs::write(source.join("models/car&co.wdr"), b"wdr").expect("write fixture");
+        let output = root.join("pkg");
+
+        build_oiv_package(
+            &source,
+            "update/update.rpf",
+            "common/data",
+            &output,
+            &[],
+            false,
+        )
+        .expect("package builds");
+        let summary = inspect_oiv_package(&output).expect("exported package reads back");
+        assert_eq!(summary.targets.len(), 1);
+        assert_eq!(summary.targets[0].source, "files/models/car&co.wdr");
+        assert_eq!(
+            summary.targets[0].destination,
+            "common/data/models/car&co.wdr"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
 
@@ -786,5 +842,20 @@ mod oiv_inspect_tests
             r#"<archive path="common.rpf"><add source="x.meta"/></archive>"#,
         );
         assert!(assembly.targets.is_empty());
+    }
+
+    #[test]
+    fn entities_are_decoded_in_paths_and_metadata()
+    {
+        let assembly = parse_oiv_assembly(
+            r#"<package><metadata><name>Tom &amp; Jerry</name></metadata><content><add source="sounds\Drum &amp; Bass\hit.wav">\data\Drum &amp; Bass\hit.wav</add></content></package>"#,
+        );
+        assert_eq!(assembly.name.as_deref(), Some("Tom & Jerry"));
+        assert_eq!(assembly.targets.len(), 1);
+        assert_eq!(assembly.targets[0].source, "sounds/Drum & Bass/hit.wav");
+        assert_eq!(
+            assembly.targets[0].destination,
+            "data/Drum & Bass/hit.wav"
+        );
     }
 }
