@@ -1749,3 +1749,13 @@ rather than dropped), and a new unit test plus a smoke test drive an MO2 list
 that disables one mod and keeps the other; suite green and the gate sits at
 399 (one below baseline after the earlier identifier renames). Tests 481 unit +
 43 smoke.
+
+The strategy discipline is now enforced by a test: `strategy_boundary_tests`
+uses `include_str!` to read the eight policy modules that must never match game
+ids again (`workspace/compat`, `preflight`, `adopt`, `bootstrap`, `load_order`,
+`parsing/detect`, `planning/run_parts/part_01`, `cli_parts/part_04`) and fails
+with the offending file and line if any mentions `GameAdapterId::`. Adapter-
+scoped modules (per-game doctor collectors, UI wording, tests) are explicitly
+exempt. Mutation-proved: inserting a real id match into `preflight.rs` made the
+test fail with exactly that line, and the file was restored byte-identically.
+Tests 482 unit + 43 smoke; gate at 399 (one below baseline).
