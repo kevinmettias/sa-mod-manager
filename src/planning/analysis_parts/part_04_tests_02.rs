@@ -100,6 +100,44 @@
     }
 
     #[test]
+    fn a_file_name_subset_is_an_overlay_not_an_alternative()
+    {
+        let mut roots = BTreeMap::new();
+        let mut add = |key: &str, source: &str, files: &[&str]| {
+            roots.insert(
+                key.to_string(),
+                InstallCandidate {
+                    source_root: source.to_string(),
+                    target_strategy: "modloader/<mod>".to_string(),
+                    file_count: files.len(),
+                    total_bytes: 1,
+                    component_paths: BTreeSet::new(),
+                    notes: BTreeSet::new(),
+                    file_paths: files
+                        .iter()
+                        .map(|file| format!("{source}/{file}"))
+                        .collect(),
+                },
+            );
+        };
+        add(
+            "main",
+            "Storyline Improvement",
+            &["a.txd", "b.txd", "c.txd"],
+        );
+        add("bonus", ".Bonus/Upscaled", &["a.txd", "b.txd"]);
+
+        let mut state = EntryClassificationState::default();
+        super::mark_shared_payload_options(&roots, &[], &mut state);
+
+        assert!(
+            !state.option_roots.contains("Storyline Improvement"),
+            "a bonus copy of the same files does not make the main payload a choice"
+        );
+        assert!(!state.option_roots.contains(".Bonus"));
+    }
+
+    #[test]
     fn sibling_resolution_folders_are_mutually_exclusive_options()
     {
         let root = test_root("variant_resolution_folders");

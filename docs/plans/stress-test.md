@@ -1093,24 +1093,34 @@ A sweep of all imported readmes using choice phrasing found five mods;
 re-importing them changed only CityLights and Storyline (the latter is F60,
 pre-existing and unrelated to this rule: HEAD reproduces it).
 
-### F60. The main payload folder became an option in Storyline Improvement (open)
+### F60. The main payload folder became an option in Storyline Improvement (fixed)
 
 `E:/Mods/GTa Sa/New/Storyline Improvement-2952-v1-1766614258.7z` ships the
 core mod as `Storyline Improvement/` (`gta3.img`, `audio/`, `data/`, `text/`)
 beside `.Recommended/` (HTML pages describing recommended add-ons) and
-`.Bonus/`. Its `ReadMe.txt` lines 26/28 say "copy Storyline Improvement ->
-modloader" at 97%, yet `analyze` (on HEAD too — this predates the readme-prose
-change) lists `Storyline Improvement` as an option and leaves
-`install_roots` empty, so the main content is both an optional choice and a
-manual placement.
+`.Bonus/` (AI-upscaled character textures; readme line 27). Its `ReadMe.txt`
+lines 26/28 say "copy Storyline Improvement -> modloader" at 97%, yet
+`analyze` listed `Storyline Improvement` as an option and left `install_roots`
+empty, so the main content was both an optional choice and a manual placement.
 
-The readme names the folder as the install; an alternative-folder rule
-(shared file names or the readme root reconciliation) is still turning it into
-a choice. Proposed layer: a folder a readme names as the install is a root,
-not an alternative — alternatives must exclude it, and the reconciliation
-order must let that readme root win over same-name sibling families. Recorded
-unfixed; no stress content was lost because the manual placement still names
-the folder.
+Cause: the shared-file-name alternatives rule treated `.Bonus` as an
+alternative to the main payload because every bonus file name (29 of 29) also
+exists in the main tree (69 names). A candidate whose file names are a strict
+subset of another's is an **overlay of the same files**, not a different
+complete choice.
+
+Fix at the alternatives layer: a strict-subset candidate is dropped from the
+family (equal name sets stay alternatives, so HD/SD-style pairs are unchanged).
+Verified on the package: `Storyline Improvement -> modloader/100_…` is now an
+install root, `.Bonus` and `.Recommended` remain options, and the manual
+placement is gone. A sweep re-imported the nine mods that had used the
+alternatives rule: six were unchanged; Proper Fixes lost one redundant
+nested option (its conditional `Proper Fixes/Map` still installs under the
+option parent) and Excellent ENB lost a false pairing (the two standalone
+extras are now independent roots instead of one being an "alternative");
+`sa_mixsets` could not be re-imported because its archive password was not
+supplied in this run, so its 12 options are unchanged. Unit test covers the
+subset/overlay case.
 
 ## Open GTA IV findings
 

@@ -828,3 +828,17 @@ unchanged, and the fifth exposed F60: Storyline Improvement's core folder is
 listed as an option (and a manual placement) although its readme names it as
 the install — pre-existing on HEAD, recorded open with the proposed ordering
 fix. Tests 430 unit + 25 smoke, gate held at 400 blocking findings.
+
+A payload-ordering pass closed F60. Storyline Improvement's core folder was an
+option (and a manual placement) although its readme names it as the install,
+because the shared-file-name alternatives rule saw that every `.Bonus` file name
+exists in the main tree (29/29 in 69) and treated bonus as an alternative. The
+rule now drops a candidate whose names are a strict subset of another's: that is
+an overlay of the same files, not a different complete choice; equal name sets
+stay alternatives. Verified on Storyline (core is now a modloader root, `.Bonus`
+and `.Recommended` stay options) and swept by re-importing the nine mods that
+had used the rule: seven unchanged, Proper Fixes lost one redundant nested
+option (content still installs under its option parent), Excellent ENB lost a
+false pairing (two standalone extras now independent roots), and `sa_mixsets`
+could not be re-imported without its password so its options are unchanged.
+Tests 431 unit + 25 smoke, gate held at 400 blocking findings.

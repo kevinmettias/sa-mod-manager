@@ -483,6 +483,7 @@ fn mark_shared_payload_options(
 )
 {
     let mut owners: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut names_by_source: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for candidate in roots.values()
     {
         let source = option_family_root(candidate.source_root.trim_matches('/'));
@@ -509,6 +510,7 @@ fn mark_shared_payload_options(
             continue;
         }
         let source = source.as_str();
+        let source_names = names_by_source.entry(source.to_string()).or_default();
         // The alternative is the whole payload root, which can be nested
         // (`Default/Nipple 1/Bush` beside `Default/Nipple 1/Trimmed`): use the
         // candidate source, not only its first folder.
@@ -522,16 +524,25 @@ fn mark_shared_payload_options(
             {
                 continue;
             }
+            source_names.insert(name.clone());
             owners.entry(name).or_default().insert(source.to_string());
         }
     }
     let mut alternatives: BTreeSet<String> = BTreeSet::new();
     for tops in owners.values()
     {
-        if tops.len() >= 2
+        // A candidate whose names are a strict subset of another's is an
+        // overlay of the same files (a bonus or upscaled copy), not a different
+        // complete choice; dropping it keeps the main payload a root.
+        let effective: Vec<&String> = tops
+            .iter()
+            .filter(|source| !is_overlay_source(source, tops, &names_by_source))
+            .collect();
+        if effective.len() < 2
         {
-            alternatives.extend(tops.iter().cloned());
+            continue;
         }
+        alternatives.extend(effective.into_iter().cloned());
     }
     if alternatives.is_empty()
     {
@@ -544,6 +555,30 @@ fn mark_shared_payload_options(
     state.context_hints.insert(
         "folders ship the same file names; treated as alternatives — include one".to_string(),
     );
+}
+
+/// Whether a candidate's file names are a strict subset of another candidate's
+/// in the same shared-name family: an overlay of the same files rather than a
+/// different complete choice.
+fn is_overlay_source(
+    source: &str,
+    tops: &BTreeSet<String>,
+    names_by_source: &BTreeMap<String, BTreeSet<String>>,
+) -> bool
+{
+    let Some(names) = names_by_source.get(source) else {
+        return false;
+    };
+    return tops.iter().any(|other| {
+        if other == source
+        {
+            return false;
+        }
+        let Some(other_names) = names_by_source.get(other) else {
+            return false;
+        };
+        names.is_subset(other_names) && names.len() < other_names.len()
+    });
 }
 
 /// Name key shared by sibling variant folders. `None` when the folder carries
