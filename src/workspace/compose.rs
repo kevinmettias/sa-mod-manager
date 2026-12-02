@@ -3,7 +3,8 @@ use crate::planning::{
     winner_pattern_matches,
 };
 use crate::prelude::{
-    AppError, read_mod_config_json, read_profile_json, state_directory, write_text_atomic,
+    AppError, GameAdapterId, discover_install_at, read_mod_config_json, read_profile_json,
+    state_directory, write_text_atomic,
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,7 +16,11 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug)]
 pub(crate) struct ComposePick
 {
+    /// A target pattern, or empty when `family` selects the pick.
     pub(crate) pattern: String,
+    /// An adapter asset family (`texture`, `model`); the adapter decides which
+    /// extensions belong to it.
+    pub(crate) family: Option<String>,
     pub(crate) from: Option<String>,
 }
 
@@ -84,19 +89,42 @@ pub(crate) fn compose_package(
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
         .collect();
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let mut files: Vec<ComposedFile> = Vec::new();
     let mut unmatched = Vec::new();
     let mut written: BTreeSet<String> = BTreeSet::new();
     for pick in &options.picks
     {
-        let matched: Vec<_> = index
-            .entries
-            .iter()
-            .filter(|entry| winner_pattern_matches(&pick.pattern, &entry.target))
-            .collect();
+        let matched: Vec<_> = match &pick.family
+        {
+            Some(family) =>
+            {
+                let Some(adapter) = adapter else {
+                    return Err(AppError::Usage(
+                        "compose --take-family needs a detected game install (no adapter found)"
+                            .to_string(),
+                    ));
+                };
+                index
+                    .entries
+                    .iter()
+                    .filter(|entry| target_family(adapter, &entry.target) == Some(family.as_str()))
+                    .collect()
+            }
+            None => index
+                .entries
+                .iter()
+                .filter(|entry| winner_pattern_matches(&pick.pattern, &entry.target))
+                .collect(),
+        };
         if matched.is_empty()
         {
-            unmatched.push(pick.pattern.clone());
+            let label = pick
+                .family
+                .as_ref()
+                .map(|family| format!("family:{family}"))
+                .unwrap_or_else(|| pick.pattern.clone());
+            unmatched.push(label);
             continue;
         }
         for entry in matched
@@ -201,6 +229,13 @@ fn provenance_readme(report: &ComposeReport) -> String
     }
     text.push_str(&format!("\nmanifest: {}\n", report.manifest));
     return text;
+}
+
+/// The asset family of a target path, as the adapter defines it.
+fn target_family(adapter: GameAdapterId, target: &str) -> Option<&'static str>
+{
+    let extension = target.rsplit('.').next().unwrap_or("");
+    return adapter.asset_family(extension);
 }
 
 /// A compose target as a relative path under the output package; absolute

@@ -1056,3 +1056,14 @@ payload. Verified with a real compose on the GTA V stress profile (one picked
 `.ini`, README inside, sibling manifest) and updated the smoke expectations
 (manifest beside the folder, README contents). Tests 443 unit + 27 smoke, gate
 held at 400 blocking findings.
+
+E3's asset-family slice landed: adapters declare which extensions belong to an
+asset family (`asset_family`: SA txd/dff, GTA IV wtd/wdr/yft, GTA V ytd/ydr;
+Saints Row none until evidence), and `compose --take-family texture|model`
+selects every matching target with the same winner/`--from` semantics and
+reports an unmatched family when nothing matches. Verified on real profiles:
+the SA stress profile yields 1,647 texture targets from clean loose content,
+while GTA V honestly reports `unmatched: family:texture` because its textures
+live inside `.rpf`/manual OpenIV steps. Unit test covers the adapter mapping;
+the compose smoke test now also proves a family pick takes only that family.
+Tests 444 unit + 27 smoke, gate held at 400 blocking findings.

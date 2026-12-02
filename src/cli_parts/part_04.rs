@@ -2720,6 +2720,17 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
                     .ok_or_else(|| usage_error("--take needs a target pattern"))?;
                 picks.push(ComposePick {
                     pattern,
+                    family: None,
+                    from: None,
+                });
+            }
+            "--take-family" => {
+                let family = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--take-family needs a family name"))?;
+                picks.push(ComposePick {
+                    pattern: String::new(),
+                    family: Some(family),
                     from: None,
                 });
             }

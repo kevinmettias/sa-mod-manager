@@ -1763,6 +1763,7 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
     fs::write(beta.join("models").join("txd").join("skin.txd"), b"beta-skin")
         .expect("write fixture");
     fs::write(alpha.join("unique.txd"), b"unique").expect("write fixture");
+    fs::write(alpha.join("vehicle.dff"), b"model").expect("write fixture");
 
     let state = root.join(".sa-mod-manager");
     let mut config_paths = Vec::new();
@@ -1842,6 +1843,31 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
             .expect("read composed file"),
         b"alpha-skin",
         "--from takes the named mod's copy"
+    );
+
+    let texture_pack = root.join("texture_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            texture_pack.to_str().expect("path"),
+            "--take-family",
+            "texture",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(texture_pack
+        .join("models")
+        .join("txd")
+        .join("skin.txd")
+        .is_file());
+    assert!(texture_pack.join("unique.txd").is_file());
+    assert!(
+        !texture_pack.join("vehicle.dff").exists(),
+        "an asset family pick takes only that family"
     );
 
     let empty_pack = root.join("empty_pack");

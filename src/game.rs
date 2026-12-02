@@ -173,6 +173,34 @@ impl GameAdapterId
             | GameAdapterId::SaintsRow3Remastered => &[],
         };
     }
+
+    /// Which asset family a file extension belongs to, for asset-level
+    /// composition (`compose --take-family`) and asset tooling. Evidence-scoped:
+    /// only extensions the stress run saw as texture/model payloads on that
+    /// game's adapters; other adapters declare none until real data says
+    /// otherwise.
+    pub(crate) fn asset_family(self, extension: &str) -> Option<&'static str>
+    {
+        let extension = extension.to_ascii_lowercase();
+        return match self
+        {
+            GameAdapterId::GtaSa => match extension.as_str()
+            {
+                "txd" => Some("texture"),
+                "dff" => Some("model"),
+                _ => None,
+            },
+            GameAdapterId::GtaIv | GameAdapterId::GtaV => match extension.as_str()
+            {
+                "wtd" | "ytd" => Some("texture"),
+                "wdd" | "wdr" | "ydr" | "yft" => Some("model"),
+                _ => None,
+            },
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => None,
+        };
+    }
 }
 
 /// Strategy ids selected for a variant. Ids are intentionally strings at this
@@ -585,6 +613,20 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn asset_families_are_evidence_scoped_per_adapter()
+    {
+        assert_eq!(GameAdapterId::GtaSa.asset_family("TXD"), Some("texture"));
+        assert_eq!(GameAdapterId::GtaSa.asset_family("dff"), Some("model"));
+        assert_eq!(GameAdapterId::GtaIv.asset_family("wtd"), Some("texture"));
+        assert_eq!(GameAdapterId::GtaIv.asset_family("wdr"), Some("model"));
+        assert_eq!(GameAdapterId::GtaV.asset_family("ytd"), Some("texture"));
+        assert_eq!(GameAdapterId::GtaV.asset_family("ydr"), Some("model"));
+        assert_eq!(GameAdapterId::GtaSa.asset_family("ini"), None);
+        assert_eq!(GameAdapterId::SaintsRow2.asset_family("txd"), None);
+        assert_eq!(GameAdapterId::SaintsRow3.asset_family("xtbl"), None);
     }
 
     #[test]

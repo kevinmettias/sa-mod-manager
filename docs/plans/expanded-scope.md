@@ -113,10 +113,18 @@ payload. Verified
 on the real GTA V stress profile (picking `ExtendedCameraSettings.ini` shows
 the preset provider; `--from` on the QuantV preset mod selects its two presets
 and reports the `.ini` files it does not provide), and end to end in the smoke
-suite (winner default, loser via `--from`, unmatched pattern). Next slice:
-adapter-declared asset families (GTA `txd/wtd/ytd`, engine texture packs) so a
-pick names an asset rather than a path, composing from a saved picked-list
-document, and a UI picker over the content list.
+suite (winner default, loser via `--from`, unmatched pattern). Asset families are now adapter-declared and selectable: `compose …
+--take-family texture|model` matches every target whose extension the game's
+adapter maps to that family (`txd`/`dff` for SA, `wtd`/`wdr`/`yft` for GTA IV,
+`ytd`/`ydr` for GTA V); other adapters declare none until real data says
+otherwise. Verified on the real profiles: the SA stress profile yields 1,647
+texture targets from clean loose content, while GTA V reports
+`unmatched: family:texture` because its textures live inside `.rpf`/manual
+OpenIV steps — an honest result of the evidence-scoped mapping.
+
+Next slice: composing from a saved picked-list document, a UI picker over the
+content list, and (per E6) reading which asset paths other managers expose so
+imported picks can name the same assets.
 
 ### E4. Replace-to-add-on conversion (game-dependent, GTA V first)
 
