@@ -904,5 +904,5 @@ produced not just `IV` vs `EFLC` but also `EFLC/common`, `EFLC/TLAD/common` and
 two-level model (IV-vs-EFLC as one choice, TLAD/TBoGT cumulative inside EFLC)
 is needed first; the finding now records that analysis and the rejected
 approach. The experimental import's option list was restored with
-`import --refresh-roots`; suite and gate unchanged (436 unit + 25 smoke, 400
+`import --refresh-roots`; suite and gate unchanged (435 unit + 25 smoke, 400
 blocking) with no code change this tick.
