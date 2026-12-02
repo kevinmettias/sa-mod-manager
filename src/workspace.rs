@@ -71,7 +71,8 @@ pub(crate) use compose::{
 };
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
-    collect_manual_step_collisions, collect_manual_step_targets, collect_profile_conflicts,
+    collect_manual_step_collisions, collect_manual_step_inventory, collect_manual_step_targets,
+    collect_profile_conflicts,
     losing_differences_for_mod, single_value_patch_document, clear_step_choice,
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
     ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
@@ -117,7 +118,7 @@ pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };
-pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package};
+pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};

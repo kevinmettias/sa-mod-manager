@@ -30,6 +30,18 @@ const OIV_ASSEMBLY_ENTRY: &str = "assembly.xml";
 const OIV_ASSEMBLY_MAX_BYTES: usize = 1024 * 1024;
 const OIV_PATH_SEPARATOR: char = '\\';
 
+/// Human- and key-stable label for one OIV install target: `archive::destination`
+/// when the package writes inside an archive, or the bare destination when it
+/// writes a loose game file (OpenIV supports both).
+pub(crate) fn oiv_target_label(archive: &str, destination: &str) -> String
+{
+    if archive.is_empty()
+    {
+        return destination.to_string();
+    }
+    return format!("{archive}::{destination}");
+}
+
 /// Read an OpenIV package's manifest (zip, 7z or folder) and list the archives
 /// and destinations it would write, so a manual OpenIV step can say what it
 /// actually changes without OpenIV installed.
@@ -748,6 +760,23 @@ mod oiv_inspect_tests
         );
         assert_eq!(assembly.targets[2].archive, "common.rpf");
         assert_eq!(assembly.targets[2].destination, "data/pedbounds.xml");
+    }
+
+    #[test]
+    fn a_loose_add_writes_a_bare_destination()
+    {
+        let assembly = parse_oiv_assembly(
+            r#"<package><content><add source="QuantV.asi">QuantV.asi</add></content></package>"#,
+        );
+        assert_eq!(assembly.targets.len(), 1);
+        assert_eq!(
+            oiv_target_label(&assembly.targets[0].archive, &assembly.targets[0].destination),
+            "QuantV.asi"
+        );
+        assert_eq!(
+            oiv_target_label("update/update.rpf", "common/data/ai/weapons.meta"),
+            "update/update.rpf::common/data/ai/weapons.meta"
+        );
     }
 
     #[test]

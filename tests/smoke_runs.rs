@@ -1009,28 +1009,21 @@ fn conflicts_json_reports_shared_external_tool_targets()
     run(&root, &["init", "--game", &game]);
     let state = root.join(".sa-mod-manager");
     let mut configs = Vec::new();
-    for (id, file) in [
-        ("alpha", "alpha.oiv"),
-        ("beta", "beta.oiv"),
-        ("gamma", "Uninstaller.oiv"),
+    for (id, file, destination) in [
+        ("alpha", "alpha.oiv", "weapons"),
+        ("beta", "beta.oiv", "weapons"),
+        ("gamma", "Uninstaller.oiv", "weapons"),
+        ("delta", "delta.oiv", "pedmaterials"),
     ]
     {
         let source = root.join("sources").join(id);
         fs::create_dir_all(&source).expect("create source");
         let package = source.join(file);
-        write_zip(
-            &package,
-            &[(
-                "assembly.xml",
-                br#"<package version="2.0">
-<content>
-<archive path="update\update.rpf">
-<add source="weapons.meta">\common\data\ai\weapons.meta</add>
-</archive>
-</content>
-</package>"#,
-            )],
+        let bs = char::from(92);
+        let assembly = format!(
+            "<package version=\"2.0\"><content><archive path=\"update{bs}update.rpf\"><add source=\"x.meta\">{bs}common{bs}data{bs}ai{bs}{destination}.meta</add></archive></content></package>"
         );
+        write_zip(&package, &[("assembly.xml", assembly.as_bytes())]);
         let dir = state.join("mods").join(id);
         fs::create_dir_all(&dir).expect("create mod dir");
         let config_path = dir.join("mod.json");
@@ -1062,6 +1055,7 @@ fn conflicts_json_reports_shared_external_tool_targets()
             {"id": "alpha", "enabled": true, "load_order": 100, "config": configs[0].display().to_string()},
             {"id": "beta", "enabled": true, "load_order": 200, "config": configs[1].display().to_string()},
             {"id": "gamma", "enabled": true, "load_order": 300, "config": configs[2].display().to_string()},
+            {"id": "delta", "enabled": true, "load_order": 400, "config": configs[3].display().to_string()},
         ]
     });
     fs::write(
@@ -1114,6 +1108,26 @@ fn conflicts_json_reports_shared_external_tool_targets()
     assert_eq!(
         step_targets[0]["destination"],
         "common/data/ai/weapons.meta"
+    );
+
+    // The complete inventory also lists targets only one mod writes.
+    let external = run(
+        &root,
+        &["assets", "targets", "--game", &game, "--external", "--json"],
+    );
+    let external: serde_json::Value =
+        serde_json::from_slice(&external.stdout).expect("parse external assets");
+    let inventory = external["targets"].as_array().expect("inventory");
+    assert_eq!(inventory.len(), 2);
+    let delta_only = inventory
+        .iter()
+        .find(|entry| entry["providers"][0] == "delta")
+        .expect("delta-only target is listed");
+    assert!(
+        delta_only["target"]
+            .as_str()
+            .expect("target text")
+            .ends_with("pedmaterials.meta")
     );
 
     let preflight = run(

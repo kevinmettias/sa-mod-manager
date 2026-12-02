@@ -1813,7 +1813,10 @@ fn print_manual_step_targets(item: &ImportedMod, payload_path: &str)
     println!("    writes {} game file(s):", step_targets.len());
     for target in step_targets.iter().take(MOD_INFO_TARGET_LIMIT)
     {
-        println!("      {} :: {}", target.archive, target.destination);
+        println!(
+            "      {}",
+            oiv_target_label(&target.archive, &target.destination)
+        );
     }
     if step_targets.len() > MOD_INFO_TARGET_LIMIT
     {
@@ -3589,6 +3592,7 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut family: Option<String> = None;
     let mut pattern: Option<String> = None;
     let mut from_mod: Option<String> = None;
+    let mut external = false;
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -3596,6 +3600,7 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--external" => external = true,
             "--family" => {
                 family = Some(
                     iter.next()
@@ -3639,6 +3644,40 @@ fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if external
+    {
+        // Files external-tool steps declare they write (OpenIV manifests), even
+        // when only one mod writes one: the inventory asset picking misses when
+        // content lives inside archives.
+        let report = collect_manual_step_inventory(&game_root, &profile)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize external targets: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        println!(
+            "{} external-tool target(s) in profile {profile}",
+            report.targets.len()
+        );
+        for target in report.targets.iter().take(ASSETS_SAMPLE)
+        {
+            println!("  {} [{}]", target.target, target.providers.join(", "));
+        }
+        if report.targets.len() > ASSETS_SAMPLE
+        {
+            println!(
+                "  … and {} more",
+                report.targets.len() - ASSETS_SAMPLE
+            );
+        }
+        for manifest in &report.unreadable
+        {
+            println!("  unreadable manifest: {manifest}");
+        }
+        return Ok(());
+    }
     let assets = list_profile_assets(
         &game_root,
         &profile,

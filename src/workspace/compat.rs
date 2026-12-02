@@ -561,6 +561,25 @@ pub(crate) fn collect_manual_step_targets(
     profile_name: &str,
 ) -> Result<ManualStepTargetReport, AppError>
 {
+    return collect_step_targets(game_root, profile_name, false);
+}
+
+/// Every game file an enabled mod's external steps declare they write, whether
+/// or not another mod writes it too — the complete inventory for asset views.
+pub(crate) fn collect_manual_step_inventory(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ManualStepTargetReport, AppError>
+{
+    return collect_step_targets(game_root, profile_name, true);
+}
+
+fn collect_step_targets(
+    game_root: &Path,
+    profile_name: &str,
+    include_single_provider: bool,
+) -> Result<ManualStepTargetReport, AppError>
+{
     let path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
@@ -595,7 +614,7 @@ pub(crate) fn collect_manual_step_targets(
                 {
                     for target in summary.targets
                     {
-                        targets.push(format!("{}::{}", target.archive, target.destination));
+                        targets.push(oiv_target_label(&target.archive, &target.destination));
                     }
                 }
                 Err(_) => unreadable.push(format!("{} ({})", payload.path, config.id)),
@@ -603,7 +622,7 @@ pub(crate) fn collect_manual_step_targets(
         }
         per_mod.push((config.id, targets));
     }
-    let mut targets = shared_manual_step_targets(&per_mod);
+    let mut targets = manual_step_targets_from(&per_mod, include_single_provider);
     apply_step_choices(&mut targets, &step_choices_from_profile(&profile));
     return Ok(ManualStepTargetReport {
         targets,
@@ -611,7 +630,10 @@ pub(crate) fn collect_manual_step_targets(
     });
 }
 
-fn shared_manual_step_targets(per_mod: &[(String, Vec<String>)]) -> Vec<ManualStepTarget>
+fn manual_step_targets_from(
+    per_mod: &[(String, Vec<String>)],
+    include_single_provider: bool,
+) -> Vec<ManualStepTarget>
 {
     let mut owners: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
     for (id, targets) in per_mod
@@ -626,7 +648,7 @@ fn shared_manual_step_targets(per_mod: &[(String, Vec<String>)]) -> Vec<ManualSt
     }
     let mut shared: Vec<ManualStepTarget> = owners
         .into_values()
-        .filter(|(_, ids)| ids.len() >= 2)
+        .filter(|(_, ids)| include_single_provider || ids.len() >= 2)
         .map(|(target, ids)| ManualStepTarget {
             target,
             providers: ids.into_iter().collect(),
@@ -2347,7 +2369,10 @@ mod manual_step_target_tests
                 ],
             ),
         ];
-        let shared = shared_manual_step_targets(&per_mod);
+        let shared = manual_step_targets_from(&per_mod, false);
+        assert_eq!(shared.len(), 1);
+        let everything = manual_step_targets_from(&per_mod, true);
+        assert_eq!(everything.len(), 2);
         assert_eq!(shared.len(), 1);
         assert_eq!(
             shared[0].providers,
