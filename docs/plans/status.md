@@ -1076,3 +1076,14 @@ refused) and verified on the real GTA V profile (save then replay picked the
 same preset `.ini`); replay is covered in the smoke suite and the plan
 conversion has unit tests. Tests 446 unit + 27 smoke, gate held at 400
 blocking findings.
+
+E6's DMC5 survey landed (`docs/plans/dmc-manager-survey.md`) and produced a
+concrete integration: Fluffy Manager 5000's `modinfo.ini` is now package
+metadata (`fluffy-modinfo`, name/version). The readme documents `key: value`,
+but the manager's own shipped sample uses `key=value`; the parser accepts
+either separator (first `:` or `=`) and a real DMC5 package now reports its
+metadata. The survey maps Fluffy's archive installs, `installed.ini` state,
+backups and features to our manager, and lists next candidates (import a
+`Games/<GAME>/Mods` set, read `installed.ini` once its per-file suffix is
+understood, screenshot preview) plus three open questions. Tests 448 unit +
+27 smoke, gate held at 400 blocking findings.

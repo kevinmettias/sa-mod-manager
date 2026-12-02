@@ -158,10 +158,14 @@ ergonomic environment", with xvpe providing code injection later.
 
 ### E6. External manager integration (GTA/SR now, others later)
 
-- DMC5 `F:\SteamLibrary\steamapps\common\Devil May Cry 5\Mod Manager\Modmanager.exe`:
-  inspect its format and workflows (read-only survey first), then decide
-  between importing/exporting its mod lists and reimplementing its useful
-  features generically (load order, conflict display, asset replacement).
+- DMC5 manager (Fluffy Manager 5000): surveyed read-only in
+  `dmc-manager-survey.md` — package layout, `modinfo.ini` contract (including
+  the real-world `key=value` spelling our parser now accepts), `installed.ini`
+  install state, backups, and the feature map. First integration landed:
+  `modinfo.ini` is package metadata (`fluffy-modinfo`). Next candidates:
+  importing a `Games/<GAME>/Mods` archive set into the library, reading
+  `installed.ini` as foreign state (after confirming its per-file suffix), and
+  screenshot preview in the mod details window.
 - GTA managers: survey the landscape (OpenIV handling is already modelled as
   manual steps; LOOT/MO2-style list import/export already exists for modlists)
   and record which proven formats are worth reading/writing.

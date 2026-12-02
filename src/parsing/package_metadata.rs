@@ -3,6 +3,7 @@ use crate::prelude::*;
 const MAX_METADATA_BYTES: usize = 256 * 1024;
 const MAX_PLUGIN_HEADER_BYTES: usize = 1024 * 1024;
 const MAX_BETHESDA_PLUGINS: usize = 32;
+const MAX_FLUFFY_MODINFO: usize = 4;
 
 /// Bethesda plugin headers declare their master files. A master must load
 /// before the plugin that needs it, so each master becomes an `after`
@@ -83,6 +84,72 @@ fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
 /// are the well-known formats modding ecosystems already publish; reading them
 /// replaces readme guessing with declared facts, and the generic dependency and
 /// load-order models can consume them whichever game the package belongs to.
+/// Fluffy Manager's `modinfo.ini`: `key: value` lines (name, description,
+/// author, version, screenshot). Only the fields the manager models are kept.
+fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMetadata>
+{    let mut name = None;
+    let mut version = None;
+    for raw in text.lines()
+    {
+        let line = raw.trim();
+        if is_metadata_comment_or_blank(line)
+        {
+            continue;
+        }
+        let Some((key, value)) = split_modinfo_line(line) else {
+            continue;
+        };
+        let key = key.trim().to_ascii_lowercase();
+        let value = value.trim();
+        if value.is_empty()
+        {
+            continue;
+        }
+        match key.as_str()
+        {
+            "name" => name = Some(value.to_string()),
+            "version" => version = Some(value.to_string()),
+            _ => {}
+        }
+    }
+    if name.is_none() && version.is_none()
+    {
+        return None;
+    }
+    return Some(PackageMetadata {
+        source: source.to_string(),
+        format: "fluffy-modinfo".to_string(),
+        id: None,
+        name,
+        version,
+        dependencies: Vec::new(),
+    });
+}
+
+fn is_metadata_comment_or_blank(line: &str) -> bool
+{
+    return line.is_empty() || line.starts_with(';') || line.starts_with('#');
+}
+
+/// Fluffy's readme documents `key: value`, but real packages in the wild use
+/// `key=value`; accept whichever separator appears first.
+fn split_modinfo_line(line: &str) -> Option<(&str, &str)>
+{
+    let separator = match (line.find(':'), line.find('='))
+    {
+        (Some(colon), Some(equals)) => colon.min(equals),
+        (Some(colon), None) => colon,
+        (None, Some(equals)) => equals,
+        (None, None) => return None,
+    };
+    let key = line[..separator].trim();
+    if key.is_empty() || key.contains(char::is_whitespace)
+    {
+        return None;
+    }
+    return Some((key, line[separator + 1..].trim()));
+}
+
 pub(crate) fn collect_package_metadata(
     package: &Path,
     entries: &[PackageEntry],
@@ -120,6 +187,25 @@ pub(crate) fn collect_package_metadata(
             if let Ok(Some(text)) =
                 read_package_text_file(package, &entry.path, MAX_METADATA_BYTES)
                 && let Some(parsed) = parse_resource_pack_metadata(&text, &entry.path)
+            {
+                metadata.push(parsed);
+            }
+            continue;
+        }
+        // Fluffy Manager 5000 (Capcom games: DMC5, Resident Evil, …) writes a
+        // `modinfo.ini` beside the mod with display metadata.
+        if lower.ends_with("modinfo.ini")
+        {
+            if metadata
+                .iter()
+                .filter(|parsed: &&PackageMetadata| parsed.format == "fluffy-modinfo")
+                .count()
+                >= MAX_FLUFFY_MODINFO
+            {
+                continue;
+            }
+            if let Ok(Some(text)) = read_package_text_file(package, &entry.path, MAX_METADATA_BYTES)
+                && let Some(parsed) = parse_fluffy_modinfo(&text, &entry.path)
             {
                 metadata.push(parsed);
             }
@@ -422,6 +508,30 @@ mod tests
         header.extend_from_slice(&[0u8; 12]);
         header.extend_from_slice(&data);
         return header;
+    }
+
+    #[test]
+    fn fluffy_modinfo_names_the_mod()
+    {
+        let text = "; comment\nname: Sherry with pink clothes\ndescription: Turns Sherry pink: really.\nauthor: Someone\nversion: v1.0\n";
+        let parsed = parse_fluffy_modinfo(text, "Mod/modinfo.ini").expect("modinfo parses");
+        assert_eq!(parsed.format, "fluffy-modinfo");
+        assert_eq!(parsed.name.as_deref(), Some("Sherry with pink clothes"));
+        assert_eq!(parsed.version.as_deref(), Some("v1.0"));
+        assert!(
+            parse_fluffy_modinfo("screenshot: x.png\n", "Mod/modinfo.ini").is_none(),
+            "a screenshot alone names nothing"
+        );
+        // Real packages use `key=value` (the sample mod shipped with Fluffy).
+        let equals = parse_fluffy_modinfo(
+            "name=Style Switch Text Effects - Short\nscreenshot=SS.png\nauthor=Nxus64\n",
+            "Mod/modinfo.ini",
+        )
+        .expect("key=value modinfo parses");
+        assert_eq!(
+            equals.name.as_deref(),
+            Some("Style Switch Text Effects - Short")
+        );
     }
 
     #[test]

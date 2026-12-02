@@ -711,6 +711,39 @@
     }
 
     #[test]
+    fn fluffy_modinfo_metadata_is_collected()
+    {
+        let root = test_root("fluffy_modinfo");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("dmc5-mod.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "PinkSherry/modinfo.ini",
+                    "name: Pink Sherry
+version: v1.0
+author: Someone
+",
+                ),
+                ("PinkSherry/natives/x64/test.tex", "texture"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let metadata = report
+            .package_metadata
+            .iter()
+            .find(|metadata| metadata.format == "fluffy-modinfo")
+            .expect("the Fluffy modinfo is package metadata");
+        assert_eq!(metadata.name.as_deref(), Some("Pink Sherry"));
+        assert_eq!(metadata.version.as_deref(), Some("v1.0"));
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn readme_archive_destination_becomes_an_openiv_step()
     {
         let root = test_root("readme_archive_destination");
