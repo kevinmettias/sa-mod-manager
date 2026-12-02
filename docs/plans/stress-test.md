@@ -904,13 +904,10 @@ Fixed in two layers:
 
 Still open:
 
-- A readme that names an archive destination (`update.rpf/common/data/`) could
-  attach tool = OpenIV and that destination to the named source files, so the
-  manual step is actionable instead of naming a folder. The 42 per-multiplier
-  steps are honest but do not say where the chosen `gameconfig.xml` goes.
 - Nested option groups (goal → multiplier) are listed at both levels; a manual
-  step per deepest choice is correct for this package, but a general rule for
-  how nested choices present as steps is still to be written.
+  step per deepest choice is correct for this package (and now carries the
+  readme destination, F54), but a general rule for how nested choices present
+  as steps is still to be written.
 
 ### F51. Re-import left stale, contradictory analysis notes (fixed)
 
@@ -948,6 +945,38 @@ own explicit errors. Verified on the real package (`analyze`: 79 entries,
 readme parsed) and end to end on a synthetic Deflate64 zip (created with
 7-Zip, analyzed, imported, files extracted, then removed); unit test builds
 the same structure and asserts the backend choice.
+
+### F53. A spaced "Read Me.txt" was not recognized as a readme (fixed)
+
+GTAV Config's only install guidance is `Read Me.txt`: "Gameconfig Installation
+path : Mods/Update/update.rpf/common/data/ back up your gameconfig then change
+whichever you want." Readme-name matching looked for the joined word `readme`,
+so the spaced name was not a readme at all — the file fell through as
+documentation and its destination statement was invisible, which is why F50's
+files stayed opaque manual placements. Portuguese forms have the same gap
+(`leia-me`).
+
+Fix at the name-vocabulary layer: `readme`, `read me`, `read-me`, `leiame`,
+`leia me` and `leia-me` all name a readme (still text-extension-gated after
+F46). Verified on the package: the guide is parsed and its destination line
+reaches the new manual-step layer.
+
+### F54. Readme archive destinations now become actionable OpenIV steps (fixed)
+
+F50's remaining layer. When a readme line names an archive destination
+(`Mods/Update/update.rpf/common/data/`, `models/gta3.img`) and names a shipped
+file by stem, the manager records that file as a manual step with tool
+`OpenIV`, the readme's destination in the reason, and the line as evidence.
+Files already planned, documentation and uninstall artifacts are skipped; a
+step built this way keeps its readme line even when the generic evidence pass
+finds a later name match (specific evidence wins). Lines with a destination but
+no matching file add nothing.
+
+Verified on GTAV Config v30: 42 per-file steps, e.g.
+`Gta Config v30 for v 1.0.2802/For Less Mods/2x traffic/gameconfig.xml` —
+"readme states this file goes inside `Mods/Update/update.rpf/common/data/`;
+apply it with OpenIV …", instead of 42 opaque folder placements. Analysis test
+covers the README.txt → gameconfig.xml mapping.
 
 ## Open GTA IV findings
 

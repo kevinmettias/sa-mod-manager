@@ -725,3 +725,18 @@ iCEnhancer keeps its older-version entries under the Optionals choice. A sweep
 of all 127 imported mods found only three configs with level-word install roots
 and none is reclassified by the new family key. Tests cover the optional
 exemption and reference names; gate held at 400 blocking findings.
+
+A readme-destination pass finished F50's remaining layer and found a hidden
+readme (F53): GTAV Config's only install guidance is `Read Me.txt`, and
+readme-name matching required the joined word `readme`, so the spaced name was
+invisible and its destination statement unreachable. Spaced and hyphenated
+forms now name a readme (`read me`, `read-me`, `leia me`, `leia-me`, still
+text-extension-gated). With the guide parsed, a readme line that names an
+archive destination (`Mods/Update/update.rpf/common/data/`, `models/gta3.img`)
+and a shipped file by stem now records that file as an OpenIV manual step
+carrying the destination in its reason and the line as evidence (F54); planned
+files, documentation and uninstall artifacts are skipped, and specific readme
+evidence is not overwritten by the generic evidence pass. Verified on GTAV
+Config v30: 42 per-file OpenIV steps with the update.rpf destination instead of
+42 opaque folder placements; analysis test covers the mapping. Tests 426 unit
++ 25 smoke, gate held at 400 blocking findings.

@@ -41,7 +41,11 @@ pub(crate) fn is_readme_name(name: &str) -> bool
         return false;
     }
     return lower.contains("readme")
+        || lower.contains("read me")
+        || lower.contains("read-me")
         || lower.contains("leiame")
+        || lower.contains("leia me")
+        || lower.contains("leia-me")
         || lower.contains("install")
         || lower.contains("changelog")
         || lower.contains("compatibility")
@@ -246,6 +250,7 @@ mod tests
         for name in [
             "readme.txt",
             "Installation Read Me.rtf",
+            "Read Me.txt",
             "install_notes.md",
             "README",
             "changelog.nfo",

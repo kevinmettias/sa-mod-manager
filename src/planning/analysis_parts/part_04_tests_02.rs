@@ -634,6 +634,43 @@
     }
 
     #[test]
+    fn readme_archive_destination_becomes_an_openiv_step()
+    {
+        let root = test_root("readme_archive_destination");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("config.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "Gameconfig Installation path : Mods/Update/update.rpf/common/data/ back up your gameconfig then change whichever you want.\n",
+                ),
+                ("Gta Config/For More Mods/2x traffic/gameconfig.xml", "<xml/>"),
+                ("Gta Config/For More Mods/2x traffic/notes.txt", "notes"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let payload = report
+            .manual_payloads
+            .iter()
+            .find(|payload| payload.path.ends_with("gameconfig.xml"))
+            .expect("the readme-named file is a manual step");
+        assert_eq!(payload.tool, "OpenIV");
+        assert!(
+            payload.reason.contains("update.rpf/common/data"),
+            "the readme destination is carried into the step: {}",
+            payload.reason
+        );
+        let evidence = payload.readme_evidence.as_deref().unwrap_or_default();
+        assert!(evidence.contains("README.txt"));
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn wrapper_and_injector_versions_are_options()
     {
         let root = test_root("enb_delivery_modes");

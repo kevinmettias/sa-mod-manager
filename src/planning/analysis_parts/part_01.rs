@@ -56,6 +56,7 @@ pub(crate) fn analyze_package_with_options(
     report.shape = Some(classify_package_shape(&report.entries));
     collect_readme_documents(&mut report)?;
     collect_readme_instructions(&mut report);
+    attach_readme_archive_destinations(&mut report);
     report.manual_payloads.extend(synthesize_unrecognized_payloads(
         &report.entries,
         &report.install_candidates,
@@ -399,6 +400,158 @@ fn empty_package_report(
     };
 }
 
+/// A readme that states where a shipped file goes inside a game archive
+/// ("Gameconfig Installation path : Mods/Update/update.rpf/common/data/") tells
+/// the user what to do, but the manager cannot edit archives. Turn the
+/// statement into an actionable OpenIV manual step for each named file instead
+/// of leaving its folder as one opaque manual placement.
+fn attach_readme_archive_destinations(report: &mut PackageReport)
+{
+    let mut known: BTreeSet<String> = report
+        .manual_payloads
+        .iter()
+        .map(|payload| normalize_path(&payload.path).to_ascii_lowercase())
+        .chain(
+            report
+                .install_candidates
+                .iter()
+                .flat_map(|candidate| candidate.file_paths.iter())
+                .map(|path| normalize_path(path).to_ascii_lowercase()),
+        )
+        .collect();
+    let mut additions = Vec::new();
+    for document in &report.readme_documents
+    {
+        for (index, raw) in document.text.lines().enumerate()
+        {
+            let line = raw.trim();
+            let lower = line.to_ascii_lowercase();
+            let Some(destination) = archive_destination_token(line) else {
+                continue;
+            };
+            for entry in report.entries.iter().filter(|entry| !entry.is_dir)
+            {
+                let claim = ArchiveDestinationClaim {
+                    entry_path: &entry.path,
+                    line,
+                    line_lower: &lower,
+                    destination: &destination,
+                    document: &document.path,
+                    line_number: index + 1,
+                };
+                additions.extend(archive_destination_payload(claim, &mut known));
+            }
+        }
+    }
+    report.manual_payloads.extend(additions);
+}
+
+struct ArchiveDestinationClaim<'a>
+{
+    entry_path: &'a str,
+    line: &'a str,
+    line_lower: &'a str,
+    destination: &'a str,
+    document: &'a str,
+    line_number: usize,
+}
+
+/// The manual step for one file named by a readme archive-destination line, or
+/// `None` when the file is already covered, is documentation, or the line does
+/// not name it.
+fn archive_destination_payload(
+    claim: ArchiveDestinationClaim<'_>,
+    known: &mut BTreeSet<String>,
+) -> Option<ManualPayload>
+{
+    let path = normalize_path(claim.entry_path);
+    let lower_path = path.to_ascii_lowercase();
+    if known.contains(&lower_path)
+    {
+        return None;
+    }
+    if is_documentation_path(&path)
+    {
+        return None;
+    }
+    if is_uninstall_path(&path)
+    {
+        return None;
+    }
+    if !mentions_file_stem(claim.line_lower, &file_stem(&lower_path))
+    {
+        return None;
+    }
+    known.insert(lower_path);
+    return Some(ManualPayload {
+        path,
+        tool: "OpenIV".to_string(),
+        reason: format!(
+            "readme states this file goes inside `{}`; apply it with OpenIV - the manager does not edit archives",
+            claim.destination
+        ),
+        readme_evidence: Some(format!(
+            "{} line {}: {}",
+            claim.document, claim.line_number, claim.line
+        )),
+    });
+}
+
+/// The readme token naming an archive destination (`update.rpf`,
+/// `models/gta3.img`), with sentence punctuation trimmed. Matching is
+/// case-insensitive; the token is returned as the author wrote it.
+fn archive_destination_token(line: &str) -> Option<String>
+{
+    let token = line.split_whitespace().find(|token| {
+        let lower = token.to_ascii_lowercase();
+        lower.contains(".rpf") || lower.contains(".img")
+    })?;
+    let token = token.trim_matches(|character: char| {
+        matches!(
+            character,
+            '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}' | ',' | ';' | ':' | '!' | '?'
+        )
+    });
+    if token.is_empty()
+    {
+        return None;
+    }
+    return Some(token.to_string());
+}
+
+fn file_stem(lower_path: &str) -> String
+{
+    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
+    return name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string();
+}
+
+/// Whether the line names the stem as a whole word. Short stems are ordinary
+/// words (`wad`, `hud`) and match prose too readily.
+fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
+{
+    const MIN_EVIDENCE_STEM_CHARS: usize = 5;
+    if stem.len() < MIN_EVIDENCE_STEM_CHARS
+    {
+        return false;
+    }
+    let is_boundary = |character: Option<char>| {
+        character.map_or(true, |character| !character.is_ascii_alphanumeric())
+    };
+    let mut start = 0;
+    while let Some(position) = line_lower[start..].find(stem)
+    {
+        let index = start + position;
+        let before = line_lower[..index].chars().next_back();
+        let after = line_lower[index + stem.len()..].chars().next();
+        if is_boundary(before) && is_boundary(after)
+        {
+            return true;
+        }
+        start = index + stem.len();
+    }
+    return false;
+}
+
 /// A readme often describes what each shipped file is (`RSE5.3_StandardFull.oiv
 /// => Full Mod`, `Fivem Files Folder => server files`). That prose was only
 /// used for install instructions, so a manual step lost the author's own
@@ -408,6 +561,12 @@ fn attach_readme_payload_evidence(report: &mut PackageReport)
 {
     for payload in &mut report.manual_payloads
     {
+        // A step built from a readme statement already carries that line, which
+        // is more specific than a later name match.
+        if payload.readme_evidence.is_some()
+        {
+            continue;
+        }
         let keys = payload_evidence_keys(&payload.path);
         payload.readme_evidence = find_readme_line(&report.readme_documents, &keys);
     }
