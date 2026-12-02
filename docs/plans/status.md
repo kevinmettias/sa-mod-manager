@@ -2701,3 +2701,12 @@ The SR3 stress profile was prepared and cleaned on the live install:
 `cleanup-run` restored the tree to 234, doctor stayed 0/0 (8 info), and the
 probe journal was removed. That completes live prepare/cleanup evidence for
 all four in-scope installs (SA, GTA IV, SR2, SR3). No code change this tick.
+
+The preset mixing path was verified on real configs without writing:
+`preset inspect`/`diff` over the GTA IV simple_enb and Excellent ENB
+`enbseries.ini` files (full key/line evidence), `preset mix --only
+"EFFECT/*" --dry-run` selecting three overlay values, and
+`preset diff-profile`/`mix-profile --dry-run` on the SA `alsoft.ini` conflict
+(winner nextgen weapon sounds, loser earshotmod, four `[general]` patch
+operations; a `GLOBAL/*` selector matches nothing, correctly). No profile or
+file was modified. Tests 521 unit + 50 smoke; clippy 0; gate 397.

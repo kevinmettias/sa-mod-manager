@@ -1809,3 +1809,23 @@ decide which paths actually become options. Unit test builds the SR3-shaped
 package (nested wrapper, both variant folders, one base file) and asserts both
 option groups; real import verified as above. The other two SR3 archives and
 the save package behave as before.
+
+## Preset mixing against real configs (2026-12-02)
+
+The E2 preset tools were exercised on the live libraries without writing:
+
+- `preset inspect` on `simple_enb`'s `enbseries.ini` lists sections, keys,
+  values and line numbers.
+- `preset diff` between `simple_enb` and GTA IV Excellent ENB (Medium) reports
+  the differing keys with both values and lines (e.g. `[ADAPTATION]
+  AdaptationMax: base=0.8 (line 180) overlay=99.0 (line 195)`).
+- `preset mix ... --only "EFFECT/*" --dry-run` selects 3 overlay values and
+  writes nothing.
+- `preset diff-profile` on the SA `alsoft.ini` conflict names the winner
+  (nextgen weapon sounds) and the losing provider (earshotmod) with per-key
+  lines/sections; `preset mix-profile ... --only "general/*" --dry-run`
+  produces 4 patch operations without writing. `--only "GLOBAL/*"` correctly
+  matches nothing (the file's sections are `[general]`, `[decoder]`, …).
+
+This confirms the ReShade/ENB mixing path on real ENB and OpenAL configs; no
+profile state was changed.
