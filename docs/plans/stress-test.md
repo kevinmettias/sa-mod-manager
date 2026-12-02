@@ -1793,6 +1793,11 @@ the base six roots stay planned, and re-importing with
 `--include "SR3_Female_Nude_V.2/Waxed"` adds that folder's two files (plan 7
 roots / 8 files). The default import was restored afterwards.
 
+The profile was also prepared and rolled back on the live install:
+`prepare-run stress-test --no-save-backup --force` copied the six base files
+(234 → 240 files) and `cleanup-run` restored them (back to 234); doctor is
+0 errors / 0 warnings (8 info) and the probe journal was removed.
+
 ### F82. Prose alternatives beside "options" were not an option family (fixed)
 
 `mentions_install_choices` only recognised explicit cues ("install option",

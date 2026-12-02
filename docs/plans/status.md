@@ -2695,3 +2695,9 @@ option next to an explicit alternative, the two sibling folders became
 default import was restored; a mistaken first import into the Remastered
 install was removed (Remastered rejects loose `.str2_pc` by design). Unit test
 uses the SR3-shaped package. Tests 521 unit + 50 smoke; clippy 0; gate 397.
+
+The SR3 stress profile was prepared and cleaned on the live install:
+`prepare-run --no-save-backup --force` copied the six base files (234 → 240),
+`cleanup-run` restored the tree to 234, doctor stayed 0/0 (8 info), and the
+probe journal was removed. That completes live prepare/cleanup evidence for
+all four in-scope installs (SA, GTA IV, SR2, SR3). No code change this tick.
