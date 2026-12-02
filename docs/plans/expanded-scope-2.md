@@ -137,6 +137,17 @@ contracts: Task Manager (process/module resource observations), Sniffer
 reproduction). Keep each integration read-only until a proven contract exists;
 own no duplicated device/process state.
 
+Landed: `support-bundle --output <folder> [--json]` writes a read-only
+diagnosis folder — `state.json` (profile, mods, priorities, conflicts, saves,
+last run), `doctor.json` (every finding with severity), `environment.json`
+(manager version, game root, adapter, online policy, Steam app/manifest facts,
+Special K status when installed, journal inventory), `logs.txt` (the last 200
+manager-log lines) and a `README.txt`. It copies no mod sources and changes no
+game state. Real SA evidence: 65 mods, 1 conflict, 8 preflight blockers, 13
+warnings, doctor 0 errors / 0 warnings / 6 infos, 9 retained journals, Steam
+and Special K facts present. Session correlation with loaded modules and
+resource observations remains future work behind the XVPE contracts.
+
 ### G5. Mod-development loop
 
 Continue E5: dev-link, JSON deploy, recipe replay. Next ergonomic slice is the

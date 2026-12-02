@@ -47,6 +47,7 @@ mod special_k;
 mod state;
 mod state_report;
 mod steam;
+mod support_bundle;
 mod trash;
 mod wrap;
 
@@ -143,6 +144,7 @@ pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
     OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
 };
+pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{collect_steam_status, no_instances_error, steam_status_line};
 pub(crate) use special_k::{
     SteamInstanceNames, collect_special_k_logs, collect_special_k_status,

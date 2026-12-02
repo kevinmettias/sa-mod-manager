@@ -2974,3 +2974,12 @@ RoSA folder) upgrade to fingerprint-aware ones without touching the live files.
 Verified on the real SA stress profile (refreshed 1 package, then "files:
 unchanged since link" at 124 files). Unit tests cover both a legacy manifest
 and a dev link after edits. Tests 548 unit + 50 smoke; clippy 0; gate 397.
+
+Support bundles landed (G4 first slice): `support-bundle --output <folder>
+[--json]` writes `state.json`, `doctor.json`, `environment.json` (manager
+version, game root, adapter, online policy, Steam facts, Special K status when
+installed, journal inventory), `logs.txt` (last 200 manager-log lines) and a
+README, with no mod sources copied and no game state changed. Real SA evidence:
+65 mods, 1 conflict, 8 preflight blockers, 13 warnings, doctor 0/0/6, 9
+retained journals, Steam and Special K facts present. Unit test covers file
+set and JSON parsing. Tests 549 unit + 50 smoke; clippy 0; gate 397.

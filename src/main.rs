@@ -169,6 +169,7 @@ mod prelude
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
         collect_steam_status, no_instances_error, steam_status_line,
+        write_support_bundle,
         SteamInstanceNames, collect_special_k_status, default_special_k_roots,
         special_k_status_line, collect_special_k_logs,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,

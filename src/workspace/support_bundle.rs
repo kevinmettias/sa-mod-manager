@@ -1,0 +1,211 @@
+use crate::prelude::{
+    AppError, Path, PathBuf, Serialize, discover_install_at, fs, read_active_profile,
+    state_directory, unix_now, write_text_atomic,
+};
+use crate::workspace::{
+    SteamInstanceNames, collect_doctor_report, collect_special_k_status, collect_state_report,
+    collect_steam_status, default_special_k_roots, profile_online_policy,
+};
+
+/// What a support bundle wrote, for the CLI's text and JSON output.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SupportBundleReport
+{
+    pub(crate) output: String,
+    pub(crate) files: Vec<String>,
+}
+
+/// Write a read-only diagnosis folder for one game installation: the durable
+/// state report, the full doctor findings, environment facts from Steam and
+/// Special K, the manager log tail, and a short README. No mod source files are
+/// copied, and nothing in the game folder is modified.
+pub(crate) fn write_support_bundle(
+    game_root: &Path,
+    output: &Path,
+) -> Result<SupportBundleReport, AppError>
+{
+    fs::create_dir_all(output)?;
+    let mut files = Vec::new();
+
+    let state = collect_state_report(game_root)?;
+    files.push(write_json(output, "state.json", &state)?);
+
+    let doctor = collect_doctor_report(game_root)?;
+    files.push(write_json(output, "doctor.json", &doctor)?);
+
+    let environment = collect_environment(game_root);
+    files.push(write_json(output, "environment.json", &environment)?);
+
+    files.push(write_log_tail(game_root, output)?);
+    files.push(write_readme(output)?);
+
+    return Ok(SupportBundleReport {
+        output: output.display().to_string(),
+        files,
+    });
+}
+
+fn write_json<Payload: Serialize>(
+    output: &Path,
+    name: &str,
+    value: &Payload,
+) -> Result<String, AppError>
+{
+    let path = output.join(name);
+    let text = serde_json::to_string_pretty(value)
+        .map_err(|err| AppError::Tool(format!("serialize support {name}: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(path.display().to_string());
+}
+
+fn collect_environment(game_root: &Path) -> serde_json::Value
+{
+    let active_profile = read_active_profile(game_root);
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    let online_policy = profile_online_policy(game_root, &active_profile)
+        .ok()
+        .map(|policy| policy.policy_name().to_string());
+    let steam = collect_steam_status(&[(String::from("root"), game_root.to_path_buf())]);
+    let instances: Vec<SteamInstanceNames> = steam
+        .iter()
+        .map(|status| SteamInstanceNames {
+            instance_id: status.instance_id.clone(),
+            root: PathBuf::from(&status.root),
+            manifest_name: status.name.clone(),
+            common_folder: status.common_folder.clone(),
+        })
+        .collect();
+    let special_k = default_special_k_roots()
+        .into_iter()
+        .find(|path| path.is_dir())
+        .and_then(|root| collect_special_k_status(&root, &instances).ok());
+    return serde_json::json!({
+        "manager_version": env!("CARGO_PKG_VERSION"),
+        "generated_unix": unix_now(),
+        "game_root": game_root.display().to_string(),
+        "active_profile": active_profile,
+        "adapter": adapter.map(|adapter| adapter.as_str()),
+        "online_policy": online_policy,
+        "steam": steam,
+        "special_k": special_k,
+        "journals": journal_entries(game_root),
+    });
+}
+
+fn journal_entries(game_root: &Path) -> Vec<serde_json::Value>
+{
+    let journals = state_directory(game_root).join("journals");
+    let Ok(entries) = fs::read_dir(journals) else {
+        return Vec::new();
+    };
+    let mut journals: Vec<serde_json::Value> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok()?;
+            return Some(serde_json::json!({
+                "name": entry.file_name().to_str()?,
+                "bytes": metadata.len(),
+                "modified_unix": metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+            }));
+        })
+        .collect();
+    journals.sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
+    return journals;
+}
+
+fn write_log_tail(game_root: &Path, output: &Path) -> Result<String, AppError>
+{
+    let log_path = state_directory(game_root)
+        .join("logs")
+        .join("sa-mod-manager.log");
+    let path = output.join("logs.txt");
+    let text = match fs::read_to_string(&log_path) {
+        Ok(text) => log_tail_text(&text),
+        Err(_) => "(no diagnostics logged yet for this game folder)\n".to_string(),
+    };
+    write_text_atomic(&path, &text)?;
+    return Ok(path.display().to_string());
+}
+
+/// The last 200 lines of a manager log, keeping a trailing newline.
+fn log_tail_text(text: &str) -> String
+{
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.len().saturating_sub(200); // literal: allow domain threshold is documented by the surrounding code
+    let mut tail = lines[start..].join("\n");
+    tail.push('\n');
+    return tail;
+}
+
+fn write_readme(output: &Path) -> Result<String, AppError>
+{
+    let path = output.join("README.txt");
+    let text = "SA Mod Manager support bundle\n\
+        ============================\n\n\
+        This folder is a read-only diagnosis snapshot: the durable state report,\n\
+        the full doctor findings, environment facts read from Steam and Special K,\n\
+        the manager log tail, and the journal inventory. No mod source files are\n\
+        copied and nothing in the game folder was modified.\n\n\
+        state.json        profile, mods, priorities, conflicts, saves, last run\n\
+        doctor.json       full health findings with severities\n\
+        environment.json  manager version, game root, online policy, Steam,\n\
+                          Special K (when installed), journals\n\
+        logs.txt          last 200 lines of the manager log\n";
+    write_text_atomic(&path, text)?;
+    return Ok(path.display().to_string());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::{ProfileJson, write_profile_json};
+    use std::env;
+
+    #[test]
+    fn a_support_bundle_contains_state_doctor_environment_and_logs()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-support-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let profile = ProfileJson {
+            name: "default".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let output = root.join("bundle");
+        let report = write_support_bundle(&root, &output).expect("write bundle");
+        assert_eq!(report.files.len(), 5);
+        for name in ["state.json", "doctor.json", "environment.json", "logs.txt", "README.txt"]
+        {
+            let path = output.join(name);
+            assert!(path.is_file(), "missing {name}");
+        }
+        let environment: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(output.join("environment.json")).expect("read environment"),
+        )
+        .expect("parse environment");
+        assert_eq!(
+            environment["manager_version"].as_str(),
+            Some(env!("CARGO_PKG_VERSION"))
+        );
+        assert!(environment["journals"].is_array());
+        let doctor: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(output.join("doctor.json")).expect("read doctor"),
+        )
+        .expect("parse doctor");
+        assert!(doctor["findings"].is_array());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

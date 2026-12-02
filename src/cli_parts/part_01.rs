@@ -256,6 +256,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "bootstrap" => handle_bootstrap_command(arguments),
         "games" => handle_games_command(arguments),
         "steam" => handle_steam_command(arguments),
+        "support-bundle" => handle_support_bundle_command(arguments),
         "sk" => handle_special_k_command(arguments),
         "deps" | "dependencies" => handle_deps_command(arguments),
         "fetch" => handle_fetch_command(arguments),
