@@ -1447,3 +1447,14 @@ benefits. Verified both ways: the SR2 package reports no components now, and
 the real SA Urbanize source still reports CLEO, ASI, IMG/DFF/TXD replacement
 and ModLoader runtime. Recorded as F62; unit test covers the embedded-word and
 real-path cases. Tests 462 unit + 38 smoke; gate held at 400 blocking findings.
+
+The SR2 safety-net shape (batch 6, F14) joined the real-binary smoke set: the
+synthetic `videos/`-only no-intro package imports with zero install roots and
+exactly one manual payload (`videos`, tool `manual placement`), and the readme
+phrase "Copy them over your install" is recorded as a low-confidence
+instruction rather than a root — the behaviour that keeps an unrecognised
+payload visible instead of silently importing an empty mod. (The larger
+Gentlemen of the Row recreation was dropped as a fixture: its accepted readme
+root depends on details of the real archive that a synthetic copy did not
+reproduce, and pinning an invented variant would mislead.) No production code
+changed. Tests 462 unit + 39 smoke; gate held at 400 blocking findings.

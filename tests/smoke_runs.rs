@@ -1008,6 +1008,42 @@ fn drivev_style_package_imports_as_manual_archive_steps()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The SR2 no-intro shape (stress batch 6, F14): a `videos/` payload with no
+/// install rule imports as a named manual-placement step instead of an empty
+/// mod, and the readme's vague "copy" instruction does not become a root.
+#[test]
+fn saints_row_2_unrecognised_payload_imports_as_manual_placement()
+{
+    let root = temp_root("sr2-no-intro");
+    fs::write(root.join("SR2_pc.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("no-intro.zip");
+    write_zip(
+        &package,
+        &[
+            ("videos/sr2_logo.bik", b"video"),
+            (
+                "readme.txt",
+                b"Replaces the intro videos. Copy them over your install.
+",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "no-intro", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
+    let payloads = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    assert_eq!(payloads.len(), 1);
+    assert_eq!(payloads[0]["path"], "videos");
+    assert_eq!(payloads[0]["tool"], "manual placement");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// The SR3-shaped loose-override package (stress batch 7, F45) installs its
 /// `.xtbl`/`.str2_pc` files to the install folder and treats the two hair
 /// delivery folders as alternatives instead of manual steps.
