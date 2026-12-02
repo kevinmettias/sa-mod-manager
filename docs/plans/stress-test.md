@@ -1773,3 +1773,34 @@ The preflight override said "X is a img-pack package awaiting review; run
 then skipped it (`blocked_review` in the journal). The message now says "this
 run will skip it until you run `review <id> approved`", matching what happens;
 the CLI already prints one such line per skipped mod. No behavior changed.
+
+## Saints Row 3 (original) imports and F82 (2026-12-02)
+
+The two `E:/Mods/sr3` archives were imported into the **original** Saints Row:
+The Third install at `G:` (the `F:` install is Remastered and rejects loose
+`.str2_pc` content by design; a first import into it was removed). A copy was
+corrected: `Saints Row 3 - 100 Percent Save` imports to three `game saves`
+manual steps with the right guidance (save files never become install roots),
+and the stress profile now holds both mods.
+
+`SR3 Female Nude` exposed F82: the readme says "Navigate pubic hair options
+(Waxed or with Pubic hair) and move files into install folder", and its two
+sibling folders are alternatives. Before the fix, the plan installed the six
+base body/xtbl files but offered no choice at all (the pubic-hair folders were
+neither roots nor options). After the fix the profile shows
+`available_options: [SR3_Female_Nude_V.2/Pubic Hair, SR3_Female_Nude_V.2/Waxed]`,
+the base six roots stay planned, and re-importing with
+`--include "SR3_Female_Nude_V.2/Waxed"` adds that folder's two files (plan 7
+roots / 8 files). The default import was restored afterwards.
+
+### F82. Prose alternatives beside "options" were not an option family (fixed)
+
+`mentions_install_choices` only recognised explicit cues ("install option",
+"choose one of"). The SR3 line names "pubic hair options (Waxed or with Pubic
+hair)", so the two sibling folders were never offered as a choice. A line with
+the word `option` next to an explicit alternative (" or ", "choose") now counts
+as an install choice; the existing sibling-folder and main-payload guards still
+decide which paths actually become options. Unit test builds the SR3-shaped
+package (nested wrapper, both variant folders, one base file) and asserts both
+option groups; real import verified as above. The other two SR3 archives and
+the save package behave as before.

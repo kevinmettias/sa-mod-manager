@@ -190,6 +190,43 @@
     }
 
     #[test]
+    fn prose_alternatives_beside_options_become_an_option_family()
+    {
+        let root = test_root("prose_options");
+        fs::write(root.join("SaintsRowTheThird.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("prose-options.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "SR3_Female_Nude_V.2/Readme.txt",
+                    "Navigate pubic hair options (Waxed or with Pubic hair) and move files into install folder aswell",
+                ),
+                ("SR3_Female_Nude_V.2/Pubic Hair/customize_player.asm_pc", "pubic"),
+                ("SR3_Female_Nude_V.2/Waxed/customize_player.asm_pc", "waxed"),
+                ("SR3_Female_Nude_V.2/Female Asian.str2_pc", "base"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|group| group.ends_with("Pubic Hair")),
+            "the prose names Pubic Hair as a choice: {:?}",
+            report.option_groups
+        );
+        assert!(
+            report.option_groups.iter().any(|group| group.ends_with("Waxed")),
+            "the prose names Waxed as a choice: {:?}",
+            report.option_groups
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn instruction_documents_are_ordered_before_readme_named_samples()
     {
         let root = test_root("probe_readme_order");

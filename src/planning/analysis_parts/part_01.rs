@@ -482,6 +482,13 @@ fn readme_install_option_paths(
 
 fn mentions_install_choices(line: &str) -> bool
 {
+    return mentions_explicit_choice(line)
+        || (line.contains("option") && (line.contains(" or ") || line.contains("choose")));
+}
+
+/// Cues that say "pick one" without relying on the word options alone.
+fn mentions_explicit_choice(line: &str) -> bool
+{
     return line.contains("install option")
         || line.contains("installation option")
         || line.contains("option to choose")

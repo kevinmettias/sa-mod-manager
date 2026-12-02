@@ -2683,3 +2683,15 @@ were incremental no-ops, and the package's `d3d9.dll` runtime layer stayed
 protected. Cleanup restored `juiced.ini`, file count stayed 522, doctor 0/0
 (9 info), no review blockers, journal removed. Tests 520 unit + 50 smoke;
 clippy 0; gate 397.
+
+SR3 (original, `G:`) is now part of the stress fixtures: the 100 Percent Save
+imports as three `game saves` manual steps (correctly not install roots), and
+the Female Nude mod joined the profile. That import exposed F82: the readme's
+"pubic hair options (Waxed or with Pubic hair)" did not form an option family,
+so neither variant was offered. `mentions_install_choices` now accepts the word
+option next to an explicit alternative, the two sibling folders became
+`available_options`, the six base files stayed planned, and `--include
+"SR3_Female_Nude_V.2/Waxed"` adds that variant (plan 7 roots / 8 files). The
+default import was restored; a mistaken first import into the Remastered
+install was removed (Remastered rejects loose `.str2_pc` by design). Unit test
+uses the SR3-shaped package. Tests 521 unit + 50 smoke; clippy 0; gate 397.
