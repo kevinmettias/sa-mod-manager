@@ -1034,3 +1034,16 @@ Verified on the real QuantV ReShade presets (diff and a one-operation
 Techniques export) and end to end in the smoke suite (export → profile-new →
 profile-import-patches → profile-patches shows the target/key). Tests 443
 unit + 26 smoke, gate held at 400 blocking findings.
+
+E3's first slice landed: `compose <output-dir> --take <target pattern>
+[--from <mod-id>]... [--profile name] [--dry-run] [--json]` builds a package
+folder from files picked out of the profile's content index — the winner per
+target by default, a named mod's copy with `--from` — reporting unmatched
+patterns and targets the chosen mod does not provide, refusing output paths
+that escape the package or sit inside the game state, and writing
+`compose.json` provenance (target → mod → source). Verified on the real GTA V
+profile (`ExtendedCameraSettings.ini` resolves to the preset mod; `--from` on
+the QuantV preset mod selects its two presets and reports the `.ini` files it
+does not provide) and end to end in the smoke suite (winner default, loser via
+`--from`, unmatched pattern). Tests 443 unit + 27 smoke, gate held at 400
+blocking findings.

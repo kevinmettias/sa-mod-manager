@@ -2700,3 +2700,101 @@ fn handle_preset_mix(
     println!("wrote: {}", output.display());
     return Ok(());
 }
+
+fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut picks: Vec<ComposePick> = Vec::new();
+    let mut dry_run = false;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--take" => {
+                let pattern = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--take needs a target pattern"))?;
+                picks.push(ComposePick {
+                    pattern,
+                    from: None,
+                });
+            }
+            "--from" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--from needs a mod id"))?;
+                let Some(last) = picks.last_mut() else {
+                    return Err(usage_error("--from must follow a --take"));
+                };
+                last.from = Some(value);
+            }
+            "--dry-run" => dry_run = true,
+            "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if output.is_some()
+                {
+                    return Err(usage_error("compose takes exactly one output folder"));
+                }
+                output = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let Some(output) = output else {
+        return Err(usage_error("compose needs an output package folder"));
+    };
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let options = ComposeOptions {
+        profile,
+        output,
+        picks,
+        dry_run,
+    };
+    let report = compose_package(&game_root, &options)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize compose report: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "composed: {} file(s) from profile {}",
+        report.files.len(),
+        report.profile
+    );
+    for file in &report.files
+    {
+        println!("  {} <- {}", file.target, file.mod_id);
+    }
+    for unmatched in &report.unmatched
+    {
+        println!("unmatched: {unmatched}");
+    }
+    if !report.dry_run
+    {
+        println!(
+            "manifest: {}",
+            Path::new(&report.output).join("compose.json").display()
+        );
+    }
+    return Ok(());
+}

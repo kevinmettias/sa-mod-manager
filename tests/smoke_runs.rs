@@ -1746,3 +1746,114 @@ fn preset_inspect_and_mix_work_on_reshade_style_configs()
     assert!(patches.contains("PreprocessorDefinitions"), "{patches}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn compose_builds_a_package_from_picked_files_with_provenance()
+{
+    let root = temp_root("compose");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let alpha = root.join("alpha_src");
+    let beta = root.join("beta_src");
+    for source in [&alpha, &beta]
+    {
+        fs::create_dir_all(source.join("models").join("txd")).expect("create fixture");
+    }
+    fs::write(alpha.join("models").join("txd").join("skin.txd"), b"alpha-skin")
+        .expect("write fixture");
+    fs::write(beta.join("models").join("txd").join("skin.txd"), b"beta-skin")
+        .expect("write fixture");
+    fs::write(alpha.join("unique.txd"), b"unique").expect("write fixture");
+
+    let state = root.join(".sa-mod-manager");
+    let mut config_paths = Vec::new();
+    for (id, source, load_order) in [("alpha", &alpha, 100), ("beta", &beta, 200)]
+    {
+        let dir = state.join("mods").join(id);
+        fs::create_dir_all(&dir).expect("create fixture");
+        let config_path = dir.join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        config_paths.push((load_order, config_path));
+    }
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("stress.json"),
+        format!(
+            r#"{{"version":1,"name":"stress","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}},{{"id":"beta","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+            config_paths[0].1.display().to_string().replace('\\', "\\\\"),
+            config_paths[1].1.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let root_text = root.to_str().expect("path");
+
+    let winner_pack = root.join("winner_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            winner_pack.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(winner_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read composed file"),
+        b"beta-skin",
+        "the profile winner is taken by default"
+    );
+    let manifest = fs::read_to_string(winner_pack.join("compose.json")).expect("read manifest");
+    assert!(manifest.contains("\"mod_id\": \"beta\""), "{manifest}");
+
+    let from_pack = root.join("from_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            from_pack.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--from",
+            "alpha",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(from_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read composed file"),
+        b"alpha-skin",
+        "--from takes the named mod's copy"
+    );
+
+    let empty_pack = root.join("empty_pack");
+    let output = run(
+        &root,
+        &[
+            "compose",
+            empty_pack.to_str().expect("path"),
+            "--take",
+            "nothing/*.xyz",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("unmatched: nothing/*.xyz"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
