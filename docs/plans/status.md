@@ -1716,3 +1716,14 @@ rather than by wildcard. Mechanical split: suite green (479 unit + 42 smoke),
 gate back at its 400 baseline, and real behaviour unchanged — GTA V preflight
 still reports 26 warnings / 9 overrides and adopt still reports two bootstrap
 items.
+
+Two more adapter strategies landed alongside the module split:
+`content_hazard_kind` selects the preflight hazard checks (SA catalog, GTA IV
+hazards, GTA V hazards, Saints Row hazards) so `preflight` dispatches through
+one table instead of four adapter-id conditions, and
+`dlc_pack_registration_reason` moved GTA V's add-on `dlc.rpf` guidance into the
+adapter (returning `None` for other games), so `manual_payloads` asks instead
+of matching GTA V. Verified on real installs: preflight reports SA 8
+blockers/12 warnings, GTA IV 21/30, GTA V 9/26 and SR2 3/3, exactly the
+recorded audit numbers, and the GTA V add-on reason tests still pass. Tests 479
+unit + 42 smoke; gate held at 400 blocking findings.
