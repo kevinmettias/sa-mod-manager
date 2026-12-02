@@ -382,7 +382,11 @@ unchanged. Overlay recognition moved next: `overlay_target` on the adapter
 decides whether a source already carries a tree the game uses (GTA IV
 `update/`/`common/`/`plugins/` with container aliases, GTA V's overlay folders
 with root aliases, Saints Row's `Mods/`/`packfiles/`/`cache/`) or is ordinary
-payload, replacing the planner-side dispatch.
+payload, replacing the planner-side dispatch. The detection vocabulary rule
+followed: `game_directories_only_below_root` on the adapter says that GTA IV/V
+packages treat a top-level `Data/` as tool data while SA/SR packages use the
+SA-style tree from the root, and `detect` asks the adapter instead of matching
+ids.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

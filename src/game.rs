@@ -599,6 +599,19 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// Package-layout vocabulary strategy: GTA IV and GTA V installs use their own
+/// tree names (`common/`, `update/`, `x64/`, ...), so a top-level `Data/` folder
+/// in their packages is tool data, not the game tree; nested segments still
+/// count for every adapter. GTA SA and Saints Row packages use the SA-style
+/// vocabulary from the root.
+impl GameAdapterId
+{
+    pub(crate) fn game_directories_only_below_root(self) -> bool
+    {
+        return matches!(self, GameAdapterId::GtaIv | GameAdapterId::GtaV);
+    }
+}
+
 /// Placement strategy: where a target kind materializes for one adapter.
 /// GTA IV and GTA V route into their own loader layouts, Saints Row installs
 /// loose content at the game root, and anything unrecognised keeps the
@@ -962,5 +975,14 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn sa_vocabulary_rule_is_an_adapter_strategy()
+    {
+        assert!(!GameAdapterId::GtaSa.game_directories_only_below_root());
+        assert!(!GameAdapterId::SaintsRow2.game_directories_only_below_root());
+        assert!(GameAdapterId::GtaIv.game_directories_only_below_root());
+        assert!(GameAdapterId::GtaV.game_directories_only_below_root());
     }
 }

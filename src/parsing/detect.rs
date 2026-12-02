@@ -528,10 +528,9 @@ fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<Ins
 /// (`update/common/data/…`) still count for every adapter.
 fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> bool
 {
-    let gta_iv_or_v = matches!(
-        adapter,
-        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
-    );
+    let gta_iv_or_v = adapter
+        .map(|adapter| adapter.game_directories_only_below_root())
+        .unwrap_or(false);
     return parts.iter().enumerate().any(|(index, part)| {
         if gta_iv_or_v && index == 0
         {
@@ -546,10 +545,9 @@ fn has_known_game_directory(parts: &[&str], adapter: Option<GameAdapterId>) -> b
 
 fn root_before_known_game_directory(path: &str, adapter: Option<GameAdapterId>) -> String
 {
-    let gta_iv_or_v = matches!(
-        adapter,
-        Some(GameAdapterId::GtaIv) | Some(GameAdapterId::GtaV)
-    );
+    let gta_iv_or_v = adapter
+        .map(|adapter| adapter.game_directories_only_below_root())
+        .unwrap_or(false);
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     for (idx, part) in parts.iter().enumerate()
     {

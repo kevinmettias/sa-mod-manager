@@ -1618,3 +1618,12 @@ overlay tests now call the strategy directly, a new unit test pins GTA V, SR
 and SA behaviour, and the real plans are unchanged (SA 93 roots / 4,135 files,
 GTA IV 79 / 763, zero missing). Tests 472 unit + 42 smoke; gate held at 400
 blocking findings.
+
+Another game-specific rule moved behind the adapter: `detect`'s "a top-level
+`Data/` folder is tool data for GTA IV/V, but game-tree vocabulary for SA and
+Saints Row" now asks `GameAdapterId::game_directories_only_below_root` instead
+of matching ids in two places; nested segments still count for every adapter,
+so behaviour is unchanged (the existing detection test that pins IV's
+`Data/bin/...` tool-data case and the SA/None case still passes). A unit test
+pins the strategy for all five adapters. Tests 473 unit + 42 smoke; gate held
+at 400 blocking findings.
