@@ -483,6 +483,65 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
 }
 
 #[test]
+fn conflicts_diff_separates_identical_copies()
+{
+    let root = temp_root("conflict-identical");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for source in [&source_a, &source_b]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::write(
+            source.join("payload").join("settings.ini"),
+            "[GENERAL]\nquality=1\n",
+        )
+        .expect("write payload");
+    }
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "same",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("same.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run(&root, &["conflicts", "same", "--game", game, "--diff", "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict diff");
+    assert_eq!(report["conflicts"], 1);
+    assert_eq!(report["with_differences"], 0);
+    assert_eq!(report["identical"], 1);
+    assert!(report["entries"].as_array().expect("entries").is_empty());
+
+    let output = run(&root, &["conflicts", "same", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("1 byte-identical"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn gta_iv_plugin_deploy_and_cleanup()
 {
     let root = temp_root("gtaiv");

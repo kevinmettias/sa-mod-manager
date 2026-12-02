@@ -233,7 +233,8 @@ enforces that boundary. `docs/plans/expanded-scope.md` carries the adapter
 checklist for adding a game.
 
 ```powershell
-# Conflicts with line-level evidence for every text/config conflict in one pass
+# Conflicts with line-level evidence for every text/config conflict in one pass;
+# copies whose bytes match the winner are counted separately as byte-identical
 cargo run -- conflicts <profile> --diff --limit 100
 cargo run -- explain "data/handling.dat" --diff --profile <profile>
 cargo run -- explain "data/handling.dat" --patch-template --profile <profile>

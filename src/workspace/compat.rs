@@ -388,9 +388,29 @@ pub(crate) struct ConflictDifferenceReport
     pub(crate) conflicts: usize,
     /// Text/config conflicts that resolved a winner and can be compared.
     pub(crate) with_differences: usize,
+    /// Text/config conflicts whose every provider ships the same bytes, so
+    /// load order decides which copy lands but nothing is actually overridden.
+    pub(crate) identical: usize,
     /// Entries left out by `limit`.
     pub(crate) truncated: usize,
     pub(crate) entries: Vec<TextConflictDifference>,
+}
+
+/// Whether every losing provider's file is byte-identical to the winner's.
+/// Such a target is still a conflict for materialization (one copy lands), but
+/// there is no content to review or patch, so it is counted separately instead
+/// of being listed as a line-level difference.
+fn all_copies_are_identical(differences: &[ProviderDifference]) -> bool
+{
+    let mut losers = differences
+        .iter()
+        .filter(|difference| difference.role == "loser")
+        .peekable();
+    if losers.peek().is_none()
+    {
+        return false;
+    }
+    return losers.all(|difference| difference.comparison == "identical");
 }
 
 /// Line-level evidence behind every text/config conflict in one pass: the same
@@ -409,6 +429,7 @@ pub(crate) fn collect_conflict_differences(
     let winners = profile_winner_map(game_root, profile_name)?;
     let mut entries = Vec::new();
     let mut conflicts = 0;
+    let mut identical = 0;
     for entry in &index.entries
     {
         if entry.providers.len() < 2
@@ -427,6 +448,10 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
+        if all_copies_are_identical(&differences)
+        {
+            identical += 1;
+        }
         let has_line_evidence = differences
             .iter()
             .any(|difference| difference.comparison == "text");
@@ -449,6 +474,7 @@ pub(crate) fn collect_conflict_differences(
         profile: profile_name.to_string(),
         conflicts,
         with_differences,
+        identical,
         truncated,
         entries,
     });
@@ -1516,6 +1542,82 @@ mod tests
     }
 
     #[test]
+    fn byte_identical_copies_are_classified_as_identical()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-conflict-same-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let old_root = root.join("old");
+        let new_root = root.join("new");
+        fs::create_dir_all(&old_root).expect("create fixture");
+        fs::create_dir_all(&new_root).expect("create fixture");
+        let contents = "# shared copy\nformat=int16\n[general]\nshared=1\n";
+        fs::write(old_root.join("alsoft.ini"), contents).expect("write fixture");
+        fs::write(new_root.join("alsoft.ini"), contents).expect("write fixture");
+        let root_json = || ModInstallRootJson {
+            source: ".".to_string(),
+            target: ".".to_string(),
+            kind: "direct_managed".to_string(),
+            enabled: true,
+            optional: false,
+        };
+        let mods = vec![
+            IndexedMod {
+                id: "old".to_string(),
+                source_root: old_root,
+                roots: vec![root_json()],
+            },
+            IndexedMod {
+                id: "new".to_string(),
+                source_root: new_root.clone(),
+                roots: vec![root_json()],
+            },
+        ];
+        let differences = provider_differences(
+            &mods,
+            "alsoft.ini",
+            &["old".to_string(), "new".to_string()],
+            "new",
+        );
+
+        assert_eq!(differences.len(), 2);
+        let loser = &differences[1];
+        assert_eq!(loser.comparison, "identical");
+        assert!(loser.winner_lines.is_empty());
+        assert!(loser.loser_lines.is_empty());
+        assert!(all_copies_are_identical(&differences));
+
+        // One differing copy makes the target a real line-level conflict.
+        fs::write(new_root.join("alsoft.ini"), "# changed\nformat=float32\n").expect("write");
+        let changed = provider_differences(
+            &mods,
+            "alsoft.ini",
+            &["old".to_string(), "new".to_string()],
+            "new",
+        );
+        assert_eq!(changed[1].comparison, "text");
+        assert!(!all_copies_are_identical(&changed));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_lone_reference_is_not_an_identical_conflict()
+    {
+        let reference = ProviderDifference {
+            mod_id: "only".to_string(),
+            role: "winner".to_string(),
+            source: None,
+            comparison: "reference".to_string(),
+            winner_lines: Vec::new(),
+            loser_lines: Vec::new(),
+        };
+        assert!(!all_copies_are_identical(&[reference]));
+        assert!(!all_copies_are_identical(&[]));
+    }
+
+    #[test]
     fn saints_row2_content_hazards_are_reported()
     {
         let root = env::temp_dir().join(format!(
@@ -1964,6 +2066,7 @@ fn provider_differences(
         };
         let source = locate_source_for_target(indexed, target);
         let text = conflict_text(target, source.as_deref());
+        let identical = text.is_some() && winner_text == text;
         let comparison = if source.is_none()
         {
             "missing"
@@ -1975,6 +2078,10 @@ fn provider_differences(
         else if text.is_none()
         {
             "too-large"
+        }
+        else if identical
+        {
+            "identical"
         }
         else
         {

@@ -1983,3 +1983,24 @@ last-included CLI chunk, so it adds no orphan-module finding. Result:
 `cargo build` and `cargo clippy --all-targets` at zero warnings, 484 unit +
 46 smoke green, gate back to 398 blocking. Baseline is now zero clippy
 warnings, so any new one is a regression rather than noise.
+
+Conflict review now separates "two mods ship the same file" from "two mods
+ship different content". On the real GTA IV stress profile the per-profile
+diff reported 33 line-level conflicts; hashing the provider sources showed
+many were byte-identical copies, yet the report counted them as differences
+and printed "(no setting lines differ; comments, blank lines or ordering
+only)" for files that were exactly equal. `provider_differences` now
+classifies a provider whose text equals the winner's as `identical` rather
+than `text` (no line work is produced, so "Keep mine"/"Take mine" already
+no-op there), and `ConflictDifferenceReport` gains an `identical` total for
+targets where every losing provider is identical. The printed summary reads
+"162 file conflict(s); 19 with line-level differences; 14 byte-identical
+(providers ship the same file)". Classification is per provider, so a target
+with one identical copy and one changed copy still shows its real lines (the
+GTA IV `update/pc/data/timecyc.dat` case: two FusionFix flavors differ, one
+other copy is identical). Verified live on the real profile (19/14 split after
+the change, 33 before), a new smoke test proves conflicts/diff/identical
+counts and the printed summary on an identical-copy fixture, and unit tests
+cover the identical classification, the `all_copies_are_identical` guard
+(a lone reference is not a conflict), and the changed-copy negative. Tests
+486 unit + 47 smoke; clippy 0 warnings; gate 398.
