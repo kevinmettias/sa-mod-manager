@@ -1335,3 +1335,22 @@ and UI moves:
 - The live prepare/cleanup probe on SA (dev-linked scratch profile) materialized
   and restored its file at the strategy-computed ModLoader target; probe state
   removed, active profile `stress-test`, doctor clean.
+
+## Health re-audit (2026-12-02, after the identity and step-decision work)
+
+- `doctor`: SA 0 errors / 0 warnings (6 info), GTA IV 0/0 (9), SR2 0/0 (9),
+  SR3 0/0 (7); GTA V 0 errors / 2 warnings — the known real install state
+  (no `dinput8.dll`/`version.dll` ASI loader, `ScriptHookV.dll` missing).
+- `plan-run stress-test --json`: matches the recorded plan — SA 93 roots /
+  4,135 files / 1 overwrite, GTA IV 79 / 763 / 165, GTA V 18 / 78 / 2,
+  SR2 2 / 334 / 3, SR3 6 / 6 / 0; zero missing sources on every profile.
+- `conflicts stress-test --json`: SA 1 file conflict, GTA IV 162 plus its five
+  external-step path collisions, GTA V 0 files plus 120 shared external-tool
+  targets, SR2 3, SR3 0.
+- `step-suggest stress-test --json`: GTA V 120/120 shared targets still
+  undecided (72 defaulting to Sparky's Traffic Overhaul, 39 to Custom Muzzle
+  Core Effects, 8 to Realistic Weapon Play, 1 to E.R.O); every other profile
+  has no shared external-tool targets.
+- Preflight warnings: SA 12, GTA IV 30, GTA V 26, SR2 3, SR3 1 — zero
+  blockers everywhere (the review-gated img-pack/installer packages are
+  approved or gone).

@@ -2130,3 +2130,15 @@ suite and gate; the tab itself needs a selected mod and a tab click, so the
 new line is compile- and logic-verified rather than click-driven. The same
 win/loss arithmetic matches the CLI `conflicts --by-mod` view. Tests 492
 unit + 48 smoke; clippy 0 warnings; gate 398.
+
+A full health re-audit after the identity, readme-ordering and step-decision
+work found no regressions on any of the five real installs: doctor 0/0 on SA,
+GTA IV, SR2 and SR3 with GTA V's two known install warnings; plan-run counts
+exactly matching the recorded plan (SA 93/4,135, IV 79/763, V 18/78,
+SR2 2/334, SR3 6/6, zero missing sources); conflicts SA 1, IV 162 + 5 step
+collisions, V 0 + 120 shared steps, SR2 3, SR3 0; and the new `step-suggest`
+naming all 120 undecided V targets. Zero preflight blockers on every profile.
+The one resulting edit: preflight's overwrite warning now points at
+`conflicts --by-mod` alongside `explain <file>`, so the per-mod win/loss view
+is discoverable from the run gate. Audit scratch removed. Tests 492 unit +
+48 smoke; clippy 0 warnings; gate 398.

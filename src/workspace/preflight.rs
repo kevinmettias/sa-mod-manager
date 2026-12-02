@@ -270,7 +270,7 @@ pub(crate) fn preflight_profile_verified(
                 .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
                 .collect();
             outcome.warnings.push(format!(
-                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners. Examples: {}",
+                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",
                 conflicts.len(),
                 sample.join(", ")
             ));
