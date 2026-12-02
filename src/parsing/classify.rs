@@ -29,7 +29,77 @@ fn is_component_rule_match(lower: &str, rule: &ComponentRule) -> bool
 
 fn has_any_contains_match(lower: &str, needles: &[String]) -> bool
 {
-    return needles.iter().any(|needle| lower.contains(needle.as_str()));
+    return needles
+        .iter()
+        .any(|needle| contains_at_component_boundary(lower, needle));
+}
+
+/// Whether `needle` occurs where a path segment or file stem begins. Plain
+/// substring matching let `cleo` match inside `CustVehicleOther.xtbl` (the tail
+/// of "vehicle"), reporting CLEO content on a package that has none; component
+/// names live in their own folder or stem, so a match must not begin mid-word.
+fn contains_at_component_boundary(haystack: &str, needle: &str) -> bool
+{
+    if needle.is_empty()
+    {
+        return false;
+    }
+    let mut search_start = 0;
+    while let Some(offset) = haystack[search_start..].find(needle)
+    {
+        let position = search_start + offset;
+        if is_component_boundary(haystack, position)
+        {
+            return true;
+        }
+        search_start = position + 1;
+    }
+    return false;
+}
+
+fn is_component_boundary(haystack: &str, position: usize) -> bool
+{
+    if position == 0
+    {
+        return true;
+    }
+    let preceding = haystack[..position].chars().next_back();
+    return !preceding
+        .map(|character| character.is_ascii_alphanumeric())
+        .unwrap_or(false);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::model::Component;
+
+    fn cleo_rule() -> ComponentRule
+    {
+        return ComponentRule {
+            component: Component::Cleo,
+            contains: vec!["cleo".to_string()],
+            prefixes: Vec::new(),
+            suffixes: Vec::new(),
+        };
+    }
+
+    #[test]
+    fn a_component_name_inside_a_longer_word_does_not_match()
+    {
+        let rule = cleo_rule();
+        assert!(
+            !is_component_rule_match(
+                "optional_mod_stuff/original_patch/custvehicleother.xtbl",
+                &rule
+            ),
+            "the tail of `vehicle` is not CLEO content"
+        );
+        assert!(is_component_rule_match("cleo/urbanize/urbanize.txd", &rule));
+        assert!(is_component_rule_match("data/cleo/script.cs", &rule));
+        assert!(is_component_rule_match("cleo_text/readme.txt", &rule));
+    }
 }
 
 fn has_any_prefix_match(lower: &str, prefixes: &[String]) -> bool

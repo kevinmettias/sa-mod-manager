@@ -1435,3 +1435,15 @@ covers both the no-skip and skip forms, so a remix assembled in the window can
 exclude normal maps or readmes exactly as the CLI does. The window builds
 warning-free and the suite is green; interactive rendering was not exercised
 from this session. Tests 461 unit + 38 smoke; no new gate findings.
+
+A real-data false positive surfaced while inspecting SR2 batch 6 for a smoke
+fixture: analyzing the actual Gentlemen of the Row Super Mod folder reported
+`component_paths: CLEO` even though the package has no CLEO content — the
+component rule's `contains: cleo` token matched inside
+`CustVehicleOther.xtbl` ("vehi-cleo-ther"). Component `contains` matching now
+requires a token boundary (start of path or after a non-alphanumeric
+separator), fixed at the generic classification layer so every adapter
+benefits. Verified both ways: the SR2 package reports no components now, and
+the real SA Urbanize source still reports CLEO, ASI, IMG/DFF/TXD replacement
+and ModLoader runtime. Recorded as F62; unit test covers the embedded-word and
+real-path cases. Tests 462 unit + 38 smoke; gate held at 400 blocking findings.

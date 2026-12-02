@@ -1156,6 +1156,17 @@ grouping (unit test covers the uninstall case); the GTA V profile now reports
 none, while the IV FusionFix collisions remain.
 
 
+### F62. A component token matched inside an unrelated file name (fixed)
+
+Re-analyzing the real SR2 `Gentlemen_of_the_Row_..._Super_Mod_v1.9.2` folder
+(batch 6) with `analyze` reported `component_paths: CLEO`, though the package
+ships no CLEO content: the CLEO rule's `contains` token matched inside
+`optional_mod_stuff/original_patch/CustVehicleOther.xtbl` ("vehi**cleO**ther").
+Component `contains` matching is now boundary-aware — a token must start the
+path or follow a non-alphanumeric separator — so the SR2 package reports no
+components while the real SA Urbanize source still reports CLEO, ASI, IMG/DFF/
+TXD replacement and the ModLoader runtime. Unit test covers both sides.
+
 ## Open GTA IV findings
 
 - ~~Operations created from GTA IV overlay trees still record `kind:
