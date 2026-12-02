@@ -178,6 +178,9 @@ adapter declares families.
 
 - Every ~5th iteration is consolidation: duplication removal, boundary review,
   regression analysis or performance work instead of new features.
+  First pass: `install_root_relative` / `install_root_destination` became the
+  single owner of install-root layout for both `plan-run` and materialization,
+  removing the preview's duplicate rule (the source of the F88 drift class).
 - Per-game completion gate (from the review): inventory/classification,
   requirements and options represented, mandatory dependencies validated,
   conflicts explained, deploy/restore reliable, runtime infrastructure

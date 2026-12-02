@@ -20,6 +20,29 @@ const PARALLEL_COPY_TEST_NESTING_MODULUS: usize = 2;
 /// are serialized under the lock; the heavy byte-copying runs outside it.
 type SharedJournal<'journal_file> = Mutex<&'journal_file mut fs::File>;
 
+/// The path a file occupies inside an install root's target: a folder root
+/// mirrors the file's relative path, while a single-file root keeps its file
+/// name in the target directory. `single_file` is decided once per root so the
+/// copy hot loop does not re-stat the source for every file.
+pub(crate) fn install_root_relative(file: &Path, source: &Path, single_file: bool) -> PathBuf
+{
+    if single_file
+    {
+        return file.file_name().map(PathBuf::from).unwrap_or_default();
+    }
+    return file.strip_prefix(source).unwrap_or(file).to_path_buf();
+}
+
+pub(crate) fn install_root_destination(
+    file: &Path,
+    source: &Path,
+    target_root: &Path,
+    single_file: bool,
+) -> PathBuf
+{
+    return target_root.join(install_root_relative(file, source, single_file));
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct CopyPolicy<'a>
 {
@@ -150,7 +173,7 @@ fn apply_single_file_with_journal(
             source_abs.display()
         ))
     })?;
-    let dest = target_root.join(name);
+    let dest = install_root_destination(source_abs, source_abs, target_root, true);
     if let Some(kind) = protected_file_kind(source_abs, context.game_root)
     {
         writeln!(
@@ -614,14 +637,14 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
 
 fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
 {
-    let rel = file.strip_prefix(context.source_abs).unwrap_or(file);
+    let relative_path = install_root_relative(file, context.source_abs, false);
     // The destination directory was created and validated by
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
-    let dest = context.target_root.join(rel);
+    let dest = context.target_root.join(&relative_path);
     if let Some(kind) = protected_file_kind(file, context.game_root)
     {
-        let relative = rel.to_string_lossy().replace('\\', "/");
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
         let mut journal = context
             .journal
             .lock()
@@ -642,9 +665,9 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
         return Ok(());
     }
     if let Some(policy) = context.policy
-        && should_skip_file(policy.skip, rel)
+        && should_skip_file(policy.skip, &relative_path)
     {
-        let relative = rel.to_string_lossy().replace('\\', "/");
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
         let mut journal = context
             .journal
             .lock()

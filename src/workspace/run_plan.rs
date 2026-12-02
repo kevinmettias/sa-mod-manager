@@ -149,6 +149,7 @@ pub(crate) fn collect_run_plan_with_identity(
                 source_root.join(path_from_package_root(&root.source)?)
             };
             let source_exists = source.exists();
+            let single_file = source.is_file();
             let target_root = game_root.join(path_from_package_root(&root.target)?);
             let policy = CopyPolicy {
                 skip: &skip_files,
@@ -191,8 +192,9 @@ pub(crate) fn collect_run_plan_with_identity(
             else
             {
                 planned_files.retain(|file| {
-                    let (relative, destination) =
-                        planned_destination(file, &source, &target_root);
+                    let relative = install_root_relative(file, &source, single_file);
+                    let destination =
+                        install_root_destination(file, &source, &target_root, single_file);
                     if is_runtime_layer_file(file)
                     {
                         plan.runtime_files += 1;
@@ -230,6 +232,7 @@ pub(crate) fn collect_run_plan_with_identity(
                     source: &source,
                     target_root: &target_root,
                     game_root,
+                    single_file,
                     check_identical,
                 },
             );
@@ -246,7 +249,8 @@ pub(crate) fn collect_run_plan_with_identity(
             {
                 for file in &planned_files
                 {
-                    let (_, destination) = planned_destination(file, &source, &target_root);
+                    let destination =
+                        install_root_destination(file, &source, &target_root, single_file);
                     let key = destination
                         .to_string_lossy()
                         .replace('\\', "/")
@@ -282,6 +286,7 @@ struct PlanDestinationCheck<'a>
     source: &'a Path,
     target_root: &'a Path,
     game_root: &'a Path,
+    single_file: bool,
     check_identical: bool,
 }
 
@@ -302,7 +307,12 @@ fn classify_plan_destinations(
     let mut remaining = Vec::with_capacity(files.len());
     for file in files
     {
-        let (_, destination) = planned_destination(&file, check.source, check.target_root);
+        let destination = install_root_destination(
+            &file,
+            check.source,
+            check.target_root,
+            check.single_file,
+        );
         if destination_is_identical(&file, &destination, check.game_root).unwrap_or(false)
         {
             plan.identical_files += 1;
@@ -315,24 +325,6 @@ fn classify_plan_destinations(
         remaining.push(file);
     }
     return remaining;
-}
-
-/// The source-relative path skip patterns see and the absolute destination a
-/// run writes. A single-file install root is copied into the target directory
-/// under its own name (the materializer's rule), not onto the directory itself.
-fn planned_destination(file: &Path, source: &Path, target_root: &Path) -> (PathBuf, PathBuf)
-{
-    if source.is_file()
-    {
-        let name = file
-            .file_name()
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        return (name.clone(), target_root.join(name));
-    }
-    let relative = file.strip_prefix(source).unwrap_or(file).to_path_buf();
-    let destination = target_root.join(&relative);
-    return (relative, destination);
 }
 
 fn paths_equal_ignore_case(left: &Path, right: &Path) -> bool

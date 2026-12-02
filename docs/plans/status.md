@@ -2945,3 +2945,15 @@ whitelist entry and 72 game profiles; GTA IV and Saints Row 2 are blacklisted,
 GTA SA and SR3 Remastered have profiles, GTA IV has none (it never ran under
 SK). No injection or SK config was changed. Tests 546 unit + 50 smoke;
 clippy 0; gate 397.
+
+Consolidation pass (cadence item): destination layout now has one owner.
+`install_root_relative`/`install_root_destination` in the copy engine encode
+the rule shared by `plan-run` and materialization — a folder root mirrors the
+file's relative path, a single-file root keeps its name in the target folder —
+and both `apply_copy_file`/`apply_single_file_with_journal` and `run_plan` call
+it. The preview's duplicate `planned_destination` is gone, so the F88 class of
+plan/materialize drift cannot reappear. The single-file flag is decided once
+per root, avoiding a per-file stat in the hot copy loop. Real plans are
+byte-identical after the change: GTA V 77 files / 26,416,611 bytes / 1 runtime,
+SA 2,999 / 3,701,993,011 / 8 runtime / 1,129 review-held. Unit test pins both
+layout shapes. Tests 547 unit + 50 smoke; clippy 0; gate 397.
