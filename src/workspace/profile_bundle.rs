@@ -14,7 +14,29 @@ pub(crate) struct ProfileBundleImport
     pub(crate) profile: String,
     pub(crate) imported_mods: usize,
     pub(crate) kept_existing: usize,
+    /// Mods whose bundle config points at an existing in-place folder outside
+    /// the library (a dev link or adopted folder); the path is kept as-is.
+    pub(crate) in_place_sources: usize,
     pub(crate) missing_library: Vec<String>,
+}
+
+/// The in-place source a bundle config names, when that path still exists.
+fn bundled_source_path(
+    object: &serde_json::Map<String, serde_json::Value>,
+) -> Option<PathBuf>
+{
+    for key in ["source_root", "package"]
+    {
+        let Some(value) = object.get(key).and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let path = PathBuf::from(value);
+        if path.exists()
+        {
+            return Some(path);
+        }
+    }
+    return None;
 }
 
 /// Export a profile plus its mod configs (not sources) as a portable JSON
@@ -154,6 +176,7 @@ pub(crate) fn import_profile_bundle(
     let mut imported_mods = 0usize;
     let mut kept_existing = 0usize;
     let mut missing_library = Vec::new();
+    let mut in_place_sources = 0usize;
     let entries = bundle
         .get("mods")
         .and_then(serde_json::Value::as_array)
@@ -183,6 +206,16 @@ pub(crate) fn import_profile_bundle(
             object.insert(
                 "source_root".to_string(),
                 serde_json::Value::String(local_source.display().to_string()),
+            );
+        }
+        else if let Some(existing) = bundled_source_path(object)
+        {
+            // A dev link or adopted folder lives outside the library by design;
+            // keep its in-place path when it still exists on this machine.
+            in_place_sources += 1;
+            object.insert(
+                "source_root".to_string(),
+                serde_json::Value::String(existing.display().to_string()),
             );
         }
         else
@@ -227,6 +260,7 @@ pub(crate) fn import_profile_bundle(
         profile: name,
         imported_mods,
         kept_existing,
+        in_place_sources,
         missing_library,
     });
 }
@@ -306,6 +340,68 @@ mod tests
                 .and_then(serde_json::Value::as_array)
                 .map(Vec::len),
             Some(1)
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn bundle_import_keeps_existing_in_place_source()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-bundle-in-place-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let external = root.join("adopted").join("probe-mod");
+        fs::create_dir_all(&external).expect("create in-place fixture");
+        fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("probe").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"probe","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":"CLEO","kind":"cleo"}}]}}"#,
+                external.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "linked".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "probe".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: state.join("mods").join("probe").join("mod.json"),
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let export = export_profile_bundle(&root, "linked", None).expect("export");
+        fs::remove_file(state.join("profiles").join("linked.json")).expect("remove profile");
+        fs::remove_file(state.join("mods").join("probe").join("mod.json"))
+            .expect("remove config");
+
+        let import = import_profile_bundle(
+            &root,
+            Path::new(&export.path),
+            Some("relinked"),
+            false,
+            false,
+        )
+        .expect("import");
+        assert_eq!(import.imported_mods, 1);
+        assert_eq!(import.in_place_sources, 1);
+        assert!(import.missing_library.is_empty());
+        let config_text = fs::read_to_string(state.join("mods").join("probe").join("mod.json"))
+            .expect("read imported config");
+        let config: serde_json::Value =
+            serde_json::from_str(&config_text).expect("parse imported config");
+        assert_eq!(
+            config
+                .get("source_root")
+                .and_then(serde_json::Value::as_str),
+            Some(external.display().to_string().as_str())
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

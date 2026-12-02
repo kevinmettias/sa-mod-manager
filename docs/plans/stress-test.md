@@ -1925,3 +1925,23 @@ trailing prose, forward-slash path), GTA IV (`GTAIV/pc` → `pc/data`), SA
 (`…\GTA San Andreas\data\maps` → `data/maps`), Saints Row (`mods/…`), and the
 negatives (plain "copy the data folder", "install the scripts folder
 manually"), so ordinary prose cannot invent a destination.
+
+### F86. A bundle re-import called an existing in-place source "missing" (fixed)
+
+The real 65-mod SA stress profile round-trips through `profile-export` /
+`profile-import` semantically intact (mods, enabled flags, load order and root
+overrides all equal), but the re-import reported `missing library source: 1`
+for `local_rosa_project_evolved`. That mod is a package adopted in place — its
+`source_root` points at the live `modloader/RoSA Project Evolved` folder, which
+is outside `library/<id>/source` by design. The importer only checked the
+library layout, so an existing source was announced as missing.
+
+Import now keeps a bundled `source_root` (or `package`) path when it still
+exists on this machine, counts it as `in_place_sources`, and reserves
+`missing_library` for mods whose source exists in neither place. The CLI prints
+`in-place sources kept: N`. The unit test exports a profile whose source lives
+outside the library, removes the profile and config, re-imports, and asserts the
+in-place path survives with no missing entries. Real re-run: 65 mods,
+`imported 0, kept existing 65, in-place sources kept 1, missing 0`. The temp
+profile and bundle were deleted afterwards. Tests 526 unit + 50 smoke; clippy 0;
+gate 397.

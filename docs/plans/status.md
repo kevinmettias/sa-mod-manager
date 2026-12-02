@@ -2756,3 +2756,12 @@ copy the files` maps to `update/x64/dlcpacks` rather than a destination with
 prose in it. A new `game_strategies` test module covers GTA V (drive/alias,
 punctuation, prose, forward-slash), GTA IV alias, SA absolute path, Saints Row
 `mods/`, and prose negatives. Tests 525 unit + 50 smoke; clippy 0; gate 397.
+
+Profile bundle import no longer reports an existing in-place package as a
+missing library source: it keeps a bundled `source_root`/`package` path when
+that folder still exists (dev link or adopted folder), counts it in a new
+`in-place sources kept` figure, and leaves `missing library source` for sources
+that exist in neither the library nor in place. The real 65-mod SA bundle
+round-trip now reports `kept existing 65, in-place sources kept 1, missing 0`
+while remaining semantically identical. Unit test covers the in-place case with
+the library copy absent. Tests 526 unit + 50 smoke; clippy 0; gate 397.

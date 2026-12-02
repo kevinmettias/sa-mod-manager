@@ -603,9 +603,10 @@ fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
     )?;
     println!("profile: {}", result.profile);
     println!(
-        "imported mods: {}, kept existing: {}, missing library source: {}",
+        "imported mods: {}, kept existing: {}, in-place sources kept: {}, missing library source: {}",
         result.imported_mods,
         result.kept_existing,
+        result.in_place_sources,
         result.missing_library.len()
     );
     for id in &result.missing_library
