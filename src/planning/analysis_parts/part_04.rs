@@ -417,6 +417,11 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
     let mut families: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
     for entry in entries
     {
+        // Reference trees (old versions, backups, examples) are not choices.
+        if is_documentation_path(&entry.path)
+        {
+            continue;
+        }
         let parts: Vec<&str> = entry
             .path
             .split('/')
@@ -620,6 +625,30 @@ fn variant_family_key(folder: &str) -> Option<String>
     {
         return Some("kind:quality".to_string());
     }
+    // Degree and quantity levels: "For Less Mods" / "For More Mods",
+    // "Default Trash Density" / "More Trash Density", "0,5x traffic" /
+    // "5x traffic". Siblings each name one setting level; installing all of
+    // them would overwrite one complete choice with another.
+    if tokens.iter().any(|token| {
+        matches!(
+            *token,
+            "less"
+                | "more"
+                | "fewer"
+                | "default"
+                | "standard"
+                | "stock"
+                | "vanilla"
+                | "custom"
+                | "remove"
+                | "none"
+                | "disabled"
+                | "enabled"
+        ) || is_multiplier_token(token)
+    })
+    {
+        return Some("kind:level".to_string());
+    }
     for marker in ["version", "edition", "variant", "preset", "alternative"]
     {
         if tokens
@@ -630,6 +659,17 @@ fn variant_family_key(folder: &str) -> Option<String>
         }
     }
     return None;
+}
+
+/// A quantity multiplier folder token: `2x`, `0,5x`, `1.5x` (the tokenizer
+/// splits punctuation, so the numeric part is what remains before the `x`).
+fn is_multiplier_token(token: &str) -> bool
+{
+    let Some(digits) = token.strip_suffix('x') else {
+        return false;
+    };
+    return !digits.is_empty()
+        && digits.chars().all(|character| character.is_ascii_digit());
 }
 
 fn classify_package_entry(

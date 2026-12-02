@@ -51,7 +51,7 @@ The profile is a test fixture; restore the real profile with
 | 19 | GTA IV `_2026-pack` remainder: `Console.Anims`, `Console.Clothing`, `Console.Fences`, `Console.Loading.Screens`, `Console.TBoGT.Hud.Colors`, `Console.Vegetation` | 6 imported into the GTA IV `stress-test` profile with no new findings. The episode-only package (`update/TBoGT/common` alone) routes as a normal ModLoader root — the F33 cumulative-variant rule holds on real data; remaining manual steps are `.wad`/texture OpenIV content |
 | 20 | GTA IV leftovers: `simple_enb`, `Excellent ENB`, two `FusionFix` variants (512/regular); `Radio Restoration` (1 GB) analyzed; `IVDowngrader` (tool) surveyed | 4 imported into the GTA IV `stress-test` profile (ENB configs and FusionFix `.img`/`.wtd` are manual OpenIV steps). Radio Restoration is OpenIV `.dat` resources — analyze-only (size). IVDowngrader exposes a tool-package misroute (F44) |
 | 21 | GTA V gameplay: `DriveV 7.0` (folder: `Install.oiv` + `Uninstall.oiv`, a FiveM resource, `Optional Traffic Edits` whose `Uninstall/` holds the game's original files), `Realistic Weapon Play` (`R.W.P..oiv` + `Uninstaller.oiv`) | 2 imported and added to the GTA V `stress-test` profile (21 mods). Both `.oiv` installers had been swallowed as readmes because their names contain "install" (F46); uninstall artifacts were listed as install steps (F47) |
-| 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree and archive destination remain open (F50); stale analysis notes on re-import are fixed (F51) |
+| 22 | GTA V util: `AddonSpawner 1.5.4` (root `.asi` + data folder), `GTAV Config v30` (version × traffic-multiplier `gameconfig.xml` trees under `Old Versions/`), `fwBoxStreamerVariable/DecalsLimit patch` (`.asi` + `.toml`) | 3 imported and added to the GTA V `stress-test` profile (24 mods). A plugin's `.toml` config now follows it like `.ini` (F48); "main GTA V folder" wording is the game root, so AddonSpawner's data folder is planned instead of left manual (F49); the import summary stopped counting steps the plan installs. GTAV Config's multiplier tree became structured choices and its old/backup trees became reference material (F50, partly fixed); stale analysis notes on re-import are fixed (F51) |
 | 23 | GTA V graphics/util: `NaturalVision+Evolve...zip` (7.1 GB: two-part `.oiv` installer, `Optional Add-Ons/<numbered name>/INSTALL/UNINSTALL .oiv` pairs, nested trash-density choices), `300_openiv.zip` / `OpenIVSetup_offline.rar` / bare `ovisetup.exe` (OpenIV tools); `HeapAdjuster-ini` already imported (batch 5) | NaturalVision analyzed only (size); its Deflate64 zip was unreadable by the native reader, now listed and extracted through the 7-Zip fallback (F52). Tool packages are refused with guidance (installer payload for archives, generic unsupported type for a bare `.exe`) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
@@ -862,7 +862,7 @@ with the mod-config writer), so its message cannot contradict `mod info`.
 Verified on the package: roots `AddonSpawner.asi -> .` and
 `AddonSpawner -> .` (direct-managed), no manual steps.
 
-### F50. Multi-version config trees and archive destinations (open)
+### F50. Multi-version config trees and archive destinations (partly fixed)
 
 `E:/Mods/Gta 5/Util/7fe83b-GTAV Config v30.rar` ships
 `Gta Config v30 for v 1.0.2802/{For Less Mods,For More Mods}/<multiplier>/gameconfig.xml`
@@ -870,19 +870,35 @@ plus `Old Versions/` (whole earlier version trees) and `Backup/`. Its
 `Read Me.txt` gives the destination explicitly: "Gameconfig Installation path :
 Mods/Update/update.rpf/common/data/" and says to pick whichever file you want.
 
-Current outcome: three whole-folder `manual placement` steps, no options — the
-user is told to handle `Gta Config v30 for v 1.0.2802` as one blob. Proposed
-layers, none implemented yet:
+Before this pass the package became three whole-folder `manual placement`
+steps with no options — the user was told to handle `Gta Config v30 for v
+1.0.2802` as one blob.
 
-- Option vocabulary for goal-qualified alternatives ("For Less Mods" / "For
-  More Mods") and quantity tiers ("0,1x traffic", "5x peds"): mutually
-  exclusive choices stated as prose rather than folders named High/Medium.
-- Superseded-version trees (`Old Versions/`) are reference material: offer the
-  current version's folders as the live choice and keep the rest visible but
-  not installable.
+Fixed in two layers:
+
+- Option vocabulary for goal-qualified alternatives and quantity tiers: the
+  variant-family key recognizes degree words (`For Less Mods` / `For More
+  Mods`, `Default` / `More` / `Remove`, `Stock`) and multiplier folders
+  (`0,1x traffic`, `5x peds`), so siblings are one choice. Measured on the
+  package: 44 options (2 goals × 21 multipliers + the 2 goals) and 42 manual
+  steps, one per multiplier, instead of 3 opaque folders.
+- Superseded-version trees and backup copies are reference material: an
+  `old/older/previous/outdated versions` folder (whole phrase) or a
+  `backup(s)` folder is documentation at the generic path layer, so it is
+  excluded from candidates, option families, manual payloads and synthesized
+  names. Without this the option list exploded to 754 because every old-version
+  tree produced families. Measured after the fix: no `Old Versions` or
+  `Backup` option or payload; the files stay visible in the library.
+
+Still open:
+
 - A readme that names an archive destination (`update.rpf/common/data/`) could
   attach tool = OpenIV and that destination to the named source files, so the
-  manual step is actionable instead of naming a whole folder tree.
+  manual step is actionable instead of naming a folder. The 42 per-multiplier
+  steps are honest but do not say where the chosen `gameconfig.xml` goes.
+- Nested option groups (goal → multiplier) are listed at both levels; a manual
+  step per deepest choice is correct for this package, but a general rule for
+  how nested choices present as steps is still to be written.
 
 ### F51. Re-import left stale, contradictory analysis notes (fixed)
 

@@ -155,6 +155,21 @@
     }
 
     #[test]
+    fn goal_and_quantity_tiers_are_one_family()
+    {
+        let less = variant_family_key("For Less Mods");
+        let more = variant_family_key("For More Mods");
+        assert_eq!(less, more);
+        let low_quantity = variant_family_key("0,1x traffic");
+        let high_quantity = variant_family_key("5x traffic 5x peds");
+        assert_eq!(low_quantity, high_quantity);
+        assert_eq!(low_quantity, variant_family_key("Stock Traffic (Means Gta base)"));
+        let default_density = variant_family_key("Default Trash Density");
+        assert_eq!(default_density, variant_family_key("More Trash Density"));
+        assert_eq!(default_density, variant_family_key("Remove All Trash"));
+    }
+
+    #[test]
     fn readme_fuses_multiline_install_paragraph_context()
     {
         let root = test_root("readme_multiline_context");

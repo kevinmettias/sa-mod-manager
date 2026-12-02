@@ -697,3 +697,17 @@ end on a synthetic Deflate64 zip imported and removed; unit test covers the
 backend choice. The OpenIV setup packages (`300_openiv.zip`,
 `OpenIVSetup_offline.rar`, bare `ovisetup.exe`) are refused with tool guidance.
 Tests 422 unit + 25 smoke, gate held at 400 blocking findings.
+
+A choice-vocabulary pass advanced F50. The variant-family key now recognizes
+degree words ("For Less Mods" / "For More Mods", "Default" / "More" /
+"Remove", "Stock") and multiplier tiers ("0,1x traffic", "5x peds"), so
+sibling folders that state one setting level each are one choice instead of
+unrelated payloads. Generic path classification also treats superseded-version
+trees ("Old Versions", "Previous Versions", whole phrase) and "Backup(s)"
+folders as reference material — excluded from candidates, option families,
+manual payloads and synthesized names, so a downgrade or stale copy is never
+offered as a choice. Measured on GTAV Config v30: 754 options / 748 manual
+steps mid-pass (every old-version tree made families) → 44 options and 42
+manual steps after the exclusion, with no Old Versions or Backup entries while
+the files stay visible in the library. Tests cover level families and
+reference-folder names; gate held at 400 blocking findings.

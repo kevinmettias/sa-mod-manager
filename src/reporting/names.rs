@@ -97,9 +97,23 @@ pub(crate) fn is_system_metadata_name(name: &str) -> bool
 /// Folder names whose contents are documentation or examples rather than
 /// installable payload. Whole tokens are matched, so a real mod folder such as
 /// `ExampleMod` is not caught but `advanced_plugin_management_example` is.
+/// Superseded-version trees and backup copies are reference material too:
+/// offering them as payload would present a downgrade or a stale copy as a
+/// choice.
 pub(crate) fn is_documentation_folder_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
+    if matches!(
+        lower.trim(),
+        "old versions"
+            | "old version"
+            | "older versions"
+            | "previous versions"
+            | "outdated versions"
+    )
+    {
+        return true;
+    }
     return lower
         .split(|character: char| !character.is_ascii_alphanumeric())
         .any(|token| {
@@ -113,6 +127,8 @@ pub(crate) fn is_documentation_folder_name(name: &str) -> bool
                     | "templates"
                     | "docs"
                     | "documentation"
+                    | "backup"
+                    | "backups"
             )
         });
 }
@@ -251,5 +267,17 @@ mod tests
         assert!(is_uninstall_path("Tools\\Uninstaller\\readme.txt"));
         assert!(!is_uninstall_path("UninstallableContent/hud.dat"));
         assert!(!is_uninstall_path("Traffic/popcycle.dat"));
+    }
+
+    #[test]
+    fn superseded_versions_and_backups_are_reference_material()
+    {
+        assert!(is_documentation_folder_name("Old Versions"));
+        assert!(is_documentation_folder_name("Previous Versions"));
+        assert!(is_documentation_folder_name("Backup"));
+        assert!(is_documentation_folder_name("Backups"));
+        assert!(!is_documentation_folder_name("Versions"));
+        assert!(!is_documentation_folder_name("Old School Cars"));
+        assert!(!is_documentation_folder_name("ExampleMod"));
     }
 }
