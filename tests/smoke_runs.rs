@@ -1869,6 +1869,29 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         "--from takes the named mod's copy"
     );
 
+    let picked = root.join("picked_pack");
+    let picked_output = run(
+        &root,
+        &[
+            "compose",
+            picked.to_str().expect("path"),
+            "--take",
+            "models/txd/skin.txd",
+            "--import",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert!(String::from_utf8_lossy(&picked_output.stdout)
+        .contains("imported composed package: picked_pack"));
+    let listed = run(&root, &["mod", "list", "--json", "--game", root_text]);
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("picked_pack"));
+    let profile = fs::read_to_string(root.join(".sa-mod-manager").join("profiles").join("stress.json"))
+        .expect("read profile");
+    assert!(profile.contains("picked_pack"), "{profile}");
+
     let assets = run(
         &root,
         &[

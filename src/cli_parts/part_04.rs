@@ -2763,6 +2763,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut output: Option<PathBuf> = None;
     let mut picks: Vec<ComposePick> = Vec::new();
     let mut save_plan: Option<PathBuf> = None;
+    let mut import_after = false;
     let mut dry_run = false;
     let mut json = false;
     let mut iter = arguments.into_iter();
@@ -2813,6 +2814,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             "--dry-run" => dry_run = true,
             "--json" => json = true,
+            "--import" => import_after = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -2842,12 +2844,20 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let options = ComposeOptions {
-        profile,
+        profile: profile.clone(),
         output,
         picks,
         dry_run,
     };
     let report = compose_package(&game_root, &options)?;
+    if import_after
+    {
+        if report.dry_run
+        {
+            return Err(usage_error("--import cannot be combined with --dry-run"));
+        }
+        import_composed_package(&game_root, &profile, &options.output)?;
+    }
     if let Some(plan_path) = &save_plan
     {
         let document = compose_plan_document(&options.picks);
@@ -3331,5 +3341,31 @@ fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
     println!("target: {}", report.target);
     println!("config : {}", report.config);
     println!("manifest: {}", report.manifest);
+    return Ok(());
+}
+
+/// Import a composed package into the library and add it to the profile it was
+/// built from, so a remixed pack is usable in one step.
+fn import_composed_package(
+    game_root: &Path,
+    profile: &str,
+    output: &Path,
+) -> Result<(), AppError>
+{
+    let import_options = CommandOptions {
+        game_root: game_root.to_path_buf(),
+        profile: profile.to_string(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::new(),
+        write_manifest: false,
+    };
+    let _run_lock = acquire_run_lock(game_root)?;
+    import_package_with_options(output, &import_options, false, false)?;
+    let config = state_directory(game_root)
+        .join("mods")
+        .join(package_id(output))
+        .join("mod.json");
+    add_mod_to_profile_json(game_root, profile, &config)?;
+    println!("imported composed package: {}", package_id(output));
     return Ok(());
 }

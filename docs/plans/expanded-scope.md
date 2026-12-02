@@ -152,6 +152,12 @@ sounds, overlay earshotmod, one `[eax] enable=true` patch written, then
 removed); the smoke suite proves the patch lands and a dry run adds none, and
 `profile-patches` now prints key operations with their key/value/section.
 
+The pick can be installed in one step: `compose … --import` imports the
+composed package into the library and adds it to the profile it was built
+from, so a remixed texture pack becomes part of the running game without a
+separate import/profile-add (smoke-covered end to end: compose with `--import`,
+then `mod list` and the profile both show the new pack).
+
 Selections are now documents: `compose … --save-plan <file>` writes the picks
 as a versioned `${version, picks:[{take|family, from?}]}` plan, and
 `compose <output> --plan <file>` replays it — so a curated texture pack is a

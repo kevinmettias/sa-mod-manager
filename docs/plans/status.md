@@ -1217,3 +1217,10 @@ level choice in the option list, and `Optional Add-Ons` is recognized as an
 option folder even though the zip stores no directory entries. No production
 change was needed — the existing rules hold on the larger shape. Tests 453
 unit + 31 smoke, gate held at 400 blocking findings.
+
+E3's composition loop closes in one step: `compose … --import` imports the
+composed package into the library and adds it to the profile it was built
+from (one run-lock section, refusing `--dry-run`), so a remixed texture pack is
+immediately part of the profile. The smoke suite proves the full loop in the
+compose fixture (compose with `--import`, `mod list` and the profile both show
+the new pack). Tests 453 unit + 31 smoke, gate held at 400 blocking findings.
