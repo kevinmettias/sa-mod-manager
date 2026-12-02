@@ -884,3 +884,13 @@ install/OIV installer → HPS/LED Lights → Low/Medium LOD). Shared helper
 `option_tree_lines` with a unit test; no state change. F50 is now fully
 closed (choices, reference material, archive destinations, nested presentation).
 Tests 434 unit + 25 smoke, gate held at 400 blocking findings.
+
+A kind-vocabulary pass closed the open GTA IV finding: operations whose target
+is not inside a `modloader/` tree are relabelled `direct-managed` at plan
+build, so GTA IV/V game-tree copies no longer claim a ModLoader that does not
+exist (their ModLoaderContent component was the source of the label), while SA
+roots under `modloader/…` keep their kind. Verified on the live packages: the
+EFLC compatibility-files overlay now records `common` as `direct-managed` and
+Storyline's `modloader/100_…` root stays `modloader`; unit test covers the
+modloader/direct/other-kind cases. Tests 435 unit + 25 smoke, gate held at 400
+blocking findings.

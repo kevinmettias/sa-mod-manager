@@ -1146,9 +1146,15 @@ covers the case-insensitive grouping.
 
 ## Open GTA IV findings
 
-- Operations created from GTA IV overlay trees still record `kind:
+- ~~Operations created from GTA IV overlay trees still record `kind:
   modloader` even though no ModLoader exists for IV; placement is correct but
-  the kind vocabulary should map to an adapter-neutral "game tree" kind.
+  the kind vocabulary should map to an adapter-neutral "game tree" kind.~~
+  **Done**: an operation whose target is not inside a `modloader/` tree is
+  relabelled `direct-managed` at plan build, so GTA IV/V game-tree copies stop
+  claiming a runtime that does not exist while SA ModLoader roots keep their
+  kind. Verified on the EFLC compatibility-files overlay (`common` →
+  `direct-managed`) and Storyline (`modloader/100_…` stays `modloader`); unit
+  test covers the rule.
 - Inside an optional `Additional options` tree, `IV/` and `EFLC/` copies
   target the same base-game paths; choosing the optional tree still needs a
   variant decision.

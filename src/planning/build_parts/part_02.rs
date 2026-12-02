@@ -23,6 +23,25 @@ mod tests
     use super::*;
 
     #[test] // literal: allow test fixture value is the specimen under judgment
+    fn modloader_kind_requires_a_modloader_target()
+    {
+        // literal: allow test fixture value is the specimen under judgment
+        let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(
+            honest_target_kind(TargetKind::ModLoader, &game.join("modloader/Pack"), game),
+            TargetKind::ModLoader
+        );
+        assert_eq!(
+            honest_target_kind(TargetKind::ModLoader, &game.join("update/common"), game),
+            TargetKind::DirectManaged
+        );
+        assert_eq!(
+            honest_target_kind(TargetKind::Asi, &game.join("plugins"), game),
+            TargetKind::Asi
+        );
+    }
+
+    #[test] // literal: allow test fixture value is the specimen under judgment
     fn cleo_components_route_to_their_own_folders()
     {
         // literal: allow test fixture value is the specimen under judgment

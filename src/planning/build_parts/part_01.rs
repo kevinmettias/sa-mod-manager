@@ -581,6 +581,7 @@ fn push_split_operations(
     let target_kind = target_kind(candidate);
     let target_root = adapter_overlay_target(&context.options.game_root, source)
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
     let index = SourceStatsIndex::new(context.report);
     for file in &candidate.file_paths
     {
@@ -641,6 +642,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
             }
         })
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
     let stats = if source == normalize_path(&candidate.source_root) {
         SourceStats {
             file_count: candidate.file_count,
@@ -762,6 +764,34 @@ fn target_kind(candidate: &InstallCandidate) -> TargetKind
         || candidate.target_strategy.contains("modloader")
     {
         TargetKind::ModLoader
+    }
+    else
+    {
+        TargetKind::DirectManaged
+    };
+}
+
+/// An operation whose target is not inside a `modloader/` tree is a direct
+/// game-tree copy. GTA IV/V (and any adapter without ModLoader) route
+/// game-tree payloads with the ModLoaderContent component; calling them
+/// `modloader` would claim a runtime that does not exist.
+fn honest_target_kind(kind: TargetKind, target_root: &Path, game_root: &Path) -> TargetKind
+{
+    if kind != TargetKind::ModLoader
+    {
+        return kind;
+    }
+    let Ok(relative) = target_root.strip_prefix(game_root) else {
+        return kind;
+    };
+    let first = relative
+        .components()
+        .next()
+        .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase());
+    let under_modloader = first.map(|first| first == "modloader").unwrap_or(false);
+    return if under_modloader
+    {
+        kind
     }
     else
     {
