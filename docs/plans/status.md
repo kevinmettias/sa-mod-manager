@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A Saints Row loose-content pass closed F15's last gap: adapters declare the
+extensions their game loads as loose overrides (SR: `.xtbl`/`.str2_pc`/
+`.asm_pc`/`.crc`), and detection routes top-level files as game-root sources
+while nested payloads use their folder, so SR3 Female Nude imports as six
+game-root files with `Pubic Hair`/`Waxed` option groups instead of one manual
+step. Verified on the real package (roots and options as intended, readme root
+reconciled); analysis test covers a synthetic SR3 package.
+
 A readme-to-constraints pass closed the load-order roadmap's "readme edges"
 item: a "load after X"/"priority after X" line now names its target, import
 persists it as `readme_order` in mod.json, and the generic solver consumes it

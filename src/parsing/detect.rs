@@ -33,6 +33,7 @@ pub(crate) fn detect_install_candidate(
         .or_else(|| detect_scripts_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))
+        .or_else(|| detect_loose_content_candidate(&detection))
         .or_else(|| detect_game_directory_candidate(&detection))
         .or_else(|| detect_img_candidate(&detection))
         .or_else(|| detect_script_candidate(&detection))?;
@@ -449,6 +450,52 @@ fn is_plugin_config_candidate(lower: &str) -> bool
         || lower.contains("crashinfo")
         || lower.contains("limit")
         || lower.contains("ola");
+}
+
+/// A loose override file the adapter's game loads from its install folder
+/// (Saints Row's `.xtbl`/`.str2_pc`/`.asm_pc`). The file itself is the source
+/// at the package's top level; inside a payload folder the folder is, so the
+/// planner copies just that content and sibling delivery folders stay
+/// mutually exclusive options.
+fn detect_loose_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
+{
+    let adapter = detection.adapter?;
+    let extensions = adapter.loose_content_extensions();
+    if extensions.is_empty()
+    {
+        return None;
+    }
+    let extension = detection.lower.rsplit_once('.')?.1;
+    if !extensions.contains(&extension)
+    {
+        return None;
+    }
+    let source_root = loose_content_source_root(detection.original_parts);
+    let component_paths = BTreeSet::new();
+    let mut notes = BTreeSet::new();
+    notes.insert(format!(
+        "Loose .{extension} override; the game loads it from the install folder"
+    ));
+    let metadata = CandidateMetadata { component_paths, notes };
+    return Some(install_candidate_from_detection(
+        DetectedInstallTarget {
+            source_root: &source_root,
+            target: "loose content",
+        },
+        detection.size,
+        metadata,
+    ));
+}
+
+/// The file for a top-level loose override (beside the package wrapper or at
+/// the package root), or the containing folder for nested payloads.
+fn loose_content_source_root(parts: &[&str]) -> String
+{
+    if parts.len() <= 2
+    {
+        return parts.join("/");
+    }
+    return parts[..parts.len() - 1].join("/");
 }
 
 fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>

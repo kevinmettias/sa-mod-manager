@@ -154,6 +154,20 @@ impl GameAdapterId
             | GameAdapterId::SaintsRow3Remastered => &[],
         };
     }
+
+    /// Extensions the game loads as loose overrides from its install folder.
+    /// The Saints Row engine prefers loose `.xtbl`/`.str2_pc`/`.asm_pc` over
+    /// packed data, so such files are copyable content, not manual steps.
+    pub(crate) fn loose_content_extensions(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered => &["xtbl", "str2_pc", "asm_pc", "crc"],
+            GameAdapterId::GtaSa | GameAdapterId::GtaIv | GameAdapterId::GtaV => &[],
+        };
+    }
 }
 
 /// Strategy ids selected for a variant. Ids are intentionally strings at this

@@ -951,3 +951,56 @@
             None
         );
     }
+
+    #[test]
+    fn saints_row_loose_overrides_are_plan_content()
+    {
+        let root = test_root("sr3_loose_overrides");
+        fs::write(root.join("SaintsRowTheThird.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("nude.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("Mod/customization.xtbl", "table"),
+                (
+                    "Mod/options/Waxed/customize_player.asm_pc",
+                    "asm",
+                ),
+                (
+                    "Mod/options/Pubic/customize_player.asm_pc",
+                    "asm",
+                ),
+                ("Mod/Image.jpg", "image"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .install_candidates
+                .iter()
+                .any(|candidate| candidate.file_paths.iter().any(|path| path
+                    == "Mod/customization.xtbl")),
+            "the loose override is plan content"
+        );
+        let options = &report.option_groups;
+        assert!(
+            options.iter().any(|group| group.ends_with("Waxed")),
+            "options: {options:?}"
+        );
+        assert!(
+            options.iter().any(|group| group.ends_with("Pubic")),
+            "options: {options:?}"
+        );
+        assert!(
+            report
+                .manual_payloads
+                .iter()
+                .all(|payload| !payload.path.contains("customization.xtbl")
+                    && !payload.path.ends_with(".jpg")),
+            "loose overrides and documentation are not manual steps"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }

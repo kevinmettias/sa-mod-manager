@@ -299,11 +299,13 @@ does install are filtered out, so a readme-driven root is never double-listed.
   as an archive entry. That is why the SR3 texture package showed a bogus
   `E:` manual payload and every archive listed one entry too many. Absolute
   paths are no longer entries; extraction already refused them.
-- SR3 Female Nude still imports through a readme root
+- ~~SR3 Female Nude still imports through a readme root
   (`SR3_Female_Nude_V.2/Pubic Hair -> .`); its `.xtbl`/`.str2_pc` payload and
-  the `Waxed` alternative are not yet modelled as structured roots. The
-  synthesized folder payload is filtered when an operation installs inside it,
-  leaving a clean root but no alternative choice.
+  the `Waxed` alternative are not yet modelled as structured roots.~~
+  **Done (F45)**: adapters declare loose-override extensions (Saints Row:
+  `.xtbl`/`.str2_pc`/`.asm_pc`/`.crc`), so the package imports as six game-root
+  files plus `Pubic Hair`/`Waxed` option groups; the readme root reconciles
+  away rather than duplicating.
 
 ### F16. RTF and HTML readmes were read as raw markup
 
@@ -770,6 +772,24 @@ Fix (package-manager + adapter data):
   mod package that also ships a helper executable has candidates and is
   unaffected. Verified on the real archive; the bogus library entry was
   removed. CLI smoke test covers it.
+
+### F45. Loose SR3 overrides were manual payloads, not plan content
+
+`E:/Mods/sr3/SR3 Female Nude-22-2-1656145193.7z` ships loose
+`customization*.xtbl` and `Female *.str2_pc` files, plus `Pubic Hair/` and
+`Waxed/` alternatives (`customize_player.asm_pc` + a `str2_pc`). Its readme
+says to move the STR2_PC and XTBL files into the install folder and pick one
+hair option. The manager knew none of those extensions, so the whole package
+became one manual step (F15's recorded gap).
+
+Fix at the adapter layer: `GameAdapterId::loose_content_extensions()` declares
+the formats a game loads as loose overrides from its install folder (Saints
+Row: `xtbl`, `str2_pc`, `asm_pc`, `crc`; other adapters none). Detection
+routes a top-level loose file as its own game-root source and a nested one via
+its containing folder, so sibling delivery folders become shared-file
+alternatives automatically. Verified on the real package: six game-root files,
+`Pubic Hair`/`Waxed` option groups, no manual payloads, and the readme root no
+longer duplicates them; analysis test covers a synthetic SR3 package.
 
 ## Open GTA IV findings
 
