@@ -2619,3 +2619,12 @@ Snapshot bookkeeping moved to `saves_reconstruction.rs` (with a
 `snapshot_directory_exists` predicate and a named hash comparison) to keep
 `saves.rs` under the size gate. Unit test covers reuse, the single directory
 and the changed-save path. Tests 520 unit + 49 smoke; clippy 0; gate 397.
+
+Automatic save snapshots now follow a successful prepare. The activation probe
+showed that a `prepare-run` refused by preflight still wrote a snapshot (and
+counted against retention); the CLI now calls `prepare_run` first and snapshots
+only after it succeeds, so a blocked profile or unresolved launch target never
+consumes a snapshot. The smoke suite proves a refused profile leaves zero
+snapshots and the same profile made valid leaves exactly one; F78's
+unchanged-save reuse still applies to repeated successful runs. Tests 520 unit
++ 50 smoke; clippy 0; gate 397.

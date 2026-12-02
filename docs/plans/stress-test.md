@@ -1708,3 +1708,14 @@ reuses it when they match, logging `save snapshot unchanged: … (reusing)`.
 Manual snapshots still always create a new entry, and a changed save file takes
 a fresh snapshot. Unit test takes two unchanged automatic snapshots (one
 directory, same id), then changes a save and asserts a new one.
+
+### F79. A refused prepare-run still took the automatic save snapshot (fixed)
+
+The probe's first `prepare-run` was refused by preflight for unapproved
+review-gated packages, yet it had already written a save snapshot (and the
+retention accounting in F78 followed). The CLI now prepares the run first and
+takes the automatic snapshot only after `prepare_run` succeeds; a refused
+preflight or an unresolvable launch target leaves the backup directory
+untouched. Smoke test: a profile with a missing mod config fails preflight and
+leaves zero snapshots, then the same profile made valid prepares and leaves
+exactly one. Unit coverage for unchanged/changed saves remains in F78.

@@ -1179,11 +1179,7 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
         None => read_active_profile(&game_root),
     };
     let policy = resolve_save_policy(&game_root, &profile_name, &save_overrides);
-    if let Err(err) = snapshot_saves(&game_root, &profile_name, &policy, "prepare-run")
-    {
-        log_warn!("save snapshot failed (continuing): {err}");
-    }
-    return prepare_run(
+    prepare_run(
         &game_root,
         &profile_name,
         PrepareRunOptions {
@@ -1192,7 +1188,15 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             activate,
             force,
         },
-    );
+    )?;
+    // Take the automatic snapshot only once the run has actually been prepared:
+    // a refused preflight (or a launch target that cannot resolve) must not
+    // consume save-snapshot retention.
+    if let Err(err) = snapshot_saves(&game_root, &profile_name, &policy, "prepare-run")
+    {
+        log_warn!("save snapshot failed (continuing): {err}");
+    }
+    return Ok(());
 }
 
 fn handle_profile_use_command(arguments: Vec<String>) -> Result<(), AppError>
