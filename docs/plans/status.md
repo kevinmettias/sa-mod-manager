@@ -2322,3 +2322,21 @@ stress-test.md: readme copy instructions must never remove the last
 package-derived operation, and contradictory readme operations should be
 reported rather than win silently. Tests 500 unit + 48 smoke; clippy 0;
 gate 397.
+
+The reconciliation risk recorded last tick is fixed. The zero-roots import
+was not readme copy operations winning directly: with many option readmes
+parsed, a readme line named "Main Files" among install choices, and
+`add_readme_install_options` added it as an option. Because an option path
+that contains a candidate source makes that candidate optional,
+`is_optional_source` then dropped every main-payload root when no option was
+included. `add_readme_install_options` now drops any readme-derived option
+that strictly contains an install-candidate source, so option prose can never
+make the package's main payload optional. Stress proof: the zip readme sample
+was temporarily raised to 128 again; iCEnhancer keeps its three TBoGT/TLAD
+roots (previously zero) under that load. At the shipped sample of 12 with
+content-detected documents first, the real package records the Informations
+dependency insight and the profile keeps its exact plan/health (79/763, 0
+missing, conflicts 162, doctor 0/0). Unit test pins the ancestor rule,
+including an option equal to a candidate (not an ancestor) and unrelated
+option folders. The stress-test open-finding entry is marked done. Tests 501
+unit + 48 smoke; clippy 0; gate 397.

@@ -97,6 +97,21 @@
     }
 
     #[test]
+    fn readme_choices_that_contain_main_payload_are_not_options()
+    {
+        let candidates = vec![
+            "main files/patch 7/tbogt/common".to_string(),
+            "main files/patch 7/tlad/pc".to_string(),
+        ];
+        assert!(super::is_candidate_ancestor("Main Files/Patch 7", &candidates));
+        assert!(!super::is_candidate_ancestor("Optionals/Visual", &candidates));
+        assert!(!super::is_candidate_ancestor(
+            "Main Files/Patch 7/TBoGT/common",
+            &candidates
+        ));
+    }
+
+    #[test]
     fn instruction_documents_are_ordered_before_readme_named_samples()
     {
         let root = test_root("probe_readme_order");

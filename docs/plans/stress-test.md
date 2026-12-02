@@ -1264,21 +1264,25 @@ health (79/763, 0 missing; conflicts 162; doctor 0/0).
 
 A first attempt raised the zip readme sample to 128; parsing dozens of option
 readmes let their "copy Optionals -> ." prose collide with the package layout
-and the mod imported with **zero roots** (plan 76/760). That is recorded
-below as an open reconciliation risk, not fixed here; the sample stayed at 12
-with content-detected documents ordered first.
+and the mod imported with **zero roots** (plan 76/760). The sample stayed at
+12 with content-detected documents ordered first, and the underlying option
+ancestor bug is fixed below.
 
 ## Open GTA IV findings
 
-- **Readme-vs-plan reconciliation is fragile when many option readmes are
-  parsed.** Raising the zip readme sample from 12 to 128 parsed dozens of
-  option readmes in iCEnhancer 3.0 Natural; their high-confidence “copy
-  Optionals -> .” prose dropped the package's specific roots and the import
-  wrote **zero** install roots (profile plan fell 79→76 / 763→760). The sample
-  is capped at 12 again, but a package that legitimately needs more readmes
-  needs the reconciliation fixed: readme copy instructions should never be
-  able to remove the last package-derived operation, and contradictory
-  readme operations should be reported rather than silently winning.
+- ~~Readme-vs-plan reconciliation is fragile when many option readmes are
+  parsed: readme "choice" lines could mark the package's main payload as
+  optional.~~ **Done**: raising the zip readme sample from 12 to 128 made
+  iCEnhancer 3.0 Natural parse dozens of option readmes; one named "Main
+  Files" among readme install choices, and because an option path that is an
+  ancestor of a candidate source marks that candidate optional, the import
+  wrote **zero** install roots (profile plan 79→76 / 763→760).
+  `add_readme_install_options` now drops any readme-derived option that
+  strictly contains an install-candidate source, so the main payload can never
+  be made optional by option prose. Stress proof: with the sample temporarily
+  back at 128, the package keeps its three TBoGT/TLAD roots instead of zero;
+  at the shipped sample of 12 with content-detected documents first, the plan
+  and profile health are exact (79/763, conflicts 162, doctor 0/0).
 
 - ~~Operations created from GTA IV overlay trees still record `kind:
   modloader` even though no ModLoader exists for IV; placement is correct but

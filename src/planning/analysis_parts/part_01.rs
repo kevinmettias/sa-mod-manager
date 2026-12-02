@@ -422,6 +422,16 @@ fn add_readme_install_options(report: &mut PackageReport)
             options.extend(readme_install_option_paths(raw, &report.entries, &known));
         }
     }
+    // A readme "choice" that names a parent of the package's own install
+    // candidates would mark the main payload optional and leave the plan with
+    // nothing when no option is included (iCEnhancer imported with zero roots
+    // once enough option readmes were parsed to name "Main Files").
+    let candidate_sources: Vec<String> = report
+        .install_candidates
+        .iter()
+        .map(|candidate| normalize_path(&candidate.source_root).to_ascii_lowercase())
+        .collect();
+    options.retain(|option| !is_candidate_ancestor(option, &candidate_sources));
     if options.is_empty()
     {
         return;
@@ -430,6 +440,15 @@ fn add_readme_install_options(report: &mut PackageReport)
         "readme names install choices; those folders are options — include one".to_string(),
     );
     report.option_groups.extend(options);
+}
+
+/// Whether an option path strictly contains one of the package's candidate
+/// sources, which would make the main payload optional.
+fn is_candidate_ancestor(option: &str, candidate_sources: &[String]) -> bool
+{
+    let option_lower = normalize_path(option).to_ascii_lowercase();
+    let prefix = format!("{option_lower}/");
+    return candidate_sources.iter().any(|source| source.starts_with(&prefix));
 }
 
 /// Option folders named by one readme line and confirmed as siblings; empty
