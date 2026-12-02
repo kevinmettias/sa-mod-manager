@@ -227,6 +227,47 @@
     }
 
     #[test]
+    fn an_absolute_readme_path_on_the_next_line_becomes_the_target()
+    {
+        let root = test_root("absolute_target");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("car.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Car/ReadMe.txt",
+                    "copy miura folder to
+x:/Grand Theft Auto V/update/x64/dlcpacks
+",
+                ),
+                ("Car/miura/dlc.rpf", "dlc"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| matches!(instruction.action, ReadmeAction::Copy))
+            .expect("the wrapped instruction is parsed");
+        assert!(
+            copy.source
+                .as_deref()
+                .is_some_and(|source| source.ends_with("miura")),
+            "source is the named folder: {:?}",
+            copy.source
+        );
+        assert_eq!(
+            copy.target.as_deref(),
+            Some("update/x64/dlcpacks/miura"),
+            "the install-name alias and drive letter are stripped and the named folder kept"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn a_variant_readme_does_not_borrow_its_sibling_options_files()
     {
         let root = test_root("option_borrow");

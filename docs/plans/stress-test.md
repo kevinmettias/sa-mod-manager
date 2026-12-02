@@ -1870,3 +1870,30 @@ Real data: the Replace readme lines now stay `unknown source` warnings instead
 of naming `Add-on/x64`, while the Add-on readme keeps its own `Add-on/x64`.
 Unit test builds the two-variant package and asserts both directions. Tests
 522 unit + 50 smoke; clippy 0; gate 397.
+
+### F84. A wrapped absolute readme path did not become a destination (fixed)
+
+The Miura add-on readme wraps its destination onto the next line:
+
+```
+copy miura folder to
+x:\Grand Theft Auto V\update\x64\dlcpacks
+```
+
+The line ended in "to", so the path was never associated with the copy
+instruction, and the folder/`dlc.rpf` became manual steps only. Three general
+pieces now handle this: a line ending in a connector (`to`, `into`, `in`,
+`at`, `:`) takes the next non-empty line as its continuation; the adapter
+exposes its overlay-folder and install-name vocabulary, so an absolute path in
+a readme maps to the game-relative destination (drive letter and `Grand Theft
+Auto V` stripped: `update/x64/dlcpacks`); and a sentence that names the folder
+("copy the miura folder to …") places that folder inside the destination
+(`update/x64/dlcpacks/miura`) instead of flattening its contents. Because a
+literal path can name an archive-internal location (update.rpf, gta3.img), a
+literal-target instruction is capped just below the auto-install confidence and
+stays "needs review".
+
+Real data: the same import now records `miura -> update/x64/dlcpacks/miura`
+at review confidence (84%, below the 85% auto threshold) instead of `unknown
+target`; the OpenIV `dlc.rpf` guidance is unchanged. Unit test builds the
+wrapped-line package and asserts source, target and folder append.

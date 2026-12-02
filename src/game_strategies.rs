@@ -244,13 +244,18 @@ fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 /// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
 /// `lml/`, ...) keeps the whole overlay-relative prefix, whether the tree sits
 /// at the archive root or under an author/locale wrapper folder.
+const GTA_V_OVERLAY_FOLDERS: [&str; 9] =
+    ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"];
+const GTA_V_ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
+
 fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
-    const OVERLAY_FOLDERS: [&str; 9] = [
-        "update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye",
-    ];
-    const ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
-    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
+    return nested_overlay_target(
+        game_root,
+        source,
+        &GTA_V_ROOT_ALIASES,
+        &GTA_V_OVERLAY_FOLDERS,
+    );
 }
 
 /// A package that already carries a GTA IV game-folder tree (`update/`,
@@ -262,13 +267,19 @@ fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 /// means `pc`, and `EFLC/TBoGT/common` means `TBoGT/common`. Wrapper prefixes
 /// before either kind of folder (`Some Mod/Main Files/common`) do not matter;
 /// the tree is found at any depth.
+const GTA_IV_OVERLAY_FOLDERS: [&str; 8] = [
+    "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
+];
+const GTA_IV_ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
+
 fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
-    const OVERLAY_FOLDERS: [&str; 8] = [
-        "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
-    ];
-    const ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
-    return nested_overlay_target(game_root, source, &ROOT_ALIASES, &OVERLAY_FOLDERS);
+    return nested_overlay_target(
+        game_root,
+        source,
+        &GTA_IV_ROOT_ALIASES,
+        &GTA_IV_OVERLAY_FOLDERS,
+    );
 }
 
 /// Find the first path segment that names an overlay folder or a root alias.
@@ -315,6 +326,141 @@ fn nested_overlay_target(
 /// filesystem candidates: Documents-relative folders in preference order, an
 /// optional Steam cloud app id, and an optional LOCALAPPDATA-relative folder
 /// that outranks Documents (SR2 keeps saves beside its local game data).
+const SA_OVERLAY_FOLDERS: [&str; 7] =
+    ["modloader", "cleo", "data", "models", "text", "anim", "audio"];
+const SA_ROOT_ALIASES: [&str; 3] = ["gta san andreas", "gta sa", "san andreas"];
+const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
+
+impl GameAdapterId
+{
+    /// The game-relative destination a readme line spells out as a path, using
+    /// this adapter's overlay folders and install-name aliases. A line such as
+    /// `x:\Grand Theft Auto V\update\x64\dlcpacks` yields `update/x64/dlcpacks`;
+    /// the drive letter, install-name alias and wrapper prose around it are
+    /// ignored. Returns `None` when the line has no path-like token for this
+    /// adapter, so ordinary prose ("copy the data folder") cannot invent a
+    /// destination.
+    pub(crate) fn readme_path_target(self, game_root: &Path, line: &str) -> Option<PathBuf>
+    {
+        let (root_aliases, overlay_folders) = match self
+        {
+            GameAdapterId::GtaSa => (&SA_ROOT_ALIASES[..], &SA_OVERLAY_FOLDERS[..]),
+            GameAdapterId::GtaIv => (&GTA_IV_ROOT_ALIASES[..], &GTA_IV_OVERLAY_FOLDERS[..]),
+            GameAdapterId::GtaV => (&GTA_V_ROOT_ALIASES[..], &GTA_V_OVERLAY_FOLDERS[..]),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                (&[] as &[&str], &SAINTS_ROW_OVERLAY_FOLDERS[..])
+            }
+        };
+        return absolute_path_target(game_root, line, root_aliases, overlay_folders);
+    }
+}
+
+fn absolute_path_target(
+    game_root: &Path,
+    line: &str,
+    root_aliases: &[&str],
+    overlay_folders: &[&str],
+) -> Option<PathBuf>
+{
+    let slashed = line.replace('\\', "/");
+    let lower = slashed.to_ascii_lowercase();
+    let has_backslash = line.contains('\\');
+    let mut candidates: Vec<(usize, bool)> = Vec::new();
+    for alias in root_aliases
+    {
+        if let Some(index) = word_boundary_index(&lower, alias)
+        {
+            candidates.push((index, true));
+        }
+    }
+    for folder in overlay_folders
+    {
+        if let Some(index) = word_boundary_index(&lower, folder)
+        {
+            candidates.push((index, false));
+        }
+    }
+    candidates.sort_by_key(|(index, _)| *index);
+    for (index, is_alias) in candidates
+    {
+        let tail = trim_path_tail(&slashed[index..]);
+        if !has_backslash && !tail.contains('/')
+        {
+            continue;
+        }
+        let relative = if is_alias
+        {
+            tail.split_once('/')
+                .map(|(_, rest)| rest.trim_start_matches('/').to_string())
+                .unwrap_or_default()
+        }
+        else
+        {
+            tail.to_string()
+        };
+        if relative.is_empty()
+        {
+            continue;
+        }
+        return Some(game_root.join(relative));
+    }
+    return None;
+}
+
+/// Index of `word` in `lower` on whole word boundaries, so `iv` does not match
+/// inside `driver` and `mods` does not match inside `modsets`.
+fn word_boundary_index(lower: &str, word: &str) -> Option<usize>
+{
+    let mut from = 0;
+    while let Some(offset) = lower[from..].find(word)
+    {
+        let start = from + offset;
+        let end = start + word.len();
+        let before_ok = lower[..start]
+            .chars()
+            .next_back()
+            .map(|character| !character.is_ascii_alphanumeric())
+            .unwrap_or(true);
+        let after_ok = lower[end..]
+            .chars()
+            .next()
+            .map(|character| !character.is_ascii_alphanumeric())
+            .unwrap_or(true);
+        if before_ok && after_ok
+        {
+            return Some(start);
+        }
+        from = start + 1;
+    }
+    return None;
+}
+
+/// Strip prose punctuation a readme puts after a path (`…\dlcpacks).`) and
+/// anything after a sentence-ending phrase.
+fn trim_path_tail(text: &str) -> &str
+{
+    let mut end = text.len();
+    for (index, character) in text.char_indices()
+    {
+        if matches!(character, '.') && text[index..].starts_with("...")
+        {
+            end = index;
+            break;
+        }
+        if matches!(character, ',' | ';' | ')' | ']' | '"' | '\'')
+        {
+            end = index;
+            break;
+        }
+    }
+    return text[..end]
+        .trim()
+        .trim_end_matches(['.', ',', ';', ':', ')', ']', '"', '\'']);
+}
+
 pub(crate) struct SaveLocations
 {
     pub(crate) documents_folders: &'static [&'static [&'static str]],

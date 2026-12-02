@@ -1064,13 +1064,15 @@ fn has_readme_injectable_table(text: &str) -> bool
 fn collect_readme_instructions(report: &mut PackageReport)
 {
     let source_candidates = package_source_candidates(report);
+    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
+    let line_inputs = ReadmeLineInputs { source_candidates: &source_candidates, adapter };
     let mut instructions = Vec::new();
     for document in &report.readme_documents
     {
         for context in readme_line_contexts(&document.text)
         {
             if let Some(instruction) =
-                readme_instruction_from_line(document, &context, &source_candidates, report)
+                readme_instruction_from_line(document, &context, &line_inputs, report)
             {
                 add_readme_instruction_hint(&instruction, &mut report.context_hints);
                 instructions.push(instruction);

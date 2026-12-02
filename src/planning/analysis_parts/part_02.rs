@@ -209,6 +209,10 @@ struct ReadmeLineContext
     paragraph: String,
     paragraph_original: String,
     section: Option<String>,
+    /// The next non-empty line when this one trails off with a connector
+    /// ("copy the folder to", "go to :"), so a path on the following line
+    /// still completes the instruction.
+    continuation: Option<String>,
 }
 
 struct ConfidenceScore
@@ -267,6 +271,7 @@ fn readme_line_contexts(text: &str) -> Vec<ReadmeLineContext>
             paragraph: readme_paragraph_context(&lines, idx),
             paragraph_original: readme_paragraph_context_original(&lines, idx),
             section: section.clone(),
+            continuation: readme_line_continuation(&lines, idx),
         });
     }
     return contexts;
@@ -297,6 +302,37 @@ fn has_readme_line_paragraph_text(line: &str) -> bool
     return !line.trim().is_empty();
 }
 
+/// The next non-empty line when this line ends in a connector, so a readme that
+/// wraps a path onto the following line ("copy the miura folder to" /
+/// "x:\Grand Theft Auto V\update\x64\dlcpacks") still yields one instruction.
+fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
+{
+    let current = normalize_readme_line(lines.get(index)?.trim());
+    let connector = current.ends_with(" to")
+        || current.ends_with(" into")
+        || current.ends_with(" in")
+        || current.ends_with(" at")
+        || current.ends_with(':');
+    if !connector
+    {
+        return None;
+    }
+    for line in lines.iter().skip(index + 1)
+    {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+        {
+            continue;
+        }
+        if is_readme_section_heading(&normalize_readme_line(trimmed))
+        {
+            return None;
+        }
+        return Some(trimmed.to_string());
+    }
+    return None;
+}
+
 /// The paragraph as the author wrote it (case and punctuation preserved), for
 /// evidence that will be shown back to the user.
 fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
@@ -321,10 +357,16 @@ fn readme_paragraph_context_original(lines: &[&str], index: usize) -> String
         .join("\n");
 }
 
+struct ReadmeLineInputs<'a>
+{
+    source_candidates: &'a [String],
+    adapter: Option<GameAdapterId>,
+}
+
 fn readme_instruction_from_line(
     document: &ReadmeDocument,
     context: &ReadmeLineContext,
-    source_candidates: &[String],
+    inputs: &ReadmeLineInputs<'_>,
     report: &PackageReport,
 ) -> Option<ReadmeInstruction>
 {
@@ -335,6 +377,15 @@ fn readme_instruction_from_line(
     }
     let lower = context.normalized.as_str();
     let evidence_context = combined_readme_context(ReadmeContextParts { line: lower, paragraph: &context.paragraph, section: &context.section });
+    // Absolute-path targets come from the instruction line itself plus a
+    // wrapped following line, never the whole paragraph: a path mention in
+    // nearby prose is not this instruction's destination.
+    let mut target_context = lower.to_string();
+    if let Some(continuation) = &context.continuation
+    {
+        target_context.push(' ');
+        target_context.push_str(continuation);
+    }
     let instruction_context = ReadmeInstructionContext {
         document,
         line_number: context.line_number,
@@ -415,7 +466,7 @@ fn readme_instruction_from_line(
     }
     if has_optional_marker(lower)
     {
-        let optional_source = infer_source_from_line(&evidence_context, source_candidates);
+        let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates);
         return Some(readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {
@@ -454,8 +505,15 @@ fn readme_instruction_from_line(
     {
         return None;
     }
-    let mut source = infer_source_from_line(&evidence_context, source_candidates);
-    let target = infer_target_from_line(&evidence_context, source.as_deref(), report);
+    let mut source = infer_source_from_line(&evidence_context, inputs.source_candidates);
+    let absolute_target = inputs.adapter
+        .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
+        .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
+        .map(|relative| normalize_path(&relative.display().to_string()));
+    let literal_target = absolute_target.is_some();
+    let target = absolute_target
+        .map(|target| target_with_named_folder(trimmed, source.as_deref(), target))
+        .or_else(|| infer_target_from_line(&evidence_context, source.as_deref(), report));
     if source.is_none()
     {
         // A line that quotes a specific file ("move \"d3d9.dll\" …") must only
@@ -481,13 +539,25 @@ fn readme_instruction_from_line(
     {
         source = None;
     }
-    let confidence = copy_instruction_score(CopyInstructionScoreInput {
+    let mut confidence = copy_instruction_score(CopyInstructionScoreInput {
         source: &source,
         target: &target,
         line: &evidence_context,
         install_verb,
         install_section,
     });
+    if literal_target
+    {
+        // A literal game path in prose can name a location inside an archive
+        // (update.rpf, gta3.img); a loose copy there may not load. Show the
+        // parsed destination but keep it behind review rather than auto-plan it.
+        confidence.value = confidence
+            .value
+            .min(crate::settings::readme_auto_confidence() - 0.01);
+        confidence
+            .reasons
+            .push("literal readme path: review the destination".to_string());
+    }
     return Some(readme_instruction(
         &instruction_context,
         ReadmeInstructionDraft {
@@ -498,6 +568,33 @@ fn readme_instruction_from_line(
         },
     ));
 }
+/// A path target derived from a readme naming the folder itself ("copy the
+/// miura folder to …\dlcpacks") is that folder inside the destination, not its
+/// contents flattened into it.
+fn target_with_named_folder(line: &str, source: Option<&str>, target: String) -> String
+{
+    let Some(source) = source else {
+        return target;
+    };
+    let name = file_name(source);
+    if name.is_empty()
+    {
+        return target;
+    }
+    let lower_line = line.to_ascii_lowercase();
+    let lower_name = name.to_ascii_lowercase();
+    if !lower_line.contains(&format!("{lower_name} folder"))
+    {
+        return target;
+    }
+    let lower_target = target.to_ascii_lowercase();
+    if lower_target == lower_name || lower_target.ends_with(&format!("/{lower_name}"))
+    {
+        return target;
+    }
+    return format!("{target}/{name}");
+}
+
 /// Whether a readme under one install option inferred a source inside a
 /// different option of the same package: the readme describes its own variant,
 /// so the sibling's files are not its payload.

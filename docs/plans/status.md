@@ -2729,3 +2729,14 @@ replace readme's generic lines stay unknown-source warnings instead of naming
 classifies correctly (mutually exclusive options, OpenIV dlc step with
 dlclist guidance). Unit test covers both variants. Tests 522 unit + 50 smoke;
 clippy 0; gate 397.
+
+F84 fixed wrapped absolute readme destinations, found with a real Miura
+add-on package (analyzed under a temporary stub root that was deleted). A line
+ending in a connector now takes the next non-empty line; adapters expose their
+overlay folders and install-name aliases so `x:\Grand Theft Auto V\update\
+x64\dlcpacks` maps to `update/x64/dlcpacks`; and "copy the <name> folder to"
+keeps the folder name in the destination. Literal-path instructions cap just
+below the configured auto mode and stay review-only, since the path may name an
+archive-internal location. Real import now records
+`miura -> update/x64/dlcpacks/miura` at 84% (auto threshold 85%) instead of
+unknown target. Tests 523 unit + 50 smoke; clippy 0; gate 397.
