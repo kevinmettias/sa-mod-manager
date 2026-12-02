@@ -180,10 +180,12 @@ ergonomic environment", with xvpe providing code injection later.
   read from `modinfo.ini`, one without metadata). Foreign install state is
   readable too: `foreign state <installed.ini>` lists Fluffy's installed mods,
   install types and file counts (the per-file numeric suffixes turned out to be
-  part of the mod file names, not manager metadata). Next candidates:
-  importing a scanned archive set into the library/profile, comparing a foreign
-  install state with our plan once a game adapter exists, and screenshot
-  preview in the mod details window.
+  part of the mod file names, not manager metadata). `foreign diff
+  <installed.ini> [--profile name]` compares that file set with a profile's
+  plan targets and reports what a switch would drop and add; verified on the
+  DMC5 state (433 installed files, no plan given) and end-to-end in the smoke
+  suite with a synthetic plan. Next candidates: importing a scanned archive set
+  into the library/profile and screenshot preview in the mod details window.
 - GTA managers: survey the landscape (OpenIV handling is already modelled as
   manual steps; LOOT/MO2-style list import/export already exists for modlists)
   and record which proven formats are worth reading/writing.

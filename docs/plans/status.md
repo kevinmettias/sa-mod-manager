@@ -1120,3 +1120,13 @@ part of the mod file names (they appear identically in the source archives), not
 manager metadata, so install state is a verbatim path list. Verified on the
 real DMC5 file: six installed mods with their file counts. Unit test covers the
 format. Tests 450 unit + 28 smoke, gate held at 400 blocking findings.
+
+E6 added a migration comparison: `foreign diff <installed.ini> [--profile
+name] [--game path] [--json]` unions the foreign manager's installed game
+paths and compares them with a profile's plan targets, reporting counts and
+the paths only one side has (sampled in text, full in JSON) — what a switch to
+or from the other manager would drop and add. Verified on the real DMC5 state
+(433 installed files across six mods; no plan given, so all reported
+only-installed) and end-to-end in the smoke suite with a synthetic plan where
+each side has one unique file. Tests 450 unit + 29 smoke, gate held at 400
+blocking findings.

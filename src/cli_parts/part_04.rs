@@ -2867,14 +2867,28 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter
         .next()
-        .ok_or_else(|| usage_error("foreign needs a subcommand: scan or state"))?;
+        .ok_or_else(|| usage_error("foreign needs a subcommand: scan, state or diff"))?;
     let mut json = false;
     let mut path: Option<PathBuf> = None;
+    let mut profile: Option<String> = None;
+    let mut game_root: Option<PathBuf> = None;
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = Some(PathBuf::from(value));
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
             other if other.starts_with('-') => {
                 return Err(AppError::Usage(format!("unexpected argument `{other}`")));
             }
@@ -2889,15 +2903,24 @@ fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let Some(path) = path else {
         return Err(usage_error(
-            "foreign scan needs a folder of mod archives; foreign state needs an installed.ini",
+            "foreign scan needs a folder of archives; state/diff need an installed.ini",
         ));
     };
     return match subcommand.as_str()
     {
         "scan" => foreign_scan_report(&path, json),
         "state" => foreign_state_report(&path, json),
+        "diff" =>
+        {
+            let diff = diff_foreign_state(
+                &path,
+                game_root.as_deref(),
+                profile.as_deref(),
+            )?;
+            foreign_diff_report(&diff, json)
+        }
         other => Err(AppError::Usage(format!(
-            "unknown foreign subcommand `{other}`; expected scan or state"
+            "unknown foreign subcommand `{other}`; expected scan, state or diff"
         ))),
     };
 }
@@ -2974,6 +2997,46 @@ fn foreign_state_report(path: &Path, json: bool) -> Result<(), AppError>
         );
     }
     return Ok(());
+}
+
+/// How many differing paths the text report shows before summarizing.
+const FOREIGN_DIFF_SAMPLE: usize = 20;
+
+fn foreign_diff_report(diff: &ForeignStateDiff, json: bool) -> Result<(), AppError>
+{
+    if json
+    {
+        let text = serde_json::to_string_pretty(diff)
+            .map_err(|err| AppError::Tool(format!("serialize foreign diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "installed files: {}; plan targets: {}",
+        diff.installed_files, diff.plan_targets
+    );
+    if diff.profile.is_empty()
+    {
+        println!("(no --profile given: every installed file is reported as only-installed)");
+    }
+    print_foreign_paths("only installed", &diff.only_installed);
+    print_foreign_paths("only plan", &diff.only_plan);
+    return Ok(());
+}
+
+fn print_foreign_paths(label: &str, paths: &[String])
+{
+    for path in paths.iter().take(FOREIGN_DIFF_SAMPLE)
+    {
+        println!("  {label}: {path}");
+    }
+    if paths.len() > FOREIGN_DIFF_SAMPLE
+    {
+        println!(
+            "  {label}: … and {} more",
+            paths.len() - FOREIGN_DIFF_SAMPLE
+        );
+    }
 }
 
 struct PresetProfileRequest<'a>

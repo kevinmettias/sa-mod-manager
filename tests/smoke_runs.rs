@@ -2007,3 +2007,66 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn foreign_diff_compares_installed_files_with_a_plan()
+{
+    let root = temp_root("foreign-diff");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let source = root.join("alpha_src");
+    fs::create_dir_all(source.join("data")).expect("create fixture");
+    fs::write(source.join("data").join("a.dat"), b"a").expect("write fixture");
+    fs::write(source.join("data").join("b.dat"), b"b").expect("write fixture");
+    let state = root.join(".sa-mod-manager");
+    let dir = state.join("mods").join("alpha");
+    fs::create_dir_all(&dir).expect("create fixture");
+    let config_path = dir.join("mod.json");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"alpha","package":"x","source_root":"{}","install_roots":[{{"source":".","target":".","kind":"direct","enabled":true}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).expect("create fixture");
+    fs::write(
+        profiles.join("p.json"),
+        format!(
+            r#"{{"version":1,"name":"p","mods":[{{"id":"alpha","enabled":true,"load_order":100,"config":"{}"}}]}}"#,
+            config_path.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let installed = root.join("installed.ini");
+    fs::write(
+        &installed,
+        r#"[Some Mod]
+ModName=Some Mod
+installtype=invalidate
+file=data\a.dat
+file=data\c.dat
+"#,
+    )
+    .expect("write fixture");
+
+    let root_text = root.to_str().expect("path");
+    let output = run(
+        &root,
+        &[
+            "foreign",
+            "diff",
+            installed.to_str().expect("path"),
+            "--profile",
+            "p",
+            "--game",
+            root_text,
+        ],
+    );
+    let output = String::from_utf8_lossy(&output.stdout);
+    assert!(output.contains("installed files: 2; plan targets: 2"), "{output}");
+    assert!(output.contains("only installed: data/c.dat"), "{output}");
+    assert!(output.contains("only plan: data/b.dat"), "{output}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

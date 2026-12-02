@@ -64,8 +64,9 @@ that a game patch while mods are installed breaks this model (delete
 
 - We cannot drive the GUI; the honest integration points are (a) reading its
   packages and metadata, and (b) reading its `installed.ini` as a foreign
-  install state. (a) starts with the metadata parser above; (b) needs the
-  trailing-number semantics confirmed from more samples before modeling.
+  install state. Both are implemented read-only: `modinfo.ini` metadata,
+  `foreign scan` over `Games/<GAME>/Mods`, `foreign state` for installed mods,
+  and `foreign diff` against one of our profiles' plan targets.
 - Anything we build from this belongs in generic layers: package metadata
   parsers (done), a foreign-manager archive scan (library import, not a game
   adapter), and UI screenshot preview (any game).
