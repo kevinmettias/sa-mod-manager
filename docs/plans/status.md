@@ -1953,3 +1953,17 @@ SA profile: `mix-profile stress-test --target alsoft.ini --only eax/enable
 --dry-run` reports winner `nextgen…`, overlay `earshotmod`, one operation, no
 write. The smoke fixture asserts the default overlay and dry-run applied=false
 before the explicit `--from` run. Tests 484 unit + 46 smoke; gate at 398.
+
+Clippy became meaningful for this repo. First attempt at `cargo clippy --fix`
+showed why nobody could use it: 1,498 of ~1,625 warnings were
+`needless_return`, which directly contradicts the house `explicit-return` gate
+rule, and the auto-fix rewrote 149 files and spiked the gate to 1,928 blocking
+findings — reverted immediately with `git checkout -- .`. The fix: a
+`[lints.clippy]` section in `Cargo.toml` documents that `needless_return`,
+`collapsible_if` and `collapsible_else_if` stay off because the gate requires
+explicit returns, Allman braces and guard-clause nesting; with those three
+allowed, the machine-applicable fixes applied to 23 files (field shorthand,
+`contains` over `iter().any`, borrow simplifications, test modules moved to
+file ends) and the warning count fell from ~1,625 to 22, with `cargo build`
+warning-free, the suite green (484 unit + 46 smoke) and the gate unchanged at
+398.
