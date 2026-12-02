@@ -25,6 +25,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  adopt [--json] [--apply] [--merge] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from detected mod folders; --merge adds missing folders to an existing profile",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
+    "  steam status [--json]   Read Steam app manifests and workshop state for registered game installs (read-only)",
     "  deps [--json] [--write-catalog <path>] [--declared [--profile name] [--satisfy]]   Report dependencies; --declared shows package-metadata requirements for a profile and --satisfy enables imported providers; --write-catalog writes a fill-in catalog template",
     "  fetch <id> --yes [--url <https>] [--sha256 <hex>] [--allow-unverified]   Download a dependency after explicit confirmation",
     "  review <mod-id> <state>          Set a mod's review state (approved/needs-review/auto)",

@@ -45,6 +45,7 @@ mod scan;
 mod separators;
 mod state;
 mod state_report;
+mod steam;
 mod trash;
 mod wrap;
 
@@ -139,6 +140,7 @@ pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
     OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
 };
+pub(crate) use steam::{collect_steam_status, no_instances_error, steam_status_line};
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,
     add_mod_to_profile_json, copy_profile, create_profile, delete_profile, list_profiles,

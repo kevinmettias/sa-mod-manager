@@ -41,6 +41,18 @@ existing instance registry to report Steam ownership/install path for
 supported apps; launch a profile via Steam when the adapter says so. Verify
 formats against the real Steam libraries on this machine before coding.
 
+Landed (read-only): `steam status [--json]` resolves each registered game
+install to its Steam library and `appmanifest_<appid>.acf`, reporting the app
+id, manifest name and `StateFlags`, plus the installed workshop item count from
+`steamapps/workshop/content/<appid>`. Steam stays the owner of all of that
+data — the manager only reads it. Nested roots (GTA IV's `GTAIV` under
+`Grand Theft Auto IV`) resolve through the common folder; roots outside a
+Steam library are reported as such. Verified on the real libraries: GTA IV
+12210, GTA SA 12120, SR2 9480, SR3 Remastered 978300, all `StateFlags 4`, zero
+workshop items. Steam-based launching and workshop-item importing are the next
+slices; no assumption is made about a game having workshop support without
+reading its own manifest.
+
 ### G2. Online vs single-player profile isolation (safety, first-class)
 
 Profiles gain an explicit `online_policy` (`single-player` | `online` |

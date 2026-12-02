@@ -2915,3 +2915,14 @@ Verified on the real GTA V and GTA IV stress profiles by setting
 single-player, reading the warnings, and clearing the policy again. Unit test
 covers both warning shapes from adapter facts. Tests 540 unit + 50 smoke;
 clippy 0; gate 397.
+
+Steam integration began read-only (G1 first slice): `steam status [--json]`
+reads each registered install's Steam library and `appmanifest_<appid>.acf`,
+reporting app id, manifest name, StateFlags and the installed workshop item
+count from `steamapps/workshop/content/<appid>`. Steam remains the owner of
+this state; the manager stores none of it. Nested roots resolve through the
+common folder (GTA IV), and non-Steam roots are reported honestly. Verified on
+the real libraries: GTA IV 12210, SA 12120, SR2 9480, SR3 Remastered 978300,
+all installed, zero workshop items. VDF/ACF parsing ignores nested blocks so
+`UserConfig`/`InstalledDepots` keys cannot overwrite app fields. Tests 543
+unit + 50 smoke; clippy 0; gate 397.

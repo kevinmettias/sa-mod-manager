@@ -1496,4 +1496,3 @@ fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return print_last_run(&game_root);
 }
-
