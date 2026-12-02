@@ -1659,3 +1659,17 @@ warnings and no Juiced warning because the patch is installed
 (`Juiced/`, `JuicedSteamXDel.bat` present), which is the correct branch; the
 missing-patcher branch is unchanged code behind the predicate. Tests 476 unit +
 42 smoke; gate held at 400 blocking findings.
+
+Adoption became the largest strategy migration yet: `adopt_style` selects the
+collector (loose IV/V folder trees, Saints Row's `Mods/` scan, SA's ModLoader
+scan), `adopt_bootstrap_items` owns the per-game runtime file tables (IV/V
+executables, loaders and DXVK/FusionFix; SR2 exe/Juiced; SR3/SRTTR), 
+`adopt_uses_identity_roots` decides identity vs ModLoader-shaped packages, and
+`is_runtime_patch_folder` recognises SR2's Juiced core (doctor now asks the
+adapter for that count). `adopt.rs` no longer contains a single direct
+`GameAdapterId` match. Verified read-only on every real install: GTA V reports
+its adapter and two bootstrap items, IV one loose candidate and eight bootstrap
+items, SR2 thirteen bootstrap items from its `Mods/` layout, SR3 two, and SA's
+ModLoader path still reports 32 candidates and eight bootstrap items. A unit
+test pins the strategies. Tests 477 unit + 42 smoke; gate held at 400 blocking
+findings.

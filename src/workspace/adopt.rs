@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::game::AdoptStyle;
 
 /// One installed `modloader/<folder>` the manager can describe without copying.
 #[derive(Clone, Debug, Serialize)]
@@ -48,28 +49,14 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
     }
     if let Some(install) = discover_install_at(game_root)
     {
-        match install.adapter
+        match install.adapter.adopt_style()
         {
-            GameAdapterId::GtaIv => {
-                return Ok(collect_loose_adopt(
-                    game_root,
-                    &install,
-                    &["plugins", "scripts"],
-                ));
+            AdoptStyle::Loose(folders) =>
+            {
+                return Ok(collect_loose_adopt(game_root, &install, folders));
             }
-            GameAdapterId::GtaV => {
-                return Ok(collect_loose_adopt(
-                    game_root,
-                    &install,
-                    &["mods", "scripts", "lml", "plugins"],
-                ));
-            }
-            GameAdapterId::SaintsRow2
-            | GameAdapterId::SaintsRow3
-            | GameAdapterId::SaintsRow3Remastered => {
-                return Ok(collect_saints_row_adopt(game_root, &install));
-            }
-            GameAdapterId::GtaSa => {}
+            AdoptStyle::SaintsRow => return Ok(collect_saints_row_adopt(game_root, &install)),
+            AdoptStyle::ModLoader => {}
         }
     }
     let profile = read_active_profile(game_root);
@@ -117,12 +104,6 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
 /// Juiced ships its own content as `JUICED - <name>` folders under `Mods/`.
 /// These are patch data, not user mods; match the exact patch naming so a user
 /// mod like "JuicedFix" stays a mod.
-pub(crate) fn is_juiced_core_folder(name: &str) -> bool
-{
-    let lower = name.to_ascii_lowercase();
-    return lower == "juiced" || lower.starts_with("juiced - ") || lower.starts_with("juiced-");
-}
-
 /// Match a `Mods/` folder to an already-imported manager mod by safe-id
 /// equality; a matched folder reuses that mod's config instead of creating a
 /// duplicate local package.
@@ -163,8 +144,7 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
             }
             // "JUICED - ..." folders are the patch's own core content, not user
             // mods.
-            if install.adapter == GameAdapterId::SaintsRow2
-                && is_juiced_core_folder(&name)
+            if install.adapter.is_runtime_patch_folder(&name)
             {
                 juiced_core.push(format!("{prefix}/{name}"));
                 continue;
@@ -188,24 +168,7 @@ fn collect_saints_row_adopt(game_root: &Path, install: &GameInstall) -> AdoptRep
     }
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
     let mut bootstrap = Vec::new();
-    let bootstrap_items: &[(&str, &str)] = match install.adapter
-    {
-        GameAdapterId::SaintsRow2 => &[
-            ("SR2_pc.exe", "SR2_pc.exe"),
-            ("Patched exe backup", "SR2_pc.exe.bak"),
-            ("Juiced patch", "Juiced"),
-            ("Juiced launcher", "JuicedSteamXDel.bat"),
-        ],
-        GameAdapterId::SaintsRow3 => &[
-            ("SaintsRowTheThird.exe", "SaintsRowTheThird.exe"),
-            ("packfiles/pc", "packfiles/pc"),
-        ],
-        GameAdapterId::SaintsRow3Remastered => &[
-            ("SRTTR.exe", "SRTTR.exe"),
-            ("steam_api64.dll", "steam_api64.dll"),
-        ],
-        _ => &[],
-    };
+    let bootstrap_items = install.adapter.adopt_bootstrap_items();
     for (label, relative) in bootstrap_items
     {
         if game_root.join(relative).exists()
@@ -274,29 +237,7 @@ fn collect_loose_adopt(
         });
     }
     let mut bootstrap = Vec::new();
-    let bootstrap_items: &[(&str, &str)] = match install.adapter
-    {
-        GameAdapterId::GtaIv => &[
-            ("GTAIV.exe", "GTAIV.exe"),
-            ("PlayGTAIV.exe", "PlayGTAIV.exe"),
-            ("ASI loader", "dinput8.dll"),
-            ("FusionFix", "plugins/GTAIV.EFLC.FusionFix.asi"),
-            ("DXVK d3d9", "d3d9.dll"),
-            ("DXVK vulkan", "vulkan.dll"),
-            ("TLAD", "TLAD"),
-            ("TBoGT", "TBoGT"),
-        ],
-        GameAdapterId::GtaV => &[
-            ("GTA5.exe", "GTA5.exe"),
-            ("GTA5_Enhanced.exe", "GTA5_Enhanced.exe"),
-            ("PlayGTAV.exe", "PlayGTAV.exe"),
-            ("ASI loader", "dinput8.dll"),
-            ("ASI loader (version.dll)", "version.dll"),
-            ("ScriptHookV", "ScriptHookV.dll"),
-            ("ScriptHookVDotNet", "ScriptHookVDotNet.asi"),
-        ],
-        _ => &[],
-    };
+    let bootstrap_items = install.adapter.adopt_bootstrap_items();
     for (label, relative) in bootstrap_items
     {
         if game_root.join(relative).exists()
@@ -876,13 +817,9 @@ fn create_local_package(
     // Adopted roots keep pointing at the live folder. On the GTA IV/V adapters
     // that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
     // `update/`), not a ModLoader sandbox that does not exist there.
-    let adapter = discover_install_at(game_root).map(|install| install.adapter);
-    let identity = matches!(
-        adapter,
-        Some(GameAdapterId::GtaIv)
-            | Some(GameAdapterId::GtaV)
-            | Some(GameAdapterId::SaintsRow2)
-    );
+    let identity = discover_install_at(game_root)
+        .map(|install| install.adapter.adopt_uses_identity_roots())
+        .unwrap_or(false);
     let (target, kind) = local_package_root(candidate, identity);
     // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
     let shape = if identity { "mixed" } else { "modloader-folder" };

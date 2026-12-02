@@ -599,6 +599,106 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
+/// How a live install is adopted in place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AdoptStyle
+{
+    /// Loose game-folder trees adopted as identity roots.
+    Loose(&'static [&'static str]),
+    /// Saints Row's `Mods/` folders plus the runtime patch's own core content.
+    SaintsRow,
+    /// GTA SA's ModLoader folders, CLEO scripts and root-level changes.
+    ModLoader,
+}
+
+/// Adoption strategies: which collector a live install uses, which runtime
+/// files an adopted profile must keep visible, whether adopted folders are
+/// identity roots, and which `Mods/` folders belong to a runtime patch.
+impl GameAdapterId
+{
+    pub(crate) fn adopt_style(self) -> AdoptStyle
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => AdoptStyle::Loose(&["plugins", "scripts"]),
+            GameAdapterId::GtaV => AdoptStyle::Loose(&["mods", "scripts", "lml", "plugins"]),
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                AdoptStyle::SaintsRow
+            }
+            GameAdapterId::GtaSa => AdoptStyle::ModLoader,
+        };
+    }
+
+    pub(crate) fn adopt_bootstrap_items(self) -> &'static [(&'static str, &'static str)]
+    {
+        return match self
+        {
+            GameAdapterId::GtaIv => &[
+                ("GTAIV.exe", "GTAIV.exe"),
+                ("PlayGTAIV.exe", "PlayGTAIV.exe"),
+                ("ASI loader", "dinput8.dll"),
+                ("FusionFix", "plugins/GTAIV.EFLC.FusionFix.asi"),
+                ("DXVK d3d9", "d3d9.dll"),
+                ("DXVK vulkan", "vulkan.dll"),
+                ("TLAD", "TLAD"),
+                ("TBoGT", "TBoGT"),
+            ],
+            GameAdapterId::GtaV => &[
+                ("GTA5.exe", "GTA5.exe"),
+                ("GTA5_Enhanced.exe", "GTA5_Enhanced.exe"),
+                ("PlayGTAV.exe", "PlayGTAV.exe"),
+                ("ASI loader", "dinput8.dll"),
+                ("ASI loader (version.dll)", "version.dll"),
+                ("ScriptHookV", "ScriptHookV.dll"),
+                ("ScriptHookVDotNet", "ScriptHookVDotNet.asi"),
+            ],
+            GameAdapterId::SaintsRow2 => &[
+                ("SR2_pc.exe", "SR2_pc.exe"),
+                ("Patched exe backup", "SR2_pc.exe.bak"),
+                ("Juiced patch", "Juiced"),
+                ("Juiced launcher", "JuicedSteamXDel.bat"),
+            ],
+            GameAdapterId::SaintsRow3 => &[
+                ("SaintsRowTheThird.exe", "SaintsRowTheThird.exe"),
+                ("packfiles/pc", "packfiles/pc"),
+            ],
+            GameAdapterId::SaintsRow3Remastered => &[
+                ("SRTTR.exe", "SRTTR.exe"),
+                ("steam_api64.dll", "steam_api64.dll"),
+            ],
+            GameAdapterId::GtaSa => &[],
+        };
+    }
+
+    /// Adopted folders keep pointing at the live folder with a direct-managed
+    /// root on GTA IV/V and SR2; SA (and SR3/Remastered's archive layout) are
+    /// modelled as ModLoader-shaped packages instead.
+    pub(crate) fn adopt_uses_identity_roots(self) -> bool
+    {
+        return matches!(
+            self,
+            GameAdapterId::GtaIv | GameAdapterId::GtaV | GameAdapterId::SaintsRow2
+        );
+    }
+
+    /// Whether a `Mods/` folder name is the runtime patch's own core content
+    /// rather than a user mod (SR2's Juiced patch ships `JUICED - ...` folders).
+    pub(crate) fn is_runtime_patch_folder(self, name: &str) -> bool
+    {
+        if !matches!(self, GameAdapterId::SaintsRow2)
+        {
+            return false;
+        }
+        let lower = name.to_ascii_lowercase();
+        return lower == "juiced"
+            || lower.starts_with("juiced - ")
+            || lower.starts_with("juiced-");
+    }
+}
+
 /// Catalog and loader-policy strategies: which adapter's semantic rules apply
 /// to a profile, and whether a game's mod folder needs an external patcher.
 impl GameAdapterId
@@ -1118,6 +1218,36 @@ mod tests
             GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
             None
         );
+    }
+
+    #[test]
+    fn adoption_is_an_adapter_strategy()
+    {
+        assert_eq!(
+            GameAdapterId::GtaIv.adopt_style(),
+            AdoptStyle::Loose(&["plugins", "scripts"])
+        );
+        assert_eq!(
+            GameAdapterId::GtaV.adopt_style(),
+            AdoptStyle::Loose(&["mods", "scripts", "lml", "plugins"])
+        );
+        assert_eq!(
+            GameAdapterId::SaintsRow2.adopt_style(),
+            AdoptStyle::SaintsRow
+        );
+        assert_eq!(GameAdapterId::GtaSa.adopt_style(), AdoptStyle::ModLoader);
+        assert_eq!(
+            GameAdapterId::GtaIv.adopt_bootstrap_items()[0],
+            ("GTAIV.exe", "GTAIV.exe")
+        );
+        assert!(GameAdapterId::GtaSa.adopt_bootstrap_items().is_empty());
+        assert!(GameAdapterId::GtaV.adopt_uses_identity_roots());
+        assert!(GameAdapterId::SaintsRow2.adopt_uses_identity_roots());
+        assert!(!GameAdapterId::SaintsRow3.adopt_uses_identity_roots());
+        assert!(!GameAdapterId::GtaSa.adopt_uses_identity_roots());
+        assert!(GameAdapterId::SaintsRow2.is_runtime_patch_folder("JUICED - Patch 1.9"));
+        assert!(!GameAdapterId::SaintsRow2.is_runtime_patch_folder("MyMod"));
+        assert!(!GameAdapterId::SaintsRow3.is_runtime_patch_folder("JUICED - Patch 1.9"));
     }
 
     #[test]

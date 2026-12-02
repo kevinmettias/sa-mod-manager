@@ -397,6 +397,12 @@ planner computes only "is this source a file". Catalog policy followed:
 `uses_sa_compatibility_catalog` (only SA profiles are checked against the
 SA-runtime catalog) and `mod_folder_requires_patcher` (SR2's `Mods/` needs the
 Juiced patch) are adapter methods, so `compat` asks instead of matching ids.
+Adoption followed: `adopt_style` (loose IV/V trees, Saints Row's `Mods/`
+collector, SA's ModLoader collector), `adopt_bootstrap_items` (executables,
+loaders and runtime trees per game), `adopt_uses_identity_roots` and
+`is_runtime_patch_folder` (Juiced core is SR2's) live on the adapter; `adopt`
+holds no direct game-id matches and `doctor` asks the adapter for Juiced
+folders.
 Most of these are served by NMM/MO2 today, so first research which metadata
 and formats are worth importing (`.esp`/`.esm`, `.pak`, `.ucas/.utoc`,
 `.archive`, loose `.ini` etc.) and where an integration beats an in-house

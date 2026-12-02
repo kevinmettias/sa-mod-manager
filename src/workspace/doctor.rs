@@ -530,7 +530,7 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             .unwrap_or_default();
         let juiced_core = folder_names
             .iter()
-            .filter(|name| super::adopt::is_juiced_core_folder(name))
+            .filter(|name| install.adapter.is_runtime_patch_folder(name))
             .count();
         FindingDraft::new(
             "content",
