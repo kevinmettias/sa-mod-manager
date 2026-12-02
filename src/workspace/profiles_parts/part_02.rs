@@ -332,7 +332,7 @@ mod tests
 
         set_profile_ignore_file(&game_root, "p", "WEAPON.DAT", false).expect("unignore");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
-        assert!(profile.extra.get("ignore_files").is_none());
+        assert!(!profile.extra.contains_key("ignore_files"));
 
         set_profile_skip_file(&game_root, "p", "*.cs", true).expect("skip");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
@@ -345,11 +345,10 @@ mod tests
             Some(1)
         );
         set_profile_skip_file(&game_root, "p", "*.cs", false).expect("unskip");
-        assert!(load_profile_for_edit(&game_root, "p")
+        assert!(!load_profile_for_edit(&game_root, "p")
             .expect("read profile")
             .extra
-            .get("skip_files")
-            .is_none());
+            .contains_key("skip_files"));
 
         set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("winner")).expect("winner");
         let profile = load_profile_for_edit(&game_root, "p").expect("read profile");
@@ -366,11 +365,10 @@ mod tests
         assert!(set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("missing")).is_err());
         assert!(set_profile_winner(&game_root, "p", "CLEO/shared.cs", Some("  ")).is_err());
         set_profile_winner(&game_root, "p", "CLEO/shared.cs", None).expect("clear winner");
-        assert!(load_profile_for_edit(&game_root, "p")
+        assert!(!load_profile_for_edit(&game_root, "p")
             .expect("read profile")
             .extra
-            .get("winners")
-            .is_none());
+            .contains_key("winners"));
 
         set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(80)).expect("priority");
         let overrides = read_modloader_overrides(&state_directory(&game_root), "p");

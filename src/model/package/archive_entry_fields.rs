@@ -40,8 +40,10 @@ mod tests
     fn absolute_archive_paths_are_not_entries()
     {
         let mut entries = Vec::new();
-        let mut fields = ArchiveEntryFields::default();
-        fields.path = Some("E:/Mods/archive.7z".to_string());
+        let mut fields = ArchiveEntryFields {
+            path: Some("E:/Mods/archive.7z".to_string()),
+            ..Default::default()
+        };
         fields.flush_into(&mut entries);
         fields.path = Some("SR3/Readme.txt".to_string());
         fields.flush_into(&mut entries);

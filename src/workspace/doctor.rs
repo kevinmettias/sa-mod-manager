@@ -1761,19 +1761,21 @@ fn collect_dependency_findings(game_root: &Path, findings: &mut Vec<Finding>)
         {
             continue;
         }
+        let detail = if status.required_by.is_empty()
+        {
+            "Listed in the dependency catalog and not detected in this install.".to_string()
+        }
+        else
+        {
+            format!("Required by: {}", status.required_by.join(", "))
+        };
         let mut draft = FindingDraft::new(
             "dependencies",
             &format!("dependency.{}.missing", status.id),
             Severity::Info,
             &format!("{} is not installed", status.name),
         )
-        .detail(if status.required_by.is_empty()
-        {
-            "Listed in the dependency catalog and not detected in this install.".to_string()
-        } else
-        {
-            format!("Required by: {}", status.required_by.join(", "))
-        });
+        .detail(detail);
         if status.has_source
         {
             draft = draft.fix(format!(
@@ -2015,14 +2017,12 @@ fn collect_modloader_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
         .detail("Read from the current modloader.log banner.")
         .push(findings);
     }
-    let mut shown = 0usize;
-    for line in summary.errors.iter().chain(summary.warnings.iter())
+    for line in summary
+        .errors
+        .iter()
+        .chain(summary.warnings.iter())
+        .take(25)
     {
-        if shown >= 25
-        {
-            break;
-        }
-        shown += 1;
         let classification = classify_log_line(line, summary.errors.contains(line));
         FindingDraft::new(
             "modloader",

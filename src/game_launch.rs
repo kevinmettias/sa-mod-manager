@@ -320,13 +320,13 @@ mod winproc
     fn get_program_times_fn() -> Option<GetProgramTimesFn>
     {
         // SAFETY: kernel32 is loaded in every normal Windows process; the symbol name is NUL-terminated.
-        let module = unsafe { GetModuleHandleA(b"kernel32.dll\0".as_ptr()) };
+        let module = unsafe { GetModuleHandleA(c"kernel32.dll".as_ptr().cast()) };
         if module.is_null()
         {
             return None;
         }
         // SAFETY: the lookup reads a static NUL-terminated symbol name and returns an opaque address.
-        let proc = unsafe { GetProcAddress(module, b"GetProcessTimes\0".as_ptr()) };
+        let proc = unsafe { GetProcAddress(module, c"GetProcessTimes".as_ptr().cast()) };
         if proc.is_null()
         {
             return None;

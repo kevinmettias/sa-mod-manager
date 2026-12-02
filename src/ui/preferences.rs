@@ -175,8 +175,10 @@ mod tests
     fn signature_tracks_meaningful_changes()
     {
         let base = UiPreferences::default();
-        let mut changed = UiPreferences::default();
-        changed.profile = "vanilla-plus".to_string();
+        let changed = UiPreferences {
+            profile: "vanilla-plus".to_string(),
+            ..Default::default()
+        };
         assert_ne!(base.signature(), changed.signature());
     }
 }

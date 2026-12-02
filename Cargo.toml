@@ -12,6 +12,9 @@ edition = "2024"
 needless_return = "allow"
 collapsible_if = "allow"
 collapsible_else_if = "allow"
+# Copy enums and small test states read better consumed by value; the gate does
+# not require the `as_*`/`is_*` receiver convention clippy prefers.
+wrong_self_convention = "allow"
 
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }

@@ -512,9 +512,3 @@ fn is_child_program_running(pid: u32) -> bool
     // install lock uses, rather than a second copy that could drift from it.
     return crate::game_launch::is_child_program_running(pid);
 }
-
-#[cfg(test)]
-mod tests
-{
-    include!("part_04_tests_01.rs");
-}

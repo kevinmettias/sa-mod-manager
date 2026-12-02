@@ -36,9 +36,11 @@ fn environment_mod_roots() -> Option<Vec<PathBuf>>
     let roots: Vec<PathBuf> = env::split_paths(&value)
         .filter(|path| !path.as_os_str().is_empty())
         .collect();
-    return if roots.is_empty() { None } else
+    if roots.is_empty()
     {
-        Some(roots) };
+        return None;
+    }
+    return Some(roots);
 }
 
 fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings

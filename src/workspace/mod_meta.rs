@@ -105,7 +105,7 @@ mod tests
         assert_eq!(imvehft.categories, vec!["Vehicles".to_string()]);
         assert_eq!(imvehft.color.as_deref(), Some("green"));
         assert_eq!(imvehft.note, "handling tweaks");
-        assert!(read.get("empty").is_none());
+        assert!(!read.contains_key("empty"));
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

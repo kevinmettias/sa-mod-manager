@@ -745,7 +745,7 @@ fn prune_snapshots(root: &Path, retention: usize) -> Result<(), AppError>
     let mut snapshots: Vec<(u64, PathBuf)> = entries
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
-        .filter_map(|entry| {
+        .map(|entry| {
             let path = entry.path();
             let manifest = path.join("snapshot.json");
             let created = fs::read_to_string(manifest)
@@ -753,7 +753,7 @@ fn prune_snapshots(root: &Path, retention: usize) -> Result<(), AppError>
                 .and_then(|text| serde_json::from_str::<SaveSnapshot>(&text).ok())
                 .map(|snapshot| snapshot.created_unix)
                 .unwrap_or(0);
-            return Some((created, path));
+            return (created, path);
         })
         .collect();
     snapshots.sort_by_key(|(created, _)| *created);
@@ -936,8 +936,8 @@ mod tests
         let record = profile_for_save(&root, "GTASAsf2.b").expect("record matches");
         assert_eq!(record.profile, "save-era");
 
-        let reconstruction =
-            reconstruct_save(&root, "GTASAsf2.b", &[archives.clone()]).expect("reconstruct");
+        let reconstruction = reconstruct_save(&root, "GTASAsf2.b", std::slice::from_ref(&archives))
+            .expect("reconstruct");
         assert!(reconstruction.inference);
         assert_eq!(reconstruction.save_mtime_unix, now);
         assert!(
@@ -1334,11 +1334,10 @@ mod tests
             Some(3)
         );
         set_profile_save_policy(&root, "p", &SavePolicyOverrides::default()).expect("clear");
-        assert!(load_profile_for_edit(&root, "p")
+        assert!(!load_profile_for_edit(&root, "p")
             .expect("read profile")
             .extra
-            .get("save_policy")
-            .is_none());
+            .contains_key("save_policy"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -23,7 +23,7 @@ impl SanAndreasModUi
             return;
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for item in self.state.mods.to_vec()
+            for item in self.state.mods.clone()
             {
                 self.mod_config_card(ui, &item);
                 ui.add_space(CARD_VERTICAL_GAP);
