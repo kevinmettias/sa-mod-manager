@@ -1803,6 +1803,8 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
             winner_pack.to_str().expect("path"),
             "--take",
             "models/txd/skin.txd",
+            "--save-plan",
+            "plan.json",
             "--profile",
             "stress",
             "--game",
@@ -1814,6 +1816,28 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
             .expect("read composed file"),
         b"beta-skin",
         "the profile winner is taken by default"
+    );
+    assert!(root.join("plan.json").is_file(), "the pick list is saved");
+
+    // A saved plan replays the same selection.
+    let replay_pack = root.join("replay_pack");
+    run(
+        &root,
+        &[
+            "compose",
+            replay_pack.to_str().expect("path"),
+            "--plan",
+            "plan.json",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    assert_eq!(
+        fs::read(replay_pack.join("models").join("txd").join("skin.txd"))
+            .expect("read replayed file"),
+        b"beta-skin",
     );
     let manifest =
         fs::read_to_string(root.join("winner_pack.compose.json")).expect("read manifest");

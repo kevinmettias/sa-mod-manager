@@ -122,9 +122,16 @@ texture targets from clean loose content, while GTA V reports
 `unmatched: family:texture` because its textures live inside `.rpf`/manual
 OpenIV steps — an honest result of the evidence-scoped mapping.
 
-Next slice: composing from a saved picked-list document, a UI picker over the
-content list, and (per E6) reading which asset paths other managers expose so
-imported picks can name the same assets.
+Selections are now documents: `compose … --save-plan <file>` writes the picks
+as a versioned `${version, picks:[{take|family, from?}]}` plan, and
+`compose <output> --plan <file>` replays it — so a curated texture pack is a
+shareable, re-runnable recipe rather than a series of commands. Plans are
+validated (exactly one of `take`/`family` per pick, version refused when newer
+than supported), verified on the real GTA V profile (save then replay picked
+the same preset `.ini`) and replay is covered in the smoke suite.
+
+Next slice: a UI picker over the content list, and (per E6) reading which asset
+paths other managers expose so imported picks can name the same assets.
 
 ### E4. Replace-to-add-on conversion (game-dependent, GTA V first)
 

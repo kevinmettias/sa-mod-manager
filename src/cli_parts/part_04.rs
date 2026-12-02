@@ -2707,6 +2707,7 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut profile: Option<String> = None;
     let mut output: Option<PathBuf> = None;
     let mut picks: Vec<ComposePick> = Vec::new();
+    let mut save_plan: Option<PathBuf> = None;
     let mut dry_run = false;
     let mut json = false;
     let mut iter = arguments.into_iter();
@@ -2723,6 +2724,18 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
                     family: None,
                     from: None,
                 });
+            }
+            "--plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--plan needs a compose plan file"))?;
+                picks.extend(read_compose_plan(Path::new(&value))?);
+            }
+            "--save-plan" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--save-plan needs a path"))?;
+                save_plan = Some(PathBuf::from(value));
             }
             "--take-family" => {
                 let family = iter
@@ -2780,6 +2793,15 @@ fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
         dry_run,
     };
     let report = compose_package(&game_root, &options)?;
+    if let Some(plan_path) = &save_plan
+    {
+        let document = compose_plan_document(&options.picks);
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize compose plan: {err}")))?;
+        write_text_atomic(plan_path, &format!("{text}
+"))?;
+        println!("plan: {}", plan_path.display());
+    }
     if json
     {
         let text = serde_json::to_string_pretty(&report)

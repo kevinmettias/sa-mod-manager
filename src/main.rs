@@ -101,7 +101,7 @@ mod prelude
         apply_modloader_priorities, prune_stale_managed_profiles, collect_cleo_diagnostics, collect_overwrite_files,
         AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
         apply_adopt,
-        ComposeOptions, ComposePick, compose_package,
+        ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,
         apply_compat_fixes, collect_manual_step_collisions, collect_profile_conflicts,
         create_baseline, diff_baseline,
         pick_effective_winner, profile_winner_map,

@@ -1067,3 +1067,12 @@ while GTA V honestly reports `unmatched: family:texture` because its textures
 live inside `.rpf`/manual OpenIV steps. Unit test covers the adapter mapping;
 the compose smoke test now also proves a family pick takes only that family.
 Tests 444 unit + 27 smoke, gate held at 400 blocking findings.
+
+E3 selections became documents: `compose --save-plan <file>` writes the picks
+as a versioned plan (`{version, picks:[{take|family, from?}]}`) and `compose
+--plan <file>` replays it, so a curated texture pack is a shareable, re-runnable
+recipe. Plans are validated (exactly one selector per pick; a newer version is
+refused) and verified on the real GTA V profile (save then replay picked the
+same preset `.ini`); replay is covered in the smoke suite and the plan
+conversion has unit tests. Tests 446 unit + 27 smoke, gate held at 400
+blocking findings.

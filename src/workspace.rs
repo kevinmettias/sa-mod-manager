@@ -54,7 +54,9 @@ pub(crate) use load_order::{
 };
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
-pub(crate) use compose::{ComposeOptions, ComposePick, compose_package};
+pub(crate) use compose::{
+    ComposeOptions, ComposePick, compose_package, compose_plan_document, read_compose_plan,
+};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_manual_step_collisions,
     collect_profile_conflicts, explain_target_with_diff,
