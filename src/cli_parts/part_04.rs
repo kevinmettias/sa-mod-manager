@@ -768,9 +768,24 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     println!("query: {}", explanation.query);
     println!("profile: {}", explanation.profile);
-    if explanation.matches.is_empty() && explanation.external_matches.is_empty()
+    if explanation.matches.is_empty()
+        && explanation.external_matches.is_empty()
+        && explanation.cross_kind.is_empty()
     {
         println!("no content target matched");
+    }
+    if !explanation.cross_kind.is_empty()
+    {
+        println!("copied and also written by an external-tool step:");
+        for collision in &explanation.cross_kind
+        {
+            println!(
+                "  {} (copied: {}; step: {})",
+                collision.target,
+                collision.copies.join(", "),
+                collision.steps.join(", ")
+            );
+        }
     }
     if !explanation.external_matches.is_empty()
     {

@@ -2463,3 +2463,13 @@ Blood's step writes `pc/data/timecyclemodifiers2.dat`, which
 `responsive_plus_gta_iv` and `simple_enb` also copy — now 1 reported collision;
 SA reports 0; doctor 0/0 unchanged and IV preflight warnings 30 → 31. Unit
 test uses the real path casing. Tests 511 unit + 49 smoke; clippy 0; gate 397.
+
+`explain` no longer hides half the picture for cross-kind files. It used to
+skip external-tool matches whenever a copied target matched, so the GTA IV
+file `pc/data/timecyclemodifiers2.dat` explained only the copy-winner providers
+while the Rivers of Blood step writing it stayed invisible. External matches
+are now always listed for the query, and a `cross_kind` section (JSON field of
+the same name) names files the query matches that a copy and a step both
+claim. Verified on the real GTA IV profile: one explanation shows the two
+copies, their winner, the external target and the collision line. Tests 511
+unit + 49 smoke; clippy 0; gate 397.

@@ -1575,4 +1575,6 @@ ModLoader virtual paths excluded), reports each collision with both provider
 sets, and preflight warns before a run. Real data: IV 1 collision (that
 file), SA cross-kind 0, doctor unchanged at 0/0 (9 info); IV preflight
 warnings 30 → 31. Unit test covers the real path's case difference and the
-archive-target exclusion.
+archive-target exclusion. `explain pc/data/timecyclemodifiers2.dat` on the
+real profile lists the copied winner providers, the step provider and the
+collision line together.

@@ -330,7 +330,9 @@ patch:
    case-insensitively, excluding archive-internal `archive::destination` labels
    and ModLoader virtual paths. It is reported by `conflicts` (text and JSON
    `cross_kind_collisions`), by `conflicts --by-mod`, and as a preflight
-   warning naming both provider sets. Real GTA IV evidence: Rivers of Blood's
+   warning naming both provider sets; `explain` now lists the external half even
+   when a copied target matched and names the copy-vs-step collision for the
+   queried file. Real GTA IV evidence: Rivers of Blood's
    step writes `pc/data/timecyclemodifiers2.dat`, which
    `responsive_plus_gta_iv` and `simple_enb` also copy; SA has no such
    overlap. Unit test covers the case-insensitive match and the archive-target

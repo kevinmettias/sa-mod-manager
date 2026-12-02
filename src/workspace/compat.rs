@@ -85,6 +85,10 @@ pub(crate) struct Explanation
     /// reported separately rather than forced into a provider winner model.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) external_matches: Vec<ManualStepTarget>,
+    /// Files the query names that an enabled mod copies and another mod's
+    /// external-tool step also writes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) cross_kind: Vec<CrossKindCollision>,
 }
 
 /// SA-specific semantic checks driven by the bundled/user compatibility catalog.
@@ -2603,9 +2607,7 @@ pub(crate) fn explain_target_with_diff(
     let mut matches = Vec::new();
     for entry in &index.entries
     {
-        let target = entry.target.to_ascii_lowercase();
-        let basename = target.rsplit('/').next().unwrap_or(&target);
-        if target != normalized && !target.ends_with(&normalized) && basename != normalized
+        if !target_matches_query(&entry.target, &normalized)
         {
             continue;
         }
@@ -2652,20 +2654,28 @@ pub(crate) fn explain_target_with_diff(
         });
     }
     matches.sort_by(|left, right| left.target.cmp(&right.target));
-    let external_matches = if matches.is_empty()
-    {
-        external_step_matches(game_root, profile_name, &normalized)?
-    }
-    else
-    {
-        Vec::new()
-    };
+    // Both halves are shown even when a copied target matched: a step writing
+    // the same file is exactly the case the user needs to see.
+    let external_matches = external_step_matches(game_root, profile_name, &normalized)?;
+    let cross_kind: Vec<CrossKindCollision> = collect_cross_kind_collisions(game_root, profile_name)?
+        .into_iter()
+        .filter(|collision| target_matches_query(&collision.target, &normalized))
+        .collect();
     return Ok(Explanation {
         query: query.to_string(),
         profile: profile_name.to_string(),
         matches,
         external_matches,
+        cross_kind,
     });
+}
+
+/// Whether an explain query names this target by full path, suffix or basename.
+fn target_matches_query(target: &str, normalized: &str) -> bool
+{
+    let target = target.to_ascii_lowercase();
+    let basename = target.rsplit('/').next().unwrap_or(&target);
+    return target == normalized || target.ends_with(normalized) || basename == normalized;
 }
 
 /// External-tool targets whose label matches an explain query, so a conflict
@@ -3088,6 +3098,7 @@ mod losing_difference_tests
             query: "settings.ini".to_string(),
             profile: "p".to_string(),
             external_matches: Vec::new(),
+            cross_kind: Vec::new(),
             matches: vec![ExplainedTarget {
                 target: "modloader/shared/settings.ini".to_string(),
                 category: "Config".to_string(),
