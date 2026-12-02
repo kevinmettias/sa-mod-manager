@@ -81,7 +81,8 @@ mod prelude
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
-        apply_line_patches, key_value_of_line, parse_profile_patches,
+        apply_line_patches, inspect_preset, key_value_of_line, mix_presets,
+        parse_profile_patches,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,

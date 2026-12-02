@@ -1664,3 +1664,50 @@ fn readme_load_after_instructions_are_recorded_at_import()
     assert!(config_text.contains("Proper Fixes"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+// Real-world shape: `INTER 'QuantV' 2023 ReShade Presets` (D:/GTA 5/Graphics)
+// ships Presets/QuantV_basic.ini and QuantV_cinematic.ini differing mainly in
+// the top-level Techniques line and per-effect [*.fx] settings.
+#[test]
+fn preset_inspect_and_mix_work_on_reshade_style_configs()
+{
+    let root = temp_root("preset-mix");
+    let base = root.join("ReShade.ini");
+    fs::write(
+        &base,
+        "; base preset\n[GENERAL]\nEffectSearchPaths=.\nPreprocessorDefinitions=RESHADE_\n",
+    )
+    .expect("write fixture");
+    let overlay = root.join("Preset.ini");
+    fs::write(
+        &overlay,
+        "[GENERAL]\nPreprocessorDefinitions=MY_DEF\n[Effects]\nTechnique=Levels\n",
+    )
+    .expect("write fixture");
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("path"),
+            overlay.to_str().expect("path"),
+            "--output",
+            "mixed.ini",
+            "--only",
+            "GENERAL/PreprocessorDefinitions",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("applied: 1"));
+    let mixed = fs::read_to_string(root.join("mixed.ini")).expect("read mixed preset");
+    assert!(mixed.contains("PreprocessorDefinitions=MY_DEF"), "{mixed}");
+    assert!(!mixed.contains("Technique=Levels"), "only the selection applies");
+    assert!(mixed.contains("; base preset"), "layout is preserved");
+
+    let listed = run(&root, &["preset", "inspect", "mixed.ini"]);
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.contains("[GENERAL] PreprocessorDefinitions = MY_DEF"),
+        "{listed}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

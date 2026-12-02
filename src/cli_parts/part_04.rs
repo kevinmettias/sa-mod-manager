@@ -2478,3 +2478,109 @@ fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return print_last_run(&game_root);
 }
+
+fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("preset needs a subcommand: inspect or mix"))?;
+    let mut json = false;
+    let mut dry_run = false;
+    let mut output: Option<PathBuf> = None;
+    let mut only: Vec<String> = Vec::new();
+    let mut positional: Vec<String> = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--dry-run" => dry_run = true,
+            "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--output needs a path"))?;
+                output = Some(PathBuf::from(value));
+            }
+            "--only" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--only needs a selector"))?;
+                only.push(value);
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "inspect" => handle_preset_inspect(&positional, json),
+        "mix" => handle_preset_mix(&positional, output, &only, dry_run),
+        other => Err(AppError::Usage(format!(
+            "unknown preset subcommand `{other}`; expected inspect or mix"
+        ))),
+    };
+}
+
+fn handle_preset_inspect(positional: &[String], json: bool) -> Result<(), AppError>
+{
+    let path = positional
+        .first()
+        .ok_or_else(|| usage_error("preset inspect needs a file"))?;
+    let entries = inspect_preset(Path::new(path))?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&entries)
+            .map_err(|err| AppError::Tool(format!("serialize preset: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    for entry in &entries
+    {
+        let section = entry
+            .section
+            .as_deref()
+            .map(|section| format!("[{section}] "))
+            .unwrap_or_default();
+        println!("{section}{} = {} (line {})", entry.key, entry.value, entry.line);
+    }
+    return Ok(());
+}
+
+fn handle_preset_mix(
+    positional: &[String],
+    output: Option<PathBuf>,
+    only: &[String],
+    dry_run: bool,
+) -> Result<(), AppError>
+{
+    if positional.len() < 2
+    {
+        return Err(usage_error("preset mix needs <base> and <overlay> files"));
+    }
+    let Some(output) = output else {
+        return Err(usage_error("preset mix needs --output <file> (or --dry-run)"));
+    };
+    let base_text = read_capped(Path::new(&positional[0]), MAX_CONTROL_FILE_BYTES)?;
+    let overlay = inspect_preset(Path::new(&positional[1]))?;
+    let mixed = mix_presets(&base_text, &overlay, only);
+    println!("applied: {}", mixed.applied);
+    for key in &mixed.unmatched_keys
+    {
+        println!("unmatched key: {key}");
+    }
+    for selector in &mixed.unmatched_selectors
+    {
+        println!("selector matched nothing: {selector}");
+    }
+    if dry_run
+    {
+        println!("dry run: would write {}", output.display());
+        return Ok(());
+    }
+    write_text_atomic(&output, &mixed.text)?;
+    println!("wrote: {}", output.display());
+    return Ok(());
+}

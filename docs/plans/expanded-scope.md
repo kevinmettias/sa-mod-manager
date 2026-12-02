@@ -52,10 +52,24 @@ properties from preset A and B to write a new preset. Build on what exists:
 - the conflict index already routes ReShade/ENB files (`.ini`, `.fx`, textures)
   through normal mods.
 
-Candidate unit: `preset-inspect` / `preset-mix` over generic key/value config
-files (works for `ReShade.ini`, preset `.ini`, `enbseries.ini`, `enblocal.ini`
-and any future game config), producing a portable patch document (existing
-format) rather than a bespoke file writer.
+First slice done: `preset inspect <file> [--json]` lists every setting with
+its `[Section]`, value and line number, and `preset mix <base> <overlay>
+--output <file> [--only <Section/Key>|Key]... [--dry-run]` applies chosen
+overlay values onto the base through the existing `set-key` patch engine
+(comments, layout, duplicate sections and `=`-in-values preserved; a missing
+key is added like a patch; unmatched selectors are reported). With no
+`--only`, every shared setting whose value differs takes the overlay value —
+an overlay pass, not a file replace. Verified on the real QuantV ReShade
+presets (mixing the cinematic `Techniques` line into the basic preset applied
+exactly one line) and on iCEnhancer/QuantV `enbseries.ini` for inspection;
+unit tests parse sections/comments/`=`-in-values and cover mixing and
+selector misses, and a smoke test runs inspect+mix end to end on
+ReShade-shaped files (fixture provenance comment names the real package).
+
+Next slice for E2: section-aware diff between two presets (list only differing
+settings with both values and line numbers), selection by value source
+(`--take-from overlay|base` per key), and applying a mix as a portable patch
+document so profiles can consume it directly rather than writing a new file.
 
 ### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
 

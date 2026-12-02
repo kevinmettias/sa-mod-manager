@@ -1011,3 +1011,15 @@ The ordering constraint, layering, open owner decisions and the first unit
 (E2 preset inspect/mix) are in the plan. Hardcoding remains confined to
 adapters, rules data and tests/fixtures; tests may encode real-world
 specificity deliberately.
+
+E2's first slice landed: `preset inspect` (settings with section, value and
+line number, `--json` available) and `preset mix` (apply chosen overlay values
+onto a base through the existing `set-key` patch engine, preserving comments,
+layout, duplicate sections and `=`-in-values; `--only Section/Key|Key`,
+`--dry-run`, unmatched selectors reported; no `--only` means shared settings
+that differ take the overlay value). New `planning/presets.rs` parses the
+comment/section/key=value shape ReShade presets, ReShade.ini and ENB ini files
+share. Verified on the real QuantV ReShade presets (cinematic `Techniques`
+into basic applied one line) and real enbseries.ini inspection; 3 unit tests +
+an end-to-end smoke test (fixture comment names the source package). Tests
+441 unit + 26 smoke, gate held at 400 blocking findings.
