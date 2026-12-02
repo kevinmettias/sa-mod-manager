@@ -768,3 +768,12 @@ TWO`, disks, volumes) are excluded; the field is written to mod.json only when
 present. Verified on both real packages (RSE's four FiveM `.rpf` files stay
 ungrouped because all are needed; NaturalVision's two-part installer is not
 grouped). Tests 427 unit + 25 smoke, gate held at 400 blocking findings.
+
+A mod-details UI pass closed the remaining parity gap from the manual-payload
+work: the per-mod window gained a "Manual steps" tab listing every external-
+tool file with its tool and reason, its alternative-installer choice group
+("choice: … (apply one)"), and the readme line that names it. Previously these
+steps were visible only through preflight, `mod info` and `report state`, so
+the conflicts-and-manual-tooling story that F46–F56 built was invisible in the
+UI. Compile- and suite-verified (egui view added beside Install roots; no state
+or schema change).

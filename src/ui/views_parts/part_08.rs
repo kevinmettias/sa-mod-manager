@@ -78,6 +78,7 @@ impl SanAndreasModUi
                     ui.selectable_value(&mut tab, ModDetailsTab::Files, "Files");
                     ui.selectable_value(&mut tab, ModDetailsTab::Conflicts, "Conflicts");
                     ui.selectable_value(&mut tab, ModDetailsTab::Roots, "Install roots");
+                    ui.selectable_value(&mut tab, ModDetailsTab::Steps, "Manual steps");
                     ui.selectable_value(&mut tab, ModDetailsTab::Readme, "Readme");
                     ui.selectable_value(&mut tab, ModDetailsTab::Notes, "Notes");
                 });
@@ -87,6 +88,7 @@ impl SanAndreasModUi
                     ModDetailsTab::Files => self.mod_details_files_tab(ui),
                     ModDetailsTab::Conflicts => self.mod_details_conflicts_tab(ui, &id),
                     ModDetailsTab::Roots => self.mod_details_roots_tab(ui, &id),
+                    ModDetailsTab::Steps => self.mod_details_steps_tab(ui, &id),
                     ModDetailsTab::Readme => self.mod_details_readme_tab(ui),
                     ModDetailsTab::Notes => self.mod_details_notes_tab(ui, &id),
                 }
@@ -249,6 +251,43 @@ impl SanAndreasModUi
                     ui.label(&root.kind);
                     ui.label(if root.enabled { "yes" } else { "no" });
                     ui.end_row();
+                }
+            });
+    }
+
+    /// External-tool steps: files a run never copies, with the tool that
+    /// applies them, an alternative-installer choice group, and the readme
+    /// line that names them.
+    fn mod_details_steps_tab(&mut self, ui: &mut egui::Ui, id: &str)
+    {
+        let Some(item) = self.state.mods.iter().find(|item| item.config.id == id) else {
+            ui.label("Mod not found in the library.");
+            return;
+        };
+        let payloads = &item.config.manual_payloads;
+        if payloads.is_empty()
+        {
+            ui.label("No external-tool steps for this mod.");
+            return;
+        }
+        ui.weak("Files a run never copies; apply each with the tool it names.");
+        let choice_color = ui.visuals().warn_fg_color;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                for payload in payloads
+                {
+                    ui.monospace(&payload.path);
+                    ui.label(format!("{} — {}", payload.tool, payload.reason));
+                    if let Some(group) = &payload.choice_group
+                    {
+                        ui.colored_label(choice_color, format!("choice: {group} (apply one)"));
+                    }
+                    if let Some(evidence) = &payload.readme_evidence
+                    {
+                        ui.weak(evidence);
+                    }
+                    ui.separator();
                 }
             });
     }

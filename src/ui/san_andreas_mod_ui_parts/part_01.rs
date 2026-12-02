@@ -69,6 +69,9 @@ pub(super) enum ModDetailsTab
     Files,
     Conflicts,
     Roots,
+    /// External-tool steps: files the manager will not copy (OpenIV and
+    /// friends), with their choice group and readme evidence.
+    Steps,
     Readme,
     /// User annotations: color label, categories, and a freeform note.
     Notes,
