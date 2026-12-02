@@ -805,3 +805,13 @@ real data — `rules/sa-compat.json` fired "Storyline Improvement and Proper
 Fixes both replace the mission script; do not enable both" — and reported
 accurate review blockers and runtime-layer warnings. No code change this tick;
 F58/F59 remain the open findings.
+
+A delivery-mode pass advanced F59: `manual`, `install` and `installer` join the
+install-mode marker vocabulary, so a package that ships a loose
+`Manual install/` beside the tool's `OIV installer/` presents them as one
+choice instead of unrelated folders. Verified on CityLights: the option tree now
+lists both delivery folders beside the four per-method Low/Medium LOD choices
+(10 options; previously 8 LOD-only). The package's HPS-vs-LED light sets remain
+invisible because the labels exist only in readme prose; the readme-enumerated
+option-set insight is the remaining F59 item. Tests 429 unit + 25 smoke, gate
+held at 400 blocking findings.

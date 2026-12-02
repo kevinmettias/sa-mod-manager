@@ -170,6 +170,15 @@
     }
 
     #[test]
+    fn manual_install_and_tool_installer_are_one_delivery_choice()
+    {
+        let manual = variant_family_key("Manual install");
+        assert_eq!(manual, variant_family_key("OIV installer"));
+        assert_eq!(manual, Some("kind:install-mode".to_string()));
+        assert!(variant_family_key("Screenshots").is_none());
+    }
+
+    #[test]
     fn readme_fuses_multiline_install_paragraph_context()
     {
         let root = test_root("readme_multiline_context");

@@ -1055,7 +1055,7 @@ remainder as the source path and the game-relative tail as the target, with the
 folder name kept as evidence. Not implemented; the current routing is correct
 on this package.
 
-### F59. Readme-prose install choices are not detected (open)
+### F59. Readme-prose install choices are not detected (partly fixed)
 
 `D:/GTA 5/Graphics/f94ec8-citylights1_3.7z` ships every combination of HPS or
 LED lights × Low/Medium LOD × Manual install or OIV installer, and its readme
@@ -1069,10 +1069,19 @@ Two generalizable gaps: (a) a readme sentence that enumerates "two/three/N
 main … options, X and Y" names alternatives the folder vocabulary does not
 know (a prose counterpart of the `readme.choice-table` insight); (b) an
 install-method pair named `Manual install` / `OIV installer` is an install
-mode just like wrapper/injector, but the marker list only knows `.oiv`-less
-runtimes. Proposed layer: extend the install-mode vocabulary with
-`installer`/`manual` and add a readme-enumerated option-set insight that
-matches the named labels to sibling folders.
+mode just like wrapper/injector, but the marker list only knew runtimes.
+
+Fixed (b) at the variant-family vocabulary: `manual`, `install` and
+`installer` join the install-mode markers, so sibling delivery folders are one
+choice. Verified on the package: the option tree now lists
+`CityLights by VisualParadox/Manual install` and `…/OIV installer` beside the
+four per-method LOD choices (10 options). Unit test covers the pair.
+
+Still open (a): HPS vs LED remains invisible — the labels are only stated in
+readme prose ("two main different install options, HPS (4139 lights) and LED
+(4421 lights)"), which no folder vocabulary knows. Proposed layer: a
+readme-enumerated option-set insight that matches the named labels to sibling
+folders.
 
 ## Open GTA IV findings
 

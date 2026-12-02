@@ -601,6 +601,11 @@ fn variant_family_key(folder: &str) -> Option<String>
                 // dgVoodoo): a wrapper DLL and an injector are one choice.
                 | "wrapper"
                 | "injector"
+                // Delivery method stated as a folder: a loose manual install
+                // beside the tool's own installer (OIV, package installer).
+                | "manual"
+                | "install"
+                | "installer"
         )
     });
     if is_install_mode
