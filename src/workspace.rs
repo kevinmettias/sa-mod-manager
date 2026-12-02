@@ -44,7 +44,7 @@ mod wrap;
 pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
 pub(crate) use profile_patch::{
     AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
-    export_profile_patches, import_profile_patches, list_profile_patches,
+    export_profile_patches, import_profile_patches, list_profile_patches, merge_patch_document,
     preview_profile_patch,
 };
 pub(crate) use load_order::{

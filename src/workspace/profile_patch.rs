@@ -215,18 +215,41 @@ pub(crate) fn import_profile_patches(
         .with_context(|| format!("read patch file {}", path.display()))?;
     let document: serde_json::Value = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid patch file {}: {err}", path.display())))?;
-    let Some(imported) = document.get("patches").and_then(serde_json::Value::as_object) else {
+    if document
+        .get("patches")
+        .and_then(serde_json::Value::as_object)
+        .is_none()
+    {
         return Err(AppError::Usage(format!(
             "patch file {} has no `patches` object",
             path.display()
         )));
-    };
-    // Validate exactly as the runner will read them.
-    let mut validation: BTreeMap<String, serde_json::Value> = BTreeMap::new();
-    for (target, operations) in imported
-    {
-        validation.insert(target.clone(), operations.clone());
     }
+    return merge_patch_document(game_root, profile_name, &document, replace);
+}
+
+/// Merge an in-memory patch document (the portable shape) into a profile,
+/// validating every operation exactly as the runner will read it. Returns the
+/// number of targets merged.
+pub(crate) fn merge_patch_document(
+    game_root: &Path,
+    profile_name: &str,
+    document: &serde_json::Value,
+    replace: bool,
+) -> Result<usize, AppError>
+{
+    let Some(imported) = document.get("patches").and_then(serde_json::Value::as_object) else {
+        return Err(AppError::Usage(
+            "patch document has no `patches` object".to_string(),
+        ));
+    };
+    // Validate exactly as the runner will read them: the parser expects the
+    // profile's `extra` map, whose `patches` key holds target → operations.
+    let mut validation: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    validation.insert(
+        "patches".to_string(),
+        serde_json::Value::Object(imported.clone()),
+    );
     parse_profile_patches(&validation)?;
 
     let mut profile = read_profile(game_root, profile_name)?;
@@ -495,6 +518,33 @@ armor=100
                 .map(Vec::len),
             Some(1)
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn merge_patch_document_validates_and_merges()
+    {
+        let root = fixture("merge-document");
+        let document = serde_json::json!({
+            "version": 1,
+            "patches": {
+                "data/x.ini": [{"op": "set-key", "key": "a", "value": "1"}]
+            }
+        });
+        assert_eq!(
+            merge_patch_document(&root, "stress", &document, false).expect("merge"),
+            1
+        );
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+
+        // An invalid operation is refused and writes nothing.
+        let bad = serde_json::json!({
+            "patches": {"data/x.ini": [{"op": "explode"}]}
+        });
+        assert!(merge_patch_document(&root, "stress", &bad, false).is_err());
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

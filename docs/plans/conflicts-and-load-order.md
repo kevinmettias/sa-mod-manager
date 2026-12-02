@@ -154,7 +154,10 @@ patch:
    labelled separately. `explain <target> --patch-template` turns the diff into
    a portable patch document (`set-key` per overridden key, carrying the losing
    provider's value) in the exact shape `profile-import-patches` reads — a
-   conflict can become a reviewed patch without hand-writing offsets.
+   conflict can become a reviewed patch without hand-writing offsets. The mod
+   details **Conflicts tab** has the same action per overwritten file as a
+   “Keep mine” button, which builds the same template restricted to that mod's
+   losing values and merges it into the selected profile.
 2. **Done (first slice)**: `LoadOrderConstraint` + stable topological solver
    (`planning/load_order.rs`), fed by the SA catalog's `priority_above` rules
    and each mod config's `priority_above` list. `load-order [profile]

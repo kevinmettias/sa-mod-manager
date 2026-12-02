@@ -302,6 +302,14 @@ Minecraft packs.
 report state now counts each mod's manual steps (external-tool files) in the
 JSON, so the durable state record shows what still needs OpenIV/patcher work.
 
+A UI conflict-patch pass put the same bridge in the mod details Conflicts tab:
+each overwritten file has a "Keep mine" button that builds the patch template
+restricted to this mod's losing values and merges it into the selected profile
+through a new reusable `merge_patch_document` API. Writing its test exposed a
+real validation hole in the portable importer — the target map was passed to
+`parse_profile_patches` without a `patches` key, so operations were never
+validated; fixed, and an invalid operation now refuses with nothing written.
+
 A conflict-to-patch pass connected analysis to the patch layer:
 `explain <target> --patch-template` emits a portable patch document whose
 `set-key` operations carry the losing provider's values for every key the

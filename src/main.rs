@@ -105,7 +105,7 @@ mod prelude
         plan_load_order, ConstraintReport, OrderedMod,
         AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
         export_profile_patches, import_profile_patches, list_profile_patches,
-        preview_profile_patch,
+        merge_patch_document, preview_profile_patch,
         create_profile, delete_profile,
         explain_target_with_diff, learn_bootstrap_baseline, patch_template_for_target,
         collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,

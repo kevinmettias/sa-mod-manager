@@ -143,24 +143,27 @@ impl SanAndreasModUi
             RUNNING_STATUS_BLUE,
         );
         let lose_color = ui.visuals().warn_fg_color;
+        let mut keep: Option<String> = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 egui::Grid::new("mod_info_conflicts")
                     .striped(true)
-                    .num_columns(MODLOADER_GRID_COLUMNS)
+                    .num_columns(MODLOADER_GRID_COLUMNS + 1)
                     .min_col_width(LOG_PREVIEW_GRID_MIN_COL_WIDTH)
                     .show(ui, |ui| {
                         ui.strong("File");
                         ui.strong("This mod");
                         ui.strong("Winner");
+                        ui.strong("");
                         ui.end_row();
                         for entry in &conflicts
                         {
                             let claims = winner_claims(&winners, &entry.target);
                             let winner = pick_effective_winner(&entry.providers, &claims);
                             ui.monospace(&entry.target);
-                            if winner.as_deref() == Some(id)
+                            let wins = winner.as_deref() == Some(id);
+                            if wins
                             {
                                 ui.colored_label(win_color, "wins");
                             }
@@ -169,12 +172,29 @@ impl SanAndreasModUi
                                 ui.colored_label(lose_color, "overwritten");
                             }
                             ui.label(
-                                winner.unwrap_or_else(|| "none (winner override)".to_string()),
+                                winner.clone().unwrap_or_else(|| "none (winner override)".to_string()),
                             );
+                            if wins
+                            {
+                                ui.label("");
+                            }
+                            else if ui
+                                .small_button("Keep mine")
+                                .on_hover_text(
+                                    "Write this mod's differing values as a profile patch that runs after all copies",
+                                )
+                                .clicked()
+                            {
+                                keep = Some(entry.target.clone());
+                            }
                             ui.end_row();
                         }
                     });
             });
+        if let Some(target) = keep
+        {
+            self.keep_conflict_values(id, &target);
+        }
     }
 
     fn mod_details_roots_tab(&mut self, ui: &mut egui::Ui, id: &str)

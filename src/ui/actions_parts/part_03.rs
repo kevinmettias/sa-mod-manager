@@ -687,6 +687,63 @@ impl SanAndreasModUi
         self.refresh();
     }
 
+    /// Keep this mod's differing values for one conflicted file: build the same
+    /// patch template `explain --patch-template` prints, restricted to this
+    /// mod's losing lines, and merge it into the profile.
+    pub(super) fn keep_conflict_values(&mut self, mod_id: &str, target: &str)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let explanation = match explain_target_with_diff(&game_root, &profile, target, true)
+        {
+            Ok(explanation) => explanation,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let Some(matched) = explanation
+            .matches
+            .iter()
+            .find(|matched| matched.target.eq_ignore_ascii_case(target))
+        else {
+            self.status = format!("no conflict explanation for {target}");
+            return;
+        };
+        let differences: Vec<_> = matched
+            .differences
+            .iter()
+            .filter(|difference| difference.role == "loser" && difference.mod_id == mod_id)
+            .cloned()
+            .collect();
+        if differences.is_empty()
+        {
+            self.status = format!("{mod_id} has no differing values in {target}");
+            return;
+        }
+        let document = patch_template_for_target(&matched.target, &differences);
+        let operations = document
+            .get("patches")
+            .and_then(|patches| patches.get(&matched.target))
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0);
+        match merge_patch_document(&game_root, &profile, &document, false)
+        {
+            Ok(_) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "{profile}: kept {operations} value(s) from {mod_id} in {}",
+                    matched.target
+                );
+                self.refresh();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     /// Remove every patch operation for one target (the target stays in the
     /// editor so another operation can be added to it).
     pub(super) fn remove_profile_patches_for_target(&mut self, target: &str)
