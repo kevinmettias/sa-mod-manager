@@ -601,6 +601,22 @@ impl SanAndreasModUi
                     self.mix_preset_from_inputs();
                 }
             });
+            ui.horizontal(|ui| {
+                ui.add_sized(
+                    [WIDE_FIELD_WIDTH, ROW_HEIGHT],
+                    egui::TextEdit::singleline(&mut self.inputs.preset_plan)
+                        .hint_text("recipe file (preset mix-plan JSON)"),
+                );
+                if ui
+                    .button("Apply recipe")
+                    .on_hover_text(
+                        "Record every pick's settings from the recipe, in order (later picks win)",
+                    )
+                    .clicked()
+                {
+                    self.mix_preset_from_recipe();
+                }
+            });
             if let Some(difference) = self.preset_diff.as_ref()
             {
                 ui.separator();

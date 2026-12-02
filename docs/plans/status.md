@@ -2846,3 +2846,12 @@ itself. Verified live on GTA V: a second consecutive prepare produced a
 removed. Probe journals, backup sets and scratch JSON were deleted. Unit test
 covers identical and changed single-file roots. Tests 533 unit + 50 smoke;
 clippy 0; gate 397.
+
+The Play panel's **Preset remix** section can apply a `preset mix-plan` recipe:
+a **recipe file** field plus **Apply recipe** reads the versioned document and
+records each pick's settings in order through `mix_profile_preset_plan`, the
+same engine the CLI and smoke tests exercise. A tick probe also confirmed the
+incremental single-file behavior on GTA IV: a second consecutive
+`prepare-run` journaled only 6 state lines (4 copies across the two genuine
+`handling.dat`/`hud.dat` conflicts) instead of 34; both probe journals and
+backup sets were cleaned up. Tests 533 unit + 50 smoke; clippy 0; gate 397.

@@ -152,6 +152,8 @@ pub(super) struct UiInputs
     pub(super) preset_target: String,
     pub(super) preset_from: String,
     pub(super) preset_only: String,
+    /// A `preset mix-plan` recipe file naming several losing providers.
+    pub(super) preset_plan: String,
     /// OpenIV package builder inputs (GTA IV): chosen mod, target .rpf and the
     /// destination folder inside that archive.
     pub(super) oiv_mod_id: String,

@@ -44,6 +44,7 @@ impl SanAndreasModUi
                 preset_target: String::new(),
                 preset_from: String::new(),
                 preset_only: String::new(),
+                preset_plan: String::new(),
                 oiv_mod_id: String::new(),
                 oiv_archive: "update/update.rpf".to_string(),
                 oiv_destination: String::new(),

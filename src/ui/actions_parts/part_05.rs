@@ -655,4 +655,53 @@ impl SanAndreasModUi
             Err(err) => self.record_error(err),
         }
     }
+    /// Apply a `preset mix-plan` recipe to the deployed config: each pick names
+    /// a losing provider and optional selectors, recorded in recipe order so a
+    /// later pick wins for a key more than one provider changes.
+    pub(super) fn mix_preset_from_recipe(&mut self)
+    {
+        let target = self.inputs.preset_target.trim().to_string();
+        let plan_path = self.inputs.preset_plan.trim().to_string();
+        if target.is_empty() || plan_path.is_empty()
+        {
+            self.status = "preset recipe needs a target and a recipe file".to_string();
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let picks = match read_preset_mix_plan(Path::new(&plan_path))
+        {
+            Ok(picks) => picks,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let request = MixProfilePresetPlanRequest {
+            game_root: &game_root,
+            profile: &profile,
+            target: &target,
+            picks: &picks,
+            dry_run: false,
+        };
+        match mix_profile_preset_plan(request)
+        {
+            Ok(plan) => self.preset_recipe_recorded(&profile, plan),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    fn preset_recipe_recorded(&mut self, profile: &str, plan: PresetProfileMixPlan)
+    {
+        let operations = plan.operations;
+        let picks = plan.picks.len();
+        let target = plan.target;
+        self.last_error = None;
+        self.status = format!(
+            "{profile}: recorded {operations} setting(s) from {picks} provider(s) in {target}"
+        );
+        self.refresh();
+    }
+
 }

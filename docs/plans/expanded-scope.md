@@ -173,6 +173,10 @@ each differing setting with both values and line numbers, and every row has a
 **Mix into patches** applies the comma-separated selectors from the form (or
 every shared setting when empty). It drives the same `diff_profile_preset` /
 `mix_profile_preset` engine the CLI smoke-tests, with no new mixing rules.
+The same section now has a **recipe file** field and an **Apply recipe**
+button for `preset mix-plan` documents: each pick's provider and selectors are
+recorded in order through `mix_profile_preset_plan`, so a multi-provider remix
+assembled on the command line can be replayed from the UI.
 
 Next slice for E2: recognizing ENB's non-`=` files (e.g. `enblocal.ini` is
 plain ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already
