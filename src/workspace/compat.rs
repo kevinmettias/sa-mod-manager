@@ -3235,7 +3235,7 @@ pub(crate) fn patch_template_for_target(
 ) -> serde_json::Value
 {
     let mut operations: Vec<serde_json::Value> = Vec::new();
-    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut seen: BTreeSet<(Option<String>, String, String)> = BTreeSet::new();
     for difference in differences.iter().filter(|item| item.role == "loser")
     {
         for pair in pair_lines_by_key(&difference.winner_lines, &difference.loser_lines)
@@ -3246,15 +3246,20 @@ pub(crate) fn patch_template_for_target(
             let Some((key, value)) = key_value_of_line(&loser.text) else {
                 continue;
             };
-            if !seen.insert((key.clone(), value.clone()))
+            if !seen.insert((loser.section.clone(), key.clone(), value.clone()))
             {
                 continue;
             }
-            operations.push(serde_json::json!({
+            let mut operation = serde_json::json!({
                 "op": "set-key",
                 "key": key,
                 "value": value,
-            }));
+            });
+            if let Some(section) = &loser.section
+            {
+                operation["section"] = serde_json::Value::String(section.clone());
+            }
+            operations.push(operation);
         }
     }
     return serde_json::json!({
@@ -3266,12 +3271,22 @@ pub(crate) fn patch_template_for_target(
 /// A one-setting patch document for a key/value line the user chose to keep
 /// from a losing provider — the same `set-key` shape `profile-import-patches`
 /// reads, so the Conflicts tab's per-line action and the bulk template agree.
-pub(crate) fn single_value_patch_document(target: &str, key: &str, value: &str) -> serde_json::Value
+pub(crate) fn single_value_patch_document(
+    target: &str,
+    key: &str,
+    value: &str,
+    section: Option<&str>,
+) -> serde_json::Value
 {
+    let mut operation = serde_json::json!({ "op": "set-key", "key": key, "value": value });
+    if let Some(section) = section
+    {
+        operation["section"] = serde_json::Value::String(section.to_string());
+    }
     let mut targets = serde_json::Map::new();
     targets.insert(
         target.to_string(),
-        serde_json::json!([{ "op": "set-key", "key": key, "value": value }]),
+        serde_json::json!([operation]),
     );
     let mut document = serde_json::Map::new();
     document.insert("version".to_string(), serde_json::json!(1));
@@ -3402,20 +3417,24 @@ mod patch_template_tests
                     LineAt {
                         line: 2,
                         text: "APC 13000 4.5".to_string(),
+                        section: None,
                     },
                     LineAt {
                         line: 3,
                         text: "Volume=0.5".to_string(),
+                        section: Some("Handling".to_string()),
                     },
                 ],
                 loser_lines: vec![
                     LineAt {
                         line: 2,
                         text: "APC 13000 2.5".to_string(),
+                        section: None,
                     },
                     LineAt {
                         line: 3,
                         text: "Volume=0.8".to_string(),
+                        section: Some("Handling".to_string()),
                     },
                 ],
             },
@@ -3431,6 +3450,12 @@ mod patch_template_tests
         assert!(operations.iter().any(|operation| {
             operation["key"] == "Volume" && operation["value"] == "0.8"
         }));
+        assert!(
+            operations.iter().any(|operation| {
+                operation["key"] == "Volume" && operation["section"] == "Handling"
+            }),
+            "a sectioned setting keeps its section so the patch cannot rewrite every copy: {operations:?}"
+        );
         assert!(operations
             .iter()
             .all(|operation| operation["op"] == "set-key"));
@@ -3502,6 +3527,7 @@ mod single_value_patch_tests
             "modloader/shared/settings.ini",
             "quality",
             "2",
+            Some("GENERAL"),
         );
         let extra: BTreeMap<String, serde_json::Value> = document
             .as_object()
@@ -3518,6 +3544,10 @@ mod single_value_patch_tests
         assert_eq!(operation["op"], "set-key");
         assert_eq!(operation["key"], "quality");
         assert_eq!(operation["value"], "2");
+        assert_eq!(
+            operation["section"], "GENERAL",
+            "a sectioned line keeps its section in the patch"
+        );
     }
 }
 

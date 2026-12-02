@@ -148,7 +148,10 @@ patch:
 1. **Done**: `explain --diff` per-provider source + text/INI line differences;
    winner/skip/ignore remain the automatic controls. Changed lines on the two
    sides are paired by key — the text before `=`/`:` when present, otherwise
-   the first whitespace-separated token — so a config record reads as one
+   the first whitespace-separated token — and, when the file uses `[Section]`
+   headers, by `Section/Key`, so a key repeated under two sections never pairs
+   across them and every generated `set-key` carries its section. A config
+   record reads as one
    `override \`APC\`: winner L89 … / loser L92 …` block (verified on the live
    GTA IV `handling.dat` conflict), with winner-only and loser-only lines
    labelled separately. `explain <target> --patch-template` turns the diff into

@@ -2795,3 +2795,15 @@ and all 21 review overrides, `cleanup-run` rolled the 27-file probe back
 completely, doctor stayed clean, and the probe journal was removed. Unit test
 asserts the report names a real journal for a materializing run; the smoke
 suite parses the CLI JSON. Tests 527 unit + 50 smoke; clippy 0; gate 397.
+
+Line-level conflict evidence is now section-aware. Config diffs track the
+enclosing `[Section]`, so uniqueness and pairing use `Section/Key` (bare keys
+for section-less files), reports label overrides as `general/hrtf`, and the
+generated `set-key` operations from `explain --patch-template`, "Keep mine" and
+the UI "Take mine" button carry the section — previously such a patch rewrote
+every copy of the key in the file, which is wrong for INI configs that repeat a
+key under two sections. Real verification on the SA `alsoft.ini` conflict:
+`conflicts --diff` prints section-qualified overrides and
+`explain --patch-template` emits `section: "general"` for `hrtf` and
+`sources`. Unit tests cover section-scoped uniqueness, pairing and both patch
+document builders. Tests 529 unit + 50 smoke; clippy 0; gate 397.

@@ -1,11 +1,15 @@
 use crate::prelude::*;
 
-/// One line of a text file and its 1-based line number.
+/// One line of a text file and its 1-based line number. `section` names the
+/// `[Section]` the line sits in, when the file uses INI-style headers, so two
+/// equal keys in different sections never pair as one override.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct LineAt
 {
     pub(crate) line: usize,
     pub(crate) text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) section: Option<String>,
 }
 
 /// Lines that exist in `left` but nowhere in `right` (first occurrence only),
@@ -39,28 +43,80 @@ fn is_ignorable_line(line: &str, skip_comments: bool) -> bool
 
 fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
 {
-    let right_lines: BTreeSet<&str> = right
-        .lines()
-        .map(str::trim)
-        .filter(|line| !is_ignorable_line(line, skip_comments))
-        .collect();
-    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let right_lines = sectioned_identities(right, skip_comments);
+    let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut unique = Vec::new();
+    let mut section: Option<String> = None;
     for (index, line) in left.lines().enumerate()
     {
         let trimmed = line.trim();
+        if let Some(name) = section_header_name(trimmed)
+        {
+            section = Some(name);
+        }
         if is_ignorable_line(trimmed, skip_comments)
-            || right_lines.contains(trimmed)
-            || !seen.insert(trimmed)
+        {
+            continue;
+        }
+        let identity = line_identity(section.as_deref(), trimmed, skip_comments);
+        if right_lines.contains(&identity) || !seen.insert(identity)
         {
             continue;
         }
         unique.push(LineAt {
             line: index + 1,
             text: trimmed.to_string(),
+            section: section.clone(),
         });
     }
     return unique;
+}
+
+/// The identities of every non-ignorable line, keyed with its section when the
+/// comparison is a config one. A settings file may legally repeat a key under
+/// different sections; those lines are different settings, not the same one.
+fn sectioned_identities(text: &str, skip_comments: bool) -> BTreeSet<String>
+{
+    let mut identities = BTreeSet::new();
+    let mut section: Option<String> = None;
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if let Some(name) = section_header_name(trimmed)
+        {
+            section = Some(name);
+        }
+        if is_ignorable_line(trimmed, skip_comments)
+        {
+            continue;
+        }
+        identities.insert(line_identity(section.as_deref(), trimmed, skip_comments));
+    }
+    return identities;
+}
+
+fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> String
+{
+    if !skip_comments
+    {
+        return line.to_string();
+    }
+    let Some(section) = section else
+    {
+        return line.to_string();
+    };
+    return format!("{section}\u{0}{line}");
+}
+
+/// The `[Section]` name a trimmed line introduces, if it is a header.
+fn section_header_name(line: &str) -> Option<String>
+{
+    let inner = line.strip_prefix('[')?.strip_suffix(']')?.trim();
+    if inner.is_empty()
+    {
+        return None;
+    }
+    return Some(inner.to_string());
 }
 
 /// One changed line from each side, paired by key when both sides carry it.
@@ -73,23 +129,26 @@ pub(crate) struct LinePair
 }
 
 /// Pair changed lines by their key: the text before `=`/`:` when present,
-/// otherwise the first whitespace-separated token. Config records (`APC 13000.0
-/// ...`) and settings (`format=float32`) then read as "winner overrides this
-/// record" instead of two unrelated line numbers a reader must match by eye.
+/// otherwise the first whitespace-separated token. A line inside an INI section
+/// pairs only with the same key in the same section. Config records (`APC
+/// 13000.0 ...`) and settings (`format=float32`) then read as "winner overrides
+/// this record" instead of two unrelated line numbers a reader must match by
+/// eye.
 pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<LinePair>
 {
     let mut loser_by_key: BTreeMap<String, &LineAt> = BTreeMap::new();
     for line in loser
     {
-        loser_by_key.entry(line_key(&line.text)).or_insert(line);
+        loser_by_key
+            .entry(pair_identity(line))
+            .or_insert(line);
     }
-    let winner_keys: BTreeSet<String> =
-        winner.iter().map(|line| line_key(&line.text)).collect();
+    let winner_keys: BTreeSet<String> = winner.iter().map(pair_identity).collect();
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut pairs = Vec::new();
     for line in winner
     {
-        let key = line_key(&line.text);
+        let key = pair_identity(line);
         let paired = loser_by_key
             .get(&key)
             .filter(|_| !used.contains(&key))
@@ -106,7 +165,7 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
     }
     for line in loser
     {
-        let key = line_key(&line.text);
+        let key = pair_identity(line);
         if winner_keys.contains(&key)
         {
             continue;
@@ -118,6 +177,18 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
         });
     }
     return pairs;
+}
+
+/// A changed line's identity for pairing: `Section/Key` when the line sits in
+/// an INI section, the bare key otherwise.
+fn pair_identity(line: &LineAt) -> String
+{
+    let key = line_key(&line.text);
+    return match &line.section
+    {
+        Some(section) => format!("{section}/{key}"),
+        None => key,
+    };
 }
 
 fn line_key(text: &str) -> String
@@ -219,6 +290,55 @@ mod tests
     fn duplicates_report_the_first_line_and_blank_lines_are_ignored()
     {
         let unique = lines_unique_to("a\n\nb\na\n", "b\n");
-        assert_eq!(unique, vec![LineAt { line: 1, text: "a".to_string() }]);
+        assert_eq!(
+            unique,
+            vec![LineAt {
+                line: 1,
+                text: "a".to_string(),
+                section: None,
+            }]
+        );
+    }
+
+    #[test]
+    fn config_lines_are_unique_within_their_section()
+    {
+        let left = "[A]\nkey=1\n[B]\nkey=1\n";
+        let right = "[A]\nkey=1\n";
+        let unique = config_lines_unique_to(left, right);
+        let repeated = unique
+            .iter()
+            .find(|line| line.text == "key=1")
+            .expect("the [B] copy is not satisfied by the [A] copy");
+        assert_eq!(repeated.section.as_deref(), Some("B"));
+        let header = unique
+            .iter()
+            .find(|line| line.text == "[B]")
+            .expect("the missing section header is reported");
+        assert_eq!(header.section.as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn settings_pair_only_inside_the_same_section()
+    {
+        let winner = "[A]\nkey=1\n[B]\nkey=2\n";
+        let loser = "[A]\nkey=3\n[B]\nkey=2\n";
+        let pairs = pair_lines_by_key(
+            &config_lines_unique_to(winner, loser),
+            &config_lines_unique_to(loser, winner),
+        );
+        let section_pair = pairs
+            .iter()
+            .find(|pair| pair.key == "A/key")
+            .expect("the changed [A] key is paired by section and key");
+        assert_eq!(
+            section_pair.winner.as_ref().expect("winner line").line,
+            2
+        );
+        assert_eq!(section_pair.loser.as_ref().expect("loser line").line, 2);
+        assert!(
+            !pairs.iter().any(|pair| pair.key == "key"),
+            "a bare key must not pair across sections: {pairs:?}"
+        );
     }
 }

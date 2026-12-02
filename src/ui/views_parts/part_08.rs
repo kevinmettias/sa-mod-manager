@@ -268,25 +268,25 @@ impl SanAndreasModUi
         {
             self.load_conflict_values(id, &target);
         }
-        if let Some((target, line_text)) = take
+        if let Some((target, line_text, section)) = take
         {
-            self.keep_conflict_line(&target, &line_text);
+            self.keep_conflict_line(&target, &line_text, section.as_deref());
         }
     }
 
     /// Inline evidence for one conflicted file: the keyed lines this mod sets
     /// that the winner overrides, capped so a large token table cannot flood
     /// the tab while it stays readable at a glance. Returns the line whose
-    /// "Take mine" button was clicked as `(target, line text)`.
+    /// "Take mine" button was clicked as `(target, line text, section)`.
     fn mod_details_conflict_preview(
         ui: &mut egui::Ui,
         target: &str,
         differences: &[ProviderDifference],
-    ) -> Option<(String, String)>
+    ) -> Option<(String, String, Option<String>)>
     {
         ui.separator();
         ui.strong(format!("This mod's values in {target}"));
-        let mut take: Option<(String, String)> = None;
+        let mut take: Option<(String, String, Option<String>)> = None;
         let mut shown = 0;
         for difference in differences
         {
@@ -305,6 +305,11 @@ impl SanAndreasModUi
                 let key = key_value_of_line(&loser.text)
                     .map(|(key, _)| key)
                     .unwrap_or_else(|| loser.text.trim().to_string());
+                let label = match &loser.section
+                {
+                    Some(section) => format!("[{section}] {key}"),
+                    None => key,
+                };
                 ui.horizontal(|ui| {
                     let take_clicked = ui
                         .small_button("Take mine")
@@ -314,10 +319,14 @@ impl SanAndreasModUi
                         .clicked();
                     if take_clicked
                     {
-                        take = Some((target.to_string(), loser.text.clone()));
+                        take = Some((
+                            target.to_string(),
+                            loser.text.clone(),
+                            loser.section.clone(),
+                        ));
                     }
                     ui.monospace(format!(
-                        "override `{key}`: winner L{} {} / mine L{} {}",
+                        "override `{label}`: winner L{} {} / mine L{} {}",
                         winner.line, winner.text, loser.line, loser.text
                     ));
                 });

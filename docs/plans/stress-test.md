@@ -1945,3 +1945,24 @@ in-place path survives with no missing entries. Real re-run: 65 mods,
 `imported 0, kept existing 65, in-place sources kept 1, missing 0`. The temp
 profile and bundle were deleted afterwards. Tests 526 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F87. Line pairing and "Keep mine" ignored INI sections (fixed)
+
+Reviewing the real `alsoft.ini` conflict (winner nextgen weapon sounds,
+loser earshotmod) showed both files use `[Section]` headers around their
+settings. The conflict diff paired changed lines by bare key and labelled them
+by key alone, and the "Keep mine"/patch-template path built `set-key` with no
+section — which the patch engine applies to every matching line in the file.
+A config that legally repeats a key under two sections would therefore pair
+the wrong lines and rewrite every copy instead of the chosen one.
+
+Config comparisons now track the enclosing section: uniqueness and pairing are
+keyed by `Section/Key` (a bare key when the file uses no sections), lines carry
+their section in text and JSON reports, and generated `set-key` operations
+include the section, so a sectioned value is patched where it lives. Real
+evidence: `conflicts --diff` now prints `override `general/hrtf`` and
+`override `general/sources`` for alsoft, and `explain alsoft.ini
+--patch-template` emits `{"key":"hrtf","section":"general",…}` instead of a
+section-less operation. Unit tests cover section-scoped uniqueness, pairing and
+the template/single-value documents. Tests 529 unit + 50 smoke; clippy 0;
+gate 397.
