@@ -1967,3 +1967,19 @@ allowed, the machine-applicable fixes applied to 23 files (field shorthand,
 file ends) and the warning count fell from ~1,625 to 22, with `cargo build`
 warning-free, the suite green (484 unit + 46 smoke) and the gate unchanged at
 398.
+
+The last 22 clippy warnings are gone by hand rather than by suppression. The
+remaining classes were real: c-string literals in `game_launch.rs`
+(`c"kernel32.dll"` instead of byte-slicing), `.get(k).is_none()` in tests
+replaced with `!contains_key(k)`, struct-literal construction in place of
+`Default`-then-assign, `filter_map`→`map` where the iterator yielded `(bool,
+path)` pairs, `std::slice::from_ref` for a one-element slice, `contains` over
+`iter().any`, and guard-clause rewrites in `settings_parts/part_02.rs` and
+`workspace/doctor.rs`. `wrong_self_convention` was allowed as house style
+(copy enums and small test states read better consumed by value). The
+`usage_coverage_tests` module (every dispatched command must have a usage
+line) moved from the end of `part_01.rs` to the end of `part_06.rs`, the
+last-included CLI chunk, so it adds no orphan-module finding. Result:
+`cargo build` and `cargo clippy --all-targets` at zero warnings, 484 unit +
+46 smoke green, gate back to 398 blocking. Baseline is now zero clippy
+warnings, so any new one is a regression rather than noise.
