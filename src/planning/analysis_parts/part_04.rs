@@ -389,6 +389,7 @@ fn classify_entries(report: &mut PackageReport)
     mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
+    mark_replace_only_delivery_hint(&report.entries, adapter, &mut state);
     let variant_tokens = adapter
         .map(GameAdapterId::variant_folder_tokens)
         .unwrap_or(&[]);
@@ -464,6 +465,53 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
         state.option_roots.extend(folders.iter().cloned());
         state.context_hints.insert(
             "mutually exclusive variant folders detected; include one with --include or the profile option list".to_string(),
+        );
+    }
+}
+
+/// GTA V vehicle packages ship replacement content, add-on content, or both.
+/// When only replacement folders exist, say so: the manager installs them as
+/// replacements, and add-on delivery needs the author's add-on pack or an
+/// OpenIV-built `dlc.rpf` — conversion is not something a copy can do.
+fn mark_replace_only_delivery_hint(
+    entries: &[PackageEntry],
+    adapter: Option<GameAdapterId>,
+    state: &mut EntryClassificationState,
+)
+{
+    if adapter != Some(GameAdapterId::GtaV)
+    {
+        return;
+    }
+    let mut families: BTreeMap<String, (bool, bool)> = BTreeMap::new();
+    for path in package_folder_paths(entries)
+    {
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        let Some(name) = parts.last() else {
+            continue;
+        };
+        let tokens: Vec<String> = name
+            .to_ascii_lowercase()
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .filter(|token| !token.is_empty())
+            .map(str::to_string)
+            .collect();
+        let is_replace = tokens.iter().any(|token| matches!(token.as_str(), "replace" | "replacement"));
+        let is_addon = tokens.iter().any(|token| token == "addon")
+            || tokens.windows(2).any(|pair| pair == ["add", "on"]);
+        if !is_replace && !is_addon
+        {
+            continue;
+        }
+        let parent = parts[..parts.len() - 1].join("/");
+        let family = families.entry(parent).or_default();
+        family.0 = family.0 || is_replace;
+        family.1 = family.1 || is_addon;
+    }
+    if families.values().any(|(replace, addon)| *replace && !*addon)
+    {
+        state.context_hints.insert(
+            "replace-only vehicle content: installed as a replacement; add-on delivery needs the author's add-on pack or an OpenIV-built dlc.rpf (not converted automatically)".to_string(),
         );
     }
 }

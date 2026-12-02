@@ -1161,3 +1161,14 @@ name pattern, sampled in text and full in JSON. Verified on the real SA stress
 profile (1,647 texture assets with their providers), with family filtering and
 the JSON listing covered in the compose smoke test. Tests 451 unit + 29 smoke,
 gate held at 400 blocking findings.
+
+E4's analysis slice landed and its conversion question was decided: analysis
+now emits a replace-only delivery hint for GTA V packages that offer
+`[Replace]`-style folders with no add-on sibling in the same family — stating
+that the content installs as a replacement and that add-on delivery needs the
+author's add-on pack or an OpenIV-built `dlc.rpf`. Automatic replace→add-on
+conversion is decided against: the add-on layout is an archive plus
+registration data, a repack operation the manager does not do; packages that
+ship both already surface the choice. Unit/analysis test covers hint present
+and silent cases; the imported car library ships both variants or add-on only.
+Tests 452 unit + 29 smoke, gate held at 400 blocking findings.

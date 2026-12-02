@@ -174,10 +174,19 @@ other managers expose so imported picks can name the same assets.
 For vehicle/weapon replacements shipped as `Replace`, add-on delivery is often
 possible by wrapping metadata into a `dlcpacks/<name>/` layout. This is
 adapter-territory: GTA V add-on packs need `dlc.rpf`, `setup2.xml`, content
-metadata and `dlclist.xml` registration. A first slice can *report* whether a
-replace-type package's files also match an add-on template shipped in the
-package (many cars ship both), and later generate an add-on scaffold. Never on
-by default; a game adapter feature with explicit user choice.
+metadata and `dlclist.xml` registration. Slice landed: analysis explains replace-only content — when a GTA V package
+offers replacement folders and no add-on sibling in the same family, a
+context hint states that it is installed as a replacement and that add-on
+delivery needs the author's add-on pack or an OpenIV-built `dlc.rpf`.
+Verified by a unit/analysis test (replace-only hint present, both-variant
+package silent) and checked against the imported car library, where every car
+already ships both deliveries or add-on only.
+
+Decision: **no automatic replace→add-on conversion.** The add-on layout is an
+archive (`dlc.rpf`) plus registration data; generating it faithfully is an
+OpenIV/repack operation the manager does not perform. Packages that ship both
+already surface the choice, and replace-only packages get the explicit
+guidance above. Revisit only if a proven `dlc.rpf` packer is integrated.
 
 ### E5. Mod-development workflow (in scope now)
 

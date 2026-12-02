@@ -711,6 +711,50 @@
     }
 
     #[test]
+    fn replace_only_vehicle_delivery_is_explained()
+    {
+        let root = test_root("replace_only_vehicle");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let replace_only = root.join("replace-only.zip");
+        write_zip_package(
+            &replace_only,
+            &[("[Replace]/vehicles.meta", "<xml/>")],
+        );
+        let report = analyze_package(&replace_only, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .context_hints
+                .iter()
+                .any(|hint| hint.contains("replace-only")),
+            "{:?}",
+            report.context_hints
+        );
+
+        let both = root.join("both.zip");
+        write_zip_package(
+            &both,
+            &[
+                ("Car/[Replace]/vehicles.meta", "<xml/>"),
+                ("Car/[Add-On]/dlc.rpf", "PK"),
+            ],
+        );
+        let report = analyze_package(&both, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            !report
+                .context_hints
+                .iter()
+                .any(|hint| hint.contains("replace-only")),
+            "a package shipping both deliveries needs no hint: {:?}",
+            report.context_hints
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn drivev_style_package_separates_install_uninstall_and_destinations()
     {
         // Real shape: E:/Mods/Gta 5/gameplay/ab5ad3-DriveV 7.0 — an Install
