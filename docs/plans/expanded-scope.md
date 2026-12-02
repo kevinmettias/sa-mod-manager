@@ -384,7 +384,9 @@ ergonomic environment", with xvpe providing code injection later.
   undecided; a decision that no longer matches a shared target is reported by
   doctor instead of silently looking resolved. The Steps tab itself offers an
   "apply <mod>" button per provider (the chosen one marked) and a clear button,
-  so the decision can be recorded where the overlap is seen.
+  so the decision can be recorded where the overlap is seen. Preflight also
+  warns when recorded choices no longer match profile content, so a run cannot
+  rely on a decision that has silently gone stale.
 - The rule stays: integrate where a mature tool exists; implement in-house
   where it cannot express the semantics or xvpe can do it better.
 

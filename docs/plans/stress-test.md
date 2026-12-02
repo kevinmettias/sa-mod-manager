@@ -1196,8 +1196,9 @@ the user will apply for one target: the decision shows in `conflicts` and the
 GUI, and preflight's warning counts only targets still undecided (the real
 profile reads 119 undecided after one decision, and the profile round-trips
 byte-identically when the choice is cleared). A decision left behind for a
-target that is no longer shared is stale rather than silently resolved: doctor
-warns with the target and names `step-choice`/`step-unchoice` as the fix.
+target that is no longer shared is stale rather than silently resolved: both
+doctor and preflight warn with the target and name `step-choice`/
+`step-unchoice` as the fix.
 
 ## Open GTA IV findings
 

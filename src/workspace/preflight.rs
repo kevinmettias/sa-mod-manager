@@ -313,6 +313,7 @@ pub(crate) fn preflight_profile_verified(
             "external-tool targets could not be checked against profile content: {err}"
         )),
     }
+    push_stale_step_choice_warning(&mut outcome, game_root, profile_name);
 
     push_declared_findings(&mut outcome, game_root, profile_name);
 
@@ -456,6 +457,31 @@ fn push_shared_step_warning(outcome: &mut PreflightOutcome, report: &ManualStepT
             report.unreadable.len()
         ));
     }
+}
+
+/// Recorded `step_choices` that no longer match profile content do nothing;
+/// preflight names them so a decision is re-recorded before a run.
+fn push_stale_step_choice_warning(
+    outcome: &mut PreflightOutcome,
+    game_root: &Path,
+    profile_name: &str,
+)
+{
+    let Ok(problems) = super::compat::stale_step_choices(game_root, profile_name)
+    else
+    {
+        return;
+    };
+    if problems.is_empty()
+    {
+        return;
+    }
+    let sample: Vec<String> = problems.iter().take(2).cloned().collect();
+    outcome.warnings.push(format!(
+        "{} recorded step choice(s) no longer match profile content; re-record with `step-choice` or clear with `step-unchoice`. Examples: {}",
+        problems.len(),
+        sample.join("; ")
+    ));
 }
 
 /// Package-declared dependencies (Fabric/Forge `depends`/`breaks`) are checked

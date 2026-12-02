@@ -1936,3 +1936,11 @@ changes nothing (six names unmatched), which is the intended safe behaviour when
 the foreign state belongs to another game. The dispatch arm's body was extracted
 into `foreign_apply_command` to keep the match a table (gate back to 398).
 Tests 484 unit + 46 smoke.
+
+Stale external-step decisions now reach the pre-run gate too: preflight warns
+with the count and two examples when recorded `step_choices` no longer match
+profile content, naming `step-choice`/`step-unchoice` as the fix (doctor already
+reported each one). Verified on the real GTA V profile by injecting a decision
+for `update/update.rpf::gone.meta`, seeing the warning, and restoring the
+profile byte-identically; the smoke fixture asserts the preflight warning after
+the doctor finding. Tests 484 unit + 46 smoke; gate at 398.
