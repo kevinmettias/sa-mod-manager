@@ -1,0 +1,513 @@
+use crate::prelude::{
+    AppError, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
+    collect_profile_conflicts, read_mod_config_json, resolve_save_policy, state_directory,
+    unix_now,
+};
+use crate::prelude::{
+    DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+};
+use crate::workspace::{collect_doctor_report, load_profile_for_edit, preflight_profile};
+
+/// How one completion-gate item stands, from measured evidence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum GateStatus
+{
+    Ok,
+    Attention,
+    Blocked,
+    /// The owner must validate it; the manager cannot measure it.
+    Manual,
+    /// Not enough evidence yet (for example, no recorded run).
+    Unknown,
+}
+
+impl GateStatus
+{
+    pub(crate) fn label(self) -> &'static str
+    {
+        return match self
+        {
+            GateStatus::Ok => "ok",
+            GateStatus::Attention => "attention",
+            GateStatus::Blocked => "blocked",
+            GateStatus::Manual => "manual",
+            GateStatus::Unknown => "unknown",
+        };
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct GateItem
+{
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) status: GateStatus,
+    pub(crate) detail: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) evidence: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct GateSummary
+{
+    pub(crate) ok: usize,
+    pub(crate) attention: usize,
+    pub(crate) blocked: usize,
+    pub(crate) manual: usize,
+    pub(crate) unknown: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CompletionGateReport
+{
+    pub(crate) version: u32,
+    pub(crate) game_root: String,
+    pub(crate) adapter: Option<String>,
+    pub(crate) profile: String,
+    pub(crate) generated_unix: u64,
+    pub(crate) items: Vec<GateItem>,
+    pub(crate) summary: GateSummary,
+}
+
+/// The per-game completion gate from the project review, measured where the
+/// manager can measure it and marked manual where only the owner can decide.
+pub(crate) fn collect_completion_gate(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CompletionGateReport, AppError>
+{
+    let profile = load_profile_for_edit(game_root, profile_name)?;
+    let mut items = Vec::new();
+    collect_inventory_items(&profile, &mut items);
+    collect_preflight_item(game_root, profile_name, &mut items);
+    collect_dependency_item(game_root, profile_name, &mut items)?;
+    collect_conflict_item(game_root, profile_name, &mut items)?;
+    collect_deploy_item(game_root, &mut items);
+    collect_save_item(game_root, profile_name, &mut items);
+    push_manual_items(&mut items);
+    let summary = summarize(&items);
+    return Ok(CompletionGateReport {
+        version: 1,
+        game_root: game_root.display().to_string(),
+        adapter: crate::prelude::discover_install_at(game_root)
+            .map(|install| install.adapter.as_str().to_string()),
+        profile: profile_name.to_string(),
+        generated_unix: unix_now(),
+        items,
+        summary,
+    });
+}
+
+fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Vec<GateItem>)
+{
+    let enabled: Vec<&crate::prelude::ProfileModEntry> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .collect();
+    let disabled = profile.mods.len().saturating_sub(enabled.len());
+    let mut review_pending = 0usize;
+    let mut manual_steps = 0usize;
+    let mut bootstrap_roots = 0usize;
+    for entry in &enabled
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else
+        {
+            continue;
+        };
+        if config.review.as_deref() == Some("needs-review")
+        {
+            review_pending += 1;
+        }
+        manual_steps += config.manual_payloads.len();
+        bootstrap_roots += config
+            .install_roots
+            .iter()
+            .filter(|root| root.kind.eq_ignore_ascii_case("bootstrap") && root.enabled)
+            .count();
+    }
+    items.push(GateItem {
+        id: "inventory".to_string(),
+        title: "Mods inventoried and classified".to_string(),
+        status: if review_pending > 0
+        {
+            GateStatus::Attention
+        }
+        else
+        {
+            GateStatus::Ok
+        },
+        detail: format!(
+            "{} enabled, {disabled} disabled; {review_pending} awaiting review",
+            enabled.len()
+        ),
+        evidence: Vec::new(),
+    });
+    items.push(GateItem {
+        id: "requirements".to_string(),
+        title: "Installation requirements and options represented".to_string(),
+        status: if manual_steps > 0
+        {
+            GateStatus::Attention
+        }
+        else
+        {
+            GateStatus::Ok
+        },
+        detail: format!("{manual_steps} manual step(s) carried by enabled packages"),
+        evidence: Vec::new(),
+    });
+    items.push(GateItem {
+        id: "runtime".to_string(),
+        title: "Runtime infrastructure validated".to_string(),
+        status: if bootstrap_roots > 0
+        {
+            GateStatus::Attention
+        }
+        else
+        {
+            GateStatus::Ok
+        },
+        detail: format!(
+            "{bootstrap_roots} runtime/bootstrap root(s) must be installed outside a run"
+        ),
+        evidence: Vec::new(),
+    });
+}
+
+fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
+{
+    let Ok(preflight) = preflight_profile(game_root, profile_name, false) else
+    {
+        items.push(GateItem {
+            id: "preflight".to_string(),
+            title: "Preflight passes".to_string(),
+            status: GateStatus::Unknown,
+            detail: "preflight could not be evaluated".to_string(),
+            evidence: Vec::new(),
+        });
+        return;
+    };
+    items.push(GateItem {
+        id: "preflight".to_string(),
+        title: "Preflight passes".to_string(),
+        status: if preflight.is_blocked()
+        {
+            GateStatus::Blocked
+        }
+        else
+        {
+            GateStatus::Ok
+        },
+        detail: format!(
+            "{} blocker(s), {} warning(s)",
+            preflight.blockers.len(),
+            preflight.warnings.len()
+        ),
+        evidence: preflight.blockers.into_iter().take(5).collect(),
+    });
+}
+
+fn collect_dependency_item(
+    game_root: &Path,
+    profile_name: &str,
+    items: &mut Vec<GateItem>,
+) -> Result<(), AppError>
+{
+    let requirements = collect_declared_requirements(game_root, profile_name)?;
+    let missing = requirements
+        .iter()
+        .filter(|requirement| requirement.status == DECLARED_STATUS_MISSING)
+        .count();
+    let conflicting = requirements
+        .iter()
+        .filter(|requirement| requirement.status == DECLARED_STATUS_CONFLICTING)
+        .count();
+    let available = requirements
+        .iter()
+        .filter(|requirement| requirement.status == DECLARED_STATUS_AVAILABLE)
+        .count();
+    let status = if missing > 0 || conflicting > 0
+    {
+        GateStatus::Blocked
+    }
+    else if available > 0
+    {
+        GateStatus::Attention
+    }
+    else
+    {
+        GateStatus::Ok
+    };
+    items.push(GateItem {
+        id: "dependencies".to_string(),
+        title: "Mandatory dependencies validated".to_string(),
+        status,
+        detail: format!(
+            "{} declared; {missing} missing, {conflicting} conflicting, {available} imported but disabled",
+            requirements.len()
+        ),
+        evidence: requirements
+            .iter()
+            .filter(|requirement| {
+                requirement.status == DECLARED_STATUS_MISSING
+                    || requirement.status == DECLARED_STATUS_CONFLICTING
+            })
+            .take(5)
+            .map(|requirement| {
+                format!(
+                    "{} {} `{}` ({})",
+                    requirement.dependent,
+                    requirement.kind,
+                    requirement.dependency,
+                    requirement.status
+                )
+            })
+            .collect(),
+    });
+    return Ok(());
+}
+
+fn collect_conflict_item(
+    game_root: &Path,
+    profile_name: &str,
+    items: &mut Vec<GateItem>,
+) -> Result<(), AppError>
+{
+    let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    items.push(GateItem {
+        id: "conflicts".to_string(),
+        title: "File and semantic conflicts explained".to_string(),
+        status: if conflicts.is_empty()
+        {
+            GateStatus::Ok
+        }
+        else
+        {
+            GateStatus::Attention
+        },
+        detail: format!(
+            "{} conflicting target(s); `conflicts --diff` explains the reviewed ones",
+            conflicts.len()
+        ),
+        evidence: conflicts
+            .iter()
+            .take(5)
+            .map(|conflict| conflict.target.clone())
+            .collect(),
+    });
+    return Ok(());
+}
+
+fn collect_deploy_item(game_root: &Path, items: &mut Vec<GateItem>)
+{
+    let journals = retained_journals(game_root);
+    let report = collect_doctor_report(game_root).ok();
+    let last_run = report
+        .as_ref()
+        .and_then(|report| report.last_run.as_ref())
+        .map(|run| run.result.clone());
+    let status = match last_run.as_deref()
+    {
+        Some("success") => GateStatus::Ok,
+        Some(_) => GateStatus::Attention,
+        None => GateStatus::Unknown,
+    };
+    items.push(GateItem {
+        id: "deploy".to_string(),
+        title: "Profiles deploy and restore reliably".to_string(),
+        status,
+        detail: format!(
+            "last run: {}; {journals} retained journal(s)",
+            last_run.as_deref().unwrap_or("none recorded")
+        ),
+        evidence: Vec::new(),
+    });
+}
+
+fn retained_journals(game_root: &Path) -> usize
+{
+    let Ok(entries) = std::fs::read_dir(state_directory(game_root).join("journals")) else
+    {
+        return 0;
+    };
+    return entries
+        .flatten()
+        .filter(|entry| entry.path().extension().and_then(|ext| ext.to_str()) == Some("journal"))
+        .count();
+}
+
+fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
+{
+    let policy = resolve_save_policy(game_root, profile_name, &SavePolicyOverrides::default());
+    let mode = match policy.mode
+    {
+        crate::prelude::SaveBackupMode::Off => "off",
+        crate::prelude::SaveBackupMode::Snapshot => "snapshot",
+        crate::prelude::SaveBackupMode::Prompt => "prompt",
+    };
+    items.push(GateItem {
+        id: "saves".to_string(),
+        title: "Save protection verified".to_string(),
+        status: if policy.mode == crate::prelude::SaveBackupMode::Off
+        {
+            GateStatus::Attention
+        }
+        else
+        {
+            GateStatus::Ok
+        },
+        detail: format!("save policy: {mode}, retention {}", policy.retention),
+        evidence: Vec::new(),
+    });
+}
+
+fn push_manual_items(items: &mut Vec<GateItem>)
+{
+    for (id, title, detail) in [
+        (
+            "sessions",
+            "Representative game sessions manually validated",
+            "only the owner can confirm real gameplay",
+        ),
+        (
+            "fixtures",
+            "Regression fixtures established",
+            "tracked in docs/plans/stress-test.md and the smoke suite",
+        ),
+        (
+            "unsupported",
+            "Remaining unsupported functionality documented",
+            "tracked in the stress-test findings and expanded-scope plans",
+        ),
+    ]
+    {
+        items.push(GateItem {
+            id: id.to_string(),
+            title: title.to_string(),
+            status: GateStatus::Manual,
+            detail: detail.to_string(),
+            evidence: Vec::new(),
+        });
+    }
+}
+
+fn summarize(items: &[GateItem]) -> GateSummary
+{
+    let mut summary = GateSummary::default();
+    for item in items
+    {
+        match item.status
+        {
+            GateStatus::Ok => summary.ok += 1,
+            GateStatus::Attention => summary.attention += 1,
+            GateStatus::Blocked => summary.blocked += 1,
+            GateStatus::Manual => summary.manual += 1,
+            GateStatus::Unknown => summary.unknown += 1,
+        }
+    }
+    return summary;
+}
+
+/// Markdown rendering for `report gate` and the support bundle's sibling.
+pub(crate) fn render_completion_gate_markdown(report: &CompletionGateReport) -> String
+{
+    let mut text = format!(
+        "# Completion gate: {} ({})\n\nGame root: {}\n\nGenerated (unix): {}\n\n",
+        report.profile,
+        report.adapter.as_deref().unwrap_or("unknown adapter"),
+        report.game_root,
+        report.generated_unix
+    );
+    for item in &report.items
+    {
+        text.push_str(&format!(
+            "- [{}] **{}** — {}\n",
+            item.status.label(),
+            item.title,
+            item.detail
+        ));
+        for evidence in &item.evidence
+        {
+            text.push_str(&format!("  - {evidence}\n"));
+        }
+    }
+    text.push_str(&format!(
+        "\nSummary: {} ok, {} attention, {} blocked, {} manual, {} unknown\n",
+        report.summary.ok,
+        report.summary.attention,
+        report.summary.blocked,
+        report.summary.manual,
+        report.summary.unknown
+    ));
+    return text;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::{ProfileJson, ProfileModEntry, write_profile_json};
+    use std::collections::BTreeMap;
+    use std::env;
+    use std::fs;
+
+    #[test]
+    fn the_completion_gate_measures_what_it_can_and_names_manual_items()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gate-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(source.join("a.cs"), b"script").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":".","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}],"manual_payloads":[{{"path":"a.img","tool":"OpenIV","reason":"archive"}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let report = collect_completion_gate(&root, "p").expect("gate");
+        assert_eq!(report.items.len(), 11);
+        let item = |id: &str| {
+            report
+                .items
+                .iter()
+                .find(|item| item.id == id)
+                .expect("item")
+        };
+        assert_eq!(item("inventory").status, GateStatus::Attention);
+        assert_eq!(item("requirements").status, GateStatus::Attention);
+        assert_eq!(item("runtime").status, GateStatus::Ok);
+        assert_eq!(item("preflight").status, GateStatus::Blocked);
+        assert_eq!(item("dependencies").status, GateStatus::Ok);
+        assert_eq!(item("conflicts").status, GateStatus::Ok);
+        assert_eq!(item("deploy").status, GateStatus::Unknown);
+        assert_eq!(item("saves").status, GateStatus::Ok);
+        assert_eq!(report.summary.manual, 3);
+        assert!(render_completion_gate_markdown(&report).contains("[blocked]"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

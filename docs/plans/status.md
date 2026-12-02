@@ -3000,3 +3000,16 @@ content folders and totals bytes; a registered instance resolves its own app
 id/library, while a numeric app id works with `--library`. Real evidence:
 Civilization VI 80 items / 13.8 GB (all downloaded); GTA V 0 items. Nothing is
 imported yet. Tests 552 unit + 50 smoke; clippy 0; gate 397.
+
+The per-game completion gate from the project review is now measured:
+`report gate [profile] [--json] [--output path]` reports inventory/review,
+manual requirements, runtime/bootstrap roots, preflight, declared
+dependencies, file conflicts, deploy/restore evidence and save policy with
+`ok`/`attention`/`blocked`/`unknown` statuses, and names owner-only items
+(sessions, fixtures, unsupported functionality) as `manual` rather than
+inventing a verdict. Real SA stress-profile result: 65 enabled mods (6 awaiting
+review), 44 manual steps, 6 bootstrap roots, 8 preflight blockers, 1 conflict,
+no recorded run, snapshot saves → 2 ok, 4 attention, 1 blocked, 3 manual, 1
+unknown. Unit test covers the measured statuses; the report handler moved to
+part_01 to keep part_04 under the 1500-line gate. Tests 553 unit + 50 smoke;
+clippy 0; gate 397.

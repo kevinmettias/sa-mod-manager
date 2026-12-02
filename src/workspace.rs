@@ -3,6 +3,7 @@ mod baseline;
 mod bootstrap;
 mod cleo_deps;
 mod compat;
+mod completion_gate;
 mod compose;
 mod cleo_diagnostics;
 mod content_identity;
@@ -82,6 +83,7 @@ pub(crate) use compose::{
     compose_package, compose_plan_document, list_profile_assets, list_profile_configs,
     read_compose_plan,
 };
+pub(crate) use completion_gate::{collect_completion_gate, render_completion_gate_markdown};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
     collect_cross_kind_collisions, collect_manual_step_collisions, collect_manual_step_inventory,

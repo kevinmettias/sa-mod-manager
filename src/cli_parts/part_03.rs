@@ -55,6 +55,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  preset export-patches <base> <overlay> --target <game-relative path> --output <file> [--only <Section/Key>|Key|Section/*]... [--dry-run]   Write the mix as a portable profile patch document (profile-import-patches reads it)",
     "  load-order [profile] [--json] [--apply] [--import-list path [--mo2] [--apply-activation]] [--import-loot path] [--export-list path [--mo2]] [--export-loot path]   Solve ordering constraints; --apply writes the order; --import-list applies an MO2 modlist.txt, Bethesda plugins.txt or plain ordered list (--mo2: top is highest priority); --import-loot reads LOOT userlist/masterlist YAML ordering rules (--apply writes the result); --export-list writes the current order as an MO2 modlist.txt (--mo2) or Bethesda plugins.txt for another manager; --export-loot writes the derived ordering rules as a LOOT userlist",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
+    "  report gate [profile] [--json] [--output path] [--game]   Measure the per-game completion gate (inventory, requirements, dependencies, conflicts, deploy, runtime, saves; manual items named)",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
     "  init [game-root]                 Create manager state folders",
     "  profiles [game-root]             List profiles",

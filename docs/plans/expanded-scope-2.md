@@ -224,6 +224,15 @@ adapter declares families.
   First pass: `install_root_relative` / `install_root_destination` became the
   single owner of install-root layout for both `plan-run` and materialization,
   removing the preview's duplicate rule (the source of the F88 drift class).
+  The per-game completion gate is now measured: `report gate [profile] [--json]
+  [--output path]` emits the review's checklist with measured statuses —
+  inventory/review, manual requirements, runtime/bootstrap roots, preflight,
+  declared dependencies, file conflicts, deploy/restore evidence, save policy —
+  and names the owner-only items (real sessions, fixtures, unsupported
+  functionality) as `manual` instead of inventing a verdict. On the real SA
+  stress profile it reports 65 enabled mods (6 awaiting review), 44 manual
+  steps, 6 bootstrap roots, 8 preflight blockers, 1 conflict, no recorded run,
+  snapshot saves: 2 ok, 4 attention, 1 blocked, 3 manual, 1 unknown.
 - Per-game completion gate (from the review): inventory/classification,
   requirements and options represented, mandatory dependencies validated,
   conflicts explained, deploy/restore reliable, runtime infrastructure
