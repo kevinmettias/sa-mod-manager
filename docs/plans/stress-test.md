@@ -50,6 +50,7 @@ The profile is a test fixture; restore the real profile with
 | 18 | SA: `HD Ten Green Bottles` (`Mobile/HD Version`, `Mobile/SD Version`), `90s Atmosphere Weapons Pack Reborn` (ships `desktop.ini`), `Willowfield Retextured` (conditional folder named as a sentence), `HD CJ` | 4 imported into the SA `stress-test` profile. HD/SD are one choice (F40); filesystem metadata is never payload (F41); the conditional-folder class recorded (F42) |
 | 19 | GTA IV `_2026-pack` remainder: `Console.Anims`, `Console.Clothing`, `Console.Fences`, `Console.Loading.Screens`, `Console.TBoGT.Hud.Colors`, `Console.Vegetation` | 6 imported into the GTA IV `stress-test` profile with no new findings. The episode-only package (`update/TBoGT/common` alone) routes as a normal ModLoader root — the F33 cumulative-variant rule holds on real data; remaining manual steps are `.wad`/texture OpenIV content |
 | 20 | GTA IV leftovers: `simple_enb`, `Excellent ENB`, two `FusionFix` variants (512/regular); `Radio Restoration` (1 GB) analyzed; `IVDowngrader` (tool) surveyed | 4 imported into the GTA IV `stress-test` profile (ENB configs and FusionFix `.img`/`.wtd` are manual OpenIV steps). Radio Restoration is OpenIV `.dat` resources — analyze-only (size). IVDowngrader exposes a tool-package misroute (F44) |
+| 21 | GTA V gameplay: `DriveV 7.0` (folder: `Install.oiv` + `Uninstall.oiv`, a FiveM resource, `Optional Traffic Edits` whose `Uninstall/` holds the game's original files), `Realistic Weapon Play` (`R.W.P..oiv` + `Uninstaller.oiv`) | 2 imported and added to the GTA V `stress-test` profile (21 mods). Both `.oiv` installers had been swallowed as readmes because their names contain "install" (F46); uninstall artifacts were listed as install steps (F47) |
 | — | Saints Row 2/3 archive folders (`E:/Mods/sr2`, `E:/Mods/sr3`) | Fully imported: 4 SR2 mods in the SR2 stress profile; SR3 Female Nude + 100% Save in the legacy SR3 stress profile (G: install). No archives remain |
 
 ### GTA V car pool coverage
@@ -793,6 +794,39 @@ its containing folder, so sibling delivery folders become shared-file
 alternatives automatically. Verified on the real package: six game-root files,
 `Pubic Hair`/`Waxed` option groups, no manual payloads, and the readme root no
 longer duplicates them; analysis test covers a synthetic SR3 package.
+
+### F46. A binary installer package was read as a readme (fixed)
+
+`E:/Mods/Gta 5/gameplay/ab5ad3-DriveV 7.0` ships `Install.oiv` and
+`Uninstall.oiv`. `analyze` listed both under `readmes` and dumped their
+`PK`-zip bytes as readme excerpts, so the package's actual OpenIV payloads
+appeared in **no** install root and **no** manual step — the two things a user
+must run silently vanished. The cause was name-only readme detection:
+`is_readme_name` substring-matched `install` with no extension check, so any
+`Install.*`/`Uninstaller.*` file was treated as documentation and filtered out
+of payload classification.
+
+Fix at the name-vocabulary layer (`reporting/names.rs`): a readme must be a
+text document (`txt`, `text`, `md`, `markdown`, `rtf`, `html`, `htm`, `nfo`,
+`url`, or no extension). Unknown/binary extensions are payload again, so both
+`.oiv` files now surface as OpenIV manual steps. Unit tests cover readme and
+payload names.
+
+### F47. Uninstall artifacts were presented as install steps (fixed)
+
+The same package's `Optional Traffic Edits/Uninstall/popcycle.dat` and
+`popgroups.ymt` are the game's **original** files kept so the mod can be
+reverted, and `Realistic Weapon Play` ships `Uninstaller.oiv` beside
+`R.W.P..oiv`. All of them were listed as ordinary OpenIV manual steps next to
+the installer; applying them after installing would undo the mod.
+
+Fix at the generic payload layer: a path whose segments name an uninstaller
+(whole token `uninstall`/`uninstaller`, any depth) is reported as a removal
+step — tool `uninstall`, reason "restores the game's original files; keep it
+for removing the mod, do not apply it after installing" — and is never an
+install candidate (so it can never be planned, option-included or loose-
+installed). Verified on both real packages; unit tests cover install vs
+uninstall classification and path token matching.
 
 ## Open GTA IV findings
 

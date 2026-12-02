@@ -55,7 +55,25 @@ pub(crate) fn collect_manual_payloads(
             });
             continue;
         }
-        if is_documentation_path(&path) || covered.contains(&path.to_ascii_lowercase())
+        if is_documentation_path(&path)
+        {
+            continue;
+        }
+        // An uninstall folder or uninstaller package holds the game's original
+        // files; applying it after installing would undo the mod. Report it as
+        // a removal step instead of install content.
+        if is_uninstall_path(&path)
+        {
+            payloads.push(ManualPayload {
+                path,
+                tool: "uninstall".to_string(),
+                reason: "restores the game's original files; keep it for removing the mod, do not apply it after installing"
+                    .to_string(),
+                readme_evidence: None,
+            });
+            continue;
+        }
+        if covered.contains(&path.to_ascii_lowercase())
         {
             continue;
         }
@@ -408,6 +426,41 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["pedhealth.meta"]);
         assert_eq!(payloads[0].tool, "manual placement");
+    }
+
+    #[test]
+    fn installers_and_uninstallers_are_classified_separately()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-uninstall-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let entries = vec![
+            entry("Install.oiv"),
+            entry("Uninstall.oiv"),
+            entry("Traffic/popcycle.dat"),
+            entry("Traffic/Uninstall/popcycle.dat"),
+        ];
+        let payloads = collect_manual_payloads(&root, &entries, &[]);
+        let install = payloads
+            .iter()
+            .find(|payload| payload.path == "Install.oiv")
+            .expect("the installer is a payload");
+        assert_eq!(install.tool, "OpenIV");
+        let uninstall = payloads
+            .iter()
+            .find(|payload| payload.path == "Uninstall.oiv")
+            .expect("the uninstaller is listed");
+        assert_eq!(uninstall.tool, "uninstall");
+        let original = payloads
+            .iter()
+            .find(|payload| payload.path == "Traffic/Uninstall/popcycle.dat")
+            .expect("the original copy is listed");
+        assert_eq!(original.tool, "uninstall");
+        assert!(original.reason.contains("do not apply"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

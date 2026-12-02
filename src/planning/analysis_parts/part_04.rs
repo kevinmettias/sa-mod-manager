@@ -631,6 +631,12 @@ fn classify_install_candidate(
     {
         return;
     }
+    // Uninstall content restores the game's originals; installing it would undo
+    // the mod. It is reported as a removal step, never planned as a root.
+    if is_uninstall_path(path)
+    {
+        return;
+    }
     if entry.is_dir
     {
         if let Some(option) = detect_option_group(path)

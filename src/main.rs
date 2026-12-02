@@ -86,7 +86,7 @@ mod prelude
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
-        is_readme_name, is_system_metadata_name, json_escape, list_matching,
+        is_readme_name, is_system_metadata_name, is_uninstall_path, json_escape, list_matching,
         normalize_path, package_id, print_report, read_capped, safe_name, safe_profile_name,
         state_directory, unescape_value, unix_now, write_text_atomic,
     };

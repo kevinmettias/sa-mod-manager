@@ -642,3 +642,17 @@ silently dropping the ordering edge. They now join the open list, while a
 mapping item inside an ignored key's block (`msg:`/`dirty:`) stays that
 block's content instead of becoming an entry. Tests cover each shape; gate
 held at its 400-finding baseline.
+
+A GTA V gameplay stress batch imported `DriveV 7.0` and `Realistic Weapon Play`
+into the GTA V `stress-test` profile (21 mods). It found a silent-loss defect:
+`Install.oiv`/`Uninstall.oiv` were classified as readmes because readme
+detection matched the word "install" with no extension check, so their binary
+contents were dumped as readme text and the package's actual OpenIV payloads
+appeared in no root and no manual step. A readme must now be a text document
+(extension allowlist), which restored both `.oiv` files as OpenIV steps. The
+same batch showed uninstall artifacts (`Uninstall.oiv`, an `Uninstall/` copy of
+the game's original data files, `Uninstaller.oiv`) listed as ordinary install
+steps; a path whose segments name an uninstaller is now a removal step (tool
+`uninstall`) and never an install candidate. Both fixes are generalized at the
+name-vocabulary and payload layers with unit tests; findings F46/F47 recorded
+in stress-test.md, gate held at 400 blocking findings.

@@ -30,14 +30,57 @@ pub(crate) fn file_name(path: &str) -> &str
 
 pub(crate) fn is_readme_name(name: &str) -> bool
 {
-    return name.contains("readme")
-        || name.contains("leiame")
-        || name.contains("install")
-        || name.contains("changelog")
-        || name.contains("compatibility")
-        || name.contains("bugs")
-        || name.contains("misc")
-        || name.ends_with(".url");
+    let lower = name.trim().to_ascii_lowercase();
+    // A readme is a text document. A binary payload whose name happens to
+    // contain "install" (e.g. `Install.oiv`, `Install.dll`) must not be
+    // swallowed as documentation; it is the payload and must surface as a
+    // manual step instead.
+    let extension = lower.rsplit_once('.').map(|(_, extension)| extension);
+    if extension.is_some_and(|extension| !is_text_document_extension(extension))
+    {
+        return false;
+    }
+    return lower.contains("readme")
+        || lower.contains("leiame")
+        || lower.contains("install")
+        || lower.contains("changelog")
+        || lower.contains("compatibility")
+        || lower.contains("bugs")
+        || lower.contains("misc")
+        || lower.ends_with(".url");
+}
+
+/// Extensions whose files are read as text: the document formats the readme
+/// parser understands, plus plain-text notes.
+fn is_text_document_extension(extension: &str) -> bool
+{
+    return matches!(
+        extension,
+        "txt" | "text" | "md" | "markdown" | "rtf" | "html" | "htm" | "nfo" | "url"
+    );
+}
+
+/// A path that is an uninstall/revert artifact rather than install content.
+/// Mod packages commonly pair an installer with an uninstaller, and an
+/// `Uninstall/` folder holds the game's original files; installing those would
+/// undo the mod, so they are reported as removal steps, never as payload.
+pub(crate) fn is_uninstall_path(path: &str) -> bool
+{
+    return path
+        .split(|character: char| character == '/' || character == '\\')
+        .filter(|segment| !segment.is_empty())
+        .any(is_uninstall_name);
+}
+
+/// One path segment named as an uninstaller: whole tokens, so `Uninstall`,
+/// `Uninstaller.oiv` and `Uninstall/popcycle.dat` match while a name that
+/// merely contains the letters does not.
+fn is_uninstall_name(segment: &str) -> bool
+{
+    let lower = segment.to_ascii_lowercase();
+    return lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| matches!(token, "uninstall" | "uninstaller"));
 }
 
 /// Filesystem metadata a package happens to carry (Windows folder settings,
@@ -172,5 +215,41 @@ mod tests
             human_datetime(RECENT_SAMPLE_UNIX),
             "2023-11-14 22:13:20 UTC"
         );
+    }
+
+    #[test]
+    fn readme_names_are_text_documents_only()
+    {
+        for name in [
+            "readme.txt",
+            "Installation Read Me.rtf",
+            "install_notes.md",
+            "README",
+            "changelog.nfo",
+            "readme.html",
+        ]
+        {
+            assert!(is_readme_name(name), "{name} is a readme");
+        }
+        for name in [
+            "Install.oiv",
+            "Uninstaller.oiv",
+            "installer.exe",
+            "Install.dll",
+            "install_package.7z",
+        ]
+        {
+            assert!(!is_readme_name(name), "{name} is payload, not a readme");
+        }
+    }
+
+    #[test]
+    fn uninstall_paths_are_recognized_by_whole_tokens()
+    {
+        assert!(is_uninstall_path("Uninstall.oiv"));
+        assert!(is_uninstall_path("Traffic/Uninstall/popcycle.dat"));
+        assert!(is_uninstall_path("Tools\\Uninstaller\\readme.txt"));
+        assert!(!is_uninstall_path("UninstallableContent/hud.dat"));
+        assert!(!is_uninstall_path("Traffic/popcycle.dat"));
     }
 }
