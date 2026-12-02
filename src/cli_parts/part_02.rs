@@ -1284,3 +1284,173 @@ fn handle_support_bundle_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return Ok(());
 }
+
+/// Print or serialize Steam app/manifest state for registered installs.
+fn steam_status_report(json: bool) -> Result<(), AppError>
+{
+    let roots: Vec<(String, PathBuf)> = load_instances()
+        .into_iter()
+        .filter(|instance| Path::new(&instance.root).is_dir())
+        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
+        .collect();
+    if roots.is_empty()
+    {
+        return Err(no_instances_error());
+    }
+    let statuses = collect_steam_status(&roots);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&statuses)
+            .map_err(|err| AppError::Tool(format!("serialize steam status: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("steam: {} registered install(s)", statuses.len());
+    for status in &statuses
+    {
+        println!("  {}", steam_status_line(status));
+    }
+    return Ok(());
+}
+
+/// Print or serialize Steam's installed workshop items for one app, resolved
+/// either from a registered instance id or from a numeric app id plus
+/// `--library`.
+/// Whether a selector is a bare numeric Steam app id.
+fn looks_like_app_id(selector: &str) -> bool
+{
+    return selector
+        .chars()
+        .all(|character| character.is_ascii_digit());
+}
+
+fn steam_workshop_report(
+    json: bool,
+    selector: &str,
+    library_override: Option<&Path>,
+) -> Result<(), AppError>
+{
+    let roots: Vec<(String, PathBuf)> = load_instances()
+        .into_iter()
+        .filter(|instance| Path::new(&instance.root).is_dir())
+        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
+        .collect();
+    let statuses = collect_steam_status(&roots);
+    let mut library = library_override.map(Path::to_path_buf);
+    let mut app_id: Option<String> = None;
+    if let Some(status) = statuses
+        .iter()
+        .find(|status| status.instance_id.eq_ignore_ascii_case(selector))
+    {
+        app_id = status.app_id.clone();
+        if library.is_none()
+        {
+            library = status.library.clone().map(PathBuf::from);
+        }
+    }
+    let app_id_from_selector = looks_like_app_id(selector).then(|| selector.to_string());
+    if app_id.is_none()
+    {
+        app_id = app_id_from_selector;
+    }
+    let Some(app_id) = app_id
+    else
+    {
+        return Err(usage_error(
+            "selector is neither a registered instance id nor a numeric app id",
+        ));
+    };
+    let library = library
+        .or_else(|| {
+            statuses
+                .iter()
+                .find_map(|status| status.library.clone())
+                .map(PathBuf::from)
+        })
+        .ok_or_else(|| usage_error("no Steam library known; pass --library <path>"))?;
+    let inventory = collect_workshop_inventory(&library, &app_id)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&inventory)
+            .map_err(|err| AppError::Tool(format!("serialize workshop inventory: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "workshop app {app_id}: {} item(s), {} byte(s) in {}",
+        inventory.items.len(),
+        inventory.total_bytes,
+        inventory.library
+    );
+    for item in &inventory.items
+    {
+        println!("  {}", workshop_item_line(item));
+    }
+    return Ok(());
+}
+
+fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut library: Option<PathBuf> = None;
+    let mut subcommand: Option<String> = None;
+    let mut selector: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--library" =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--library needs a path"))?;
+                library = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if subcommand.is_none()
+                {
+                    subcommand = Some(other.to_string());
+                }
+                else if selector.is_none()
+                {
+                    selector = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error("steam takes at most one selector"));
+                }
+            }
+        }
+    }
+    let subcommand = subcommand.unwrap_or_else(|| "status".to_string());
+    return match subcommand.as_str()
+    {
+        "status" =>
+        {
+            if selector.is_some()
+            {
+                return Err(usage_error("steam status takes no selector"));
+            }
+            steam_status_report(json)
+        }
+        "workshop" =>
+        {
+            let Some(selector) = selector else
+            {
+                return Err(usage_error(
+                    "steam workshop needs an app id or registered instance id",
+                ));
+            };
+            steam_workshop_report(json, &selector, library.as_deref())
+        }
+        _ => Err(usage_error("steam supports `status` and `workshop`")),
+    };
+}
+

@@ -102,6 +102,7 @@ cargo run -- games --json
 cargo run -- games --roots "F:\SteamLibrary\steamapps\common" --register
 cargo run -- games --forget <instance-id>        # drop a registered install (files untouched)
 cargo run -- steam status                        # read Steam app ids and workshop state (read-only)
+cargo run -- steam workshop 271590 --library "G:\SteamLibrary"  # installed workshop items
 cargo run -- support-bundle --output "F:\Diag\bundle"  # state, doctor, environment, logs (read-only)
 cargo run -- sk status                           # read Special K blacklist/whitelist and profiles (read-only)
 cargo run -- sk logs                             # per-game Special K log inventory and crash tail (read-only)

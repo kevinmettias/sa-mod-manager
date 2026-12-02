@@ -2992,3 +2992,11 @@ blacklists this game" for `common\Grand Theft Auto IV`; SA (fully installed,
 not blacklisted) gains no new finding, and the SA doctor stays 0/0 with 6
 infos. Unit test covers both findings and the clean cases. Tests 550 unit + 50
 smoke; clippy 0; gate 397.
+
+Steam workshop inventory landed (G1): `steam workshop <app-id|instance-id>
+[--library dir] [--json]` parses the `WorkshopItemsInstalled` block of
+`appworkshop_<appid>.acf` (id, size, update time, manifest), marks downloaded
+content folders and totals bytes; a registered instance resolves its own app
+id/library, while a numeric app id works with `--library`. Real evidence:
+Civilization VI 80 items / 13.8 GB (all downloaded); GTA V 0 items. Nothing is
+imported yet. Tests 552 unit + 50 smoke; clippy 0; gate 397.

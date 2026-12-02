@@ -178,6 +178,178 @@ fn workshop_item_count(steamapps: &Path, app_id: &str) -> usize
     return entries.flatten().filter(|entry| entry.path().is_dir()).count();
 }
 
+/// One installed Steam Workshop item from Steam's own manifest.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct WorkshopItem
+{
+    pub(crate) id: String,
+    pub(crate) bytes: u64,
+    pub(crate) updated_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) manifest: Option<String>,
+    /// The downloaded content folder, when Steam has it on disk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) content_folder: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct WorkshopInventory
+{
+    pub(crate) app_id: String,
+    pub(crate) library: String,
+    pub(crate) items: Vec<WorkshopItem>,
+    pub(crate) total_bytes: u64,
+}
+
+/// Read Steam's installed-item manifest for one app. Steam owns the item list;
+/// the manager only reports it, so a future import can reference the same
+/// content Steam downloads instead of mirroring subscription state.
+pub(crate) fn collect_workshop_inventory(
+    library: &Path,
+    app_id: &str,
+) -> Result<WorkshopInventory, AppError>
+{
+    let steamapps = library.join("steamapps");
+    let manifest = steamapps
+        .join("workshop")
+        .join(format!("appworkshop_{app_id}.acf"));
+    let text = fs::read_to_string(&manifest).map_err(|err| {
+        AppError::Usage(format!(
+            "no readable workshop manifest for app {app_id} at {}: {err}",
+            manifest.display()
+        ))
+    })?;
+    let mut items = parse_workshop_items(&text);
+    for item in &mut items
+    {
+        let content = steamapps
+            .join("workshop")
+            .join("content")
+            .join(app_id)
+            .join(&item.id);
+        if content.is_dir()
+        {
+            item.content_folder = Some(content.display().to_string());
+        }
+    }
+    items.sort_by(|left, right| left.id.cmp(&right.id));
+    let total_bytes = items.iter().map(|item| item.bytes).sum();
+    return Ok(WorkshopInventory {
+        app_id: app_id.to_string(),
+        library: library.display().to_string(),
+        items,
+        total_bytes,
+    });
+}
+
+/// Entries of the `WorkshopItemsInstalled` block. Each item id owns a nested
+/// block of `size`/`timeupdated`/`manifest` fields.
+fn parse_workshop_items(text: &str) -> Vec<WorkshopItem>
+{
+    let mut items = Vec::new();
+    let mut depth = 0usize;
+    let mut installed_depth = 0usize;
+    let mut in_installed = false;
+    let mut current: Option<WorkshopItem> = None;
+    for raw in text.lines()
+    {
+        let line = raw.trim();
+        if line.is_empty()
+        {
+            continue;
+        }
+        if line == "{"
+        {
+            depth += 1;
+            continue;
+        }
+        if line == "}"
+        {
+            if in_installed && depth == installed_depth + 1
+            {
+                items.extend(current.take());
+            }
+            else if in_installed && depth == installed_depth
+            {
+                in_installed = false;
+            }
+            depth = depth.saturating_sub(1);
+            continue;
+        }
+        let tokens = quoted_tokens(line);
+        if !in_installed
+        {
+            if is_workshop_installed_header(depth, &tokens)
+            {
+                in_installed = true;
+                installed_depth = depth + 1;
+            }
+            continue;
+        }
+        if depth == installed_depth && tokens.len() == 1
+        {
+            items.extend(current.take());
+            current = Some(WorkshopItem {
+                id: tokens[0].clone(),
+                bytes: 0,
+                updated_unix: 0,
+                manifest: None,
+                content_folder: None,
+            });
+            continue;
+        }
+        if depth == installed_depth + 1 && tokens.len() >= 2
+        {
+            apply_workshop_field(current.as_mut(), &tokens);
+        }
+    }
+    return items;
+}
+
+/// Whether a line opens the `WorkshopItemsInstalled` block.
+fn is_workshop_installed_header(depth: usize, tokens: &[String]) -> bool
+{
+    let at_workshop_level = depth == 1;
+    let names_the_block = tokens.len() == 1;
+    return at_workshop_level
+        && names_the_block
+        && tokens[0].eq_ignore_ascii_case("WorkshopItemsInstalled");
+}
+
+/// Apply one `size`/`timeupdated`/`manifest` field line to the open item.
+fn apply_workshop_field(item: Option<&mut WorkshopItem>, tokens: &[String])
+{
+    let Some(item) = item else
+    {
+        return;
+    };
+    match tokens[0].to_ascii_lowercase().as_str()
+    {
+        "size" => item.bytes = tokens[1].parse().unwrap_or(0),
+        "timeupdated" => item.updated_unix = tokens[1].parse().unwrap_or(0),
+        "manifest" => item.manifest = Some(tokens[1].clone()),
+        _ =>
+        {}
+    }
+}
+
+/// Format one workshop inventory row for the text report.
+pub(crate) fn workshop_item_line(item: &WorkshopItem) -> String
+{
+    let downloaded = if item.content_folder.is_some()
+    {
+        "downloaded"
+    }
+    else
+    {
+        "not downloaded"
+    };
+    return format!(
+        "{}: {} byte(s), updated unix {} ({downloaded})",
+        item.id, item.bytes, item.updated_unix
+    );
+}
+
 /// Top-level `AppState` fields from a Valve KeyValues manifest. Nested blocks
 /// (`InstalledDepots`, `UserConfig`, …) are ignored: their keys are not app
 /// fields, and their values must not overwrite one.
@@ -372,5 +544,48 @@ mod tests
         assert!(statuses[0].app_id.is_none());
         assert!(steam_status_line(&statuses[0]).contains("not inside a Steam library"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn workshop_items_parse_only_the_installed_block()
+    {
+        let text = "\"AppWorkshop\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"WorkshopItemsInstalled\"\n\t{\n\t\t\"111\"\n\t\t{\n\t\t\t\"size\"\t\t\"10\"\n\t\t\t\"timeupdated\"\t\t\"5\"\n\t\t\t\"manifest\"\t\t\"m1\"\n\t\t}\n\t\t\"222\"\n\t\t{\n\t\t\t\"size\"\t\t\"20\"\n\t\t}\n\t}\n\t\"WorkshopItemDetails\"\n\t{\n\t\t\"999\"\n\t\t{\n\t\t\t\"size\"\t\t\"30\"\n\t\t}\n\t}\n}\n";
+        let items = parse_workshop_items(text);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].id, "111");
+        assert_eq!(items[0].bytes, 10);
+        assert_eq!(items[0].updated_unix, 5);
+        assert_eq!(items[0].manifest.as_deref(), Some("m1"));
+        assert_eq!(items[1].id, "222");
+        assert_eq!(items[1].bytes, 20);
+    }
+
+    #[test]
+    fn workshop_inventory_marks_downloaded_content()
+    {
+        let library = env::temp_dir().join(format!(
+            "sa-mod-manager-workshop-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0)
+        ));
+        let workshop = library.join("steamapps").join("workshop");
+        fs::create_dir_all(&workshop).expect("create fixture");
+        fs::write(
+            workshop.join("appworkshop_42.acf"),
+            "\"AppWorkshop\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"WorkshopItemsInstalled\"\n\t{\n\t\t\"111\"\n\t\t{\n\t\t\t\"size\"\t\t\"10\"\n\t\t}\n\t\t\"222\"\n\t\t{\n\t\t\t\"size\"\t\t\"20\"\n\t\t}\n\t}\n}\n",
+        )
+        .expect("write manifest");
+        fs::create_dir_all(workshop.join("content").join("42").join("111"))
+            .expect("create content");
+        let inventory = collect_workshop_inventory(&library, "42").expect("inventory");
+        assert_eq!(inventory.items.len(), 2);
+        assert_eq!(inventory.total_bytes, 30);
+        assert!(inventory.items[0].content_folder.is_some());
+        assert!(inventory.items[1].content_folder.is_none());
+        assert!(workshop_item_line(&inventory.items[0]).contains("downloaded"));
+        fs::remove_dir_all(&library).expect("remove fixture");
     }
 }

@@ -53,6 +53,16 @@ workshop items. Steam-based launching and workshop-item importing are the next
 slices; no assumption is made about a game having workshop support without
 reading its own manifest.
 
+Workshop inventory landed: `steam workshop <app-id|instance-id> [--library
+dir] [--json]` parses `appworkshop_<appid>.acf`'s `WorkshopItemsInstalled`
+block (ids, sizes, update times, manifests), marks items Steam has downloaded
+under `workshop/content/<appid>/`, and totals the bytes. Real evidence: a
+registered instance resolves by id; the numeric form with `--library` reads
+any Steam library. On this machine Civilization VI lists 80 installed items /
+13.8 GB (all downloaded), while GTA V's manifest is empty — an honest zero, not
+an assumption that the game lacks workshop support. Item content is not
+imported yet; the inventory is the reference a later importer needs.
+
 ### G2. Online vs single-player profile isolation (safety, first-class)
 
 Profiles gain an explicit `online_policy` (`single-player` | `online` |

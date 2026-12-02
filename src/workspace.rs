@@ -145,7 +145,10 @@ pub(crate) use online_policy::{
     OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
 };
 pub(crate) use support_bundle::write_support_bundle;
-pub(crate) use steam::{collect_steam_status, no_instances_error, steam_status_line};
+pub(crate) use steam::{
+    collect_steam_status, collect_workshop_inventory, no_instances_error, steam_status_line,
+    workshop_item_line,
+};
 pub(crate) use special_k::{
     SteamInstanceNames, collect_special_k_logs, collect_special_k_status,
     default_special_k_roots, special_k_status_line,

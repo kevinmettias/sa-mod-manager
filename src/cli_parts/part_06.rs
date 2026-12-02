@@ -1291,42 +1291,6 @@ pub(crate) fn print_shared_non_file_conflicts(
 /// Read-only Steam state for registered installs: app ids, library roots,
 /// manifest names and workshop item counts. Steam owns this data; the manager
 /// only reports it.
-fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
-{
-    let json = arguments.iter().any(|argument| argument == "--json");
-    let unexpected: Vec<&String> = arguments
-        .iter()
-        .filter(|argument| argument.as_str() != "--json" && argument.as_str() != "status")
-        .collect();
-    if !unexpected.is_empty()
-    {
-        return Err(usage_error("steam supports only `status [--json]`"));
-    }
-    let roots: Vec<(String, PathBuf)> = load_instances()
-        .into_iter()
-        .filter(|instance| Path::new(&instance.root).is_dir())
-        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
-        .collect();
-    if roots.is_empty()
-    {
-        return Err(no_instances_error());
-    }
-    let statuses = collect_steam_status(&roots);
-    if json
-    {
-        let text = serde_json::to_string_pretty(&statuses)
-            .map_err(|err| AppError::Tool(format!("serialize steam status: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    println!("steam: {} registered install(s)", statuses.len());
-    for status in &statuses
-    {
-        println!("  {}", steam_status_line(status));
-    }
-    return Ok(());
-}
-
 /// Read-only Special K state: the install folder, blacklist/whitelist counts
 /// and which registered games are matched or have a local profile.
 fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
