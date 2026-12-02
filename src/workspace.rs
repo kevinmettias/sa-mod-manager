@@ -78,6 +78,7 @@ pub(crate) use compat::{
     collect_manual_step_collisions, collect_manual_step_inventory, collect_manual_step_targets,
     collect_profile_conflicts,
     losing_differences_for_mod, single_value_patch_document, clear_step_choice,
+    apply_step_suggestions, suggest_step_choices,
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
     ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
     patch_template_for_target, pick_effective_winner, profile_winner_map,

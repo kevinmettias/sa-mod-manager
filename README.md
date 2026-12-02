@@ -273,6 +273,8 @@ cargo run -- oiv inspect "Install.oiv" --json
 cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
 cargo run -- step-choice <profile> "update/update.rpf::common/data/ai/weapons.meta" <mod-id>
 cargo run -- step-unchoice <profile> "update/update.rpf::common/data/ai/weapons.meta"
+# every undecided shared target at once: load-order-latest provider, preview or --apply
+cargo run -- step-suggest <profile> [--json] [--apply]
 
 # Development loop: a working folder deployed in place, no re-import
 cargo run -- dev-link "F:\work\MyMod" --profile dev --target modloader/MyMod --source .

@@ -1330,6 +1330,36 @@ fn conflicts_json_reports_shared_external_tool_targets()
     let undecided: serde_json::Value =
         serde_json::from_slice(&undecided.stdout).expect("parse undecided conflicts");
     assert!(undecided["manual_step_targets"][0].get("chosen").is_none());
+
+    // The provider a file copy would keep (latest load order) can be recorded
+    // in bulk; the preview changes nothing until --apply.
+    let suggested = run(
+        &root,
+        &["step-suggest", "targets", "--game", &game, "--json"],
+    );
+    let suggested: serde_json::Value =
+        serde_json::from_slice(&suggested.stdout).expect("parse step suggestions");
+    assert_eq!(suggested["shared"], 1);
+    assert_eq!(suggested["undecided"], 1);
+    assert_eq!(suggested["applied"], 0);
+    assert_eq!(suggested["suggestions"][0]["suggested"], "beta");
+    let applied = run(
+        &root,
+        &["step-suggest", "targets", "--game", &game, "--apply"],
+    );
+    assert!(
+        String::from_utf8_lossy(&applied.stdout).contains("applied 1 decision(s)"),
+        "{}",
+        String::from_utf8_lossy(&applied.stdout)
+    );
+    let decided = run(&root, &["conflicts", "targets", "--game", &game, "--json"]);
+    let decided: serde_json::Value =
+        serde_json::from_slice(&decided.stdout).expect("parse decided conflicts");
+    assert_eq!(decided["manual_step_targets"][0]["chosen"], "beta");
+    run(
+        &root,
+        &["step-unchoice", "targets", target, "--game", &game],
+    );
     let profile_text = fs::read_to_string(
         root.join(".sa-mod-manager").join("profiles").join("targets.json"),
     )

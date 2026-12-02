@@ -824,6 +824,124 @@ pub(crate) fn clear_step_choice(
     return Ok(stored);
 }
 
+/// One undecided shared external-tool target with the provider a file copy
+/// would keep: the enabled mod latest in load order, the same rule file
+/// conflicts use. The manager never applies these steps itself; a suggestion
+/// only names what the recorded decision would be.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StepSuggestion
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+    pub(crate) suggested: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StepSuggestionReport
+{
+    pub(crate) profile: String,
+    /// Shared external-tool targets in the profile, decided or not.
+    pub(crate) shared: usize,
+    pub(crate) undecided: usize,
+    pub(crate) suggestions: Vec<StepSuggestion>,
+}
+
+/// Every shared external-tool target still lacking a recorded decision, with
+/// the load-order-latest provider suggested for each. Targets the user already
+/// decided are left alone, so a partial decision set is never overwritten.
+pub(crate) fn suggest_step_choices(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<StepSuggestionReport, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile = read_profile_json(&path)?;
+    let load_orders = profile_load_orders(&profile);
+    let report = collect_manual_step_targets(game_root, profile_name)?;
+    let shared = report.targets.len();
+    let mut suggestions = Vec::new();
+    for target in report.targets
+    {
+        if target.chosen.is_some()
+        {
+            continue;
+        }
+        let Some(suggested) = latest_provider(&target.providers, &load_orders) else {
+            continue;
+        };
+        suggestions.push(StepSuggestion {
+            target: target.target,
+            providers: target.providers,
+            suggested,
+        });
+    }
+    return Ok(StepSuggestionReport {
+        profile: profile_name.to_string(),
+        shared,
+        undecided: suggestions.len(),
+        suggestions,
+    });
+}
+
+/// Record every suggested decision in one profile write and return how many
+/// were recorded.
+pub(crate) fn apply_step_suggestions(
+    game_root: &Path,
+    profile_name: &str,
+    suggestions: &[StepSuggestion],
+) -> Result<usize, AppError>
+{
+    if suggestions.is_empty()
+    {
+        return Ok(0);
+    }
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let entry = profile
+        .extra
+        .entry("step_choices".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let Some(object) = entry.as_object_mut() else {
+        return Err(AppError::Usage(
+            "profile step_choices field is not an object".to_string(),
+        ));
+    };
+    for suggestion in suggestions
+    {
+        object.insert(
+            suggestion.target.clone(),
+            serde_json::Value::String(suggestion.suggested.clone()),
+        );
+    }
+    write_profile_json(game_root, &profile)?;
+    return Ok(suggestions.len());
+}
+
+fn profile_load_orders(profile: &ProfileJson) -> BTreeMap<String, i32>
+{
+    return profile
+        .mods
+        .iter()
+        .map(|entry| (entry.id.clone(), entry.load_order))
+        .collect();
+}
+
+fn latest_provider(providers: &[String], load_orders: &BTreeMap<String, i32>) -> Option<String>
+{
+    return providers
+        .iter()
+        .max_by(|left, right| {
+            let left_key = (load_orders.get(*left).copied().unwrap_or_default(), *left);
+            let right_key = (
+                load_orders.get(*right).copied().unwrap_or_default(),
+                *right,
+            );
+            left_key.cmp(&right_key)
+        })
+        .cloned();
+}
+
 /// `step_choices` entries that no longer match profile content: the target is
 /// not shared any more, or the recorded mod no longer writes it. Such a
 /// decision does nothing, yet the stored map looks like a resolved conflict.
@@ -2628,6 +2746,81 @@ mod manual_step_target_tests
             .target
             .to_ascii_lowercase()
             .starts_with("update/update.rpf::"));
+    }
+
+    #[test]
+    fn step_suggestions_pick_the_load_order_latest_provider()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-step-suggest-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture");
+        let mut configs = Vec::new();
+        for (id, model) in [("alpha", "alpha.meta"), ("beta", "beta.meta")]
+        {
+            let source = root.join("sources").join(id);
+            let package = source.join("pkg.oiv");
+            fs::create_dir_all(&package).expect("create fixture");
+            let assembly = format!(
+                "<package><content><archive path=\"update/update.rpf\"><add source=\"{model}\">common/data/shared.meta</add></archive></content></package>"
+            );
+            fs::write(package.join("assembly.xml"), assembly).expect("write fixture");
+            let config = state_directory(&root)
+                .join("mods")
+                .join(id)
+                .join("mod.json");
+            fs::create_dir_all(config.parent().expect("config dir")).expect("create mod dir");
+            fs::write(
+                &config,
+                serde_json::json!({
+                    "version": 1,
+                    "id": id,
+                    "package": package.display().to_string(),
+                    "source_root": source.display().to_string(),
+                    "enabled": true,
+                    "install_roots": [],
+                    "manual_payloads": [{
+                        "path": "pkg.oiv",
+                        "tool": "OpenIV",
+                        "reason": "OpenIV package",
+                    }]
+                })
+                .to_string(),
+            )
+            .expect("write fixture");
+            configs.push(config);
+        }
+        let profile = serde_json::json!({
+            "version": 1,
+            "name": "p",
+            "mods": [
+                {"id": "alpha", "enabled": true, "load_order": 10, "config": configs[0].display().to_string()},
+                {"id": "beta", "enabled": true, "load_order": 20, "config": configs[1].display().to_string()},
+            ]
+        });
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::to_string_pretty(&profile).expect("serialize profile"),
+        )
+        .expect("write fixture");
+
+        let report = suggest_step_choices(&root, "p").expect("suggest");
+        assert_eq!(report.shared, 1);
+        assert_eq!(report.undecided, 1);
+        assert_eq!(report.suggestions[0].suggested, "beta");
+
+        let recorded =
+            apply_step_suggestions(&root, "p", &report.suggestions).expect("apply suggestions");
+        assert_eq!(recorded, 1);
+        let after = suggest_step_choices(&root, "p").expect("suggest again");
+        assert_eq!(after.undecided, 0);
+        let decided = collect_manual_step_targets(&root, "p").expect("read targets");
+        assert_eq!(decided.targets[0].chosen.as_deref(), Some("beta"));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

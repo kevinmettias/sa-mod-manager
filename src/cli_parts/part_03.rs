@@ -90,6 +90,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-unwinner <profile> <dest-pattern>   Clear a winner override",
     "  step-choice <profile> <archive::destination> <mod-id>   Record which mod's external-tool package to apply for a game file written by several",
     "  step-unchoice <profile> <archive::destination>   Clear that step decision",
+    "  step-suggest <profile> [--json] [--apply]   Suggest (and with --apply record) the load-order-latest provider for every undecided shared external-tool target",
     "  profile-priority <profile> <folder> N|off   Set/clear a ModLoader folder priority override",
     "  profile-save-policy <profile> [--mode] [--save-root] [--backup-dir] [--retention] [--clear]   Set profile save policy",
     "  profile-variant <profile> <id|none>   Bind a profile to a launch variant",

@@ -382,7 +382,13 @@ ergonomic environment", with xvpe providing code injection later.
   decides, `step-choice` records which package to apply per target; the
   decision is shown in every report and preflight stops counting that target as
   undecided; a decision that no longer matches a shared target is reported by
-  doctor instead of silently looking resolved. The Steps tab itself offers an
+  doctor instead of silently looking resolved. `step-suggest [--json]
+  [--apply]` covers the bulk case with the same rule file conflicts use — the
+  provider latest in load order — previewing every undecided target and
+  recording them in one profile write only with `--apply`; on the real GTA V
+  profile it names all 120 shared targets (72 defaulting to Sparky's Traffic
+  Overhaul, 39 to Custom Muzzle Core Effects, 8 to Realistic Weapon Play, 1 to
+  E.R.O) and the preview writes nothing. The Steps tab itself offers an
   "apply <mod>" button per provider (the chosen one marked) and a clear button,
   so the decision can be recorded where the overlap is seen. Preflight also
   warns when recorded choices no longer match profile content, so a run cannot

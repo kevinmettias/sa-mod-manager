@@ -115,6 +115,7 @@ mod prelude
         collect_manual_step_inventory, collect_manual_step_targets, collect_profile_conflicts,
         losing_differences_for_mod,
         single_value_patch_document, clear_step_choice, set_step_choice,
+        apply_step_suggestions, suggest_step_choices,
         ConflictDifferenceReport, ManualStepTarget, ManualStepTargetReport, ProviderDifference,
         create_baseline, diff_baseline,
         pick_effective_winner, profile_winner_map,

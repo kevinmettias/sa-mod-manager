@@ -2066,3 +2066,20 @@ observed package shape. The two solver unit tests moved to a CLI smoke test
 the 1500-line limit; end-to-end: `before` flips a,b to b,a with an applied
 edge, `after` keeps a,b. Tests 490 unit + 48 smoke; clippy 0 warnings; gate
 398.
+
+Shared external-tool targets got a bulk decision path. The GTA V stress
+profile has 120 game files that two or more enabled `.oiv` packages would
+write (Sparky's traffic overhaul vs DriveV, RSE5.3 vs Realistic Weapon Play
+vs Custom Muzzle, …) and every one was undecided, needing a `step-choice`
+command per file or a Steps-tab click per target. `step-suggest <profile>
+[--json] [--apply]` lists each still-undecided target with the provider a
+file copy would keep — the enabled mod latest in load order, the same rule
+`conflicts` uses — and `--apply` records them all in one profile write;
+targets the user already decided are never overwritten, and preview
+(`applied: 0`) writes nothing. Real profile: 120 shared, 120 undecided, 72
+defaulting to Sparky's, 39 to Custom Muzzle Core Effects, 8 to Realistic
+Weapon Play, 1 to E.R.O; the profile file was unchanged after preview. The
+existing targets smoke test now previews, applies, sees `chosen: beta` in
+`conflicts`, then clears the decision and still proves the field disappears;
+a unit test pins the load-order-latest pick and the empty second suggestion
+pass. Tests 491 unit + 48 smoke; clippy 0 warnings; gate 398.

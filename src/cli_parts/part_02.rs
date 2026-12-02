@@ -146,6 +146,79 @@ fn handle_step_choice_command(arguments: Vec<String>, set: bool) -> Result<(), A
     return Ok(());
 }
 
+/// Suggest (and optionally record) a decision for every shared external-tool
+/// target that has none: the provider latest in load order, the same rule a
+/// file copy keeps. Preview by default; `--apply` writes the decisions.
+fn handle_step_suggest_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut cursor = CliArguments::new(arguments);
+    let profile = safe_name(&cursor.required("profile name")?);
+    let mut json = false;
+    let mut apply = false;
+    let mut game_root = default_game_root_path();
+    let mut rest = cursor.remaining().into_iter();
+    while let Some(argument) = rest.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--apply" => apply = true,
+            GAME_FLAG => {
+                let value = rest
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other => return Err(usage_error(&format!("unexpected argument `{other}`"))),
+        }
+    }
+    let report = suggest_step_choices(&game_root, &profile)?;
+    let recorded = if apply
+    {
+        apply_step_suggestions(&game_root, &profile, &report.suggestions)?
+    }
+    else
+    {
+        0
+    };
+    if json
+    {
+        let document = serde_json::json!({
+            "profile": report.profile,
+            "shared": report.shared,
+            "undecided": report.undecided,
+            "applied": recorded,
+            "suggestions": report.suggestions,
+        });
+        let text = serde_json::to_string_pretty(&document)
+            .map_err(|err| AppError::Tool(format!("serialize step suggestions: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "profile {}: {} shared external-tool target(s), {} without a recorded decision",
+        report.profile, report.shared, report.undecided
+    );
+    for suggestion in &report.suggestions
+    {
+        println!(
+            "  {} -> {} (providers: {})",
+            suggestion.target,
+            suggestion.suggested,
+            suggestion.providers.join(", ")
+        );
+    }
+    if apply
+    {
+        println!("applied {recorded} decision(s)");
+    }
+    else if report.undecided > 0
+    {
+        println!("rerun with --apply to record these decisions");
+    }
+    return Ok(());
+}
+
 fn handle_profile_priority_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut cursor = CliArguments::new(arguments);
