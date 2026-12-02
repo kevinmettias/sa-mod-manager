@@ -1899,3 +1899,18 @@ abbreviation finding, so the gate stays at 399 even though the two new include
 parts each add the known orphan-module finding. CLI checked after the move:
 `gc --dry-run`, `configs` (122 on the real SA profile) and `help` all behave.
 Tests 484 unit + 45 smoke.
+
+`workspace/saves.rs` was split the structural way rather than baselined: the
+save→run provenance/reconstruction cluster (profile-for-save, reconstruct,
+snapshot listing, restore, record, and their helpers) moved to a real sibling
+module, `workspace/saves_reconstruction.rs` (436 lines), while the policy,
+discovery, scanning and snapshot-writing half stays in `saves.rs` (1,344
+lines). The moved code names its imports explicitly (no wildcard) and the two
+helpers the first half still uses (`append_jsonl`, `provenance_path`) are
+`pub(crate)`; the tests stay in `saves.rs` with an explicit import of the moved
+functions. This removes the 1500-line finding for saves and, with the explicit
+imports, takes the gate to 398. Verified: `saves discover`, `saves history`,
+`profile-for-save` and `saves snapshot` behave; the probe snapshot and a
+leftover refactor-probe snapshot were removed afterwards, leaving the owner's
+`save-save-july-2026` and older check snapshots untouched. Tests 484 unit + 45
+smoke.
