@@ -88,19 +88,24 @@ fn read_lines(path: &Path) -> Vec<String>
         .collect();
 }
 
-/// The most recent prepared event and whether its journal was rolled back.
+/// The most recent prepared event for `profile` and whether its journal was
+/// rolled back. Evidence is profile-scoped: another profile's deploy must not
+/// make this one look validated.
 pub(crate) struct DeployEvidence
 {
     pub(crate) journal: String,
     pub(crate) rolled_back: bool,
 }
 
-pub(crate) fn latest_deploy_evidence(history: &[DeployEvent]) -> Option<DeployEvidence>
+pub(crate) fn latest_deploy_evidence(
+    history: &[DeployEvent],
+    profile: &str,
+) -> Option<DeployEvidence>
 {
     let prepared = history
         .iter()
         .rev()
-        .find(|event| event.kind == "prepared")?;
+        .find(|event| event.kind == "prepared" && event.profile == profile)?;
     let rolled_back = history.iter().any(|event| {
         event.kind == "rolled-back"
             && event.journal == prepared.journal
@@ -128,22 +133,54 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("create fixture");
         assert!(read_deploy_history(&root).is_empty());
-        assert!(latest_deploy_evidence(&read_deploy_history(&root)).is_none());
+        assert!(latest_deploy_evidence(&read_deploy_history(&root), "p").is_none());
 
         record_deploy_event(&root, "prepared", "p", Path::new("C:\\State\\A.JOURNAL"))
             .expect("record prepared");
         let history = read_deploy_history(&root);
-        let evidence = latest_deploy_evidence(&history).expect("evidence");
+        let evidence = latest_deploy_evidence(&history, "p").expect("evidence");
         assert!(!evidence.rolled_back);
         assert_eq!(evidence.journal, "c:/state/a.journal");
 
         record_deploy_event(&root, "rolled-back", "", Path::new("C:/State/a.journal"))
             .expect("record rollback");
-        let evidence = latest_deploy_evidence(&read_deploy_history(&root)).expect("evidence");
+        let evidence = latest_deploy_evidence(&read_deploy_history(&root), "p")
+            .expect("evidence");
         assert!(
             evidence.rolled_back,
             "a slash-variant journal path pairs with the prepared event"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn deploy_evidence_is_scoped_to_the_profile()
+    {
+        let history = vec![
+            DeployEvent {
+                kind: "prepared".to_string(),
+                profile: "a".to_string(),
+                journal: "j/a".to_string(),
+                unix: 1,
+            },
+            DeployEvent {
+                kind: "prepared".to_string(),
+                profile: "b".to_string(),
+                journal: "j/b".to_string(),
+                unix: 2,
+            },
+            DeployEvent {
+                kind: "rolled-back".to_string(),
+                profile: String::new(),
+                journal: "j/b".to_string(),
+                unix: 3,
+            },
+        ];
+        let a = latest_deploy_evidence(&history, "a").expect("a evidence");
+        assert_eq!(a.journal, "j/a");
+        assert!(!a.rolled_back, "b's rollback does not apply to a");
+        let b = latest_deploy_evidence(&history, "b").expect("b evidence");
+        assert!(b.rolled_back);
+        assert!(latest_deploy_evidence(&history, "c").is_none());
     }
 }

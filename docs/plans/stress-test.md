@@ -4842,3 +4842,27 @@ entry; a completed batch is not marked in progress; doctor reports the finding.
 Real SA trash listing is unchanged (all batches complete).
 
 Tests 692 unit + 69 smoke; clippy 0; gate 395.
+
+### F209. The completion gate credited another profile's deploy
+
+`DeployEvent` records the profile for every prepare, but
+`latest_deploy_evidence(history)` took the newest prepared event from *any*
+profile, and the gate's "Profiles deploy and restore reliably" item used it
+unfiltered; its "last run" also came from the game-wide doctor report. Running
+`report gate <profile>` could therefore claim deploy/restore evidence produced
+by a different profile, or show another profile's run outcome.
+
+Evidence is now filtered by the gate's own profile, and the last-run result is
+read from that evidence's journal outcome (`read_run_outcome_for_journal`)
+instead of the game-wide doctor report — the gate no longer runs a full doctor
+pass. Unit tests: a history with prepares for `a` and `b` and a rollback of `b`
+gives `a` an un-rolled-back evidence and `b` a rolled-back one; the gate fixture
+adds a second profile and asserts its deploy item stays `unknown` while the
+first stays `ok`. Real SA/IV/V histories are all `stress-test`, so their gate
+output is unchanged (SA still names `run-stress-test-…`, `last run: none
+recorded`).
+
+Limitation: the retained-journal count in the detail remains game-wide, and
+doctor's own last-run finding is intentionally install-wide.
+
+Tests 693 unit + 69 smoke; clippy 0; gate 395.

@@ -2,13 +2,13 @@ use crate::prelude::{
     AppError, BTreeSet, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
     collect_bootstrap_plan, collect_mod_conflict_summary, collect_profile_conflicts,
     latest_deploy_evidence, read_deploy_history, read_mod_config_json,
-    resolve_save_policy, state_directory, unix_now,
+    read_run_outcome_for_journal, resolve_save_policy, state_directory, unix_now,
 };
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
     DECLARED_STATUS_VERSION_MISMATCH,
 };
-use crate::workspace::{collect_doctor_report, load_profile_for_edit, preflight_profile};
+use crate::workspace::{load_profile_for_edit, preflight_profile};
 
 /// How one completion-gate item stands, from measured evidence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -86,7 +86,7 @@ pub(crate) fn collect_completion_gate(
     collect_preflight_item(game_root, profile_name, &mut items);
     collect_dependency_item(game_root, profile_name, &mut items)?;
     collect_conflict_item(game_root, profile_name, &mut items)?;
-    collect_deploy_item(game_root, &mut items);
+    collect_deploy_item(game_root, profile_name, &mut items);
     collect_save_item(game_root, profile_name, &mut items);
     push_manual_items(&mut items);
     let summary = summarize(&items);
@@ -411,16 +411,20 @@ fn collect_conflict_item(
     return Ok(());
 }
 
-fn collect_deploy_item(game_root: &Path, items: &mut Vec<GateItem>)
+fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let journals = retained_journals(game_root);
     let history = read_deploy_history(game_root);
-    let evidence = latest_deploy_evidence(&history);
-    let report = collect_doctor_report(game_root).ok();
-    let last_run = report
+    let evidence = latest_deploy_evidence(&history, profile_name);
+    let last_run = evidence
         .as_ref()
-        .and_then(|report| report.last_run.as_ref())
-        .map(|run| run.result.clone())
+        .and_then(|evidence| {
+            read_run_outcome_for_journal(
+                &state_directory(game_root),
+                Path::new(&evidence.journal),
+            )
+        })
+        .map(|run| run.result)
         .unwrap_or_else(|| "none recorded".to_string());
     let (status, detail, evidence_list) = match evidence
     {
@@ -764,6 +768,24 @@ mod tests
             .expect("deploy item");
         assert_eq!(deploy.status, GateStatus::Ok);
         assert!(deploy.detail.contains("deploy and restore recorded"));
+
+        let other = ProfileJson {
+            name: "q".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&root, &other).expect("write other profile");
+        let report = collect_completion_gate(&root, "q").expect("gate other");
+        let deploy = report
+            .items
+            .iter()
+            .find(|item| item.id == "deploy")
+            .expect("deploy item");
+        assert_eq!(
+            deploy.status,
+            GateStatus::Unknown,
+            "another profile's deploy is not evidence for this one"
+        );
+        assert!(deploy.detail.contains("last run: none recorded"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

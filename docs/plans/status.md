@@ -4277,3 +4277,9 @@ Trash batches are crash-safe too: the manifest is written before the first
 move, an interrupted batch is listed and never emptied, restore resumes where
 it stopped, and doctor reports `trash-batch-incomplete` with the restore
 command. Tests 692 unit + 69 smoke; clippy 0; gate 395.
+
+The completion gate's deploy evidence is now scoped to its own profile, and its
+last-run result comes from that journal's outcome instead of the install-wide
+doctor pass. A fixture proves another profile's deploy no longer validates this
+one; real profiles are unchanged. Tests 693 unit + 69 smoke; clippy 0;
+gate 395.
