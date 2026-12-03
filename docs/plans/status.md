@@ -3598,3 +3598,16 @@ remaining plan differences to F121's author-folder collapse (Essentials,
 Mod Loader, Proper Fixes, Silent's ASI Loader), the intentional ESRGAN chars
 exclusion, F116 live-folder cautions, and language-selection prompts. Tests 606
 unit + 50 smoke; clippy 0; gate 397.
+
+Consolidated the readme quote scanners. Three functions had each grown their own
+character scan over quoted spans — one returning all spans, one the spans
+presented as sources (skipping a name after "to"), one the spans presented as
+folders (requiring "folder"/"directory") — with two copies of the quote set and
+the destination-preposition rule. They now share `quoted_span_ranges` and
+`span_text` in part_02.rs, with `is_quote_character` and
+`is_after_destination_preposition` beside them; the wrappers keep their exact
+semantics. The move also rebalances the analysis parts (part_03 1371 lines,
+part_04 1417, part_02 1154) under the 1500-line trigger. No behavior change:
+all 606 unit + 50 smoke tests pass, clippy 0, gate 397, and real dry runs for
+Real Skybox, PedSkills (with their includes) and Urbanize (with its settings
+selection) still report `roots: match the stored config`.

@@ -1259,50 +1259,6 @@ fn instruction_names_a_quoted_source(instruction: &ReadmeInstruction) -> bool
         .any(|quoted| name_words(&quoted.to_ascii_lowercase()) == wanted);
 }
 
-/// Every quoted span in a sentence, trimmed. Used to check whether an
-/// instruction really names its source (prose choice lists also resolve to one
-/// source at high confidence but quote nothing).
-fn quoted_spans_in_text(text: &str) -> Vec<String>
-{
-    let characters = text.chars().collect::<Vec<_>>();
-    let mut spans = Vec::new();
-    let mut index = 0;
-    while index < characters.len()
-    {
-        if !is_quote_character(characters[index])
-        {
-            index += 1;
-            continue;
-        }
-        let quote = characters[index];
-        let open = index;
-        index += 1;
-        let mut close = None;
-        while index < characters.len()
-        {
-            if characters[index] == quote
-            {
-                close = Some(index);
-                break;
-            }
-            index += 1;
-        }
-        let Some(close) = close else {
-            return spans;
-        };
-        let span = characters[open + 1..close]
-            .iter()
-            .collect::<String>()
-            .trim()
-            .to_string();
-        if !span.is_empty()
-        {
-            spans.push(span);
-        }
-        index = close + 1;
-    }
-    return spans;
-}
 
 /// Within one install target, a candidate whose files overlap another's but
 /// that ships fewer files is an overlay (an alternate texture beside the base
@@ -1368,59 +1324,6 @@ fn relative_to_source(path: &str, source: &str) -> String
     return relative.to_ascii_lowercase();
 }
 
-/// Every quoted name the sentence presents as a source: quoted spans whose
-/// preceding words are not a destination preposition ("to \"modloader\" folder"
-/// is a destination). The sentence must also say "folder(s)" or "directory"
-/// for the names to be folder sources; callers decide.
-fn quoted_source_names_in_text(text: &str) -> Vec<String>
-{
-    let characters = text.chars().collect::<Vec<_>>();
-    let mut names = Vec::new();
-    let mut index = 0;
-    while index < characters.len()
-    {
-        if !is_quote_character(characters[index])
-        {
-            index += 1;
-            continue;
-        }
-        let quote = characters[index];
-        let open = index;
-        index += 1;
-        let mut close = None;
-        while index < characters.len()
-        {
-            if characters[index] == quote
-            {
-                close = Some(index);
-                break;
-            }
-            index += 1;
-        }
-        let Some(close) = close else {
-            return names;
-        };
-        index = close + 1;
-        let before = characters[..open]
-            .iter()
-            .collect::<String>()
-            .to_ascii_lowercase();
-        if is_after_destination_preposition(&before)
-        {
-            continue;
-        }
-        let name = characters[open + 1..close]
-            .iter()
-            .collect::<String>()
-            .trim()
-            .to_string();
-        if !name.is_empty()
-        {
-            names.push(name);
-        }
-    }
-    return names;
-}
 
 struct GameTreeMirror
 {
