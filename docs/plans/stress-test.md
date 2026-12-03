@@ -4121,9 +4121,13 @@ them, so ordering advice no longer points at files that cannot be copied;
 `conflicts --diff` has a `protected` bucket instead of counting them as
 unreviewed binaries; preflight splits "N file(s) overwritten" from "N shared
 target(s) a run never copies"; and the mod-details Conflicts tab labels the row
-`protected` and offers no keep-mine patch for it. Verified on the real SA profile: the only
-conflict is the executable, marked protected, with empty by-mod/pairs and the
-new preflight sentence. IV/V/SR have no protected conflict targets.
+`protected` and offers no keep-mine patch for it. `explain` carries the same
+kind (`protected=runtime-layer (a run never copies it)` in text, a `protected`
+field in JSON), so the diagnostic preflight points at explains why load order
+cannot resolve it. Verified on the real SA profile: the only
+conflict is the executable, marked protected, with empty by-mod/pairs, the new
+preflight sentence and `explain gta_sa.exe` naming the protection. IV/V/SR have
+no protected conflict targets.
 
 Tests 658 unit + 65 smoke; clippy 0; gate 397.
 

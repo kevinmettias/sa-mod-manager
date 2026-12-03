@@ -400,6 +400,32 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     assert_eq!(diff["without_line_review"], 0);
     assert!(diff["entries"].as_array().expect("entries").is_empty());
 
+    let explained = run(
+        &root,
+        &[
+            "explain",
+            "gta_sa.exe",
+            "--profile",
+            "protected",
+            "--game",
+            game,
+            "--json",
+        ],
+    );
+    let explained: serde_json::Value =
+        serde_json::from_slice(&explained.stdout).expect("parse explanation");
+    assert_eq!(explained["matches"][0]["protected"], "runtime-layer");
+
+    let explained = run(
+        &root,
+        &["explain", "gta_sa.exe", "--profile", "protected", "--game", game],
+    );
+    let printed = String::from_utf8_lossy(&explained.stdout);
+    assert!(
+        printed.contains("protected=runtime-layer (a run never copies it)"),
+        "{printed}"
+    );
+
     let preflight = run(
         &root,
         &["preflight", "protected", "--game", game, "--json", "--force"],

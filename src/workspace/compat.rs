@@ -68,6 +68,9 @@ pub(crate) struct ExplainedTarget
     /// The profile `winners` override that decided this target, when one applies.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) winner_override: Option<String>,
+    /// `runtime-layer` or `save` when an ordinary run never copies this target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) protected: Option<String>,
     pub(crate) mergeable: bool,
     /// Populated by `explain --diff` for conflicting targets.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -3125,6 +3128,7 @@ pub(crate) fn explain_target_with_diff(
     let index = build_content_index(&mods);
     let priorities = read_modloader_priorities(game_root);
     let winners = profile_winner_map(game_root, profile_name)?;
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let normalized = normalize_path(query.trim()).to_ascii_lowercase();
     let mut matches = Vec::new();
     for entry in &index.entries
@@ -3171,6 +3175,7 @@ pub(crate) fn explain_target_with_diff(
             providers,
             winner: winner_id,
             winner_override: claims.first().cloned(),
+            protected: protected_target_kind(adapter, &entry.target),
             mergeable: is_mergeable_game_resource_file(&entry.target),
             differences,
         });
@@ -3659,6 +3664,7 @@ mod losing_difference_tests
                 providers: Vec::new(),
                 winner: "b".to_string(),
                 winner_override: None,
+                protected: None,
                 mergeable: false,
                 differences: vec![
                     difference("b", "winner"),

@@ -606,8 +606,13 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
             .as_ref()
             .map(|over| format!(" [override: {over}]"))
             .unwrap_or_default();
+        let protected_note = target
+            .protected
+            .as_deref()
+            .map(|kind| format!(" protected={kind} (a run never copies it)"))
+            .unwrap_or_default();
         println!(
-            "{} [{}] winner={winner}{override_note} mergeable={}",
+            "{} [{}] winner={winner}{override_note} mergeable={}{protected_note}",
             target.target, target.category, target.mergeable
         );
         for provider in target.providers

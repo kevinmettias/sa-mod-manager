@@ -4061,3 +4061,8 @@ data) is now labelled `protected` instead of reading as an ordinary overwrite:
 protected count, and preflight separates "overwritten" from "never copied".
 Verified on the real SA profile, whose sole conflict is `gta_sa.exe` and now
 yields no ordering advice. Tests 658 unit + 65 smoke; clippy 0; gate 397.
+
+`explain` now reports the `protected` kind for a target a run never copies, in
+text and JSON, so the diagnostic preflight points at explains why the SA
+executable conflict cannot be resolved by load order. Tests 658 unit + 65
+smoke; clippy 0; gate 397.
