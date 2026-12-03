@@ -1,8 +1,6 @@
 use crate::prelude::{
-    AppError, Deserialize, Path, PathBuf, Serialize, acquire_run_lock, collect_files_recursive,
-    destination_is_identical,
-    fs, install_root_destination, path_from_package_root, read_mod_config_json, safe_name,
-    sha256_file, state_directory,
+    AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, acquire_run_lock,
+    destination_is_identical, fs, read_mod_config_json, safe_name, sha256_file, state_directory,
     unix_now, write_text_atomic,
 };
 
@@ -48,13 +46,6 @@ struct BootstrapManifestFile
     sha256: Option<String>,
 }
 
-#[derive(Clone, Debug)]
-struct PlannedFile
-{
-    source: PathBuf,
-    destination: PathBuf,
-}
-
 /// Install one mod's bootstrap roots as a persistent, reversible runtime layer.
 /// The command owns only what it writes: existing destinations are backed up,
 /// the game executable is never touched, and uninstall restores or removes the
@@ -77,7 +68,24 @@ pub(crate) fn install_bootstrap(
     }
     let config_path = state.join("mods").join(&id).join("mod.json");
     let config = read_mod_config_json(&config_path)?;
-    let (planned, skipped) = planned_bootstrap_files(game_root, &config)?;
+    let mut skipped = Vec::new();
+    let mut planned = Vec::new();
+    for file in super::bootstrap_plan::plan_bootstrap_files(
+        game_root,
+        &id,
+        &config,
+        &BTreeMap::new(),
+    )?
+    {
+        if file.installable
+        {
+            planned.push(file);
+        }
+        else
+        {
+            skipped.push(file.destination.display().to_string());
+        }
+    }
     if planned.is_empty()
     {
         return Err(AppError::Usage(format!(
@@ -265,74 +273,9 @@ pub(crate) fn uninstall_bootstrap(
     return Ok(report);
 }
 
-fn planned_bootstrap_files(
-    game_root: &Path,
-    config: &crate::prelude::ModConfigJson,
-) -> Result<(Vec<PlannedFile>, Vec<String>), AppError>
-{
-    let source_root = config
-        .source_root
-        .clone()
-        .unwrap_or_else(|| config.package.clone());
-    let mut planned = Vec::new();
-    let mut skipped = Vec::new();
-    for root in &config.install_roots
-    {
-        if !root.enabled || !root.kind.eq_ignore_ascii_case("bootstrap")
-        {
-            continue;
-        }
-        let source = if root.source == "."
-        {
-            source_root.clone()
-        }
-        else
-        {
-            source_root.join(path_from_package_root(&root.source)?)
-        };
-        if !source.exists()
-        {
-            continue;
-        }
-        let target_root = game_root.join(path_from_package_root(&root.target)?);
-        let single_file = source.is_file();
-        let candidates = if single_file {
-            vec![source.clone()]
-        } else {
-            collect_files_recursive(&source)?
-        };
-        for file in candidates.iter().filter(|file| file.is_file())
-        {
-            if is_game_executable(file)
-            {
-                skipped.push(file.display().to_string());
-                continue;
-            }
-            let destination =
-                install_root_destination(file, &source, &target_root, single_file);
-            planned.push(PlannedFile {
-                source: file.clone(),
-                destination,
-            });
-        }
-    }
-    return Ok((planned, skipped));
-}
-
-fn is_game_executable(file: &Path) -> bool
-{
-    let Some(name) = file.file_name().and_then(|name| name.to_str()) else
-    {
-        return false;
-    };
-    return crate::constants::game_executable_names()
-        .iter()
-        .any(|known| known.eq_ignore_ascii_case(name));
-}
-
 fn apply_one_file(
     game_root: &Path,
-    file: &PlannedFile,
+    file: &super::bootstrap_plan::PlannedBootstrapFile,
     backup: Option<&Path>,
 ) -> Result<String, AppError>
 {

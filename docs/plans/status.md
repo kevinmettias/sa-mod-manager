@@ -3115,3 +3115,11 @@ environment includes the active profile's bootstrap plan (files, present,
 identical, missing). Real SA evidence: preflight warnings for ModLoader and the
 Essentials Pack carry the commands, and the bundle reports 8 runtime files with
 1 missing. Tests 562 unit + 50 smoke; clippy 0; gate 397.
+
+Consolidation pass: `bootstrap-plan` and `bootstrap-install` now share one
+enumeration (`plan_bootstrap_files`), so they cannot disagree about which
+runtime files exist, where they land, or which are installable; the install
+command filters the same plan for game executables instead of re-walking roots.
+Plan entries gain an `installable` flag. Real behavior unchanged: SA plan still
+8 files / 1 missing and the Silent's ASI Loader dry run still reports one
+overwrite plus one unchanged. Tests 562 unit + 50 smoke; clippy 0; gate 397.

@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, Path, Serialize, collect_files_recursive, destination_is_identical,
+    AppError, BTreeMap, Path, PathBuf, Serialize, collect_files_recursive, destination_is_identical,
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,
 };
@@ -18,6 +18,8 @@ pub(crate) struct BootstrapFilePlan
     pub(crate) identical: bool,
     /// `bootstrap root` or `runtime-layer file` — why a run will not copy it.
     pub(crate) reason: String,
+    /// A run never copies it, and the install command skips the game executable.
+    pub(crate) installable: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -28,6 +30,89 @@ pub(crate) struct BootstrapPlanReport
     pub(crate) present: usize,
     pub(crate) identical: usize,
     pub(crate) missing: usize,
+}
+
+/// One file found under an enabled install root, before its on-disk state is
+/// checked. The profile plan and the install command share this enumeration so
+/// they can never disagree about what a run refuses to copy.
+#[derive(Clone, Debug)]
+pub(crate) struct PlannedBootstrapFile
+{
+    pub(crate) mod_id: String,
+    pub(crate) source: PathBuf,
+    pub(crate) destination: PathBuf,
+    pub(crate) reason: String,
+    pub(crate) installable: bool,
+}
+
+/// Enumerate the bootstrap-root and runtime-layer files of one mod config.
+pub(crate) fn plan_bootstrap_files(
+    game_root: &Path,
+    mod_id: &str,
+    config: &crate::prelude::ModConfigJson,
+    overrides: &BTreeMap<String, crate::prelude::ProfileRootOverride>,
+) -> Result<Vec<PlannedBootstrapFile>, AppError>
+{
+    let source_root = config
+        .source_root
+        .clone()
+        .unwrap_or_else(|| config.package.clone());
+    let mut planned = Vec::new();
+    for root in effective_install_roots(&config.install_roots, overrides)
+    {
+        if !root.enabled
+        {
+            continue;
+        }
+        let source = if root.source == "."
+        {
+            source_root.clone()
+        }
+        else
+        {
+            source_root.join(path_from_package_root(&root.source)?)
+        };
+        if !source.exists()
+        {
+            continue;
+        }
+        let target_root = game_root.join(path_from_package_root(&root.target)?);
+        let bootstrap_root = root.kind.eq_ignore_ascii_case("bootstrap");
+        let single_file = source.is_file();
+        let candidates = if single_file {
+            vec![source.clone()]
+        } else {
+            collect_files_recursive(&source).unwrap_or_default()
+        };
+        for file in candidates.iter().filter(|file| file.is_file())
+        {
+            let runtime_file = is_runtime_layer_file(file);
+            if !bootstrap_root && !runtime_file
+            {
+                continue;
+            }
+            planned.push(PlannedBootstrapFile {
+                mod_id: mod_id.to_string(),
+                source: file.clone(),
+                destination: install_root_destination(
+                    file,
+                    &source,
+                    &target_root,
+                    single_file,
+                ),
+                reason: if bootstrap_root
+                {
+                    "bootstrap root".to_string()
+                }
+                else
+                {
+                    "runtime-layer file".to_string()
+                },
+                installable: !is_game_executable(file),
+            });
+        }
+    }
+    return Ok(planned);
 }
 
 /// The exact runtime-layer files a run will not copy for this profile, with
@@ -46,45 +131,20 @@ pub(crate) fn collect_bootstrap_plan(
         {
             continue;
         };
-        let source_root = config
-            .source_root
-            .clone()
-            .unwrap_or_else(|| config.package.clone());
-        for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
+        for file in plan_bootstrap_files(game_root, &entry.id, &config, &entry.root_overrides)?
         {
-            if !root.enabled
-            {
-                continue;
-            }
-            let source = if root.source == "."
-            {
-                source_root.clone()
-            }
-            else
-            {
-                source_root.join(path_from_package_root(&root.source)?)
-            };
-            if !source.exists()
-            {
-                continue;
-            }
-            let target_root = game_root.join(path_from_package_root(&root.target)?);
-            let bootstrap_root = root.kind.eq_ignore_ascii_case("bootstrap");
-            let single_file = source.is_file();
-            let candidates = if single_file {
-                vec![source.clone()]
-            } else {
-                collect_files_recursive(&source).unwrap_or_default()
-            };
-            collect_root_files(CollectRootFiles {
-                entry: &entry.id,
-                files: &candidates,
-                source: &source,
-                target_root: &target_root,
-                game_root,
-                bootstrap_root,
-                single_file,
-                plan: &mut files,
+            let exists = file.destination.exists();
+            let identical = exists
+                && destination_is_identical(&file.source, &file.destination, game_root)
+                    .unwrap_or(false);
+            files.push(BootstrapFilePlan {
+                mod_id: file.mod_id,
+                source: file.source.display().to_string(),
+                destination: display_destination(game_root, &file.destination),
+                exists,
+                identical,
+                reason: file.reason,
+                installable: file.installable,
             });
         }
     }
@@ -105,56 +165,24 @@ pub(crate) fn collect_bootstrap_plan(
     });
 }
 
-struct CollectRootFiles<'a>
+fn display_destination(game_root: &Path, destination: &Path) -> String
 {
-    entry: &'a str,
-    files: &'a [std::path::PathBuf],
-    source: &'a Path,
-    target_root: &'a Path,
-    game_root: &'a Path,
-    bootstrap_root: bool,
-    single_file: bool,
-    plan: &'a mut Vec<BootstrapFilePlan>,
+    return destination
+        .strip_prefix(game_root)
+        .unwrap_or(destination)
+        .to_string_lossy()
+        .replace('\\', "/");
 }
 
-fn collect_root_files(request: CollectRootFiles<'_>)
+fn is_game_executable(file: &Path) -> bool
 {
-    for file in request.files.iter().filter(|file| file.is_file())
+    let Some(name) = file.file_name().and_then(|name| name.to_str()) else
     {
-        let runtime_file = is_runtime_layer_file(file);
-        if !request.bootstrap_root && !runtime_file
-        {
-            continue;
-        }
-        let destination = install_root_destination(
-            file,
-            request.source,
-            request.target_root,
-            request.single_file,
-        );
-        let exists = destination.exists();
-        let identical = exists
-            && destination_is_identical(file, &destination, request.game_root).unwrap_or(false);
-        request.plan.push(BootstrapFilePlan {
-            mod_id: request.entry.to_string(),
-            source: file.display().to_string(),
-            destination: destination
-                .strip_prefix(request.game_root)
-                .unwrap_or(&destination)
-                .to_string_lossy()
-                .replace('\\', "/"),
-            exists,
-            identical,
-            reason: if request.bootstrap_root
-            {
-                "bootstrap root".to_string()
-            }
-            else
-            {
-                "runtime-layer file".to_string()
-            },
-        });
-    }
+        return false;
+    };
+    return crate::constants::game_executable_names()
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name));
 }
 
 #[cfg(test)]
