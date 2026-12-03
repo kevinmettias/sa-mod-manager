@@ -4192,3 +4192,9 @@ Doctor's provider hint checks the active profile: an enabled mod is told to run
 prepare-run, not to enable itself, while disabled content and runtime loaders
 keep their own instructions. Real GTA V doctor now says ScriptHookV.dll is
 already enabled in stress-test. Tests 670 unit + 68 smoke; clippy 0; gate 397.
+
+`profile-patches --preview` counts changes per section for config targets
+(matching the conflict diff) instead of deduping identical line text. The real
+iCEnhancer High→Medium patch set previews 5 adds/5 removes for its 5 operations;
+a scratch run applied exactly those lines with CRLF intact and cleanup restored
+byte-identically. Tests 670 unit + 69 smoke; clippy 0; gate 397.

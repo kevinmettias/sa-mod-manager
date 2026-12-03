@@ -3601,7 +3601,7 @@ fn is_text_conflict_target(target: &str) -> bool
         .any(|known| *known == extension);
 }
 
-fn is_config_conflict_target(target: &str) -> bool
+pub(crate) fn is_config_conflict_target(target: &str) -> bool
 {
     let extension = target
         .rsplit_once('.')

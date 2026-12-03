@@ -146,6 +146,7 @@ pub(crate) fn preview_profile_patch(
     {
         return Err(AppError::Usage("patch target must not be empty".to_string()));
     }
+    let config_identity = is_config_conflict_target(&target);
     let relative = path_from_package_root(&target)?;
     let profile = read_profile(game_root, profile_name)?;
     let patches = parse_profile_patches(&profile.extra)?;
@@ -176,8 +177,18 @@ pub(crate) fn preview_profile_patch(
     let outcome = apply_line_patches(&text, operations);
     preview.applied = outcome.applied;
     preview.unmatched = outcome.unmatched;
-    preview.added = lines_unique_to(&outcome.text, &text);
-    preview.removed = lines_unique_to(&text, &outcome.text);
+    // A sectioned config counts each section's setting separately, matching
+    // the conflict diff; a token table or loose text keeps whole-line identity.
+    if config_identity
+    {
+        preview.added = config_lines_unique_to(&outcome.text, &text);
+        preview.removed = config_lines_unique_to(&text, &outcome.text);
+    }
+    else
+    {
+        preview.added = lines_unique_to(&outcome.text, &text);
+        preview.removed = lines_unique_to(&text, &outcome.text);
+    }
     return Ok(preview);
 }
 

@@ -4515,6 +4515,27 @@ disabled and runtime providers.
 
 Tests 670 unit + 68 smoke; clippy 0; gate 397.
 
+### F195. The patch preview undercounted changes that repeat across sections
+
+`profile-patches --preview` applied the profile's patches in memory and reported
+added/removed lines with `lines_unique_to`, which dedupes identical text. On a
+sectioned config the same key/value line in two sections therefore collapsed:
+the real iCEnhancer High→Medium patch set is five `set-key` operations, but the
+preview said "would add or change (3 line(s)) / would remove (4 line(s))"
+because both `FilterQuality=2` lines and both old `FilterQuality=0` lines
+counted once.
+
+The preview now uses the same section-aware identity as the conflict diff for
+config targets (`ini`/`cfg`/`conf`/`dat`/`ide`/`ipl`/`set`), and whole-line
+identity elsewhere. Verified end to end on the real config: exporting the five
+preset patches, importing them into a scratch profile and previewing now reports
+5 adds / 5 removes; `prepare-run` changes exactly those five lines with all 281
+CRLF endings intact, and `cleanup-run` restores the file byte-identically. A
+smoke test patches the same key in two sections and asserts two changes each
+way.
+
+Tests 670 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -1283,3 +1283,56 @@ fn a_refused_prepare_run_takes_no_save_snapshot()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn profile_patch_preview_counts_each_section_separately()
+{
+    // Both sections set `q`; the preview must report two changes, not let
+    // identical line text in another section collapse them into one.
+    let root = temp_root("patch-preview-sections");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    fs::create_dir_all(root.join("data")).expect("create data");
+    let target = root.join("data").join("settings.ini");
+    fs::write(&target, "[A]\nq=0\n[B]\nq=0\n").expect("write target");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    run(&root, &["profile-new", "p", "--game", &game]);
+    for section in ["A", "B"]
+    {
+        run(
+            &root,
+            &[
+                "profile-patch",
+                "p",
+                "data/settings.ini",
+                "--op",
+                "set-key",
+                "--key",
+                "q",
+                "--value",
+                "2",
+                "--section",
+                section,
+                "--game",
+                &game,
+            ],
+        );
+    }
+    let preview = run(
+        &root,
+        &[
+            "profile-patches",
+            "p",
+            "--preview",
+            "data/settings.ini",
+            "--game",
+            &game,
+        ],
+    );
+    let text = String::from_utf8_lossy(&preview.stdout);
+    assert!(text.contains("would add or change (2 line(s))"), "{text}");
+    assert!(text.contains("would remove (2 line(s))"), "{text}");
+    assert_eq!(text.matches("+ L").count(), 2, "{text}");
+    assert_eq!(text.matches("- L").count(), 2, "{text}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
