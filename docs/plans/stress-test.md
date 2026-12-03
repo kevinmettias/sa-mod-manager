@@ -4795,3 +4795,27 @@ The summary is recomputed after those collectors. Real SA now reports 1 warning
 doctor test asserts the summary counts its finding.
 
 Tests 689 unit + 69 smoke; clippy 0; gate 397.
+
+### F207. Restoring a save or a backed-up original was not an atomic write
+
+Auditing user-data writes after F205: `saves restore` copied snapshot files
+over the live saves with `fs::copy` directly, so a crash or power loss mid-copy
+could leave a truncated live save (snapshot verification and the pre-restore
+safety snapshot made the situation recoverable, but the live file itself could
+be damaged). The bootstrap backup, staged install and restore were the same:
+a crash while writing a backup could leave a partial file that later recovery
+matches to neither the original nor the installed bytes, and restoring an
+original was non-atomic.
+
+`reporting::atomic::copy_file_atomic` stages the copy into a sibling, fsyncs it,
+then replaces atomically (Windows `MoveFileExW` with replace-existing and
+write-through). `restore_save_snapshot`, bootstrap's backup, its staged install
+and its backup restore all use it; the bootstrap-specific `.sa-tmp` helper is
+gone. A failed copy leaves the destination untouched and no staging file.
+
+Tests: the helper's failure/success contract, the existing save-restore tests
+(which now exercise it), and the bootstrap suite. Renaming the staging counter
+also removed a pre-existing abbreviation finding, so the gate's blocking count
+falls 397 → 395 without new findings from this change.
+
+Tests 690 unit + 69 smoke; clippy 0; gate 395.

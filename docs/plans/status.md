@@ -4266,3 +4266,9 @@ alone, and a half-finished uninstall finished by a rerun), an in-process undo
 failure keeps the record, and doctor names the remedy. Doctor's summary now
 also counts environment/runtime/bootstrap findings appended after the adapter
 report (real SA: 0 → 1 warning). Tests 689 unit + 69 smoke; clippy 0; gate 397.
+
+Save restores and bootstrap backup/restore now write through the shared atomic
+copy helper (sibling staging, fsync, atomic replace), so a crash cannot truncate
+a live save or leave a partial backup. Renaming the staging counter dropped a
+pre-existing abbreviation finding: gate 397 → 395. Tests 690 unit + 69 smoke;
+clippy 0; gate 395.

@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, acquire_run_lock,
-    destination_is_identical, fs, read_mod_config_json, safe_name, sha256_file, state_directory,
-    unix_now, write_text_atomic,
+    copy_file_atomic, destination_is_identical, fs, read_mod_config_json, safe_name, sha256_file,
+    state_directory, unix_now, write_text_atomic,
 };
 
 /// One file the install command touched, or would touch in a dry run.
@@ -408,17 +408,9 @@ fn apply_one_file(
 {
     if let Some(backup) = backup
     {
-        if let Some(parent) = backup.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(&file.destination, backup)?;
+        copy_file_atomic(&file.destination, backup)?;
     }
-    if let Some(parent) = file.destination.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    copy_staged(&file.source, &file.destination)?;
+    copy_file_atomic(&file.source, &file.destination)?;
     let identical = destination_is_identical(&file.source, &file.destination, game_root)?;
     if !identical
     {
@@ -430,29 +422,9 @@ fn apply_one_file(
     return sha256_file(&file.destination);
 }
 
-/// Copy through a sibling temp file so a failed copy cannot leave a truncated
-/// runtime DLL in place.
-fn copy_staged(source: &Path, destination: &Path) -> Result<(), AppError>
-{
-    let mut temp = destination.as_os_str().to_os_string();
-    temp.push(".sa-tmp");
-    let temp = PathBuf::from(temp);
-    fs::copy(source, &temp)?;
-    if let Err(err) = fs::rename(&temp, destination)
-    {
-        let _ = fs::remove_file(&temp);
-        return Err(err.into());
-    }
-    return Ok(());
-}
-
 fn restore_backup(destination: &Path, backup: &Path) -> Result<(), AppError>
 {
-    if let Some(parent) = destination.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    fs::copy(backup, destination)?;
+    copy_file_atomic(backup, destination)?;
     let _ = fs::remove_file(backup);
     return Ok(());
 }
@@ -1070,7 +1042,10 @@ mod tests
         for entry in fs::read_dir(&root).expect("the test fixture is created before this assertion reads it").flatten()
         {
             let name = entry.file_name().to_string_lossy().to_string();
-            assert!(!name.ends_with(".sa-tmp"), "staging file left behind: {name}");
+            assert!(
+                !name.contains(".sa-tmp") && !name.contains(".staging-"),
+                "staging file left behind: {name}"
+            );
         }
         remove_fixture_tree(&root);
     }

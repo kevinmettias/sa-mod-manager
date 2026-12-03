@@ -112,6 +112,7 @@ mod prelude
         package_id, print_report, file_stem, name_words,
         read_capped, safe_name, safe_profile_name, strip_utf8_bom,
         state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
+        copy_file_atomic,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,

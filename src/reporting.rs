@@ -5,7 +5,7 @@ mod names;
 mod report;
 mod state;
 
-pub(crate) use atomic::{write_bytes_atomic, write_text_atomic};
+pub(crate) use atomic::{copy_file_atomic, write_bytes_atomic, write_text_atomic};
 pub(crate) use escape::{escape_value, json_escape, unescape_value, unix_now};
 pub(crate) use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub(crate) use names::{

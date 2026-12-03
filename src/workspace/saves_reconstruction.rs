@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, OsStr, Path, PathBuf, ResolvedSavePolicy, Serialize,
-    GameAdapterId, collect_files_recursive, fs, read_capped, scan_saves_for_adapter, sha256_file,
-    snapshot_saves, state_directory, unix_now, Write,
+    GameAdapterId, collect_files_recursive, copy_file_atomic, fs, read_capped, scan_saves_for_adapter,
+    sha256_file, snapshot_saves, state_directory, unix_now, Write,
 };
 use crate::workspace::saves::SaveSnapshot;
 
@@ -352,7 +352,7 @@ pub(crate) fn restore_save_snapshot(
         {
             fs::create_dir_all(parent)?;
         }
-        fs::copy(&source, &destination).with_context(|| {
+        copy_file_atomic(&source, &destination).with_context(|| {
             format!(
                 "restore {} to {}",
                 source.display(),
