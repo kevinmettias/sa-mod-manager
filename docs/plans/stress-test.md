@@ -3361,3 +3361,25 @@ holding one named folder, now collapses to that named folder. An exact
 readme contract). The three mods match their stored plans with no refresh; a
 fixture covers the container copy. Sweeps: V 33/33, IV 37/37, SR2 4/4,
 SA 42/66 (42 of 62 verifiable). Tests 621 unit + 50 smoke; clippy 0; gate 397.
+
+### SA audit. NextGen sounds refreshed; two plans deferred with evidence
+
+NextGen Weapon Sounds' payload is `To GTA Root Folder/modloader/EarShotMod/
+EarShot`; after F139's container collapse the refreshed plan keeps exactly that
+folder under the package loader root (review `auto`, profiles preserved, dry
+run matches) instead of the stored whole-folder-to-game-root plan.
+
+Two plans are left unrefreshed and recorded:
+
+- HD Ten Green Bottles: the readme says choose HD or SD and place the
+  `HD Ten Green Bottles` folder in modloader. The HD/SD versions are sibling
+  folders nested inside that one payload folder; fresh option detection returns
+  none (the variant grouper only sees candidate roots, not a payload's inner
+  siblings), so the default plan copies the parent with both versions. Planning
+  both HD and SD textures is a conflict, so the stored empty plan is kept until
+  nested variant siblings become selectable options.
+- Immersive Weapons Pack: the fresh plan has no operations and reports 324
+  files kept as manual steps; refreshing would remove the stored
+  `To the gta root folder -> .` root and leave the mod uninstalled. The stored
+  root is kept pending a readme/coverage analysis of why no candidate or
+  instruction resolves.

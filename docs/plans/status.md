@@ -3771,3 +3771,10 @@ folder named as a loader container with one named child, collapse to the named
 folder. Prop Vehicles, Missing Lampposts and Real Vehicle Sounds match their
 stored plans without refresh; an exact `modloader` source still installs the
 whole tree. SA reaches 42/66 (42/62 verifiable); other profiles unchanged.
+
+SA audit: NextGen Weapon Sounds refreshed to its collapsed loader root
+(`To GTA Root Folder/modloader/EarShotMod/EarShot`, review auto, profiles kept).
+Two plans deferred with evidence: HD Ten Green Bottles (nested HD/SD variant
+siblings are not yet option groups, so the parent would install both) and
+Immersive Weapons Pack (fresh plan empty, 324 files manual; refresh would
+uninstall). SA matches 43/62 verifiable plans.
