@@ -22,7 +22,8 @@ pub(crate) use package::{
     classify_package_shape, external_container, multi_volume_part, MultiVolumePart,
 };
 pub(crate) use profile::{
-    CommandOptions, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileRootOverride,
+    CommandOptions, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileOrderRule,
+    ProfileRootOverride,
 };
 pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,

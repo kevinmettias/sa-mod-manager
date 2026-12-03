@@ -48,6 +48,7 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
         game_root_override,
         variant: raw.variant,
         launch_executable: raw.launch_executable,
+        load_order_rules: raw.load_order_rules,
     });
 }
 
@@ -65,6 +66,8 @@ struct ProfileJsonFile
     mods: Vec<ProfileModEntryFile>,
     launch_args: Option<Vec<String>>,
     launch_env: Option<BTreeMap<String, String>>,
+    #[serde(default)]
+    load_order_rules: Vec<ProfileOrderRule>,
     /// Any field this manager does not model, kept so hand-added profile data is
     /// preserved verbatim across edits instead of silently dropped.
     #[serde(flatten)]

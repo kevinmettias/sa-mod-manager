@@ -122,6 +122,7 @@ pub(crate) fn write_profile_json_file(
         launch_args: &profile.launch_args,
         launch_env: &profile.launch_env,
         mods: profile.mods.iter().map(profile_mod_document).collect(),
+        load_order_rules: profile.load_order_rules.clone(),
         extra: &profile.extra,
     };
     let text = serde_json::to_string_pretty(&document)
@@ -146,6 +147,9 @@ struct ProfileDocument<'a>
     launch_args: &'a [String],
     launch_env: &'a BTreeMap<String, String>,
     mods: Vec<ProfileModDocument<'a>>,
+    /// User-authored ordering rules for this profile only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    load_order_rules: Vec<crate::prelude::ProfileOrderRule>,
     /// Preserved unmodeled fields, re-emitted alongside the known ones.
     #[serde(flatten)]
     extra: &'a BTreeMap<String, serde_json::Value>,
@@ -720,6 +724,7 @@ pub(crate) fn copy_profile(game_root: &Path, request: ProfileCopyRequest<'_>) ->
         game_root_override: source.game_root_override,
         variant: source.variant,
         launch_executable: source.launch_executable,
+        load_order_rules: source.load_order_rules,
     };
     write_profile_json(game_root, &profile)?;
     println!("copied profile {source_name} -> {dest_safe}");

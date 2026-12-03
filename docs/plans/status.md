@@ -3925,3 +3925,12 @@ before one solve. A masterlist `high after middle` plus userlist
 `low after high` produce `middle, high, low`. Persisting imported edges so a
 later solve keeps them remains proposed. Tests 637 unit + 56 smoke; clippy 0;
 gate 397.
+
+Profiles now store their own ordering rules: `load-order --rule <before>
+<after>` adds a profile-scoped before/after constraint the solver consumes as a
+`user` source, and `--clear-rules` removes them. Rules survive later solves,
+resolve names through the same matcher as other sources, and report an
+unmatched target as `missing-mod`. Verified by a `--rule high low` solve, a
+rewritten numeric order solved again with the rule intact, and a clear that
+returns to the numeric order. Conflict-derived edges remain proposed. Tests 639
+unit + 57 smoke; clippy 0; gate 397.

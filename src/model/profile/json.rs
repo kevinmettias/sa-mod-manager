@@ -1,5 +1,15 @@
 ﻿use crate::prelude::*;
 
+/// A profile-scoped ordering rule the user authored: `before` must load
+/// earlier than `after`. Stored with the profile (not a mod config) so it
+/// survives later solves and only affects this profile.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct ProfileOrderRule
+{
+    pub(crate) before: String,
+    pub(crate) after: String,
+}
+
 #[derive(Clone, Default, Debug)]
 pub(crate) struct Json
 {
@@ -22,4 +32,6 @@ pub(crate) struct Json
     /// Preferred launcher executable under the install root (for example
     /// `PlayGTAIV.exe`); `--launcher` or the config can override it.
     pub(crate) launch_executable: Option<String>,
+    /// User-authored ordering rules for this profile only.
+    pub(crate) load_order_rules: Vec<ProfileOrderRule>,
 }

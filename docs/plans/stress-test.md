@@ -3742,21 +3742,37 @@ order, so a later `load-order --apply` recomputes from native rules and can
 reorder the imported edges. Persisting imported edges per profile is still
 proposed.
 
+### F156. Ordering rules lived only in mod configs or one-shot imports
+
+Every ordering source was global or per-mod (`priority_above`, readme order,
+package metadata, the SA catalog, LOOT imports), so a user could not express
+"these two mods, in this profile, load in this order" for GTA/SR, and an
+imported LOOT order was lost on the next solve.
+
+Profiles now carry `load_order_rules` (`before`/`after` mod ids), written by
+`load-order --rule <before> <after>` and removed by `--clear-rules`. The solver
+consumes them as `user`-source constraints, so they survive later solves and
+only affect that profile. Tokens resolve through the same matcher as catalog
+and readme rules; an unmatched rule is reported as `missing-mod`. Real
+evidence: `--rule high low` solves to `middle, high, low`; rewriting the
+numeric order and solving again keeps the rule; `--clear-rules` returns to the
+numeric order. Unit tests cover the edge and the missing report, and a smoke
+test proves persistence across solves. Tests 639 unit + 57 smoke; clippy 0;
+gate 397.
+
 ### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
 credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
-it confirmed is fixed in F151, the Bethesda `plugins.txt` defect in F152, the
-MO2 disabled-slot/separator defect in F153, the LOOT default-group/BOM defect
-in F154, and composable LOOT imports in F155.
+is fixed in F151, Bethesda activation in F152, MO2 disabled slots/separators in
+F153, LOOT default groups/BOM in F154, composable LOOT imports in F155, and
+profile-scoped user rules in F156.
 
 The remaining items, to verify and implement in later units: the LOOT reader
 does not support YAML anchors/`common`; persisted imported LOOT edges (a later
-`--apply` can still reorder them); `req` is treated as ordering only. For the
-GTA/SR phases, where no LOOT vocabulary exists, the largest missing capability
-is profile-scoped user rules (before/after between mod ids) consumed by the
-solver, conflict-derived edges so a preferred conflict pair survives a later
-solve, and catalog rules no longer gated to SA.
+`--apply` can still reorder them); `req` is treated as ordering only;
+conflict-derived edges so a preferred conflict pair survives a later solve; and
+catalog rules no longer gated to SA.
 
 Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
 statuses — **done in F151**; (2) a real Bethesda format mode with
@@ -3764,8 +3780,8 @@ activation-aware export — **done in F152**; (3) MO2 disabled-position and
 separator fidelity — **done in F153**; (4) LOOT default-group coverage,
 unmatched-group reports and BOM — **done in F154** (anchors/`common` remain);
 (5) composable LOOT edges — **done in F155**, persistence remains; (6)
-user-authored and conflict-derived ordering. Each is coverable by a unit test
-plus a smoke round trip; persistence, YAML anchors and item 6 are not
+profile-scoped user rules — **done in F156**, conflict-derived ordering
+remains. Persistence, YAML anchors and conflict-derived edges are not
 implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered

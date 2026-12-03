@@ -1252,3 +1252,98 @@ fn mo2_separators_and_disabled_slots_round_trip()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_profile_rule_is_stored_and_survives_a_later_solve()
+{
+    let root = temp_root("profile-rule");
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let profile_path = profiles.join("rules.json");
+    let mut document = serde_json::json!({
+        "version": 1,
+        "name": "rules",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "low", "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": "middle", "enabled": true, "load_order": 1, "config": config.display().to_string()},
+            {"id": "high", "enabled": true, "load_order": 2, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+    let solve = |root: &std::path::Path, extra: &[&str]| -> Vec<String> {
+        let mut arguments = vec!["load-order", "rules", "--game", game, "--apply", "--json"];
+        arguments.extend_from_slice(extra);
+        let output = run(root, &arguments);
+        let report: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("parse load order");
+        return report["order"]
+            .as_array()
+            .expect("order")
+            .iter()
+            .map(|entry| entry["id"].as_str().expect("id").to_string())
+            .collect();
+    };
+    assert_eq!(
+        solve(&root, &["--rule", "high", "low"]),
+        vec!["middle", "high", "low"]
+    );
+
+    // Rewrite the numeric order; the stored rule must still win on the next solve.
+    document = serde_json::from_str(
+        &fs::read_to_string(&profile_path).expect("read updated profile"),
+    )
+    .expect("parse updated profile");
+    for entry in document["mods"].as_array_mut().expect("mods")
+    {
+        let id = entry["id"].as_str().expect("id");
+        entry["load_order"] = serde_json::json!(match id
+        {
+            "low" => 0,
+            "middle" => 1,
+            _ => 2,
+        });
+    }
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("rewrite profile");
+    assert_eq!(
+        solve(&root, &[]),
+        vec!["middle", "high", "low"],
+        "the stored rule survives a later solve"
+    );
+
+    document = serde_json::from_str(
+        &fs::read_to_string(&profile_path).expect("read updated profile"),
+    )
+    .expect("parse updated profile");
+    for entry in document["mods"].as_array_mut().expect("mods")
+    {
+        let id = entry["id"].as_str().expect("id");
+        entry["load_order"] = serde_json::json!(match id
+        {
+            "low" => 0,
+            "middle" => 1,
+            _ => 2,
+        });
+    }
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("rewrite profile");
+    assert_eq!(
+        solve(&root, &["--clear-rules"]),
+        vec!["low", "middle", "high"],
+        "clearing the rule returns to the numeric order"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

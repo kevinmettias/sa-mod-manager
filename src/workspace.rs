@@ -41,6 +41,7 @@ mod overwrite;
 mod preflight;
 mod profile_bundle;
 mod profile_patch;
+mod profile_rules;
 mod profiles;
 mod rules;
 mod run_plan;
@@ -65,6 +66,7 @@ pub(crate) use profile_patch::{
 pub(crate) use external_order::{
     ImportOrderOptions, export_profile_order, import_list_format, import_profile_order,
 };
+pub(crate) use profile_rules::update_profile_order_rules;
 pub(crate) use load_order::{
     ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order, match_mods,
     matchable_for, plan_load_order,

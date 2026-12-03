@@ -11,8 +11,8 @@ const LOOT_DEFAULT_GROUP: &str = "default";
 const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
 const LOAD_ORDER_STATUS_IN_CYCLE: &str = "in-cycle";
 const LOAD_ORDER_STATUS_BLOCKED: &str = "blocked-by-cycle";
-const LOAD_ORDER_STATUS_MISSING: &str = "missing-mod";
-const LOAD_ORDER_STATUS_SAME_MOD: &str = "same-mod";
+pub(crate) const LOAD_ORDER_STATUS_MISSING: &str = "missing-mod";
+pub(crate) const LOAD_ORDER_STATUS_SAME_MOD: &str = "same-mod";
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct OrderedMod
@@ -83,6 +83,16 @@ pub(crate) fn plan_load_order_with(
         &mut reports,
     );
     add_catalog_constraints(game_root, &matchable, &mut constraints, &mut reports);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let profile_rules = read_profile_json(&profile_path)?;
+    super::profile_rules::add_profile_rule_constraints(
+        &profile_rules.load_order_rules,
+        &matchable,
+        &mut constraints,
+        &mut reports,
+    );
     constraints.extend(extra_constraints.iter().cloned());
     reports.extend(extra_reports);
 
@@ -833,7 +843,7 @@ fn add_catalog_constraints(
     }
 }
 
-fn report_for_constraint(constraint: &LoadOrderConstraint, status: &str) -> ConstraintReport
+pub(crate) fn report_for_constraint(constraint: &LoadOrderConstraint, status: &str) -> ConstraintReport
 {
     return ConstraintReport {
         id: constraint.id.clone(),
