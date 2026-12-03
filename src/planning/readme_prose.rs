@@ -286,6 +286,29 @@ pub(crate) fn review_reason_note(reasons: &[String], auto: bool) -> String
     };
 }
 
+/// A requirement for an unmodified installation ("You need a CLEAN copy of GTA
+/// San Andreas") names the user's own game, not an installable package. The
+/// target says what is required without pretending the manager can provide it.
+pub(crate) fn clean_game_requirement(line: &str) -> Option<String>
+{
+    const PHRASES: [&str; 9] = [
+        "clean copy",
+        "clean install",
+        "clean version",
+        "original copy",
+        "original install",
+        "vanilla copy",
+        "vanilla install",
+        "unmodified copy",
+        "unmodified game",
+    ];
+    if PHRASES.iter().any(|phrase| line.contains(phrase))
+    {
+        return Some("clean game install".to_string());
+    }
+    return None;
+}
+
 /// The first download link in an instruction line or its wrapped continuation.
 /// A line that tells the user to install something it does not ship, and points
 /// at a URL, is an external download rather than a package copy.
@@ -317,8 +340,8 @@ pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> O
 mod tests
 {
     use super::{
-        external_download_url, is_provenance_credit_line, is_requirement_advice,
-        requirement_target_from_raw, review_reason_note,
+        clean_game_requirement, external_download_url, is_provenance_credit_line,
+        is_requirement_advice, requirement_target_from_raw, review_reason_note,
     };
     use crate::prelude::{Path, PathBuf, ReadmeAction, Write, analyze_package, env, fs, unix_now};
     use zip::write::SimpleFileOptions;
@@ -397,6 +420,20 @@ mod tests
             .as_deref(),
             Some("gameconfig.xml")
         );
+    }
+
+    #[test]
+    fn a_clean_game_requirement_names_the_user_install()
+    {
+        assert_eq!(
+            clean_game_requirement("you need a clean copy of gta san andreas for installation this mod").as_deref(),
+            Some("clean game install")
+        );
+        assert_eq!(
+            clean_game_requirement("requires an unmodified game").as_deref(),
+            Some("clean game install")
+        );
+        assert_eq!(clean_game_requirement("you need openiv to install"), None);
     }
 
     #[test]

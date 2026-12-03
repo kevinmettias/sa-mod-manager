@@ -657,6 +657,10 @@ fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
     {
         return Some("GTA SA 1.0 executable".to_string());
     }
+    if let Some(target) = crate::planning::readme_prose::clean_game_requirement(line)
+    {
+        return Some(target);
+    }
     return crate::planning::readme_prose::requirement_target_from_raw(raw);
 }
 

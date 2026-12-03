@@ -4360,3 +4360,9 @@ Review notes now name the most specific confidence reason (archive step,
 "target not found", …), and auto-proposed instructions stay concise; the
 Mercedes notes were refreshed with the archive reasons, review preserved. Tests
 708 unit + 69 smoke; clippy 0; gate 395.
+
+A requirement for the user's own unmodified game ("clean copy of GTA San
+Andreas") now targets `clean game install`; the refreshed SA Enterable mod
+stores it, review preserved. Other stale unknown-target notes were re-checked:
+IV/enbseries cases are already filtered; Mobile Font's `DOWNLOAD` target is a
+recorded limitation. Tests 709 unit + 69 smoke; clippy 0; gate 395.

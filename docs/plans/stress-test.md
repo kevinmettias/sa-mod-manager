@@ -5154,3 +5154,22 @@ re-analysed; review stayed `needs-review`. A unit test covers the selection
 and the auto case.
 
 Tests 708 unit + 69 smoke; clippy 0; gate 395.
+
+### F223. "You need a CLEAN copy of GTA San Andreas" had no target
+
+The real Enterable Hidden Interiors readme requires the user's own unmodified
+game ("You need a CLEAN copy of GTA San Andreas for installation this mod"),
+but target extraction had nothing to match and recorded a dependency with an
+unknown target. Refreshed analyses of other games' stale notes showed the same
+class where the requirement is the user's own install.
+
+Requirement targets now recognise clean/original/vanilla/unmodified copy or
+install wording and report `clean game install` — what is required, without
+pretending the manager can provide it. Real evidence: the refreshed SA mod
+stores `dependency requirement: clean game install`; review (`needs-review`)
+and profile membership were preserved. A fresh analysis of the other stale
+unknown-target cases (IV/Mobile Font/enbseries) showed the advice and soft
+`may` wording are already filtered; Mobile Font's language note still yields a
+`DOWNLOAD` target, recorded as a limitation.
+
+Tests 709 unit + 69 smoke; clippy 0; gate 395.
