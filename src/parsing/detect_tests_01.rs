@@ -446,6 +446,65 @@ Copy the new dlclist.xml to GTA V > mods > update > update.rpf > common > data
     }
 
     #[test]
+    fn a_target_fallback_uses_the_payload_root_not_the_envelope()
+    {
+        // A readme says "copy everything inside GameFiles" and later has
+        // target-only lines ("create the install folder ..."). The fallback
+        // source must be the payload's common root, never the envelope that
+        // also holds docs and installers.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-payload-root-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("SR2_pc.exe"), b"exe").expect("write fixture");
+        let source = root.join("Pack");
+        std::fs::create_dir_all(source.join("ModPack").join("GameFiles")).expect("create fixture");
+        for name in ["d3d9.dll", "DFEngine.dll"]
+        {
+            std::fs::write(source.join("ModPack").join("GameFiles").join(name), b"dll")
+                .expect("write fixture");
+        }
+        std::fs::write(source.join("ModPack").join("Install.bat"), b"bat").expect("write fixture");
+        std::fs::write(
+            source.join("ModPack").join("README.txt"),
+            "Copy everything inside GameFiles\\ into \\steamapps\\common\\Saints Row 2\\
+1. Install Saints Row 2 in Steam
+create the install folder, settings, and save folders.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan
+            .operations
+            .iter()
+            .map(|operation| operation.source_root.as_str())
+            .collect();
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.source_root == "ModPack/GameFiles"
+                    && operation.target_root == game),
+            "the payload root is planned: {sources:?}"
+        );
+        assert!(
+            !sources.contains(&"ModPack"),
+            "the envelope is never the install root: {sources:?}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_conditional_copy_line_offers_optional_content()
     {
         // "If you need a trainer then copy NativeTrainer.asi as well" offers an

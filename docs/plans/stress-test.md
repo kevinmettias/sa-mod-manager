@@ -3164,3 +3164,28 @@ envelope absorb the content root. The fix (payload common-root plus an
 envelope/payload guard in the ancestor-absorption rule) is recorded for the
 next unit; Saints Row 2 now matches 3/4. Tests 614 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F133. A target-only readme line used the envelope as its payload source
+
+Saints Row 2's full-mod pack explicitly says "Copy everything inside
+GameFiles\ … (not the GameFiles folder itself)". The stored plan correctly
+roots `SaintsRow2-FullModPack/GameFiles -> .`, but a fresh plan replaced it
+with the envelope `SaintsRow2-FullModPack -> .`: later readme lines have no
+named folder ("1. Install Saints Row 2 in Steam…", "create the install folder,
+settings, and save folders."), so the target-`"."` fallback inferred a source
+by extension and truncated every match to its top folder
+(`top_level_or_parent_source`), yielding the envelope; the ancestor then
+absorbed the explicit `GameFiles` operation.
+
+The fallback now uses the **common ancestor of the matched payload files**.
+When the matches are spread across several top folders it keeps the previous
+shallower choice, so flat and multi-root packages behave as before. The full
+mod pack's fresh plan is `SaintsRow2-FullModPack/GameFiles -> .` and matches its
+stored config with no refresh; a fixture with an envelope holding docs and an
+installer beside a nested `GameFiles` payload asserts the payload root is
+planned and the envelope never is.
+
+Sweeps after the change: GTA V 33/33, GTA IV 37/37, Saints Row 2 4/4 (all
+matching), SA unchanged at 24/66. The deferred conditional-copy action
+(condition + destination, default-off selectable) remains the next design unit.
+Tests 615 unit + 50 smoke; clippy 0; gate 397.

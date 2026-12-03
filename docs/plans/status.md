@@ -3689,3 +3689,11 @@ requirement), and Gentlemen of the Row's shaders fix no longer auto-copies
 conditional-copy action (condition + destination, default-off selectable), and
 the full-mod-pack envelope/payload-root fix (depth-1 truncation plus ancestor
 absorption). Tests 614 unit + 50 smoke; clippy 0; gate 397.
+
+The full-mod-pack's source drift is fixed: the target-only readme fallback now
+uses the common ancestor of the matched payload files instead of truncating
+each to its top folder, so the envelope no longer absorbs the explicit
+`GameFiles` root. SR2 plans now match 4/4; re-sweeps show GTA V 33/33, GTA IV
+37/37, SA unchanged 24/66. A fixture covers the envelope/payload shape. The
+conditional-copy action (condition + destination, default-off selectable) stays
+deferred. Tests 615 unit + 50 smoke; clippy 0; gate 397.

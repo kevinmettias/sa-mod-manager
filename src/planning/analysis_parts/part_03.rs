@@ -149,7 +149,6 @@ fn strip_leading_drive(path: &str) -> String
     return path.to_string();
 }
 
-
 /// Infer which package folder a readme line names. A line that spells out a
 /// folder path may name any depth, so the longest matching path is the most
 /// specific. A line that only names a folder ("extract the folder X") is
@@ -451,24 +450,30 @@ fn infer_source_from_target_and_contents(
 
 fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option<String>
 {
-    let mut roots = BTreeSet::new();
-    for entry in &report.entries
+    let mut common: Option<Vec<String>> = None;
+    let mut tops: BTreeSet<String> = BTreeSet::new();
+    for entry in report.entries.iter().filter(|entry| !entry.is_dir)
     {
-        if entry.is_dir
-        {
-            continue;
-        }
         let path = normalize_path(&entry.path);
-        let lower = path.to_ascii_lowercase();
-        if !extensions
-            .iter()
-            .any(|extension| lower.ends_with(&format!(".{extension}")))
+        let matched = extensions.iter().any(|extension| path.to_ascii_lowercase().ends_with(&format!(".{extension}")));
+        if !matched
         {
             continue;
         }
-        roots.insert(top_level_or_parent_source(&path));
+        let parts: Vec<String> = path.split('/').map(str::to_string).collect();
+        tops.insert(if parts.len() > 1 { parts[0].clone() } else { ".".to_string() });
+        let parents = &parts[..parts.len().saturating_sub(1)];
+        common = Some(match common {
+            None => parents.to_vec(),
+            Some(current) => current.iter().zip(parents).take_while(|(l, r)| l == r).map(|(l, _)| l.clone()).collect(),
+        });
     }
-    return shortest_source(roots)
+    let common = common?;
+    if common.is_empty()
+    {
+        return shortest_source(tops);
+    }
+    return Some(common.join("/"));
 }
 
 /// Whether the target path begins with the folder's name, so the folder is a
@@ -1385,7 +1390,6 @@ fn instruction_names_a_quoted_source(instruction: &ReadmeInstruction) -> bool
         .any(|quoted| name_words(&quoted.to_ascii_lowercase()) == wanted);
 }
 
-
 /// Within one install target, a candidate whose files overlap another's but
 /// that ships fewer files is an overlay (an alternate texture beside the base
 /// pack). Operations apply in candidate order, so an overlay must run after
@@ -1449,7 +1453,6 @@ fn relative_to_source(path: &str, source: &str) -> String
         .unwrap_or(&path);
     return relative.to_ascii_lowercase();
 }
-
 
 struct GameTreeMirror
 {
