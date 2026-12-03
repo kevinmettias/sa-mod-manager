@@ -25,7 +25,7 @@ pub(crate) struct BootstrapInstallReport
     pub(crate) skipped: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct BootstrapManifest
 {
     version: u32,
@@ -38,7 +38,7 @@ struct BootstrapManifest
     files: Vec<BootstrapManifestFile>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct BootstrapManifestFile
 {
     destination: String,
@@ -322,7 +322,7 @@ pub(crate) fn uninstall_bootstrap(
             manifest_path.display()
         ))
     })?;
-    let manifest: BootstrapManifest = serde_json::from_str(&text)
+    let mut manifest: BootstrapManifest = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid bootstrap manifest: {err}")))?;
     if manifest.mod_id != id
     {
@@ -337,6 +337,14 @@ pub(crate) fn uninstall_bootstrap(
         actions: Vec::new(),
         skipped: Vec::new(),
     };
+    if !dry_run
+    {
+        // An uninstall is a mutation like the install: mark the record as a
+        // bootstrap operation in progress first, so a crash leaves the same
+        // recoverable state and a rerun finishes the remaining files.
+        manifest.in_progress = true;
+        write_manifest(&manifest_path, manifest.clone())?;
+    }
     for file in &manifest.files
     {
         if file.action == "unchanged"
@@ -965,6 +973,39 @@ mod tests
         assert!(error.to_string().contains("changed since the install"));
         assert_eq!(fs::read(root.join("a.asi")).expect("read"), b"tampered");
         assert!(state.join("bootstrap-installs").join("m.json").exists());
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn an_interrupted_uninstall_is_finished_by_a_rerun()
+    {
+        let (root, source) = fixture("uninstall-resume");
+        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
+        fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
+        fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
+        fs::write(root.join("b.asi"), b"old-b").expect("write fixture");
+        install_bootstrap(&root, "m", false).expect("install");
+
+        // A file that changed since the install stops the uninstall partway;
+        // the record stays so the rest can be finished.
+        fs::write(root.join("b.asi"), b"tampered").expect("write fixture");
+        uninstall_bootstrap(&root, "m", false).expect_err("tampered file refuses");
+        let state = state_directory(&root);
+        let manifest_path = state.join("bootstrap-installs").join("m.json");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&manifest_path).expect("read manifest"),
+        )
+        .expect("parse manifest");
+        assert_eq!(manifest["in_progress"], serde_json::json!(true));
+
+        // Resolve the tampered file and rerun: the already-restored file is
+        // left alone and the remaining one is restored.
+        fs::write(root.join("b.asi"), b"new-b").expect("write fixture");
+        uninstall_bootstrap(&root, "m", false).expect("finish uninstall");
+        assert_eq!(fs::read(root.join("a.asi")).expect("read"), b"old-a");
+        assert_eq!(fs::read(root.join("b.asi")).expect("read"), b"old-b");
+        assert!(!manifest_path.exists());
+        assert!(!state.join("bootstrap-backups").join("m").exists());
         remove_fixture_tree(&root);
     }
 

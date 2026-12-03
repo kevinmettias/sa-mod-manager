@@ -1,4 +1,4 @@
-# SA Mod Manager — multi-game and remaining work
+﻿# SA Mod Manager — multi-game and remaining work
 
 Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update it every iteration.
 
@@ -4262,7 +4262,7 @@ no package dependencies. Declared preflight findings moved to
 Bootstrap installs are crash-recoverable: the manifest is written before the
 first mutation with expected hashes, an interrupted install is restorable with
 `bootstrap-uninstall` (applied files restored/removed, untouched ones left
-alone), an in-process undo failure keeps the record, and doctor names the
-remedy. Doctor's summary now also counts environment/runtime/bootstrap findings
-appended after the adapter report (real SA: 0 → 1 warning). Tests 688 unit + 69
-smoke; clippy 0; gate 397.
+alone, and a half-finished uninstall finished by a rerun), an in-process undo
+failure keeps the record, and doctor names the remedy. Doctor's summary now
+also counts environment/runtime/bootstrap findings appended after the adapter
+report (real SA: 0 → 1 warning). Tests 689 unit + 69 smoke; clippy 0; gate 397.

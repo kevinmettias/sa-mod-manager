@@ -201,9 +201,9 @@ fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Findi
                 id: "bootstrap-install-incomplete".to_string(),
                 severity: Severity::Warning,
                 category: "runtime".to_string(),
-                title: "Bootstrap install was interrupted".to_string(),
+                title: "Bootstrap operation was interrupted".to_string(),
                 detail: format!(
-                    "bootstrap install `{}` never finished; the originals it back up are still recoverable.",
+                    "bootstrap install `{}` never finished installing or uninstalling; the files it records are still recoverable.",
                     install.mod_id
                 ),
                 evidence: install
