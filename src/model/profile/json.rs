@@ -8,6 +8,13 @@ pub(crate) struct ProfileOrderRule
 {
     pub(crate) before: String,
     pub(crate) after: String,
+    /// Where the rule came from: `loot` for an imported LOOT document, unset
+    /// for a rule the user authored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) source: Option<String>,
+    /// Provenance for a derived rule (the LOOT file list), shown in reports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) evidence: Option<String>,
 }
 
 #[derive(Clone, Default, Debug)]

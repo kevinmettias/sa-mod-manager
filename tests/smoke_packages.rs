@@ -1269,3 +1269,81 @@ fn a_user_catalog_can_order_mods_for_another_game()
         .any(|constraint| constraint["source"] == "catalog"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// Applying a LOOT import stores its edges on the profile, so a later solve
+/// that knows nothing about the LOOT file still keeps the imported order.
+#[test]
+fn an_applied_loot_order_survives_a_later_solve()
+{
+    let root = temp_root("loot-persist");
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let profile_path = profiles.join("kept.json");
+    let mut document = serde_json::json!({
+        "version": 1,
+        "name": "kept",
+        "mods": [
+            {"id": "low", "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": "middle", "enabled": true, "load_order": 1, "config": config.display().to_string()},
+            {"id": "high", "enabled": true, "load_order": 2, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let user = root.join("userlist.yaml");
+    fs::write(&user, "plugins:\n  - name: 'low'\n    after: ['high']\n").expect("write userlist");
+    let game = root.to_str().expect("fixture path");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "kept",
+            "--game",
+            game,
+            "--import-loot",
+            user.to_str().expect("userlist path"),
+            "--apply",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
+    assert!(report["persisted_rules"].as_u64().unwrap_or(0) >= 1);
+
+    document = serde_json::from_str(
+        &fs::read_to_string(&profile_path).expect("read updated profile"),
+    )
+    .expect("parse updated profile");
+    for entry in document["mods"].as_array_mut().expect("mods")
+    {
+        let id = entry["id"].as_str().expect("id");
+        entry["load_order"] = serde_json::json!(match id
+        {
+            "low" => 0,
+            "middle" => 1,
+            _ => 2,
+        });
+    }
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("rewrite profile");
+    let output = run(
+        &root,
+        &["load-order", "kept", "--game", game, "--apply", "--json"],
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse order");
+    let ids: Vec<&str> = report["order"]
+        .as_array()
+        .expect("order")
+        .iter()
+        .map(|entry| entry["id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(ids, vec!["middle", "high", "low"]);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -176,6 +176,7 @@ pub(crate) struct LootImportReport
     pub(crate) rules: usize,
     /// Whether the solved order was written to the profile.
     pub(crate) applied: bool,
+    pub(crate) persisted_rules: usize,
     pub(crate) order: Vec<OrderedMod>,
     pub(crate) constraints: Vec<ConstraintReport>,
     /// Rule subjects/targets with no enabled mod, so a masterlist written for
@@ -215,6 +216,7 @@ pub(crate) fn import_loot_order(
     let batch = build_loot_constraints(&rules, &matchable, &evidence);
     let report = plan_load_order_with(game_root, profile_name, &batch.constraints, batch.reports)?;
     let mut applied = false;
+    let mut persisted_rules = 0;
     if apply
     {
         if !report.cycle.is_empty()
@@ -227,12 +229,15 @@ pub(crate) fn import_loot_order(
         let ordered_ids: Vec<String> =
             report.order.iter().map(|entry| entry.id.clone()).collect();
         set_profile_mod_order_list(game_root, profile_name, &ordered_ids)?;
+        persisted_rules =
+            super::profile_rules::persist_loot_rules(game_root, profile_name, &batch.constraints, &evidence)?;
         applied = true;
     }
     return Ok(LootImportReport {
         profile: profile_name.to_string(),
         rules: rules.plugins.len() + rules.groups.len(),
         applied,
+        persisted_rules,
         order: report.order,
         constraints: report.constraints,
         unmatched: batch.unmatched,

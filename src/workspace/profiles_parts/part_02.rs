@@ -243,6 +243,7 @@ mod tests
             load_order_rules: vec![ProfileOrderRule {
                 before: "cleo".to_string(),
                 after: "modloader".to_string(),
+                ..Default::default()
             }],
         };
 

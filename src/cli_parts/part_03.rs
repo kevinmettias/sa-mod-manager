@@ -378,6 +378,13 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 println!("  unmatched group: {group}");
             }
+            if report.persisted_rules > 0
+            {
+                println!(
+                    "  stored {} rule(s) on the profile; a later solve keeps them",
+                    report.persisted_rules
+                );
+            }
             print_load_order_body(&report.order, &report.constraints, &report.cycle);
         }
         if !report.cycle.is_empty()

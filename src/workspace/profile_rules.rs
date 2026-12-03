@@ -26,7 +26,16 @@ pub(crate) fn add_profile_rule_constraints(
         {
             continue;
         }
-        let report_id = format!("user-rule:{index}:{before}->{after}");
+        let source = rule
+            .source
+            .clone()
+            .unwrap_or_else(|| "user".to_string());
+        let evidence = rule
+            .evidence
+            .clone()
+            .unwrap_or_else(|| "profile load_order_rules".to_string());
+        let reason = format!("{source} rule: {before} before {after}");
+        let report_id = format!("{source}-rule:{index}:{before}->{after}");
         let before_ids = match_mods(matchable, before);
         let after_ids = match_mods(matchable, after);
         if before_ids.is_empty() || after_ids.is_empty()
@@ -35,9 +44,9 @@ pub(crate) fn add_profile_rule_constraints(
                 id: report_id,
                 before: before.to_string(),
                 after: after.to_string(),
-                source: "user".to_string(),
-                reason: format!("user rule: {before} before {after}"),
-                evidence: "profile load_order_rules".to_string(),
+                source,
+                reason,
+                evidence,
                 status: LOAD_ORDER_STATUS_MISSING.to_string(),
             });
             continue;
@@ -50,9 +59,9 @@ pub(crate) fn add_profile_rule_constraints(
                     id: format!("{report_id}:{before_id}:{after_id}"),
                     before: before_id.clone(),
                     after: after_id.clone(),
-                    reason: format!("user rule: {before} before {after}"),
-                    evidence: "profile load_order_rules".to_string(),
-                    source: "user".to_string(),
+                    reason: reason.clone(),
+                    evidence: evidence.clone(),
+                    source: source.clone(),
                 };
                 let status = if before_id == after_id
                 {
@@ -67,6 +76,48 @@ pub(crate) fn add_profile_rule_constraints(
             }
         }
     }
+}
+
+/// Persist the edges a LOOT import produced as profile rules, so a later
+/// solve keeps the imported order instead of recomputing it away. A rule with
+/// the same pair already present is left alone (whichever source stored it
+/// first), and the number added is returned.
+pub(crate) fn persist_loot_rules(
+    game_root: &Path,
+    profile_name: &str,
+    constraints: &[LoadOrderConstraint],
+    evidence: &str,
+) -> Result<usize, AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    let mut added = 0;
+    for constraint in constraints
+    {
+        if constraint.before == constraint.after
+        {
+            continue;
+        }
+        let exists = profile.load_order_rules.iter().any(|existing| {
+            return existing.before.eq_ignore_ascii_case(&constraint.before)
+                && existing.after.eq_ignore_ascii_case(&constraint.after);
+        });
+        if exists
+        {
+            continue;
+        }
+        profile.load_order_rules.push(ProfileOrderRule {
+            before: constraint.before.clone(),
+            after: constraint.after.clone(),
+            source: Some("loot".to_string()),
+            evidence: Some(evidence.to_string()),
+        });
+        added += 1;
+    }
+    if added > 0
+    {
+        write_profile_json(game_root, &profile)?;
+    }
+    return Ok(added);
 }
 
 /// Add to (or clear) the profile's scoped ordering rules and return the
@@ -88,6 +139,7 @@ pub(crate) fn update_profile_order_rules(
         let rule = ProfileOrderRule {
             before: before.clone(),
             after: after.clone(),
+            ..Default::default()
         };
         let duplicate = profile.load_order_rules.iter().any(|existing| {
             return existing.before.eq_ignore_ascii_case(&rule.before)
@@ -108,6 +160,7 @@ mod tests
 {
     use super::*;
     use crate::planning::solve_load_order;
+    use crate::prelude::{ProfileJson, unix_now};
     use crate::workspace::load_order::normalize_match_text;
 
     fn matchable(ids: &[&str]) -> Vec<MatchableMod>
@@ -127,6 +180,7 @@ mod tests
         let rules = vec![ProfileOrderRule {
             before: "high".to_string(),
             after: "low".to_string(),
+            ..Default::default()
         }];
         let mods = matchable(&["low", "middle", "high"]);
         let mut constraints = Vec::new();
@@ -142,11 +196,60 @@ mod tests
     }
 
     #[test]
+    fn loot_edges_are_persisted_once_with_their_source()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-loot-rule-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profile = ProfileJson {
+            name: "loot".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let constraint = LoadOrderConstraint {
+            id: "loot:after:a:b:a->b".to_string(),
+            before: "a".to_string(),
+            after: "b".to_string(),
+            reason: "LOOT rule".to_string(),
+            evidence: "masterlist.yaml".to_string(),
+            source: "loot".to_string(),
+        };
+        let constraints = vec![constraint.clone(), constraint];
+        let added =
+            persist_loot_rules(&root, "loot", &constraints, "masterlist.yaml").expect("persist");
+        assert_eq!(added, 1, "the duplicate edge is stored once");
+        let stored = load_profile_for_edit(&root, "loot").expect("read profile");
+        assert_eq!(stored.load_order_rules.len(), 1);
+        assert_eq!(
+            stored.load_order_rules[0].source.as_deref(),
+            Some("loot")
+        );
+        assert_eq!(
+            stored.load_order_rules[0].evidence.as_deref(),
+            Some("masterlist.yaml")
+        );
+        let repeat = vec![LoadOrderConstraint {
+            id: "loot:after:a:b:a->b".to_string(),
+            before: "a".to_string(),
+            after: "b".to_string(),
+            reason: "LOOT rule".to_string(),
+            evidence: "masterlist.yaml".to_string(),
+            source: "loot".to_string(),
+        }];
+        let again = persist_loot_rules(&root, "loot", &repeat, "x").expect("persist again");
+        assert_eq!(again, 0, "a stored pair is not added twice");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn an_unmatched_user_rule_is_reported()
     {
         let rules = vec![ProfileOrderRule {
             before: "absent".to_string(),
             after: "low".to_string(),
+            ..Default::default()
         }];
         let mods = matchable(&["low"]);
         let mut constraints = Vec::new();

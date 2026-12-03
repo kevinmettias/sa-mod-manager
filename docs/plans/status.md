@@ -3946,3 +3946,9 @@ detected game, and the planner builds edges from the rules that apply. A user
 catalog scoped to `gta-iv` orders two GTA IV mods via `load-order --config`,
 while the SA profile still applies its catalog constraints. Tests 640 unit +
 59 smoke; clippy 0; gate 397.
+
+Applying a LOOT import now stores its derived edges on the profile as rules
+with `source: loot` and the file list as evidence, deduplicated and without
+overwriting a user rule for the same pair. A later solve with no LOOT file
+keeps the imported order; a second identical import adds nothing. Tests 641
+unit + 60 smoke; clippy 0; gate 397.
