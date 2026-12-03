@@ -1,6 +1,7 @@
 ﻿use crate::prelude::*;
 
 const MAX_PRINTED_SKIPPED_OPTIONS: usize = 60;
+const MAX_PRINTED_RECOVERED_FILES: usize = 5;
 
 pub(crate) fn print_install_plan(plan: &InstallPlan)
 {
@@ -8,6 +9,26 @@ pub(crate) fn print_install_plan(plan: &InstallPlan)
     print_plan_operations(plan);
     print_plan_skipped_options(plan);
     print_plan_warnings(plan);
+}
+
+/// Files the plan leaves out but the package's manual steps must still show:
+/// a refined readme root can drop the rest of a coarse root, and the preview
+/// says so rather than silently shrinking the install.
+pub(crate) fn print_recovered_manual_steps(report: &PackageReport, plan: &InstallPlan)
+{
+    let recovered = recovered_manual_payloads(report, &report.manual_payloads, plan);
+    if recovered.is_empty()
+    {
+        return;
+    }
+    println!(
+        "unplanned files: {} kept as manual steps, not dropped",
+        recovered.len()
+    );
+    for payload in recovered.iter().take(MAX_PRINTED_RECOVERED_FILES)
+    {
+        println!("  {} ({})", payload.path, payload.tool);
+    }
 }
 
 fn print_install_plan_header(plan: &InstallPlan)

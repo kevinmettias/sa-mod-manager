@@ -284,6 +284,94 @@ fn is_documentation_name(name: &str) -> bool
     );
 }
 
+/// Package files that neither a plan operation nor a manual payload covers.
+/// A readme instruction that refines a coarse package root can leave the rest
+/// of that root out of the plan; those files must stay visible as manual
+/// steps instead of vanishing.
+pub(crate) fn recovered_manual_payloads(
+    report: &PackageReport,
+    payloads: &[ManualPayload],
+    plan: &InstallPlan,
+) -> Vec<ManualPayload>
+{
+    let adapter = discover_install_at(&report.game_root)
+        .map(|install| install.adapter)
+        .unwrap_or(GameAdapterId::GtaSa);
+    let mut covered: Vec<String> = plan
+        .operations
+        .iter()
+        .map(|operation| normalize_path(&operation.source_root).to_ascii_lowercase())
+        .collect();
+    covered.extend(
+        payloads
+            .iter()
+            .map(|payload| normalize_path(&payload.path).to_ascii_lowercase()),
+    );
+    let mut recovered = Vec::new();
+    for entry in report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let lower = path.to_ascii_lowercase();
+        if path_is_accounted(&covered, &lower) || is_documentation_path(&path)
+        {
+            continue;
+        }
+        if is_uninstall_path(&path)
+        {
+            continue;
+        }
+        if option_group_for(&path, &report.option_groups).is_some()
+        {
+            continue;
+        }
+        let (tool, reason) = manual_rule_for(&adapter, &lower);
+        recovered.push(ManualPayload {
+            path,
+            tool,
+            reason,
+            readme_evidence: None,
+            choice_group: None,
+        });
+    }
+    return recovered;
+}
+
+fn path_is_accounted(sources: &[String], path: &str) -> bool
+{
+    return sources
+        .iter()
+        .any(|source| source_accounts_path(source, path));
+}
+
+fn source_accounts_path(source: &str, path: &str) -> bool
+{
+    if source == "."
+    {
+        return true;
+    }
+    if source == path
+    {
+        return true;
+    }
+    return path.starts_with(&format!("{source}/"));
+}
+
+fn manual_rule_for(adapter: &GameAdapterId, path_lower: &str) -> (String, String)
+{
+    if let Some((_, extension)) = path_lower.rsplit_once('.')
+    {
+        if let Some((tool, reason)) = adapter.manual_payload_rule(extension)
+        {
+            return (tool.to_string(), reason.to_string());
+        }
+    }
+    return (
+        "manual placement".to_string(),
+        "the plan does not install this file; follow the mod's instructions or place it manually"
+            .to_string(),
+    );
+}
+
 #[cfg(test)]
 mod tests
 {

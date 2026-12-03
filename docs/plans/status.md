@@ -3629,3 +3629,13 @@ tightened), an archive destination becomes a review-only instruction instead of
 a loose copy, and archive-destination manual payloads claim whole named folders
 (Rivers of Blood's three WADs, refreshed; roots empty, review auto, profile
 kept). Tests 608 unit + 50 smoke; clippy 0; gate 397.
+
+Stepwise OpenIV readmes now keep their step context: "Navigate to \common\data"
+sets the destination for the next "into the folder" line (SupremacyArms'
+Weapon Specs now installs to `common/data`, not a fuzzy `models`), and "Open
+resident.rpf located in \pc\audio\Sfx" sets the archive for the next "into the
+archive" line, whose named folder becomes OpenIV manual payloads. Archive
+claims require a transfer verb, extensionless files are claimed by folder only,
+and files a refined readme root drops are surfaced by the preview and kept as
+manual steps. SupremacyArms refreshed (needs-review, profile kept, 1 root,
+5 manual steps); tests 610 unit + 50 smoke; clippy 0; gate 397.

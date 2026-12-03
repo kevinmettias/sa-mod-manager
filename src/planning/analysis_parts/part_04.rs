@@ -168,6 +168,55 @@ fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
     return false;
 }
 
+/// Whether the line names this entry: `Some(true)` when it names the file
+/// itself, `Some(false)` when it names only a folder containing it. An
+/// extensionless file's name is an ordinary word in the line ("WEAPONS" in
+/// "weapons.img"), so only a folder name may claim it.
+fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
+{
+    let has_extension = path_lower
+        .rsplit('/')
+        .next()
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty());
+    let names_file = has_extension && mentions_file_stem(line_lower, &file_stem(path_lower));
+    let names_folder = names_containing_folder(line_lower, path_lower);
+    if !names_file && !names_folder
+    {
+        return None;
+    }
+    return Some(names_file);
+}
+
+
+/// Whether the line actually moves content into an archive. A step header
+/// ("Open weapons.img located in …") names one but does not copy into it; only
+/// a transfer verb makes a claim.
+fn claims_archive_content(line_lower: &str) -> bool
+{
+    let verbs = [
+        "drag", "drop", "copy", "install", "put", "place", "move", "transfer", "import",
+    ];
+    return verbs.iter().any(|verb| line_lower.contains(verb));
+}
+
+/// The destination archive of a claim: the archive a step header opened, when
+/// the line says "into the archive"; otherwise the archive token named on the
+/// line itself.
+fn archive_claim_destination(context: &ReadmeLineContext, line_lower: &str) -> Option<String>
+{
+    let names_the_archive = line_lower.contains("into the archive");
+    if names_the_archive
+    {
+        if let Some(step) = &context.step_archive
+        {
+            return Some(step.clone());
+        }
+    }
+    return archive_destination_token(&context.original);
+}
+
+
 
 /// A line telling the reader to run a batch/shell installer is a manual step,
 /// not a copy: the manager never runs scripts, and the "install" in

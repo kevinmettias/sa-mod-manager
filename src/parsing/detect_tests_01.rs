@@ -306,6 +306,143 @@ mod tests
     }
 
     #[test]
+    fn a_navigate_to_folder_completes_the_next_drop_line()
+    {
+        // A step header names the folder once ("Navigate to \common\data");
+        // the following line says only "into the folder". The header's folder
+        // is the destination, and the files the refined root leaves out of the
+        // plan stay visible as manual steps.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-step-folder-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let source = root.join("SupremacyArms");
+        std::fs::create_dir_all(source.join("Files").join("Weapon Specs")).expect("create fixture");
+        std::fs::create_dir_all(source.join("Files").join("Models").join("weapons.img"))
+            .expect("create fixture");
+        std::fs::write(
+            source.join("Files").join("Weapon Specs").join("WeaponInfo.xml"),
+            b"<xml/>",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source
+                .join("Files")
+                .join("Models")
+                .join("weapons.img")
+                .join("w_pumpshot.wdr"),
+            b"model",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Installation:
+Navigate to \\common\\data
+Drag & drop contents of the Weapon Specs folder into the folder
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("weapon specs folder"))
+            .expect("the drop line is parsed");
+        assert_eq!(copy.source.as_deref(), Some("Files/Weapon Specs"));
+        assert_eq!(copy.target.as_deref(), Some("common/data"));
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let operation = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root == "Files/Weapon Specs")
+            .expect("the readme root is planned");
+        assert_eq!(operation.target_root, game.join("common/data"));
+        let recovered = crate::prelude::recovered_manual_payloads(
+            &report,
+            &report.manual_payloads,
+            &plan,
+        );
+        let model = recovered
+            .iter()
+            .find(|payload| payload.path.ends_with("w_pumpshot.wdr"))
+            .expect("the model the refined root left out is not dropped");
+        assert_eq!(model.tool, "OpenIV");
+        assert!(
+            recovered
+                .iter()
+                .all(|payload| !payload.path.ends_with("WeaponInfo.xml")),
+            "the planned file is not also a manual step"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_opened_archive_is_the_destination_of_the_next_drag_line()
+    {
+        // The header opens the archive and says where it lives; the drag line
+        // says only "into the archive". The files belong to that archive, even
+        // when their names carry no extension the extension rules know.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-step-archive-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let source = root.join("SupremacyArms");
+        std::fs::create_dir_all(source.join("Sounds")).expect("create fixture");
+        for name in ["WEAPONS", "EXPLOSIONS"]
+        {
+            std::fs::write(source.join("Sounds").join(name), b"audio").expect("write fixture");
+        }
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Installation:
+Open resident.rpf located in \\pc\\audio\\Sfx
+Enable Edit mode
+Drag & drop contents of the Sounds folder into the archive
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        for name in ["WEAPONS", "EXPLOSIONS"]
+        {
+            let payload = report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(name))
+                .unwrap_or_else(|| panic!("{name} is a manual payload"));
+            assert_eq!(payload.tool, "OpenIV");
+            assert!(
+                payload.reason.contains("pc/audio/Sfx/resident.rpf"),
+                "the step header's archive is the destination: {}",
+                payload.reason
+            );
+            assert!(
+                payload
+                    .readme_evidence
+                    .as_deref()
+                    .is_some_and(|evidence| evidence.contains("Drag & drop")),
+                "the drag line is the evidence: {:?}",
+                payload.readme_evidence
+            );
+        }
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy()
     {
         // The readme says to move a folder's files into a container archive

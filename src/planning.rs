@@ -49,7 +49,7 @@ pub(crate) use presets::{
     selected_mix_patches,
 };
 pub(crate) use manual_edit::rewrite_game_file_journaled;
-pub(crate) use print::print_install_plan;
+pub(crate) use print::{print_install_plan, print_recovered_manual_steps};
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{

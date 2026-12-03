@@ -2981,3 +2981,32 @@ stays `auto`, roots are empty (nothing is copied loose), the profile keeps it,
 and all three WADs now say they belong inside `anim.img` with the readme line
 as evidence. A parsing test covers the folder-in-archive fixture. Tests 608
 unit + 50 smoke; clippy 0; gate 397.
+
+### F127. A stepwise install guide lost its "Navigate to" and "Open … located in" context
+
+SupremacyArms' install guide is a sequence of OpenIV steps: a header names the
+folder or archive once (`Navigate to \common\data`, `Open weapons.img located
+in \pc\models\cdimages`, `Open resident.rpf located in \pc\audio\Sfx`) and each
+following line says only "drag & drop contents of the X folder into the
+folder/archive". The parser read every line alone, so the Weapon Specs copy got
+a fuzzy `models` target instead of `common/data`, the whole-package `Files`
+root was planned as loose content, and the audio files had no destination
+evidence (one, `WEAPONS`, was even attributed to `weapons.img` because its stem
+matched the prose).
+
+Readme scanning now carries the step's current destinations: a "Navigate to
+<path>" line sets the folder, an "Open <archive> located in <path>" line sets
+the archive, and each is cleared when the other kind of header appears. A drop
+line saying "into the folder" uses the folder (so `Files/Weapon Specs ->
+common/data`); a drop line saying "into the archive" uses the opened archive
+and its whole named folder becomes an OpenIV manual payload. Archive claims now
+require a transfer verb (a header naming an archive is not a claim), and an
+extensionless file can only be claimed by its containing folder, not by a word
+in the prose. Files a refined readme root leaves out of the plan are reported
+by the preview and recorded as manual steps instead of disappearing.
+
+SupremacyArms was refreshed: review stays `needs-review`, profile kept, the
+single root is `Files/Weapon Specs -> common/data`, the two sound containers
+cite `pc/audio/Sfx/resident.rpf`, and the three weapon-model files are OpenIV
+steps. Tests cover the step-folder and step-archive sequences and the
+leftover-file recovery. Tests 610 unit + 50 smoke; clippy 0; gate 397.

@@ -213,6 +213,14 @@ struct ReadmeLineContext
     /// ("copy the folder to", "go to :"), so a path on the following line
     /// still completes the instruction.
     continuation: Option<String>,
+    /// The game-relative folder a step header above navigated to ("Navigate to
+    /// \common\data"), so a following line that says only "into the folder"
+    /// still has a destination.
+    step_folder: Option<String>,
+    /// The game-relative archive a step header above opened ("Open
+    /// resident.rpf located in \pc\audio\Sfx"), so a following "drag & drop …
+    /// into the archive" line has a destination.
+    step_archive: Option<String>,
 }
 
 struct ConfidenceScore
@@ -249,6 +257,8 @@ struct CopyInstructionScoreInput<'a>
 fn readme_line_contexts(text: &str) -> Vec<ReadmeLineContext>
 {
     let mut section = None;
+    let mut step_folder = None;
+    let mut step_archive = None;
     let mut contexts = Vec::new();
     let lines = text.lines().collect::<Vec<_>>();
     for (idx, line) in lines.iter().enumerate()
@@ -264,6 +274,16 @@ fn readme_line_contexts(text: &str) -> Vec<ReadmeLineContext>
             section = Some(normalized.clone());
             continue;
         }
+        if let Some(archive) = opened_archive_destination(trimmed)
+        {
+            step_archive = Some(archive);
+            step_folder = None;
+        }
+        else if let Some(folder) = navigated_folder_destination(trimmed)
+        {
+            step_folder = Some(folder);
+            step_archive = None;
+        }
         contexts.push(ReadmeLineContext {
             line_number: idx + 1,
             original: trimmed.to_string(),
@@ -272,6 +292,8 @@ fn readme_line_contexts(text: &str) -> Vec<ReadmeLineContext>
             paragraph_original: readme_paragraph_context_original(&lines, idx),
             section: section.clone(),
             continuation: readme_line_continuation(&lines, idx),
+            step_folder: step_folder.clone(),
+            step_archive: step_archive.clone(),
         });
     }
     return contexts;
@@ -984,7 +1006,8 @@ fn readme_instruction_from_line(
                 report,
                 inputs.game_root_aliases,
             )
-        });
+        })
+        .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()));
     if source.is_none()
     {
         // A line that quotes a specific file ("move \"d3d9.dll\" …") must only
@@ -1039,6 +1062,26 @@ fn readme_instruction_from_line(
         },
     ));
 }
+/// The folder a step header navigated to, used by a line that says only
+/// "drag & drop … into the folder". A line naming an archive is an archive
+/// step and does not borrow this folder destination.
+fn step_folder_target(line: &str, step_folder: Option<&str>) -> Option<String>
+{
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("into the archive")
+    {
+        return None;
+    }
+    let points_at_folder = lower.contains("into the folder")
+        || lower.contains("into that folder")
+        || lower.contains("into this folder");
+    if !points_at_folder
+    {
+        return None;
+    }
+    return step_folder.map(str::to_string);
+}
+
 /// A path target derived from a readme naming the folder itself ("copy the
 /// miura folder to …\dlcpacks") is that folder inside the destination, not its
 /// contents flattened into it.

@@ -49,6 +49,96 @@ fn strip_url_words(line: &str) -> String
         .join(" ");
 }
 
+/// The game-relative folder a step header navigates to ("Navigate to
+/// \common\data", "Navigate to x:\Grand Theft Auto IV\common\data"), so a
+/// following line that says only "into the folder" keeps its destination. The
+/// header must spell out a path; "navigate to the folder" is prose, not one.
+fn navigated_folder_destination(line: &str) -> Option<String>
+{
+    let lower = line.to_ascii_lowercase();
+    let phrases = ["navigate to ", "go to ", "open the folder "];
+    let (index, phrase) = phrases
+        .iter()
+        .find_map(|phrase| lower.find(phrase).map(|index| (index, *phrase)))?;
+    let tail = crate::game_strategies::trim_path_tail(&line[index + phrase.len()..]);
+    if !tail.contains('\\') && !tail.contains('/')
+    {
+        return None;
+    }
+    let slashed = tail.replace('\\', "/");
+    let relative = crate::game_strategies::tighten_path_segments(&slashed);
+    let relative = strip_leading_drive(&relative);
+    if relative.is_empty()
+    {
+        return None;
+    }
+    return Some(relative);
+}
+
+/// The archive a step header opens: "Open resident.rpf located in \pc\audio\Sfx"
+/// becomes `pc/audio/Sfx/resident.rpf`. The header must say where the archive
+/// lives, or spell out the path itself.
+fn opened_archive_destination(line: &str) -> Option<String>
+{
+    let lower = line.to_ascii_lowercase();
+    if !lower.contains("open")
+    {
+        return None;
+    }
+    let token = archive_destination_token(line)?;
+    let slashed_token = token.replace('\\', "/");
+    let archive_name = file_name(&slashed_token).to_string();
+    let phrases = ["located in ", "located at ", "found in "];
+    let located = phrases
+        .iter()
+        .find_map(|phrase| lower.find(phrase).map(|index| (index, *phrase)));
+    let Some((index, phrase)) = located else
+    {
+        if !slashed_token.contains('/')
+        {
+            return None;
+        }
+        let relative = crate::game_strategies::tighten_path_segments(&slashed_token);
+        return Some(strip_leading_drive(&relative));
+    };
+    let tail = crate::game_strategies::trim_path_tail(&line[index + phrase.len()..]);
+    if !tail.contains('\\') && !tail.contains('/')
+    {
+        return None;
+    }
+    let folder = crate::game_strategies::tighten_path_segments(&tail.replace('\\', "/"));
+    let folder = strip_leading_drive(&folder);
+    if folder.is_empty()
+    {
+        return None;
+    }
+    return Some(format!("{folder}/{archive_name}"));
+}
+
+fn strip_leading_drive(path: &str) -> String
+{
+    let mut parts = path.split('/');
+    let Some(first) = parts.next() else
+    {
+        return path.to_string();
+    };
+    if is_drive_segment(first)
+    {
+        return parts.collect::<Vec<_>>().join("/");
+    }
+    return path.to_string();
+}
+
+fn is_drive_segment(segment: &str) -> bool
+{
+    let mut characters = segment.chars();
+    let letter = characters.next();
+    let colon = characters.next();
+    return letter.is_some_and(|character| character.is_ascii_alphabetic())
+        && colon == Some(':')
+        && characters.next().is_none();
+}
+
 /// Infer which package folder a readme line names. A line that spells out a
 /// folder path may name any depth, so the longest matching path is the most
 /// specific. A line that only names a folder ("extract the folder X") is
@@ -632,7 +722,7 @@ fn copy_instruction_score(input: CopyInstructionScoreInput<'_>) -> ConfidenceSco
     if input.target.is_some()
     {
         confidence += COPY_SCORE_TARGET_BONUS;
-        reasons.push("target matched known GTA SA location".to_string());
+        reasons.push("target resolved to a game folder".to_string());
     }
     if input.install_verb
     {

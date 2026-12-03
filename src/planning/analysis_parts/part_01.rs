@@ -648,11 +648,15 @@ fn attach_readme_archive_destinations(report: &mut PackageReport)
     let mut claims: Vec<(bool, ArchiveDestinationClaim)> = Vec::new();
     for document in &report.readme_documents
     {
-        for (index, raw) in document.text.lines().enumerate()
+        for context in readme_line_contexts(&document.text)
         {
-            let line = raw.trim();
+            let line = context.original.as_str();
             let lower = line.to_ascii_lowercase();
-            let Some(destination) = archive_destination_token(line) else {
+            if !claims_archive_content(&lower)
+            {
+                continue;
+            }
+            let Some(destination) = archive_claim_destination(&context, &lower) else {
                 continue;
             };
             for entry in report.entries.iter().filter(|entry| !entry.is_dir)
@@ -666,7 +670,7 @@ fn attach_readme_archive_destinations(report: &mut PackageReport)
                     line: line.to_string(),
                     destination: destination.clone(),
                     document: document.path.clone(),
-                    line_number: index + 1,
+                    line_number: context.line_number,
                 };
                 // A line naming the file itself is stronger evidence than one
                 // naming the folder that contains it; apply those first.
@@ -688,19 +692,6 @@ struct ArchiveDestinationClaim
     destination: String,
     document: String,
     line_number: usize,
-}
-
-/// Whether the line names this entry: `Some(true)` when it names the file
-/// itself, `Some(false)` when it names only a folder containing it.
-fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
-{
-    let names_file = mentions_file_stem(line_lower, &file_stem(path_lower));
-    let names_folder = names_containing_folder(line_lower, path_lower);
-    if !names_file && !names_folder
-    {
-        return None;
-    }
-    return Some(names_file);
 }
 
 /// Whether the line names a folder that contains this file: a sentence that

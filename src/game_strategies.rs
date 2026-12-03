@@ -414,7 +414,7 @@ fn absolute_path_target(
 /// A readme often spaces the separators of a game path ("GTAIV // pc // anim
 /// // anim.img"). Each segment is trimmed and empty segments dropped, so the
 /// destination is one clean relative path instead of prose with slashes.
-fn tighten_path_segments(relative: &str) -> String
+pub(crate) fn tighten_path_segments(relative: &str) -> String
 {
     return relative
         .split('/')
@@ -454,7 +454,7 @@ fn word_boundary_index(lower: &str, word: &str) -> Option<usize>
 
 /// Strip prose punctuation a readme puts after a path (`…\dlcpacks).`) and
 /// anything after a sentence-ending phrase.
-fn trim_path_tail(text: &str) -> &str
+pub(crate) fn trim_path_tail(text: &str) -> &str
 {
     let mut end = text.len();
     for (index, character) in text.char_indices()

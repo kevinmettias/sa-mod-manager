@@ -27,6 +27,7 @@ pub(crate) fn preview_import(
         &prepared.report.option_groups,
         &options.game_root,
     );
+    print_recovered_manual_steps(&prepared.report, &prepared.plan);
     println!(
         "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
@@ -378,7 +379,7 @@ pub(crate) fn import_package_with_options(
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
-    let manual_steps = manual_payloads_not_planned(&report, &plan).len();
+    let manual_steps = manual_payloads_not_planned(&report, &plan).len() + recovered_manual_payloads(&report, &report.manual_payloads, &plan).len();
     if manual_steps > 0
     {
         println!(
