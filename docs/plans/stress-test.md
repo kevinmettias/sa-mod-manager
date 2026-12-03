@@ -2783,3 +2783,24 @@ profile keeps 65 entries and load order 28, and the dry run matches.
 A workspace test reproduces the wrapper layout (EN/Real Skybox/realskybox with
 dff+txd, ASI, readme) and asserts one folder root with 3 files. Tests 602 unit
 + 50 smoke; clippy 0; gate 397.
+
+### F119. Drift messages now tell a missing selection from a real plan change (and Água was refreshed)
+
+The F117 warning fired for every removed stored root, even when no option could
+keep it. Água com Repetição Perfeita is the counter-example: its old plan copied
+the package root to `modloader/water fix`, while the current readme and planner
+install the single `particle.txd` to a priority-prefixed sandbox. There is no
+selection that reproduces the old whole-package root; it is a plan change.
+
+When a removed root lies under no option, the drift report now says
+`roots: the removals are a plan change, not a missing option; review them
+before refreshing` instead of implying a missing selection, and only prints
+`--include` suggestions when an option actually keeps a removed root.
+
+Real evidence: Água's preview shows the added `particle.txd` root and the
+removed package-root root with the plan-change message; it was reviewed and
+refreshed, so the stored root is
+`particle.txd -> modloader/100_agua_com_repeticao_perfeita_auto`, review stays
+`auto`, the profile keeps 65 entries and load order 2, and the dry run now
+matches. The suggestion test also asserts that a root outside every option
+yields no include. Tests 602 unit + 50 smoke; clippy 0; gate 397.

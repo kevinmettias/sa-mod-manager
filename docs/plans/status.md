@@ -3532,3 +3532,13 @@ overlapping operations and carries the full file count. Real evidence: with
 (5 files, 32.3 MB) with the readme evidence; refreshed, review auto, profile
 65 entries/load 28, dry run matches. A workspace test covers the wrapper
 layout. Tests 602 unit + 50 smoke; clippy 0; gate 397.
+
+The dry-run drift report distinguishes a missing option selection from a real
+plan change. Água com Repetição Perfeita's old whole-package root had no
+selection that would keep it; the report now says "the removals are a plan
+change, not a missing option; review them before refreshing" when no option
+covers a removed root, and only prints `--include` suggestions when one does.
+After review the package was refreshed: its stored root is now the single
+`particle.txd` the readme names, under `modloader/100_agua_com_repeticao_perfeita_auto`,
+review auto, profile 65 entries/load 2, dry run matches. The suggestion test
+covers the no-option case. Tests 602 unit + 50 smoke; clippy 0; gate 397.

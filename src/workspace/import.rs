@@ -82,8 +82,15 @@ fn print_root_drift(plan: &InstallPlan, option_groups: &[String], game_root: &Pa
     {
         return;
     }
-    println!("roots: a refresh without the right selection would remove the roots above");
     let includes = suggested_includes(option_groups, &drift.removed);
+    if includes.is_empty()
+    {
+        println!(
+            "roots: the removals are a plan change, not a missing option; review them before refreshing"
+        );
+        return;
+    }
+    println!("roots: a refresh without the right selection would remove the roots above");
     for include in includes
     {
         println!("  keep it with: --include \"{include}\"");
@@ -998,6 +1005,14 @@ mod tests
             suggested_includes(&options, &deep),
             BTreeSet::from(["EN/(settings)".to_string()]),
             "the deepest selecting option is the smallest selection"
+        );
+        let plan_change = vec![(
+            ".".to_string(),
+            "modloader/water fix".to_string(),
+        )];
+        assert!(
+            suggested_includes(&options, &plan_change).is_empty(),
+            "a root outside every option is a plan change, not a missing selection"
         );
     }
 
