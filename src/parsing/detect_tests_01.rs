@@ -568,6 +568,82 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     }
 
     #[test]
+    fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice()
+    {
+        // "Choose the version that is best for you, and place the folder
+        // \"Pack\" inside modloader" names a choice inside the folder; the
+        // default installs neither version and an include picks one.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-nested-choice-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        for version in ["HD Version", "SD Version"]
+        {
+            let folder = source
+                .join("Pack")
+                .join("Mobile")
+                .join(version);
+            std::fs::create_dir_all(&folder).expect("create fixture");
+            std::fs::write(folder.join("bottle.txd"), version).expect("write fixture");
+        }
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Choose the version that is best for you, and place the folder \"Pack\" inside modloader.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.ends_with("HD Version")),
+            "the nested versions stay options: {:?}",
+            report.option_groups
+        );
+        let mut options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let default_plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            default_plan.operations.is_empty(),
+            "the unchosen payload is not installed: {:?}",
+            default_plan
+                .operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        options
+            .includes
+            .insert("Pack/Mobile/HD Version".to_string());
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let loader = game
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(&plan.package_id));
+        assert!(
+            plan.operations.iter().any(|operation| operation.source_root
+                == "Pack/Mobile/HD Version"
+                && operation.target_root == loader),
+            "the chosen version installs into the loader tree: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_copy_of_a_loader_container_installs_its_named_folder()
     {
         // Readme: copy the contents of "To copy to game folder" into the game

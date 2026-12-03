@@ -3383,3 +3383,22 @@ Two plans are left unrefreshed and recorded:
   `To the gta root folder -> .` root and leave the mod uninstalled. The stored
   root is kept pending a readme/coverage analysis of why no candidate or
   instruction resolves.
+
+### F140. A payload folder asking for a version installs only the chosen one
+
+HD Ten Green Bottles' readme says `Choose the version that is best for you,
+and place the folder "HD Ten Green Bottles" inside modloader.` The folder holds
+`Mobile/HD Version` and `Mobile/SD Version`, which the variant grouper already
+recognised as options — but the quoted author folder made
+`apply_readme_author_sources` strip every option inside it, so the default plan
+copied the parent with both HD and SD textures.
+
+Choice wording (`choose`, `escolha`, `elige`, `select one`) now keeps the
+inner options of an author-named folder: the parent payload is a choice, so the
+default plan installs nothing (matching the stored empty plan) and the options
+list both versions. Selecting one (`--include "HD Ten Green Bottles/Mobile/HD
+Version"`) installs just that folder into the package loader root; the build
+step that previously skipped an optional payload now plans the selected option
+subtrees. A fixture covers the nested choice. Sweeps: V 33/33, IV 37/37,
+SR2 4/4, SA 44/66 (44 of 62 verifiable). Tests 622 unit + 50 smoke; clippy 0;
+gate 397.

@@ -1360,7 +1360,7 @@ fn apply_readme_author_sources(report: &mut PackageReport)
 fn instruction_mentions_optional_content(text: &str) -> bool
 {
     let lowered = format!(" {} ", text.to_ascii_lowercase());
-    return [" optional", " opcional", " opcionais", " extras", " extra ", " bonus", " bônus"]
+    return [" optional", " opcional", " opcionais", " extras", " extra ", " bonus", " bônus", " choose", " escolha", " elige", " select one"]
         .iter()
         .any(|word| lowered.contains(word));
 }

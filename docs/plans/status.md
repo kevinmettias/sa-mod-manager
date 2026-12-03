@@ -3778,3 +3778,11 @@ Two plans deferred with evidence: HD Ten Green Bottles (nested HD/SD variant
 siblings are not yet option groups, so the parent would install both) and
 Immersive Weapons Pack (fresh plan empty, 324 files manual; refresh would
 uninstall). SA matches 43/62 verifiable plans.
+
+Choice wording in a readme now keeps the option groups inside an author-named
+payload folder: HD Ten Green Bottles installs neither version by default (its
+stored plan was empty) and `--include` on one version installs only that folder
+into the loader root. The optional-payload build step plans selected option
+subtrees instead of skipping the whole payload. SA reaches 44/66 (44/62
+verifiable); other profiles unchanged. Tests 622 unit + 50 smoke; clippy 0;
+gate 397.

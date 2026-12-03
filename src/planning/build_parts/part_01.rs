@@ -949,15 +949,6 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
     {
         return;
     }
-    let optional = is_optional_source(&source, &context.report.option_groups);
-    if optional && !option_selected(&context.options.includes, &source, &context.report.option_groups)
-    {
-        context
-            .warnings
-            .push(format!("optional source skipped: {source}"));
-        return;
-    }
-
     let target_kind = target_kind(candidate);
     let target_root = adapter_overlay_target(&context.options.game_root, &source)
         .or_else(|| {
@@ -972,6 +963,38 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         })
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
     let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
+    let optional = is_optional_source(&source, &context.report.option_groups);
+    if optional && !option_selected(&context.options.includes, &source, &context.report.option_groups)
+    {
+        // The whole payload is a choice ("choose HD or SD"); install only the
+        // selected option folders when the caller names one.
+        let selected = selected_option_sources(&source, context);
+        if selected.is_empty()
+        {
+            context
+                .warnings
+                .push(format!("optional source skipped: {source}"));
+            return;
+        }
+        for child in selected
+        {
+            let stats = SourceStatsIndex::new(context.report).stats(&child);
+            if stats.file_count == 0
+            {
+                continue;
+            }
+            context.operations.push(InstallOperation {
+                source_root: child,
+                target_kind,
+                target_root: target_root.clone(),
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes: candidate.notes.iter().cloned().collect(),
+                optional: false,
+            });
+        }
+        return;
+    }
     let stats = if source == normalize_path(&candidate.source_root) {
         SourceStats {
             file_count: candidate.file_count,
@@ -1052,6 +1075,20 @@ fn is_optional_source(source: &str, option_groups: &[String]) -> bool
             "optional" | "optionals" | "optional files" | "bonus" | "recommended" | "settings"
         )
     });
+}
+
+/// The caller's includes that select an option folder inside an optional
+/// payload root (the payload is a choice; install only what was chosen).
+fn selected_option_sources(source: &str, context: &PlanBuildContext<'_>) -> Vec<String>
+{
+    return context
+        .options
+        .includes
+        .iter()
+        .map(|include| normalize_path(include))
+        .filter(|include| path_is_under_folder(include, source))
+        .filter(|include| is_optional_source(include, &context.report.option_groups))
+        .collect();
 }
 
 fn target_kind(candidate: &InstallCandidate) -> TargetKind
