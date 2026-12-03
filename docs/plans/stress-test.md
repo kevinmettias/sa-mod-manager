@@ -5090,4 +5090,4 @@ eight URL-bearing GTA V mods found all roots matching their stored configs; the
 INTER preset pack's "Get and install the RTGI Shader from
 https://www.patreon.com/mcflypg" is now correctly a requirement.
 
-Tests 704 unit + 69 smoke; clippy 0; gate 395.
+Tests 705 unit + 69 smoke; clippy 0; gate 395.
