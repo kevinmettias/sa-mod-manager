@@ -4479,6 +4479,24 @@ asserting both kinds survive.
 
 Tests 670 unit + 68 smoke; clippy 0; gate 397.
 
+### F193. The wrapper manifest became mod content and blocked a re-export
+
+Re-importing the real Saints Row 3 Female Nude wrap listed `wrap.json` as a
+manual placement step ("no install rule recognises this file"), and the manifest
+was extracted into the library source. Exporting that imported mod again then
+failed — `mod source already contains wrap.json; cannot write the manifest` — so
+import → export did not round-trip.
+
+The manifest is now read before classification and its entry removed from the
+package content; a wrap import strips the manifest from the staged source, and
+`wrap export` skips a legacy source copy instead of refusing. Verified on the
+real SR3 round-trip: the library source holds only `SR3_Female_Nude_V.2`, the
+import reports no manual steps, its two option groups survive, and a second
+export succeeds. The wrap smoke test now asserts no manifest manual step, no
+`wrap.json` in the source, and a successful re-export.
+
+Tests 670 unit + 68 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

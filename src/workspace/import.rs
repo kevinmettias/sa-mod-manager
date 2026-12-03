@@ -151,6 +151,10 @@ pub(crate) fn import_package_with_options(
     fs::create_dir_all(&library_root)?;
 
     let staged_source = stage_import_source(package, &library_root, &package_id)?;
+    if matches!(report.kind, PackageKind::Wrap)
+    {
+        super::wrap::strip_wrap_manifest(&staged_source)?;
+    }
     replace_import_source(&source_root, &staged_source, &package_id)?;
 
     write_import_manifest(package, &library_root, &report, &plan, &source_root)?;

@@ -1450,6 +1450,40 @@ fn a_wrap_exported_by_the_manager_imports_back_with_its_root_kinds()
         .filter_map(|root| root["kind"].as_str())
         .collect();
     assert_eq!(kinds, vec!["direct-managed", "scripts"], "{kinds:?}");
+    let manual = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    assert!(
+        !manual.iter().any(|payload| payload["path"] == "wrap.json"),
+        "the wrapper manifest is metadata, not a manual step: {manual:?}"
+    );
+    let imported_source = import_root
+        .join(".sa-mod-manager")
+        .join("library")
+        .join("wrapped")
+        .join("source");
+    assert!(
+        !imported_source.join("wrap.json").is_file(),
+        "the manifest is not extracted into the mod source"
+    );
+
+    // A wrap of the re-imported mod exports again (the manifest is written
+    // fresh rather than colliding with a stale copy).
+    let again = import_root.join("again.wrap");
+    run(
+        &import_root,
+        &[
+            "wrap",
+            "export",
+            "wrapped",
+            "--output",
+            again.to_str().expect("path"),
+            "--game",
+            &import_game,
+        ],
+    );
+    assert!(again.is_file());
+
     fs::remove_dir_all(&source_root).expect("remove fixture");
     fs::remove_dir_all(&import_root).expect("remove fixture");
 }

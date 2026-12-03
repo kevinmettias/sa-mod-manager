@@ -4182,3 +4182,8 @@ root kinds through one parser that accepts the exporter's `direct-managed` and
 `scripts` spellings. Real SR3 Female Nude round-trips with its six roots and two
 option groups; a smoke test covers both kinds. Tests 670 unit + 68 smoke;
 clippy 0; gate 397.
+
+The `.wrap` manifest is treated as metadata, not content: it is read before
+classification, stripped from an imported source, and skipped by export if an
+old import left one behind. The real SR3 round-trip now imports with no manual
+wrap.json step and exports again. Tests 670 unit + 68 smoke; clippy 0; gate 397.

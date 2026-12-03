@@ -49,6 +49,7 @@ pub(crate) fn analyze_package_with_options(
     let kind = package_kind_or_error(package)?;
     let entries = package_entries(package)?;
     let mut report = empty_package_report(package, game_root, kind, entries);
+    collect_wrap_manifest_roots(&mut report)?;
     classify_entries(&mut report);
     report.manual_payloads =
         collect_manual_payloads(&report.game_root, &report.entries, &report.install_candidates);
@@ -72,7 +73,6 @@ pub(crate) fn analyze_package_with_options(
     ));
     attach_readme_payload_evidence(&mut report);
     mark_manual_payload_choice_groups(&mut report);
-    collect_wrap_manifest_roots(&mut report)?;
     collect_readme_insights(&mut report);
     if options.deep
     {

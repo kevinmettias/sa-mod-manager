@@ -103,9 +103,10 @@ fn write_wrap(source_root: &Path, config: &ModConfigJson, temp: &Path) -> Result
         }
         if name.eq_ignore_ascii_case("wrap.json")
         {
-            return Err(AppError::Usage(
-                "mod source already contains wrap.json; cannot write the manifest".to_string(),
-            ));
+            // A source imported before the importer stripped its own manifest
+            // still holds it; the export writes the authoritative manifest, so
+            // the stale copy is skipped rather than failing the export.
+            continue;
         }
         zip.start_file(&name, options)
             .map_err(|err| AppError::Tool(format!("write wrap entry {name}: {err}")))?;
@@ -117,6 +118,22 @@ fn write_wrap(source_root: &Path, config: &ModConfigJson, temp: &Path) -> Result
     zip.write_all(manifest_text.as_bytes())?;
     zip.finish()
         .map_err(|err| AppError::Tool(format!("finish wrap: {err}")))?;
+    return Ok(());
+}
+
+/// Remove the wrapper manifest from an extracted staging tree. It is package
+/// metadata, not mod content: a library source that contains it shows up as a
+/// manual step and makes a later `wrap export` refuse.
+pub(crate) fn strip_wrap_manifest(source: &Path) -> Result<(), AppError>
+{
+    for name in ["wrap.json", "manifest.json", "package.wrap.json"]
+    {
+        let path = source.join(name);
+        if path.is_file()
+        {
+            fs::remove_file(&path)?;
+        }
+    }
     return Ok(());
 }
 

@@ -266,6 +266,9 @@ fn add_readme_context_hints(text: &str, hints: &mut BTreeSet<String>)
     }
 }
 
+/// Parse a `.wrap` manifest before classification. Its entry is then removed
+/// from the package content: the manifest is metadata, never a payload or
+/// manual step, and a later export writes a fresh one.
 fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<(), AppError>
 {
     let Some(manifest_path) = wrap_manifest_path(report) else {
@@ -286,6 +289,15 @@ fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<(), AppErro
     let manifest: WrapManifestFile = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid .wrap manifest {manifest_path}: {err}")))?;
     validate_wrap_manifest(report, &manifest_path, &manifest)?;
+    if matches!(report.kind, PackageKind::Wrap)
+    {
+        // The manifest is the wrapper's own metadata, not mod content. Leaving
+        // it in the entry list made it a manual placement step and made a
+        // re-export refuse because the source already held a `wrap.json`.
+        report.entries.retain(|entry| {
+            entry.is_dir || !normalize_path(&entry.path).eq_ignore_ascii_case(&manifest_path)
+        });
+    }
     let roots = manifest
         .install_roots
         .into_iter()
