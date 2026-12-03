@@ -65,6 +65,7 @@ mod prelude
         package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
         read_profile_json, read_text_any_encoding, read_text_any_encoding_capped,
         read_text_keeping_lines,
+        has_conflict_marker, is_conditional_conflict_advice,
         TextEncoding, decode_text_with_encoding, encode_text_strict,
         write_package_manifest,
         config_lines_unique_to, lines_unique_to, pair_lines_by_key, section_header_name,

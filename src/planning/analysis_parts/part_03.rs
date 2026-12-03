@@ -877,15 +877,6 @@ fn has_optional_marker(line: &str) -> bool
         || line.contains("if you want")
 }
 
-fn has_conflict_marker(line: &str) -> bool
-{
-    return line.contains("conflict")
-        || line.contains("incompatible")
-        || line.contains("not compatible")
-        || line.contains("do not use with")
-        || line.contains("dont use with")
-}
-
 /// Whether a compatibility paragraph declares named incompatibilities, so its
 /// list items inherit the meaning ("These mods are NOT compatible with X:").
 pub(crate) fn paragraph_declares_incompatibility(paragraph: &str) -> bool

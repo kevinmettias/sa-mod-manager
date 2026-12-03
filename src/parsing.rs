@@ -8,6 +8,7 @@ mod manifest;
 mod manual_payloads;
 mod package_metadata;
 mod path;
+mod readme_markers;
 mod text_diff;
 mod text_encoding;
 
@@ -26,6 +27,7 @@ pub(crate) use documents::document_text;
 pub(crate) use loot::{LootRules, merge_loot_rules, parse_loot_rules};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::collect_package_metadata;
+pub(crate) use readme_markers::{has_conflict_marker, is_conditional_conflict_advice};
 pub(crate) use manual_payloads::{
     collect_manual_payloads, is_documentation_path, recovered_manual_payloads,
     synthesize_unrecognized_payloads,

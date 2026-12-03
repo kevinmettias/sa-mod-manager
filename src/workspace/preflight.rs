@@ -698,6 +698,12 @@ fn push_owner_readme_conflicts(
     {
         let text = conflict_match_text(&conflict.text);
         let line = text.to_ascii_lowercase();
+        // A config imported before the classifier learned this distinction may
+        // still carry generic advice; never accuse a mod named by coincidence.
+        if is_conditional_conflict_advice(&line)
+        {
+            continue;
+        }
         for other in mods.iter().filter(|other| other.id != owner.id)
         {
             if !mod_named_in_readme_conflict(&line, other, owner)

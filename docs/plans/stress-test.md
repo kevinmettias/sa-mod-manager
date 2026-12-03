@@ -4314,6 +4314,30 @@ protected-target smoke assertion check the new sentence.
 
 Tests 666 unit + 65 smoke; clippy 0; gate 397.
 
+### F184. Generic readme advice accused unrelated mods of being incompatible
+
+The real Proper Fixes readme says "If any mod causes conflict with this one,
+ask the mod author to adapt it. It usually causes conflicts with other mods
+that replace the game's original .ipl and .ide files" and "If you find any
+bugs, make sure it's caused by this mod and not conflict with another one". The
+readme parser stored both as conflict entries, and preflight's name match then
+accused `esrgan_original_peds_vary` (shares the word "original") and
+`sa_mixsets_password_mixmods.com.br` (shares "mixmods" with the sentence's site
+mention) as incompatible — four false warnings on the SA profile.
+
+A readme line that opens conditionally about an unspecific actor ("if … any
+mod / another one / other mods") is advice, not a named incompatibility:
+`has_conflict_marker` excludes it, so it is no longer stored as a conflict
+entry. The marker helpers moved to `parsing/readme_markers.rs` so the parser and
+preflight share them, and preflight also skips generic entries already stored in
+configs imported before the fix. Verified on the real package: analyzing the
+Proper Fixes source now lists only its genuine do-not-install conflict; SA
+preflight has 0 readme-conflict warnings (was 4) while IV's four genuine
+iCEnhancer/FUSIONFIX/DXVK warnings remain. A smoke test imports a package with
+the real advice lines and asserts none is stored.
+
+Tests 666 unit + 66 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

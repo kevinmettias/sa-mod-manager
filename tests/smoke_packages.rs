@@ -1347,3 +1347,42 @@ fn an_applied_loot_order_survives_a_later_solve()
     assert_eq!(ids, vec!["middle", "high", "low"]);
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn conditional_readme_advice_is_not_stored_as_a_named_conflict()
+{
+    // The real Proper Fixes readme says "If any mod causes conflict with this
+    // one…" and "If you find any bugs…". Those are generic advice, not named
+    // incompatibilities; storing them let preflight accuse an unrelated mod
+    // whose id shares a word ("original" from "original .ipl files").
+    let root = temp_root("readme-advice");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("advice.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "Readme (or die).txt",
+                b"Proper Fixes\nIf any mod causes conflict with this one, ask the mod author to adapt it. It usually causes conflicts with other mods that replace the game's original .ipl and .ide files.\nIf you find any bugs, make sure it's caused by this mod and not conflict with another one, and let us know.\n",
+            ),
+            ("Proper Fixes/Additional Models/Loader.txt", b"IDE DATA/MAPS/ProperFixes.ide\n"),
+            ("Proper Fixes/models/properfixes.txd", b"txd"),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "advice", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let conflicts = info["readme_conflicts"]
+        .as_array()
+        .expect("readme conflicts");
+    assert!(
+        conflicts
+            .iter()
+            .all(|conflict| !conflict["text"].as_str().unwrap_or_default().starts_with("If ")),
+        "generic conditional advice is not stored as a named conflict: {conflicts:?}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

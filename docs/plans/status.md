@@ -4126,3 +4126,11 @@ Preflight's file-conflict warning no longer claims every shared file is
 overwritten: 34 of the real IV profile's 165 shared targets are byte-identical,
 so it now says the later-loaded copy lands and points at `conflicts --diff` for
 identity and line differences. Tests 666 unit + 65 smoke; clippy 0; gate 397.
+
+Generic conditional readme advice ("If any mod causes conflict…", "If you find
+any bugs…") is no longer stored as a named conflict, so preflight cannot accuse
+an unrelated mod that shares a word with the sentence. The marker helpers live
+in `parsing/readme_markers.rs` and preflight also skips entries already stored
+by older imports. Real SA preflight: 4 false readme warnings → 0; IV's genuine
+ones remain; analyzing the real Proper Fixes source shows only its real
+do-not-install conflict. Tests 666 unit + 66 smoke; clippy 0; gate 397.
