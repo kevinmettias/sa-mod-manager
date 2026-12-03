@@ -35,8 +35,8 @@ pub(crate) use path::{
     find_reparse_points, path_from_package_root,
 };
 pub(crate) use text_diff::{
-    LineAt, LinePair, config_lines_unique_to, lines_unique_to, pair_lines_by_key,
-    section_header_name,
+    LineAt, LinePair, comparable_setting_value, config_lines_unique_to, lines_unique_to,
+    pair_lines_by_key, section_header_name,
 };
 pub(crate) use text_encoding::{
     TextEncoding, decode_text_with_encoding, encode_text_strict,

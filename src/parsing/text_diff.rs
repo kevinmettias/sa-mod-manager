@@ -105,7 +105,52 @@ fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> Stri
     {
         return line.to_string();
     };
-    return format!("{section}\u{0}{line}");
+    return format!("{section}\u{0}{}", setting_identity(line));
+}
+
+/// The key/value identity of a setting line: spacing around the separator and
+/// a trailing inline `//` comment do not make two lines different settings.
+/// Lines without a separator keep their text, so token tables (`handling.dat`,
+/// `.ide` records, timecyc rows) compare as whole lines.
+fn setting_identity(line: &str) -> String
+{
+    let Some((key, value)) = split_setting_line(line) else
+    {
+        return line.to_string();
+    };
+    return format!("{key}\u{0}{}", comparable_setting_value(value));
+}
+
+fn split_setting_line(line: &str) -> Option<(&str, &str)>
+{
+    for separator in ['=', ':']
+    {
+        if let Some((key, value)) = line.split_once(separator)
+        {
+            let key = key.trim();
+            if !key.is_empty()
+            {
+                return Some((key, value.trim()));
+            }
+        }
+    }
+    return None;
+}
+
+/// The value a setting carries, without a trailing inline `//` comment. Two
+/// lines whose values match here set the same thing even if their comments
+/// differ, so a comment change is neither a conflict difference nor a preset
+/// change.
+pub(crate) fn comparable_setting_value(value: &str) -> &str
+{
+    for marker in [" //", "\t//"]
+    {
+        if let Some((before, _)) = value.split_once(marker)
+        {
+            return before.trim_end();
+        }
+    }
+    return value;
 }
 
 /// The `[Section]` name a trimmed line introduces, if it is a header. Text
@@ -217,6 +262,32 @@ fn line_key(text: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn config_line_identity_ignores_inline_comments_and_separator_spacing()
+    {
+        let winner = "[MAIN]\nRecoilFix = 1 // note a\nExtraInfo=1 // a\nOther=2\n";
+        let loser = "[MAIN]\nRecoilFix=1\nExtraInfo = 1   // note b\nOther=3\n";
+        let texts = |lines: Vec<LineAt>| -> Vec<String> {
+            lines.into_iter().map(|line| line.text).collect()
+        };
+        assert_eq!(
+            texts(config_lines_unique_to(winner, loser)),
+            vec!["Other=2".to_string()],
+            "comment/space-only differences are not overrides"
+        );
+        assert_eq!(
+            texts(config_lines_unique_to(loser, winner)),
+            vec!["Other=3".to_string()]
+        );
+        let pairs = pair_lines_by_key(
+            &config_lines_unique_to(winner, loser),
+            &config_lines_unique_to(loser, winner),
+        );
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].key, "MAIN/Other");
+        assert!(pairs[0].winner.is_some() && pairs[0].loser.is_some());
+    }
 
     #[test]
     fn a_section_header_ignores_text_after_its_closing_bracket()

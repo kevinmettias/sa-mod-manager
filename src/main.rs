@@ -68,6 +68,7 @@ mod prelude
         TextEncoding, decode_text_with_encoding, encode_text_strict,
         write_package_manifest,
         config_lines_unique_to, lines_unique_to, pair_lines_by_key, section_header_name,
+        comparable_setting_value,
         ExtractBudget, LineAt, LinePair,
     };
     pub(crate) use crate::planning::{

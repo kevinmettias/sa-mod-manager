@@ -3,7 +3,7 @@ use crate::planning::patches::{
 };
 use crate::prelude::{
     AppError, MAX_CONTROL_FILE_BYTES, TextEncoding, read_capped,
-    read_text_any_encoding_capped, section_header_name,
+    read_text_any_encoding_capped, comparable_setting_value, section_header_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -326,7 +326,7 @@ pub(crate) fn selected_mix_patches(
             }
         }
         if matched_base.is_some_and(|base| {
-            comparable_preset_value(&base.value) == comparable_preset_value(&entry.value)
+            comparable_setting_value(&base.value) == comparable_setting_value(&entry.value)
         })
         {
             continue;
@@ -378,21 +378,6 @@ pub(crate) struct PresetDifference
 
 /// Settings that differ between two documents, in identity order. Equal
 /// settings are omitted, so the list is exactly what a mix can choose from.
-/// The value a setting carries, without a trailing inline `//` comment. Two
-/// lines whose values match here set the same thing even if their comments
-/// differ, so a comment change is neither reported nor mixed as a setting.
-pub(crate) fn comparable_preset_value(value: &str) -> &str
-{
-    for marker in [" //", "\t//"]
-    {
-        if let Some((before, _)) = value.split_once(marker)
-        {
-            return before.trim_end();
-        }
-    }
-    return value;
-}
-
 pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<PresetDifference>
 {
     let base_entries = parse_preset(base_text);
@@ -412,7 +397,7 @@ pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<Pres
         let base = base_by_id.get(&identity);
         let overlay = overlay_by_id.get(&identity);
         if let (Some(base), Some(overlay)) = (base, overlay)
-            && comparable_preset_value(&base.value) == comparable_preset_value(&overlay.value)
+            && comparable_setting_value(&base.value) == comparable_setting_value(&overlay.value)
         {
             continue;
         }

@@ -4102,3 +4102,9 @@ Profile patches now match keys and sections case-insensitively (INI identity,
 matching preset mixing since F164) while preserving the file's spelling; the
 indexed and sequential paths agree, and a missing key lands in an existing
 section whatever its case. Tests 663 unit + 65 smoke; clippy 0; gate 397.
+
+Conflict line diffs now share the comment-aware value identity with preset
+mixing: inline `//` comments and separator spacing don't count as overrides.
+On the real GTA IV FusionFix report total overrides drop 463 → 453 and four
+comment-only entries disappear, leaving the real value changes. Tests 664 unit
++ 65 smoke; clippy 0; gate 397.

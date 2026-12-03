@@ -4236,6 +4236,26 @@ patch today, so this is proven by the fixtures, not the corpus.
 
 Tests 663 unit + 65 smoke; clippy 0; gate 397.
 
+### F180. Conflict line diffs counted comment-only changes as overrides
+
+F177 made preset diff/mix ignore a trailing inline `//` comment, but the
+conflict line differ compared whole lines. On the real GTA IV profile the
+FusionFix ini showed `RecoilFix = 1 // note` vs `RecoilFix = 1`,
+`AimingZoomFix`, `CutsceneFpsLimit` and `ExtraInfo` as overrides when only the
+comment (or spacing around `=`) differed.
+
+`config_lines_unique_to` now builds a setting identity from the section, the
+key and the value with a trailing inline `//` comment removed and spacing
+around the separator trimmed; lines without a separator keep their whole text,
+so `handling.dat`, `.ide` records and timecyc rows compare unchanged. The
+comment-stripping helper moved to `parsing` and is shared with preset mixing
+(F177). Verified on the real GTA IV conflict diff: total overrides drop 463 →
+453 and the four comment-only FusionFix overrides disappear, leaving the real
+value changes (`ExtraDynamicShadows 2 vs 1`, `FpsLimit -2 vs 0`). A unit test
+covers comment and separator-spacing equality plus real differences.
+
+Tests 664 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
