@@ -4383,3 +4383,10 @@ Changelogs are no longer parsed as installation guidance (`is_change_log_name`),
 are advice. The SR2 Gentlemen package dropped from a dozen instructions to its
 real tools root plus one installer-prose warning; review (`approved`) and
 membership preserved. Tests 711 unit + 69 smoke; clippy 0; gate 395.
+
+OIV file pickers, package installers, "extract to your desktop" game-file
+edits, install-option descriptions, reversed uninstalls and interactive
+installer menus are generic guidance, not copies: CityLights dropped 5 → 0 copy
+warnings and SR2 now keeps only its real tools root. Both were refreshed with
+roots matching and reviews preserved. Tests 712 unit + 69 smoke; clippy 0;
+gate 395.

@@ -5237,3 +5237,23 @@ interactive-installer prose (STEP 2) still appears as a target-not-found
 warning.
 
 Tests 711 unit + 69 smoke; clippy 0; gate 395.
+
+### F227. Installer menus and desktop edits were parsed as package copies
+
+Remaining real-package noise came from external-tool workflows: CityLights
+("Select the CityLights OIV file > Open > Install", "Extract dlclist.xml to
+your desktop", "File contains two main different install options", "Just
+reverse manual install method") produced five source/target-less copy warnings,
+and the SR2 Gentlemen interactive installer's "Select your mods … typing in the
+number" line produced another.
+
+Those wordings now count as generic installation guidance: OIV file pickers,
+package installers, "extract to your desktop" game-file edits, install-option
+descriptions, reversed uninstalls and interactive installer menus are not
+copies of package content. Real evidence: fresh CityLights analysis has zero
+copy instructions (was five) and the SR2 package keeps only its real
+`optional_mod_stuff/tools -> .` root. Both live mods were refreshed — roots
+still match their stored configs, CityLights `review: needs-review` and SR2
+`review: approved` preserved.
+
+Tests 712 unit + 69 smoke; clippy 0; gate 395.

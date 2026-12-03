@@ -997,6 +997,17 @@ fn has_generic_install_guidance(line: &str) -> bool
 {
     return line.contains("how to install")
         || line.contains("install instructions")
+        || line.contains("install option")
+        || line.contains("installation option")
+        // An archive editor's file-picker workflow is not a package copy.
+        || line.contains("oiv file")
+        || line.contains("package installer")
+        || line.contains("reverse manual install")
+        // "Extract X to your desktop" edits a game file outside the manager.
+        || line.contains("your desktop")
+        // An interactive installer's own menu prose is not a step list.
+        || line.contains("select your mods")
+        || line.contains("typing in the number")
         || line.contains("installation instructions")
         || line.contains("install guide")
         || line.contains("installation guide")
