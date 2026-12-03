@@ -1347,3 +1347,59 @@ fn a_profile_rule_is_stored_and_survives_a_later_solve()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_conflict_preference_survives_a_later_solve()
+{
+    let root = temp_root("conflict-rule");
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let profile_path = profiles.join("pair.json");
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&serde_json::json!({
+            "version": 1,
+            "name": "pair",
+            "mods": [
+                {"id": "b", "enabled": true, "load_order": 0, "config": config.display().to_string()},
+                {"id": "a", "enabled": true, "load_order": 1, "config": config.display().to_string()},
+            ]
+        }))
+        .expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+    run(&root, &["conflict-prefer", "pair", "a", "b", "--game", game]);
+
+    // Reverse the numeric order, keeping the stored rule; the next solve must
+    // still put the preferred winner first.
+    let mut document: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(&profile_path).expect("read profile"),
+    )
+    .expect("parse profile");
+    for entry in document["mods"].as_array_mut().expect("mods")
+    {
+        let id = entry["id"].as_str().expect("id");
+        entry["load_order"] = serde_json::json!(if id == "b" { 0 } else { 1 });
+    }
+    fs::write(
+        &profile_path,
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("rewrite profile");
+
+    let output = run(
+        &root,
+        &["load-order", "pair", "--game", game, "--apply", "--json"],
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse order");
+    let ids: Vec<&str> = report["order"]
+        .as_array()
+        .expect("order")
+        .iter()
+        .map(|entry| entry["id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(ids, vec!["a", "b"]);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

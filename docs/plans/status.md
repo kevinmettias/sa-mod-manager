@@ -3934,3 +3934,8 @@ unmatched target as `missing-mod`. Verified by a `--rule high low` solve, a
 rewritten numeric order solved again with the rule intact, and a clear that
 returns to the numeric order. Conflict-derived edges remain proposed. Tests 639
 unit + 57 smoke; clippy 0; gate 397.
+
+`conflict-prefer` now stores its choice as a profile rule (`winner` before
+`loser`) in addition to moving the loser, so a later solve cannot split the
+pair. Verified by preferring `a` over `b`, reversing the numeric order, and
+still solving to `a, b`. Tests 639 unit + 58 smoke; clippy 0; gate 397.

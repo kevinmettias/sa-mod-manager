@@ -599,6 +599,14 @@ pub(crate) fn prefer_conflict_copy(
         .expect("the winner remains after removing a different mod");
     ids.insert(winner_index + 1, moved);
     set_profile_mod_order_list(game_root, profile_name, &ids)?;
+    // Record the choice as a profile rule so a later solve cannot split the
+    // pair the user just decided.
+    super::profile_rules::update_profile_order_rules(
+        game_root,
+        profile_name,
+        false,
+        &[(winner.to_string(), loser.to_string())],
+    )?;
     return Ok(());
 }
 
@@ -2539,6 +2547,13 @@ mod tests
             .as_i64()
             .expect("b order");
         assert!(b_order > a_order, "b must load after a: {written}");
+        let rules = written["load_order_rules"].as_array().expect("rules");
+        assert!(
+            rules
+                .iter()
+                .any(|rule| rule["before"] == "a" && rule["after"] == "b"),
+            "the preference is stored as a profile rule: {written}"
+        );
 
         let missing = prefer_conflict_copy(&root, "p", "a", "absent")
             .expect_err("unknown loser refused")
