@@ -135,6 +135,7 @@ cargo run -- adopt --merge --apply --profile save-july-2026
 # Verify the clean 1.0/LAA exe, Silent ASI, ModLoader, CLEO, Essentials, OLA
 cargo run -- bootstrap verify
 cargo run -- bootstrap verify --learn
+cargo run -- bootstrap-plan <profile>            # runtime files a run skips, with source/destination/state
 
 # Activate the managed ModLoader profile for a plain Steam launch
 cargo run -- prepare-run <profile> --activate

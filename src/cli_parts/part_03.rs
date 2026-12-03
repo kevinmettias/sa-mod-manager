@@ -24,6 +24,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  reconstruct --save <save> [--mod-roots a;b] [--json]  Rank archives by mtime near the save (inference)",
     "  adopt [--json] [--apply] [--merge] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from detected mod folders; --merge adds missing folders to an existing profile",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
+    "  bootstrap-plan [profile] [--json] [--game]   List runtime/bootstrap files a run will not copy, with source, destination and whether they are installed",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
     "  steam status|workshop <app-id|instance> [--library dir] [--json]   Read Steam app manifests and installed workshop items (read-only)",
     "  support-bundle --output <folder> [--json]   Write state, doctor, environment, Steam/Special K facts and the log tail for diagnosis (read-only)",

@@ -3058,3 +3058,13 @@ Asset-family conflict reporting (G8 semantic slice): `conflicts --assets
 SA result: 0 contested asset targets (its one conflict is the `alsoft.ini`
 config), reported honestly; unit test covers `txd`/`dff` grouping and the
 unknown-adapter case. Tests 555 unit + 50 smoke; clippy 0; gate 397.
+
+Runtime installation plan landed: `bootstrap-plan [profile] [--json]` lists
+every file a run refuses to copy — bootstrap roots, loader/proxy DLLs and the
+game executable inside ordinary roots — with source, game-relative
+destination, existence and byte-identity. Real evidence: SA 8 files (7 present,
+4 identical, 1 missing at `modloader/…/d3d9.dll`; modloader.asi has two
+providers), GTA IV 6 FusionFix/ENB DLLs all present with two of three d3d9
+providers identical. Read-only; nothing was installed. Unit test covers
+bootstrap-root files, identical and missing destinations. Tests 556 unit + 50
+smoke; clippy 0; gate 397.

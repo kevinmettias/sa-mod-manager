@@ -147,6 +147,16 @@ contracts: Task Manager (process/module resource observations), Sniffer
 reproduction). Keep each integration read-only until a proven contract exists;
 own no duplicated device/process state.
 
+Runtime installation plan: `bootstrap-plan [profile] [--json]` lists every
+file a run will not copy (bootstrap roots, loader/proxy DLLs and the game
+executable inside ordinary roots) with its source, game-relative destination,
+whether the destination exists and whether it is byte-identical. It turns
+"install the runtime layer by hand" into concrete steps and exposes provider
+choices. Real evidence: SA has 8 such files (modloader.asi from two providers,
+vorbisFile/vorbisHooked, an ENB d3d9.dll missing at `modloader/…/d3d9.dll`, and
+a bundled `gta_sa.exe`); GTA IV has 6 FusionFix/ENB DLLs, all present, with two
+of three d3d9 providers identical. Read-only; no runtime is installed.
+
 Landed: `support-bundle --output <folder> [--json]` writes a read-only
 diagnosis folder — `state.json` (profile, mods, priorities, conflicts, saves,
 last run), `doctor.json` (every finding with severity), `environment.json`

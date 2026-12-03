@@ -256,6 +256,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "bootstrap" => handle_bootstrap_command(arguments),
         "games" => handle_games_command(arguments),
         "steam" => handle_steam_command(arguments),
+        "bootstrap-plan" => handle_bootstrap_plan_command(arguments),
         "support-bundle" => handle_support_bundle_command(arguments),
         "sk" => handle_special_k_command(arguments),
         "deps" | "dependencies" => handle_deps_command(arguments),
@@ -1389,3 +1390,76 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+
+/// List the runtime/bootstrap files a run will not copy, with their exact
+/// source and destination, so the manual layer can be installed deliberately.
+fn handle_bootstrap_plan_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut profile: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if profile.is_some()
+                {
+                    return Err(usage_error("bootstrap-plan takes at most one profile"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let plan = collect_bootstrap_plan(&game_root, &profile)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&plan)
+            .map_err(|err| AppError::Tool(format!("serialize bootstrap plan: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("profile: {}", plan.profile);
+    println!(
+        "{} runtime/bootstrap file(s): {} present ({} identical), {} missing",
+        plan.files.len(),
+        plan.present,
+        plan.identical,
+        plan.missing
+    );
+    for file in &plan.files
+    {
+        let state = if file.identical
+        {
+            "identical"
+        }
+        else if file.exists
+        {
+            "present, differs"
+        }
+        else
+        {
+            "missing"
+        };
+        println!(
+            "  {}: {} [{state}] <- {} ({})",
+            file.mod_id, file.destination, file.source, file.reason
+        );
+    }
+    return Ok(());
+}
