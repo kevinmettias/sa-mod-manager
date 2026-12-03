@@ -3800,3 +3800,9 @@ options (HD/SD) keep the whole-choice behaviour. Immersive Weapons Pack
 refreshed (root ASI/mp3 plus nine loader subtrees, Dual-Wield options excluded;
 review auto, profiles kept). SA reaches 45/66 (45/62 verifiable); other
 profiles unchanged. Tests 623 unit + 50 smoke; clippy 0; gate 397.
+
+Refreshed Proper Fixes so the whole `Proper Fixes` folder installs (the stored
+plan had only two subfolders); review needs-review and the profile are kept.
+RoSA Evolved is deferred: its story-mode and `(For SAMP)` multiplayer trees
+would install together, and platform-mode markers (SAMP/MTA) are not yet
+recognized as an install-mode choice; recorded rather than guessed.

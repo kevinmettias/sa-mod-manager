@@ -3445,3 +3445,21 @@ run matches). HD Ten Green Bottles keeps its F140 behaviour (no default
 install). A fixture covers a payload with inner choices. Sweeps: V 33/33,
 IV 37/37, SR2 4/4, SA 45/66 (45 of 62 verifiable). Tests 623 unit + 50 smoke;
 clippy 0; gate 397.
+
+### SA audit. Proper Fixes refreshed; RoSA Evolved deferred
+
+Proper Fixes' readme says extract the `Proper Fixes` folder to ModLoader. The
+stored plan only listed two subfolders (`PS2 Grass`, `Race maps`), dropping the
+rest of the base install; the refreshed plan roots the whole `Proper Fixes`
+folder under `modloader/100_proper_fixes` (review stays `needs-review`, profile
+kept, dry run matches). Its `(optionals)` tree remains a selectable option.
+
+RoSA Project Evolved is left unrefreshed. It ships a story-mode
+`modloader/RoSA Project Evolved` tree and a multiplayer `(For SAMP)/modloader`
+tree whose children are `(new)`/`(old)` platform options. The fresh plan
+installs both trees into the same package loader folder (SAMP and story mode
+together), while the stored plan holds only the SAMP variant; `(For SAMP)` is
+not itself an option because platform words like SAMP/MTA are not install-mode
+markers yet. The correct default depends on whether the profile is story mode
+or multiplayer, so the plan and its new platform-mode rule are recorded for a
+later unit rather than guessed.
