@@ -4283,3 +4283,9 @@ last-run result comes from that journal's outcome instead of the install-wide
 doctor pass. A fixture proves another profile's deploy no longer validates this
 one; real profiles are unchanged. Tests 693 unit + 69 smoke; clippy 0;
 gate 395.
+
+Deploy evidence is revision-bound: prepared events record the profile manifest
+hash, the gate shows `ok (current profile revision)` when it still matches,
+`attention` naming both revisions after a profile edit, and leaves legacy
+records without a hash as ok. Real profiles predate the field. Tests 693 unit +
+69 smoke; clippy 0; gate 395.

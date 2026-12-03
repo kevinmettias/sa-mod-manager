@@ -15,6 +15,10 @@ pub(crate) struct DeployEvent
     pub(crate) profile: String,
     /// Case-folded journal path; the pairing identity for prepare/rollback.
     pub(crate) journal: String,
+    /// The profile's manifest hash at prepare time, so evidence can be tied to
+    /// the exact revision that was deployed. Absent on older records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) manifest_hash: Option<String>,
     pub(crate) unix: u64,
 }
 
@@ -50,11 +54,20 @@ pub(crate) fn record_deploy_event(
     {
         fs::create_dir_all(parent)?;
     }
+    let manifest_hash = if kind == "prepared" && !profile.is_empty()
+    {
+        crate::workspace::profile_manifest_hash(game_root, profile).ok()
+    }
+    else
+    {
+        None
+    };
     let mut lines = read_lines(&path);
     lines.push(serde_json::to_string(&DeployEvent {
         kind: kind.to_string(),
         profile: profile.to_string(),
         journal: journal_identity(journal),
+        manifest_hash,
         unix: unix_now(),
     })
     .map_err(|err| AppError::Tool(format!("serialize deploy event: {err}")))?);
@@ -94,6 +107,8 @@ fn read_lines(path: &Path) -> Vec<String>
 pub(crate) struct DeployEvidence
 {
     pub(crate) journal: String,
+    /// The profile revision recorded with the prepare, when the record has one.
+    pub(crate) manifest_hash: Option<String>,
     pub(crate) rolled_back: bool,
 }
 
@@ -113,6 +128,7 @@ pub(crate) fn latest_deploy_evidence(
     });
     return Some(DeployEvidence {
         journal: prepared.journal.clone(),
+        manifest_hash: prepared.manifest_hash.clone(),
         rolled_back,
     });
 }
@@ -161,23 +177,27 @@ mod tests
                 kind: "prepared".to_string(),
                 profile: "a".to_string(),
                 journal: "j/a".to_string(),
+                manifest_hash: Some("sha256:aaa".to_string()),
                 unix: 1,
             },
             DeployEvent {
                 kind: "prepared".to_string(),
                 profile: "b".to_string(),
                 journal: "j/b".to_string(),
+                manifest_hash: Some("sha256:bbb".to_string()),
                 unix: 2,
             },
             DeployEvent {
                 kind: "rolled-back".to_string(),
                 profile: String::new(),
                 journal: "j/b".to_string(),
+                manifest_hash: None,
                 unix: 3,
             },
         ];
         let a = latest_deploy_evidence(&history, "a").expect("a evidence");
         assert_eq!(a.journal, "j/a");
+        assert_eq!(a.manifest_hash.as_deref(), Some("sha256:aaa"));
         assert!(!a.rolled_back, "b's rollback does not apply to a");
         let b = latest_deploy_evidence(&history, "b").expect("b evidence");
         assert!(b.rolled_back);

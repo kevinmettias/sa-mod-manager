@@ -1,8 +1,9 @@
 use crate::prelude::{
-    AppError, BTreeSet, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
-    collect_bootstrap_plan, collect_mod_conflict_summary, collect_profile_conflicts,
-    latest_deploy_evidence, read_deploy_history, read_mod_config_json,
-    read_run_outcome_for_journal, resolve_save_policy, state_directory, unix_now,
+    AppError, BTreeSet, DeployEvidence, Path, SavePolicyOverrides, Serialize,
+    collect_declared_requirements, collect_bootstrap_plan, collect_mod_conflict_summary,
+    collect_profile_conflicts, latest_deploy_evidence, profile_manifest_hash, read_deploy_history,
+    read_mod_config_json, read_run_outcome_for_journal, resolve_save_policy,
+    state_directory, unix_now,
 };
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
@@ -411,11 +412,60 @@ fn collect_conflict_item(
     return Ok(());
 }
 
+/// A deploy that was rolled back is good evidence only for the profile revision
+/// that was deployed: a profile edited since is not validated by it.
+fn rolled_back_deploy_item(
+    evidence: &DeployEvidence,
+    current_hash: Option<&str>,
+    last_run: &str,
+    journals: usize,
+) -> (GateStatus, String, Vec<String>)
+{
+    let name = journal_name(&evidence.journal);
+    let recorded = evidence.manifest_hash.as_deref();
+    let stale = matches!(
+        (recorded, current_hash),
+        (Some(old), Some(new)) if old != new
+    );
+    let status = if stale
+    {
+        GateStatus::Attention
+    }
+    else
+    {
+        GateStatus::Ok
+    };
+    let note = if stale
+    {
+        format!(
+            ", but the profile changed since (deploy revision {} → {}); re-run prepare-run for the current profile",
+            short_revision(recorded.unwrap_or("")),
+            short_revision(current_hash.unwrap_or("")),
+        )
+    }
+    else if recorded.is_some()
+    {
+        " (current profile revision)".to_string()
+    }
+    else
+    {
+        " (profile revision not recorded)".to_string()
+    };
+    return (
+        status,
+        format!(
+            "deploy and restore recorded for {name}{note}; last run: {last_run}; {journals} retained journal(s)"
+        ),
+        vec![evidence.journal.clone()],
+    );
+}
+
 fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let journals = retained_journals(game_root);
     let history = read_deploy_history(game_root);
     let evidence = latest_deploy_evidence(&history, profile_name);
+    let current_hash = profile_manifest_hash(game_root, profile_name).ok();
     let last_run = evidence
         .as_ref()
         .and_then(|evidence| {
@@ -429,16 +479,7 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     let (status, detail, evidence_list) = match evidence
     {
         Some(evidence) if evidence.rolled_back =>
-        {
-            let name = journal_name(&evidence.journal);
-            (
-                GateStatus::Ok,
-                format!(
-                    "deploy and restore recorded for {name}; last run: {last_run}; {journals} retained journal(s)"
-                ),
-                vec![evidence.journal],
-            )
-        }
+            rolled_back_deploy_item(&evidence, current_hash.as_deref(), &last_run, journals),
         Some(evidence) =>
         {
             let name = journal_name(&evidence.journal);
@@ -473,6 +514,12 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
 fn journal_name(journal: &str) -> &str
 {
     return journal.rsplit('/').next().unwrap_or(journal);
+}
+
+fn short_revision(hash: &str) -> &str
+{
+    let text = hash.strip_prefix("sha256:").unwrap_or(hash);
+    return &text[..text.len().min(12)];
 }
 
 fn retained_journals(game_root: &Path) -> usize
@@ -768,6 +815,26 @@ mod tests
             .expect("deploy item");
         assert_eq!(deploy.status, GateStatus::Ok);
         assert!(deploy.detail.contains("deploy and restore recorded"));
+        assert!(
+            deploy.detail.contains("current profile revision"),
+            "evidence is tied to the revision that was deployed: {}",
+            deploy.detail
+        );
+
+        profile.mods[0].load_order = 200;
+        write_profile_json(&root, &profile).expect("change profile");
+        let report = collect_completion_gate(&root, "p").expect("gate after change");
+        let deploy = report
+            .items
+            .iter()
+            .find(|item| item.id == "deploy")
+            .expect("deploy item");
+        assert_eq!(
+            deploy.status,
+            GateStatus::Attention,
+            "a profile changed after its deploy is not validated by it"
+        );
+        assert!(deploy.detail.contains("profile changed since"), "{}", deploy.detail);
 
         let other = ProfileJson {
             name: "q".to_string(),

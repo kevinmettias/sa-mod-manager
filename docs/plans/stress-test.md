@@ -4866,3 +4866,23 @@ Limitation: the retained-journal count in the detail remains game-wide, and
 doctor's own last-run finding is intentionally install-wide.
 
 Tests 693 unit + 69 smoke; clippy 0; gate 395.
+
+### F210. Deploy evidence was scoped to a profile but not to its revision
+
+F209 tied the gate's deploy evidence to the profile; it still did not say
+*which revision* of that profile was deployed. The journal records
+`profile_manifest_hash=`, but prepared/restored journals are cleaned after a
+successful restore, and the deploy history — the surviving record — kept no
+hash. After editing a profile (order, enabled set, imported source tree) the
+gate kept calling it validated by a deploy of an older revision.
+
+Prepared deploy events now record `profile_manifest_hash` in
+`deploy-history.jsonl`. The gate compares it with the current profile: equal →
+`ok (current profile revision)`; different → `attention` naming both short
+revisions and telling the user to re-run prepare-run; records from before
+revision tracking stay `ok (profile revision not recorded)` so legacy evidence
+is not falsely flagged. Real SA/IV/V history predates the field and remains ok.
+
+Tests: evidence passes the recorded hash through; the gate fixture asserts a
+revision-matched deploy is ok, a load-order edit turns it attention, and
+another profile stays unknown. Tests 693 unit + 69 smoke; clippy 0; gate 395.

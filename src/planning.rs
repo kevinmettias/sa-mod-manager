@@ -31,7 +31,7 @@ pub(crate) use content::{
     read_modloader_log, read_modloader_priorities,
 };
 pub(crate) use deploy_history::{
-    latest_deploy_evidence, read_deploy_history, record_deploy_event,
+    DeployEvidence, latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };
 pub(crate) use copy_journal::{
     CopyPolicy, destination_is_identical, destination_winner_allows, install_root_destination,

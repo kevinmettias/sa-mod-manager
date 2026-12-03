@@ -85,6 +85,7 @@ mod prelude
         locate_source_for_target, modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         PrepareRunReport, record_deploy_event, read_deploy_history, latest_deploy_evidence,
+        DeployEvidence,
         print_install_plan, print_recovered_manual_steps, read_modloader_log,
         read_modloader_priorities,
         rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
