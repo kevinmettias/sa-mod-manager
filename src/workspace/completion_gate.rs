@@ -1,6 +1,7 @@
 use crate::prelude::{
     AppError, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
-    collect_profile_conflicts, latest_deploy_evidence, read_deploy_history, read_mod_config_json,
+    collect_bootstrap_plan, collect_profile_conflicts, latest_deploy_evidence, read_deploy_history,
+    read_mod_config_json,
     resolve_save_policy, state_directory, unix_now,
 };
 use crate::prelude::{
@@ -80,6 +81,7 @@ pub(crate) fn collect_completion_gate(
     let profile = load_profile_for_edit(game_root, profile_name)?;
     let mut items = Vec::new();
     collect_inventory_items(&profile, &mut items);
+    collect_runtime_item(game_root, profile_name, &mut items);
     collect_preflight_item(game_root, profile_name, &mut items);
     collect_dependency_item(game_root, profile_name, &mut items)?;
     collect_conflict_item(game_root, profile_name, &mut items)?;
@@ -109,7 +111,6 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
     let disabled = profile.mods.len().saturating_sub(enabled.len());
     let mut review_pending = 0usize;
     let mut manual_steps = 0usize;
-    let mut bootstrap_roots = 0usize;
     for entry in &enabled
     {
         let Ok(config) = read_mod_config_json(&entry.config) else
@@ -121,11 +122,6 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             review_pending += 1;
         }
         manual_steps += config.manual_payloads.len();
-        bootstrap_roots += config
-            .install_roots
-            .iter()
-            .filter(|root| root.kind.eq_ignore_ascii_case("bootstrap") && root.enabled)
-            .count();
     }
     items.push(GateItem {
         id: "inventory".to_string(),
@@ -158,10 +154,32 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         detail: format!("{manual_steps} manual step(s) carried by enabled packages"),
         evidence: Vec::new(),
     });
+}
+
+/// Runtime infrastructure is measured from the bootstrap plan: files a run
+/// refuses to copy, whether they are present, and how many are missing.
+fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
+{
+    let Ok(plan) = collect_bootstrap_plan(game_root, profile_name) else
+    {
+        items.push(GateItem {
+            id: "runtime".to_string(),
+            title: "Runtime infrastructure validated".to_string(),
+            status: GateStatus::Unknown,
+            detail: "the bootstrap plan could not be evaluated".to_string(),
+            evidence: Vec::new(),
+        });
+        return;
+    };
+    let differing = plan
+        .files
+        .iter()
+        .filter(|file| file.exists && !file.identical)
+        .count();
     items.push(GateItem {
         id: "runtime".to_string(),
         title: "Runtime infrastructure validated".to_string(),
-        status: if bootstrap_roots > 0
+        status: if plan.missing > 0
         {
             GateStatus::Attention
         }
@@ -170,9 +188,19 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             GateStatus::Ok
         },
         detail: format!(
-            "{bootstrap_roots} runtime/bootstrap root(s) must be installed outside a run"
+            "{} runtime file(s): {} present ({} identical, {differing} differing), {} missing",
+            plan.files.len(),
+            plan.present,
+            plan.identical,
+            plan.missing
         ),
-        evidence: Vec::new(),
+        evidence: plan
+            .files
+            .iter()
+            .filter(|file| !file.exists)
+            .take(5)
+            .map(|file| format!("missing: {} ({})", file.destination, file.mod_id))
+            .collect(),
     });
 }
 
@@ -496,8 +524,11 @@ mod tests
             unix_now()
         ));
         let source = root.join("source");
-        fs::create_dir_all(&source).expect("create fixture");
-        fs::write(source.join("a.cs"), b"script").expect("write fixture");
+        fs::create_dir_all(source.join("framework")).expect("create fixture");
+        fs::create_dir_all(source.join("cleo")).expect("create fixture");
+        fs::write(source.join("cleo").join("a.cs"), b"script").expect("write fixture");
+        fs::write(source.join("framework").join("d3d9.dll"), b"proxy")
+            .expect("write fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         let state = state_directory(&root);
         fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
@@ -505,7 +536,7 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":".","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}],"manual_payloads":[{{"path":"a.img","tool":"OpenIV","reason":"archive"}}]}}"#,
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":"cleo","target":"CLEO","kind":"cleo","enabled":true,"optional":false}},{{"source":"framework","target":".","kind":"bootstrap","enabled":true,"optional":false}}],"manual_payloads":[{{"path":"a.img","tool":"OpenIV","reason":"archive"}}]}}"#,
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -534,7 +565,8 @@ mod tests
         };
         assert_eq!(item("inventory").status, GateStatus::Attention);
         assert_eq!(item("requirements").status, GateStatus::Attention);
-        assert_eq!(item("runtime").status, GateStatus::Ok);
+        assert_eq!(item("runtime").status, GateStatus::Attention);
+        assert!(item("runtime").detail.contains("1 missing"));
         assert_eq!(item("preflight").status, GateStatus::Blocked);
         assert_eq!(item("dependencies").status, GateStatus::Ok);
         assert_eq!(item("conflicts").status, GateStatus::Ok);

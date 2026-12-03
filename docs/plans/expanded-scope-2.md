@@ -157,6 +157,10 @@ vorbisFile/vorbisHooked, an ENB d3d9.dll missing at `modloader/…/d3d9.dll`, an
 a bundled `gta_sa.exe`); GTA IV has 6 FusionFix/ENB DLLs, all present, with two
 of three d3d9 providers identical. Read-only; no runtime is installed.
 
+The completion gate now measures its runtime item from this plan (files,
+identical/differing/present, missing with destinations) instead of counting
+roots, so attention names the file that is absent.
+
 Installation landed: `bootstrap-install <mod-id> [--dry-run]` copies one mod's
 bootstrap roots as a persistent runtime layer under the run lock, backing up
 any existing destination into `state/bootstrap-backups/<id>/` and writing a

@@ -15,8 +15,8 @@ support bundle embeds the same report as `gate.json`. Status meanings: `ok`,
 
 | Game | Profile | ok | attention | blocked | manual | unknown | Notes |
 |---|---|---|---|---|---|---|---|
-| GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 6 awaiting review, 44 manual steps, 6 bootstrap roots, 1 conflict; deploy+restore recorded |
-| GTA IV / EFLC | stress-test | 3 | 4 | 1 | 3 | 0 | review-gated img-packs block preflight; runtime layers by hand; deploy+restore recorded |
+| GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 6 awaiting review, 44 manual steps, 1 conflict; 8 runtime files, 1 missing (`…/ethmods/d3d9.dll`); deploy+restore recorded |
+| GTA IV / EFLC | stress-test | 3 | 4 | 1 | 3 | 0 | review-gated img-packs block preflight; 6 runtime files present (2 differ between providers); deploy+restore recorded |
 | GTA V | stress-test | 4 | 3 | 1 | 3 | 0 | review-gated packages; OpenIV steps manual; deploy+restore recorded |
 | Saints Row 2 | stress-test | 6 | 2 | 0 | 3 | 0 | Juiced/runtime checks drive attention; no blockers; deploy+restore recorded |
 | Saints Row 3 (original) | stress-test | 7 | 1 | 0 | 3 | 0 | small profile; runtime/bootstrap layer is the attention item; deploy+restore recorded |
