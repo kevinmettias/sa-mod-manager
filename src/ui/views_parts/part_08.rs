@@ -114,7 +114,7 @@ impl SanAndreasModUi
                 ui.weak(format!("Library: {}", root.display()));
             }
             None => {
-                ui.weak("Not extracted to the library â€” file list unavailable.");
+                ui.weak("Not extracted to the library — file list unavailable.");
             }
         }
         ui.label(format!("{} files", details.files.len()));
@@ -826,7 +826,7 @@ impl SanAndreasModUi
             for (name, color) in MOD_COLORS
             {
                 let selected = meta.color.as_deref() == Some(name);
-                let label = if selected { "â—" } else { "  " };
+                let label = if selected { "●" } else { "  " };
                 if ui
                     .add(egui::Button::new(label).fill(color).min_size(swatch_size))
                     .on_hover_text(name)
@@ -846,7 +846,7 @@ impl SanAndreasModUi
             for category in &meta.categories
             {
                 if ui
-                    .button(format!("{category} âœ•"))
+                    .button(format!("{category} ✕"))
                     .on_hover_text("Remove this category")
                     .clicked()
                 {
@@ -1011,14 +1011,14 @@ impl SanAndreasModUi
                 self.clear_readme_review();
             }
             if ui
-                .button("Fileâ€¦")
+                .button("File…")
                 .on_hover_text("Pick a .zip / .wrap / .7z / .rar package")
                 .clicked()
             {
                 self.browse_package_file();
             }
             if ui
-                .button("Folderâ€¦")
+                .button("Folder…")
                 .on_hover_text("Pick an already-extracted mod folder")
                 .clicked()
             {

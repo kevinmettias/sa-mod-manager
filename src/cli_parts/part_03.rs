@@ -175,7 +175,7 @@ fn print_default_usage()
     // compiled-in fallbacks.
     let configured_roots = default_mod_roots();
     let mod_roots = if configured_roots.is_empty() {
-        "(none set â€” pass folders to `scan` or set mod_roots in the config)".to_string()
+        "(none set — pass folders to `scan` or set mod_roots in the config)".to_string()
     } else {
         configured_roots
             .iter()

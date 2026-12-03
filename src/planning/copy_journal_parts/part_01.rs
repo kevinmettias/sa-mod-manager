@@ -436,7 +436,7 @@ fn wildcard_match(pattern: &str, text: &str) -> bool
 }
 
 /// Create and validate each distinct destination directory once. Canonicalizing
-/// the game root and each parent here â€” rather than per file â€” keeps the copy
+/// the game root and each parent here — rather than per file — keeps the copy
 /// loop off the filesystem-heavy `canonicalize`/`create_dir_all` path while
 /// preserving the same containment guarantee: no destination escapes the root.
 fn prepare_destination_dirs(
@@ -715,7 +715,7 @@ fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), 
     // recoverable journal entry.
     sync_shared_journal(context.journal)?;
     // Copy source -> dest while hashing in one pass. The copied content equals
-    // the source, so its hash is the source's â€” avoiding a re-read of dest.
+    // the source, so its hash is the source's — avoiding a re-read of dest.
     let copied_hash = copy_and_hash(file, &dest)?;
     write_copy_line(context.journal, file, &dest, &copied_hash)?;
     return Ok(());

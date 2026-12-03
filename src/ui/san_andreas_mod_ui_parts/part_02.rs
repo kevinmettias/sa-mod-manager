@@ -267,7 +267,7 @@ impl SanAndreasModUi
             ctx.request_repaint();
         });
         self.last_error = None;
-        self.status = format!("working: {label}â€¦");
+        self.status = format!("working: {label}…");
         self.task = Some(BackgroundTask {
             label: label.to_string(),
             receiver,
@@ -450,7 +450,7 @@ impl eframe::App for SanAndreasModUi
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
         // MO2-style single-page shell: a top toolbar, a left filters column, the
         // mod list as the always-visible centre, a right tabbed detail pane, and a
-        // bottom status bar â€” no full-page tab switching.
+        // bottom status bar — no full-page tab switching.
         egui::TopBottomPanel::top("toolbar").show(context, |ui| self.toolbar(ui));
         self.error_banner(context);
         egui::TopBottomPanel::bottom("status")

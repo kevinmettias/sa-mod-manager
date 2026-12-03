@@ -460,7 +460,7 @@ impl SanAndreasModUi
             index.conflict_count()
         );
         // Files in the game folder's mod areas that no enabled mod provides
-        // (MO2's "overwrite") â€” computed from the index's owned target paths.
+        // (MO2's "overwrite") — computed from the index's owned target paths.
         let owned: BTreeSet<String> = index
             .entries
             .iter()

@@ -196,7 +196,7 @@ fn content_table(
                 let overwritten = &entry.providers[..entry.providers.len() - 1];
                 if overwritten.is_empty()
                 {
-                    ui.weak("â€”");
+                    ui.weak("—");
                 }
                 else
                 {
@@ -259,8 +259,8 @@ fn content_group_view(
 }
 
 /// A compact "what ModLoader actually did last run" panel from `modloader.log`:
-/// the version banner, and any lines that read as errors/warnings. Best-effort â€”
-/// the log is free text â€” so it is framed as a reality check, not authoritative.
+/// the version banner, and any lines that read as errors/warnings. Best-effort —
+/// the log is free text — so it is framed as a reality check, not authoritative.
 fn content_modloader_log_summary(
     ui: &mut egui::Ui,
     log: &ModLoaderLogSummary,
@@ -275,13 +275,13 @@ fn content_modloader_log_summary(
     if log.is_clean()
     {
         ui.weak(format!(
-            "Last run: {version} â€” loaded cleanly (no warnings or errors)."
+            "Last run: {version} — loaded cleanly (no warnings or errors)."
         ));
         ui.add_space(UI_SMALL_GAP);
         return;
     }
     let header = format!(
-        "Last run: {version} â€” {} errors, {} warnings{}",
+        "Last run: {version} — {} errors, {} warnings{}",
         log.errors.len(),
         log.warnings.len(),
         if log.truncated { " (truncated)" } else { "" }
@@ -291,7 +291,7 @@ fn content_modloader_log_summary(
         .default_open(!log.errors.is_empty())
         .show(ui, |ui| {
             ui.weak(
-                "Scraped from modloader/modloader.log â€” what ModLoader reported on the last \
+                "Scraped from modloader/modloader.log — what ModLoader reported on the last \
                  launch. Free-text, so treat as a hint, not a guarantee.",
             );
             for line in &log.errors

@@ -128,12 +128,12 @@ impl SanAndreasModUi
 
             // Run target (MO2's run dropdown), always at hand in the toolbar.
             let selected_label = if self.selected_run_target == 0 {
-                "â–¶ Play current profile".to_string()
+                "▶ Play current profile".to_string()
             } else {
                 self.executables
                     .get(self.selected_run_target - 1)
                     .map(|tool| tool.name.clone())
-                    .unwrap_or_else(|| "â–¶ Play current profile".to_string())
+                    .unwrap_or_else(|| "▶ Play current profile".to_string())
             };
             let tool_names: Vec<String> = self
                 .executables
@@ -144,7 +144,7 @@ impl SanAndreasModUi
                 .selected_text(selected_label)
                 .width(RUN_TARGET_COMBO_WIDTH)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.selected_run_target, 0, "â–¶ Play current profile");
+                    ui.selectable_value(&mut self.selected_run_target, 0, "▶ Play current profile");
                     for (index, name) in tool_names.iter().enumerate()
                     {
                         ui.selectable_value(&mut self.selected_run_target, index + 1, name);
@@ -152,9 +152,9 @@ impl SanAndreasModUi
                 });
             let idle = !self.is_busy();
             let run_label = if self.selected_run_target == 0 {
-                "Run â–¶"
+                "Run ▶"
             } else {
-                "Run tool â–¶"
+                "Run tool ▶"
             };
             if ui
                 .add_enabled(idle, egui::Button::new(run_label))
@@ -172,7 +172,7 @@ impl SanAndreasModUi
                 egui::TextEdit::singleline(&mut self.inputs.game_root),
             );
             if ui
-                .button("Browseâ€¦")
+                .button("Browse…")
                 .on_hover_text("Pick the GTA San Andreas folder")
                 .clicked()
             {

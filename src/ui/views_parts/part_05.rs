@@ -123,7 +123,7 @@ fn mod_root_edit_key(path: &Path, root_index: usize) -> String
     return format!("{}#{root_index}", path.display());
 }
 
-/// The preset color-label palette for mod annotations (name â†’ swatch), mirroring
+/// The preset color-label palette for mod annotations (name → swatch), mirroring
 /// MO2's color labels. Names are what get persisted.
 const MOD_COLORS: [(&str, egui::Color32); 7] = [
     ("red", egui::Color32::from_rgb(210, 80, 80)),
@@ -257,7 +257,7 @@ fn separator_header(
     let mut action = None;
     ui.horizontal(|ui| {
         if ui
-            .small_button(if state.collapsed { "â–¶" } else { "â–¼" })
+            .small_button(if state.collapsed { "▶" } else { "▼" })
             .on_hover_text("Collapse or expand this section")
             .clicked()
         {
@@ -269,7 +269,7 @@ fn separator_header(
                 ui.add(egui::TextEdit::singleline(state.buf).desired_width(SEPARATOR_EDIT_WIDTH));
             let committed_with_enter =
                 response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-            let save_clicked = ui.small_button("âœ”").on_hover_text("Save name").clicked();
+            let save_clicked = ui.small_button("✔").on_hover_text("Save name").clicked();
             if save_clicked || committed_with_enter
             {
                 action = Some(SeparatorAction::Commit);
@@ -277,28 +277,28 @@ fn separator_header(
         }
         else
         {
-            ui.strong(format!("â•â•â•  {}  â•â•â•", separator.name));
-            if ui.small_button("âœŽ").on_hover_text("Rename").clicked()
+            ui.strong(format!("═══  {}  ═══", separator.name));
+            if ui.small_button("✎").on_hover_text("Rename").clicked()
             {
                 action = Some(SeparatorAction::StartEdit);
             }
         }
         if ui
-            .small_button("â–²")
+            .small_button("▲")
             .on_hover_text("Move divider up")
             .clicked()
         {
             action = Some(SeparatorAction::MoveUp);
         }
         if ui
-            .small_button("â–¼")
+            .small_button("▼")
             .on_hover_text("Move divider down")
             .clicked()
         {
             action = Some(SeparatorAction::MoveDown);
         }
         if ui
-            .small_button("âœ•")
+            .small_button("✕")
             .on_hover_text("Remove divider")
             .clicked()
         {

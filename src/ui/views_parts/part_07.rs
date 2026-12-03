@@ -1,6 +1,6 @@
 ﻿
 /// The ModLoader viewer: one section per sandboxed folder, ordered and labeled by
-/// ModLoader's own priority (from modloader.ini) â€” the order ModLoader itself
+/// ModLoader's own priority (from modloader.ini) — the order ModLoader itself
 /// applies them in, which is independent of this manager's profile load order.
 fn content_modloader_view(
     ui: &mut egui::Ui,
@@ -17,12 +17,12 @@ fn content_modloader_view(
         Some(_) => {
             ui.weak(
                 "ModLoader applies these folders by its own priority (higher = later = wins), \
-                 from modloader/modloader.ini â€” separate from the profile load order.",
+                 from modloader/modloader.ini — separate from the profile load order.",
             );
     }
         None => {
             ui.weak(
-                "modloader.ini not found, so ModLoader's per-folder priority is unknown â€” it will \
+                "modloader.ini not found, so ModLoader's per-folder priority is unknown — it will \
                  use its default. Run ModLoader once to generate it.",
             );
 }
@@ -30,13 +30,13 @@ fn content_modloader_view(
 
     // Cross-folder conflicts: two sandbox folders that both provide the same
     // underlying asset never collide on disk, so they are invisible in the plain
-    // file tables below â€” ModLoader resolves them by priority at runtime. Surface
+    // file tables below — ModLoader resolves them by priority at runtime. Surface
     // them explicitly, since this is the conflict class the viewer exists to show.
     let effective_priorities = context.priorities.cloned().unwrap_or_default();
     let conflicts = modloader_conflicts(rows, &effective_priorities);
     if !conflicts.is_empty()
     {
-        // Mergeable data files (handling.cfg, *.ideâ€¦) are soft: ModLoader combines
+        // Mergeable data files (handling.cfg, *.ide…) are soft: ModLoader combines
         // them entry-by-entry, so they collide only on overlapping entries. The
         // rest are hard: the highest-priority folder wins the whole file.
         let override_count = conflicts.iter().filter(|conflict| !conflict.mergeable).count();
@@ -58,7 +58,7 @@ fn content_modloader_view(
         {
             parts.push(format!("{ambiguous} tied"));
         }
-        let header = format!("Cross-folder conflicts â€” {}", parts.join(", "));
+        let header = format!("Cross-folder conflicts — {}", parts.join(", "));
         egui::CollapsingHeader::new(header)
             .id_salt("modloader_virtual_conflicts")
             .default_open(override_count > 0)
@@ -67,7 +67,7 @@ fn content_modloader_view(
                     "Same file provided by more than one folder. Override: the highest-priority \
                      folder wins the whole file. Mergeable: ModLoader combines entries, so folders \
                      clash only where they edit the same entry. Tied priorities are \
-                     non-deterministic â€” give them distinct priorities to pin the winner.",
+                     non-deterministic — give them distinct priorities to pin the winner.",
                 );
                 egui::Grid::new("modloader_conflict_grid")
                     .striped(true)
@@ -121,7 +121,7 @@ fn content_modloader_view(
                                 .collect();
                             if others.is_empty()
                             {
-                                ui.weak("â€”");
+                                ui.weak("—");
                             }
                             else
                             {
@@ -159,18 +159,18 @@ fn content_modloader_view(
         let priority_label = match priority
         {
             Some(value) => format!("priority {value}"),
-            None => "priority â€”".to_string(),
+            None => "priority —".to_string(),
         };
         let header = if conflicts > 0
         {
             format!(
-                "{folder} â€” {priority_label} â€” {} files, {conflicts} conflicts",
+                "{folder} — {priority_label} — {} files, {conflicts} conflicts",
                 folder_rows.len()
             )
         }
         else
         {
-            format!("{folder} â€” {priority_label} â€” {} files", folder_rows.len())
+            format!("{folder} — {priority_label} — {} files", folder_rows.len())
         };
         egui::CollapsingHeader::new(header)
             .id_salt(format!("modloader_folder_{folder}"))
@@ -208,13 +208,13 @@ fn content_grouped(
         let header = if conflicts > 0
         {
             format!(
-                "{label} â€” {} files, {conflicts} conflicts",
+                "{label} — {} files, {conflicts} conflicts",
                 group_rows.len()
             )
         }
         else
         {
-            format!("{label} â€” {} files", group_rows.len())
+            format!("{label} — {} files", group_rows.len())
         };
         egui::CollapsingHeader::new(header)
             .id_salt(format!("content_group_{}_{label}", category.short_label()))
@@ -277,7 +277,7 @@ fn content_cleo_view(
                 }
                 if script.companions.is_empty()
                 {
-                    ui.weak("â€”");
+                    ui.weak("—");
                 }
                 else
                 {
@@ -296,7 +296,7 @@ fn content_cleo_view(
                 let overwritten = &script.script.providers[..script.script.providers.len() - 1];
                 if overwritten.is_empty()
                 {
-                    ui.weak("â€”");
+                    ui.weak("—");
                 }
                 else
                 {
@@ -316,7 +316,7 @@ fn content_cleo_view(
     }
 }
 
-/// The installed-CLEO health panel shown atop the CLEO viewer â€” what the actual
+/// The installed-CLEO health panel shown atop the CLEO viewer — what the actual
 /// game folder's CLEO setup will do (from the last content scan), as opposed to
 /// the profile plan the rest of the viewer shows. Hidden when there is nothing to
 /// report.
@@ -339,7 +339,7 @@ fn content_cleo_diagnostics(
                 ui.colored_label(
                     conflict_color,
                     format!(
-                        "{} blacklisted plugin(s) â€” legacy, superseded by SA.*, will not load:",
+                        "{} blacklisted plugin(s) — legacy, superseded by SA.*, will not load:",
                         diagnostics.blacklisted_plugins.len()
                     ),
                 );
@@ -353,7 +353,7 @@ fn content_cleo_diagnostics(
                 ui.colored_label(
                     conflict_color,
                     format!(
-                        "{} text key conflict(s) â€” same GXT key in multiple .fxt (last wins):",
+                        "{} text key conflict(s) — same GXT key in multiple .fxt (last wins):",
                         diagnostics.fxt_conflicts.len()
                     ),
                 );
@@ -405,7 +405,7 @@ fn base_name(target: &str) -> &str
 }
 
 /// The ASI viewer: plugins, then the loader/proxy DLLs that boot them, then any
-/// other files â€” so a clashing loader is obvious versus a duplicate plugin.
+/// other files — so a clashing loader is obvious versus a duplicate plugin.
 fn content_asi_view(ui: &mut egui::Ui, rows: &[&ContentEntry], conflict_color: egui::Color32)
 {
     let view = asi_view(rows);
@@ -436,7 +436,7 @@ fn content_asi_view(ui: &mut egui::Ui, rows: &[&ContentEntry], conflict_color: e
 /// The ModLoader mod folder a materialized target belongs to: the segment right
 /// after a `modloader` segment, when there is a path component beneath it (so a
 /// loose file at `modloader/` isn't mistaken for a mod folder). Reserved
-/// dot-folders (`.data`, â€¦) yield `None`.
+/// dot-folders (`.data`, …) yield `None`.
 fn modloader_folder_of(target: &str) -> Option<String>
 {
     let mut segments = target.split('/');

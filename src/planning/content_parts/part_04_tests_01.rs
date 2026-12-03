@@ -194,7 +194,7 @@
         ));
         let a = base.join("a");
         let b = base.join("b");
-        // Two mods both ship the same CLEO save file â€” normally a conflict.
+        // Two mods both ship the same CLEO save file — normally a conflict.
         write_file(&a.join("s").join("slot1.sav"), "a");
         write_file(&b.join("s").join("slot1.sav"), "b");
 
@@ -414,7 +414,7 @@ HD_Roads=30   ; inline comment
     #[test]
     fn modloader_conflicts_detected_across_sandbox_folders_with_priority_winner()
     {
-        // Two vehicle mods each replace infernus.dff in their own folder â€” no
+        // Two vehicle mods each replace infernus.dff in their own folder — no
         // literal target collision, but a real ModLoader runtime conflict.
         let a = modloader_entry("modloader/ModA/infernus.dff");
         let b = modloader_entry("modloader/ModB/gta3.img/infernus.dff");

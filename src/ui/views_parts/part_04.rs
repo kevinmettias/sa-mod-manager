@@ -2,7 +2,7 @@
 impl SanAndreasModUi
 {
     /// A Mod-Organizer-style ordered mod list: a drag handle for seamless
-    /// drag-to-reorder, â–²/â–¼ nudges, a directly editable priority index, and a
+    /// drag-to-reorder, ▲/▼ nudges, a directly editable priority index, and a
     /// per-mod enable checkbox. All mutations are collected during the immutable
     /// pass over `entries` and applied afterwards, so `self` is never borrowed
     /// mutably while the rows are drawn.

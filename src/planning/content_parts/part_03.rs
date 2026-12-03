@@ -66,10 +66,10 @@ pub(crate) fn modloader_conflicts(
 const MODLOADER_DEFAULT_PRIORITY_LIMIT: i32 = 100;
 
 /// The sandbox folder an install-root target lands in: the segment right after
-/// the `modloader` segment (e.g. `modloader/vehicle/gta3.img` â†’ `vehicle`).
+/// the `modloader` segment (e.g. `modloader/vehicle/gta3.img` → `vehicle`).
 /// Returns `None` for a target not inside a named `modloader/<folder>`, or one
 /// under a reserved dot-folder (`.data`, `.profiles`) ModLoader would never treat
-/// as a mod â€” so we never write priority/ignore entries for those.
+/// as a mod — so we never write priority/ignore entries for those.
 pub(crate) fn modloader_folder_from_target(target: &str) -> Option<String>
 {
     let mut segments = target.split('/').filter(|segment| !segment.is_empty());
@@ -94,7 +94,7 @@ pub(crate) fn modloader_folder_from_target(target: &str) -> Option<String>
     return Some(folder);
 }
 
-/// The active ModLoader profile named in `[Folder.Config] Profile = â€¦`,
+/// The active ModLoader profile named in `[Folder.Config] Profile = …`,
 /// defaulting to `Default` (ModLoader's own default) when unset. This is the
 /// profile whose `Priority` section actually governs load order, so the manager
 /// writes into it rather than assuming `Default`.
@@ -139,7 +139,7 @@ pub(crate) fn spread_priority(rank: usize, count: usize, limit: i32) -> i32
     return value.clamp(1, limit);
 }
 
-/// Produce a `modloader.ini` that reflects `folder_priorities` (folder name â†’
+/// Produce a `modloader.ini` that reflects `folder_priorities` (folder name →
 /// priority) in the `[Profiles.<profile>.Priority]` section, preserving every
 /// other line of `existing` (comments, other sections, unmanaged folders). When
 /// there is no existing file, a minimal one is generated that also points
@@ -153,7 +153,7 @@ pub(crate) fn render_modloader_priority_ini(
 ) -> Option<String>
 {
     let header = format!("[Profiles.{profile}.Priority]");
-    // Remaining folders to place, lowercased key â†’ (display name, priority).
+    // Remaining folders to place, lowercased key → (display name, priority).
     let mut pending: BTreeMap<String, (String, i32)> = folder_priorities
         .iter()
         .map(|(folder, priority)| {
@@ -353,7 +353,7 @@ pub(crate) fn render_modloader_managed_profile(
     let config_changed = config_result.changed;
     // Layer the priority section on top of the (possibly config-augmented) text.
     // Passing a non-empty text avoids the "fresh file" path, so we never write a
-    // `[Folder.Config] Profile =` line â€” activation is via -modprof only.
+    // `[Folder.Config] Profile =` line — activation is via -modprof only.
     let priority = render_modloader_priority_ini(
         Some(&with_config),
         request.profile,
@@ -383,9 +383,9 @@ pub(crate) fn render_modloader_managed_profile(
 /// profile: a `[Profiles.<profile>.Config]` (inheriting `parent` so the user's
 /// own settings still apply), a `[Profiles.<profile>.Priority]` section from load
 /// order, and a `[Profiles.<profile>.IgnoreMods]` section listing `ignore_folders`
-/// â€” the mods the manager has disabled, so ModLoader skips their folders even
+/// — the mods the manager has disabled, so ModLoader skips their folders even
 /// when they are physically present (a persistent `modloader/` install). All
-/// other content is preserved, and `[Folder.Config]` is left alone â€” the profile
+/// other content is preserved, and `[Folder.Config]` is left alone — the profile
 /// is activated per launch with `-modprof`. Returns `None` when nothing changes.
 pub(crate) struct ModLoaderManagedProfileRender<'a>
 {

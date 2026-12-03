@@ -26,7 +26,7 @@
                 continue;
             }
             egui::CollapsingHeader::new(format!(
-                "{} â€” {} roots",
+                "{} — {} roots",
                 entry.id,
                 item.config.install_roots.len()
             ))
@@ -69,7 +69,7 @@
                 .on_hover_text("Enable this install root for this profile")
                 .changed();
             ui.label(&root.source);
-            ui.label("â†’");
+            ui.label("→");
             ui.add_sized(
                 [ROOT_OVERRIDE_TARGET_WIDTH, ROW_HEIGHT],
                 egui::TextEdit::singleline(target_buf),

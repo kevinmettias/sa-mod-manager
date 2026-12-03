@@ -258,7 +258,7 @@ fn write_lock_fields(
     // still detectable as an interrupted install. We fsync the file's contents
     // but not the parent directory entry: this targets Windows/NTFS, whose
     // metadata is journaled, and Windows offers no reliable directory-fsync
-    // (`FlushFileBuffers` on a directory handle is unsupported) â€” PostgreSQL and
+    // (`FlushFileBuffers` on a directory handle is unsupported) — PostgreSQL and
     // SQLite skip directory fsync on Windows for the same reason.
     file.sync_all()?;
     return Ok(());

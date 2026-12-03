@@ -344,7 +344,7 @@ mod tests
         });
         let profile = read_profile_json(&path)
             .expect("the test fixture is created before this assertion reads it");
-        // The mod config resolves under the explicit game root (the `Z:/â€¦` prefix
+        // The mod config resolves under the explicit game root (the `Z:/…` prefix
         // is preserved verbatim in the joined path root).
         assert!(
             profile.mods[0]

@@ -4422,3 +4422,9 @@ The completion gate's pending-review evidence now names each package's shape,
 root count and manual-step count, plus a "… N more" line past five, so approval
 decisions carry the deployment facts (real V: img-pack, 1 root/0 steps, etc.).
 Tests 717 unit + 69 smoke; clippy 0; gate 395.
+
+Real `mod info` output exposed double-encoded text: 226 mojibake sequences in
+48 source files — em dashes, ellipses, arrows and status glyphs in analysis
+notes, gate evidence, help text and the TUI — are recovered to their intended
+characters; the one intentional mojibake example in `package_repair.rs` is
+left alone. Tests 717 unit + 69 smoke; clippy 0; gate 395.

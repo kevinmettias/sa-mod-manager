@@ -139,7 +139,7 @@ fn detected_layout_templates(report: &PackageReport) -> Vec<String>
     }
     if has(Component::Cleo) || has(Component::CleoText) || has(Component::CleoPlugin)
     {
-        layouts.push("CLEO package: .cs/.cs4/.cs3 â†’ CLEO/, .cleo plugins â†’ CLEO/cleo_plugins/, .fxt â†’ CLEO/cleo_text/".to_string());
+        layouts.push("CLEO package: .cs/.cs4/.cs3 → CLEO/, .cleo plugins → CLEO/cleo_plugins/, .fxt → CLEO/cleo_text/".to_string());
     }
     if has(Component::Asi)
     {
@@ -171,7 +171,7 @@ fn detected_layout_templates(report: &PackageReport) -> Vec<String>
         .iter()
         .any(|entry| is_streaming_nodes(&normalize_path(&entry.path)))
     {
-        layouts.push("streaming nodes: nodesN.dat load only inside an *.img folder â€” place under modloader/<mod>/gta3.img/".to_string());
+        layouts.push("streaming nodes: nodesN.dat load only inside an *.img folder — place under modloader/<mod>/gta3.img/".to_string());
     }
     if report.entries.iter().any(|entry| {
         let lower = normalize_path(&entry.path).to_ascii_lowercase();
@@ -180,14 +180,14 @@ fn detected_layout_templates(report: &PackageReport) -> Vec<String>
             .any(|seg| seg == "player.img" || seg == "player_img")
     })
     {
-        layouts.push("clothing: new clothes must sit in a folder named player.img â€” modloader/<mod>/player.img/".to_string());
+        layouts.push("clothing: new clothes must sit in a folder named player.img — modloader/<mod>/player.img/".to_string());
     }
     layouts.sort();
     layouts.dedup();
     return layouts;
 }
 
-/// A `nodes<N>.dat` path-streaming file (nodes0.dat â€¦ nodes63.dat), which
+/// A `nodes<N>.dat` path-streaming file (nodes0.dat … nodes63.dat), which
 /// ModLoader's std.stream only loads from inside an `*.img` folder.
 fn is_streaming_nodes(path: &str) -> bool
 {

@@ -1,7 +1,7 @@
 ﻿
 // --- CLEO viewer ----------------------------------------------------------
 
-/// A CLEO script (.cs/.cs4/.cleo â€¦) paired with the companion files that ship
+/// A CLEO script (.cs/.cs4/.cleo …) paired with the companion files that ship
 /// alongside it (its `.ini`, `.fxt`, data files sharing the same name), so the
 /// viewer can present a script as the unit a modder actually installs.
 pub(crate) struct CleoScript<'a>

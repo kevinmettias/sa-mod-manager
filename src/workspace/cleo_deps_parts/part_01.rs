@@ -13,7 +13,7 @@
 // The walker is deliberately conservative: the moment it meets an opcode_bytes it
 // cannot size (missing from the database) or a parameter byte it does not
 // recognize, it stops and marks the disassembly incomplete rather than guessing
-// â€” so a reported dependency is always one actually reached in clean bytecode.
+// — so a reported dependency is always one actually reached in clean bytecode.
 
 use crate::prelude::*;
 const PLUGIN_RANGE_COUNT: usize = 11;
@@ -215,7 +215,7 @@ struct OpcodeSignature
     is_variadic: bool,
 }
 
-/// The SCM opcode_bytes database, parsed from `sa.json`: masked opcode_bytes id â†’ signature.
+/// The SCM opcode_bytes database, parsed from `sa.json`: masked opcode_bytes id → signature.
 pub(crate) struct ScriptOpcodeDatabase
 {
     opcodes: BTreeMap<u16, OpcodeSignature>,
@@ -288,7 +288,7 @@ pub(crate) struct ScriptDeps
     /// Plugin extensions used but not mapped to a known file (e.g. `ImGUI`).
     pub(crate) unmapped_extensions: BTreeSet<String>,
     /// Elevated capabilities the script uses (memory access, DLL loading, file
-    /// I/O) â€” a trust hint when reviewing an unknown script.
+    /// I/O) — a trust hint when reviewing an unknown script.
     pub(crate) capabilities: BTreeSet<&'static str>,
     /// False if disassembly stopped early; `plugins` may then be incomplete.
     pub(crate) complete: bool,

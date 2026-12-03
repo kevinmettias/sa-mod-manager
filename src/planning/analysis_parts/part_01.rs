@@ -267,7 +267,7 @@ fn list_archive_entries(package: &Path) -> Result<Vec<PackageEntry>, AppError>
     let mut fields = ArchiveEntryFields::default();
 
     // Parse the `7z l -slt` output as it streams, so we never buffer the whole
-    // listing (which is O(entries)) â€” only one line plus the entry list we build,
+    // listing (which is O(entries)) — only one line plus the entry list we build,
     // and that list is bounded by MAX_LISTED_ENTRIES.
     stream_archive_listing(package, |line| {
         parse_archive_listing_line(line, &mut fields, &mut entries);
@@ -1032,7 +1032,7 @@ fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
             let text = document_text(readme, &raw);
             add_readme_context_hints(&text, &mut report.context_hints);
             // ModLoader's std.data claims `.txt` and scans readmes for pasteable
-            // data lines (handling/weapon/carcols/â€¦), so a readme full of data can
+            // data lines (handling/weapon/carcols/…), so a readme full of data can
             // silently inject it once the mod is under `modloader/`. Flag it.
             if has_readme_injectable_table(&text)
             {
@@ -1048,7 +1048,7 @@ fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
     {
         report.risks.insert(format!(
             "readme `{readme}` contains data-table lines; ModLoader's std.data scans .txt files \
-             and may inject them as game data â€” review before installing as ModLoader content"
+             and may inject them as game data — review before installing as ModLoader content"
         ));
     }
     report.readme_documents = documents;

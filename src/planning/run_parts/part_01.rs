@@ -141,7 +141,7 @@ pub(crate) fn prepare_run(
     let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
     launch_args.extend(options.offline_launch_args);
     // Activate the manager-owned ModLoader profile written during materialize so
-    // ModLoader applies this profile's per-folder priority natively for the run â€”
+    // ModLoader applies this profile's per-folder priority natively for the run —
     // unless the user's own launch args already choose a ModLoader mode. `-nomods`,
     // `-mod`, and `-modprof` are mutually exclusive (nomods > modprof > mod), so a
     // second `-modprof` would be dead; respect the explicit choice instead.
@@ -379,7 +379,7 @@ fn materialize_profile_for_run_inner(
     }
 
     // Reflect the profile's load order into ModLoader's own per-folder priority,
-    // so the order the user set actually governs which mod wins at runtime â€” for
+    // so the order the user set actually governs which mod wins at runtime — for
     // sandboxed modloader mods, copy order into distinct folders decides nothing.
     // Journaled like any other write, so an ephemeral run's rollback restores the
     // prior modloader.ini.
@@ -845,8 +845,8 @@ fn rollback_failed_materialization(
 }
 
 /// Express the profile's load order as a native ModLoader profile in
-/// `modloader/modloader.ini`, so ModLoader's own per-folder priority â€” the thing
-/// that actually decides which sandboxed mod wins a shared asset â€” matches the
+/// `modloader/modloader.ini`, so ModLoader's own per-folder priority — the thing
+/// that actually decides which sandboxed mod wins a shared asset — matches the
 /// order the user set. Written into a manager-owned `SAMM_<profile>` profile
 /// (inheriting the user's `Default`) and activated per launch with `-modprof`, so
 /// the user's own ModLoader config is never disturbed. A no-op when the profile

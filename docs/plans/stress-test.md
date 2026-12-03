@@ -5364,3 +5364,23 @@ Real GTA V evidence: the nine pending packages now read, for example,
 `… 4 more awaiting review`.
 
 Tests 717 unit + 69 smoke; clippy 0; gate 395.
+
+### F233. User-facing text was double-encoded across the source
+
+Auditing the real SA `mod info` output for HD CJ showed a layout note reading
+`player.img â€” modloader/...`. The bytes were not a terminal artifact: the
+source literal held the UTF-8 encoding of `â€”`, an em dash that had been
+decoded as Windows-1252 and re-encoded as UTF-8. A repo-wide scan found 226
+such sequences in 48 files: em dashes, ellipses, bullets, the middle-dot
+separator and the UI's status glyphs (`→`, `▶`, `▼`, `▲`, `✓`, `✗`, `⚠`, `📝`,
+`…`). They reached analysis notes, gate evidence, help text and the TUI, so
+real output could read `blocker(s) â€” …` and status rows could read
+`working: Xâ€¦`.
+
+This is a generic text-integrity defect, not a per-mod rule: the repair
+reverses the double encoding character by character (cp1252 bytes → UTF-8) and
+leaves the one intentional mojibake example in `workspace/package_repair.rs`
+alone. Stored notes written before the fix keep their old bytes until the
+package is re-analysed; fresh analysis and new runs carry the corrected text.
+
+Tests 717 unit + 69 smoke; clippy 0; gate 395.

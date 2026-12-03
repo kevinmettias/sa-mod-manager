@@ -60,9 +60,9 @@ fn print_game_version(game_root: &Path)
         // The check reads the exe on disk. A modern Steam/retail build genuinely
         // needs a downgrade for CLEO; but a Steam-DRM-packed exe can also read as
         // unrecognized here while still unwrapping to a supported build at
-        // runtime â€” so this is a strong hint, not a verdict.
+        // runtime — so this is a strong hint, not a verdict.
         println!(
-            "  NOTE: CLEO's signature check does not match this exe on disk â€” likely the wrong \
+            "  NOTE: CLEO's signature check does not match this exe on disk — likely the wrong \
              version (CLEO needs 1.0, EU, or the older Steam build), or a packed/Steam exe whose \
              on-disk bytes differ from runtime. CLEO may refuse to load."
         );
@@ -70,7 +70,7 @@ fn print_game_version(game_root: &Path)
 }
 
 /// Which CLEO runtime, if any, is installed. CLEO5 renamed the plugin folder
-/// (`cleo_modules` â†’ `cleo_plugins`) and added a `.cleo_config.ini`, so the
+/// (`cleo_modules` → `cleo_plugins`) and added a `.cleo_config.ini`, so the
 /// on-disk layout distinguishes the two even though both hijack the same loader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CleoRuntime
@@ -122,7 +122,7 @@ fn print_game_script_inventory(game_root: &Path) -> Result<(), AppError>
 
 /// Warn about `.cs`/`.cs4`/`.cs3` scripts sitting in an arbitrary subfolder of
 /// `CLEO/`. CLEO scans only the CLEO root non-recursively, so such scripts never
-/// load â€” a common packaging mistake. Scripts under the known module/config
+/// load — a common packaging mistake. Scripts under the known module/config
 /// folders are intentional and excluded.
 fn print_cleo_subfolder_scripts(game_root: &Path)
 {
@@ -164,7 +164,7 @@ fn is_script_in_stray_subfolder(cleo_dir: &Path, path: &Path) -> bool
     let Some(first) = segments.next() else {
         return false;
     };
-    // A file directly in CLEO/ has no further component after the first â€” that is
+    // A file directly in CLEO/ has no further component after the first — that is
     // the file name itself, so it is a top-level script (fine).
     if segments.next().is_none()
     {
@@ -212,7 +212,7 @@ impl CleoDiagnostics
     }
 }
 
-/// Warn about installed `.cleo` plugins that CLEO5 blacklists â€” the superseded
+/// Warn about installed `.cleo` plugins that CLEO5 blacklists — the superseded
 /// legacy CLEO4 modules, plus any names in the config's `PluginBlacklist`. These
 /// are present on disk but will not be loaded.
 fn print_cleo_blacklisted_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
@@ -223,7 +223,7 @@ fn print_cleo_blacklisted_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
         return;
     }
     println!(
-        "  WARNING: {} installed plugin(s) are blacklisted by CLEO5 (legacy, superseded by SA.* â€” will not load):",
+        "  WARNING: {} installed plugin(s) are blacklisted by CLEO5 (legacy, superseded by SA.* — will not load):",
         blocked.len()
     );
     for path in blocked
@@ -380,14 +380,14 @@ const CLEO_NON_SCRIPT_SUBDIRS: [&str; 5] = [
     ".config",
 ];
 
-/// Read `CLEO/.cleo_config.ini` text, if present â€” shared by the blacklist check
+/// Read `CLEO/.cleo_config.ini` text, if present — shared by the blacklist check
 /// and the config viewer.
 fn read_cleo_config_text(game_root: &Path) -> Option<String>
 {
     return fs::read_to_string(game_root.join("CLEO").join(".cleo_config.ini")).ok();
 }
 
-/// The installed `.cleo` plugins CLEO5 blacklists â€” superseded legacy CLEO4
+/// The installed `.cleo` plugins CLEO5 blacklists — superseded legacy CLEO4
 /// modules plus any names in the config's `PluginBlacklist`.
 fn blacklisted_plugin_paths(game_root: &Path, cleo_plugins: &[PathBuf]) -> Vec<PathBuf>
 {

@@ -1,7 +1,7 @@
 ﻿use crate::prelude::*;
 
 /// ModLoader / CLEO internals and loader stubs that live in these folders but are
-/// not "unmanaged content" â€” they belong to the loaders themselves.
+/// not "unmanaged content" — they belong to the loaders themselves.
 const INFRASTRUCTURE_FILES: [&str; 6] = [
     "modloader.ini",
     "modloader.log",
@@ -12,7 +12,7 @@ const INFRASTRUCTURE_FILES: [&str; 6] = [
 ];
 
 /// Files sitting in the game folder's mod areas (`modloader/`, `cleo/`) that no
-/// enabled mod in the current profile provides â€” MO2's "overwrite": content
+/// enabled mod in the current profile provides — MO2's "overwrite": content
 /// installed by hand or left behind by a tool, which the manager does not touch.
 ///
 /// `owned` is the set of materialized target paths from the content index
@@ -83,9 +83,9 @@ mod tests
             &root.join("modloader").join("HandInstalled").join("left.dff"),
             "x",
         );
-        // Owned by an enabled mod â†’ excluded.
+        // Owned by an enabled mod → excluded.
         write_file(&root.join("modloader").join("FromMod").join("right.dff"), "x");
-        // Loader internals / infrastructure â†’ excluded.
+        // Loader internals / infrastructure → excluded.
         write_file(&root.join("modloader").join(".data").join("cache"), "x");
         write_file(&root.join("modloader").join("modloader.log"), "x");
 

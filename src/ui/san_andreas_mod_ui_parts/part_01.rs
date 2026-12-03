@@ -275,7 +275,7 @@ pub(super) struct SanAndreasModUi
     pub(super) filters: UiFilters,
     /// User annotations (categories / color / note) keyed by mod id.
     pub(super) mod_meta: BTreeMap<String, ModMeta>,
-    /// Per-profile ModLoader priority overrides (folder â†’ priority; 0 = disabled
+    /// Per-profile ModLoader priority overrides (folder → priority; 0 = disabled
     /// in ModLoader), applied to modloader.ini on demand.
     pub(super) modloader_overrides: BTreeMap<String, i32>,
     /// Load-order separators (labeled group dividers) for the selected profile.
@@ -339,7 +339,7 @@ pub(super) enum TaskResult
 
 /// The in-memory context of the run currently launched by this manager session.
 /// Held so that when the game process exits we can record a full outcome (exit
-/// code, duration, launch args) â€” detail that only exists while we own the child
+/// code, duration, launch args) — detail that only exists while we own the child
 /// handle and is lost across a manager restart.
 pub(super) struct ActiveRun
 {

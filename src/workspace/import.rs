@@ -532,7 +532,7 @@ mod tests
     fn read_import_manifest_tolerates_minified_and_reordered_json()
     {
         let root = test_root("import_manifest_minified");
-        // Minified, fields reordered, whitespace stripped â€” the old
+        // Minified, fields reordered, whitespace stripped — the old
         // one-field-per-line parser would have yielded zeros for all of these.
         let path = root.join("import.json");
         fs::write(

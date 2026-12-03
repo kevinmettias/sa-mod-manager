@@ -186,7 +186,7 @@ mod tests
         write_profile_json(&game_root, &profile)
             .expect("the test fixture is created before this assertion reads it");
 
-        // All off â†’ every mod disabled (vanilla), then all on â†’ every mod enabled.
+        // All off → every mod disabled (vanilla), then all on → every mod enabled.
         set_all_profile_mods(&game_root, "vanilla", ProfileModActivation::Disabled)
             .expect("the test fixture is created before this assertion reads it");
         let read = load_profile_for_edit(&game_root, "vanilla")

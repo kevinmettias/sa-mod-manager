@@ -10,7 +10,7 @@ fn string_list(items: &[&str]) -> Vec<String>
 /// they can never drift apart. These are the only script extensions the CLEO5
 /// engine recognizes: `.cs` (CLEO5), `.cs4` (CLEO4 compatibility mode), `.cs3`
 /// (CLEO3 compatibility mode). There is no `.cs5`. Plugin modules (`.cleo`) and
-/// text (`.fxt`) are deliberately not here â€” they are their own subsystems.
+/// text (`.fxt`) are deliberately not here — they are their own subsystems.
 pub(crate) const CLEO_SCRIPT_EXTENSIONS: [&str; 3] = ["cs", "cs4", "cs3"];
 
 /// Whether a lowercased path ends in a CLEO script extension (with its dot), e.g.
@@ -25,7 +25,7 @@ pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
     });
 }
 
-/// The CLEO script extensions as dotted suffixes (`.cs`, `.cs4`, â€¦), for building
+/// The CLEO script extensions as dotted suffixes (`.cs`, `.cs4`, …), for building
 /// classification rules that match on suffix string_list.
 pub(crate) fn cleo_script_suffixes() -> Vec<String>
 {

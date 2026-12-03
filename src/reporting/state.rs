@@ -6,7 +6,7 @@ pub(crate) fn state_directory(game_root: &Path) -> PathBuf
 }
 
 /// Generous upper bound for a single manager-written control file (a profile,
-/// mod, or import manifest â€” all small JSON). Anything larger is corrupt or
+/// mod, or import manifest — all small JSON). Anything larger is corrupt or
 /// hostile and is refused before it is parsed.
 pub(crate) const MAX_CONTROL_FILE_BYTES: u64 = 4 * 1024 * 1024;
 

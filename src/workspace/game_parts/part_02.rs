@@ -112,7 +112,7 @@ fn cleo_script_version(path: &Path) -> &'static str
     };
 }
 
-/// Inventory of `CLEO/cleo_modules/` â€” shared script modules (`.s`) loaded via
+/// Inventory of `CLEO/cleo_modules/` — shared script modules (`.s`) loaded via
 /// the `modules:` path prefix. Only printed when the folder exists. `.s` modules
 /// are validated against their header magic.
 fn print_cleo_modules(game_root: &Path)
@@ -148,7 +148,7 @@ fn is_cleo_module(path: &Path) -> bool
     return file.read_exact(&mut magic).is_ok() && magic == [0xFF, 0x7F, 0xFE, 0x00, 0x00] // literal: allow external format or runtime boundary value means itself here;
 }
 
-/// Inventory of `CLEO/cleo_saves/` â€” runtime-generated per-script save data, not
+/// Inventory of `CLEO/cleo_saves/` — runtime-generated per-script save data, not
 /// mod content. Only printed when the folder exists.
 fn print_cleo_saves(game_root: &Path)
 {
@@ -190,7 +190,7 @@ fn print_cleo_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
 /// The plugin modules bundled with CLEO5. Scripts frequently depend on one of
 /// these (e.g. a script calling INI opcodes needs `SA.IniFiles`), so showing
 /// which are installed is the practical stand-in for a per-script dependency
-/// graph â€” the compiled bytecode references plugin opcodes by number, not name,
+/// graph — the compiled bytecode references plugin opcodes by number, not name,
 /// so a true graph would need a disassembler plus the `sa.json` opcode_bytes table.
 const BUNDLED_CLEO5_PLUGINS: [&str; 9] = [
     "SA.Audio",
@@ -223,7 +223,7 @@ fn print_cleo_bundled_plugin_checklist(game_root: &Path, cleo_plugins: &[PathBuf
 }
 
 /// For each bundled CLEO5 plugin, whether a matching module is installed. Keyed
-/// on the lowercased file stem (`SA.Audio.cleo` â†’ `sa.audio`).
+/// on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
 fn bundled_plugin_status(installed_stems: &BTreeSet<String>) -> Vec<(&'static str, bool)>
 {
     return BUNDLED_CLEO5_PLUGINS
@@ -235,7 +235,7 @@ fn bundled_plugin_status(installed_stems: &BTreeSet<String>) -> Vec<(&'static st
 /// Warn about files whose bytes contradict their extension: `.cleo` plugins and
 /// `.asi` plugins must be DLLs (PE image, `MZ` magic); compiled `.cs` scripts are
 /// SCM bytecode and must not be. A `.cs` that is really a DLL, or a `.cleo` that
-/// is empty/corrupt, will silently fail to load â€” this surfaces it up front.
+/// is empty/corrupt, will silently fail to load — this surfaces it up front.
 fn print_cleo_content_validation(cleo_scripts: &[PathBuf], cleo_plugins: &[PathBuf])
 {
     let mut problems = Vec::new();
@@ -388,7 +388,7 @@ fn print_one_script_dependencies(
     println!("  {name}: {}", parts.join("; "));
 }
 
-/// Lowercased file stem of a plugin path (`.../SA.Audio.cleo` â†’ `sa.audio`).
+/// Lowercased file stem of a plugin path (`.../SA.Audio.cleo` → `sa.audio`).
 fn plugin_stem_lower(path: &Path) -> String
 {
     return path.file_stem()

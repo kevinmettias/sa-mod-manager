@@ -65,7 +65,7 @@ fn has_segment_needle(segment: SegmentNeedle<'_>) -> bool
 
 /// Split entries (already filtered to one category) into labeled sections for a
 /// tailored viewer. ModLoader groups by its sandboxed `modloader/<name>` folder
-/// â€” the way ModLoader actually isolates mods; every other category groups by
+/// — the way ModLoader actually isolates mods; every other category groups by
 /// the mod that ultimately wins those files. Groups and their rows keep a stable
 /// (target-sorted) order for a predictable display.
 pub(crate) fn group_entries<'a>(
@@ -87,7 +87,7 @@ pub(crate) fn group_entries<'a>(
 }
 
 /// The ModLoader mod folder a target lives in: the segment right after a
-/// `modloader` path segment (e.g. `modloader/ImVehFt/x.dff` â†’ `ImVehFt`).
+/// `modloader` path segment (e.g. `modloader/ImVehFt/x.dff` → `ImVehFt`).
 /// Falls back to `(root)` when a modloader target has no named subfolder.
 fn modloader_folder(target: &str) -> String
 {
@@ -106,13 +106,13 @@ fn modloader_folder(target: &str) -> String
 
 /// ModLoader's own per-folder load-order priorities, read from
 /// `modloader/modloader.ini`. ModLoader loads folders in ascending priority so
-/// higher-priority mods apply last and win â€” a system layered on top of this
+/// higher-priority mods apply last and win — a system layered on top of this
 /// manager's profile order, worth surfacing so the two are not confused.
 #[derive(Clone, Default)]
 pub(crate) struct ModLoaderPriorities
 {
     pub(crate) default: i32,
-    /// Lowercased folder name â†’ priority.
+    /// Lowercased folder name → priority.
     pub(crate) by_folder: BTreeMap<String, i32>,
 }
 
@@ -211,13 +211,13 @@ fn apply_modloader_priority_value(entry: ModLoaderPriorityEntry<'_>, priorities:
 /// refuse anything larger rather than loading an unbounded file.
 const MAX_MODLOADER_LOG_BYTES: u64 = 8 * 1024 * 1024;
 
-/// How many warning/error lines to keep â€” enough to be useful in the viewer
+/// How many warning/error lines to keep — enough to be useful in the viewer
 /// without letting a spammy log dictate memory.
 const MAX_LOG_LINES: usize = 100;
 
 /// A best-effort read of what ModLoader actually did on the last launch, scraped
 /// from `modloader/modloader.log`. The log is free-form, plugin-authored text
-/// with no stable schema, so this is a heuristic summary â€” the `modloader.ini`
+/// with no stable schema, so this is a heuristic summary — the `modloader.ini`
 /// the manager writes remains the source of truth for intended state; this is the
 /// after-the-fact reality check (did a mod fail to load, was something ignored).
 #[derive(Clone, Debug, Default)]
@@ -345,7 +345,7 @@ fn is_log_warning_line(lower: &str) -> bool
 
 /// A game asset that two or more ModLoader mod folders both provide. Because
 /// ModLoader sandboxes each mod in its own `modloader/<folder>/`, these files
-/// never collide on disk â€” the manager's content index sees distinct targets â€”
+/// never collide on disk — the manager's content index sees distinct targets —
 /// yet at runtime ModLoader makes them fight over the same underlying resource,
 /// resolved by folder *priority*, not by profile load order or copy sequence.
 /// This is the conflict class the plain target-keyed index cannot see.
@@ -358,14 +358,14 @@ pub(crate) struct ModLoaderConflict
     /// runtime winner (highest priority, ties by folder name) is first.
     pub(crate) contenders: Vec<ModLoaderContender>,
     /// True when the top two contenders share a priority, so ModLoader's winner
-    /// is decided by an unspecified tie-break â€” the user should set distinct
+    /// is decided by an unspecified tie-break — the user should set distinct
     /// priorities to make the outcome deterministic.
     pub(crate) ambiguous: bool,
     /// True when this is a data file ModLoader **merges** entry-by-entry
-    /// (handling.cfg, *.ide, carcolsâ€¦). Then two mods only truly collide on
-    /// overlapping entries (same vehicle/model id); everything else combines â€” so
+    /// (handling.cfg, *.ide, carcols…). Then two mods only truly collide on
+    /// overlapping entries (same vehicle/model id); everything else combines — so
     /// this is a soft conflict, not winner-take-all. False for override-only files
-    /// (models, textures, .ipl, timecycâ€¦), where the highest-priority folder wins
+    /// (models, textures, .ipl, timecyc…), where the highest-priority folder wins
     /// the whole file.
     pub(crate) mergeable: bool,
 }
@@ -385,8 +385,8 @@ impl ModLoaderConflict
 /// Whether a file is one ModLoader's std.data merges line-by-line, so two mods
 /// providing it only collide on entries sharing a key rather than the whole file.
 /// An allowlist taken from the std.data trait registrations (AddMerger); anything
-/// not listed â€” including override-only data like timecyc/popcycle/fonts/clothes
-/// and all `.ipl`/`.zon` â€” is treated as winner-take-all.
+/// not listed — including override-only data like timecyc/popcycle/fonts/clothes
+/// and all `.ipl`/`.zon` — is treated as winner-take-all.
 pub(crate) fn is_mergeable_game_resource_file(target: &str) -> bool
 {
     let name = target
@@ -429,7 +429,7 @@ pub(crate) fn is_mergeable_game_resource_file(target: &str) -> bool
     return MERGEABLE.contains(&name.as_str());
 }
 
-/// ModLoader-reserved folder names inside `modloader/` â€” its own state, never a
+/// ModLoader-reserved folder names inside `modloader/` — its own state, never a
 /// user mod. Dot-prefixed entries are skipped by ModLoader's own scan, so a
 /// folder like `.data` or `.profiles` must never be treated as a mod.
 fn is_reserved_modloader_folder(folder: &str) -> bool
@@ -473,7 +473,7 @@ pub(crate) fn modloader_virtual_asset(target: &str) -> Option<String>
     }
     if !found_root || rest.len() < SANDBOXED_ASSET_MIN_SEGMENTS
     {
-        // Not under a named sandbox folder (rest = [folder, file...]) â€” nothing
+        // Not under a named sandbox folder (rest = [folder, file...]) — nothing
         // to compare across mods.
         return None;
     }

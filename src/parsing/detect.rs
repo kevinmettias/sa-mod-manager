@@ -586,7 +586,7 @@ fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandida
         // Mod Loader's std.stream injects loose DFF/TXD from the mod folder into
         // the correct archive automatically, so the default is the sandbox root;
         // a `gta3.img/` subfolder is only needed to pin a specific archive.
-        let note = "Loose DFF/TXD load from the Mod Loader mod folder â€” std.stream routes them into the right archive; no gta3.img subfolder needed".to_string();
+        let note = "Loose DFF/TXD load from the Mod Loader mod folder — std.stream routes them into the right archive; no gta3.img subfolder needed".to_string();
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };

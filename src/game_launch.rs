@@ -26,7 +26,7 @@ pub(crate) fn launch_game_executable_with_launcher(
 }
 
 /// Launch a user-configured external tool (MO2's "executables"): spawn it from
-/// its own directory so relative resources resolve, and detach â€” unlike the
+/// its own directory so relative resources resolve, and detach — unlike the
 /// game, tools are not materialized, watched, or cleaned up.
 pub(crate) fn launch_external_tool_from_arguments(
     path: &Path,

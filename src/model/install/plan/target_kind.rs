@@ -13,7 +13,7 @@ pub(crate) enum TargetKind
     /// CLEO script modules reached via the `modules:` path prefix, in
     /// `CLEO/cleo_modules/`.
     CleoModules,
-    /// CLEO per-script save data in `CLEO/cleo_saves/` â€” runtime user data.
+    /// CLEO per-script save data in `CLEO/cleo_saves/` — runtime user data.
     CleoSaves,
     Asi,
     /// Scripts that load from a game's script folder (GTA IV `scripts/`, e.g.

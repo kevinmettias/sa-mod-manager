@@ -282,7 +282,7 @@ fn disabled_modloader_folders(
 /// array (preserved verbatim in the profile's `extra` map). Each becomes a
 /// `[Profiles.<name>.IgnoreFiles]` entry; ModLoader matches them against a file's
 /// basename and its mod-relative path (`*`/`?` globs, case-insensitive). Absent or
-/// malformed â†’ no exclusions.
+/// malformed → no exclusions.
 fn profile_ignore_files(game_root: &Path, profile_name: &str) -> Result<Vec<String>, AppError>
 {
     let profile_path = state_directory(game_root)
@@ -292,7 +292,7 @@ fn profile_ignore_files(game_root: &Path, profile_name: &str) -> Result<Vec<Stri
     return Ok(extract_ignore_files(&profile.extra));
 }
 
-/// Pull a `["*.dff", â€¦]` string array out of the profile's unmodeled `extra`,
+/// Pull a `["*.dff", …]` string array out of the profile's unmodeled `extra`,
 /// trimming blanks. Anything that is not an array of string_list is ignored.
 fn extract_ignore_files(extra: &BTreeMap<String, serde_json::Value>) -> Vec<String>
 {
@@ -312,13 +312,13 @@ fn extract_ignore_files(extra: &BTreeMap<String, serde_json::Value>) -> Vec<Stri
 
 /// The `-modprof` profile name to activate for this run, or `None` when no
 /// managed profile is present to activate. Decided by the just-written
-/// `modloader.ini` itself â€” the presence of our `[Profiles.<name>.Priority]`
-/// section is exactly the condition for activating it â€” so the launch argument
+/// `modloader.ini` itself — the presence of our `[Profiles.<name>.Priority]`
+/// section is exactly the condition for activating it — so the launch argument
 /// can never disagree with what was written, and an unreadable/absent ini simply
 /// means "don't pass -modprof" (a no-op for the game either way).
 /// Whether the user's launch args already pick a ModLoader mode (`-nomods`,
 /// `-mod`, or `-modprof`). ModLoader treats these as mutually exclusive, so the
-/// manager must not append its own `-modprof` on top â€” it would be ignored, and
+/// manager must not append its own `-modprof` on top — it would be ignored, and
 /// silently overriding an explicit `-nomods` would be worse. Matched
 /// case-insensitively, like ModLoader's own `_wcsicmp` parsing.
 fn should_launch_args_select_modloader_mode(args: &[String]) -> bool

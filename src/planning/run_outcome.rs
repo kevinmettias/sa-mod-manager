@@ -3,7 +3,7 @@
 /// Persistent record of a single profile run's launch outcome.
 ///
 /// A run journal records *what was materialized*, but not whether the game
-/// actually started, how it exited, or how long it ran â€” so a launch that never
+/// actually started, how it exited, or how long it ran — so a launch that never
 /// started and a successful play session look identical on disk. This record,
 /// written beside the journals under `outcomes/<txid>.json`, carries that
 /// missing dimension so telemetry can tell runs from failed launches and show

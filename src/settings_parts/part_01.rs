@@ -549,7 +549,7 @@ fn warn_if_configured_mod_roots_missing(mod_roots: Option<&[PathBuf]>)
 /// Warn about an *explicitly* configured 7-Zip path that points nowhere, so a
 /// stale `--7z`/`SA_MOD_MANAGER_7Z`/config path surfaces at startup instead of
 /// only at first `.7z`/`.rar` use. A bare command name (no path separator) is
-/// left alone â€” it is resolved on `PATH` later.
+/// left alone — it is resolved on `PATH` later.
 fn warn_if_configured_seven_zip_missing(seven_zip: Option<&Path>)
 {
     let Some(path) = seven_zip else {

@@ -335,7 +335,7 @@ mod tests
     #[test]
     fn log_level_and_default_profile_default_and_normalize()
     {
-        // Unset â†’ Info level and the built-in "default" profile.
+        // Unset → Info level and the built-in "default" profile.
         let s = resolve_settings(SettingsFile::default(), empty_environment());
         assert_eq!(s.log_level, crate::logging::Level::Info);
         assert_eq!(s.default_profile, "default");

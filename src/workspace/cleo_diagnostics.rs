@@ -1,4 +1,4 @@
-﻿//! Reading CLEO's own runtime files â€” `cleo.log` and `.cleo_config.ini` â€” so the
+﻿//! Reading CLEO's own runtime files — `cleo.log` and `.cleo_config.ini` — so the
 //! manager can surface what CLEO actually did and how it is configured, rather
 //! than only inferring statically.
 

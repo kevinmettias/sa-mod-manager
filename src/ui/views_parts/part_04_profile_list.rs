@@ -19,7 +19,7 @@
         );
         let overwritten_color = ui.visuals().warn_fg_color;
         // Subsystem badges (ModLoader / CLEO / ASI) derived from each mod's
-        // install-root kinds â€” always shown, no content scan required.
+        // install-root kinds — always shown, no content scan required.
         let subsystems: std::collections::BTreeMap<String, (bool, bool, bool)> = self
             .state
             .mods
@@ -68,7 +68,7 @@
         // Mod id to open the per-mod info window for.
         let mut details: Option<String> = None;
         // Separators (labeled dividers) render only in the unfiltered, reorderable
-        // view â€” they are organizational and reordering is off while filtering.
+        // view — they are organizational and reordering is off while filtering.
         let entries_len = entries.len();
         let separators = if reorderable {
             self.separators.clone()
@@ -93,7 +93,7 @@
         const SUBSYS_W: f32 = 78.0;
         const FLAGS_W: f32 = 170.0;
         const MAX_CHIPS: usize = 4;
-        // Reserve for the trailing Remove/â‹¯ actions, inter-cell spacing, and the
+        // Reserve for the trailing Remove/⋯ actions, inter-cell spacing, and the
         // scrollbar; underfill (a small gap) rather than overflow the row.
         let name_w = (ui.available_width()
             - GRIP_W
@@ -127,12 +127,12 @@
         ui.separator();
         if !reorderable
         {
-            ui.weak("Reordering is disabled while a filter is active â€” clear filters to drag or renumber.");
+            ui.weak("Reordering is disabled while a filter is active — clear filters to drag or renumber.");
         }
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                // Reorder resolved from a completed drag (source â†’ insertion slot).
+                // Reorder resolved from a completed drag (source → insertion slot).
                 let mut drag_from: Option<usize> = None;
                 let mut drop_to: Option<usize> = None;
                 for (idx, entry) in entries.iter().enumerate()
@@ -190,7 +190,7 @@
                     let mut move_to: Option<usize> = None;
                     let row = ui
                         .horizontal(|ui| {
-                            // Drag handle â€” the drag source carries this row index.
+                            // Drag handle — the drag source carries this row index.
                             table_cell(ui, GRIP_W, |ui| {
                                 if reorderable
                                 {
@@ -198,13 +198,13 @@
                                         egui::Id::new(("mod_grip", &entry.id)),
                                         idx,
                                         |ui| {
-                                            ui.label("â£¿").on_hover_text("Drag to reorder");
+                                            ui.label("⣿").on_hover_text("Drag to reorder");
                                         },
                                     );
                                 }
                                 else
                                 {
-                                    ui.weak("â£¿");
+                                    ui.weak("⣿");
                                 }
                             });
                             table_cell(ui, ON_W, |ui| {
@@ -231,7 +231,7 @@
                                                 .speed(MOD_ROW_DRAG_SPEED),
                                         )
                                         .on_hover_text(
-                                            "Priority â€” type a number to move this mod there",
+                                            "Priority — type a number to move this mod there",
                                         )
                                         .changed()
                                     {
@@ -246,7 +246,7 @@
                                 {
                                     // Read-only true load-order rank while filtered.
                                     ui.monospace(format!("{:>3}", idx + 1)).on_hover_text(
-                                        "Load-order position â€” clear filters to change",
+                                        "Load-order position — clear filters to change",
                                     );
                                 }
                             });
@@ -254,7 +254,7 @@
                                 if reorderable
                                 {
                                     if ui
-                                        .add_enabled(idx > 0, egui::Button::new("â–²").small())
+                                        .add_enabled(idx > 0, egui::Button::new("▲").small())
                                         .on_hover_text("Move up (loads earlier)")
                                         .clicked()
                                     {
@@ -263,7 +263,7 @@
                                     if ui
                                         .add_enabled(
                                             idx + 1 < count,
-                                            egui::Button::new("â–¼").small(),
+                                            egui::Button::new("▼").small(),
                                         )
                                         .on_hover_text("Move down (loads later, overwrites)")
                                         .clicked()
@@ -273,15 +273,15 @@
                                 }
                             });
                             // The mod name is itself a drag source (when ordering
-                            // is allowed), so the row body â€” not just the â£¿ handle
-                            // â€” can be grabbed to reorder. Truncated to the column
+                            // is allowed), so the row body — not just the ⣿ handle
+                            // — can be grabbed to reorder. Truncated to the column
                             // and greyed when disabled.
                             table_cell(ui, name_w, |ui| {
                                 let marks =
                                     mod_marks.get(&entry.id).copied().unwrap_or((None, false));
                                 if let Some(color) = marks.0
                                 {
-                                    ui.colored_label(color, "â—").on_hover_text("Color label");
+                                    ui.colored_label(color, "●").on_hover_text("Color label");
                                 }
                                 let text = if entry.enabled {
                                     egui::RichText::new(&entry.id)
@@ -291,7 +291,7 @@
                                 // Double-click opens the Mod Info dialog. When the
                                 // list is reorderable the name is also a drag
                                 // source (click_and_drag), so dragging it still
-                                // reorders â€” we feed the drag payload manually.
+                                // reorders — we feed the drag payload manually.
                                 let sense = if reorderable {
                                     egui::Sense::click_and_drag()
                                 } else {
@@ -309,7 +309,7 @@
                                 name.on_hover_text(entry.config.display().to_string());
                                 if marks.1
                                 {
-                                    ui.small("ðŸ“").on_hover_text("Has a note (see Details)");
+                                    ui.small("📝").on_hover_text("Has a note (see Details)");
                                 }
                             });
                             // Subsystem badges (always on): which loader systems
@@ -359,13 +359,13 @@
                                 {
                                     if flags.overwrites_others
                                     {
-                                        ui.colored_label(overwrite_color, "â¬†").on_hover_text(
+                                        ui.colored_label(overwrite_color, "⬆").on_hover_text(
                                             "Overwrites files from lower-priority mods",
                                         );
                                     }
                                     if flags.overwritten
                                     {
-                                        ui.colored_label(overwritten_color, "â¬‡").on_hover_text(
+                                        ui.colored_label(overwritten_color, "⬇").on_hover_text(
                                             "Some files are overwritten by higher-priority mods",
                                         );
                                     }
@@ -388,8 +388,8 @@
                             {
                                 pending_removal = Some(entry.id.clone());
                             }
-                            ui.menu_button("â‹¯", |ui| {
-                                if ui.button("Detailsâ€¦").clicked()
+                            ui.menu_button("⋯", |ui| {
+                                if ui.button("Details…").clicked()
                                 {
                                     details = Some(entry.id.clone());
                                     ui.close_menu();
@@ -413,7 +413,7 @@
                     {
                         reorder = Some(move_in_list(&order_ids, idx, target));
                     }
-                    // Drag feedback + drop resolution over the whole row rect â€”
+                    // Drag feedback + drop resolution over the whole row rect —
                     // only when ordering is allowed (no filter active).
                     if reorderable
                     {

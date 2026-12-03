@@ -1,8 +1,8 @@
 use crate::prelude::*;
 
-/// Per-profile ModLoader priority overrides (folder name â†’ priority), so two
+/// Per-profile ModLoader priority overrides (folder name → priority), so two
 /// manager profiles can share the same mods but order them differently inside
-/// ModLoader. A priority of `0` means the mod is disabled *in ModLoader* â€” its
+/// ModLoader. A priority of `0` means the mod is disabled *in ModLoader* — its
 /// files are still installed, but ModLoader ignores it and it appears disabled in
 /// the in-game Mod Configuration menu. Stored under
 /// `.sa-mod-manager/modloader_priority/<profile>.json`; applied to
@@ -51,7 +51,7 @@ pub(crate) fn write_modloader_overrides(
     return Ok(());
 }
 
-/// The active ModLoader profile from `[Folder.Config] Profile = â€¦` (defaults to
+/// The active ModLoader profile from `[Folder.Config] Profile = …` (defaults to
 /// `Default`, ModLoader's own default), i.e. the profile whose Priority section
 /// the game actually reads.
 pub(crate) fn active_profile(ini: &str) -> String
@@ -85,7 +85,7 @@ pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
     let overrides = write.overrides;
     let limit = limit.max(2); // literal: allow external format or runtime boundary value means itself here
     let target = format!("Profiles.{profile}.Priority");
-    // Remaining folders to place, keyed lowercase â†’ (display name, priority).
+    // Remaining folders to place, keyed lowercase → (display name, priority).
     let mut pending: BTreeMap<String, (String, i32)> = overrides
         .iter()
         .map(|(folder, priority)| {
@@ -161,7 +161,7 @@ fn flush_pending(out: &mut Vec<String>, pending: &mut BTreeMap<String, (String, 
 }
 
 /// Return `existing` with each `overrides` folder set to its priority in the
-/// active profile's `[Profiles.<profile>.Priority]` section â€” updating a matching
+/// active profile's `[Profiles.<profile>.Priority]` section — updating a matching
 /// line in place (preserving its folder-name case), appending new folders to the
 /// section, and creating the section if absent. Every other line (comments, other
 /// folders, other sections) is preserved. Priorities are clamped to `[0, limit]`,
@@ -202,7 +202,7 @@ pub(crate) fn apply_modloader_priorities(
     let path = game_root.join("modloader").join("modloader.ini");
     let existing = read_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| {
         AppError::Usage(format!(
-            "modloader.ini not found at {} â€” install/run ModLoader first",
+            "modloader.ini not found at {} — install/run ModLoader first",
             path.display()
         ))
         .context(format!("read ModLoader priority file: {err}"))

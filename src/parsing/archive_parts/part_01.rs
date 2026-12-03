@@ -194,8 +194,8 @@ pub(crate) fn list_archive_entries_native(
     return Ok(Some(entries));
 }
 
-/// Reject a listed archive entry whose path would extract outside the target â€”
-/// absolute, drive-qualified (`C:\â€¦`), or containing a `..` component. This is
+/// Reject a listed archive entry whose path would extract outside the target —
+/// absolute, drive-qualified (`C:\…`), or containing a `..` component. This is
 /// the 7-Zip-path equivalent of the native backend's `enclosed_name()` guard.
 struct SevenZipListingTotals
 {

@@ -137,7 +137,7 @@ fn clip_text(text: &str, max: usize) -> String
     };
 }
 
-/// A compact install-status list for the left panel: one âœ“/âœ— line per detected
+/// A compact install-status list for the left panel: one ✓/✗ line per detected
 /// component (executable, ModLoader, CLEO, ASI), hovering shows the full path.
 /// Fits the narrow column, unlike the wide `infrastructure_grid`.
 fn game_setup_summary(ui: &mut egui::Ui, infrastructure: &[super::state::InfrastructureItem])
@@ -156,9 +156,9 @@ fn game_setup_summary(ui: &mut egui::Ui, infrastructure: &[super::state::Infrast
     for item in infrastructure
     {
         let (mark, color) = if item.present {
-            ("âœ“", present_color)
+            ("✓", present_color)
         } else {
-            ("âœ—", missing_color)
+            ("✗", missing_color)
         };
         ui.horizontal(|ui| {
             ui.colored_label(color, mark);
@@ -201,7 +201,7 @@ fn recommended_action(ui_state: &SanAndreasModUi) -> RecommendedAction
     if enabled_profile_count(ui_state) == 0
     {
         return RecommendedAction {
-            detail: "The selected profile has no enabled mods yet â€” tick them in the centre list.",
+            detail: "The selected profile has no enabled mods yet — tick them in the centre list.",
             primary_label: "Open library",
             primary_tab: Some(UiTab::Mods),
             secondary: None,
@@ -247,7 +247,7 @@ impl SanAndreasModUi
     {
         ui.heading("Workflow");
         // Game setup lives in the always-visible left panel, so it is not repeated
-        // here â€” the workflow starts from importing mods.
+        // here — the workflow starts from importing mods.
         egui::Grid::new("home_workflow")
             .striped(true)
             .min_col_width(WORKFLOW_GRID_MIN_COL_WIDTH)
