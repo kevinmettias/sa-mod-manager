@@ -175,8 +175,45 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         .find(|path| path.is_dir());
     collect_environment_integration_findings(game_root, special_k_root.as_deref(), &mut findings);
     collect_runtime_layer_findings(game_root, &mut findings);
+    collect_bootstrap_install_findings(game_root, &mut findings);
     report.append_findings(findings);
     return Ok(report);
+}
+
+/// Recorded bootstrap installs whose files changed or vanished. Uninstall
+/// refuses in that state, so the user needs to know before they try.
+fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    for install in collect_bootstrap_installs(game_root)
+    {
+        let drifted = install.changed + install.missing;
+        if drifted == 0
+        {
+            continue;
+        }
+        findings.push(Finding {
+            id: "bootstrap-install-drift".to_string(),
+            severity: Severity::Warning,
+            category: "runtime".to_string(),
+            title: "Bootstrap-installed files changed or missing".to_string(),
+            detail: format!(
+                "bootstrap install `{}` has {drifted} file(s) changed or missing since it was installed; uninstall will refuse until they are addressed.",
+                install.mod_id
+            ),
+            evidence: install
+                .files
+                .iter()
+                .filter(|file| file.state != "unchanged")
+                .take(5)
+                .map(|file| format!("{}: {}", file.state, file.destination))
+                .collect(),
+            suppressed: false,
+            suggested_fix: Some(format!(
+                "Reinstall with `bootstrap-install {}` or restore the files and run `bootstrap-uninstall {}`",
+                install.mod_id, install.mod_id
+            )),
+        });
+    }
 }
 
 /// Runtime-layer files the active profile expects but the game folder does not
@@ -3282,6 +3319,54 @@ mod tests
                 .iter()
                 .any(|finding| finding.id == "runtime-layer-missing"),
             "an installed identical file clears the finding"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_bootstrap_install_drift()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-bootstrap-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("source")).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("source").join("loader.asi"), b"loader")
+            .expect("write fixture");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        let config = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": "x",
+            "source_root": root.join("source").display().to_string(),
+            "enabled": true,
+            "install_roots": [{
+                "source": ".",
+                "target": ".",
+                "kind": "bootstrap",
+                "enabled": true,
+                "optional": false
+            }]
+        });
+        fs::write(state.join("mods").join("m").join("mod.json"), config.to_string())
+            .expect("write fixture");
+        crate::workspace::install_bootstrap(&root, "m", false).expect("install");
+
+        let mut findings = Vec::new();
+        collect_bootstrap_install_findings(&root, &mut findings);
+        assert!(findings.is_empty(), "a fresh install is healthy");
+
+        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        let mut findings = Vec::new();
+        collect_bootstrap_install_findings(&root, &mut findings);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.id == "bootstrap-install-drift"),
+            "{findings:?}"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

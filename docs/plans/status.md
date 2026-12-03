@@ -3123,3 +3123,13 @@ command filters the same plan for game executables instead of re-walking roots.
 Plan entries gain an `installable` flag. Real behavior unchanged: SA plan still
 8 files / 1 missing and the Silent's ASI Loader dry run still reports one
 overwrite plus one unchanged. Tests 562 unit + 50 smoke; clippy 0; gate 397.
+
+Bootstrap installation provenance is now inspectable: `bootstrap-status
+[--json]` lists every recorded install and whether each file is unchanged,
+changed or missing; doctor raises `bootstrap-install-drift` (warning, with the
+reinstall/uninstall remedy) when a recorded file no longer matches, and support
+bundles include the install list. Unit tests cover unchanged → changed →
+missing and the doctor finding. Real installs currently have none recorded, so
+the status is an honest empty list. A flaky fixture cleanup in the bootstrap
+plan test (Windows DirectoryNotEmpty while a hash entry finalized) was made
+retry-tolerant. Tests 564 unit + 50 smoke; clippy 0; gate 397.

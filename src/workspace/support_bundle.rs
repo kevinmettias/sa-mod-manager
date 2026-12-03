@@ -3,7 +3,8 @@ use crate::prelude::{
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
-    collect_bootstrap_plan, collect_completion_gate, collect_doctor_report, collect_special_k_status,
+    collect_bootstrap_installs, collect_bootstrap_plan, collect_completion_gate,
+    collect_doctor_report, collect_special_k_status,
     collect_state_report, collect_steam_status, default_special_k_roots, profile_online_policy, steam_instance_names,
 };
 
@@ -88,6 +89,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         "journals": journal_entries(game_root),
         "deploy_history": read_deploy_history(game_root),
         "bootstrap_plan": bootstrap_plan,
+        "bootstrap_installs": collect_bootstrap_installs(game_root),
     });
 }
 

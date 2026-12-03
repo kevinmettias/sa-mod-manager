@@ -69,7 +69,9 @@ pub(crate) use load_order_export::export_loot_userlist;
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use bootstrap_plan::collect_bootstrap_plan;
-pub(crate) use bootstrap_install::{install_bootstrap, uninstall_bootstrap};
+pub(crate) use bootstrap_install::{
+    collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
+};
 pub(crate) use dev_link::{
     DevLinkRequest, collect_local_packages, link_dev_folder, refresh_local_package,
 };

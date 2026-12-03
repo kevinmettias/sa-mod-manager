@@ -248,6 +248,18 @@ mod tests
         assert_eq!(plan.present, 1);
         assert_eq!(plan.identical, 1);
         assert_eq!(plan.missing, 1);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        // Windows can report DirectoryNotEmpty while a just-written fixture or
+        // its hash-cache entry is still being finalized.
+        let mut removed = false;
+        for _ in 0..50
+        {
+            if fs::remove_dir_all(&root).is_ok()
+            {
+                removed = true;
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert!(removed, "test fixture directory could not be removed");
     }
 }

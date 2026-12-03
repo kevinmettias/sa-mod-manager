@@ -336,6 +336,100 @@ fn remove_installed(destination: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Health of one recorded bootstrap install: whether its files are still the
+/// bytes it wrote, missing, or changed by something else.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstallStatus
+{
+    pub(crate) mod_id: String,
+    pub(crate) installed_unix: u64,
+    pub(crate) files: Vec<BootstrapInstalledFile>,
+    pub(crate) changed: usize,
+    pub(crate) missing: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstalledFile
+{
+    pub(crate) destination: String,
+    /// `unchanged`, `changed` or `missing`.
+    pub(crate) state: String,
+}
+
+/// Read every bootstrap install manifest and verify its recorded files. Used by
+/// `bootstrap-status` and by doctor; never writes.
+pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInstallStatus>
+{
+    let folder = state_directory(game_root).join("bootstrap-installs");
+    let Ok(entries) = fs::read_dir(&folder) else
+    {
+        return Vec::new();
+    };
+    let mut statuses = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json")
+        {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else
+        {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<BootstrapManifest>(&text) else
+        {
+            continue;
+        };
+        let mut files = Vec::new();
+        let mut changed = 0usize;
+        let mut missing = 0usize;
+        for file in &manifest.files
+        {
+            let destination = PathBuf::from(&file.destination);
+            let state = installed_file_state(file, &destination);
+            match state.as_str()
+            {
+                "changed" => changed += 1,
+                "missing" => missing += 1,
+                _ =>
+                {}
+            }
+            files.push(BootstrapInstalledFile {
+                destination: file.destination.clone(),
+                state,
+            });
+        }
+        statuses.push(BootstrapInstallStatus {
+            mod_id: manifest.mod_id,
+            installed_unix: manifest.installed_unix,
+            files,
+            changed,
+            missing,
+        });
+    }
+    statuses.sort_by(|left, right| left.mod_id.cmp(&right.mod_id));
+    return statuses;
+}
+
+fn installed_file_state(file: &BootstrapManifestFile, destination: &Path) -> String
+{
+    if !destination.exists()
+    {
+        return "missing".to_string();
+    }
+    let Some(expected) = &file.sha256 else
+    {
+        return "unchanged".to_string();
+    };
+    return match sha256_file(destination)
+    {
+        Ok(actual) if &actual == expected => "unchanged".to_string(),
+        Ok(_) => "changed".to_string(),
+        Err(_) => "missing".to_string(),
+    };
+}
+
 fn ensure_unchanged_since_install(
     file: &BootstrapManifestFile,
     destination: &Path,
@@ -535,6 +629,27 @@ mod tests
             fs::read(root.join("loader.asi")).expect("read unchanged"),
             b"loader"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn status_reports_unchanged_changed_and_missing_files()
+    {
+        let (root, source) = fixture("status");
+        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
+        install_bootstrap(&root, "m", false).expect("install");
+        let statuses = collect_bootstrap_installs(&root);
+        assert_eq!(statuses.len(), 1);
+        assert_eq!(statuses[0].changed, 0);
+        assert_eq!(statuses[0].missing, 0);
+
+        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        let statuses = collect_bootstrap_installs(&root);
+        assert_eq!(statuses[0].changed, 1);
+
+        fs::remove_file(root.join("loader.asi")).expect("remove fixture");
+        let statuses = collect_bootstrap_installs(&root);
+        assert_eq!(statuses[0].missing, 1);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

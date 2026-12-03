@@ -176,6 +176,10 @@ would overwrite `vorbisFile.dll` (backup recorded) and leave `vorbisHooked.dll`
 unchanged; IV's FusionFix 5.1.2 `d3d9`/`dinput8` are already identical no-ops.
 No live runtime was installed on the owner's games.
 
+Provenance: `bootstrap-status [--json]` reports each recorded install's files
+as unchanged, changed or missing; doctor warns on drift (uninstall would
+refuse), and support bundles carry the install list.
+
 Landed: `support-bundle --output <folder> [--json]` writes a read-only
 diagnosis folder — `state.json` (profile, mods, priorities, conflicts, saves,
 last run), `doctor.json` (every finding with severity), `environment.json`

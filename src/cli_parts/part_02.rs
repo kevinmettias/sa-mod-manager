@@ -1431,3 +1431,55 @@ fn handle_bootstrap_install_command(arguments: Vec<String>, uninstall: bool) -> 
     }
     return Ok(());
 }
+
+/// Report the health of recorded bootstrap installs: whether each file still
+/// matches what the install wrote, is missing, or was changed by something else.
+fn handle_bootstrap_status_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut game_root = default_game_root_path();
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            other =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+        }
+    }
+    let installs = collect_bootstrap_installs(&game_root);
+    if json
+    {
+        let text = serde_json::to_string_pretty(&installs)
+            .map_err(|err| AppError::Tool(format!("serialize bootstrap installs: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{} bootstrap install(s)", installs.len());
+    for install in &installs
+    {
+        println!(
+            "  {}: {} file(s), installed unix {}, {} changed, {} missing",
+            install.mod_id,
+            install.files.len(),
+            install.installed_unix,
+            install.changed,
+            install.missing
+        );
+        for file in &install.files
+        {
+            println!("    {}: {}", file.state, file.destination);
+        }
+    }
+    return Ok(());
+}
