@@ -2457,3 +2457,24 @@ readme in this package still parses through its normal folder-name token, which
 is correct here). Moving the stale-readme test into `part_04.rs`'s test block
 keeps the analysis test parts under the 1500-line trigger (1499 and 1496
 lines). Tests 590 unit + 50 smoke; clippy 0; gate 397.
+
+### F106. A dry run could show the plan but not whether it differed from the stored roots
+
+`import --dry-run` (F99) printed the plan, but the question that actually
+matters before `--refresh-roots` is whether the stored mod.json would change.
+The preview now reads `state/mods/<id>/mod.json` (when it exists), normalizes
+both sides (case-folded, forward slashes, game-relative targets) and prints
+`roots: match the stored config`, `roots: new package`, or a diff of added,
+removed and changed (same source, different target) roots.
+
+Real evidence against the stress profile: the Mod Loader package reports
+`roots: match the stored config`; Enterable Hidden Interiors reports
+`changed: enterable hidden interiors: modloader/enterable hidden interiors =>
+modloader/100_enterable_hidden_interiors` (the old folder-name style vs the
+current priority-prefixed sandbox); HD CJ reports `added: anim -> anim`,
+`added: data -> data`, `added: models -> models`, `removed: . ->
+modloader/100_1499718013_hd_cj` — exactly the F104 expansion. Unit tests cover
+added/removed/changed, identical roots, and path normalization.
+
+The comparison is read-only and side-effect-free; no stored config was
+refreshed. Tests 592 unit + 50 smoke; clippy 0; gate 397.

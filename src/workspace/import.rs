@@ -22,11 +22,174 @@ pub(crate) fn preview_import(
 {
     let prepared = prepare_import(package, options, include_all_options)?;
     print_install_plan(&prepared.plan);
+    print_root_drift(&prepared.plan, &options.game_root);
     println!(
         "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
     );
     return Ok(());
+}
+
+/// Whether the previewed roots match the mod's stored config, and exactly how
+/// they differ. An import with `--refresh-roots` is only meaningful when the
+/// preview says something changed.
+fn print_root_drift(plan: &InstallPlan, game_root: &Path)
+{
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(&plan.package_id)
+        .join("mod.json");
+    if !config_path.exists()
+    {
+        println!("roots: new package (no stored mod.json)");
+        return;
+    }
+    let Ok(config) = read_mod_config_json(&config_path) else {
+        println!("roots: stored mod.json could not be read; not compared");
+        return;
+    };
+    let drift = root_drift(&stored_root_pairs(&config), &planned_root_pairs(plan, game_root));
+    if drift.is_empty()
+    {
+        println!("roots: match the stored config");
+        return;
+    }
+    println!("roots: differ from the stored config");
+    for (source, target) in &drift.added
+    {
+        println!("  added: {source} -> {target}");
+    }
+    for (source, target) in &drift.removed
+    {
+        println!("  removed: {source} -> {target}");
+    }
+    for (source, old, new) in &drift.changed
+    {
+        println!("  changed: {source}: {old} => {new}");
+    }
+}
+
+struct RootDrift
+{
+    added: Vec<(String, String)>,
+    removed: Vec<(String, String)>,
+    changed: Vec<(String, String, String)>,
+}
+
+impl RootDrift
+{
+    fn is_empty(&self) -> bool
+    {
+        return self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty();
+    }
+}
+
+fn stored_root_pairs(config: &ModConfigJson) -> Vec<(String, String)>
+{
+    return config
+        .install_roots
+        .iter()
+        .filter(|root| root.enabled)
+        .map(|root| (root_key(&root.source), root_key(&root.target)))
+        .collect();
+}
+
+fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, String)>
+{
+    return plan
+        .operations
+        .iter()
+        .map(|operation| {
+            let target = operation
+                .target_root
+                .strip_prefix(game_root)
+                .map(|relative| relative.display().to_string())
+                .unwrap_or_else(|_| operation.target_root.display().to_string());
+            return (root_key(&operation.source_root), root_key(&target));
+        })
+        .collect();
+}
+
+fn root_key(path: &str) -> String
+{
+    let normalized = normalize_path(path).replace('\\', "/");
+    let trimmed = normalized.trim_end_matches('/');
+    if trimmed.is_empty()
+    {
+        return ".".to_string();
+    }
+    return trimmed.to_ascii_lowercase();
+}
+
+/// Pairwise drift by source: a source only on one side is added/removed; a
+/// source on both sides with different targets is changed.
+fn root_drift(stored: &[(String, String)], planned: &[(String, String)]) -> RootDrift
+{
+    let mut stored_by_source: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (source, target) in stored
+    {
+        stored_by_source
+            .entry(source.as_str())
+            .or_default()
+            .insert(target.as_str());
+    }
+    let mut planned_by_source: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (source, target) in planned
+    {
+        planned_by_source
+            .entry(source.as_str())
+            .or_default()
+            .insert(target.as_str());
+    }
+    let mut sources: BTreeSet<&str> = BTreeSet::new();
+    sources.extend(stored_by_source.keys());
+    sources.extend(planned_by_source.keys());
+    let mut drift = RootDrift {
+        added: Vec::new(),
+        removed: Vec::new(),
+        changed: Vec::new(),
+    };
+    for source in sources
+    {
+        let stored_targets: BTreeSet<&str> = stored_by_source
+            .get(source)
+            .cloned()
+            .unwrap_or_default();
+        let planned_targets: BTreeSet<&str> = planned_by_source
+            .get(source)
+            .cloned()
+            .unwrap_or_default();
+        if stored_targets.is_empty()
+        {
+            for target in planned_targets
+            {
+                drift.added.push((source.to_string(), target.to_string()));
+            }
+            continue;
+        }
+        if planned_targets.is_empty()
+        {
+            for target in stored_targets
+            {
+                drift.removed.push((source.to_string(), target.to_string()));
+            }
+            continue;
+        }
+        if stored_targets != planned_targets
+        {
+            drift.changed.push((
+                source.to_string(),
+                join_targets(&stored_targets),
+                join_targets(&planned_targets),
+            ));
+        }
+    }
+    return drift;
+}
+
+fn join_targets(targets: &BTreeSet<&str>) -> String
+{
+    return targets.iter().copied().collect::<Vec<_>>().join(", ");
 }
 
 /// Analyze a package and build the plan a real import would persist. All
@@ -646,3 +809,33 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 }
+
+    #[test]
+    fn root_drift_reports_added_removed_and_changed_sources()
+    {
+        let stored = vec![
+            ("models".to_string(), "data".to_string()),
+            ("old".to_string(), "modloader".to_string()),
+        ];
+        let planned = vec![
+            ("models".to_string(), "models".to_string()),
+            ("new".to_string(), ".".to_string()),
+        ];
+        let drift = root_drift(&stored, &planned);
+        assert!(!drift.is_empty());
+        assert_eq!(
+            drift.changed,
+            vec![("models".to_string(), "data".to_string(), "models".to_string())]
+        );
+        assert_eq!(drift.removed, vec![("old".to_string(), "modloader".to_string())]);
+        assert_eq!(drift.added, vec![("new".to_string(), ".".to_string())]);
+    }
+
+    #[test]
+    fn identical_roots_have_no_drift()
+    {
+        let roots = vec![("models".to_string(), "models".to_string())];
+        assert!(root_drift(&roots, &roots).is_empty());
+        assert_eq!(root_key(""), ".");
+        assert_eq!(root_key("ModLoader\\"), "modloader");
+    }

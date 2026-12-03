@@ -3379,3 +3379,14 @@ unchanged. Quoted-folder recognition covers English "folder"/"directory" only;
 Portuguese `pasta` is recorded as a boundary. The stale test moved into
 `part_04.rs` to keep the test parts under 1500 lines. Tests 590 unit + 50
 smoke; clippy 0; gate 397.
+
+`import --dry-run` now says whether its plan matches the stored mod.json. After
+printing the plan it reads `state/mods/<id>/mod.json`, normalizes sources and
+game-relative targets (case-folded, forward slashes), and prints `roots: match
+the stored config`, `roots: new package`, or added/removed/changed entries.
+Real evidence: Mod Loader reports a match; Enterable Hidden Interiors reports
+`modloader/enterable hidden interiors => modloader/100_enterable_hidden_interiors`;
+HD CJ reports the three added folder roots (models/data/anim) and the removed
+whole-package root, exactly the F104 expansion. Unit tests cover the drift
+categories and normalization; nothing is written and no roots were refreshed.
+Tests 592 unit + 50 smoke; clippy 0; gate 397.
