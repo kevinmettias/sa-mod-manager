@@ -4216,3 +4216,7 @@ helper that retries briefly for the Windows DirectoryNotEmpty race that
 intermittently failed `copy_journal` and `bootstrap_install` cleanup; the
 existing inline retry and both modules' duplicated helpers are gone. Gate
 stays 397. Tests 672 unit + 69 smoke; clippy 0.
+
+`configs` no longer lists folder metadata: the eight real `desktop.ini` files in
+the SA profile are skipped, taking the list from 128 to 120 while IV/V are
+unchanged. Tests 672 unit + 69 smoke; clippy 0; gate 397.
