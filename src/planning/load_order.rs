@@ -21,11 +21,15 @@ pub(crate) struct OrderSolution
 {
     /// Every input id, in the order that satisfies the constraints. When a
     /// cycle exists the nodes outside it keep their computed order and the
-    /// cycle members are appended in their original order.
+    /// unresolved nodes (cycle members plus whatever they block) are appended
+    /// in their original order.
     pub(crate) order: Vec<String>,
     /// Ids involved in an unsatisfiable cycle; empty when the order is valid.
     pub(crate) cycle: Vec<String>,
-    /// Constraint ids whose edge was established between two present mods.
+    /// Ids Kahn could not emit because they depend on a cycle: placed after it
+    /// in original order, but not cycle members themselves.
+    pub(crate) blocked: Vec<String>,
+    /// Constraint ids whose edge was satisfied by the emitted order.
     pub(crate) applied: Vec<String>,
 }
 
@@ -43,7 +47,6 @@ pub(crate) fn solve_load_order(
         .map(|(index, id)| (id.as_str(), index))
         .collect();
     let mut edges: BTreeSet<(usize, usize)> = BTreeSet::new();
-    let mut applied = Vec::new();
     for constraint in constraints
     {
         let (Some(&before), Some(&after)) = (
@@ -57,7 +60,6 @@ pub(crate) fn solve_load_order(
             continue;
         }
         edges.insert((before, after));
-        applied.push(constraint.id.clone());
     }
 
     let count = ordered_ids.len();
@@ -84,20 +86,102 @@ pub(crate) fn solve_load_order(
         }
     }
 
+    // Nodes Kahn cannot emit are a cycle plus whatever is blocked behind it.
+    // Only a node that can reach itself is a cycle member; naming the blocked
+    // dependants as cycles made the diagnostic overstate the problem.
+    let mut cyclic = vec![false; count];
     let mut cycle = Vec::new();
+    let mut blocked = Vec::new();
+    for index in 0..count
+    {
+        if emitted[index]
+        {
+            continue;
+        }
+        if reaches_itself(index, &edges, &emitted)
+        {
+            cyclic[index] = true;
+            cycle.push(ordered_ids[index].clone());
+        }
+        else
+        {
+            blocked.push(ordered_ids[index].clone());
+        }
+    }
     for index in 0..count
     {
         if !emitted[index]
         {
-            cycle.push(ordered_ids[index].clone());
             order.push(ordered_ids[index].clone());
+        }
+    }
+    // `applied` means the emitted order actually satisfies the constraint.
+    // An edge touching a cycle is unsatisfiable even if the appended order
+    // happens to put its endpoints that way round.
+    let final_position: BTreeMap<&str, usize> = order
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id.as_str(), index))
+        .collect();
+    let mut applied = Vec::new();
+    for constraint in constraints
+    {
+        let (Some(&before), Some(&after)) = (
+            final_position.get(constraint.before.as_str()),
+            final_position.get(constraint.after.as_str()),
+        ) else {
+            continue;
+        };
+        let (Some(&original_before), Some(&original_after)) = (
+            position.get(constraint.before.as_str()),
+            position.get(constraint.after.as_str()),
+        ) else {
+            continue;
+        };
+        let cyclic_edge = cyclic[original_before] || cyclic[original_after];
+        if !cyclic_edge && before < after
+        {
+            applied.push(constraint.id.clone());
         }
     }
     return OrderSolution {
         order,
         cycle,
+        blocked,
         applied,
     };
+}
+
+/// Whether a node can reach itself through edges among nodes Kahn did not
+/// emit. The graphs are small (one node per enabled mod), so a depth-first
+/// probe per unresolved node is cheaper to read than a full SCC pass.
+fn reaches_itself(start: usize, edges: &BTreeSet<(usize, usize)>, emitted: &[bool]) -> bool
+{
+    let mut stack: Vec<usize> = edges
+        .iter()
+        .filter(|(from, _)| *from == start)
+        .map(|(_, to)| *to)
+        .collect();
+    let mut seen = vec![false; emitted.len()];
+    while let Some(node) = stack.pop()
+    {
+        if node == start
+        {
+            return true;
+        }
+        if emitted[node] || seen[node]
+        {
+            continue;
+        }
+        seen[node] = true;
+        stack.extend(
+            edges
+                .iter()
+                .filter(|(from, _)| *from == node)
+                .map(|(_, to)| *to),
+        );
+    }
+    return false;
 }
 
 #[cfg(test)]
@@ -154,6 +238,48 @@ mod tests
         );
         assert_eq!(solution.cycle, ordered);
         assert_eq!(solution.order.len(), 2);
+    }
+
+    #[test]
+    fn a_blocked_node_behind_a_cycle_is_not_a_cycle_member()
+    {
+        let ordered = ids(&["a", "b", "c"]);
+        let solution = solve_load_order(
+            &ordered,
+            &[
+                constraint("a-b", "a", "b"),
+                constraint("b-a", "b", "a"),
+                constraint("b-c", "b", "c"),
+            ],
+        );
+        assert_eq!(solution.cycle, ids(&["a", "b"]));
+        assert_eq!(solution.blocked, ids(&["c"]));
+        assert!(
+            !solution.cycle.contains(&"c".to_string()),
+            "c is only blocked by the cycle, not in it"
+        );
+        assert_eq!(solution.order.len(), 3);
+        assert!(
+            solution.applied.is_empty(),
+            "no edge touching a cycle is applied: {:?}",
+            solution.applied
+        );
+    }
+
+    #[test]
+    fn an_unrelated_edge_is_applied_next_to_a_cycle()
+    {
+        let ordered = ids(&["a", "b", "c", "x", "y"]);
+        let solution = solve_load_order(
+            &ordered,
+            &[
+                constraint("a-b", "a", "b"),
+                constraint("b-a", "b", "a"),
+                constraint("x-y", "x", "y"),
+            ],
+        );
+        assert_eq!(solution.cycle, ids(&["a", "b"]));
+        assert_eq!(solution.applied, vec!["x-y".to_string()]);
     }
 
     #[test]

@@ -3889,5 +3889,12 @@ A read-only load-order audit is recorded with two verified defects (cycle
 diagnostics absorb downstream nodes and can mark violated edges applied;
 Bethesda `plugins.txt` unprefixed lines cannot be deactivated) and ranked next
 steps covering MO2 disabled/separator fidelity, LOOT default-group coverage,
-composable LOOT edges, and profile-scoped user rules for GTA/SR. Nothing from
-that audit is implemented yet.
+composable LOOT edges, and profile-scoped user rules for GTA/SR. The remaining
+items are not implemented yet.
+
+The first audit item is implemented: cycle diagnostics now name only nodes
+that can reach themselves (blocked dependants are separate), `applied` is
+recomputed from the emitted order and excludes edges touching a cycle, and the
+constraint report adds `blocked-by-cycle`. A synthetic two-mod cycle is refused
+with exactly those ids; the SA profile still solves cleanly. Tests 629 unit +
+53 smoke; clippy 0; gate 397.

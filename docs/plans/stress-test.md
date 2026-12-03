@@ -3660,17 +3660,29 @@ demand a re-import for configs whose source is a live folder. Tests would cover
 the metadata-preserving merge, the relocation refusal, no library writes, and
 the identity/no-copy run behaviour.
 
+### F151. Cycle diagnostics absorbed every node behind the cycle
+
+`solve_load_order` appended every node Kahn could not emit to `cycle`, so a mod
+merely depending on a cyclic pair was reported as part of the cycle. It also
+filled `applied` before cycle detection, so an edge out of a cycle could be
+reported applied while the emitted order violated it. The solver now probes
+the unresolved subgraph for nodes that can reach themselves: `cycle` holds true
+members, `blocked` holds the dependants, and `applied` is recomputed from the
+final positions, excluding any edge touching a cycle. The constraint report
+gains `blocked-by-cycle`; `in-cycle` now means an endpoint is a true member.
+Real evidence: a synthetic two-mod `priority_above` cycle reports exactly those
+two ids and refuses the order; the SA stress profile still solves with no cycle
+and exits 0. Unit tests cover a cycle with a blocked dependant and an unrelated
+edge applied beside a cycle. Tests 629 unit + 53 smoke; clippy 0; gate 397.
+
 ### Proposed. Load-order audit (not implemented)
 
 A read-only audit of the solver and the external formats found the tooling
-credible but weaker than LOOT/MO2 in four areas. Two defects were confirmed in
-the code: `solve_load_order` appends every node Kahn leaves unemitted to
-`cycle`, so nodes merely downstream of a cycle are reported as cycle members,
-and constraints are pushed to `applied` before the cycle is known, so an edge
-out of a cycle can be reported applied while the emitted order violates it.
-Separately, Bethesda `plugins.txt` unprefixed lines parse as "no marker", and
-activation never deactivates them, so importing a real list with
-`--apply-activation` cannot disable an unstarred plugin.
+credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
+it confirmed is fixed in F151; the remaining confirmed defect is Bethesda
+`plugins.txt` semantics: unprefixed lines parse as "no marker", and activation
+never deactivates them, so importing a real list with `--apply-activation`
+cannot disable an unstarred plugin.
 
 The rest of the audit, to verify and implement in later units: MO2 disabled
 entries lose their slots and `_separator` lines are ordinary unmatched entries
@@ -3685,11 +3697,11 @@ consumed by the solver, conflict-derived edges so a preferred conflict pair
 survives a later solve, and catalog rules no longer gated to SA.
 
 Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
-statuses, (2) a real Bethesda format mode with activation-aware export, (3)
-MO2 disabled-position and separator fidelity, (4) LOOT default-group coverage
-and unmatched-group reports, (5) composable or persisted LOOT edges, (6)
-user-authored and conflict-derived ordering. Every item is coverable by a
-unit test plus a smoke round trip; none is implemented yet.
+statuses — **done in F151**; (2) a real Bethesda format mode with
+activation-aware export, (3) MO2 disabled-position and separator fidelity, (4)
+LOOT default-group coverage and unmatched-group reports, (5) composable or
+persisted LOOT edges, (6) user-authored and conflict-derived ordering. Each is
+coverable by a unit test plus a smoke round trip; 2–6 are not implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

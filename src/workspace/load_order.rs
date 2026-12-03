@@ -10,6 +10,7 @@ const LOAD_ORDER_CONSTRAINT_README: &str = "readme";
 const LOOT_DEFAULT_GROUP: &str = "default";
 const LOAD_ORDER_STATUS_APPLIED: &str = "applied";
 const LOAD_ORDER_STATUS_IN_CYCLE: &str = "in-cycle";
+const LOAD_ORDER_STATUS_BLOCKED: &str = "blocked-by-cycle";
 const LOAD_ORDER_STATUS_MISSING: &str = "missing-mod";
 const LOAD_ORDER_STATUS_SAME_MOD: &str = "same-mod";
 
@@ -92,11 +93,17 @@ pub(crate) fn plan_load_order_with(
         {
             continue;
         }
-        let in_cycle = solution.cycle.iter().any(|id| id == &report.before)
-            && solution.cycle.iter().any(|id| id == &report.after);
-        report.status = if in_cycle
+        let cyclic_edge = solution.cycle.iter().any(|id| id == &report.before)
+            || solution.cycle.iter().any(|id| id == &report.after);
+        let blocked_edge = solution.blocked.iter().any(|id| id == &report.before)
+            || solution.blocked.iter().any(|id| id == &report.after);
+        report.status = if cyclic_edge
         {
             LOAD_ORDER_STATUS_IN_CYCLE
+        }
+        else if blocked_edge
+        {
+            LOAD_ORDER_STATUS_BLOCKED
         }
         else if solution.applied.iter().any(|id| id == &report.id)
         {
