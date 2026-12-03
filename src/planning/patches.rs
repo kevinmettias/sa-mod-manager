@@ -233,6 +233,9 @@ fn all_set_key_patches(patches: &[LinePatch]) -> bool
 pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutcome
 {
     let ended_with_newline = text.ends_with('\n');
+    // `str::lines` strips a trailing `\r`, so patched output would otherwise
+    // silently convert a CRLF config to LF. Preserve the file's convention.
+    let line_ending = if text.contains("\r\n") { "\r\n" } else { "\n" };
     // A preset mix is a run of `set-key` patches, often thousands of them. The
     // per-patch scan below is O(patches × lines); index the key lines once for
     // that case so a large config does not take minutes.
@@ -241,10 +244,10 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
         let default_separator = inferred_separator(text);
         let (applied, unmatched) = apply_set_key_patches(&mut lines, patches, default_separator);
-        let mut result = lines.join("\n");
+        let mut result = lines.join(line_ending);
         if ended_with_newline && !result.is_empty()
         {
-            result.push('\n');
+            result.push_str(line_ending);
         }
         return PatchOutcome {
             text: result,
@@ -325,10 +328,10 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
             }
         }
     }
-    let mut result = lines.join("\n");
+    let mut result = lines.join(line_ending);
     if ended_with_newline && !result.is_empty()
     {
-        result.push('\n');
+        result.push_str(line_ending);
     }
     return PatchOutcome {
         text: result,
@@ -804,6 +807,34 @@ mod tests
         )
         .expect("parse extra");
         assert!(parse_profile_patches(&bad).is_err());
+    }
+
+    #[test]
+    fn patching_preserves_windows_line_endings()
+    {
+        let text = "[A]\r\nK=1\r\nOther=x\r\n";
+        let outcome = apply_line_patches(
+            text,
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A"))],
+        );
+        assert_eq!(outcome.text, "[A]\r\nK=2\r\nOther=x\r\n");
+
+        // A CRLF file without a final newline stays without one.
+        let outcome = apply_line_patches(
+            "[A]\r\nK=1",
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A"))],
+        );
+        assert_eq!(outcome.text, "[A]\r\nK=2");
+
+        // A mixed set-key batch uses the fast path and must preserve CRLF too.
+        let outcome = apply_line_patches(
+            "[A]\r\nK=1\r\nJ=1\r\n",
+            &[
+                key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A")),
+                key_patch(PatchOperation::SetKey, "J", Some("2"), Some("A")),
+            ],
+        );
+        assert_eq!(outcome.text, "[A]\r\nK=2\r\nJ=2\r\n");
     }
 
     #[test]

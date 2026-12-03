@@ -4002,6 +4002,22 @@ or refactor cannot silently drop lines.
 
 Tests 653 unit + 61 smoke; clippy 0; gate 397.
 
+### F169. Patching a Windows config silently rewrote its line endings
+
+`apply_line_patches` splits with `str::lines`, which strips a trailing `\r`,
+then joins with `\n`. Patching any CRLF config therefore rewrote every line
+ending in the file — a silent format change to user-owned state, even when only
+one key changed.
+
+The patcher now records whether the input uses CRLF and joins (and terminates)
+with that convention; a file without a final newline still gets none. Verified
+on the real FusionFix `GTAIV.EFLC.FusionFix.ini`: a one-key mix keeps all 35
+CRLF endings and preserves the line's spacing (`AimingZoomFix = 9`). The fast
+`set-key` path and the mixed path both honour the convention; unit tests cover
+CRLF with and without a final newline.
+
+Tests 654 unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

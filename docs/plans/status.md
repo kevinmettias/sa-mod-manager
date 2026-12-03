@@ -4021,3 +4021,8 @@ The coverage inventory (`docs/plans/coverage.md`) was refreshed to the current
 measured gates: SA 3/4/1/3 with 43 runtime files and 9 owner-gated journals, V
 3/4/1/3, IV 4/3/1/3, SR2 6/2/0/3, SR3 7/1/0/3, plus plan reproduction counts
 and the F165 owner-gated list.
+
+Patch application now preserves Windows line endings: a CRLF config stays CRLF
+(with or without a final newline) instead of being silently converted to LF.
+Verified on the real FusionFix ini (all 35 CRLF endings and value spacing
+kept). Tests 654 unit + 61 smoke; clippy 0; gate 397.
