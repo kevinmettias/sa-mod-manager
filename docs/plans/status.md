@@ -4220,3 +4220,9 @@ stays 397. Tests 672 unit + 69 smoke; clippy 0.
 `configs` no longer lists folder metadata: the eight real `desktop.ini` files in
 the SA profile are skipped, taking the list from 128 to 120 while IV/V are
 unchanged. Tests 672 unit + 69 smoke; clippy 0; gate 397.
+
+Preset mixing dedupes a repeated overlay key to its last (effective)
+occurrence before comparing: mixing the real ethmods enblighting.fx.ini
+(`Clouds - Coverage` twice) into a base already at the effective value now
+applies nothing instead of patching the shadowed value. Tests 673 unit + 69
+smoke; clippy 0; gate 397.

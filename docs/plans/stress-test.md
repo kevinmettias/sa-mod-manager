@@ -4586,6 +4586,25 @@ smoke fixture now includes a desktop.ini and asserts it is not listed.
 
 Tests 672 unit + 69 smoke; clippy 0; gate 397.
 
+### F199. A repeated overlay key could flip a mix whose effective value matched
+
+`parse_preset` returns every occurrence of a repeated key, but
+`selected_mix_patches` iterated all of them and compared each against the
+base's effective (last) value. The real ethmods `enblighting.fx.ini` repeats
+`Clouds - Coverage` (0.0 at line 14, 0.4 at line 52): mixing that preset into a
+base whose effective value is already 0.4 compared the shadowed 0.0 against the
+base and emitted a patch setting every base occurrence to 0.0 — changing the
+effective setting although both files agreed on 0.4. `diff_presets` already kept
+the last occurrence; only the mixer did not.
+
+The mixer now dedupes the overlay by section/key, keeping the last occurrence,
+before comparing and emitting patches. Verified with the real files: the
+ethmods overlay into a base at 0.4 applies 0 patches (was 1×0.0), while into
+SA_DirectX's 0.35 it applies one patch with the effective 0.4. A unit test
+covers identical effective settings, a repeated base, and a real change.
+
+Tests 673 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -300,9 +300,17 @@ pub(crate) fn selected_mix_patches(
         .into_iter()
         .map(|entry| (entry_match_key(&entry), entry))
         .collect();
+    // A file may repeat a key; the last occurrence is the effective setting.
+    // Comparing an earlier, shadowed occurrence against the base's effective
+    // value would emit a patch that changes a key whose effective value already
+    // matches (a real ENB shader file repeats `Clouds - Coverage`).
+    let overlay_by_id: BTreeMap<String, PresetEntry> = overlay
+        .iter()
+        .map(|entry| (entry_match_key(entry), entry.clone()))
+        .collect();
     let mut patches = Vec::new();
     let mut used_selectors: BTreeSet<String> = BTreeSet::new();
-    for entry in overlay
+    for entry in overlay_by_id.values()
     {
         let id = entry_match_key(entry);
         let matched_base = base_by_id.get(&id);
@@ -748,6 +756,34 @@ mod diff_tests
             outcome.text.contains("CC: Gamma=0.85"),
             "unselected parameters stay: {}",
             outcome.text
+        );
+    }
+
+    #[test]
+    fn a_repeated_overlay_key_mixes_its_effective_value_once()
+    {
+        // The real ethmods enblighting.fx.ini repeats `Clouds - Coverage`; the
+        // last occurrence is the effective setting.
+        let base = "[A]\nClouds - Coverage=0.4\n";
+        let overlay = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.4\n");
+        let (patches, _) = selected_mix_patches(base, &overlay, &[]);
+        assert!(patches.is_empty(), "the effective value matches: {patches:?}");
+
+        let base_repeated = "[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.4\n";
+        let (patches, _) = selected_mix_patches(base_repeated, &overlay, &[]);
+        assert!(
+            patches.is_empty(),
+            "identical effective settings do not patch: {patches:?}"
+        );
+
+        let changed = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.9\n");
+        let (patches, _) = selected_mix_patches(base, &changed, &[]);
+        assert_eq!(patches.len(), 1);
+        assert_eq!(patches[0].value.as_deref(), Some("0.9"));
+        let outcome = apply_line_patches(base_repeated, &patches);
+        assert_eq!(
+            outcome.text, "[A]\nClouds - Coverage=0.9\nClouds - Coverage=0.9\n",
+            "every base occurrence follows the effective overlay value"
         );
     }
 
