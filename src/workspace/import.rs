@@ -157,6 +157,29 @@ pub(crate) fn import_package_with_options(
     }
     replace_import_source(&source_root, &staged_source, &package_id)?;
 
+    // A package that carries archives inside it was analysed while the nested
+    // payload was still opaque, so its plan describes the carrier rather than
+    // the content. Extraction flattens those archives; re-analyse the deployed
+    // source so the roots describe what a run will actually copy. The package
+    // path (and therefore the id) stays the imported one.
+    let nested = report
+        .entries
+        .iter()
+        .any(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path));
+    let (report, plan) = if nested
+    {
+        let mut refreshed = analyze_package(&source_root, &options.game_root)?;
+        refreshed.package = report.package.clone();
+        let mut refreshed_options = options.clone();
+        refreshed_options.includes = plan.included_options.iter().cloned().collect();
+        let refreshed_plan = build_install_plan(&refreshed, &refreshed_options);
+        (refreshed, refreshed_plan)
+    }
+    else
+    {
+        (report, plan)
+    };
+
     write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");

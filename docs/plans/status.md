@@ -4520,3 +4520,9 @@ SA-scoped. Tests 726 unit + 70 smoke; clippy 0; gate 395.
 single-player|online`), so the field the gate asks the owner to declare is
 visible where the profile is inspected. Real IV reads `online : unspecified`.
 Tests 726 unit + 71 smoke; clippy 0; gate 395.
+
+Packages that carry their payload in a nested archive now import from the
+extracted source: the real `gta_iv_sprint_in_interiors` re-imported with its
+three `pc`/`TBoGT/pc`/`TLAD/pc` roots instead of none (review and membership
+preserved; only its standalone "FORGOT THIS ONE" IDE stays manual). A synthetic
+nested-zip smoke test covers it. Tests 726 unit + 72 smoke; clippy 0; gate 395.

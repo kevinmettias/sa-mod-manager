@@ -617,3 +617,64 @@ fn profile_show_names_the_online_policy()
     assert!(shown.contains("online : online"), "{shown}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A package carrying an archive inside it is opaque to the archive listing;
+/// extraction flattens the inner payload, and the import must plan from the
+/// deployed source rather than record the carrier as a manual step.
+#[test]
+fn a_nested_archive_package_imports_its_flattened_content()
+{
+    use std::io::Write;
+    let root = temp_root("nested-import");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+
+    let inner = root.join("inner.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&inner).expect("create inner"));
+    zip.start_file(
+        "CLEO/nested.cs",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .expect("start inner");
+    zip.write_all(b"script").expect("write inner");
+    zip.finish().expect("finish inner");
+
+    let outer = root.join("outer.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&outer).expect("create outer"));
+    zip.start_file(
+        "Pack/inner.zip",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .expect("start outer");
+    zip.write_all(&fs::read(&inner).expect("read inner"))
+        .expect("write outer");
+    zip.finish().expect("finish outer");
+
+    run(
+        &root,
+        &["import", outer.to_str().expect("outer path"), "--game", &game],
+    );
+    let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
+    let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).expect("parse mods");
+    let id = listed[0]["id"].as_str().expect("mod id");
+    let config: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(
+            root.join(".sa-mod-manager")
+                .join("mods")
+                .join(id)
+                .join("mod.json"),
+        )
+        .expect("read config"),
+    )
+    .expect("parse config");
+    let roots = config["install_roots"].as_array().expect("roots");
+    assert_eq!(roots.len(), 1, "the flattened CLEO folder is a root: {config}");
+    assert_eq!(roots[0]["source"], "Pack/CLEO");
+    assert_eq!(roots[0]["target"], "CLEO");
+    assert!(
+        config["manual_payloads"].as_array().expect("steps").is_empty(),
+        "the carrier is no longer a manual step: {config}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

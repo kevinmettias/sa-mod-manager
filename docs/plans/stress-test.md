@@ -5677,3 +5677,23 @@ reads `online : unspecified`; a smoke test covers the unspecified → online
 transition after `profile-online`.
 
 Tests 726 unit + 71 smoke; clippy 0; gate 395.
+
+### F249. A package that carried its payload inside another archive imported empty
+
+`gta_iv_sprint_in_interiors` imported with `shape: wrapper-folder`, 84 files in
+the library, and **no install roots** — preflight called it "enabled but has no
+install roots or manual steps". The outer zip contains a nested
+`Sprint In Interiors -by Scott1.zip`; extraction flattens it (the library
+source held the real `pc/`, `TBoGT/pc` and `TLAD/pc` trees), but import planned
+from the archive listing, where the payload was still an opaque `.zip`. The
+carrier itself was recorded as a manual step.
+
+Import now re-analyses the deployed library source when the original listing
+contained a nested archive, keeps the imported package path and id, and
+rebuilds the plan from that analysis. The real package re-imported with three
+roots (`pc`, `TBoGT/pc`, `TLAD/pc`), review `auto` and profile membership
+preserved; only the readme's standalone "FORGOT THIS ONE" interior IDE remains
+a manual step. A synthetic nested-zip smoke test covers the cycle, and IV's
+manual-step count moves 292 → 293.
+
+Tests 726 unit + 72 smoke; clippy 0; gate 395.
