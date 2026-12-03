@@ -4492,3 +4492,8 @@ not provide says `(not provided by <mod>)` instead of implying the mod was
 expected to carry it. A real IV texture-family composition was also run end to
 end (six files, provenance manifest, README; probe removed). Tests 722 unit +
 70 smoke; clippy 0; gate 395.
+
+The gate's conflict rung now surfaces copy/step collisions — files one mod
+copies and another's external step overwrites (V 3, IV 4) — naming the target,
+the copier and the step writer in the evidence. Tests 723 unit + 70 smoke;
+clippy 0; gate 395.

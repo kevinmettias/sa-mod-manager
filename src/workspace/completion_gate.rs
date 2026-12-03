@@ -1,7 +1,8 @@
 use crate::prelude::{
     AppError, BTreeSet, DeployEvidence, Path, SavePolicyOverrides, Serialize,
     collect_declared_requirements, collect_bootstrap_plan,
-    collect_profile_conflict_report, latest_deploy_evidence, profile_manifest_hash, read_deploy_history,
+    collect_cross_kind_collisions, collect_profile_conflict_report, latest_deploy_evidence,
+    profile_manifest_hash, read_deploy_history,
     suggest_step_choices,
     read_mod_config_json, read_run_outcome_for_journal, resolve_save_policy,
     state_directory, unix_now,
@@ -279,6 +280,30 @@ fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) ->
 /// One line per undecided external-tool target: who can write it and which
 /// provider the current load order would pick, so the rung carries the decision
 /// rather than only its count.
+/// One line per file a copy and an external-tool step both claim: the copy
+/// lands first and the step overwrites it, so the owner must apply one.
+fn cross_kind_evidence(
+    collisions: &[crate::workspace::compat::CrossKindCollision],
+    limit: usize,
+) -> Vec<String>
+{
+    return capped_evidence(
+        collisions
+            .iter()
+            .map(|collision| {
+                format!(
+                    "{} (copied: {}; step: {})",
+                    collision.target,
+                    collision.copies.join(", "),
+                    collision.steps.join(", ")
+                )
+            })
+            .collect(),
+        limit,
+        "copy/step collision(s); run `conflicts` for the full list",
+    );
+}
+
 fn step_suggestion_evidence(
     suggestions: &[crate::workspace::compat::StepSuggestion],
     limit: usize,
@@ -434,6 +459,7 @@ fn collect_conflict_item(
     // must not call that resolved, and it names the targets and the decision
     // command rather than only a count.
     let steps = suggest_step_choices(game_root, profile_name)?;
+    let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
     // A shared target a run never copies (the game executable, a loader proxy,
     // save data) or a documentation-only file is not an unresolved overwrite:
     // neither holds the gate at attention on its own, but both stay named in
@@ -474,6 +500,8 @@ fn collect_conflict_item(
     detail.push_str("; `conflicts --diff` explains the reviewed ones");
     let files_need_review = !copyable.is_empty();
     let steps_need_review = steps.undecided > 0;
+    let cross_need_review = !cross_kind.is_empty();
+    let needs_review = files_need_review || steps_need_review || cross_need_review;
     if steps_need_review
     {
         detail.push_str(&format!(
@@ -487,6 +515,13 @@ fn collect_conflict_item(
             report.shadowed.len()
         ));
     }
+    if !cross_kind.is_empty()
+    {
+        detail.push_str(&format!(
+            "; {} copy/step collision(s) (the step overwrites the copy)",
+            cross_kind.len()
+        ));
+    }
     let mut evidence = capped_evidence(
         copyable
             .iter()
@@ -496,6 +531,7 @@ fn collect_conflict_item(
         "conflicting target(s); run `conflicts` for the full list",
     );
     evidence.extend(step_suggestion_evidence(&steps.suggestions, 5));
+    evidence.extend(cross_kind_evidence(&cross_kind, 5));
     evidence.extend(capped_evidence(
         report
             .shadowed
@@ -513,7 +549,7 @@ fn collect_conflict_item(
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),
-        status: if files_need_review || steps_need_review
+        status: if needs_review
         {
             GateStatus::Attention
         }
@@ -1079,6 +1115,22 @@ mod tests
             Vec::<String>::new(),
             "a decided profile adds no external-step lines"
         );
+    }
+
+    #[test]
+    fn cross_kind_collisions_name_the_copier_and_the_step_writer()
+    {
+        let collision = crate::workspace::compat::CrossKindCollision {
+            target: "enbseries.ini".to_string(),
+            copies: vec!["presets".to_string()],
+            steps: vec!["quantv".to_string()],
+            chosen: None,
+        };
+        let evidence = cross_kind_evidence(&[collision], 5);
+        assert_eq!(evidence.len(), 1);
+        assert!(evidence[0].contains("enbseries.ini"), "{evidence:?}");
+        assert!(evidence[0].contains("copied: presets"), "{evidence:?}");
+        assert!(evidence[0].contains("step: quantv"), "{evidence:?}");
     }
 
     #[test]

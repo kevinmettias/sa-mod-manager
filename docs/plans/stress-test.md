@@ -5581,3 +5581,21 @@ texture files written under their targets, a provenance manifest, and a
 README; the probe output was removed afterwards.
 
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+### F244. The gate hid copy/step collisions it already knew about
+
+The V and IV `conflicts` commands list files a copy and an external-tool step
+both claim (`enbseries.ini` copied by the ReShade presets, written by QUANTV;
+`materialFx.dat` copied by Bullet Penetration, written by Rivers of Blood), but
+the completion gate's conflict rung counted only copied-file conflicts,
+undecided external targets and shadowed packages. The 3 V and 4 IV collisions
+were invisible in the report the owner reads before a run.
+
+The rung now calls the cross-kind collector, adds
+`N copy/step collision(s) (the step overwrites the copy)` to the detail, and
+lists each target with its copier and step writer (capped by the shared
+`… N more` helper). A unit test covers the line format. Real V reads
+`enbseries.ini (copied: inter_reshade_presets_pack_2023; step:
+quantv_singleplayer_21-12-30)`, and IV names its four Riverside/Enb targets.
+
+Tests 723 unit + 70 smoke; clippy 0; gate 395.
