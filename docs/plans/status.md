@@ -3310,3 +3310,15 @@ contains that operation. No roots were refreshed — the other 33 preview
 differences are planner-version drift requiring per-package review; recorded
 next steps include the Mod Loader's own ASI bootstrap placement and generic
 usage prose. Tests 584 unit + 50 smoke; clippy 0; gate 397.
+
+The ModLoader ASI is now runtime layer at the game root. `modloader.asi` had
+matched the detector's "`.asi` path contains modloader" content rule before the
+loader-proxy rule, so the Mod Loader package previewed `modloader.asi ->
+modloader/100_…` — a loader the ASI loader cannot find before the loader tree
+exists. The file is now in the runtime loader list, and the runtime-layer
+detector runs first; nested mod ASIs are unaffected because only the exact
+loader file name matches. Real evidence: the Mod Loader dry run reads
+`modloader.asi -> <game root>, kind: bootstrap` plus `modloader/.data ->
+modloader/100_…`; SA Essentials puts `modloader.asi`/`vorbisFile.dll`/
+`vorbisHooked.dll` at the root. Detector and analysis tests cover the placement.
+Tests 585 unit + 50 smoke; clippy 0; gate 397.

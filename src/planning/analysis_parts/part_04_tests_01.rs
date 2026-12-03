@@ -1258,3 +1258,46 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_modloader_asi_is_a_bootstrap_root_not_loader_content()
+    {
+        let root = test_root("loader_asi_root");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("loader.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("modloader.asi", "asi"),
+                ("modloader/.data/config.txt", "data"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let loader = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.eq_ignore_ascii_case("modloader.asi"))
+            .expect("the loader ASI is planned");
+        assert_eq!(
+            loader.target_root, root,
+            "an ASI loader must find the ModLoader ASI at the game root"
+        );
+        assert!(
+            plan.operations.iter().all(|operation| {
+                !operation.source_root.eq_ignore_ascii_case("modloader.asi")
+                    || !operation.target_root.starts_with(root.join("modloader"))
+            }),
+            "the loader itself is never installed inside its own loader folder"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

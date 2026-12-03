@@ -2312,3 +2312,28 @@ Mod Loader's own `modloader.asi` should be bootstrap content at the game root
 `modloader/<mod>`; and generic usage prose ("To install a mod in Mod Loader…")
 still parses as copy lines, though those resolve to the same loader folder and
 did not change a plan. Tests 584 unit + 50 smoke; clippy 0; gate 397.
+
+### F101. The ModLoader ASI was planned inside the loader folder it creates (fixed)
+
+F100's audit left one recorded issue: the Mod Loader package's own
+`modloader.asi` previewed into `modloader/100_mod_loader_…`. The detector had
+an explicit rule that any `.asi` whose path contains "modloader" is ModLoader
+content, and it ran before the runtime-layer detector that sends known loader
+files to the game root. That destination cannot work: the ASI loader must find
+the ModLoader ASI at the game root before `modloader/` can do anything.
+
+`modloader.asi` now belongs to the runtime loader list, and the runtime-layer
+check runs before the ModLoader-content check. Nested mod ASIs are not named
+`modloader.asi`, so they still route to loader content; the rule is about the
+loader file itself, not a package. Real evidence: the Mod Loader preview now
+reads `modloader.asi -> <game root>, kind: bootstrap` plus
+`modloader/.data -> modloader/100_…`, and SA Essentials places `modloader.asi`,
+`vorbisFile.dll` and `vorbisHooked.dll` at the root. Because `F95` already
+sends runtime files to the root, bootstrap plans and installs agree without a
+second rule. The risk text now says "loader/proxy runtime files" instead of
+"DLL files", since one of them is an ASI.
+
+Tests: the detector test asserts `modloader.asi` is a game-root candidate, and
+an analysis/build test asserts the plan's loader operation targets the root and
+never its own `modloader/` folder. Tests 585 unit + 50 smoke; clippy 0;
+gate 397.

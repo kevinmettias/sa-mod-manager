@@ -94,6 +94,13 @@ mod tests
         assert_eq!(candidate.source_root, "vorbisFile.dll");
         assert_eq!(candidate.target_strategy, "game root");
 
+        // The ModLoader ASI is the loader itself: an ASI loader must find it at
+        // the game root before `modloader/` can do anything.
+        let loader_asi = detect_install_candidate("modloader.asi", 100, None)
+            .expect("the ModLoader ASI is the loader");
+        assert_eq!(loader_asi.source_root, "modloader.asi");
+        assert_eq!(loader_asi.target_strategy, "game root");
+
         // A DLL inside a subfolder is not the root loader and must not be
         // promoted to a game-root bootstrap step.
         let nested = detect_install_candidate("wrapper/vorbisFile.dll", 100, None);

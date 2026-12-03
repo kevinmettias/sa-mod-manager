@@ -136,7 +136,7 @@ pub(crate) fn classify_risk(lower: &str, risks: &mut BTreeSet<String>)
     let file_name = lower.rsplit('/').next().unwrap_or(lower);
     if crate::constants::loader_proxy_file_names().contains(&file_name)
     {
-        let risk = "contains loader/proxy DLL files".to_string();
+        let risk = "contains loader/proxy runtime files".to_string();
         risks.insert(risk);
     }
     if lower == "assembly.xml" || lower.ends_with("/assembly.xml")

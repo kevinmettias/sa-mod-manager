@@ -22,14 +22,18 @@ pub(crate) fn detect_install_candidate(
         size,
         adapter,
     };
-    let mut candidate = detect_modloader_candidate(&detection)
+    // The runtime layer is checked first: `modloader.asi` is the loader an ASI
+    // loader must find at the game root, not content for the `modloader/` tree
+    // it creates. Nested mod ASIs are not named `modloader.asi`, so they still
+    // route to loader content below.
+    let mut candidate = detect_loader_proxy_candidate(&detection)
+        .or_else(|| detect_modloader_candidate(&detection))
         .or_else(|| detect_cleo_plugin_candidate(&detection))
         .or_else(|| detect_cleo_modules_candidate(&detection))
         .or_else(|| detect_cleo_saves_candidate(&detection))
         .or_else(|| detect_cleo_text_candidate(&detection))
         .or_else(|| detect_cleo_candidate(&detection))
         .or_else(|| detect_asi_candidate(&detection))
-        .or_else(|| detect_loader_proxy_candidate(&detection))
         .or_else(|| detect_scripts_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))
@@ -343,7 +347,7 @@ fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> Option<Insta
     component_paths.insert(Component::Asi);
     let mut notes = BTreeSet::new();
     notes.insert(
-        "Loader/proxy DLL is part of the game runtime; install it only as an explicit bootstrap step"
+        "Loader/proxy runtime file is part of the game runtime; install it only as an explicit bootstrap step"
             .to_string(),
     );
     let metadata = CandidateMetadata { component_paths, notes };

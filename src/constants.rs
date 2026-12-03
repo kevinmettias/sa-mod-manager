@@ -35,13 +35,16 @@ pub(crate) fn cleo_script_suffixes() -> Vec<String>
         .collect();
 }
 
-/// DLL names that ARE the runtime layer (an ASI loader or a proxy shim the
-/// executable loads) rather than mod content. They belong at the game root and
-/// are installed only as an explicit bootstrap step, never as ordinary mod
-/// files. Compared case-insensitively against the file name.
+/// File names that ARE the runtime layer (a DLL proxy shim the executable
+/// loads, or the ModLoader ASI itself, which an ASI loader must load from the
+/// game root before `modloader/` exists) rather than mod content. They belong
+/// at the game root and are installed only as an explicit bootstrap step,
+/// never as ordinary mod files. Compared case-insensitively against the file
+/// name.
 pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
 {
     return &[
+        "modloader.asi",
         "vorbisfile.dll",
         "vorbishooked.dll",
         "dinput8.dll",
