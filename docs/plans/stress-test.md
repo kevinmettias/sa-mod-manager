@@ -5521,3 +5521,27 @@ package-level (shared by profiles); `profile-root` is still the per-profile
 switch and `--include` still works at import.
 
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+### F241. An unselected option's folder masqueraded as deployable manual content
+
+Selecting an option and clearing it again (F240) refreshed enbseries from the
+library source. The fresh plan recorded the unselected `WrapperVersion` folder
+as a manual-placement step, and preflight's "installs nothing" test only asked
+whether *any* manual payload existed. The package still contributed no root,
+but it stopped being called out as option-only. HD Ten Green Bottles had the
+same shape: its only "content" was a step inside an unselected option.
+
+A manual payload inside an option folder the package has not selected no
+longer counts as deployable content — the step applies only if that option is
+chosen. The no-content warning now fires for HD Ten Green Bottles, the
+preflight fixture covers a step inside an unselected option, and the warning
+names the new fix first: ``Select one with `option <mod-id> <option> on`
+(choices: …)``, then the re-import alternative.
+
+enbseries itself keeps a second step (`enbhelper`) that is not structurally
+inside an option folder, so it is reported as needing manual steps rather than
+as option-only; its option choice remains listed in `mod info`. Real SA now
+measures 48 manual steps across 14 packages (was 46/13) and the capped
+requirements list reads `… 9 more package(s)`.
+
+Tests 722 unit + 70 smoke; clippy 0; gate 395.

@@ -271,7 +271,12 @@ pub(crate) fn preflight_profile_verified(
                 config.id
             ));
         }
-        if deployable_roots == 0 && config.manual_payloads.is_empty()
+        let deployable_steps = config
+            .manual_payloads
+            .iter()
+            .filter(|payload| !payload_inside_unselected_option(&config, payload))
+            .count();
+        if deployable_roots == 0 && deployable_steps == 0
         {
             push_no_content_warning(&mut outcome, &config);
         }
@@ -813,10 +818,8 @@ fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &ModConfigJso
         .collect::<Vec<_>>()
         .join(", ");
     outcome.warnings.push(format!(
-        "{} is enabled but installs nothing: all of its content is under option folders and none is selected. Re-import {} choosing one of {} (or --all-options)",
-        config.id,
-        config.package.display(),
-        sample
+        "{} is enabled but installs nothing: all of its content is under option folders and none is selected. Select one with `option {} <option> on` (choices: {}), or re-import {} with --include <option> (or --all-options)",
+        config.id, config.id, sample, config.package.display()
     ));
 }
 
@@ -853,6 +856,23 @@ fn manual_step_alternative_note(config: &ModConfigJson) -> String
 fn path_matches_option(path: &str, option: &str) -> bool
 {
     return path == option || path.starts_with(&format!("{option}/"));
+}
+
+/// Whether a manual payload lives inside an option folder the package has not
+/// selected. Such a step applies only if that option is chosen, so it does not
+/// make an otherwise empty package deployable today.
+fn payload_inside_unselected_option(config: &ModConfigJson, payload: &ManualPayload) -> bool
+{
+    let path = normalize_path(&payload.path).to_ascii_lowercase();
+    let selected: BTreeSet<String> = config
+        .included_options
+        .iter()
+        .map(|option| normalize_path(option).to_ascii_lowercase())
+        .collect();
+    return config.available_options.iter().any(|option| {
+        let option = normalize_path(option).to_ascii_lowercase();
+        !option.is_empty() && !selected.contains(&option) && path_matches_option(&path, &option)
+    });
 }
 
 #[cfg(test)]
@@ -1420,7 +1440,7 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +"]}}"#,
+                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +"],"manual_payloads":[{{"path":"720p","tool":"manual placement","reason":"unrecognised option content"}}]}}"#,
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -1444,6 +1464,14 @@ mod tests
                 warning.contains("installs nothing") && warning.contains("720p")
             }),
             "an option-only mod with no selection is called out: {:?}",
+            report.warnings
+        );
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("option font <option> on")),
+            "the warning names the command that fixes it: {:?}",
             report.warnings
         );
         fs::remove_dir_all(&root).expect("remove fixture");

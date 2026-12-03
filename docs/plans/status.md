@@ -4473,3 +4473,10 @@ Option-only packages can now be configured without re-importing: `option
 and preserves enabled/review/order. The real enbseries round trip records
 `AsiVersion -> .` and clears it again; a smoke fixture covers the cycle.
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+Preflight no longer counts a manual step inside an unselected option folder as
+deployable content, so option-only packages keep their `installs nothing`
+warning even when the fresh plan records option-folder steps (HD Ten Green
+Bottles). That warning now names `option <mod-id> <option> on` first, then the
+re-import alternative. SA re-measures 48 manual steps across 14 packages.
+Tests 722 unit + 70 smoke; clippy 0; gate 395.
