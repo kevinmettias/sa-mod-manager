@@ -110,6 +110,22 @@ fn entry_id(entry: &PresetEntry) -> String
     };
 }
 
+/// Case-insensitive identity used to compare a setting across config files:
+/// INI sections and keys are conventionally case-insensitive, so
+/// `DefaultCameraAngleInTLAD` and `DefaultCameraAngleInTLaD` are one setting.
+fn entry_match_key(entry: &PresetEntry) -> String
+{
+    return match &entry.section
+    {
+        Some(section) => format!(
+            "{}/{}",
+            section.to_ascii_lowercase(),
+            entry.key.to_ascii_lowercase()
+        ),
+        None => entry.key.to_ascii_lowercase(),
+    };
+}
+
 /// Whether a `--only` selector names this entry. A selector may be
 /// `Section/Key`, a bare `Key` that matches in any section, `Section/*` for
 /// every setting in one section (adding keys the base lacks), or `*` for
@@ -122,14 +138,24 @@ fn selector_matches(selector: &str, entry: &PresetEntry) -> bool
     }
     if let Some(section) = selector.strip_suffix("/*")
     {
-        return entry.section.as_deref() == Some(section);
+        return entry
+            .section
+            .as_deref()
+            .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section));
     }
-    if entry.key == selector
+    if entry.key.eq_ignore_ascii_case(selector)
     {
         return true;
     }
-    return entry.section.as_deref() == selector.rsplit_once('/').map(|(section, _)| section)
-        && selector.ends_with(&format!("/{}", entry.key));
+    let Some((section, key)) = selector.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entry
+        .section
+        .as_deref()
+        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(section))
+        && entry.key.eq_ignore_ascii_case(key);
 }
 
 const PRESET_MIX_PLAN_VERSION: u32 = 1;
@@ -261,18 +287,19 @@ pub(crate) fn selected_mix_patches(
     selectors: &[String],
 ) -> (Vec<LinePatch>, Vec<String>)
 {
-    let base_values: BTreeMap<String, String> = parse_preset(base_text)
+    let base_by_id: BTreeMap<String, PresetEntry> = parse_preset(base_text)
         .into_iter()
-        .map(|entry| (entry_id(&entry), entry.value))
+        .map(|entry| (entry_match_key(&entry), entry))
         .collect();
     let mut patches = Vec::new();
     let mut used_selectors: BTreeSet<String> = BTreeSet::new();
     for entry in overlay
     {
-        let id = entry_id(entry);
+        let id = entry_match_key(entry);
+        let matched_base = base_by_id.get(&id);
         let selected = if selectors.is_empty()
         {
-            base_values.contains_key(&id)
+            matched_base.is_some()
         }
         else
         {
@@ -291,17 +318,22 @@ pub(crate) fn selected_mix_patches(
                 used_selectors.insert(selector.clone());
             }
         }
-        if base_values.get(&id) == Some(&entry.value)
+        if matched_base.is_some_and(|base| base.value == entry.value)
         {
             continue;
         }
+        // Prefer the base file's spelling so the patch edits the existing
+        // line; an overlay-only key keeps its own section/key.
+        let (section, key) = matched_base
+            .map(|base| (base.section.clone(), base.key.clone()))
+            .unwrap_or_else(|| (entry.section.clone(), entry.key.clone()));
         patches.push(LinePatch {
             operation: PatchOperation::SetKey,
             match_text: None,
             line: None,
-            key: Some(entry.key.clone()),
+            key: Some(key),
             value: Some(entry.value.clone()),
-            section: entry.section.clone(),
+            section,
         });
     }
     let unmatched_selectors: Vec<String> = selectors
@@ -342,11 +374,11 @@ pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<Pres
     let base_entries = parse_preset(base_text);
     let base_by_id: BTreeMap<String, PresetEntry> = base_entries
         .into_iter()
-        .map(|entry| (entry_id(&entry), entry))
+        .map(|entry| (entry_match_key(&entry), entry))
         .collect();
     let overlay_by_id: BTreeMap<String, PresetEntry> = overlay
         .iter()
-        .map(|entry| (entry_id(entry), entry.clone()))
+        .map(|entry| (entry_match_key(entry), entry.clone()))
         .collect();
     let mut identities: BTreeSet<String> = base_by_id.keys().cloned().collect();
     identities.extend(overlay_by_id.keys().cloned());
@@ -365,7 +397,7 @@ pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<Pres
             continue;
         };
         differences.push(PresetDifference {
-            identity: identity.clone(),
+            identity: entry_id(template),
             key: template.key.clone(),
             section: template.section.clone(),
             base: base.map(|entry| PresetValueAt {
@@ -495,6 +527,42 @@ mod tests
         let every = mix_presets(base, &overlay, &["*".to_string()]);
         assert!(every.text.contains("C=2"));
         assert!(every.unmatched_selectors.is_empty());
+    }
+
+    #[test]
+    fn config_sections_and_keys_match_case_insensitively()
+    {
+        let base = "[MAIN]
+AimingZoomFix=1
+[MISC]
+DefaultCameraAngleInTLAD=1
+";
+        let overlay = parse_preset(
+            "[main]
+aimingzoomfix=0
+[Misc]
+defaultcameraangleintlad=0
+",
+        );
+        let differences = diff_presets(base, &overlay);
+        assert_eq!(differences.len(), 2, "{differences:?}");
+        assert!(differences
+            .iter()
+            .all(|difference| difference.base.is_some() && difference.overlay.is_some()));
+
+        let mixed = mix_presets(
+            base,
+            &overlay,
+            &["misc/defaultcameraangleintlad".to_string()],
+        );
+        assert!(
+            mixed.text.contains("DefaultCameraAngleInTLAD=0"),
+            "the base spelling is patched: {}",
+            mixed.text
+        );
+        assert!(mixed.text.contains("AimingZoomFix=1"));
+        assert_eq!(mixed.applied, 1);
+        assert!(mixed.unmatched_selectors.is_empty());
     }
 
     #[test]

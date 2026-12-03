@@ -3892,6 +3892,24 @@ not imported dependencies: duplicating them into `mod.json` would create a
 second owner for the same state without a merge/staleness policy, so the report
 now names the requirement instead.
 
+### F164. Config keys differing only in case looked like separate settings
+
+FusionFix's real `GTAIV.EFLC.FusionFix.ini` uses `DefaultCameraAngleInTLAD` in
+one provider and `...TLaD` in another. INI sections and keys are
+case-insensitive, but preset identity was exact, so the diff showed two
+one-sided settings instead of one override, and a mix selector for one spelling
+missed the other.
+
+Preset comparison and mixing now use a case-insensitive section/key identity
+while preserving each file's spelling: diffs merge the variants into one
+override, and a mix patches the base file's own key spelling (an overlay-only
+key keeps its spelling). Selectors (`Section/Key`, a bare key, `Section/*`)
+match case-insensitively. Real evidence: the FusionFix diff now reports
+`[MISC] DefaultCameraAngleInTLaD: base=1 overlay=0`, and
+`preset mix-profile --only "misc/DefaultCameraAngleInTLAD" --dry-run` produces
+one operation. A unit test covers both. Tests 647 unit + 61 smoke; clippy 0;
+gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

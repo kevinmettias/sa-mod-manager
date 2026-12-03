@@ -3982,3 +3982,9 @@ generic `missing-mod`, so an uninstalled requirement is distinguishable from an
 ordinary ordering miss. LOOT requirements stay advisory ordering (not imported
 dependencies, which would duplicate LOOT-owned state without a merge policy).
 The load-order audit is closed. Tests 646 unit + 61 smoke; clippy 0; gate 397.
+
+Preset comparison and mixing are case-insensitive for sections and keys (INI
+semantics) while keeping each file's spelling: FusionFix's
+`DefaultCameraAngleInTLAD` / `...TLaD` now reads as one override, and a mix
+selector in either case patches the base file's own key. Tests 647 unit + 61
+smoke; clippy 0; gate 397.
