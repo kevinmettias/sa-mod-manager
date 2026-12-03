@@ -4170,3 +4170,9 @@ The support bundle's state report splits conflicts into functional, protected
 and documentation-only counts instead of one total, matching `conflicts`; the
 markdown summary says "File conflicts: N (P protected, D documentation-only)".
 Real SA bundle: 1/1/0. Tests 670 unit + 67 smoke; clippy 0; gate 397.
+
+The completion gate's conflict item now includes shared external-tool targets:
+undecided `.oiv` targets hold it at attention and are counted in the detail. On
+the real GTA V profile it reads "120 shared external-tool target(s), 120
+undecided" beside the file-conflict counts; IV/SA text is unchanged. Tests 670
+unit + 67 smoke; clippy 0; gate 397.

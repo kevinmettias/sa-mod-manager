@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, BTreeSet, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
-    collect_bootstrap_plan, collect_profile_conflicts, latest_deploy_evidence, read_deploy_history,
-    read_mod_config_json,
+    collect_bootstrap_plan, collect_mod_conflict_summary, collect_profile_conflicts,
+    latest_deploy_evidence, read_deploy_history, read_mod_config_json,
     resolve_save_policy, state_directory, unix_now,
 };
 use crate::prelude::{
@@ -342,6 +342,10 @@ fn collect_conflict_item(
 ) -> Result<(), AppError>
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    // External-tool steps write inside archives, so a profile can have no file
+    // conflicts while a hundred declared targets are still undecided; the gate
+    // must not call that resolved.
+    let steps = collect_mod_conflict_summary(game_root, profile_name)?.steps;
     // A shared target a run never copies (the game executable, a loader proxy,
     // save data) or a documentation-only file is not an unresolved overwrite:
     // neither holds the gate at attention on its own, but both stay named in
@@ -358,30 +362,37 @@ fn collect_conflict_item(
         .iter()
         .filter(|conflict| conflict.documentation)
         .count();
-    let detail = if protected == 0 && documentation == 0
+    let mut detail = if protected == 0 && documentation == 0
     {
-        format!(
-            "{} conflicting target(s); `conflicts --diff` explains the reviewed ones",
-            copyable.len()
-        )
+        format!("{} conflicting target(s)", copyable.len())
     }
     else
     {
         format!(
-            "{} conflicting target(s), {protected} protected, {documentation} documentation-only; `conflicts --diff` explains the reviewed ones",
+            "{} conflicting target(s), {protected} protected, {documentation} documentation-only",
             copyable.len()
         )
     };
+    if steps.shared > 0
+    {
+        detail.push_str(&format!(
+            "; {} shared external-tool target(s), {} undecided",
+            steps.shared, steps.undecided
+        ));
+    }
+    detail.push_str("; `conflicts --diff` explains the reviewed ones");
+    let files_need_review = !copyable.is_empty();
+    let steps_need_review = steps.undecided > 0;
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),
-        status: if copyable.is_empty()
+        status: if files_need_review || steps_need_review
         {
-            GateStatus::Ok
+            GateStatus::Attention
         }
         else
         {
-            GateStatus::Attention
+            GateStatus::Ok
         },
         detail,
         evidence: copyable

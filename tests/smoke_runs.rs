@@ -1058,6 +1058,25 @@ fn conflicts_json_reports_shared_external_tool_targets()
         "{warnings:?}"
     );
 
+    // The gate's conflict item counts the undecided external-tool targets even
+    // when the profile has no copied-file conflict.
+    let gate = run(&root, &["report", "gate", "targets", "--game", &game, "--json"]);
+    let gate: serde_json::Value =
+        serde_json::from_slice(&gate.stdout).expect("parse gate report");
+    let conflicts_item = gate["items"]
+        .as_array()
+        .expect("gate items")
+        .iter()
+        .find(|item| item["id"] == "conflicts")
+        .expect("conflicts gate item");
+    let detail = conflicts_item["detail"].as_str().expect("detail");
+    assert!(
+        detail.contains("shared external-tool target(s)"),
+        "{detail}"
+    );
+    assert!(detail.contains("undecided"), "{detail}");
+    assert_eq!(conflicts_item["status"], "attention", "{detail}");
+
     // Recording a choice silences the undecided warning and appears in reports.
     let target = "update/update.rpf::common/data/ai/weapons.meta";
     run(

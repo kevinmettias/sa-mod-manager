@@ -4441,6 +4441,26 @@ support bundle: `conflicts: 1, protected_conflicts: 1, documentation_conflicts:
 
 Tests 670 unit + 67 smoke; clippy 0; gate 397.
 
+### F191. The gate's conflict item ignored undecided external-tool targets
+
+The gate's "File and semantic conflicts explained" item counted copied-file
+conflicts only. The real GTA V profile has 1 functional file conflict (plus one
+documentation-only) but 120 shared external-tool targets that mods write inside
+`update.rpf`, all undecided, and the gate called the item `attention` without
+naming any of them; `collect_mod_conflict_summary` already computed that
+picture but the gate did not use it.
+
+The item now adds `collect_mod_conflict_summary`'s step counts: the detail names
+"{N} shared external-tool target(s), {M} undecided", and undecided steps hold
+the item at `attention` even when no copied file conflicts (the state the
+summary's own doc calls out). Verified on the real profiles: GTA V now reads
+"1 conflicting target(s), 0 protected, 1 documentation-only; 120 shared
+external-tool target(s), 120 undecided"; IV and SA keep their previous text. The
+`targets` smoke test asserts the gate detail and status with undecided `.oiv`
+targets.
+
+Tests 670 unit + 67 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
