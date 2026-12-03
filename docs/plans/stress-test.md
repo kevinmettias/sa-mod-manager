@@ -5802,3 +5802,22 @@ per-machine state, not a repo artifact; the read-only library inventory is the
 general fix.
 
 Tests 727 unit + 73 smoke; clippy 0; gate 395.
+
+### F255. A PC quality choice was eight manual steps because its folder names did not share a family
+
+HD Ten Green Bottles offers four payloads: Mobile HD/SD and PC HD/Low res.
+Only the mobile pair was detected as options: `PC/HD Version` keyed as a
+resolution family (leftover word "version") while
+`PC/Low res version(For weak PC's)` keyed as a quality tier, so the two PC
+alternatives were never siblings. All eight PC files became manual-placement
+steps and the owner could not choose the PC build at all.
+
+`variant_family_key` now treats a resolution spelling whose leftover words are
+only generic (`version`, `res`, `quality`, `texture`, `pack`, `mode`) as the
+same family as an explicit quality tier. The real package re-imported with
+four options — Mobile HD/SD and PC HD/Low res — and **zero** manual steps; its
+preflight now offers `option 1673904510_hd_ten_green_bottles <option> on` with
+the four choices. SA manual steps fall 53 → 45 (eight are now choices, not
+obligations).
+
+Tests 728 unit + 73 smoke; clippy 0; gate 395.

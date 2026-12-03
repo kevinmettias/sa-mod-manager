@@ -421,8 +421,15 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
             .copied()
             .filter(|token| !is_resolution(token))
             .collect();
+        let generic = remaining
+            .iter()
+            .all(|token| matches!(*token, "version" | "res" | "resolution" | "quality" | "texture" | "textures" | "pack" | "mode"));
         return Some(if remaining.is_empty() {
             "resolution".to_string()
+        } else if generic {
+            // "HD Version" beside "Low res version" is one quality choice, not
+            // two unrelated families.
+            "kind:quality".to_string()
         } else {
             remaining.join(" ")
         });
@@ -585,6 +592,18 @@ mod tests
         assert_eq!(
             human_datetime(RECENT_SAMPLE_UNIX),
             "2023-11-14 22:13:20 UTC"
+        );
+    }
+
+    #[test]
+    fn resolution_and_quality_spellings_share_one_choice_family()
+    {
+        let hd = variant_family_key("HD Version");
+        assert_eq!(hd, variant_family_key("Low res version(For weak PC's)"));
+        assert_ne!(
+            variant_family_key("HD Map"),
+            variant_family_key("HD Weapons"),
+            "distinct payload families stay apart"
         );
     }
 

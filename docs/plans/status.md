@@ -4560,3 +4560,9 @@ library's `steamapps/common`, naming supported installs and whether they are
 registered (real machine: 5 libraries, 6 installs). GTA V and SR3 were then
 registered from `G:/SteamLibrary`, so `steam status` reports all six with app
 ids and libraries. Tests 727 unit + 73 smoke; clippy 0; gate 395.
+
+Quality-variant detection now groups resolution and quality spellings that
+mean the same choice: HD Ten Green Bottles re-imported with four options
+(Mobile HD/SD, PC HD/Low res) instead of eight manual steps for the PC pair,
+and SA manual steps fall 53 → 45. Tests 728 unit + 73 smoke; clippy 0;
+gate 395.
