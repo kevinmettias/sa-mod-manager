@@ -1204,33 +1204,7 @@ fn special_k_logs_report(
         println!("{text}");
         return Ok(());
     }
-    if games.is_empty()
-    {
-        println!("no Special K game logs for registered installs");
-        return Ok(());
-    }
-    for game in &games
-    {
-        println!(
-            "{}: profile \"{}\" logs at {}",
-            game.instance_id, game.profile, game.log_folder
-        );
-        for file in &game.files
-        {
-            println!(
-                "  {}: {} byte(s), modified unix {}",
-                file.name, file.bytes, file.modified_unix
-            );
-        }
-        if !game.crash_tail.is_empty()
-        {
-            println!("  crash.log tail:");
-            for line in &game.crash_tail
-            {
-                println!("    {line}");
-            }
-        }
-    }
+    println!("{}", render_special_k_logs(&games));
     return Ok(());
 }
 
@@ -1305,11 +1279,7 @@ fn steam_status_report(json: bool) -> Result<(), AppError>
         println!("{text}");
         return Ok(());
     }
-    println!("steam: {} registered install(s)", statuses.len());
-    for status in &statuses
-    {
-        println!("  {}", steam_status_line(status));
-    }
+    println!("{}", render_steam_status(&statuses));
     return Ok(());
 }
 
@@ -1376,16 +1346,7 @@ fn steam_workshop_report(
         println!("{text}");
         return Ok(());
     }
-    println!(
-        "workshop app {app_id}: {} item(s), {} byte(s) in {}",
-        inventory.items.len(),
-        inventory.total_bytes,
-        inventory.library
-    );
-    for item in &inventory.items
-    {
-        println!("  {}", workshop_item_line(item));
-    }
+    println!("{}", render_workshop_inventory(&inventory));
     return Ok(());
 }
 

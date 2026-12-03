@@ -1360,17 +1360,7 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
         println!("{text}");
         return Ok(());
     }
-    println!(
-        "Special K: {} ({} blacklist, {} whitelist entry(ies), {} profile(s))",
-        status.root,
-        status.blacklist_entries,
-        status.whitelist_entries,
-        status.profile_games.len()
-    );
-    for instance in &status.instances
-    {
-        println!("  {}", special_k_status_line(instance));
-    }
+    println!("{}", render_special_k_status(&status));
     return Ok(());
 }
 

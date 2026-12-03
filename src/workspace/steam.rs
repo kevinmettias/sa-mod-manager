@@ -467,6 +467,36 @@ pub(crate) fn no_instances_error() -> AppError
     );
 }
 
+/// Text rendering for `steam status`; the CLI handles only JSON.
+pub(crate) fn render_steam_status(statuses: &[SteamGameStatus]) -> String
+{
+    let mut rows = vec![format!("steam: {} registered install(s)", statuses.len())];
+    for status in statuses
+    {
+        rows.push(format!("  {}", steam_status_line(status)));
+    }
+    return rows.join("
+");
+}
+
+/// Text rendering for `steam workshop`; the CLI handles only JSON.
+pub(crate) fn render_workshop_inventory(inventory: &WorkshopInventory) -> String
+{
+    let mut rows = vec![format!(
+        "workshop app {}: {} item(s), {} byte(s) in {}",
+        inventory.app_id,
+        inventory.items.len(),
+        inventory.total_bytes,
+        inventory.library
+    )];
+    for item in &inventory.items
+    {
+        rows.push(format!("  {}", workshop_item_line(item)));
+    }
+    return rows.join("
+");
+}
+
 #[cfg(test)]
 mod tests
 {

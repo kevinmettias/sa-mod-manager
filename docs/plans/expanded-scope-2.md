@@ -244,6 +244,8 @@ unknown-adapter case. Sub-asset and runtime layers remain future work.
   removing the preview's duplicate rule (the source of the F88 drift class).
   Second pass: `steam_instance_names` is the single mapping from Steam status
   rows to Special K profile-matching names (doctor, support bundle, `sk`).
+  Third pass: Steam and Special K report text moved into their modules
+  (`render_*`), leaving CLI handlers to parse and emit; output unchanged.
   The per-game completion gate is now measured: `report gate [profile] [--json]
   [--output path]` emits the review's checklist with measured statuses —
   inventory/review, manual requirements, runtime/bootstrap roots, preflight,

@@ -151,12 +151,13 @@ pub(crate) use online_policy::{
 };
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{
-    collect_steam_status, collect_workshop_inventory, no_instances_error, steam_status_line,
-    workshop_item_line,
+    collect_steam_status, collect_workshop_inventory, no_instances_error,
+    render_steam_status, render_workshop_inventory,
 };
 pub(crate) use special_k::{
     SteamInstanceNames, collect_special_k_logs, collect_special_k_status,
-    default_special_k_roots, special_k_status_line, steam_instance_names,
+    default_special_k_roots, render_special_k_logs, render_special_k_status,
+    steam_instance_names,
 };
 pub(crate) use profiles::{
     ProfileCopyRequest, ProfileRenameRequest, ProfileRootEnabledState, ProfileRootSelector,

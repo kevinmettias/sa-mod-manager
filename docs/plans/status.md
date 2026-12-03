@@ -3068,3 +3068,11 @@ providers), GTA IV 6 FusionFix/ENB DLLs all present with two of three d3d9
 providers identical. Read-only; nothing was installed. Unit test covers
 bootstrap-root files, identical and missing destinations. Tests 556 unit + 50
 smoke; clippy 0; gate 397.
+
+Consolidation pass: presentation left the CLI for the modules that own the
+data. `render_steam_status`, `render_workshop_inventory`,
+`render_special_k_status` and `render_special_k_logs` now format their
+reports, and the `steam`/`sk` handlers only parse arguments, emit JSON or print
+the rendered text. Real `sk status`, `sk logs` and `steam workshop` output is
+byte-for-byte what it was; the CLI parts regained ~85 lines for future
+commands. Tests 556 unit + 50 smoke; clippy 0; gate 397.
