@@ -203,3 +203,55 @@ mod tests
             "a longer name is ordinary content"
         );
     }
+
+    #[test]
+    fn a_parenthesized_quality_variant_is_a_selectable_option()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-paren-variant-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("source");
+        std::fs::create_dir_all(source.join("Main")).expect("create fixture");
+        std::fs::create_dir_all(source.join("(low textures)")).expect("create fixture");
+        std::fs::write(source.join("Main").join("x.txd"), b"high").expect("write fixture");
+        std::fs::write(source.join("(low textures)").join("x.txd"), b"low")
+            .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Installation:\nExtract the folder \"Main\" to your Modloader folder.\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option == "(low textures)"),
+            "a parenthesized quality variant is a choice: {:?}",
+            report.option_groups
+        );
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| !operation.source_root.contains("low textures")),
+            "the variant does not overwrite the chosen quality by default: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }

@@ -639,9 +639,7 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
         for index in 0..folder_count
         {
             let folder = parts[index];
-            let Some(key) = variant_family_key(folder) else {
-                continue;
-            };
+            let key = variant_family_key(folder);
             let parent = parts[..index].join("/");
             let full = if parent.is_empty()
             {
@@ -650,6 +648,19 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
             else
             {
                 format!("{parent}/{folder}")
+            };
+            // A parenthesized variant ("(low textures)") is an alternative to
+            // the payload beside it even when no same-family sibling exists;
+            // installing it silently would overwrite the chosen quality.
+            if key.is_some() && is_parenthesized_name(folder)
+            {
+                state.option_roots.insert(full.clone());
+                state.context_hints.insert(
+                    "a parenthesized variant folder is a selectable option".to_string(),
+                );
+            }
+            let Some(key) = key else {
+                continue;
             };
             families
                 .entry((parent, key))
@@ -924,6 +935,12 @@ fn is_overlay_source(
 
 /// Name key shared by sibling variant folders. `None` when the folder carries
 /// no variant marker, so ordinary folders are never treated as a choice.
+fn is_parenthesized_name(name: &str) -> bool
+{
+    let trimmed = name.trim();
+    return trimmed.starts_with('(') && trimmed.ends_with(')');
+}
+
 fn variant_family_key(folder: &str) -> Option<String>
 {
     let lower = folder.to_ascii_lowercase();

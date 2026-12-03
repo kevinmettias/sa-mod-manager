@@ -3586,3 +3586,15 @@ installer-payload), profile 65 entries/load 750, dry run matches. Runs still
 never copy the exe; bootstrap-plan now lists 9 runtime files (8 present, 4
 identical/4 differing, 1 missing d3d9.dll) and the gate agrees. Coverage
 updated to 9 runtime files; installing the exe is owner-gated.
+
+A parenthesized quality variant is now a selectable option. Santa Maria Pier
+Extended's six-file "(low textures)" folder was installed over the main 57-file
+pack at the same target, replacing high-res files by default; it is now marked
+optional (fully parenthesized name plus a variant key) and appears under
+"skipped selectable options". Refreshed for the target rename: review auto,
+option recorded, profile 65 entries/load 33, dry run matches. A test covers
+Main + "(low textures)" sharing a file name. The audit attributes the other
+remaining plan differences to F121's author-folder collapse (Essentials,
+Mod Loader, Proper Fixes, Silent's ASI Loader), the intentional ESRGAN chars
+exclusion, F116 live-folder cautions, and language-selection prompts. Tests 606
+unit + 50 smoke; clippy 0; gate 397.

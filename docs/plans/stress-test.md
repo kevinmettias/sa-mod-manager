@@ -2910,3 +2910,28 @@ name), but `bootstrap-plan` now lists it: the SA profile has 9 runtime files,
 preset), and the completion gate's runtime item reports the same. Coverage
 updated from 8 to 9 runtime files. Installing the executable remains an
 owner-gated runtime decision.
+
+### F124. A parenthesized low-texture variant installed over the main pack by default
+
+Santa Maria Pier Extended ships its main 57-file pack plus a six-file
+`(low textures)` folder. The variant's name carries a quality marker, but it
+had no same-family sibling for the variant grouper (the main folder's name
+carries none), so it was treated as ordinary payload: the preview installed it
+after the main pack at the same ModLoader target, silently replacing six
+high-resolution files with low-texture ones.
+
+A folder whose name is fully parenthesized and carries a variant key
+(quality, level, install mode, architecture, version) is now a selectable
+option: skipped by default and included deliberately. Real evidence: Santa
+Maria lists `(low textures)` under "skipped selectable options" and plans only
+the main folder; it was refreshed for the target rename, `review` stays `auto`,
+its option is recorded, the profile keeps 65 entries and load order 33, and the
+dry run matches. A parsing-side test builds Main + `(low textures)` sharing a
+file name and asserts the variant is an option and absent from the default plan.
+
+The audit also explains the remaining stored-plan differences: the whole-folder
+roots for Essentials Pack, Mod Loader, Proper Fixes and Silent's ASI Loader are
+the F121 author-folder collapse (the readme tells the user to extract the
+folder); ESRGAN's `(chars)` exclusion is intentional; live adopted folders show
+the F116 caution; and language-choice packages report their missing selection.
+Tests 606 unit + 50 smoke; clippy 0; gate 397.
