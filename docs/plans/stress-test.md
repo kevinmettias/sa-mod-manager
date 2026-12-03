@@ -5063,3 +5063,28 @@ re-imported; stored insights show the targets, and review state was preserved
 says "custom gameconfig file" without an extension and stays `unknown target`.
 
 Tests 702 unit + 69 smoke; clippy 0; gate 395.
+
+### F219. An external download instruction was read as an unclear package copy
+
+The real Ford GT readme says `FIRST, use this mod and install it in gta5 /
+mods / update / update.rpf / common / data`, with the download link on the next
+line. The parser does not attach a plain next line (only one that follows a
+connector), so the link was invisible: the line became a source-less copy and,
+because it names `update.rpf`, the archive review warned that "this content"
+would be placed inside the archive — even though the content is another mod
+downloaded from the URL. Its gate manual-step count included that work.
+
+A URL-only line now continues the instruction above it, and when an instruction
+line names no package source but carries a download link (on the line or that
+continuation), it becomes a `Requires` instruction whose target is the URL — a
+dependency insight, never a copy or an archive step. Genuine package copies
+with a resolved source are unaffected.
+
+Real evidence: Ford GT line 9 now reads `requires … https://fr.gta5-mods.com/…
+/gameconfig-for-patch-1-0-757-2-update-at-each-r-update`; the refreshed library
+mod stores that dependency (review stayed `needs-review`) and its gate
+manual-step count dropped 5 → 4 (the external link is no longer treated as
+archive work). Unit and integration tests cover URL extraction, a bare-link
+continuation, and the copy→requirement switch.
+
+Tests 704 unit + 69 smoke; clippy 0; gate 395.

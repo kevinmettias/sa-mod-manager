@@ -4336,3 +4336,10 @@ Requirement insights now name files and drop state-word noise: CityLights
 reports `gameconfig.xml`, Sparky `scripthook`/`OpenIV` (both re-analysed,
 review preserved); extraction moved into `planning/readme_prose.rs`. Tests 702
 unit + 69 smoke; clippy 0; gate 395.
+
+An instruction that names no package source but points at a download link (on
+its line or a bare-link continuation) is now a `Requires` URL rather than a
+source-less copy or archive step. The real Ford GT mod was re-analysed: its
+dependency insight carries the gta5-mods link, review preserved, and its gate
+manual-step count dropped 5 → 4. Tests 704 unit + 69 smoke; clippy 0;
+gate 395.

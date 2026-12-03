@@ -335,10 +335,6 @@ fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
         || current.ends_with(" in")
         || current.ends_with(" at")
         || current.ends_with(':');
-    if !connector
-    {
-        return None;
-    }
     for line in lines.iter().skip(index + 1)
     {
         let trimmed = line.trim();
@@ -350,7 +346,13 @@ fn readme_line_continuation(lines: &[&str], index: usize) -> Option<String>
         {
             return None;
         }
-        return Some(trimmed.to_string());
+        // A bare download link on the next line belongs to this instruction
+        // ("FIRST, use this mod and install it." / "https://…").
+        if connector || crate::planning::readme_prose::is_download_link_line(trimmed)
+        {
+            return Some(trimmed.to_string());
+        }
+        return None;
     }
     return None;
 }
@@ -1016,6 +1018,28 @@ fn readme_instruction_from_line(
         }
     }
     source = conditional_source.clone().or(source);
+    let source_named_on_line = source.is_some();
+    if !source_named_on_line
+        && let Some(url) = crate::planning::readme_prose::external_download_url(
+            trimmed,
+            context.continuation.as_deref(),
+        )
+    {
+        // The line says to install something the package does not ship and
+        // points at a download: a requirement, not a copy of package content.
+        return Some(readme_instruction(
+            &instruction_context,
+            ReadmeInstructionDraft {
+                action: ReadmeAction::Requires,
+                source: None,
+                target: Some(url),
+                confidence: ConfidenceScore {
+                    value: GTA3_IMG_CONFIDENCE,
+                    reasons: vec!["external download link".to_string()],
+                },
+            },
+        ));
+    }
     if let Some(archive) = absolute_target.as_deref().and_then(archive_target_path)
     {
         // A destination inside a container archive (`pc/anim/anim.img`) is an
@@ -1029,7 +1053,7 @@ fn readme_instruction_from_line(
         ));
     }
     let target = absolute_target
-        .map(|target| target_with_named_folder(trimmed, source.as_deref(), target))
+        .map(|target| crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target))
         .or_else(|| {
             infer_target_from_line(
                 &evidence_context,
@@ -1102,44 +1126,6 @@ fn readme_instruction_from_line(
             confidence,
         },
     ));
-}
-
-/// A path target derived from a readme naming the folder itself ("copy the
-/// miura folder to …\dlcpacks") is that folder inside the destination, not its
-/// contents flattened into it.
-fn target_with_named_folder(line: &str, source: Option<&str>, target: String) -> String
-{
-    let Some(source) = source else {
-        return target;
-    };
-    let name = file_name(source);
-    if name.is_empty()
-    {
-        return target;
-    }
-    let lower_line = line.to_ascii_lowercase();
-    let lower_name = name.to_ascii_lowercase();
-    // Readmes write the name on either side of the word: "the miura folder"
-    // and `folder "mvisiongt"`. Quotes are not part of the name.
-    let unquoted: String = lower_line
-        .replace(['"', '\'', '\u{201c}', '\u{201d}'], "")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    let names_folder = unquoted.contains(&format!("{lower_name} folder"))
-        || unquoted.contains(&format!("folder {lower_name}"))
-        || unquoted.contains(&format!("folder called {lower_name}"))
-        || unquoted.contains(&format!("folder named {lower_name}"));
-    if !names_folder
-    {
-        return target;
-    }
-    let lower_target = target.to_ascii_lowercase();
-    if lower_target == lower_name || lower_target.ends_with(&format!("/{lower_name}"))
-    {
-        return target;
-    }
-    return format!("{target}/{name}");
 }
 
 /// Whether a readme under one install option inferred a source inside a

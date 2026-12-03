@@ -5,6 +5,8 @@
 //! asset credits ("Model from: Forza 4 … Need for Speed Rivals"), usage advice
 //! ("you will need to press the key") and support prose ("if you need help").
 
+use crate::reporting::file_name;
+
 /// Asset credit lines ("Model from: Forza 4", "Textures are from GTA V",
 /// "Converted from GTA IV") are provenance, not installation requirements.
 pub(crate) fn is_provenance_credit_line(line: &str) -> bool
@@ -215,10 +217,87 @@ fn file_name_in_requirement_line(raw: &str) -> Option<String>
     return None;
 }
 
+/// A path target derived from a readme naming the folder itself ("copy the
+/// miura folder to …\dlcpacks") is that folder inside the destination, not its
+/// contents flattened into it.
+pub(crate) fn target_with_named_folder(line: &str, source: Option<&str>, target: String) -> String
+{
+    let Some(source) = source else {
+        return target;
+    };
+    let name = file_name(source);
+    if name.is_empty()
+    {
+        return target;
+    }
+    let lower_line = line.to_ascii_lowercase();
+    let lower_name = name.to_ascii_lowercase();
+    // Readmes write the name on either side of the word: "the miura folder"
+    // and `folder "mvisiongt"`. Quotes are not part of the name.
+    let unquoted: String = lower_line
+        .replace(['"', '\'', '\u{201c}', '\u{201d}'], "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let names_folder = unquoted.contains(&format!("{lower_name} folder"))
+        || unquoted.contains(&format!("folder {lower_name}"))
+        || unquoted.contains(&format!("folder called {lower_name}"))
+        || unquoted.contains(&format!("folder named {lower_name}"));
+    if !names_folder
+    {
+        return target;
+    }
+    let lower_target = target.to_ascii_lowercase();
+    if lower_target == lower_name || lower_target.ends_with(&format!("/{lower_name}"))
+    {
+        return target;
+    }
+    return format!("{target}/{name}");
+}
+
+
+/// Whether a trimmed line is only a download link (or begins with one), so a
+/// URL on the line after an instruction continues that instruction.
+pub(crate) fn is_download_link_line(line: &str) -> bool
+{
+    let lower = line.trim().to_ascii_lowercase();
+    return lower.starts_with("http://") || lower.starts_with("https://");
+}
+
+/// The first download link in an instruction line or its wrapped continuation.
+/// A line that tells the user to install something it does not ship, and points
+/// at a URL, is an external download rather than a package copy.
+pub(crate) fn external_download_url(line: &str, continuation: Option<&str>) -> Option<String>
+{
+    let mut text = line.to_string();
+    if let Some(continuation) = continuation
+    {
+        text.push(' ');
+        text.push_str(continuation);
+    }
+    for word in text.split_whitespace()
+    {
+        let cleaned = word.trim_matches(|character: char| {
+            !character.is_alphanumeric() && character != ':' && character != '/' && character != '.'
+                && character != '-' && character != '_' && character != '?' && character != '='
+                && character != '&'
+        });
+        let lower = cleaned.to_ascii_lowercase();
+        if lower.starts_with("https://") || lower.starts_with("http://")
+        {
+            return Some(cleaned.to_string());
+        }
+    }
+    return None;
+}
+
 #[cfg(test)]
 mod tests
 {
-    use super::{is_provenance_credit_line, is_requirement_advice, requirement_target_from_raw};
+    use super::{
+        external_download_url, is_provenance_credit_line, is_requirement_advice,
+        requirement_target_from_raw,
+    };
     use crate::prelude::{Path, PathBuf, ReadmeAction, Write, analyze_package, env, fs, unix_now};
     use zip::write::SimpleFileOptions;
 
@@ -296,6 +375,80 @@ mod tests
             .as_deref(),
             Some("gameconfig.xml")
         );
+    }
+
+    #[test]
+    fn external_download_links_are_found()
+    {
+        assert_eq!(
+            external_download_url(
+                "install it in gta5 / mods / update",
+                Some("https://example.com/gameconfig")
+            )
+            .as_deref(),
+            Some("https://example.com/gameconfig")
+        );
+        assert_eq!(
+            external_download_url("see https://openiv.com/ for details.", None).as_deref(),
+            Some("https://openiv.com/")
+        );
+        assert_eq!(
+            external_download_url("copy the update folder to the game root", None),
+            None
+        );
+    }
+
+    #[test]
+    fn an_external_download_is_a_requirement_not_a_copy()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-external-download-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAV.exe"), b"exe").expect("write fixture");
+        let package = root.join("external.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    "FIRST, use this mod and install it.\nhttps://example.com/gameconfig\n",
+                ),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        assert!(
+            report.readme_instructions.iter().any(|instruction| {
+                instruction.action == ReadmeAction::Requires
+                    && instruction
+                        .target
+                        .as_deref()
+                        .is_some_and(|target| target.contains("example.com/gameconfig"))
+            }),
+            "the link becomes the requirement: {texts:?}",
+            texts = report
+                .readme_instructions
+                .iter()
+                .map(|instruction| {
+                    (
+                        instruction.text.as_str(),
+                        instruction.action.to_string(),
+                        instruction.target.as_deref(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            !report.readme_instructions.iter().any(|instruction| {
+                instruction.action == ReadmeAction::Copy && instruction.text.contains("FIRST")
+            }),
+            "a download is not a copy of package content"
+        );
+        crate::test_support::remove_fixture_tree(&root);
     }
 
     #[test]
