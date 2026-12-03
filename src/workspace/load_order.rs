@@ -176,25 +176,33 @@ pub(crate) struct LootImportReport
     pub(crate) cycle: Vec<String>,
 }
 
-/// Import LOOT ordering rules (userlist or masterlist) as solver constraints
-/// and preview or apply the resulting order. LOOT's `after`/`before`/`req`
-/// edges and group membership map directly onto `LoadOrderConstraint`, so
-/// LOOT-derived and in-house rules are interchangeable and every edge keeps
-/// its evidence (the YAML file).
+/// Import one or more LOOT documents (a masterlist and a userlist, say) as
+/// solver constraints and preview or apply the resulting order. Documents are
+/// merged the way LOOT merges them (rules union, later group assignment wins),
+/// and LOOT's `after`/`before`/`req` edges map directly onto
+/// `LoadOrderConstraint`, so LOOT-derived and in-house rules are
+/// interchangeable and every edge keeps its evidence.
 pub(crate) fn import_loot_order(
     game_root: &Path,
     profile_name: &str,
-    path: &Path,
+    paths: &[PathBuf],
     apply: bool,
 ) -> Result<LootImportReport, AppError>
 {
-    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read LOOT metadata {}", path.display()))?;
-    let rules = parse_loot_rules(&text);
+    let mut rules = LootRules::default();
+    let mut evidence = Vec::new();
+    for path in paths
+    {
+        let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+            .with_context(|| format!("read LOOT metadata {}", path.display()))?;
+        merge_loot_rules(&mut rules, parse_loot_rules(&text));
+        evidence.push(path.display().to_string());
+    }
+    let evidence = evidence.join(", ");
     let enabled = enabled_entries(game_root, profile_name)?;
     let references: Vec<&ProfileModEntry> = enabled.iter().collect();
     let matchable = matchable_mods(game_root, &references);
-    let batch = build_loot_constraints(&rules, &matchable, &path.display().to_string());
+    let batch = build_loot_constraints(&rules, &matchable, &evidence);
     let report = plan_load_order_with(game_root, profile_name, &batch.constraints, batch.reports)?;
     let mut applied = false;
     if apply

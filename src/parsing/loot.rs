@@ -97,6 +97,58 @@ struct KeyLine<'a>
 /// `plugins:` and `groups:` sequences, `name:`/`after:`/`before:`/`req:`/
 /// `group:` keys, block lists and inline `[a, b]` lists, quoted scalars and
 /// comments. Unknown keys are skipped with their nested lists.
+/// Merge another LOOT document into `target` the way LOOT combines a
+/// masterlist and a userlist: a plugin rule unions its ordering lists (a later
+/// document adds to an earlier one) and a later group assignment wins; group
+/// rules union their `after` lists. An unlisted plugin still falls to the
+/// default group at translation time.
+pub(crate) fn merge_loot_rules(target: &mut LootRules, addition: LootRules)
+{
+    for rule in addition.plugins
+    {
+        let existing = target
+            .plugins
+            .iter_mut()
+            .find(|candidate| candidate.name.eq_ignore_ascii_case(&rule.name));
+        if let Some(existing) = existing
+        {
+            extend_unique(&mut existing.after, rule.after);
+            extend_unique(&mut existing.before, rule.before);
+            extend_unique(&mut existing.required, rule.required);
+            if rule.group.is_some()
+            {
+                existing.group = rule.group;
+            }
+            continue;
+        }
+        target.plugins.push(rule);
+    }
+    for group in addition.groups
+    {
+        let existing = target
+            .groups
+            .iter_mut()
+            .find(|candidate| candidate.name.eq_ignore_ascii_case(&group.name));
+        if let Some(existing) = existing
+        {
+            extend_unique(&mut existing.after, group.after);
+            continue;
+        }
+        target.groups.push(group);
+    }
+}
+
+fn extend_unique(target: &mut Vec<String>, addition: Vec<String>)
+{
+    for item in addition
+    {
+        if !target.iter().any(|known| known.eq_ignore_ascii_case(&item))
+        {
+            target.push(item);
+        }
+    }
+}
+
 pub(crate) fn parse_loot_rules(text: &str) -> LootRules
 {
     // A UTF-8 BOM on the first key would stop the top-level section from
@@ -493,6 +545,34 @@ fn is_quoted(value: &str, quote: u8) -> bool
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn merging_documents_unions_rules_and_lets_the_userlist_group_win()
+    {
+        let mut rules = parse_loot_rules(concat!(
+            "plugins:\n",
+            "  - name: a.esp\n",
+            "    after: [b.esp]\n",
+            "    group: base\n",
+            "groups:\n",
+            "  - name: ui\n",
+            "    after: [base]\n",
+        ));
+        merge_loot_rules(
+            &mut rules,
+            parse_loot_rules(concat!(
+                "plugins:\n",
+                "  - name: a.esp\n",
+                "    before: [c.esp]\n",
+                "    group: ui\n",
+            )),
+        );
+        let plugin = &rules.plugins[0];
+        assert_eq!(plugin.after, vec!["b.esp".to_string()]);
+        assert_eq!(plugin.before, vec!["c.esp".to_string()]);
+        assert_eq!(plugin.group.as_deref(), Some("ui"));
+        assert_eq!(rules.groups.len(), 1);
+    }
 
     #[test]
     fn a_utf8_bom_does_not_hide_the_first_section()

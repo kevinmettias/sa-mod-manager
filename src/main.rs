@@ -58,7 +58,7 @@ mod prelude
         collect_manual_payloads, collect_package_metadata, is_documentation_path,
         recovered_manual_payloads,
         missing_7zip_error_for_package,
-        path_from_package_root, parse_loot_rules, document_text, LootRules,
+        path_from_package_root, parse_loot_rules, merge_loot_rules, document_text, LootRules,
         synthesize_unrecognized_payloads,
         read_mod_config_json,
         package_reads_are_in_process, read_package_bytes_file, read_package_text_file,

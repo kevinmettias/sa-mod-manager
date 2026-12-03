@@ -23,7 +23,7 @@ pub(crate) use detect::{
     detect_install_candidate, detect_option_group, is_conditional_folder_name,
 };
 pub(crate) use documents::document_text;
-pub(crate) use loot::{LootRules, parse_loot_rules};
+pub(crate) use loot::{LootRules, merge_loot_rules, parse_loot_rules};
 pub(crate) use manifest::write_package_manifest;
 pub(crate) use package_metadata::collect_package_metadata;
 pub(crate) use manual_payloads::{

@@ -1141,3 +1141,64 @@ fn a_live_folder_mod_is_not_copied_into_the_library_again()
     assert!(preview.contains("missing source: gone"), "{preview}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A masterlist and a userlist passed together are merged like LOOT merges
+/// them, so both files' ordering rules apply in one solve.
+#[test]
+fn repeated_loot_imports_merge_into_one_order()
+{
+    let root = temp_root("loot-merge");
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let document = serde_json::json!({
+        "version": 1,
+        "name": "merged",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "low", "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": "middle", "enabled": true, "load_order": 1, "config": config.display().to_string()},
+            {"id": "high", "enabled": true, "load_order": 2, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        profiles.join("merged.json"),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let master = root.join("masterlist.yaml");
+    fs::write(
+        &master,
+        "plugins:\n  - name: 'high'\n    after: ['middle']\n",
+    )
+    .expect("write masterlist");
+    let user = root.join("userlist.yaml");
+    fs::write(&user, "plugins:\n  - name: 'low'\n    after: ['high']\n").expect("write userlist");
+    let game = root.to_str().expect("fixture path");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "merged",
+            "--game",
+            game,
+            "--import-loot",
+            master.to_str().expect("masterlist path"),
+            "--import-loot",
+            user.to_str().expect("userlist path"),
+            "--apply",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse LOOT import report");
+    let ids: Vec<&str> = report["order"]
+        .as_array()
+        .expect("order")
+        .iter()
+        .map(|entry| entry["id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(ids, vec!["middle", "high", "low"]);
+    assert_eq!(report["rules"], 2);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

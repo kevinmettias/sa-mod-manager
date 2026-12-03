@@ -3725,17 +3725,34 @@ produces the `base → extra` edge for an otherwise unlisted plugin, and a
 userlist group `ui` with no members is reported; a BOM-prefixed document
 parses. Tests 636 unit + 55 smoke; clippy 0; gate 397.
 
+### F155. A LOOT masterlist and userlist could not be applied together
+
+The CLI accepted one `--import-loot` path, so a masterlist and a userlist had to
+be solved separately: the second solve discarded the first file's edges. The
+flag is now repeatable, and the documents are merged the way LOOT merges them —
+a plugin rule unions its `after`/`before`/`req` lists, a later `group`
+assignment wins, and group rules union their `after` lists — before one solve.
+Constraint evidence names every file. Real evidence: a masterlist
+(`high after middle`) and a userlist (`low after high`) passed together produce
+`middle, high, low`; a unit test covers list union and group override. Tests 637
+unit + 56 smoke; clippy 0; gate 397.
+
+The one-shot limitation remains: the merged result is written as numeric load
+order, so a later `load-order --apply` recomputes from native rules and can
+reorder the imported edges. Persisting imported edges per profile is still
+proposed.
+
 ### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
 credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
 it confirmed is fixed in F151, the Bethesda `plugins.txt` defect in F152, the
-MO2 disabled-slot/separator defect in F153, and the LOOT default-group/BOM
-defect in F154.
+MO2 disabled-slot/separator defect in F153, the LOOT default-group/BOM defect
+in F154, and composable LOOT imports in F155.
 
 The remaining items, to verify and implement in later units: the LOOT reader
-does not support YAML anchors/`common`; imported LOOT edges are one-shot and a
-later `--apply` can violate them; `req` is treated as ordering only. For the
+does not support YAML anchors/`common`; persisted imported LOOT edges (a later
+`--apply` can still reorder them); `req` is treated as ordering only. For the
 GTA/SR phases, where no LOOT vocabulary exists, the largest missing capability
 is profile-scoped user rules (before/after between mod ids) consumed by the
 solver, conflict-derived edges so a preferred conflict pair survives a later
@@ -3746,9 +3763,10 @@ statuses — **done in F151**; (2) a real Bethesda format mode with
 activation-aware export — **done in F152**; (3) MO2 disabled-position and
 separator fidelity — **done in F153**; (4) LOOT default-group coverage,
 unmatched-group reports and BOM — **done in F154** (anchors/`common` remain);
-(5) composable or persisted LOOT edges, (6) user-authored and
-conflict-derived ordering. Each is coverable by a unit test plus a smoke round
-trip; 5–6 and YAML anchors are not implemented yet.
+(5) composable LOOT edges — **done in F155**, persistence remains; (6)
+user-authored and conflict-derived ordering. Each is coverable by a unit test
+plus a smoke round trip; persistence, YAML anchors and item 6 are not
+implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

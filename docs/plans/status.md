@@ -3918,3 +3918,10 @@ LOOT group rules now reach every plugin: unlisted mods join the `default` group,
 section. Verified by a `default after base` edge to an unlisted plugin, an
 unknown `ui` group report, and a BOM-prefixed document. Tests 636 unit + 55
 smoke; clippy 0; gate 397.
+
+LOOT imports are composable: `--import-loot` is repeatable, and masterlist and
+userlist documents are merged LOOT-style (rule lists union, later group wins)
+before one solve. A masterlist `high after middle` plus userlist
+`low after high` produce `middle, high, low`. Persisting imported edges so a
+later solve keeps them remains proposed. Tests 637 unit + 56 smoke; clippy 0;
+gate 397.

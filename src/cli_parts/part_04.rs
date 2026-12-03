@@ -414,7 +414,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut bethesda = false;
     let mut apply_activation = false;
     let mut import_list: Option<PathBuf> = None;
-    let mut import_loot: Option<PathBuf> = None;
+    let mut import_loot: Vec<PathBuf> = Vec::new();
     let mut export_list: Option<PathBuf> = None;
     let mut export_loot: Option<PathBuf> = None;
     let mut game_root = default_game_root_path();
@@ -439,7 +439,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
                 let value = iter
                     .next()
                     .ok_or_else(|| usage_error("--import-loot needs a path"))?;
-                import_loot = Some(PathBuf::from(value));
+                import_loot.push(PathBuf::from(value));
             }
             "--export-list" => {
                 let value = iter
@@ -485,7 +485,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         ));
     }
     let list_operations = usize::from(import_list.is_some())
-        + usize::from(import_loot.is_some())
+        + usize::from(!import_loot.is_empty())
         + usize::from(export_list.is_some())
         + usize::from(export_loot.is_some());
     if list_operations > 1
@@ -537,9 +537,9 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         return Ok(());
     }
-    if let Some(path) = import_loot
+    if !import_loot.is_empty()
     {
-        let report = import_loot_order(&game_root, &profile, &path, apply)?;
+        let report = import_loot_order(&game_root, &profile, &import_loot, apply)?;
         if json
         {
             let text = serde_json::to_string_pretty(&report)
