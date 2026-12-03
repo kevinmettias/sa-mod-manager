@@ -3819,7 +3819,7 @@ auto, profiles kept). The Atmosphere Interface ini destination is now known:
 the script strings read `cleo\Enhance ParticleTXD.ini`, so it belongs in CLEO;
 both stored and fresh plans are wrong. The general rule is recorded but
 implementation is deferred behind the analysis-part 1500-line split. SA matches
-49/62 verifiable plans.
+48/62 verifiable plans.
 
 The option-aware build changed SA Urbanize's selected settings root one level
 deeper (`(settings)/2- Medium/CLEO/Urbanize`); the manager's own CLEO
