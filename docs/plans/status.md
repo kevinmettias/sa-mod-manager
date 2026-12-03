@@ -3821,7 +3821,8 @@ both stored and fresh plans are wrong. The general rule is recorded but
 implementation is deferred behind the analysis-part 1500-line split. SA matches
 49/62 verifiable plans.
 
-The option-aware build changed SA Urbanize's selected settings root shape
-(`(settings)/2- Medium/CLEO` -> `.../CLEO/Urbanize`); the mod is left
-unrefreshed pending a check of whether CLEO loads scripts from a subfolder, and
-the count is 47/62.
+The option-aware build changed SA Urbanize's selected settings root one level
+deeper (`(settings)/2- Medium/CLEO/Urbanize`); the manager's own CLEO
+diagnostics say scripts in a subfolder are not read, so the shallower shape is
+correct. Urbanize was refreshed with its settings selection (review auto,
+profiles kept, dry run matches), giving 48/62 verifiable plans.

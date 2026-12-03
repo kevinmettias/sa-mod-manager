@@ -3498,6 +3498,8 @@ variant mirror test. The mod stays unrefreshed.
 
 The option-aware build also changed SA Urbanize's selected settings root from
 `(settings)/2- Medium (default)/CLEO -> CLEO` to `.../CLEO/Urbanize -> CLEO`.
-That moves the scripts one level up into CLEO and drops the `Urbanize` folder;
-whether CLEO loads scripts from a subfolder decides which shape is correct, so
-the mod stays unrefreshed and SA remains at 47/62 verifiable plans.
+That moves the scripts one level up into CLEO and drops the `Urbanize` folder.
+CLEO does not read scripts from a subfolder (the manager's own CLEO diagnostics
+report stray subfolder scripts), so the shallower shape is correct; Urbanize
+was refreshed with its settings selection and SA now matches 48/62 verifiable
+plans.
