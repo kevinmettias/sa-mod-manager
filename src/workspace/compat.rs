@@ -3713,11 +3713,13 @@ mod patch_template_tests
                         line: 2,
                         text: "APC 13000 4.5".to_string(),
                         section: None,
+                        ambiguous_key: false,
                     },
                     LineAt {
                         line: 3,
                         text: "Volume=0.5".to_string(),
                         section: Some("Handling".to_string()),
+                        ambiguous_key: false,
                     },
                 ],
                 loser_lines: vec![
@@ -3725,11 +3727,13 @@ mod patch_template_tests
                         line: 2,
                         text: "APC 13000 2.5".to_string(),
                         section: None,
+                        ambiguous_key: false,
                     },
                     LineAt {
                         line: 3,
                         text: "Volume=0.8".to_string(),
                         section: Some("Handling".to_string()),
+                        ambiguous_key: false,
                     },
                 ],
             },

@@ -10,6 +10,16 @@ pub(crate) struct LineAt
     pub(crate) text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) section: Option<String>,
+    /// This line's pairing key repeats in its source document (timecyc rows
+    /// share their first token, for example), so pairing it with the other
+    /// side would be a guess.
+    #[serde(skip_serializing_if = "flag_is_false")]
+    pub(crate) ambiguous_key: bool,
+}
+
+fn flag_is_false(value: &bool) -> bool
+{
+    return !*value;
 }
 
 /// Lines that exist in `left` but nowhere in `right` (first occurrence only),
@@ -44,6 +54,7 @@ fn is_ignorable_line(line: &str, skip_comments: bool) -> bool
 fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
 {
     let right_lines = sectioned_identities(right, skip_comments);
+    let left_key_counts = pair_key_counts(left);
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut unique = Vec::new();
     let mut section: Option<String> = None;
@@ -63,10 +74,12 @@ fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
         {
             continue;
         }
+        let pair = pair_key(section.as_deref(), trimmed);
         unique.push(LineAt {
             line: index + 1,
             text: trimmed.to_string(),
             section: section.clone(),
+            ambiguous_key: left_key_counts.get(&pair).copied().unwrap_or(0) > 1,
         });
     }
     return unique;
@@ -186,26 +199,45 @@ pub(crate) struct LinePair
 /// eye.
 pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<LinePair>
 {
+    // Only an unambiguous key pairs. Token tables such as timecyc.dat repeat
+    // their first token ten times, and pairing the first winner line with the
+    // first loser line of that token invents an override between unrelated
+    // records; repeated keys are reported one-sided instead.
+    let mut winner_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut loser_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut loser_by_key: BTreeMap<String, &LineAt> = BTreeMap::new();
+    for line in winner
+    {
+        *winner_counts.entry(pair_identity(line)).or_insert(0) += 1;
+    }
     for line in loser
     {
-        loser_by_key
-            .entry(pair_identity(line))
-            .or_insert(line);
+        let identity = pair_identity(line);
+        *loser_counts.entry(identity.clone()).or_insert(0) += 1;
+        loser_by_key.entry(identity).or_insert(line);
     }
-    let winner_keys: BTreeSet<String> = winner.iter().map(pair_identity).collect();
+    let unambiguous = |identity: &str| {
+        winner_counts.get(identity) == Some(&1) && loser_counts.get(identity) == Some(&1)
+    };
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut pairs = Vec::new();
     for line in winner
     {
         let key = pair_identity(line);
-        let paired = loser_by_key
-            .get(&key)
-            .filter(|_| !used.contains(&key))
-            .map(|other| (*other).clone());
+        let paired = if unambiguous(&key) && !line.ambiguous_key
+        {
+            loser_by_key
+                .get(&key)
+                .filter(|other| !other.ambiguous_key)
+                .map(|other| (*other).clone())
+        }
+        else
+        {
+            None
+        };
         if paired.is_some()
         {
-            used.insert(key.clone());
+            used.insert(key);
         }
         pairs.push(LinePair {
             key: pair_display(line),
@@ -215,7 +247,7 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
     }
     for line in loser
     {
-        if winner_keys.contains(&pair_identity(line))
+        if used.contains(&pair_identity(line))
         {
             continue;
         }
@@ -234,12 +266,42 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
 /// spelling.
 fn pair_identity(line: &LineAt) -> String
 {
-    let key = line_key(&line.text).to_ascii_lowercase();
-    return match &line.section
+    return pair_key(line.section.as_deref(), &line.text);
+}
+
+fn pair_key(section: Option<&str>, text: &str) -> String
+{
+    let key = line_key(text).to_ascii_lowercase();
+    return match section
     {
         Some(section) => format!("{}/{key}", section.to_ascii_lowercase()),
         None => key,
     };
+}
+
+/// How often each pairing key occurs in a whole document, so a key repeated in
+/// the source (timecyc rows share their first token) is never paired by guess.
+fn pair_key_counts(text: &str) -> BTreeMap<String, usize>
+{
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut section: Option<String> = None;
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if let Some(name) = section_header_name(trimmed)
+        {
+            section = Some(name.to_string());
+            continue;
+        }
+        if trimmed.is_empty()
+        {
+            continue;
+        }
+        *counts
+            .entry(pair_key(section.as_deref(), trimmed))
+            .or_insert(0) += 1;
+    }
+    return counts;
 }
 
 fn pair_display(line: &LineAt) -> String
@@ -277,6 +339,26 @@ fn line_key(text: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn repeated_keys_are_reported_one_sided_not_paired_by_guess()
+    {
+        // timecyc.dat lines start with a token that repeats ten times; pairing
+        // the first winner/loser line with that token would invent an override.
+        let winner = "50 day-a\n50 day-b\n";
+        let loser = "50 night-c\n50 night-d\n";
+        let pairs = pair_lines_by_key(
+            &lines_unique_to(winner, loser),
+            &lines_unique_to(loser, winner),
+        );
+        assert_eq!(pairs.len(), 4);
+        assert!(
+            pairs
+                .iter()
+                .all(|pair| pair.winner.is_none() || pair.loser.is_none()),
+            "an ambiguous key never pairs: {pairs:?}"
+        );
+    }
 
     #[test]
     fn config_line_identity_ignores_inline_comments_and_separator_spacing()
@@ -421,6 +503,7 @@ mod tests
                 line: 1,
                 text: "a".to_string(),
                 section: None,
+                ambiguous_key: true,
             }]
         );
     }

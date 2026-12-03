@@ -4134,3 +4134,10 @@ in `parsing/readme_markers.rs` and preflight also skips entries already stored
 by older imports. Real SA preflight: 4 false readme warnings → 0; IV's genuine
 ones remain; analyzing the real Proper Fixes source shows only its real
 do-not-install conflict. Tests 666 unit + 66 smoke; clippy 0; gate 397.
+
+Conflict pairing no longer pairs a key that repeats in its source document:
+timecyc rows share their first token, and pairing the first of each side
+invented overrides between unrelated rows. `LineAt` records the ambiguity and
+only unique-on-both-side keys pair; on the real IV report every remaining
+timecyc override is on a key unique in its winner file. Tests 667 unit + 66
+smoke; clippy 0; gate 397.

@@ -4338,6 +4338,25 @@ the real advice lines and asserts none is stored.
 
 Tests 666 unit + 66 smoke; clippy 0; gate 397.
 
+### F185. Repeated token-table keys were paired into invented overrides
+
+Conflict pairing keys a changed line by its first token. `timecyc.dat` is a
+token table whose first token repeats up to ten times (216 lines, 42 distinct
+tokens on the real GTA IV file), so the pairer matched the first winner line of
+a token with the first loser line of that token and presented two unrelated
+weather rows as one override — e.g. `override 50: winner L3 … loser L37` — while
+the remaining rows spilled out as adds/omits.
+
+`unique_lines` now records whether a line's pairing key repeats in its whole
+source document (`LineAt.ambiguous_key`), and `pair_lines_by_key` only pairs a
+key that is unique on both sides. Verified on the real IV report: every
+remaining `timecyc`-family override is on a key that occurs exactly once in its
+winner file (zero repeated-key overrides remain; the arbitrary `50`/`96` pairs
+are now one-sided), while INI keys and unique record tokens (`APC`, `152`, `217`)
+still pair. Unit test covers repeated keys staying one-sided.
+
+Tests 667 unit + 66 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
