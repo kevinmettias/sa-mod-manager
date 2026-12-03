@@ -4441,3 +4441,9 @@ Gate evidence lists now count what they omit: a capped list ends with
 `conflicts`, `bootstrap-plan`). Real SA shows 13 blockers with 8 counted; IV
 shows 165 conflicts with 160 counted. Tests 719 unit + 69 smoke; clippy 0;
 gate 395.
+
+The deploy rung no longer presents a pruned run journal as an openable path:
+when the recorded journal is gone it says so in the detail and marks the
+evidence `(since pruned; the deploy history still records it)`, resolving a
+relative path under the game root. Real SA and IV gates both hit this case.
+Tests 719 unit + 69 smoke; clippy 0; gate 395.

@@ -5419,3 +5419,20 @@ the truncation so no list can quietly stop short again. Real output now reads
 conflicting target(s); run conflicts for the full list` on IV.
 
 Tests 719 unit + 69 smoke; clippy 0; gate 395.
+
+### F236. The deploy rung cited journals the garbage collector had pruned
+
+The real SA and IV gates said `deploy and restore recorded for
+run-stress-test-….journal` and printed that path as the evidence, but the file
+was gone (SA: 9 retained journals, none the named one; IV: 0 retained). The
+deploy history itself is durable and still proves the prepared/rolled-back
+pair, so the evidence is valid; presenting a dead path as though the owner
+could open it is not.
+
+The deploy rung now checks the recorded journal and, when it is gone, says
+`the recorded journal has since been pruned` in the detail and marks the
+evidence path `(since pruned; the deploy history still records it)`. A
+relative recorded path is resolved under the game root. Status is unchanged —
+history still counts — and a test covers both the pruned and retained cases.
+
+Tests 719 unit + 69 smoke; clippy 0; gate 395.

@@ -518,6 +518,9 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     let journals = retained_journals(game_root);
     let history = read_deploy_history(game_root);
     let evidence = latest_deploy_evidence(&history, profile_name);
+    let recorded_journal = evidence
+        .as_ref()
+        .map(|evidence| evidence.journal.clone());
     let current_hash = profile_manifest_hash(game_root, profile_name).ok();
     let last_run = evidence
         .as_ref()
@@ -555,6 +558,27 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
             )
         }
     };
+    // History outlives the journal it names (GC prunes old runs), so say when
+    // the referenced journal is gone instead of printing a path that looks
+    // actionable. The evidence still comes from the deploy history and keeps
+    // its status.
+    let retained = recorded_journal
+        .as_deref()
+        .is_some_and(|journal| journal_is_retained(game_root, journal));
+    let (detail, evidence_list) = if recorded_journal.is_some() && !retained
+    {
+        (
+            format!("{detail}; the recorded journal has since been pruned"),
+            evidence_list
+                .into_iter()
+                .map(|path| format!("{path} (since pruned; the deploy history still records it)"))
+                .collect(),
+        )
+    }
+    else
+    {
+        (detail, evidence_list)
+    };
     items.push(GateItem {
         id: "deploy".to_string(),
         title: "Profiles deploy and restore reliably".to_string(),
@@ -562,6 +586,16 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
         detail,
         evidence: evidence_list,
     });
+}
+
+fn journal_is_retained(game_root: &Path, journal: &str) -> bool
+{
+    let path = Path::new(journal);
+    if path.is_absolute()
+    {
+        return path.is_file();
+    }
+    return game_root.join(path).is_file();
 }
 
 fn journal_name(journal: &str) -> &str
@@ -900,6 +934,28 @@ mod tests
         assert!(
             deploy.detail.contains("current profile revision"),
             "evidence is tied to the revision that was deployed: {}",
+            deploy.detail
+        );
+        assert!(
+            deploy.detail.contains("recorded journal has since been pruned"),
+            "a pruned journal is named as such: {}",
+            deploy.detail
+        );
+        assert!(
+            deploy.evidence.iter().all(|line| line.contains("since pruned")),
+            "the evidence path says it is pruned: {:?}",
+            deploy.evidence
+        );
+        fs::write(root.join("a.journal"), b"{}").expect("write journal");
+        let report = collect_completion_gate(&root, "p").expect("gate with retained journal");
+        let deploy = report
+            .items
+            .iter()
+            .find(|item| item.id == "deploy")
+            .expect("deploy item");
+        assert!(
+            !deploy.detail.contains("has since been pruned"),
+            "a retained journal is not called pruned: {}",
             deploy.detail
         );
 
