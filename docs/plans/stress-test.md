@@ -2757,3 +2757,29 @@ config`. Without the include, the dry run still warns and suggests EN.
 Tests: the include suggestion picks the deepest selecting option; a language
 selection installs its payload but leaves nested settings choices unselected.
 Tests 601 unit + 50 smoke; clippy 0; gate 397.
+
+### F118. A language wrapper's files blocked the author's named folder root
+
+Real Skybox ships the same mod under `EN/` and `PT/`; inside each is
+`Real Skybox/` with the ASI, its ini and a `realskybox/` asset folder. The
+readme says `Extract the folder "Real Skybox" to your Modloader folder.` but
+the detector split the payload: a loose DFF/TXD candidate rooted at the
+language wrapper `EN`, and the ASI/config candidate at `EN/Real Skybox` to the
+game root. The readme sentence was skipped as "package layout is more
+specific" because the wrapper operation is a *parent* of the named folder, so
+it did not count as contained even though every one of its files sits inside
+`EN/Real Skybox`.
+
+An overlapping operation now counts as part of the author's folder when its
+candidate files all lie inside that folder; the folder root then absorbs every
+overlapping operation (including the language wrapper) and installs the whole
+folder with the full file count. Real evidence: with `--include EN` the plan is
+one operation, `EN/Real Skybox -> modloader/100_real_skybox`, 5 files /
+32.3 MB, and the readme's evidence is attached; previously it was
+`EN -> modloader` plus `EN/Real Skybox -> .`. The package was refreshed with
+that include (drift then only the target rename), review stays `auto`, the
+profile keeps 65 entries and load order 28, and the dry run matches.
+
+A workspace test reproduces the wrapper layout (EN/Real Skybox/realskybox with
+dff+txd, ASI, readme) and asserts one folder root with 3 files. Tests 602 unit
++ 50 smoke; clippy 0; gate 397.

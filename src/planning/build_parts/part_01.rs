@@ -410,19 +410,29 @@ fn should_push_readme_operation(
                     || source_strictly_contains(&source, operation_source);
             })
             .collect();
-        let all_inside_target = contained
+        let all_inside_target = overlapping
             .iter()
             .all(|index| collections.operations[*index].target_root.starts_with(&target_root));
-        let names_one_folder = !contained.is_empty()
-            && contained.len() == overlapping.len()
+        // A coarse detector root (a language wrapper) may own only files that
+        // actually sit inside the author's folder. Then the named folder
+        // covers that operation's payload too, and it is not a competing root.
+        let payload_covered = overlapping.iter().all(|index| {
+            operation_payload_within_folder(
+                &collections.operations[*index].source_root,
+                &source,
+                &context.report.install_candidates,
+            )
+        });
+        let names_one_folder = !overlapping.is_empty()
             && !source_is_a_file(&source, &context.report.entries)
-            && !all_inside_target;
+            && !all_inside_target
+            && (contained.len() == overlapping.len() || payload_covered);
         if names_one_folder
         {
             drop_refined_operations(
                 collections.operations,
                 collections.warnings,
-                &contained,
+                &overlapping,
                 &format!("the author's folder root {source} -> {target}"),
             );
             collections.operations.push(InstallOperation {
@@ -540,6 +550,37 @@ fn drop_alternative_source_operations(
 
 /// Remove the coarse operations a more specific readme instruction replaces,
 /// reporting each removal so the plan explains why it changed.
+/// Whether an operation's payload lies inside the author's named folder: it is
+/// the folder, a child of it, or a parent whose candidate files all sit under
+/// the folder (a language wrapper around the folder's own files).
+fn operation_payload_within_folder(
+    operation_source: &str,
+    folder: &str,
+    candidates: &[InstallCandidate],
+) -> bool
+{
+    if same_source_root(operation_source, folder)
+        || source_strictly_contains(folder, operation_source)
+    {
+        return true;
+    }
+    if !source_strictly_contains(operation_source, folder)
+    {
+        return false;
+    }
+    let Some(candidate) = candidates
+        .iter()
+        .find(|candidate| same_source_root(&candidate.source_root, operation_source))
+    else
+    {
+        return false;
+    };
+    return candidate
+        .file_paths
+        .iter()
+        .all(|path| path_is_under_folder(&normalize_path(path), folder));
+}
+
 /// A confirmed author folder root absorbs the finer splits inside it whose
 /// destination differs; the folder copy already carries those files.
 fn absorb_refined_operations(
@@ -1255,4 +1296,11 @@ fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
     return entries
         .iter()
         .any(|entry| !entry.is_dir && normalize_path(&entry.path) == source);
+}
+
+fn path_is_under_folder(path: &str, folder: &str) -> bool
+{
+    let path = normalize_path(path).trim_end_matches('/').to_ascii_lowercase();
+    let folder = normalize_path(folder).trim_end_matches('/').to_ascii_lowercase();
+    return path == folder || path.starts_with(&format!("{folder}/"));
 }

@@ -3520,3 +3520,15 @@ EN`, PedSkills plans only `EN/PedSkills` (no `EN/(settings)/…`). The package w
 refreshed with that include; stored source is `EN/PedSkills`, review stays auto,
 the profile keeps 65 entries and load order 23, and the same dry run reports a
 match. Tests 601 unit + 50 smoke; clippy 0; gate 397.
+
+A language wrapper's files no longer block the author's named folder root. Real
+Skybox's readme says to extract `Real Skybox` to ModLoader, but the detector
+rooted its assets at the wrapper `EN` and its ASI at the game root, and the
+readme was skipped as "less specific" because the wrapper operation is a parent
+of the named folder. An overlapping operation now counts as part of the folder
+when all its candidate files lie inside it; the folder root then absorbs all
+overlapping operations and carries the full file count. Real evidence: with
+`--include EN` the plan is one root `EN/Real Skybox -> modloader/100_real_skybox`
+(5 files, 32.3 MB) with the readme evidence; refreshed, review auto, profile
+65 entries/load 28, dry run matches. A workspace test covers the wrapper
+layout. Tests 602 unit + 50 smoke; clippy 0; gate 397.
