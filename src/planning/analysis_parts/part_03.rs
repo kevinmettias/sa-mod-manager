@@ -642,9 +642,13 @@ fn requirement_target_from_line(line: &str, raw: &str) -> Option<String>
     {
         return Some("Mod Loader".to_string());
     }
-    if line.contains("asi loader")
+    if line.contains("asi loader") || line.contains("asiloader")
     {
         return Some("ASI Loader".to_string());
+    }
+    if line.contains("scripthook") || line.contains("script hook")
+    {
+        return Some("ScriptHook".to_string());
     }
     if line.contains("silentpatch") || line.contains("silent patch")
     {

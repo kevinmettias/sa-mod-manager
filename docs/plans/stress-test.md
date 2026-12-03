@@ -5277,3 +5277,25 @@ were cleaned this way; their reviews (`auto`, `needs-review`, `approved`) and
 profile membership were preserved, and no roots changed.
 
 Tests 712 unit + 69 smoke; clippy 0; gate 395.
+
+### F229. Legacy analysis notes survived re-import; loader spellings had no target
+
+Two follow-ups from the refresh pass. A mod imported before `generated_notes`
+existed keeps the old union behavior, so analysis notes from an older parser
+lingered after a plain re-import even though fresh analysis no longer produced
+them (the merge could not tell them from hand edits). Analysis notes are
+recognisable by their `readme …` report prefix: a legacy note with that prefix
+is now dropped on re-import, while hand-written notes survive and the fresh
+`generated_notes` snapshot is written for future merges.
+
+Also, the real INTER camera preset's requirement "(you need to have Scripthook
+and AsiLoader installed)" had no target because the check only knew `asi
+loader` with a space. `asiloader` and `scripthook`/`script hook` are now named;
+the stored insight reads `dependency requirement: ASI Loader`.
+
+Real evidence: a plain re-import of RER 1.2 (legacy file, roots already
+matching) replaced its stale `readme …` notes with the fresh set and wrote the
+snapshot; the INTER preset refreshed to the named loader requirement with
+`review: auto` preserved.
+
+Tests 714 unit + 69 smoke; clippy 0; gate 395.

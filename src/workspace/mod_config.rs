@@ -272,7 +272,15 @@ fn merge_mod_config(
             let stale = old_generated_notes
                 .as_ref()
                 .is_some_and(|snapshot| snapshot.contains(&note));
-            if stale
+            // A file from before the snapshot existed may still carry analysis
+            // notes from an older parser; those are recognisable by their
+            // report prefix and the fresh analysis owns them now. Hand-written
+            // notes do not start that way and survive.
+            let legacy_analysis = old_generated_notes.is_none()
+                && note
+                    .as_str()
+                    .is_some_and(|text| text.starts_with("readme "));
+            if stale || legacy_analysis
             {
                 continue;
             }
@@ -908,6 +916,43 @@ mod tests
         assert_eq!(root.get("target").and_then(serde_json::Value::as_str), Some("CLEO_custom"));
         assert_eq!(root.get("enabled").and_then(serde_json::Value::as_bool), Some(false));
         assert!(!notes.is_empty(), "preserved changes are reported");
+    }
+
+    #[test]
+    fn legacy_analysis_notes_are_replaced_on_reimport()
+    {
+        let existing = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": [
+                "readme dependency 82% [readme.requires] requires (readme.txt:5): dependency requirement: unknown target",
+                "keep this hand note"
+            ]
+        });
+        let generated = serde_json::json!({
+            "version": 1,
+            "id": "mod",
+            "notes": ["readme dry-run 97% [dry-run.readme-copy] install preview (readme.txt:5): will auto-propose: a -> b"]
+        });
+        let (merged, _) = merge_mod_config(&existing, generated, false);
+        let notes: Vec<&str> = merged["notes"]
+            .as_array()
+            .expect("notes")
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        assert!(
+            notes.iter().any(|note| note.contains("will auto-propose")),
+            "the fresh analysis note is kept: {notes:?}"
+        );
+        assert!(
+            !notes.iter().any(|note| note.contains("stale") || note.contains("unknown target")),
+            "a legacy analysis note is dropped: {notes:?}"
+        );
+        assert!(
+            notes.contains(&"keep this hand note"),
+            "a hand-written note survives: {notes:?}"
+        );
     }
 
     #[test]
