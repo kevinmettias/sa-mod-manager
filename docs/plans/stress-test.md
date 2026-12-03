@@ -4193,6 +4193,29 @@ tab-separated form and a real difference. An inline `;` is still data: only the
 
 Tests 660 unit + 65 smoke; clippy 0; gate 397.
 
+### F178. A commented section header put every later setting in the wrong section
+
+ENB configs spell section headers with a trailing comment: `[LIGHT1] // sirens`.
+All three section parsers (`parse_preset`, the patch applier's `section_name`,
+and the conflict line differ's `section_header_name`) required the trimmed line
+to end in `]`, so such a header was not a header: every following setting kept
+the previous section. On the real iCEnhancer High/Medium quality presets this
+was destructive: a `preset mix --only *` claimed 20 operations and rewrote 21
+lines, setting all six `[LIGHT1..6] LightIntensity` values to the last one's
+7.5 and the `[REFLECTION1..3]` values to another section's numbers. The
+conflict line differ had the same wrong identities.
+
+One `section_header_name` now lives in `parsing` and takes the name between `[`
+and `]`, ignoring anything after the bracket; the preset parser, the patch
+applier and the line differ all use it. Verified on the real iCEnhancer pair:
+the same mix now applies 5 operations and changes exactly 5 lines (the five
+quality settings), byte size and all 281 CRLF endings preserved, with
+`LIGHT1`/`LIGHT2`/`REFLECTION1`..`3` scoped correctly. Unit tests cover the
+shared parser, parse-level scoping, a one-section mix, and comment-only
+settings.
+
+Tests 662 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

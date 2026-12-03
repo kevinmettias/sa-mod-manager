@@ -52,7 +52,7 @@ fn unique_lines(left: &str, right: &str, skip_comments: bool) -> Vec<LineAt>
         let trimmed = line.trim();
         if let Some(name) = section_header_name(trimmed)
         {
-            section = Some(name);
+            section = Some(name.to_string());
         }
         if is_ignorable_line(trimmed, skip_comments)
         {
@@ -84,7 +84,7 @@ fn sectioned_identities(text: &str, skip_comments: bool) -> BTreeSet<String>
         let trimmed = line.trim();
         if let Some(name) = section_header_name(trimmed)
         {
-            section = Some(name);
+            section = Some(name.to_string());
         }
         if is_ignorable_line(trimmed, skip_comments)
         {
@@ -108,15 +108,16 @@ fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> Stri
     return format!("{section}\u{0}{line}");
 }
 
-/// The `[Section]` name a trimmed line introduces, if it is a header.
-fn section_header_name(line: &str) -> Option<String>
+/// The `[Section]` name a trimmed line introduces, if it is a header. Text
+/// after the closing bracket is ignored: real ENB configs spell headers as
+/// `[LIGHT1] // sirens`, and treating the whole line as the name would put
+/// every following setting in the previous section.
+pub(crate) fn section_header_name(line: &str) -> Option<&str>
 {
-    let inner = line.strip_prefix('[')?.strip_suffix(']')?.trim();
-    if inner.is_empty()
-    {
-        return None;
-    }
-    return Some(inner.to_string());
+    let inner = line.trim().strip_prefix('[')?;
+    let close = inner.find(']')?;
+    let name = inner[..close].trim();
+    return if name.is_empty() { None } else { Some(name) };
 }
 
 /// One changed line from each side, paired by key when both sides carry it.
@@ -216,6 +217,16 @@ fn line_key(text: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_section_header_ignores_text_after_its_closing_bracket()
+    {
+        assert_eq!(section_header_name("[LIGHT1] // sirens"), Some("LIGHT1"));
+        assert_eq!(section_header_name("  [GLOBAL]  "), Some("GLOBAL"));
+        assert_eq!(section_header_name("[A] ; note"), Some("A"));
+        assert_eq!(section_header_name("[]"), None);
+        assert_eq!(section_header_name("not a header"), None);
+    }
 
     #[test]
     fn unique_lines_carry_their_line_numbers()

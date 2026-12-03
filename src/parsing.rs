@@ -36,6 +36,7 @@ pub(crate) use path::{
 };
 pub(crate) use text_diff::{
     LineAt, LinePair, config_lines_unique_to, lines_unique_to, pair_lines_by_key,
+    section_header_name,
 };
 pub(crate) use text_encoding::{
     TextEncoding, decode_text_with_encoding, encode_text_strict,

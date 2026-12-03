@@ -4090,3 +4090,10 @@ style): comment-only changes are neither reported nor mixed. On the real
 FusionFix ini differences drop 81 → 75 and a dry-run mix-profile drops 9 → 3
 operations, the three remaining being real value changes. Tests 660 unit + 65
 smoke; clippy 0; gate 397.
+
+Section headers with trailing comments (`[LIGHT1] // sirens`, the ENB style)
+are parsed by one shared helper that takes the text between the brackets, so
+settings stay in their own section. The real iCEnhancer High/Medium mix drops
+from 20 operations changing 21 lines (cross-section value leaks) to 5
+operations changing exactly the 5 quality settings, with CRLF preserved. Tests
+662 unit + 65 smoke; clippy 0; gate 397.

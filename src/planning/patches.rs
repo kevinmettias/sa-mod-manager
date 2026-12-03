@@ -382,13 +382,6 @@ fn patch_label(patch: &LinePatch) -> String
     };
 }
 
-fn section_name(line: &str) -> Option<&str>
-{
-    let trimmed = line.trim();
-    let inner = trimmed.strip_prefix('[')?.strip_suffix(']')?.trim();
-    return if inner.is_empty() { None } else { Some(inner) };
-}
-
 fn section_matches(wanted: Option<&str>, current: Option<&str>) -> bool
 {
     return match wanted
@@ -477,7 +470,7 @@ fn apply_set_key_patches(
     let mut current_section: Option<String> = None;
     for (index, line) in lines.iter().enumerate()
     {
-        if let Some(section) = section_name(line)
+        if let Some(section) = section_header_name(line)
         {
             current_section = Some(section.to_string());
             continue;
@@ -553,7 +546,7 @@ fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: 
     let mut replaced = false;
     for line in lines.iter_mut()
     {
-        if let Some(section) = section_name(line)
+        if let Some(section) = section_header_name(line)
         {
             current_section = Some(section.to_string());
             continue;
@@ -608,7 +601,7 @@ fn insert_key_line(lines: &mut Vec<String>, inserted: InsertedKey<'_>)
     let mut insert_at = lines.len();
     for (index, line) in lines.iter().enumerate()
     {
-        let Some(name) = section_name(line) else {
+        let Some(name) = section_header_name(line) else {
             continue;
         };
         if header_index.is_some()
@@ -642,7 +635,7 @@ fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
     let mut current_section: Option<String> = None;
     let before = lines.len();
     lines.retain(|line| {
-        if let Some(section) = section_name(line)
+        if let Some(section) = section_header_name(line)
         {
             current_section = Some(section.to_string());
             return true;

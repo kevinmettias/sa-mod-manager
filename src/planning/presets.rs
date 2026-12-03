@@ -3,7 +3,7 @@ use crate::planning::patches::{
 };
 use crate::prelude::{
     AppError, MAX_CONTROL_FILE_BYTES, TextEncoding, read_capped,
-    read_text_any_encoding_capped,
+    read_text_any_encoding_capped, section_header_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,9 +37,9 @@ pub(crate) fn parse_preset(text: &str) -> Vec<PresetEntry>
         {
             continue;
         }
-        if let Some(name) = section_header(line)
+        if let Some(name) = section_header_name(line)
         {
-            section = Some(name);
+            section = Some(name.to_string());
             continue;
         }
         if is_comment_line(line)
@@ -57,17 +57,6 @@ pub(crate) fn parse_preset(text: &str) -> Vec<PresetEntry>
         });
     }
     return entries;
-}
-
-fn section_header(line: &str) -> Option<String>
-{
-    let inner = line.strip_prefix('[')?.strip_suffix(']')?;
-    let name = inner.trim();
-    if name.is_empty()
-    {
-        return None;
-    }
-    return Some(name.to_string());
 }
 
 fn is_comment_line(line: &str) -> bool
@@ -745,6 +734,41 @@ mod diff_tests
         // Tab-separated inline comments are the same convention.
         let tabbed = parse_preset("[A]\nKey=0\t// overlay note\n");
         assert!(diff_presets("[A]\nKey=0\t// base note\n", &tabbed).is_empty());
+    }
+
+    #[test]
+    fn a_commented_section_header_still_scopes_its_settings()
+    {
+        // Real ENB configs spell headers as `[LIGHT1] // sirens`. Treating the
+        // whole line as the name left every later setting in the previous
+        // section, where a mix could overwrite values from other sections.
+        let base = "[ENGINE]\nQuality=1\n[LIGHT1] // sirens\nLightIntensity=1\n[LIGHT2] // street lights\nLightIntensity=2\n";
+        let overlay = parse_preset(
+            "[ENGINE]\nQuality=1\n[LIGHT1] // sirens\nLightIntensity=1\n[LIGHT2] // street lights\nLightIntensity=5\n",
+        );
+        let entries = parse_preset(base);
+        let sections: Vec<Option<&str>> = entries
+            .iter()
+            .map(|entry| entry.section.as_deref())
+            .collect();
+        assert_eq!(
+            sections,
+            vec![Some("ENGINE"), Some("LIGHT1"), Some("LIGHT2")]
+        );
+
+        let differences = diff_presets(base, &overlay);
+        assert_eq!(differences.len(), 1, "{differences:?}");
+        assert_eq!(differences[0].identity, "LIGHT2/LightIntensity");
+        let (patches, unmatched) = selected_mix_patches(base, &overlay, &["*".to_string()]);
+        assert_eq!(patches.len(), 1);
+        assert!(unmatched.is_empty());
+        let outcome = apply_line_patches(base, &patches);
+        assert_eq!(
+            outcome.text,
+            "[ENGINE]\nQuality=1\n[LIGHT1] // sirens\nLightIntensity=1\n[LIGHT2] // street lights\nLightIntensity=5\n",
+            "only LIGHT2's value changes"
+        );
+        assert_eq!(outcome.applied, 1);
     }
 
     #[test]
