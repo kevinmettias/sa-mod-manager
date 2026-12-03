@@ -4153,3 +4153,9 @@ A UTF-8 BOM no longer corrupts the first inspected line: conflict diffs and
 readme/build-id text strip the mark while the raw decoder keeps it so a patch
 writer re-encodes the file byte-identically. Five real configs in the corpus
 carry a BOM. Tests 669 unit + 67 smoke; clippy 0; gate 397.
+
+Doctor's provider hint chooses the install path by file kind: a runtime loader
+names `bootstrap-install <mod-id>` (a run never copies it), while ordinary
+content keeps enable-and-prepare-run. Real GTA V doctor now names the exact
+bootstrap-install command for dinput8.dll. Tests 670 unit + 67 smoke; clippy 0;
+gate 397.

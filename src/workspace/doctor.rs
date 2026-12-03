@@ -1715,17 +1715,48 @@ fn library_bootstrap_providers(game_root: &Path, names: &[&str]) -> Vec<(String,
     return providers;
 }
 
+/// How to install a file an imported mod provides: a runtime-layer file (a
+/// proxy loader) is never copied by a run, so it needs `bootstrap-install`;
+/// ordinary content is enabled in the profile and materialized by a run.
 fn provider_hint(providers: &[(String, String)]) -> String
 {
-    let listing: Vec<String> = providers
-        .iter()
-        .take(3)
-        .map(|(id, file)| format!("`{file}` is in imported mod `{id}`"))
-        .collect();
-    return format!(
-        "{}; enable it in the profile and run prepare-run.",
-        listing.join("; ")
-    );
+    let mut runtime: Vec<&(String, String)> = Vec::new();
+    let mut content: Vec<&(String, String)> = Vec::new();
+    for provider in providers.iter().take(3)
+    {
+        if is_runtime_layer_file(Path::new(&provider.1))
+        {
+            runtime.push(provider);
+        }
+        else
+        {
+            content.push(provider);
+        }
+    }
+    let listing = |items: &[&(String, String)]| -> String {
+        items
+            .iter()
+            .map(|(id, file)| format!("`{file}` is in imported mod `{id}`"))
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let mut hints = Vec::new();
+    if !content.is_empty()
+    {
+        hints.push(format!(
+            "{}; enable it in the profile and run prepare-run",
+            listing(&content)
+        ));
+    }
+    if !runtime.is_empty()
+    {
+        hints.push(format!(
+            "{}; install it once with `bootstrap-install {}` (runs never copy runtime files)",
+            listing(&runtime),
+            runtime[0].0
+        ));
+    }
+    return format!("{}.", hints.join(". "));
 }
 
 /// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
@@ -2759,6 +2790,18 @@ mod tests
             finding.evidence
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_runtime_loader_hint_names_bootstrap_install_not_prepare_run()
+    {
+        let hint = provider_hint(&[("scripthookv".to_string(), "dinput8.dll".to_string())]);
+        assert!(hint.contains("bootstrap-install scripthookv"), "{hint}");
+        assert!(!hint.contains("prepare-run"), "{hint}");
+
+        let hint = provider_hint(&[("scripthookv".to_string(), "ScriptHookV.dll".to_string())]);
+        assert!(hint.contains("prepare-run"), "{hint}");
+        assert!(!hint.contains("bootstrap-install"), "{hint}");
     }
 
     #[test]

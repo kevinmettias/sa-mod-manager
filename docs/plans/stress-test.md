@@ -4392,6 +4392,24 @@ covers decode stripping and byte-exact re-encoding.
 
 Tests 669 unit + 67 smoke; clippy 0; gate 397.
 
+### F188. Doctor told the user to prepare-run a runtime loader a run never copies
+
+On the real GTA V root doctor's "No dinput8.dll or version.dll ASI loader found"
+finding said `dinput8.dll` "is in imported mod `scripthookv_1.0.3095.0`; enable
+it in the profile and run prepare-run". dinput8 is a proxy loader classified as
+a bootstrap root: a run skips bootstrap roots by design, so the advice would
+have done nothing. (The same hint is correct for `ScriptHookV.dll`, ordinary
+content a run does copy.)
+
+`provider_hint` now kinds the provided file: a runtime-layer name gets
+"install it once with `bootstrap-install <the actual mod id>` (runs never copy
+runtime files)"; ordinary content keeps "enable it in the profile and run
+prepare-run". Verified on the real GTA V doctor: the loader warning now names
+`bootstrap-install scripthookv_1.0.3095.0`, while the ScriptHookV.dll warning
+still says to prepare-run. Unit test covers both sides.
+
+Tests 670 unit + 67 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
