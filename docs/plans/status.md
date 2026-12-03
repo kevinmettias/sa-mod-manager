@@ -3107,3 +3107,11 @@ about the missing `modloader/100_1604209571_ethmods_graphics_preset/d3d9.dll`
 from `1604209571_ethmods_graphics_preset`; GTA IV (all six runtime files
 present) stays clean. Unit test covers missing → installed. Tests 561 unit +
 50 smoke; clippy 0; gate 397.
+
+Runtime guidance now points at the measured commands: preflight's bootstrap
+warning names `bootstrap-plan <profile>` and `bootstrap-install <mod-id>`
+instead of only saying "install explicitly", and the support bundle's
+environment includes the active profile's bootstrap plan (files, present,
+identical, missing). Real SA evidence: preflight warnings for ModLoader and the
+Essentials Pack carry the commands, and the bundle reports 8 runtime files with
+1 missing. Tests 562 unit + 50 smoke; clippy 0; gate 397.

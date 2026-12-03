@@ -3,7 +3,7 @@ use crate::prelude::{
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
-    collect_completion_gate, collect_doctor_report, collect_special_k_status,
+    collect_bootstrap_plan, collect_completion_gate, collect_doctor_report, collect_special_k_status,
     collect_state_report, collect_steam_status, default_special_k_roots, profile_online_policy, steam_instance_names,
 };
 
@@ -75,6 +75,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         .into_iter()
         .find(|path| path.is_dir())
         .and_then(|root| collect_special_k_status(&root, &instances).ok());
+    let bootstrap_plan = collect_bootstrap_plan(game_root, &active_profile).ok();
     return serde_json::json!({
         "manager_version": env!("CARGO_PKG_VERSION"),
         "generated_unix": unix_now(),
@@ -86,6 +87,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         "special_k": special_k,
         "journals": journal_entries(game_root),
         "deploy_history": read_deploy_history(game_root),
+        "bootstrap_plan": bootstrap_plan,
     });
 }
 
@@ -198,6 +200,7 @@ mod tests
             Some(env!("CARGO_PKG_VERSION"))
         );
         assert!(environment["journals"].is_array());
+        assert!(environment["bootstrap_plan"].is_object());
         let doctor: serde_json::Value = serde_json::from_str(
             &fs::read_to_string(output.join("doctor.json")).expect("read doctor"),
         )
