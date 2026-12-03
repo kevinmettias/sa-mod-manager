@@ -135,6 +135,39 @@ fn name_words(name: &str) -> String
         .join(" ");
 }
 
+fn file_stem(lower_path: &str) -> String
+{
+    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
+    return name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string();
+}
+
+/// Whether the line names the stem as a whole word. Short stems are ordinary
+/// words (`wad`, `hud`) and match prose too readily.
+fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
+{
+    const MIN_EVIDENCE_STEM_CHARS: usize = 5;
+    if stem.len() < MIN_EVIDENCE_STEM_CHARS
+    {
+        return false;
+    }
+    let is_boundary = |character: Option<char>| {
+        character.is_none_or(|character| !character.is_ascii_alphanumeric())
+    };
+    let mut start = 0;
+    while let Some(position) = line_lower[start..].find(stem)
+    {
+        let index = start + position;
+        let before = line_lower[..index].chars().next_back();
+        let after = line_lower[index + stem.len()..].chars().next();
+        if is_boundary(before) && is_boundary(after)
+        {
+            return true;
+        }
+        start = index + stem.len();
+    }
+    return false;
+}
+
 
 /// A line telling the reader to run a batch/shell installer is a manual step,
 /// not a copy: the manager never runs scripts, and the "install" in

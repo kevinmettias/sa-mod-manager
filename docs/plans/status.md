@@ -3620,3 +3620,12 @@ every package folder rather than only detector candidates; a folder named only
 as a file's prefix is still not a separate source. The Menyoo preview plans
 both roots and matches the stored config. Regression test in detect_tests_01.
 Tests 607 unit + 50 smoke; clippy 0; gate 397.
+
+A readme that sends a folder into a game archive (`transfer files from anims
+folder … pc/anim/anim.img`) was read as a copy to a literal path under the
+archive, and the older stored root pointed at a nonexistent `anim` folder. Path
+literals now come from the author's line (extensions survive, `//` spacers
+tightened), an archive destination becomes a review-only instruction instead of
+a loose copy, and archive-destination manual payloads claim whole named folders
+(Rivers of Blood's three WADs, refreshed; roots empty, review auto, profile
+kept). Tests 608 unit + 50 smoke; clippy 0; gate 397.

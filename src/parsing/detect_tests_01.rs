@@ -304,3 +304,66 @@ mod tests
         );
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn a_folder_sent_into_an_archive_is_a_manual_payload_not_a_folder_copy()
+    {
+        // The readme says to move a folder's files into a container archive
+        // (`pc/anim/anim.img`). That is an OpenIV insertion, not a copy to a
+        // folder named after the archive, and no loose copy may be planned.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-archive-destination-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let source = root.join("Rivers");
+        std::fs::create_dir_all(source.join("anims")).expect("create fixture");
+        for wad in ["melee_player_ground.wad", "move_injured_lower.wad"]
+        {
+            std::fs::write(source.join("anims").join(wad), b"wad").expect("write fixture");
+        }
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Instalation:\nFor GTA 4: Transfer files from anims folder: GTAIV // pc // anim // anim.img\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("transfer files"))
+            .expect("the archive line is recorded");
+        assert!(
+            copy.source.is_none() && copy.target.is_none(),
+            "an archive destination is never a loose folder copy: {}",
+            copy.source.as_deref().unwrap_or("none")
+        );
+        assert!(
+            copy.confidence_reasons
+                .iter()
+                .any(|reason| reason.contains("pc/anim/anim.img")),
+            "the review names the archive it belongs in: {:?}",
+            copy.confidence_reasons
+        );
+        for wad in ["melee_player_ground.wad", "move_injured_lower.wad"]
+        {
+            let payload = report
+                .manual_payloads
+                .iter()
+                .find(|payload| payload.path.ends_with(wad))
+                .unwrap_or_else(|| panic!("{wad} is a manual payload"));
+            assert_eq!(payload.tool, "OpenIV");
+            assert!(
+                payload
+                    .readme_evidence
+                    .as_deref()
+                    .is_some_and(|evidence| evidence.contains("anim.img")),
+                "the evidence line names the destination archive: {:?}",
+                payload.readme_evidence
+            );
+        }
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }

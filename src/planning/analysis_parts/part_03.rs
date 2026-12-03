@@ -37,6 +37,18 @@ fn is_url_word(word: &str) -> bool
         || lower.starts_with("www.");
 }
 
+/// The line with link tokens removed but its punctuation intact: a literal
+/// path keeps its file extension (`anim.img`), while a URL can still never
+/// masquerade as a destination.
+fn strip_url_words(line: &str) -> String
+{
+    return line
+        .split_whitespace()
+        .filter(|word| !is_url_word(word))
+        .collect::<Vec<_>>()
+        .join(" ");
+}
+
 /// Infer which package folder a readme line names. A line that spells out a
 /// folder path may name any depth, so the longest matching path is the most
 /// specific. A line that only names a folder ("extract the folder X") is

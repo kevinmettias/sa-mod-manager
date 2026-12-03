@@ -2956,3 +2956,28 @@ the `SkyGfx` folder. The Menyoo preview now plans both roots and reports
 `roots: match the stored config`, so no refresh is needed. A parsing test builds
 the same file-plus-folder fixture and asserts both targets. Tests 607 unit +
 50 smoke; clippy 0; gate 397.
+
+### F126. A folder sent into a game archive was read as a copy to the archive's path
+
+Rivers of Blood's readme says `For GTA 4: Transfer files from anims folder:
+GTAIV // pc // anim // anim.img`. The literal-path reader ran on the normalized
+prose (dots stripped, `//` spacer kept), so the target became
+` pc // anim // anim img/anims` and the named-folder append made it worse; the
+line sat at 84% for review while the three `.wad` files either vanished from
+the plan or appeared as generic OpenIV payloads with no destination evidence.
+The stored root `anims -> anim` from an earlier import was also wrong: GTA IV's
+animation archive is `pc/anim/anim.img`, not a folder named `anim`.
+
+Literal paths are now read from the author's line (links still stripped) and
+`absolute_path_target` trims the spaces readers put around `//` separators, so
+the target is `pc/anim/anim.img`. A literal destination whose file name is a
+container archive (`.img`/`.rpf`) is an archive insertion, never a folder copy:
+the line becomes a review-only instruction naming the archive, and the files
+are OpenIV manual payloads. Archive-destination claims also match a folder the
+line names (`transfer files from the anims folder`), and an existing generic
+payload is upgraded with the readme's evidence; a line naming the file itself
+still wins over a folder-wide claim. Rivers of Blood was refreshed: review
+stays `auto`, roots are empty (nothing is copied loose), the profile keeps it,
+and all three WADs now say they belong inside `anim.img` with the readme line
+as evidence. A parsing test covers the folder-in-archive fixture. Tests 608
+unit + 50 smoke; clippy 0; gate 397.

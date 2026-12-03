@@ -637,19 +637,15 @@ fn is_distinctive_option_label(token: &str) -> bool
 /// of leaving its folder as one opaque manual placement.
 fn attach_readme_archive_destinations(report: &mut PackageReport)
 {
-    let mut known: BTreeSet<String> = report
-        .manual_payloads
+    // A path an install candidate already owns is a real install operation;
+    // an archive note for it would describe a second, conflicting placement.
+    let covered: BTreeSet<String> = report
+        .install_candidates
         .iter()
-        .map(|payload| normalize_path(&payload.path).to_ascii_lowercase())
-        .chain(
-            report
-                .install_candidates
-                .iter()
-                .flat_map(|candidate| candidate.file_paths.iter())
-                .map(|path| normalize_path(path).to_ascii_lowercase()),
-        )
+        .flat_map(|candidate| candidate.file_paths.iter())
+        .map(|path| normalize_path(path).to_ascii_lowercase())
         .collect();
-    let mut additions = Vec::new();
+    let mut claims: Vec<(bool, ArchiveDestinationClaim)> = Vec::new();
     for document in &report.readme_documents
     {
         for (index, raw) in document.text.lines().enumerate()
@@ -661,71 +657,121 @@ fn attach_readme_archive_destinations(report: &mut PackageReport)
             };
             for entry in report.entries.iter().filter(|entry| !entry.is_dir)
             {
+                let path = normalize_path(&entry.path).to_ascii_lowercase();
+                let Some(names_file) = archive_entry_names(&lower, &path) else {
+                    continue;
+                };
                 let claim = ArchiveDestinationClaim {
-                    entry_path: &entry.path,
-                    line,
-                    line_lower: &lower,
-                    destination: &destination,
-                    document: &document.path,
+                    entry_path: normalize_path(&entry.path),
+                    line: line.to_string(),
+                    destination: destination.clone(),
+                    document: document.path.clone(),
                     line_number: index + 1,
                 };
-                additions.extend(archive_destination_payload(claim, &mut known));
+                // A line naming the file itself is stronger evidence than one
+                // naming the folder that contains it; apply those first.
+                claims.push((!names_file, claim));
             }
         }
     }
-    report.manual_payloads.extend(additions);
+    claims.sort_by_key(|(folder_only, _)| *folder_only);
+    for (_, claim) in claims
+    {
+        attach_archive_claim(report, &covered, claim);
+    }
 }
 
-struct ArchiveDestinationClaim<'a>
+struct ArchiveDestinationClaim
 {
-    entry_path: &'a str,
-    line: &'a str,
-    line_lower: &'a str,
-    destination: &'a str,
-    document: &'a str,
+    entry_path: String,
+    line: String,
+    destination: String,
+    document: String,
     line_number: usize,
 }
 
-/// The manual step for one file named by a readme archive-destination line, or
-/// `None` when the file is already covered, is documentation, or the line does
-/// not name it.
-fn archive_destination_payload(
-    claim: ArchiveDestinationClaim<'_>,
-    known: &mut BTreeSet<String>,
-) -> Option<ManualPayload>
+/// Whether the line names this entry: `Some(true)` when it names the file
+/// itself, `Some(false)` when it names only a folder containing it.
+fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
 {
-    let path = normalize_path(claim.entry_path);
-    let lower_path = path.to_ascii_lowercase();
-    if known.contains(&lower_path)
+    let names_file = mentions_file_stem(line_lower, &file_stem(path_lower));
+    let names_folder = names_containing_folder(line_lower, path_lower);
+    if !names_file && !names_folder
     {
         return None;
     }
-    if is_documentation_path(&path)
+    return Some(names_file);
+}
+
+/// Whether the line names a folder that contains this file: a sentence that
+/// says "transfer files from the anims folder … anim.img" claims every file
+/// under `anims/`, not only the ones it names one by one.
+fn names_containing_folder(line_lower: &str, path: &str) -> bool
+{
+    let mut parts: Vec<&str> = path.split('/').collect();
+    parts.pop();
+    return parts.iter().any(|folder| {
+        let words = name_words(&folder.to_ascii_lowercase());
+        return !words.is_empty()
+            && has_line_token(LineNeedle { line: line_lower, needle: &words });
+    });
+}
+
+/// Record one file's archive insertion. A generic payload from the adapter's
+/// extension rule is upgraded with the readme's specific evidence; a payload
+/// that already names a readme line keeps the stronger evidence.
+fn attach_archive_claim(
+    report: &mut PackageReport,
+    covered: &BTreeSet<String>,
+    claim: ArchiveDestinationClaim,
+)
+{
+    let path = claim.entry_path;
+    if covered.contains(&path.to_ascii_lowercase())
     {
-        return None;
+        return;
     }
-    if is_uninstall_path(&path)
+    if is_documentation_path(&path) || is_uninstall_path(&path)
     {
-        return None;
+        return;
     }
-    if !mentions_file_stem(claim.line_lower, &file_stem(&lower_path))
+    let reason = format!(
+        "readme states this file goes inside `{}`; apply it with OpenIV - the manager does not edit archives",
+        claim.destination
+    );
+    let evidence = format!(
+        "{} line {}: {}",
+        claim.document, claim.line_number, claim.line
+    );
+    let existing = report
+        .manual_payloads
+        .iter_mut()
+        .find(|payload| normalize_path(&payload.path).eq_ignore_ascii_case(&path));
+    if let Some(payload) = existing
     {
-        return None;
+        let generic = payload.readme_evidence.is_none() && payload.tool == "OpenIV";
+        if generic
+        {
+            payload.reason = reason;
+            payload.readme_evidence = Some(evidence);
+        }
+        return;
     }
-    known.insert(lower_path);
-    return Some(ManualPayload {
+    report.manual_payloads.push(ManualPayload {
         path,
         tool: "OpenIV".to_string(),
-        reason: format!(
-            "readme states this file goes inside `{}`; apply it with OpenIV - the manager does not edit archives",
-            claim.destination
-        ),
-        readme_evidence: Some(format!(
-            "{} line {}: {}",
-            claim.document, claim.line_number, claim.line
-        )),
+        reason,
+        readme_evidence: Some(evidence),
         choice_group: None,
     });
+}
+
+/// Whether a game-relative destination names a container archive rather than a
+/// folder: content placed "inside" it is an archive insertion, never a copy.
+fn is_archive_target_path(path: &str) -> bool
+{
+    let name = file_name(path).to_ascii_lowercase();
+    return name.ends_with(".img") || name.ends_with(".rpf");
 }
 
 /// The readme token naming an archive destination (`update.rpf`,
@@ -750,38 +796,6 @@ fn archive_destination_token(line: &str) -> Option<String>
     return Some(token.to_string());
 }
 
-fn file_stem(lower_path: &str) -> String
-{
-    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
-    return name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string();
-}
-
-/// Whether the line names the stem as a whole word. Short stems are ordinary
-/// words (`wad`, `hud`) and match prose too readily.
-fn mentions_file_stem(line_lower: &str, stem: &str) -> bool
-{
-    const MIN_EVIDENCE_STEM_CHARS: usize = 5;
-    if stem.len() < MIN_EVIDENCE_STEM_CHARS
-    {
-        return false;
-    }
-    let is_boundary = |character: Option<char>| {
-        character.is_none_or(|character| !character.is_ascii_alphanumeric())
-    };
-    let mut start = 0;
-    while let Some(position) = line_lower[start..].find(stem)
-    {
-        let index = start + position;
-        let before = line_lower[..index].chars().next_back();
-        let after = line_lower[index + stem.len()..].chars().next();
-        if is_boundary(before) && is_boundary(after)
-        {
-            return true;
-        }
-        start = index + stem.len();
-    }
-    return false;
-}
 
 /// A readme often describes what each shipped file is (`RSE5.3_StandardFull.oiv
 /// => Full Mod`, `Fivem Files Folder => server files`). That prose was only

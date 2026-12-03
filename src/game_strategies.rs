@@ -401,6 +401,7 @@ fn absolute_path_target(
         {
             tail.to_string()
         };
+        let relative = tighten_path_segments(&relative);
         if relative.is_empty()
         {
             continue;
@@ -408,6 +409,19 @@ fn absolute_path_target(
         return Some(game_root.join(relative));
     }
     return None;
+}
+
+/// A readme often spaces the separators of a game path ("GTAIV // pc // anim
+/// // anim.img"). Each segment is trimmed and empty segments dropped, so the
+/// destination is one clean relative path instead of prose with slashes.
+fn tighten_path_segments(relative: &str) -> String
+{
+    return relative
+        .split('/')
+        .map(str::trim)
+        .filter(|segment| !segment.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
 }
 
 /// Index of `word` in `lower` on whole word boundaries, so `iv` does not match

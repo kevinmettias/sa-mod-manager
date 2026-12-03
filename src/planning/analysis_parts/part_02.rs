@@ -771,12 +771,14 @@ fn readme_instruction_from_line(
     };
     // Absolute-path targets come from the instruction line itself plus a
     // wrapped following line, never the whole paragraph: a path mention in
-    // nearby prose is not this instruction's destination.
-    let mut target_context = lower.to_string();
+    // nearby prose is not this instruction's destination. The text is the
+    // author's, not the normalized prose, so a file extension survives; links
+    // are still stripped so a URL never becomes a target.
+    let mut target_context = strip_url_words(trimmed);
     if let Some(continuation) = &context.continuation
     {
         target_context.push(' ');
-        target_context.push_str(continuation);
+        target_context.push_str(&strip_url_words(continuation));
     }
     let instruction_context = ReadmeInstructionContext {
         document,
@@ -958,6 +960,20 @@ fn readme_instruction_from_line(
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
         .map(|relative| normalize_path(&relative.display().to_string()));
+    if let Some(archive) = absolute_target
+        .as_deref()
+        .filter(|target| is_archive_target_path(target))
+    {
+        // A destination inside a container archive (`pc/anim/anim.img`) is an
+        // archive insertion, not a folder to copy loose files into. The files
+        // become OpenIV manual payloads with this line as their evidence.
+        return Some(review_only_instruction(
+            &instruction_context,
+            format!(
+                "the readme places this content inside the archive `{archive}`; apply it with the game's archive tool, not as loose files"
+            ),
+        ));
+    }
     let literal_target = absolute_target.is_some();
     let target = absolute_target
         .map(|target| target_with_named_folder(trimmed, source.as_deref(), target))
