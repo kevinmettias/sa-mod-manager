@@ -4930,3 +4930,21 @@ the snapshot and naming the safety snapshot; a legacy kindless record gains
 `restored`. Real SA has no restores log, so its history output is unchanged.
 
 Tests 696 unit + 69 smoke; clippy 0; gate 395.
+
+### F213. Which of two providers `deps --satisfy` enabled depended on directory order
+
+`library_configs` read `state/mods` with `fs::read_dir` and kept filesystem
+order; `match_mods` preserves that order, and `evaluate_declared` takes the
+first enabled candidate, else `candidates.first()`. When two imported mods
+declare the same dependency id (two builds of a library mod, say), which one
+was named — and which one `deps --satisfy` enabled — could differ between runs
+or machines. The review lists deterministic selection as a required property
+of the eventual solver.
+
+The library is now read in id order: the provider is the first enabled match in
+id order, else the first imported match, and version lookup iterates the same
+order. A unit test creates two disabled mods (`zeta`, then `alpha`) that declare
+the same id; the report names `alpha` and `--satisfy` enables only `alpha`.
+Real profiles declare no dependencies, so nothing changed there.
+
+Tests 697 unit + 69 smoke; clippy 0; gate 395.

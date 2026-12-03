@@ -4302,3 +4302,8 @@ pre-restore safety snapshot before any copy, the completion event follows, and
 `restore_history` is shown by `saves history` and `report state` (legacy
 kindless records read as `restored`). Real SA has no restores log. Tests 696
 unit + 69 smoke; clippy 0; gate 395.
+
+Declared-dependency provider selection is deterministic: the library is read in
+mod-id order, so when two mods declare the same id the first enabled match (or
+first imported match) wins, for the report and `deps --satisfy` alike. Real
+profiles declare nothing. Tests 697 unit + 69 smoke; clippy 0; gate 395.
