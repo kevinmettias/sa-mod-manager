@@ -3826,3 +3826,10 @@ deeper (`(settings)/2- Medium/CLEO/Urbanize`); the manager's own CLEO
 diagnostics say scripts in a subfolder are not read, so the shallower shape is
 correct. Urbanize was refreshed with its settings selection (review auto,
 profiles kept, dry run matches), giving 48/62 verifiable plans.
+
+Atmosphere Interface's CLEO config is now CLEO content: a config whose stem
+belongs to a CLEO script in the same folder joins that script's candidate and
+adopts the folder's destination strategy instead of adding a second root. The
+mod was refreshed (review kept, profiles preserved, dry run reports three CLEO
+files and matching roots). Tests 625 unit + 50 smoke; clippy 0; gate 397; SA
+matches 48/62 verifiable plans.

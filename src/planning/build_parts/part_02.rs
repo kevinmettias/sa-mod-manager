@@ -221,7 +221,7 @@ fn options_are_payload_variants(option_groups: &[String], source: &str) -> bool
 {
     return option_paths_under(option_groups, source).iter().any(|option| {
         matches!(
-            super::analysis::variant_family_key(file_name(option)).as_deref(),
+            variant_family_key(file_name(option)).as_deref(),
             Some("version" | "resolution" | "quality")
         )
     });

@@ -952,138 +952,6 @@ fn is_overlay_source(
 }
 
 
-/// Name key shared by sibling variant folders. `None` when the folder carries
-/// no variant marker, so ordinary folders are never treated as a choice.
-pub(crate) fn variant_family_key(folder: &str) -> Option<String>
-{
-    let lower = folder.to_ascii_lowercase();
-    let tokens: Vec<&str> = lower
-        .split(|character: char| !character.is_ascii_alphanumeric())
-        .filter(|token| !token.is_empty())
-        .collect();
-    if tokens.is_empty()
-    {
-        return None;
-    }
-    let is_resolution = |token: &str| {
-        let digits = token.strip_suffix('p').unwrap_or("");
-        (!digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit()))
-            || matches!(token, "2k" | "4k" | "8k" | "hd" | "sd")
-    };
-    if tokens.iter().any(|token| is_resolution(token))
-    {
-        let remaining: Vec<&str> = tokens
-            .iter()
-            .copied()
-            .filter(|token| !is_resolution(token))
-            .collect();
-        return Some(if remaining.is_empty() {
-            "resolution".to_string()
-        } else {
-            remaining.join(" ")
-        });
-    }
-    // Distribution modes are one choice per package: additive vs replacement
-    // content, and single-player vs multiplayer-server content. Siblings are
-    // grouped whatever the folder spelling (`[Add-On]`, `Replace`, `FiveM`,
-    // `SP - OIV`, `Multiplayer`).
-    let is_install_mode = tokens.windows(2).any(|pair| {
-        pair == ["add", "on"]
-            || pair == ["five", "m"]
-            || pair == ["single", "player"]
-            || pair == ["multi", "player"]
-    }) || tokens.iter().any(|token| {
-        matches!(
-            *token,
-            "addon"
-                | "replace"
-                | "replacement"
-                | "fivem"
-                | "sp"
-                | "mp"
-                | "singleplayer"
-                | "multiplayer"
-                | "samp" | "mta"
-                // Loader delivery for DirectX hooking mods (ENB, ReShade,
-                // dgVoodoo): a wrapper DLL and an injector are one choice.
-                | "wrapper"
-                | "injector"
-                // Delivery method stated as a folder: a loose manual install
-                // beside the tool's own installer (OIV, package installer).
-                | "manual"
-                | "install"
-                | "installer"
-        )
-    });
-    if is_install_mode
-    {
-        return Some("kind:install-mode".to_string());
-    }
-    // Architecture folders: install the build for the game's bitness, not both.
-    let is_architecture = tokens.iter().any(|token| {
-        matches!(*token, "x64" | "x86" | "x32" | "win64" | "win32" | "amd64")
-    }) || tokens
-        .windows(2)
-        .any(|pair| pair == ["64", "bit"] || pair == ["32", "bit"]);
-    if is_architecture
-    {
-        return Some("kind:architecture".to_string());
-    }
-    // Quality tiers ship the same content at different settings ("1 - High",
-    // "2 - Medium", "Low", "Ultra"); install one, not all.
-    if tokens
-        .iter()
-        .any(|token| matches!(*token, "high" | "medium" | "low" | "ultra" | "quality"))
-    {
-        return Some("kind:quality".to_string());
-    }
-    // Degree and quantity levels: "For Less Mods" / "For More Mods",
-    // "Default Trash Density" / "More Trash Density", "0,5x traffic" /
-    // "5x traffic". Siblings each name one setting level; installing all of
-    // them would overwrite one complete choice with another.
-    if tokens.iter().any(|token| {
-        matches!(
-            *token,
-            "less"
-                | "more"
-                | "fewer"
-                | "default"
-                | "standard"
-                | "stock"
-                | "vanilla"
-                | "custom"
-                | "remove"
-                | "none"
-                | "disabled"
-                | "enabled"
-        ) || is_multiplier_token(token)
-    })
-    {
-        return Some("kind:level".to_string());
-    }
-    for marker in ["version", "edition", "variant", "preset", "alternative"]
-    {
-        if tokens
-            .iter()
-            .any(|token| *token == marker || token.ends_with(marker))
-        {
-            return Some(format!("kind:{marker}"));
-        }
-    }
-    return None;
-}
-
-/// A quantity multiplier folder token: `2x`, `0,5x`, `1.5x` (the tokenizer
-/// splits punctuation, so the numeric part is what remains before the `x`).
-fn is_multiplier_token(token: &str) -> bool
-{
-    let Some(digits) = token.strip_suffix('x') else {
-        return false;
-    };
-    return !digits.is_empty()
-        && digits.chars().all(|character| character.is_ascii_digit());
-}
-
 fn classify_package_entry(
     entry: &PackageEntry,
     roots: &mut BTreeMap<String, InstallCandidate>,
@@ -1233,16 +1101,33 @@ fn mark_plugin_config_siblings(
     {
         let path = normalize_path(&entry.path);
         let lower = path.to_ascii_lowercase();
-        if covered.contains(&lower)
-        {
-            continue;
-        }
         let name = lower.rsplit('/').next().unwrap_or(&lower);
         let Some(stem) = plugin_config_stem(name) else {
             continue;
         };
-        let Some(stem) = matching_plugin_stem(&plugin_stems, stem) else {
+        let has_cleo_sibling = cleo_script_beside(entries, &lower);
+        if covered.contains(&lower)
+        {
+            // A coarse folder candidate can own a config that belongs beside a
+            // CLEO script elsewhere; move it out of the coarse root.
+            if !has_cleo_sibling || !detach_config_from_coarse(roots, &lower, entry.size)
+            {
+                continue;
+            }
+        }
+        let stem = matching_plugin_stem(&plugin_stems, stem);
+        if stem.is_none() && !has_cleo_sibling
+        {
             continue;
+        }
+        // A stem shared with a CLEO script (not only an ASI/DLL) means the
+        // config is that script's: `Enhance ParticleTXD.ini` beside
+        // `Enhance ParticleTXD (Junior_Djjr).cs` is read by the script from
+        // `CLEO/`, so it follows CLEO rather than the ASI placement rule.
+        let cleo_config = match &stem
+        {
+            Some(stem) => cleo_script_stem_beside(entries, &lower, stem),
+            None => has_cleo_sibling,
         };
         // An option variant often mirrors the game tree
         // ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"). Copying the
@@ -1268,21 +1153,42 @@ fn mark_plugin_config_siblings(
             {
                 component_paths.extend(mirror.component);
             }
-            None =>
+            None if !cleo_config =>
             {
                 component_paths.insert(Component::Asi);
             }
+            None =>
+            {
+                component_paths.insert(Component::Cleo);
+            }
         }
         let mut notes = BTreeSet::new();
-        notes.insert(format!("Config follows its matching plugin `{stem}`"));
+        if cleo_config
+        {
+            notes.insert("CLEO config stays beside its script".to_string());
+        }
+        else if let Some(stem) = &stem
+        {
+            notes.insert(format!("Config follows its matching plugin `{stem}`"));
+        }
         merge_install_candidate(
             roots,
             InstallCandidate {
+                target_strategy: matching_candidate_strategy(roots, &source_root).unwrap_or_else(
+                    || mirror.as_ref().map(|mirror| mirror.strategy.clone()).unwrap_or_else(
+                        || {
+                            if cleo_config
+                            {
+                                "CLEO or game root".to_string()
+                            }
+                            else
+                            {
+                                "same target as plugin".to_string()
+                            }
+                        },
+                    ),
+                ),
                 source_root,
-                target_strategy: mirror
-                    .as_ref()
-                    .map(|mirror| mirror.strategy.clone())
-                    .unwrap_or_else(|| "same target as plugin".to_string()),
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths,
@@ -1293,6 +1199,89 @@ fn mark_plugin_config_siblings(
     }
 }
 
+
+/// Remove a config file from a coarse folder candidate so it can be placed
+/// beside its CLEO script. Returns false when no coarse root owns it or it
+/// already sits under its own parent.
+fn detach_config_from_coarse(
+    roots: &mut BTreeMap<String, InstallCandidate>,
+    file_lower: &str,
+    size: u64,
+) -> bool
+{
+    let Some((parent, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    for candidate in roots.values_mut()
+    {
+        let owns = candidate
+            .file_paths
+            .iter()
+            .any(|file| normalize_path(file).to_ascii_lowercase() == file_lower);
+        if !owns || candidate.source_root.eq_ignore_ascii_case(parent)
+        {
+            continue;
+        }
+        candidate
+            .file_paths
+            .retain(|file| normalize_path(file).to_ascii_lowercase() != file_lower);
+        candidate.file_count = candidate.file_count.saturating_sub(1);
+        candidate.total_bytes = candidate.total_bytes.saturating_sub(size);
+        return true;
+    }
+    return false;
+}
+
+/// Whether a CLEO script sits in the same folder as this config file.
+fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str) -> bool
+{
+    let Some((folder, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return path.rsplit_once('/').is_some_and(|(other, name)| {
+            other == folder && has_cleo_script_extension(name)
+        });
+    });
+}
+
+/// Whether a CLEO script in this config's folder has the given stem.
+fn cleo_script_stem_beside(
+    entries: &[PackageEntry],
+    file_lower: &str,
+    stem: &str,
+) -> bool
+{
+    let Some((folder, _)) = file_lower.rsplit_once('/') else
+    {
+        return false;
+    };
+    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return path.rsplit_once('/').is_some_and(|(other, name)| {
+            other == folder
+                && has_cleo_script_extension(name)
+                && plugin_stem(name) == Some(stem)
+        });
+    });
+}
+
+/// The destination strategy an existing candidate already uses for a source
+/// folder. A config discovered later in that folder joins the folder's plan
+/// instead of creating a second root that the planner then has to absorb.
+fn matching_candidate_strategy(
+    roots: &BTreeMap<String, InstallCandidate>,
+    source: &str,
+) -> Option<String>
+{
+    return roots
+        .values()
+        .find(|candidate| candidate.source_root == source)
+        .map(|candidate| candidate.target_strategy.clone());
+}
 
 /// The variant-family folder a candidate belongs to, when one of its ancestors
 /// is a marked choice (`1 - High`, `Minimal Edition`, …). Shared-file

@@ -3270,8 +3270,8 @@ refreshed with `--include en`, and SA Urbanize with
 medium-settings roots). All three dry runs report `roots: match the stored
 config` without flags; reviews stay `auto` and profile membership is preserved.
 SA matches 31/66. Remaining differences are the ModLoader container/source
-shapes, live-folder cautions, the Atmosphere Interface `.ini` open question,
-and a few singleton audits (wheel_detach's root target, myths_maker's
+shapes, live-folder cautions, the Atmosphere Interface `.ini` (since resolved
+by F143), and a few singleton audits (wheel_detach's root target, myths_maker's
 modloader→cleo/myths move, silents_asi_loader's runtime split).
 
 ### F136. A folder named without its space was not recognised
@@ -3478,6 +3478,27 @@ profiles preserved, dry run matches). A fixture asserts the platform folder is
 an option and does not install by default. Sweeps: V 33/33, IV 37/37, SR2 4/4,
 SA 47/66 (47 of 62 verifiable). Tests 624 unit + 50 smoke; clippy 0; gate 397.
 
+### F143. A CLEO script's config joined the script only as a second root
+
+Atmosphere Interface's `Interface HD/cleo/Enhance ParticleTXD.ini` was
+recognised by F36's stem rule but classified as an ASI config (the shared stem
+belongs to a `.cs`), so it became a second candidate for the same folder with a
+different destination strategy. The planner absorbed that candidate into the
+CLEO folder operation, and the config's previous manual root placement was
+gone, but the candidate list still disagreed with itself and the persisted
+roots could not reproduce.
+
+The sibling rule now asks which kind of script owns the shared stem: when a
+CLEO script in the same folder has it, the config is CLEO content, takes the
+CLEO component and note, and adopts the destination strategy an existing
+candidate already uses for that source folder. `matching_candidate_strategy`
+is generic — any later-discovered file in a folder joins that folder's plan
+rather than inventing a second root. The Atmosphere mod was refreshed (review
+kept, profiles preserved, dry run reports 3 CLEO files and `roots: match`);
+a fixture asserts one CLEO root whose file list includes the config. Sweeps:
+V 33/33, IV 37/37, SR2 4/4, SA 48/66 (48 of 62 verifiable). Tests 625 unit +
+50 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
@@ -3489,12 +3510,8 @@ dry run matches).
 
 The Atmosphere Interface `.ini` question is answered by the package itself: the
 script's strings read `cleo\Enhance ParticleTXD.ini`, so the config belongs in
-`CLEO/` beside its script. Both plans are wrong for it — the stored plan sends
-it to the game root and the fresh plan leaves it in the whole-folder ModLoader
-copy. The rule (an `.ini` beside a `.cs` in a CLEO folder is CLEO content) is
-recorded; implementing it needs the analysis parts split, because every part is
-at the 1500-line trigger and the detection-side shortcut regressed the settings-
-variant mirror test. The mod stays unrefreshed.
+`CLEO/` beside its script. F143 implements the rule; the mod was refreshed and
+its stored roots now reproduce with the config inside the CLEO root.
 
 The option-aware build also changed SA Urbanize's selected settings root from
 `(settings)/2- Medium (default)/CLEO -> CLEO` to `.../CLEO/Urbanize -> CLEO`.

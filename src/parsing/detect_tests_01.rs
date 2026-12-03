@@ -17,6 +17,66 @@ mod tests
     }
 
     #[test]
+    fn a_cleo_config_beside_its_script_joins_the_cleo_root()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-cleo-config-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        std::fs::create_dir_all(source.join("Interface HD").join("cleo"))
+            .expect("create fixture");
+        std::fs::create_dir_all(source.join("Interface HD").join("data"))
+            .expect("create fixture");
+        std::fs::write(
+            source
+                .join("Interface HD")
+                .join("cleo")
+                .join("Enhance ParticleTXD (Junior_Djjr).cs"),
+            b"script",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source
+                .join("Interface HD")
+                .join("cleo")
+                .join("Enhance ParticleTXD.ini"),
+            b"[settings]\n",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("Interface HD").join("data").join("fonts.dat"),
+            b"data",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let cleo: Vec<&crate::prelude::InstallCandidate> = report
+            .install_candidates
+            .iter()
+            .filter(|candidate| candidate.source_root == "Interface HD/cleo")
+            .collect();
+        assert_eq!(
+            cleo.len(),
+            1,
+            "one CLEO root, not a folder plus a config root"
+        );
+        assert!(cleo[0].component_paths.contains(&Component::Cleo));
+        assert!(
+            cleo[0]
+                .file_paths
+                .iter()
+                .any(|path| path.ends_with("Enhance ParticleTXD.ini")),
+            "the config belongs to the CLEO root: {:?}",
+            cleo[0].file_paths
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn cleo_modules_and_saves_route_to_their_own_components()
     {
         let modules = component_paths("cleo/cleo_modules/shared.txt");

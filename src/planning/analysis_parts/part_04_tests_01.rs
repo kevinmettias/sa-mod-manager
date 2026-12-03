@@ -1,6 +1,6 @@
 ﻿    use super::{
         REVIEW_CONFIDENCE_ASSERTION, has_game_root_mention, has_readme_injectable_table,
-        is_streaming_nodes, variant_family_key,
+        is_streaming_nodes,
     };
     use crate::prelude::*;
     use zip::write::SimpleFileOptions;
