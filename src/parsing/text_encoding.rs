@@ -115,6 +115,9 @@ fn windows1252_byte(character: char) -> Option<u8>
         .map(|(byte, _)| *byte);
 }
 
+/// Encode text in the given encoding. Lossy for Windows-1252: a character the
+/// code page cannot represent becomes `?`. Code that writes a user-owned file
+/// should use [`encode_text_strict`] so that loss is an error.
 pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
 {
     return match encoding
@@ -154,6 +157,49 @@ pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
             bytes
         }
     };
+}
+
+/// Encode text for writing back to a user file. Unlike [`encode_text`], a
+/// character the target code page cannot represent is an error instead of a
+/// silent `?`, so a mix or patch cannot corrupt a value it was asked to write.
+pub(crate) fn encode_text_strict(
+    text: &str,
+    encoding: TextEncoding,
+) -> Result<Vec<u8>, String>
+{
+    if encoding != TextEncoding::Windows1252
+    {
+        return Ok(encode_text(text, encoding));
+    }
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut unsupported: Vec<char> = Vec::new();
+    for character in text.chars()
+    {
+        match windows1252_byte(character)
+        {
+            Some(byte) => bytes.push(byte),
+            None =>
+            {
+                if !unsupported.contains(&character)
+                {
+                    unsupported.push(character);
+                }
+            }
+        }
+    }
+    if unsupported.is_empty()
+    {
+        return Ok(bytes);
+    }
+    let listed: String = unsupported
+        .iter()
+        .take(5)
+        .map(|character| format!("U+{:04X} `{character}`", u32::from(*character)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    return Err(format!(
+        "Windows-1252 cannot represent {listed}; writing it would lose data"
+    ));
 }
 
 /// Decode a one-line value (a version id, a log snippet) and collapse control
@@ -232,6 +278,22 @@ mod tests
     fn utf16le_bom(text: &str) -> Vec<u8>
     {
         encode_text(text, TextEncoding::Utf16LeBom)
+    }
+
+    #[test]
+    fn strict_encoding_refuses_a_character_the_code_page_cannot_hold()
+    {
+        assert_eq!(
+            encode_text_strict("Animação", TextEncoding::Windows1252).expect("cp1252 text"),
+            encode_text("Animação", TextEncoding::Windows1252)
+        );
+        let error = encode_text_strict("Key=Ω", TextEncoding::Windows1252)
+            .expect_err("omega is not in cp1252");
+        assert!(error.contains("U+03A9"), "{error}");
+        assert!(
+            encode_text_strict("Ω", TextEncoding::Utf8).is_ok(),
+            "UTF-8 holds any character"
+        );
     }
 
     #[test]

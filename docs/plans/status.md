@@ -4041,3 +4041,9 @@ preset documents and `configs`. On the real SA profile the list grew 123 → 128
 recovering Atmosphere's `Enhance ParticleTXD.ini` (42 settings), the ethmods
 `enbeffectprepass.fx.ini` (2), Ladders (100) and `FirstPerson.cfg` (1) — all
 previously skipped as non-UTF-8. Tests 657 unit + 62 smoke; clippy 0; gate 397.
+
+Writing a mixed or patched config back in its base code page no longer turns an
+unrepresentable character into `?`: `encode_text_strict` refuses with the
+character named, and the preset commands and the run's patch writer use it
+(UTF-8/UTF-16 unchanged). A refused mix writes nothing. Tests 658 unit + 63
+smoke; clippy 0; gate 397.

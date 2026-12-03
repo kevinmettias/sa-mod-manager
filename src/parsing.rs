@@ -38,6 +38,6 @@ pub(crate) use text_diff::{
     LineAt, LinePair, config_lines_unique_to, lines_unique_to, pair_lines_by_key,
 };
 pub(crate) use text_encoding::{
-    TextEncoding, decode_text_with_encoding, encode_text, read_text_any_encoding,
-    read_text_any_encoding_capped, read_text_keeping_lines,
+    TextEncoding, decode_text_with_encoding, encode_text_strict,
+    read_text_any_encoding, read_text_any_encoding_capped, read_text_keeping_lines,
 };

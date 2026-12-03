@@ -785,7 +785,7 @@ mod diff_tests
     #[test]
     fn a_legacy_code_page_preset_reads_and_reencodes_unchanged()
     {
-        use crate::prelude::encode_text;
+        use crate::parsing::encode_text_strict;
         let dir = std::env::temp_dir().join(format!(
             "sa-mod-manager-preset-encoding-{}",
             std::process::id()
@@ -804,7 +804,7 @@ mod diff_tests
             "line endings survive decoding"
         );
         assert_eq!(
-            encode_text(&document.text, document.encoding),
+            encode_text_strict(&document.text, document.encoding).expect("representable"),
             bytes,
             "re-encoding reproduces the original bytes"
         );

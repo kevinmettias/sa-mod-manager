@@ -252,6 +252,47 @@ fn preset_mix_preserves_a_legacy_code_page_base()
 }
 
 #[test]
+fn preset_mix_refuses_a_value_the_base_code_page_cannot_hold()
+{
+    // A cp1252 base cannot represent a Greek omega; writing it as `?` would
+    // silently corrupt the value the user asked to take from the overlay.
+    let root = temp_root("preset-cp1252-unrepresentable");
+    let base = root.join("enbseries.ini");
+    let mut base_bytes = b"[GENERAL]\r\nKey=1\r\n".to_vec();
+    base_bytes.push(0xE7);
+    base_bytes.extend_from_slice(b"\r\n");
+    fs::write(&base, &base_bytes).expect("write base fixture");
+    let overlay = root.join("overlay.ini");
+    fs::write(&overlay, "[GENERAL]\nKey=Ω\n").expect("write overlay fixture");
+
+    let failure = run_expect_failure(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("base path"),
+            overlay.to_str().expect("overlay path"),
+            "--output",
+            "out.ini",
+            "--only",
+            "GENERAL/Key",
+        ],
+    );
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&failure.stdout),
+        String::from_utf8_lossy(&failure.stderr)
+    );
+    assert!(message.contains("Windows-1252"), "{message}");
+    assert!(message.contains("U+03A9"), "{message}");
+    assert!(
+        !root.join("out.ini").exists(),
+        "a refused mix writes nothing"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn preset_mix_profile_records_chosen_overlay_values_as_patches()
 {
     let root = temp_root("preset-mix-profile");

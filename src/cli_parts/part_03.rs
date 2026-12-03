@@ -784,7 +784,10 @@ fn handle_preset_mix(
         println!("dry run: would write {}", output.display());
         return Ok(());
     }
-    write_bytes_atomic(&output, &encode_text(&mixed.text, base.encoding))?;
+    let content = encode_text_strict(&mixed.text, base.encoding).map_err(|detail| {
+        AppError::Usage(format!("cannot write {}: {detail}", output.display()))
+    })?;
+    write_bytes_atomic(&output, &content)?;
     println!("wrote: {}", output.display());
     return Ok(());
 }
@@ -858,7 +861,10 @@ fn handle_preset_mix_plan(
         }
         return Ok(());
     }
-    write_bytes_atomic(&output, &encode_text(&mixed_text, base.encoding))?;
+    let content = encode_text_strict(&mixed_text, base.encoding).map_err(|detail| {
+        AppError::Usage(format!("cannot write {}: {detail}", output.display()))
+    })?;
+    write_bytes_atomic(&output, &content)?;
     if !request.json
     {
         println!("wrote: {}", output.display());

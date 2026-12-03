@@ -4064,6 +4064,25 @@ covers decode + cap; the workbench smoke test now includes a cp1252 config.
 
 Tests 657 unit + 62 smoke; clippy 0; gate 397.
 
+### F172. A mix could replace a character its base code page cannot hold
+
+Writing a mixed preset back in the base file's code page (F170) used the
+lossy encoder: any character missing from Windows-1252 became a literal `?`.
+Mixing a UTF-8 overlay value containing, say, `Ω` into a cp1252 base would
+therefore write a corrupted value while reporting success — the same
+silent-replacement problem the encoding work set out to avoid. Profile
+patches had the identical risk at deploy time: a patch value is UTF-8 from the
+profile JSON, but the destination config may be cp1252.
+
+`encode_text_strict` now errors with the unrepresentable characters (up to
+five, as `U+XXXX`) instead of substituting; `preset mix`, `preset mix-plan`
+and the run's profile-patch writer use it. The lossy `encode_text` remains for
+round-trip tests and internal use. A refused mix writes no output file; a
+refused patch fails the run with the target named, and any earlier patched
+targets are journaled for `cleanup-run`. UTF-8 and UTF-16 writes are unchanged.
+
+Tests 658 unit + 63 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

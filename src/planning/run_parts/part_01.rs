@@ -460,7 +460,9 @@ fn apply_profile_patches_for_run(
         {
             continue;
         }
-        let content = encode_text(&outcome.text, encoding);
+        let content = encode_text_strict(&outcome.text, encoding).map_err(|detail| {
+            AppError::Usage(format!("cannot apply profile patch to {target}: {detail}"))
+        })?;
         let mut context = CopyJournalContext {
             game_root,
             backup_root,
