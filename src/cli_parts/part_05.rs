@@ -1032,10 +1032,7 @@ fn handle_games_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if roots.is_empty()
     {
-        if let Some(parent) = default_game_root_path().parent()
-        {
-            roots.push(parent.to_path_buf());
-        }
+        roots = discovery_roots(&default_game_root_path(), &load_instances());
     }
     let installs = discover_installs(&roots);
     if json

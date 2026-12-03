@@ -117,6 +117,36 @@ pub(crate) fn mark_instance_used(id: &str)
     }
 }
 
+/// Folders to scan when `games` gets no explicit `--roots`: the last-used
+/// install's parent and every registered install's parent. Registered installs
+/// are already known, so omitting them would show a narrower list than the
+/// manager actually manages.
+pub(crate) fn discovery_roots(default_root: &Path, instances: &[GameInstance]) -> Vec<PathBuf>
+{
+    let mut roots = Vec::new();
+    if let Some(parent) = default_root.parent()
+    {
+        roots.push(parent.to_path_buf());
+    }
+    for instance in instances
+    {
+        let Some(parent) = Path::new(&instance.root).parent() else
+        {
+            continue;
+        };
+        let duplicate = roots.iter().any(|root| {
+            root.to_string_lossy()
+                .replace('\\', "/")
+                .eq_ignore_ascii_case(&parent.to_string_lossy().replace('\\', "/"))
+        });
+        if !duplicate
+        {
+            roots.push(parent.to_path_buf());
+        }
+    }
+    return roots;
+}
+
 /// The root of the most recently used registered instance, if it still looks
 /// like a supported install. Used as a fallback when the manager is not run from
 /// inside the game folder.
@@ -312,5 +342,32 @@ mod tests
         assert_eq!(read.instances.len(), 1);
         assert_eq!(read.instances[0].root, "F:/Games/SA");
         assert_eq!(read.version, 1);
+    }
+
+    #[test]
+    fn discovery_roots_include_registered_installs_without_duplicates()
+    {
+        let instance = |id: &str, root: &str| GameInstance {
+            id: id.to_string(),
+            adapter: "gta-sa".to_string(),
+            root: root.to_string(),
+            display_name: id.to_string(),
+            variants: Vec::new(),
+            last_seen_unix: 1,
+        };
+        let instances = vec![
+            instance("sa", "F:/SteamLibrary/steamapps/common/San Andreas"),
+            instance("sr2", "F:/SteamLibrary/steamapps/common/Saints Row 2"),
+        ];
+        let roots = discovery_roots(
+            Path::new("F:/SteamLibrary/steamapps/common/San Andreas"),
+            &instances,
+        );
+        assert_eq!(
+            roots.len(),
+            1,
+            "the shared common folder is listed once: {roots:?}"
+        );
+        assert!(roots.iter().any(|root| root.ends_with("common")));
     }
 }

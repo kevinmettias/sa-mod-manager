@@ -157,6 +157,7 @@ mod prelude
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
         import_package_with_options,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
+        discovery_roots,
         mark_instance_used,
         load_profile_for_edit, print_last_run, profile_launch_executable,
         profile_launch_settings, profile_variant, export_profile_bundle, import_profile_bundle, set_profile_launch_executable,

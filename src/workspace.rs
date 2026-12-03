@@ -126,7 +126,8 @@ pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
 pub(crate) use instances::{
-    last_used_instance_root, load_instances, mark_instance_used, register_installs,
+    discovery_roots, last_used_instance_root, load_instances, mark_instance_used,
+    register_installs,
     resolve_instance_root, unregister_instance,
 };
 pub(crate) use integrity::profile_manifest_hash;

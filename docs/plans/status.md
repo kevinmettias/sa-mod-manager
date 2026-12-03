@@ -3163,3 +3163,11 @@ so both names appeared twice and two listed names could not be loaded by any
 command. Listing now includes only `.json` profiles and reports the ignored
 legacy count. Unit test covers shadowed and legacy-only headers. Tests 568 unit
 + 50 smoke; clippy 0; gate 397.
+
+`games` with no `--roots` now scans the folders of every registered install as
+well as the last-used one, so the listing matches what the manager actually
+manages instead of only the most recent instance. Real evidence: with four
+registered installs, `games --json` moved from 1 to 4 entries (GTA IV, SA, SR2,
+SR3 Remastered). A pure `discovery_roots` helper de-duplicates shared common
+folders case-insensitively; unit test covers the shared-folder case. Tests 569
+unit + 50 smoke; clippy 0; gate 397.
