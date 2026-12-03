@@ -3875,3 +3875,12 @@ packages and the requirements line names who carries the most manual steps and
 with which tools, largest first. Verified on the SA profile (five review ids,
 SA DirectX 20 steps, HD CJ 6, SA Essentials 4). Tests unchanged; clippy 0;
 gate 397.
+
+Preflight now warns when an enabled mod installs nothing: no deployable root
+and no manual step. With option folders it names the first choices and the
+re-import command, so the four SA no-op mods (ENB Asi/Wrapper, Loadscreens
+2K/4K, Mobile Font resolutions, MixSets languages) and one SR2 mod are visible
+instead of silently absent; V/IV/SR3 have none. Re-swept after the readme
+changes: V 33/33, IV 36/36 stress entries (its 37th mod is save data, kept out
+of the profile), SR2 4/4, SR3 original 2/2, SA 49/65. Tests 627 unit + 53
+smoke; clippy 0; gate 397.

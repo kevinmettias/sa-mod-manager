@@ -3617,6 +3617,28 @@ step(s) (game saves, manual placement)`, `SA Essentials: 4 step(s) (game
 executable, manual placement)`. The completion-gate test asserts both evidence
 lists.
 
+### F150. Enabled mods that install nothing were silent
+
+Some packages keep all their content under option folders (ENB Asi vs Wrapper,
+Loadscreens 2K vs 4K, font resolutions, language trees). Imported with no
+selection, their stored plan has no roots and no manual steps: the mod is
+enabled in the profile but a run copies nothing, and only `mod info` showed the
+options. Preflight now warns for an enabled mod with no deployable root and no
+manual step; when options exist it names the first choices and the re-import
+command, otherwise it says the config has nothing to deploy. Real evidence: SA
+names four mods (ENB Asi/Wrapper, Loadscreens 2K/4K, Mobile Font resolutions,
+MixSets languages) and SR2 one; GTA V, GTA IV and SR3 have none, so the warning
+does not fire on optional add-ons that still install a base. A unit test covers
+the option-only case.
+
+Sweep re-verified after the readme destination-source and loader-container
+fixes: GTA V 33/33, GTA IV 36/36 stress-profile entries, SR2 4/4, Saints Row
+the Third (original) 2/2, SA 49/65 (11 live folders, 5 unpreviewable). GTA IV's
+37th mod (`1587730080_ivsavegames`) is deliberately not in the profile: its
+three files are save games and the manager reports them as user save data, not
+install content. SR3 original was previously unrecorded in the sweep; its two
+mods (a save archive and a female-body wrapper with six roots) both reproduce.
+
 ### Proposed. A roots-only refresh for live-folder mods
 
 The safe half is implemented (F147): a live folder that already backs a mod

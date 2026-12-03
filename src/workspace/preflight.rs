@@ -208,12 +208,14 @@ pub(crate) fn preflight_profile_verified(
             .clone()
             .unwrap_or_else(|| config.package.clone());
         let mut bootstrap_roots = 0usize;
+        let mut deployable_roots = 0usize;
         for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
         {
             if !root.enabled || root.optional
             {
                 continue;
             }
+            deployable_roots += 1;
             if root.kind.eq_ignore_ascii_case("bootstrap")
             {
                 bootstrap_roots += 1;
@@ -247,6 +249,10 @@ pub(crate) fn preflight_profile_verified(
                 config.id,
                 config.id
             ));
+        }
+        if deployable_roots == 0 && config.manual_payloads.is_empty()
+        {
+            push_no_content_warning(&mut outcome, &config);
         }
     }
 
@@ -810,6 +816,34 @@ fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &Declare
     }
 }
 
+/// An enabled mod with nothing a run can deploy is invisible: no roots and no
+/// manual step. When its content sits under option folders, the missing
+/// selection is the fix, so name the choices and the re-import command.
+fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &ModConfigJson)
+{
+    if config.available_options.is_empty()
+    {
+        outcome.warnings.push(format!(
+            "{} is enabled but has no install roots or manual steps; a run would copy nothing (see `mod info {}`)",
+            config.id, config.id
+        ));
+        return;
+    }
+    let sample = config
+        .available_options
+        .iter()
+        .take(3)
+        .map(|option| format!("\"{option}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    outcome.warnings.push(format!(
+        "{} is enabled but installs nothing: all of its content is under option folders and none is selected. Re-import {} choosing one of {} (or --all-options)",
+        config.id,
+        config.package.display(),
+        sample
+    ));
+}
+
 /// A qualifier for the manual-step warning: the number includes steps that are
 /// alternatives (one installer per choice, F56 groups) or that live inside
 /// option folders and apply only when that option is included.
@@ -1338,6 +1372,53 @@ mod tests
             .expect("bootstrap roots are warned about");
         assert!(warning.contains("bootstrap-plan p"), "{warning}");
         assert!(warning.contains("bootstrap-install m"), "{warning}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-no-content-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("font").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let config_path = state.join("mods").join("font").join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config parent"))
+            .expect("create fixture");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +"]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "font".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: std::collections::BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let report = preflight_profile(&root, "p", false).expect("preflight");
+        assert!(
+            report.warnings.iter().any(|warning| {
+                warning.contains("installs nothing") && warning.contains("720p")
+            }),
+            "an option-only mod with no selection is called out: {:?}",
+            report.warnings
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
