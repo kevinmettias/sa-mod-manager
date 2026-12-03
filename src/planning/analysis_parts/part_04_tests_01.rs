@@ -1142,3 +1142,21 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn the_payload_named_before_the_destination_is_the_source()
+    {
+        let candidates = vec![
+            "to modloader".to_string(),
+            "to modloader/GTA VEHICLE SOUNDS".to_string(),
+        ];
+        assert_eq!(
+            super::infer_source_from_line(
+                "1 put gta vehicle sounds to modloader folder",
+                &candidates,
+                "",
+            ),
+            Some("to modloader/GTA VEHICLE SOUNDS".to_string()),
+            "the named folder is the source; the destination wrapper is not"
+        );
+    }

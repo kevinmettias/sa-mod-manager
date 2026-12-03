@@ -3252,3 +3252,18 @@ gave SA's ethmods one root `-Main -> . (asi)`, manual payloads 42 → 1, and
 puts `d3d9.dll` at the root. Profile entry and `review: auto` preserved. Code
 moved to `part_03.rs` to keep `part_01.rs` under the 1500-line trigger. Tests
 578 unit + 50 smoke; clippy 0; gate 397.
+
+Readme source attribution now prefers the payload over the destination when
+both are bare names in one line. Real Vehicle Sounds II's readme says `Put "GTA
+VEHICLE SOUNDS" to "modloader" folder`; the package also ships a wrapper folder
+literally named `to modloader`, so the beside-readme preference reported the
+wrapper as the source. A longest-name rule was rejected because the SkyGfx
+fixture's paragraph mentions `SkyGfx` and `skygfx.asi` and would lose its
+one-folder root. Bare-name matches are now ranked by where the name first
+appears in the normalized line; ties use the beside-readme rule. Real evidence:
+`analyze` reports `to modloader/GTA VEHICLE SOUNDS`, SkyGfx still plans one
+root, and Ethmods is unchanged. Recorded but not fixed: a recommendation line
+in `proper_vehicles_retex` inherits its paragraph's copy verb and is recorded
+as a duplicate 97% instruction with the wrong evidence line; requiring the
+line itself to carry the verb (while keeping wrapped-line support) is next.
+Tests 579 unit + 50 smoke; clippy 0; gate 397.

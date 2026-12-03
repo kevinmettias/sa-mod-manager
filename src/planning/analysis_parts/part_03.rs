@@ -48,7 +48,21 @@ fn infer_source_from_line(
         path_matches.sort_by(|left, right| right.len().cmp(&left.len()).then_with(|| left.cmp(right)));
         return path_matches.first().map(|candidate| (*candidate).clone());
     }
-    let beside_readme = matches
+    // Among bare names, the folder the sentence names first is the source:
+    // "Put GTA VEHICLE SOUNDS to modloader" names the payload before the
+    // destination, and `to modloader/` may itself be a wrapper folder. Equal
+    // positions are the namesake case the readme folder disambiguates.
+    let earliest = matches
+        .iter()
+        .map(|candidate| candidate_match_position(line, candidate))
+        .min()
+        .unwrap_or(0);
+    let best = matches
+        .iter()
+        .copied()
+        .filter(|candidate| candidate_match_position(line, candidate) == earliest)
+        .collect::<Vec<_>>();
+    let beside_readme = best
         .iter()
         .copied()
         .filter(|candidate| source_parent(candidate) == document_folder)
@@ -57,11 +71,21 @@ fn infer_source_from_line(
     {
         return Some(beside_readme[0].clone());
     }
-    if matches.len() == 1
+    if best.len() == 1
     {
-        return Some(matches[0].clone());
+        return Some(best[0].clone());
     }
     return None;
+}
+
+/// Where the candidate's name appears in the normalized line, if it does.
+/// A line that names a payload and a destination matches both; the payload
+/// comes first in prose ("Put X to Y").
+fn candidate_match_position(line: &str, candidate: &str) -> usize
+{
+    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
+    let words = name_words(file_name(&lower));
+    return line.find(&words).unwrap_or(usize::MAX);
 }
 
 fn names_candidate_path(line: &str, candidate: &str) -> bool

@@ -2187,3 +2187,36 @@ kept its 65 entries, one ethmods entry enabled, and `review: auto`. Unit tests
 cover quoted/lossy names, the hyphen-word form, game-name aliases,
 subfolder-after-name rejection, and the collapse to one root that excludes the
 proxy. Tests 578 unit + 50 smoke; clippy 0; gate 397.
+
+### F97. A readme's payload folder was reported as the destination wrapper (fixed)
+
+The real Real Vehicle Sounds II package ships `to modloader/GTA VEHICLE
+SOUNDS/` and its readme says `Put "GTA VEHICLE SOUNDS" to "modloader" folder`.
+The parser reported the source as `to modloader` — the wrapper folder — because
+a name-only match beside the readme outranked the nested payload, and the
+wrapper's name contains the destination words. Copying the wrapper happened to
+land the files under `modloader/GTA VEHICLE SOUNDS/`, but the instruction no
+longer said what the author said.
+
+A naïve "longest name wins" rule was rejected by the existing SkyGfx fixture:
+its paragraph says `Extract the "SkyGfx" folder … Place "skygfx.asi" in the
+game folder`, so the longer `skygfx.asi` match would dismantle the author's
+one-folder root. The ordering that fits both is positional: among bare-name
+matches, the name that appears first in the normalized line is the source —
+prose names the payload before its destination. Equal positions fall back to
+the folder beside the readme, then to a single match, else unknown.
+
+Real evidence: `analyze` now reports `source: to modloader/GTA VEHICLE SOUNDS`
+for line 5 (previously `to modloader`), the SkyGfx test still plans one folder
+root, and the Ethmods `-Main` placement is unchanged. The stored root for the
+sounds package was already correct, so this is an attribution fix rather than
+a plan change.
+
+Observed limitation (next step): `proper_vehicles_retex` line 23 is a
+Portuguese recommendation ("it is recommended to lower this folder's
+priority"), yet it is recorded as a 97% copy instruction: the parser reads the
+verb and location from the whole paragraph, which also contains the real
+install sentence. The duplicate names the same source and target as the real
+instruction, but the evidence line is wrong. Requiring the instruction line
+itself to carry the verb or a path — while still supporting wrapped lines —
+is the next parser change. Tests 579 unit + 50 smoke; clippy 0; gate 397.
