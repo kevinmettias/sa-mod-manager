@@ -1176,7 +1176,11 @@ mod tests
         .expect("import list");
         assert_eq!(imported.deactivated, 1);
         assert_eq!(imported.activated, 0);
-        assert_eq!(imported.matched, vec!["high".to_string()]);
+        assert_eq!(
+            imported.matched,
+            vec!["high".to_string(), "low".to_string()],
+            "a disabled entry keeps its slot; MO2's top is highest priority"
+        );
         let read = load_profile_for_edit(&root, "act").expect("read profile");
         let low = read
             .mods
@@ -1184,6 +1188,127 @@ mod tests
             .find(|entry| entry.id == "low")
             .expect("low is present");
         assert!(!low.enabled, "the - marker disables the matched entry");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn mo2_disabled_entries_keep_their_positions_in_the_order()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-mo2-slots-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "slots".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("middle", true, 1),
+                export_entry("high", true, 2),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let list = root.join("modlist.txt");
+        fs::write(&list, "+high\n-middle\n+low\n").expect("write list");
+        let imported = import_profile_order(
+            &root,
+            "slots",
+            &list,
+            ImportOrderOptions {
+                format: ExternalOrderFormat::Mo2,
+                apply_activation: false,
+            },
+        )
+        .expect("import list");
+        assert_eq!(
+            imported.matched,
+            vec![
+                "low".to_string(),
+                "middle".to_string(),
+                "high".to_string()
+            ],
+            "a disabled middle entry keeps its slot between low and high"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn mo2_separators_become_profile_separators_above_their_anchor()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-separators-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "groups".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("high", true, 1),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let list = root.join("modlist.txt");
+        fs::write(&list, "+high\n+Graphics_separator\n+low\n").expect("write list");
+        let imported = import_profile_order(
+            &root,
+            "groups",
+            &list,
+            ImportOrderOptions {
+                format: ExternalOrderFormat::Mo2,
+                apply_activation: false,
+            },
+        )
+        .expect("import list");
+        assert!(imported.unmatched.is_empty(), "{:?}", imported.unmatched);
+        let separators = read_separators(&state_directory(&root), "groups");
+        assert_eq!(separators.len(), 1);
+        assert_eq!(separators[0].name, "Graphics");
+        assert_eq!(
+            separators[0].position, 1,
+            "the divider sits above high in the ascending list"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn mo2_export_writes_separators_at_their_display_slots()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-sep-export-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "export-sep".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("high", true, 1),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        write_separators(
+            &state_directory(&root),
+            "export-sep",
+            &[Separator {
+                id: "separator-graphics".to_string(),
+                name: "Graphics".to_string(),
+                position: 1,
+            }],
+        )
+        .expect("write separators");
+        let path = root.join("modlist.txt");
+        export_profile_order(&root, "export-sep", &path, true).expect("export MO2 list");
+        assert_eq!(
+            fs::read_to_string(&path).expect("read list"),
+            "+high\r\n+Graphics_separator\r\n+low"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

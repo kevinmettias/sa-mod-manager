@@ -1192,3 +1192,63 @@ fn bethesda_import_deactivates_unstarred_plugins_and_export_keeps_them()
     assert!(!text.contains("*off_mod"), "{text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn mo2_separators_and_disabled_slots_round_trip()
+{
+    let root = temp_root("mo2-separators");
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    let config = root.join("mod-config.json");
+    let document = serde_json::json!({
+        "version": 1,
+        "name": "sep",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "low", "enabled": true, "load_order": 0, "config": config.display().to_string()},
+            {"id": "middle", "enabled": true, "load_order": 1, "config": config.display().to_string()},
+            {"id": "high", "enabled": true, "load_order": 2, "config": config.display().to_string()},
+        ]
+    });
+    fs::write(
+        profiles.join("sep.json"),
+        serde_json::to_string_pretty(&document).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let list = root.join("modlist.txt");
+    fs::write(&list, "+high\n-middle\n+Graphics_separator\n+low\n").expect("write list");
+    let game = root.to_str().expect("fixture path");
+    run(
+        &root,
+        &[
+            "load-order",
+            "sep",
+            "--game",
+            game,
+            "--import-list",
+            list.to_str().expect("list path"),
+            "--mo2",
+            "--apply-activation",
+            "--json",
+        ],
+    );
+    let export = root.join("exported.txt");
+    run(
+        &root,
+        &[
+            "load-order",
+            "sep",
+            "--game",
+            game,
+            "--export-list",
+            export.to_str().expect("export path"),
+            "--mo2",
+        ],
+    );
+    assert_eq!(
+        fs::read_to_string(&export).expect("read exported list"),
+        "+high\r\n-middle\r\n+Graphics_separator\r\n+low",
+        "the disabled slot and its separator survive the round trip"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

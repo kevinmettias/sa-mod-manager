@@ -1,8 +1,8 @@
 use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, ProfileJson, ProfileModEntry,
-    Serialize, load_profile_for_edit, log_info, read_capped,
-    read_profile_json, set_profile_mod_order_list, state_directory, write_profile_json,
-    write_text_atomic,
+    Separator, Serialize, load_profile_for_edit, log_info, read_capped, read_profile_json,
+    read_separators, safe_name, set_profile_mod_order_list, state_directory, write_profile_json,
+    write_separators, write_text_atomic,
 };
 use super::load_order::{match_mods, matchable_mods};
 
@@ -13,16 +13,19 @@ pub(crate) struct ImportListEntry
     /// `None` when the format carries no activation marker on this line;
     /// `Some` carries the marker (MO2 `+`/`-`, Bethesda `*`).
     pub(crate) enabled: Option<bool>,
+    /// True for an MO2 separator row (`Graphics_separator`): an organizer
+    /// divider, not a mod name.
+    pub(crate) separator: bool,
 }
 
 /// Entries from a mature tool's ordered list. MO2 `modlist.txt` follows MO2's
 /// own parser: `-` is disabled, `+` and `*` are enabled (the star marks a mod
-/// MO2 treats as foreign), an unprefixed line is an enabled mod name, and
-/// separators are ordinary entries with no special syntax. Its first line is a
-/// `#` comment; a community-shared copy may carry a UTF-8 BOM, which is
-/// stripped here because it would otherwise defeat both the comment and marker
-/// checks. MO2 writes top = highest priority, so callers reverse the list. A
-/// plain list is load order first-to-last.
+/// MO2 treats as foreign), an unprefixed line is an enabled mod name, and a
+/// name ending in `_separator` is a group divider. Its first line is a `#`
+/// comment; a community-shared copy may carry a UTF-8 BOM, which is stripped
+/// here because it would otherwise defeat both the comment and marker checks.
+/// MO2 writes top = highest priority, so callers reverse the list. A plain
+/// list is load order first-to-last.
 pub(crate) fn parse_import_entries(
     text: &str,
     format: ExternalOrderFormat,
@@ -61,13 +64,23 @@ pub(crate) fn parse_import_entries(
             ExternalOrderFormat::Plain => (line, None),
         };
         let name = name.trim().trim_matches('"').trim();
-        if !name.is_empty()
+        if name.is_empty()
         {
-            entries.push(ImportListEntry {
-                name: name.to_string(),
-                enabled,
-            });
+            continue;
         }
+        let mut separator = false;
+        let mut name = name.to_string();
+        if format == ExternalOrderFormat::Mo2 && name.to_ascii_lowercase().ends_with("_separator")
+        {
+            separator = true;
+            name.truncate(name.len() - "_separator".len());
+            name = name.trim().to_string();
+        }
+        entries.push(ImportListEntry {
+            name,
+            enabled,
+            separator,
+        });
     }
     return entries;
 }
@@ -104,10 +117,12 @@ pub(crate) struct ImportOrderOptions
     pub(crate) apply_activation: bool,
 }
 
-/// Apply an external ordered list (MO2 `modlist.txt`, a LOOT-style export or a
-/// plain list) to the profile. Listed enabled mods come first in file order
-/// (reversed for MO2's top-is-highest convention); unlisted enabled mods keep
-/// their current relative order after them. Unmatched names are reported.
+/// Apply an external ordered list (MO2 `modlist.txt`, a Bethesda `plugins.txt`
+/// export or a plain list) to the profile. Listed mods come first in file order
+/// (reversed for MO2's top-is-highest convention); disabled listed mods keep
+/// their slots too. Unlisted enabled mods keep their current relative order
+/// after them. Unmatched names are reported. An MO2 list's `_separator` rows
+/// are stored as profile separators anchored above the mod listed above them.
 pub(crate) fn import_profile_order(
     game_root: &Path,
     profile_name: &str,
@@ -141,16 +156,27 @@ pub(crate) fn import_profile_order(
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
-    let matchable = matchable_mods(game_root, &enabled);
+    let all_entries: Vec<&ProfileModEntry> = profile.mods.iter().collect();
+    let matchable = matchable_mods(game_root, &all_entries);
     let mut matched = Vec::new();
     let mut unmatched = Vec::new();
-    for entry in entries.iter().filter(|entry| entry.enabled != Some(false))
+    // Each separator remembers the mod listed above it in the source file;
+    // its profile position is that mod's slot in the final ascending order.
+    let mut separator_anchors: Vec<(String, Option<String>)> = Vec::new();
+    let mut above: Option<String> = None;
+    for entry in &entries
     {
+        if entry.separator
+        {
+            separator_anchors.push((entry.name.clone(), above.clone()));
+            continue;
+        }
         let candidates = match_mods(&matchable, &entry.name);
         let Some(id) = candidates.first().cloned() else {
             unmatched.push(entry.name.clone());
             continue;
         };
+        above = Some(id.clone());
         if !matched.contains(&id)
         {
             matched.push(id);
@@ -169,6 +195,23 @@ pub(crate) fn import_profile_order(
         }
     }
     set_profile_mod_order_list(game_root, profile_name, &order)?;
+    if options.format == ExternalOrderFormat::Mo2 && !separator_anchors.is_empty()
+    {
+        let mut separators = Vec::new();
+        for (index, (name, anchor)) in separator_anchors.into_iter().enumerate()
+        {
+            let position = anchor
+                .as_deref()
+                .and_then(|id| order.iter().position(|candidate| candidate == id))
+                .unwrap_or(order.len());
+            separators.push(Separator {
+                id: format!("separator-{index}-{}", safe_name(&name)),
+                name,
+                position,
+            });
+        }
+        write_separators(&state_directory(game_root), profile_name, &separators)?;
+    }
     return Ok(ImportedOrder {
         matched,
         unmatched,
@@ -190,6 +233,10 @@ fn apply_import_activation(
     let mut deactivated = 0;
     for entry in entries
     {
+        if entry.separator
+        {
+            continue;
+        }
         let Some(marker) = entry.enabled else {
             continue;
         };
@@ -259,10 +306,30 @@ pub(crate) fn export_profile_order(
     let mut lines = Vec::new();
     if mo2
     {
-        for entry in &entries
+        let separators = read_separators(&state_directory(game_root), profile_name);
+        // `entries` is highest-priority first; positions index the ascending
+        // list the UI renders, so walk it from the other end.
+        let mut ascending: Vec<&ProfileModEntry> = entries.clone();
+        ascending.reverse();
+        // A separator at or past the end renders below every mod in the
+        // ascending view, which is the top of an MO2 list.
+        for separator in separators
+            .iter()
+            .filter(|separator| separator.position >= ascending.len())
         {
+            lines.push(format!("+{}_separator", separator.name));
+        }
+        for index in (0..ascending.len()).rev()
+        {
+            let entry = ascending[index];
             let marker = if entry.enabled { '+' } else { '-' };
             lines.push(format!("{marker}{}", entry.id));
+            for separator in separators
+                .iter()
+                .filter(|separator| separator.position == index)
+            {
+                lines.push(format!("+{}_separator", separator.name));
+            }
         }
     }
     else

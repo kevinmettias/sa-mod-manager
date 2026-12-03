@@ -3905,3 +3905,9 @@ writes disabled plugins unprefixed (starred ones enabled). `--mo2 --bethesda`
 is refused. The external-list reader/writer moved to
 `workspace/external_order.rs`, keeping the solver under the line cap. Tests 630
 unit + 54 smoke; clippy 0; gate 396.
+
+MO2 list fidelity is now real: disabled entries keep their slots instead of
+dropping to the bottom, `_separator` rows import as profile separators anchored
+above the mod listed above them, and the MO2 export writes them back at their
+display slots. A round trip reproduces `+high / -middle / +Graphics_separator /
++low` exactly. Tests 633 unit + 55 smoke; clippy 0; gate 397.
