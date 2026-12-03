@@ -4272,3 +4272,8 @@ copy helper (sibling staging, fsync, atomic replace), so a crash cannot truncate
 a live save or leave a partial backup. Renaming the staging counter dropped a
 pre-existing abbreviation finding: gate 397 → 395. Tests 690 unit + 69 smoke;
 clippy 0; gate 395.
+
+Trash batches are crash-safe too: the manifest is written before the first
+move, an interrupted batch is listed and never emptied, restore resumes where
+it stopped, and doctor reports `trash-batch-incomplete` with the restore
+command. Tests 692 unit + 69 smoke; clippy 0; gate 395.

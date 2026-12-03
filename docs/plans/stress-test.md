@@ -4819,3 +4819,26 @@ also removed a pre-existing abbreviation finding, so the gate's blocking count
 falls 397 → 395 without new findings from this change.
 
 Tests 690 unit + 69 smoke; clippy 0; gate 395.
+
+### F208. A trash batch interrupted mid-move left no record; restore could not resume
+
+`move_paths_to_trash` renamed paths into the batch and wrote its manifest last.
+A crash mid-batch left the live paths gone with no manifest, so `trash list`
+skipped the directory and `trash empty`/gc could delete the only copies.
+Restore also could not resume a partial batch: it checked every destination
+before looking at whether that entry was still in the trash, so already-restored
+entries made it refuse with "already exists".
+
+The manifest is now written `in_progress: true` before the first rename and
+rebuilt complete after the last; `trash list`/JSON expose the flag, `trash
+empty` and gc's prune skip in-progress batches, and doctor reports
+`trash-batch-incomplete` naming `trash restore <batch>`. Restore only refuses a
+genuine collision (destination exists *and* the entry is still in the trash), so
+a rerun finishes the remaining entries; an entry the crash never moved is left
+where it is. Copy batches (originals intact) stay complete-only.
+
+Tests: an interrupted batch is listed, not emptied, and restores only the moved
+entry; a completed batch is not marked in progress; doctor reports the finding.
+Real SA trash listing is unchanged (all batches complete).
+
+Tests 692 unit + 69 smoke; clippy 0; gate 395.

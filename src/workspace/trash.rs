@@ -24,6 +24,10 @@ struct TrashManifest
 {
     version: u32,
     created_unix: u64,
+    /// Written before the first path is moved and cleared after the last, so
+    /// a crash mid-batch leaves a record of every path it planned to move.
+    #[serde(default)]
+    in_progress: bool,
     #[serde(default)]
     entries: Vec<TrashEntry>,
 }
@@ -34,6 +38,9 @@ pub(crate) struct TrashBatch
     pub(crate) name: String,
     pub(crate) path: String,
     pub(crate) created_unix: u64,
+    /// The move never finished; the batch must not be emptied and is
+    /// restorable with `trash restore`.
+    pub(crate) in_progress: bool,
     pub(crate) entries: Vec<TrashEntry>,
     pub(crate) bytes: u64,
 }
@@ -59,6 +66,7 @@ pub(crate) fn move_paths_to_trash(
     }
     let batch = trash_root(game_root).join(batch_name());
     fs::create_dir_all(&batch)?;
+    let created_unix = unix_now();
     let mut entries = Vec::new();
     for (index, source) in existing.into_iter().enumerate()
     {
@@ -66,29 +74,51 @@ pub(crate) fn move_paths_to_trash(
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or("item");
-        let relative = format!("{kind}/{index}-{name}");
-        let destination = batch.join(&relative);
+        entries.push(TrashEntry {
+            original: source.display().to_string(),
+            trashed: format!("{kind}/{index}-{name}"),
+            kind: kind.to_string(),
+        });
+    }
+    // Record every path before moving any: a crash mid-batch then leaves a
+    // restorable manifest instead of files that vanished without a record.
+    write_trash_manifest(
+        &batch,
+        &TrashManifest {
+            version: 1,
+            created_unix,
+            in_progress: true,
+            entries: entries.clone(),
+        },
+    )?;
+    for entry in &entries
+    {
+        let source = PathBuf::from(&entry.original);
+        let destination = batch.join(&entry.trashed);
         if let Some(parent) = destination.parent()
         {
             fs::create_dir_all(parent)?;
         }
-        fs::rename(source, &destination)
+        fs::rename(&source, &destination)
             .with_context(|| format!("move {} to trash", source.display()))?;
-        entries.push(TrashEntry {
-            original: source.display().to_string(),
-            trashed: relative,
-            kind: kind.to_string(),
-        });
     }
-    let manifest = TrashManifest {
-        version: 1,
-        created_unix: unix_now(),
-        entries,
-    };
-    let text = serde_json::to_string_pretty(&manifest)
-        .map_err(|err| AppError::Tool(format!("serialize trash manifest: {err}")))?;
-    write_text_atomic(&batch.join("manifest.json"), &format!("{text}\n"))?;
+    write_trash_manifest(
+        &batch,
+        &TrashManifest {
+            version: 1,
+            created_unix,
+            in_progress: false,
+            entries,
+        },
+    )?;
     return Ok(Some(batch));
+}
+
+fn write_trash_manifest(batch: &Path, manifest: &TrashManifest) -> Result<(), AppError>
+{
+    let text = serde_json::to_string_pretty(manifest)
+        .map_err(|err| AppError::Tool(format!("serialize trash manifest: {err}")))?;
+    return write_text_atomic(&batch.join("manifest.json"), &format!("{text}\n"));
 }
 
 /// Copy paths into a new trash batch, leaving the originals in place. Used when
@@ -135,14 +165,15 @@ pub(crate) fn copy_paths_to_trash(
             kind: kind.to_string(),
         });
     }
+    // A copy batch keeps every original in place; it is complete once the
+    // copies are written, and must never be restorable from a partial copy.
     let manifest = TrashManifest {
         version: 1,
         created_unix: unix_now(),
+        in_progress: false,
         entries,
     };
-    let text = serde_json::to_string_pretty(&manifest)
-        .map_err(|err| AppError::Tool(format!("serialize trash manifest: {err}")))?;
-    write_text_atomic(&batch.join("manifest.json"), &format!("{text}\n"))?;
+    write_trash_manifest(&batch, &manifest)?;
     return Ok(Some(batch));
 }
 
@@ -175,6 +206,7 @@ pub(crate) fn list_trash(game_root: &Path) -> Result<Vec<TrashBatch>, AppError>
             name: entry.file_name().to_string_lossy().to_string(),
             path: path.display().to_string(),
             created_unix: manifest.created_unix,
+            in_progress: manifest.in_progress,
             entries: manifest.entries,
             bytes,
         });
@@ -197,7 +229,9 @@ pub(crate) fn restore_trash(game_root: &Path, batch_name: &str, force: bool) -> 
     {
         for entry in &manifest.entries
         {
-            if Path::new(&entry.original).exists()
+            let still_trashed = batch.join(&entry.trashed).exists();
+            let occupied = Path::new(&entry.original).exists();
+            if still_trashed && occupied
             {
                 return Err(AppError::Usage(format!(
                     "cannot restore: {} already exists; move it aside or pass --force",
@@ -246,6 +280,12 @@ pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Res
     let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * 24 * 60 * 60));
     for batch in list_trash(game_root)?
     {
+        if batch.in_progress
+        {
+            // The batch may hold the only copy of moved files; emptying it
+            // would destroy user data. Restore it first.
+            continue;
+        }
         if let Some(cutoff) = cutoff
             && batch.created_unix > cutoff
         {
@@ -308,6 +348,7 @@ mod tests
         let batches = list_trash(&root).expect("list trash");
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].entries.len(), 1);
+        assert!(!batches[0].in_progress);
 
         let restored = restore_trash(
             &root,
@@ -338,6 +379,59 @@ mod tests
         let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
         assert!(restore_trash(&root, name, false).is_err());
         assert_eq!(fs::read(&victim).expect("read"), b"new");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_move_is_listed_restorable_and_never_emptied()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-interrupted-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let moved = root.join("moved.txt");
+        let kept = root.join("kept.txt");
+        fs::write(&kept, b"keep").expect("write fixture");
+        let batch = trash_root(&root).join("interrupted-batch");
+        fs::create_dir_all(batch.join("file")).expect("create fixture");
+        fs::write(batch.join("file/0-moved.txt"), b"moved").expect("write fixture");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "created_unix": unix_now(),
+            "in_progress": true,
+            "entries": [
+                {
+                    "original": moved.display().to_string(),
+                    "trashed": "file/0-moved.txt",
+                    "kind": "file"
+                },
+                {
+                    "original": kept.display().to_string(),
+                    "trashed": "file/1-kept.txt",
+                    "kind": "file"
+                }
+            ]
+        });
+        fs::write(
+            batch.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+
+        let batches = list_trash(&root).expect("list trash");
+        assert_eq!(batches.len(), 1);
+        assert!(batches[0].in_progress);
+        let (emptied, _) = empty_trash(&root, None).expect("empty trash");
+        assert_eq!(emptied, 0, "an interrupted batch is never emptied");
+        assert!(batch.exists());
+
+        let restored = restore_trash(&root, "interrupted-batch", false).expect("restore");
+        assert_eq!(restored, 1, "only the moved path comes back");
+        assert_eq!(fs::read(&moved).expect("read moved"), b"moved");
+        assert_eq!(fs::read(&kept).expect("read kept"), b"keep");
+        assert!(!batch.exists());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

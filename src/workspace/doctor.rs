@@ -183,6 +183,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     );
     collect_runtime_layer_findings(game_root, &mut report.findings);
     collect_bootstrap_install_findings(game_root, &mut report.findings);
+    collect_trash_findings(game_root, &mut report.findings);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
     report.summary = summarize_findings(&report.findings);
@@ -246,6 +247,41 @@ fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Findi
             suggested_fix: Some(format!(
                 "Reinstall with `bootstrap-install {}` or restore the files and run `bootstrap-uninstall {}`",
                 install.mod_id, install.mod_id
+            )),
+        });
+    }
+}
+
+/// A trash batch left mid-move holds the only copy of the paths it moved.
+/// Emptying the trash skips it, so the user needs to know to restore it.
+fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Ok(batches) = super::trash::list_trash(game_root) else
+    {
+        return;
+    };
+    for batch in batches.iter().filter(|batch| batch.in_progress)
+    {
+        findings.push(Finding {
+            id: "trash-batch-incomplete".to_string(),
+            severity: Severity::Warning,
+            category: "trash".to_string(),
+            title: "A trash batch was interrupted".to_string(),
+            detail: format!(
+                "trash batch `{}` records {} path(s) whose move or restore did not finish; emptying the trash will not touch it.",
+                batch.name,
+                batch.entries.len()
+            ),
+            evidence: batch
+                .entries
+                .iter()
+                .take(5)
+                .map(|entry| entry.original.clone())
+                .collect(),
+            suppressed: false,
+            suggested_fix: Some(format!(
+                "Run `trash restore {}` to move the recorded paths back",
+                batch.name
             )),
         });
     }
@@ -3675,6 +3711,48 @@ mod tests
                 .iter()
                 .any(|finding| finding.id == "bootstrap-install-incomplete"),
             "{findings:?}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_an_interrupted_trash_batch()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-trash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let batch = crate::workspace::trash::trash_root(&root).join("interrupted");
+        fs::create_dir_all(&batch).expect("create fixture");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "created_unix": unix_now(),
+            "in_progress": true,
+            "entries": [{
+                "original": root.join("victim.txt").display().to_string(),
+                "trashed": "file/0-victim.txt",
+                "kind": "file"
+            }]
+        });
+        fs::write(
+            batch.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+        let mut findings = Vec::new();
+        collect_trash_findings(&root, &mut findings);
+        let finding = findings
+            .iter()
+            .find(|finding| finding.id == "trash-batch-incomplete")
+            .expect("interrupted trash batch is reported");
+        assert!(
+            finding
+                .suggested_fix
+                .as_deref()
+                .is_some_and(|fix| fix.contains("trash restore interrupted")),
+            "{finding:?}"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
