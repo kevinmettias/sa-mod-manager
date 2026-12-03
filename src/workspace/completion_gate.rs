@@ -237,23 +237,39 @@ fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<Ga
             plan.identical,
             plan.missing
         ),
-        evidence: plan
-            .files
-            .iter()
-            .filter(|file| !file.exists)
-            .take(5)
-            .map(|file| {
-                if file.installable
-                {
-                    return format!(
-                        "missing: {} ({}) — install with `bootstrap-install {}`",
-                        file.destination, file.mod_id, file.mod_id
-                    );
-                }
-                return format!("missing: {} ({})", file.destination, file.mod_id);
-            })
-            .collect(),
+        evidence: capped_evidence(
+            plan.files
+                .iter()
+                .filter(|file| !file.exists)
+                .map(|file| {
+                    if file.installable
+                    {
+                        return format!(
+                            "missing: {} ({}) — install with `bootstrap-install {}`",
+                            file.destination, file.mod_id, file.mod_id
+                        );
+                    }
+                    return format!("missing: {} ({})", file.destination, file.mod_id);
+                })
+                .collect(),
+            5,
+            "missing file(s); run `bootstrap-plan` for the full list",
+        ),
     });
+}
+
+/// The first `limit` evidence lines, plus a line saying how many were left out.
+/// The item's detail already counts them; a list that quietly stops at five
+/// reads as if it were the whole set.
+fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) -> Vec<String>
+{
+    let total = entries.len();
+    entries.truncate(limit);
+    if total > limit
+    {
+        entries.push(format!("… {} more {more_suffix}", total - limit));
+    }
+    return entries;
 }
 
 fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
@@ -285,7 +301,11 @@ fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<
             preflight.blockers.len(),
             preflight.warnings.len()
         ),
-        evidence: preflight.blockers.into_iter().take(5).collect(),
+        evidence: capped_evidence(
+            preflight.blockers,
+            5,
+            "blocker(s); run `preflight` for the full list",
+        ),
     });
 }
 
@@ -348,24 +368,27 @@ fn collect_dependency_item(
             "{} declared; {missing} missing, {conflicting} conflicting, {mismatched} version-mismatched, {available} imported but disabled",
             requirements.len()
         ),
-        evidence: requirements
-            .iter()
-            .filter(|requirement| {
-                requirement.status == DECLARED_STATUS_MISSING
-                    || requirement.status == DECLARED_STATUS_CONFLICTING
-                    || requirement.status == DECLARED_STATUS_VERSION_MISMATCH
-            })
-            .take(5)
-            .map(|requirement| {
-                format!(
-                    "{} {} `{}` ({})",
-                    requirement.dependent,
-                    requirement.kind,
-                    requirement.dependency,
-                    requirement.status
-                )
-            })
-            .collect(),
+        evidence: capped_evidence(
+            requirements
+                .iter()
+                .filter(|requirement| {
+                    requirement.status == DECLARED_STATUS_MISSING
+                        || requirement.status == DECLARED_STATUS_CONFLICTING
+                        || requirement.status == DECLARED_STATUS_VERSION_MISMATCH
+                })
+                .map(|requirement| {
+                    format!(
+                        "{} {} `{}` ({})",
+                        requirement.dependent,
+                        requirement.kind,
+                        requirement.dependency,
+                        requirement.status
+                    )
+                })
+                .collect(),
+            5,
+            "requirement(s); run `deps` for the full list",
+        ),
     });
     return Ok(());
 }
@@ -430,11 +453,14 @@ fn collect_conflict_item(
             GateStatus::Ok
         },
         detail,
-        evidence: copyable
-            .iter()
-            .take(5)
-            .map(|conflict| conflict.target.clone())
-            .collect(),
+        evidence: capped_evidence(
+            copyable
+                .iter()
+                .map(|conflict| conflict.target.clone())
+                .collect(),
+            5,
+            "conflicting target(s); run `conflicts` for the full list",
+        ),
     });
     return Ok(());
 }
@@ -910,5 +936,20 @@ mod tests
         );
         assert!(deploy.detail.contains("last run: none recorded"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn capped_evidence_counts_what_it_leaves_out()
+    {
+        let entries = (1..=7).map(|n| format!("entry {n}")).collect();
+        let capped = capped_evidence(entries, 5, "entry(s)");
+        assert_eq!(capped.len(), 6);
+        assert_eq!(capped[4], "entry 5");
+        assert_eq!(capped[5], "… 2 more entry(s)");
+        assert_eq!(
+            capped_evidence(vec!["only".to_string()], 5, "entry(s)"),
+            vec!["only".to_string()],
+            "a list shorter than the limit gains no note"
+        );
     }
 }

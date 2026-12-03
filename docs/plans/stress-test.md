@@ -5403,3 +5403,19 @@ has zero mergeable targets, and `explain common/data/vehicles.ide` reports
 `mergeable=false`.
 
 Tests 718 unit + 69 smoke; clippy 0; gate 395.
+
+### F235. Gate evidence lists stopped at five without saying so
+
+The real SA gate reported 13 preflight blockers but printed five bullets and
+nothing else; the IV gate likewise printed five of 165 conflicting targets.
+The rung's detail carried the count, but the list looked like the whole set, so
+the hidden eight SA review blockers were invisible exactly where approval
+decisions are made.
+
+Every capped gate list now ends with `… N more …` and the command that shows
+the rest (`preflight`, `deps`, `conflicts`, `bootstrap-plan`); one helper does
+the truncation so no list can quietly stop short again. Real output now reads
+`… 8 more blocker(s); run preflight for the full list` on SA and `… 160 more
+conflicting target(s); run conflicts for the full list` on IV.
+
+Tests 719 unit + 69 smoke; clippy 0; gate 395.

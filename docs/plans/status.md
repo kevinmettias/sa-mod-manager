@@ -4435,3 +4435,9 @@ ModLoader sandbox merges std.data resources; loose-placement adapters report
 `[mergeable]` label (0 mergeable targets) and `explain vehicles.ide` says
 `mergeable=false`; the rule has an adapter-level test. Tests 718 unit + 69
 smoke; clippy 0; gate 395.
+
+Gate evidence lists now count what they omit: a capped list ends with
+`… N more …` and the command that shows the rest (`preflight`, `deps`,
+`conflicts`, `bootstrap-plan`). Real SA shows 13 blockers with 8 counted; IV
+shows 165 conflicts with 160 counted. Tests 719 unit + 69 smoke; clippy 0;
+gate 395.
