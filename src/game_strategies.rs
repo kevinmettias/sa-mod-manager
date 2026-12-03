@@ -365,7 +365,7 @@ fn absolute_path_target(
     overlay_folders: &[&str],
 ) -> Option<PathBuf>
 {
-    let slashed = line.replace('\\', "/");
+    let slashed = line.replace(['\\', '>'], "/");
     let lower = slashed.to_ascii_lowercase();
     let has_backslash = line.contains('\\');
     let mut candidates: Vec<(usize, bool)> = Vec::new();

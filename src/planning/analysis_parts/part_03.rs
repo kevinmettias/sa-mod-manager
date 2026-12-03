@@ -460,6 +460,19 @@ fn source_with_extensions(report: &PackageReport, extensions: &[&str]) -> Option
     return shortest_source(roots)
 }
 
+/// Whether the target path begins with the folder's name, so the folder is a
+/// destination segment rather than the source.
+fn target_names_folder(target: &str, folder: &str) -> bool
+{
+    let name = file_name(&normalize_path(folder).to_ascii_lowercase()).to_string();
+    if name.is_empty()
+    {
+        return false;
+    }
+    let target = target.to_ascii_lowercase();
+    return target == name || target.starts_with(&format!("{name}/"));
+}
+
 /// File names a raw readme line quotes (`move "d3d9.dll" …`). The normalized
 /// line strips dots and quotes, so this must read the original text. Only
 /// quoted names are used: an unquoted `gta_sa.exe` usually locates the game

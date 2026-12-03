@@ -3648,3 +3648,15 @@ ScriptHookV no longer loses `dinput8.dll` when the readme refines the coarse
 so `bootstrap-plan` lists the loader again. NativeTrainer.asi stays a manual
 step (optional sample; noted as a limitation). Tests 611 unit + 50 smoke;
 clippy 0; gate 397.
+
+Ran a stored-plan sweep over both GTA profiles (33 V, 37 IV). Four path-reading
+rules came out of the audit: `>` separates readme paths; `folder called "X"`
+names the destination folder; literal folder targets auto-apply while archive
+destinations stay review-only naming the archive; and a quoted file is the
+source when the matched folder is a destination segment (affinity breaks
+TBoGT/TLAD name ties). A readme naming an `.oiv` is now a manual tool step, not
+a folder copy. Refreshed Enzo, mvisiongt, map/radar and Realistic Handling &
+Physics; sweeps now show 33/33 (V) and 36/37 (IV) match. `bullet_penetration`
+is left untouched: its two editions are installed together because readme
+edition wording is not yet an option; recorded for a general rule. Tests 613
+unit + 50 smoke; clippy 0; gate 397.

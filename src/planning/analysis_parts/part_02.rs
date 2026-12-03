@@ -813,6 +813,19 @@ fn readme_instruction_from_line(
     {
         return None;
     }
+    // A readme that names an installer package (`Tunnel Light Fix.oiv`) is
+    // giving an OpenIV step. Copying the folder that holds the package would
+    // install nothing the game reads and pollute the target.
+    let adapter = inputs.adapter.unwrap_or(GameAdapterId::GtaSa);
+    if let Some(package) = installer_package_named_in_text(trimmed, adapter)
+    {
+        return Some(review_only_instruction(
+            &instruction_context,
+            format!(
+                "the readme names the installer package `{package}`; apply it with its tool, not as loose files"
+            ),
+        ));
+    }
     if has_skip_install_marker(lower)
     {
         return Some(readme_instruction(
@@ -982,9 +995,23 @@ fn readme_instruction_from_line(
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
         .map(|relative| normalize_path(&relative.display().to_string()));
-    if let Some(archive) = absolute_target
-        .as_deref()
-        .filter(|target| is_archive_target_path(target))
+    // A quoted file name is the source of the copy when the folder the parser
+    // matched is really a destination segment: "Drag and drop \"handling.dat\"
+    // to GTA IV \ TBoGT \ common \ data" must copy the file, not the TBoGT
+    // folder into its own subtree.
+    if let Some(file) = quoted_file_source(report, trimmed, absolute_target.as_deref())
+    {
+        let folder_is_destination = source.as_deref().is_some_and(|folder| {
+            absolute_target
+                .as_deref()
+                .is_some_and(|target| target_names_folder(target, folder))
+        });
+        if folder_is_destination
+        {
+            source = Some(file);
+        }
+    }
+    if let Some(archive) = absolute_target.as_deref().and_then(archive_target_path)
     {
         // A destination inside a container archive (`pc/anim/anim.img`) is an
         // archive insertion, not a folder to copy loose files into. The files
@@ -996,7 +1023,6 @@ fn readme_instruction_from_line(
             ),
         ));
     }
-    let literal_target = absolute_target.is_some();
     let target = absolute_target
         .map(|target| target_with_named_folder(trimmed, source.as_deref(), target))
         .or_else(|| {
@@ -1033,25 +1059,13 @@ fn readme_instruction_from_line(
     {
         source = None;
     }
-    let mut confidence = copy_instruction_score(CopyInstructionScoreInput {
+    let confidence = copy_instruction_score(CopyInstructionScoreInput {
         source: &source,
         target: &target,
         line: &evidence_context,
         install_verb,
         install_section,
     });
-    if literal_target
-    {
-        // A literal game path in prose can name a location inside an archive
-        // (update.rpf, gta3.img); a loose copy there may not load. Show the
-        // parsed destination but keep it behind review rather than auto-plan it.
-        confidence.value = confidence
-            .value
-            .min(crate::settings::readme_auto_confidence() - 0.01);
-        confidence
-            .reasons
-            .push("literal readme path: review the destination".to_string());
-    }
     return Some(readme_instruction(
         &instruction_context,
         ReadmeInstructionDraft {
@@ -1097,7 +1111,18 @@ fn target_with_named_folder(line: &str, source: Option<&str>, target: String) ->
     }
     let lower_line = line.to_ascii_lowercase();
     let lower_name = name.to_ascii_lowercase();
-    if !lower_line.contains(&format!("{lower_name} folder"))
+    // Readmes write the name on either side of the word: "the miura folder"
+    // and `folder "mvisiongt"`. Quotes are not part of the name.
+    let unquoted: String = lower_line
+        .replace(['"', '\'', '\u{201c}', '\u{201d}'], "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let names_folder = unquoted.contains(&format!("{lower_name} folder"))
+        || unquoted.contains(&format!("folder {lower_name}"))
+        || unquoted.contains(&format!("folder called {lower_name}"))
+        || unquoted.contains(&format!("folder named {lower_name}"));
+    if !names_folder
     {
         return target;
     }
@@ -1354,6 +1379,59 @@ fn quoted_spans_in_text(text: &str) -> Vec<String>
         .map(|range| span_text(&characters, range))
         .filter(|name| !name.is_empty())
         .collect();
+}
+
+/// The package file a quoted file name refers to, preferring a file that
+/// already sits under the instruction's target (the same file name can exist
+/// in TBoGT/ and TLAD/), then the shallowest match.
+fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) -> Option<String>
+{
+    let names = quoted_file_names_in_text(line);
+    if names.is_empty()
+    {
+        return None;
+    }
+    let target = target.map(|target| normalize_path(target).to_ascii_lowercase());
+    let under_target = |path: &str| {
+        let Some(target) = target.as_deref() else
+        {
+            return false;
+        };
+        return path
+            .to_ascii_lowercase()
+            .contains(&format!("/{target}/"));
+    };
+    let mut matches = report
+        .entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| names.contains(&file_name(&path.to_ascii_lowercase()).to_string()))
+        .collect::<Vec<_>>();
+    matches.sort_by(|left, right| {
+        under_target(right)
+            .cmp(&under_target(left))
+            .then_with(|| left.len().cmp(&right.len()))
+            .then_with(|| left.cmp(right))
+    });
+    return matches.into_iter().next();
+}
+
+/// The first quoted installer-package file the line names. Package names can
+/// contain spaces ("Tunnel Light Fix for patch 7,8 and EFLC.oiv"), so this
+/// reads whole quoted spans rather than the bare-file scanner.
+fn installer_package_named_in_text(line: &str, adapter: GameAdapterId) -> Option<String>
+{
+    return quoted_spans_in_text(line).into_iter().find(|span| {
+        let Some((_, extension)) = span.rsplit_once('.') else
+        {
+            return false;
+        };
+        let extension = extension.trim_matches(|character: char| {
+            !character.is_ascii_alphanumeric()
+        });
+        return adapter.is_installer_package_extension(extension);
+    });
 }
 
 /// Every quoted name the sentence presents as a source: quoted spans whose

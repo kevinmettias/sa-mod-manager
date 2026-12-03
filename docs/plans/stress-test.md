@@ -3032,3 +3032,41 @@ while the game is not claiming it copied. The sample trainer
 (`NativeTrainer.asi`, "if you need a trainer then copy … as well") remains a
 visible manual step rather than an optional selectable root — recorded as a
 limitation. Tests 611 unit + 50 smoke; clippy 0; gate 397.
+
+### F129. A profile-wide sweep: arrow paths, folder introductions, and quoted-file sources
+
+Sweeping every mod's stored plan against a fresh analysis (33 GTA V, 37 GTA
+IV/EFLC) found four mods whose fresh plan had drifted, and the audit turned
+each into a general path-reading rule:
+
+- `2002 Ferrari Enzo` and `mvisiongt` write destinations as
+  `GTA V > mods > update > x64 > dlcpacks` and introduce the folder as
+  `create a new folder called "enzo02"` / `folder "mvisiongt"`. `>` is now a
+  path separator and the folder-name introducer is recognised on either side
+  of the word, so both plan `…/dlcpacks/<name>` instead of the root.
+- A literal readme path was capped below auto even when it named a plain game
+  folder. The cap now applies only to destinations that name or pass through a
+  container archive (`update.rpf`, `gta3.img`), which stay review-only and name
+  the archive they modify.
+- A readme line naming an installer package (`Tunnel Light Fix … .oiv`) is an
+  external-tool step, not a copy of the folder that holds the package;
+  iCEnhancer's troubleshooting folder no longer drifts to the game root.
+- A quoted file name is the copy's source when the folder that matched is
+  really a destination segment ("Drag and drop \"handling.dat\" to GTA IV \
+  TBoGT \ common \ data"); target-path affinity breaks same-name ties
+  (`vehicles.ide` exists under both TBoGT and TLAD). Each handling file now
+  lands in its own episode tree.
+
+Refreshed after verifying against the readmes: mvisiongt
+(`mods/update/x64/dlcpacks/mvisiongt`), Enzo
+(`update/x64/dlcpacks/enzo02`), the map/radar files
+(`hud.dat -> common/data`, `blips.wtd -> pc/textures`), and Realistic Handling
+& Physics (six file roots across common/, TBoGT/, TLAD/, pc/textures). Reviews
+and profile membership preserved; both profile sweeps now report 33/33 GTA V
+and 36/37 GTA IV match.
+
+Deferred: `bullet_penetration` installs both `Main Files` and
+`Minimal Edition` because the readme presents them as editions and fresh option
+detection misses the top-level siblings; its stored config is left untouched
+while a general rule for sibling edition folders is designed. Tests 613 unit +
+50 smoke; clippy 0; gate 397.

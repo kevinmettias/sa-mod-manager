@@ -306,6 +306,146 @@ mod tests
     }
 
     #[test]
+    fn a_new_folder_called_name_is_part_of_the_destination()
+    {
+        // "create a new folder called \"enzo02\"" names the folder the payload
+        // belongs in; copying the folder's contents straight into dlcpacks
+        // would put dlc.rpf where the game never looks for it.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-called-folder-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("Enzo");
+        std::fs::create_dir_all(source.join("enzo02")).expect("create fixture");
+        std::fs::write(source.join("enzo02").join("dlc.rpf"), b"dlc").expect("write fixture");
+        std::fs::write(
+            source.join("readme.txt"),
+            "Installation:
+1.- Go to \"/update/x64/dlcpacks/\", create a new folder called \"enzo02\" and put inside the \"dlc.rpf\" file.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("go to"))
+            .expect("the copy step is parsed");
+        assert_eq!(copy.source.as_deref(), Some("enzo02"));
+        assert_eq!(copy.target.as_deref(), Some("update/x64/dlcpacks/enzo02"));
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            plan.operations.iter().any(|operation| operation.source_root == "enzo02"
+                && operation.target_root == game.join("update/x64/dlcpacks/enzo02")),
+            "the payload keeps its named folder: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_arrow_separated_game_path_keeps_the_named_folder()
+    {
+        // Readmes write game paths with ">" and put the word "folder" before
+        // the quoted name. Both must read as one literal destination, and a
+        // later path that goes inside update.rpf stays an archive step.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-arrow-path-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("mvisiongt");
+        std::fs::create_dir_all(source.join("mvisiongt").join("Add-On")).expect("create fixture");
+        std::fs::write(
+            source.join("mvisiongt").join("Add-On").join("dlc.rpf"),
+            b"dlc",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("mvisiongt").join("Installation.txt"),
+            "Installation:
+
+STEP 1
+
+ADD a new folder \"mvisiongt\" to GTA V > mods > update > x64 > dlcpacks and drop the dlc.rpf located in
+the download into the folder.
+
+STEP 2
+
+ADD  -    <item>dlcpacks:\\mvisiongt\\</item>
+to the end of the dlc list located GTA V > mods > update > update.rpf > common > data
+
+Copy the new dlclist.xml to GTA V > mods > update > update.rpf > common > data
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("add a new folder"))
+            .expect("the step is parsed");
+        assert_eq!(copy.source.as_deref(), Some("mvisiongt"));
+        assert_eq!(
+            copy.target.as_deref(),
+            Some("mods/update/x64/dlcpacks/mvisiongt")
+        );
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            plan.operations.iter().any(|operation| operation.source_root == "mvisiongt"
+                && operation.target_root == game.join("mods/update/x64/dlcpacks/mvisiongt")),
+            "the DLC folder lands inside the mods tree: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        let dlc_list = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("dlclist"))
+            .expect("the dlc-list copy step is recorded");
+        assert!(
+            dlc_list.source.is_none() && dlc_list.target.is_none(),
+            "a destination inside update.rpf is never a loose copy: {}",
+            dlc_list.source.as_deref().unwrap_or("none")
+        );
+        assert!(
+            dlc_list
+                .confidence_reasons
+                .iter()
+                .any(|reason| reason.contains("mods/update/update.rpf")),
+            "the review names the archive: {:?}",
+            dlc_list.confidence_reasons
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
     {
         // The readme names one DLL inside bin/; refining the coarse bin root

@@ -66,6 +66,21 @@ impl GameAdapterId
         };
     }
 
+    /// Whether an extension is an installer *package*: the file describes
+    /// archive edits a tool must apply, so a readme naming it is a manual
+    /// package step, never a loose copy of the folder that holds it.
+    pub(crate) fn is_installer_package_extension(self, extension: &str) -> bool
+    {
+        if !matches!(
+            self,
+            GameAdapterId::GtaSa | GameAdapterId::GtaIv | GameAdapterId::GtaV
+        )
+        {
+            return false;
+        }
+        return extension.eq_ignore_ascii_case("oiv");
+    }
+
     /// Which uncovered file extensions this adapter cannot install by copying,
     /// and the external tool that applies them. `None` means the manager may
     /// copy the file (or has no opinion), so it is not a manual payload.

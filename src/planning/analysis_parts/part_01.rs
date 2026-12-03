@@ -757,12 +757,21 @@ fn attach_archive_claim(
     });
 }
 
-/// Whether a game-relative destination names a container archive rather than a
-/// folder: content placed "inside" it is an archive insertion, never a copy.
-fn is_archive_target_path(path: &str) -> bool
+/// The container archive a game-relative destination names, or lies inside.
+/// Content placed "inside" it is an archive insertion, never a copy.
+fn archive_target_path(path: &str) -> Option<String>
 {
-    let name = file_name(path).to_ascii_lowercase();
-    return name.ends_with(".img") || name.ends_with(".rpf");
+    let mut prefix: Vec<&str> = Vec::new();
+    for segment in path.split('/')
+    {
+        prefix.push(segment);
+        let lower = segment.trim().to_ascii_lowercase();
+        if lower.ends_with(".img") || lower.ends_with(".rpf")
+        {
+            return Some(prefix.join("/"));
+        }
+    }
+    return None;
 }
 
 /// The readme token naming an archive destination (`update.rpf`,
