@@ -224,6 +224,8 @@ adapter declares families.
   First pass: `install_root_relative` / `install_root_destination` became the
   single owner of install-root layout for both `plan-run` and materialization,
   removing the preview's duplicate rule (the source of the F88 drift class).
+  Second pass: `steam_instance_names` is the single mapping from Steam status
+  rows to Special K profile-matching names (doctor, support bundle, `sk`).
   The per-game completion gate is now measured: `report gate [profile] [--json]
   [--output path]` emits the review's checklist with measured statuses —
   inventory/review, manual requirements, runtime/bootstrap roots, preflight,

@@ -3023,3 +3023,10 @@ stress fixtures (SA/IV 2 ok 4 attention 1 blocked; V 3/3/1; SR2 5/2/0; SR3
 inventory and states that deploy/restore is `unknown` until a recorded run
 exists. Verified by writing and reading a real bundle on SA. Tests 553 unit +
 50 smoke; clippy 0; gate 397.
+
+Consolidation pass: the mapping from Steam status rows to Special K's
+profile-matching names has one owner (`steam_instance_names`) instead of three
+copies in doctor, the support bundle and the `sk` command. No behavior change:
+`sk status` still resolves SA/SR3 profiles and the IV/SR2 blacklist, doctor and
+bundles are unchanged, and the full suite/gate are unaffected. Tests 553 unit +
+50 smoke; clippy 0; gate 397.

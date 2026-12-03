@@ -191,6 +191,24 @@ pub(crate) struct SteamInstanceNames
     pub(crate) common_folder: Option<String>,
 }
 
+/// Build the profile-matching names for Special K from Steam status rows. One
+/// owner for the mapping keeps doctor, the support bundle and the CLI report
+/// agreeing on how a game is named.
+pub(crate) fn steam_instance_names(
+    statuses: &[super::steam::SteamGameStatus],
+) -> Vec<SteamInstanceNames>
+{
+    return statuses
+        .iter()
+        .map(|status| SteamInstanceNames {
+            instance_id: status.instance_id.clone(),
+            root: PathBuf::from(&status.root),
+            manifest_name: status.name.clone(),
+            common_folder: status.common_folder.clone(),
+        })
+        .collect();
+}
+
 /// The default Special K installation folders to probe when no root is given.
 pub(crate) fn default_special_k_roots() -> Vec<PathBuf>
 {

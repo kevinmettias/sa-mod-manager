@@ -173,7 +173,7 @@ mod prelude
         collect_workshop_inventory, workshop_item_line,
         write_support_bundle,
         SteamInstanceNames, collect_special_k_status, default_special_k_roots,
-        special_k_status_line, collect_special_k_logs,
+        special_k_status_line, collect_special_k_logs, steam_instance_names,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
         list_save_snapshots,
         record_current_saves, restore_save_snapshot, set_profile_save_policy,

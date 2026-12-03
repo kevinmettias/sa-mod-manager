@@ -196,15 +196,7 @@ fn collect_environment_integration_findings(
     {
         return;
     };
-    let instances: Vec<SteamInstanceNames> = steam
-        .iter()
-        .map(|status| SteamInstanceNames {
-            instance_id: status.instance_id.clone(),
-            root: PathBuf::from(&status.root),
-            manifest_name: status.name.clone(),
-            common_folder: status.common_folder.clone(),
-        })
-        .collect();
+    let instances = steam_instance_names(&steam);
     let Ok(special_k) = collect_special_k_status(root, &instances) else
     {
         return;

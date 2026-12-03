@@ -1,10 +1,10 @@
 use crate::prelude::{
-    AppError, Path, PathBuf, Serialize, discover_install_at, fs, read_active_profile,
+    AppError, Path, Serialize, discover_install_at, fs, read_active_profile,
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
-    SteamInstanceNames, collect_completion_gate, collect_doctor_report, collect_special_k_status,
-    collect_state_report, collect_steam_status, default_special_k_roots, profile_online_policy,
+    collect_completion_gate, collect_doctor_report, collect_special_k_status,
+    collect_state_report, collect_steam_status, default_special_k_roots, profile_online_policy, steam_instance_names,
 };
 
 /// What a support bundle wrote, for the CLI's text and JSON output.
@@ -70,15 +70,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         .ok()
         .map(|policy| policy.policy_name().to_string());
     let steam = collect_steam_status(&[(String::from("root"), game_root.to_path_buf())]);
-    let instances: Vec<SteamInstanceNames> = steam
-        .iter()
-        .map(|status| SteamInstanceNames {
-            instance_id: status.instance_id.clone(),
-            root: PathBuf::from(&status.root),
-            manifest_name: status.name.clone(),
-            common_folder: status.common_folder.clone(),
-        })
-        .collect();
+    let instances = steam_instance_names(&steam);
     let special_k = default_special_k_roots()
         .into_iter()
         .find(|path| path.is_dir())

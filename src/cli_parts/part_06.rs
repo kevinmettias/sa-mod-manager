@@ -1336,15 +1336,7 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
         .map(|instance| (instance.id, PathBuf::from(&instance.root)))
         .collect();
     let steam = collect_steam_status(&roots);
-    let instances: Vec<SteamInstanceNames> = steam
-        .iter()
-        .map(|status| SteamInstanceNames {
-            instance_id: status.instance_id.clone(),
-            root: PathBuf::from(&status.root),
-            manifest_name: status.name.clone(),
-            common_folder: status.common_folder.clone(),
-        })
-        .collect();
+    let instances = steam_instance_names(&steam);
     let special_k_root = match root_override
     {
         Some(root) => root,
