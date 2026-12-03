@@ -3495,3 +3495,9 @@ copy. The rule (an `.ini` beside a `.cs` in a CLEO folder is CLEO content) is
 recorded; implementing it needs the analysis parts split, because every part is
 at the 1500-line trigger and the detection-side shortcut regressed the settings-
 variant mirror test. The mod stays unrefreshed.
+
+The option-aware build also changed SA Urbanize's selected settings root from
+`(settings)/2- Medium (default)/CLEO -> CLEO` to `.../CLEO/Urbanize -> CLEO`.
+That moves the scripts one level up into CLEO and drops the `Urbanize` folder;
+whether CLEO loads scripts from a subfolder decides which shape is correct, so
+the mod stays unrefreshed and SA remains at 47/62 verifiable plans.

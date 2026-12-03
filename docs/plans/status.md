@@ -3820,3 +3820,8 @@ the script strings read `cleo\Enhance ParticleTXD.ini`, so it belongs in CLEO;
 both stored and fresh plans are wrong. The general rule is recorded but
 implementation is deferred behind the analysis-part 1500-line split. SA matches
 49/62 verifiable plans.
+
+The option-aware build changed SA Urbanize's selected settings root shape
+(`(settings)/2- Medium/CLEO` -> `.../CLEO/Urbanize`); the mod is left
+unrefreshed pending a check of whether CLEO loads scripts from a subfolder, and
+the count is 47/62.
