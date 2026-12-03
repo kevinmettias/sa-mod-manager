@@ -3013,3 +3013,13 @@ no recorded run, snapshot saves → 2 ok, 4 attention, 1 blocked, 3 manual, 1
 unknown. Unit test covers the measured statuses; the report handler moved to
 part_01 to keep part_04 under the 1500-line gate. Tests 553 unit + 50 smoke;
 clippy 0; gate 397.
+
+Support bundles now embed the measured completion gate (`gate.json`), so one
+read-only folder carries state, doctor findings, the gate checklist,
+environment facts and the log tail. Gate summaries were refreshed for all five
+stress fixtures (SA/IV 2 ok 4 attention 1 blocked; V 3/3/1; SR2 5/2/0; SR3
+6/1/0, with 3 manual and 1 unknown each) and recorded in the new
+`docs/plans/coverage.md`, which points at `stress-test.md` for the package
+inventory and states that deploy/restore is `unknown` until a recorded run
+exists. Verified by writing and reading a real bundle on SA. Tests 553 unit +
+50 smoke; clippy 0; gate 397.

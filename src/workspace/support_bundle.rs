@@ -3,8 +3,8 @@ use crate::prelude::{
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
-    SteamInstanceNames, collect_doctor_report, collect_special_k_status, collect_state_report,
-    collect_steam_status, default_special_k_roots, profile_online_policy,
+    SteamInstanceNames, collect_completion_gate, collect_doctor_report, collect_special_k_status,
+    collect_state_report, collect_steam_status, default_special_k_roots, profile_online_policy,
 };
 
 /// What a support bundle wrote, for the CLI's text and JSON output.
@@ -32,6 +32,10 @@ pub(crate) fn write_support_bundle(
 
     let doctor = collect_doctor_report(game_root)?;
     files.push(write_json(output, "doctor.json", &doctor)?);
+
+    let profile = read_active_profile(game_root);
+    let gate = collect_completion_gate(game_root, &profile)?;
+    files.push(write_json(output, "gate.json", &gate)?);
 
     let environment = collect_environment(game_root);
     files.push(write_json(output, "environment.json", &environment)?);
@@ -186,8 +190,8 @@ mod tests
 
         let output = root.join("bundle");
         let report = write_support_bundle(&root, &output).expect("write bundle");
-        assert_eq!(report.files.len(), 5);
-        for name in ["state.json", "doctor.json", "environment.json", "logs.txt", "README.txt"]
+        assert_eq!(report.files.len(), 6);
+        for name in ["state.json", "doctor.json", "gate.json", "environment.json", "logs.txt", "README.txt"]
         {
             let path = output.join(name);
             assert!(path.is_file(), "missing {name}");
