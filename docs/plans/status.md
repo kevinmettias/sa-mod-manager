@@ -4198,3 +4198,9 @@ already enabled in stress-test. Tests 670 unit + 68 smoke; clippy 0; gate 397.
 iCEnhancer High→Medium patch set previews 5 adds/5 removes for its 5 operations;
 a scratch run applied exactly those lines with CRLF intact and cleanup restored
 byte-identically. Tests 670 unit + 69 smoke; clippy 0; gate 397.
+
+ENB shader parameters whose names contain spaces (`Bloom - Size=0.25`,
+`CC: Gamma=0.85`) are settings now: the real ethmods enblighting.fx.ini shows
+146 settings instead of 116 and the ethmods/SA_DirectX bloom diff reports 9
+spaced-key differences. Corpus-wide, 7052 such lines across 175 config files.
+Tests 671 unit + 69 smoke; clippy 0; gate 397.

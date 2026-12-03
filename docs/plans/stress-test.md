@@ -4536,6 +4536,24 @@ way.
 
 Tests 670 unit + 69 smoke; clippy 0; gate 397.
 
+### F196. ENB shader parameters with spaces in their names were invisible
+
+`parse_preset` rejected any key containing whitespace. ENB shader parameter
+files spell real settings as `Bloom - Size=0.25`, `CC: Gamma=0.85` and
+`MF mode=true`; the corpus has 7052 such lines across 175 config files. On the
+real ethmods `enblighting.fx.ini` only 116 of 146 settings were visible (the
+duplicate `Clouds - Coverage` at lines 14/52 absent), and a diff between the
+ethmods and SA_DirectX bloom files showed nothing for the parameter block.
+
+Keys may now contain spaces; the `=` split is the only requirement. Verified on
+the real SA profile: `enblighting.fx.ini` lists 146 settings (was 116), and the
+real ethmods vs SA_DirectX `enbbloom.fx.ini` diff reports 9 spaced-key
+differences including `Bloom - Size 1.0 → 0.25`. A unit test mixes
+`ENBBLOOM.FX/Bloom - Size` and asserts the other spaced parameters stay.
+`configs` counts for these files rise accordingly.
+
+Tests 671 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

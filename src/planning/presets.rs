@@ -68,10 +68,12 @@ fn split_setting(line: &str) -> Option<(&str, &str)>
 {
     let (key, value) = line.split_once('=')?;
     let key = key.trim();
-    if key.is_empty() || key.contains(char::is_whitespace)
+    if key.is_empty()
     {
         return None;
     }
+    // Keys may contain spaces: ENB shader parameter files spell settings as
+    // `Bloom - Size=0.25` or `CC: Gamma=0.85`, and those are real settings.
     return Some((key, value.trim()));
 }
 
@@ -719,6 +721,34 @@ mod diff_tests
         // Tab-separated inline comments are the same convention.
         let tabbed = parse_preset("[A]\nKey=0\t// overlay note\n");
         assert!(diff_presets("[A]\nKey=0\t// base note\n", &tabbed).is_empty());
+    }
+
+    #[test]
+    fn spaced_enb_parameter_names_are_settings()
+    {
+        // ENB shader files spell settings as `Bloom - Size=0.25` and
+        // `CC: Gamma=0.85`; a whitespace-free key rule hid thousands of them.
+        let base = "[ENBBLOOM.FX]\nBloom - Size=1.0\nCC: Gamma=0.85\nMF mode=false\n";
+        let entries = parse_preset(base);
+        let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+        assert_eq!(keys, vec!["Bloom - Size", "CC: Gamma", "MF mode"]);
+
+        let overlay = parse_preset(
+            "[ENBBLOOM.FX]\nBloom - Size=0.25\nCC: Gamma=1.1\nMF mode=true\n",
+        );
+        let (patches, unmatched) =
+            selected_mix_patches(base, &overlay, &["ENBBLOOM.FX/Bloom - Size".to_string()]);
+        assert_eq!(patches.len(), 1);
+        assert_eq!(patches[0].key.as_deref(), Some("Bloom - Size"));
+        assert_eq!(patches[0].value.as_deref(), Some("0.25"));
+        assert!(unmatched.is_empty());
+        let outcome = apply_line_patches(base, &patches);
+        assert!(outcome.text.contains("Bloom - Size=0.25"), "{}", outcome.text);
+        assert!(
+            outcome.text.contains("CC: Gamma=0.85"),
+            "unselected parameters stay: {}",
+            outcome.text
+        );
     }
 
     #[test]
