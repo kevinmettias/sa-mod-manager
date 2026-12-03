@@ -2733,3 +2733,27 @@ archive in `E:\Mods`) still reports `roots: match the stored config`. A unit
 test covers Windows and POSIX separators and rejects an archive outside the game
 and a sibling root with the same prefix. Tests 599 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F117. A refresh without an option selection would silently drop stored roots (guarded and applied)
+
+The PedSkills drift preview showed `removed: en/pedskills` because the package
+offers EN and PT language trees and the dry run selected none; following the
+standard "run --refresh-roots" advice would have deleted the profile root that
+was imported with the English tree. The drift report now names the problem and
+suggests the smallest include that keeps each removed root — the deepest option
+path that selects it: `roots: a refresh without the right selection would
+remove the roots above` / `keep it with: --include "EN"`.
+
+Selecting a language also no longer drags in every nested settings variant:
+ancestry-aware option selection (F112) now treats a nested option group as its
+own choice, so `--include EN` selects `EN/PedSkills` (the payload) but not
+`EN/(settings)/…`. Real evidence: PedSkills with `--include EN` plans exactly
+one operation, `EN/PedSkills -> modloader/100_pedskills`, with no settings
+variants; the package was then refreshed with that include, so its stored
+source is `EN/PedSkills`, `review` stays `auto`, the profile keeps 65 entries
+and load order 23, and the same dry run reports `roots: match the stored
+config`. Without the include, the dry run still warns and suggests EN.
+
+Tests: the include suggestion picks the deepest selecting option; a language
+selection installs its payload but leaves nested settings choices unselected.
+Tests 601 unit + 50 smoke; clippy 0; gate 397.

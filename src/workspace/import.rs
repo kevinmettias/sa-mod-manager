@@ -22,7 +22,11 @@ pub(crate) fn preview_import(
 {
     let prepared = prepare_import(package, options, include_all_options)?;
     print_install_plan(&prepared.plan);
-    print_root_drift(&prepared.plan, &options.game_root);
+    print_root_drift(
+        &prepared.plan,
+        &prepared.report.option_groups,
+        &options.game_root,
+    );
     println!(
         "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
@@ -33,7 +37,7 @@ pub(crate) fn preview_import(
 /// Whether the previewed roots match the mod's stored config, and exactly how
 /// they differ. An import with `--refresh-roots` is only meaningful when the
 /// preview says something changed.
-fn print_root_drift(plan: &InstallPlan, game_root: &Path)
+fn print_root_drift(plan: &InstallPlan, option_groups: &[String], game_root: &Path)
 {
     if package_is_live_inside_game(game_root, &plan.package)
     {
@@ -74,6 +78,54 @@ fn print_root_drift(plan: &InstallPlan, game_root: &Path)
     {
         println!("  changed: {source}: {old} => {new}");
     }
+    if drift.removed.is_empty()
+    {
+        return;
+    }
+    println!("roots: a refresh without the right selection would remove the roots above");
+    let includes = suggested_includes(option_groups, &drift.removed);
+    for include in includes
+    {
+        println!("  keep it with: --include \"{include}\"");
+    }
+}
+
+/// The option paths that would re-select the stored roots the preview skipped.
+/// A stored root under an option needs that option included; the deepest
+/// matching option is the smallest selection that keeps it.
+fn suggested_includes(
+    option_groups: &[String],
+    removed: &[(String, String)],
+) -> BTreeSet<String>
+{
+    let mut includes = BTreeSet::new();
+    for (source, _) in removed
+    {
+        let source = source.to_ascii_lowercase();
+        let mut best: Option<&String> = None;
+        for option in option_groups
+        {
+            let option_lower = option.to_ascii_lowercase();
+            let selects = source == option_lower
+                || source.starts_with(&(option_lower.clone() + "/"));
+            if !selects
+            {
+                continue;
+            }
+            let deeper = best
+                .map(|current| option.matches('/').count() > current.matches('/').count())
+                .unwrap_or(true);
+            if deeper
+            {
+                best = Some(option);
+            }
+        }
+        if let Some(option) = best
+        {
+            includes.insert(option.clone());
+        }
+    }
+    return includes;
 }
 
 struct RootDrift
@@ -918,6 +970,95 @@ mod tests
             root,
             Path::new("F:/Games/SA2/Mod")
         ));
+    }
+
+
+    #[test]
+    fn a_removed_stored_root_suggests_the_option_that_keeps_it()
+    {
+        let options = vec![
+            "EN".to_string(),
+            "EN/(settings)".to_string(),
+            "PT".to_string(),
+        ];
+        let removed = vec![(
+            "en/pedskills".to_string(),
+            "modloader/pedskills".to_string(),
+        )];
+        assert_eq!(
+            suggested_includes(&options, &removed),
+            BTreeSet::from(["EN".to_string()]),
+            "the shallow option is enough for a child root"
+        );
+        let deep = vec![(
+            "en/(settings)/(hard, mod default)".to_string(),
+            "x".to_string(),
+        )];
+        assert_eq!(
+            suggested_includes(&options, &deep),
+            BTreeSet::from(["EN/(settings)".to_string()]),
+            "the deepest selecting option is the smallest selection"
+        );
+    }
+
+
+    #[test]
+    fn selecting_a_language_does_not_select_nested_settings_variants()
+    {
+        let root = test_root("nested_settings_options");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("EN").join("PedSkills")).expect("create fixture");
+        fs::create_dir_all(source.join("EN").join("(settings)").join("hard"))
+            .expect("create fixture");
+        fs::create_dir_all(source.join("EN").join("(settings)").join("soft"))
+            .expect("create fixture");
+        fs::write(source.join("EN").join("PedSkills").join("pedskills.asi"), b"asi")
+            .expect("write fixture");
+        fs::write(
+            source.join("EN").join("(settings)").join("hard").join("pedskills.ini"),
+            b"hard",
+        )
+        .expect("write fixture");
+        fs::write(
+            source.join("EN").join("(settings)").join("soft").join("pedskills.ini"),
+            b"soft",
+        )
+        .expect("write fixture");
+        let report = analyze_package(&source, &game_root).expect("analyze fixture");
+        let mut options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        options.includes.insert("EN".to_string());
+        let plan = build_install_plan(&report, &options);
+        assert!(
+            plan.operations.iter().any(|operation| {
+                operation.source_root.contains("PedSkills")
+            }),
+            "the language selection installs the payload: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| !operation.source_root.contains("(settings)")),
+            "nested settings choices stay unselected: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
     }
 
     fn test_root(name: &str) -> PathBuf

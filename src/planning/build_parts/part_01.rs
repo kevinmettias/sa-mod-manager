@@ -134,7 +134,7 @@ fn push_manifest_operation(
     {
         return;
     }
-    if root.optional && !option_selected(&options.includes, &source)
+    if root.optional && !option_selected(&options.includes, &source, &[])
     {
         collections
             .warnings
@@ -268,7 +268,7 @@ fn should_push_readme_operation(
     // A readme sentence can name one variant ("use the 1080p folder"); that is
     // still a choice, not an instruction to install every alternative.
     if is_optional_source(&source, &context.report.option_groups)
-        && !option_selected(&context.options.includes, &source)
+        && !option_selected(&context.options.includes, &source, &context.report.option_groups)
     {
         collections.warnings.push(format!(
             "readme instruction skipped: {source} is an unselected variant/option: {}",
@@ -775,7 +775,7 @@ fn push_split_operations(
 )
 {
     let optional = is_optional_source(source, &context.report.option_groups);
-    if optional && !option_selected(&context.options.includes, source)
+    if optional && !option_selected(&context.options.includes, source, &context.report.option_groups)
     {
         context
             .warnings
@@ -825,7 +825,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         return;
     }
     let optional = is_optional_source(&source, &context.report.option_groups);
-    if optional && !option_selected(&context.options.includes, &source)
+    if optional && !option_selected(&context.options.includes, &source, &context.report.option_groups)
     {
         context
             .warnings
@@ -1064,12 +1064,27 @@ fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 /// Whether the user selected an option, or a parent folder of it. Choosing a
 /// language or option container selects its subtree; requiring every nested
 /// path to be listed separately makes a container include impossible.
-fn option_selected(includes: &BTreeSet<String>, source: &str) -> bool
+fn option_selected(includes: &BTreeSet<String>, source: &str, option_groups: &[String]) -> bool
 {
     let source = normalize_path(source);
+    let source_key = source.to_ascii_lowercase();
     return includes.iter().any(|include| {
         let include = normalize_path(include);
-        return source == include || source.starts_with(&(include + "/"));
+        let include_key = include.to_ascii_lowercase();
+        let selects = source_key == include_key
+            || source_key.starts_with(&(include_key.clone() + "/"));
+        if !selects
+        {
+            return false;
+        }
+        // A nested option group is its own choice: selecting the parent
+        // language must not pull in every settings variant under it.
+        return !option_groups.iter().any(|option| {
+            let option_key = normalize_path(option).to_ascii_lowercase();
+            return option_key.starts_with(&(include_key.clone() + "/"))
+                && option_key != source_key
+                && source_key.starts_with(&(option_key.clone() + "/"));
+        });
     });
 }
 

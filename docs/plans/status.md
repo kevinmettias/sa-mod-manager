@@ -3509,3 +3509,14 @@ and library packages behave as before. Real evidence: both live previews show
 the caution, while Myths Maker still reports a match. A unit test covers both
 separator styles and an outside archive. Tests 599 unit + 50 smoke; clippy 0;
 gate 397.
+
+A dry run no longer suggests a refresh that would delete stored option roots
+without saying so. PedSkills' EN/PT layout made the default preview skip the
+stored English root; the drift report now prints "a refresh without the right
+selection would remove the roots above" and the deepest include that keeps it
+(`--include "EN"`). The ancestry-aware include check was also refined so a
+language selection does not pull in nested settings variants: with `--include
+EN`, PedSkills plans only `EN/PedSkills` (no `EN/(settings)/…`). The package was
+refreshed with that include; stored source is `EN/PedSkills`, review stays auto,
+the profile keeps 65 entries and load order 23, and the same dry run reports a
+match. Tests 601 unit + 50 smoke; clippy 0; gate 397.
