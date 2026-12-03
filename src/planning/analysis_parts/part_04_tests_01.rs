@@ -984,3 +984,66 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_readme_prefers_the_folder_beside_it_over_a_nested_namesake()
+    {
+        let candidates = vec![
+            "Proper Fixes".to_string(),
+            "(optionals)/(optional - Avery)/Proper Fixes".to_string(),
+        ];
+        assert_eq!(
+            super::infer_source_from_line(
+                "extract the folder \"proper fixes\" to your modloader folder.",
+                &candidates,
+                "",
+            ),
+            Some("Proper Fixes".to_string()),
+            "the root readme means the root folder, not an option's namesake"
+        );
+        assert_eq!(
+            super::infer_source_from_line(
+                "extract the folder \"proper fixes\" to your modloader folder.",
+                &candidates,
+                "(optionals)/(optional - Avery)",
+            ),
+            Some("(optionals)/(optional - Avery)/Proper Fixes".to_string()),
+            "a readme inside the option uses the folder beside it"
+        );
+    }
+
+    #[test]
+    fn an_ambiguous_namesake_is_not_guessed_as_a_source()
+    {
+        let candidates = vec![
+            "first/Proper Fixes".to_string(),
+            "second/Proper Fixes".to_string(),
+        ];
+        assert_eq!(
+            super::infer_source_from_line(
+                "extract the folder \"proper fixes\" to your modloader folder.",
+                &candidates,
+                "",
+            ),
+            None,
+            "two namesakes and no readme-relative match is left for review"
+        );
+    }
+
+    #[test]
+    fn a_line_that_spells_the_nested_path_still_wins_by_specificity()
+    {
+        let candidates = vec![
+            "Proper Fixes".to_string(),
+            "(optionals)/(optional - Avery)/Proper Fixes".to_string(),
+        ];
+        assert_eq!(
+            super::infer_source_from_line(
+                "copy (optionals)/(optional - avery)/proper fixes to the modloader folder.",
+                &candidates,
+                "",
+            ),
+            Some("(optionals)/(optional - Avery)/Proper Fixes".to_string()),
+            "a written-out path selects that folder regardless of the readme"
+        );
+    }

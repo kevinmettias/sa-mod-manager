@@ -21,15 +21,74 @@
         .to_ascii_lowercase()
 }
 
-fn infer_source_from_line(line: &str, candidates: &[String]) -> Option<String>
+/// Infer which package folder a readme line names. A line that spells out a
+/// folder path may name any depth, so the longest matching path is the most
+/// specific. A line that only names a folder ("extract the folder X") is
+/// relative to the readme that says it: a readme in the package root means the
+/// root folder, not a same-named folder inside an option variant. When several
+/// same-named folders exist and none is beside the readme, the line is
+/// ambiguous — no source is claimed rather than one being guessed.
+fn infer_source_from_line(
+    line: &str,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<String>
 {
-    let mut matches = candidates
+    let matches = candidates
         .iter()
         .filter(|candidate| is_source_candidate_match_for_line(SourceCandidateLine { candidate, line }))
-        .cloned()
         .collect::<Vec<_>>();
-    matches.sort_by(|left, right| right.len().cmp(&left.len()).then_with(|| left.cmp(right)));
-    return matches.into_iter().next()
+    let mut path_matches = matches
+        .iter()
+        .copied()
+        .filter(|candidate| names_candidate_path(line, candidate))
+        .collect::<Vec<_>>();
+    if !path_matches.is_empty()
+    {
+        path_matches.sort_by(|left, right| right.len().cmp(&left.len()).then_with(|| left.cmp(right)));
+        return path_matches.first().map(|candidate| (*candidate).clone());
+    }
+    let beside_readme = matches
+        .iter()
+        .copied()
+        .filter(|candidate| source_parent(candidate) == document_folder)
+        .collect::<Vec<_>>();
+    if beside_readme.len() == 1
+    {
+        return Some(beside_readme[0].clone());
+    }
+    if matches.len() == 1
+    {
+        return Some(matches[0].clone());
+    }
+    return None;
+}
+
+fn names_candidate_path(line: &str, candidate: &str) -> bool
+{
+    // A single folder name is the same text as a one-segment path; only a
+    // multi-segment candidate can be the path a line spells out.
+    if !candidate.contains('/') && !candidate.contains('\\')
+    {
+        return false;
+    }
+    let lower = candidate.to_ascii_lowercase().replace('\\', "/");
+    return has_line_path(LinePath { line, path: &lower });
+}
+
+fn source_parent(candidate: &str) -> &str
+{
+    return candidate.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
+}
+
+/// The folder a readme sits in, as a package-relative path (empty at the root).
+fn readme_folder(path: &str) -> String
+{
+    let normalized = normalize_path(path);
+    return normalized
+        .rsplit_once('/')
+        .map(|(folder, _)| folder.to_string())
+        .unwrap_or_default();
 }
 
 fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
@@ -48,6 +107,11 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
         || line.contains(&format!("directory {name}"))
         || line.contains(&format!("contents of {name}"))
         || line.contains(&format!("files from {name}"))
+        // Readmes quote folder names: `Extract the folder "Proper Fixes" …`.
+        // The quote makes the name one token to the token matcher, so accept
+        // the delimited form as well.
+        || line.contains(&format!("\"{name}\""))
+        || line.contains(&format!("'{name}'"))
 }
 
 struct SourceCandidateLine<'a>

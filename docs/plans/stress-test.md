@@ -2095,3 +2095,30 @@ profiles and prints `ignored N legacy .profile file(s); only .json profiles are
 listed and loadable`, so the list matches what the manager can actually open.
 Unit test covers a shadowed legacy header and a legacy-only name. Tests 568
 unit + 50 smoke; clippy 0; gate 397.
+
+### F94. A root readme's "extract the folder X" resolved to an option's namesake (fixed)
+
+Proper Fixes (the real 583-file, 1.5 GB SA package) ships `Proper Fixes/` at
+the package root and several option variants that each contain another
+`Proper Fixes/` folder. Its root readme line 14 says `Extract the folder
+"Proper Fixes" to your ModLoader folder`, and the dry run proposed
+`(optionals)/(optional - Avery and Candy neon and anim)/Proper Fixes` — an
+option variant the readme never names — because source inference kept the
+longest matching candidate path. The quoted name also meant only the
+root-level candidate matched at all (the quote turned the name into two
+tokens), so the readme-relative answer was never considered.
+
+Inference now distinguishes a written-out path from a bare folder name. A
+multi-segment path that appears in the line still wins by specificity. A bare
+name is resolved beside the readme that says it; when same-named folders exist
+and none is beside the readme, no source is claimed (the instruction stays
+`unknown source` for review) instead of picking one by path length. Quoted and
+single-quoted names match as names. Real evidence after the fix: fresh
+`analyze` of the imported source reports `copy 97% Readme (or die).txt:14 —
+source: Proper Fixes, target: modloader` (previously the option path), while
+the optionals readme's own object.dat instruction still resolves
+`(optionals) -> modloader`. Unit tests cover root-vs-nested, beside-the-readme,
+ambiguous namesakes and written-out paths. The three new tests pushed
+`part_04_tests_02.rs` past the 1500-line trigger, so they live in
+`part_04_tests_01.rs` (1,049 lines); the gate stays at the 397 baseline.
+Tests 574 unit + 50 smoke; clippy 0; gate 397.

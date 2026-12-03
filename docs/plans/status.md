@@ -3210,3 +3210,16 @@ Windows occasionally returns DirectoryNotEmpty from `remove_dir_all` while a
 just-read fixture finalizes. It now retries like the other fixture cleanups
 instead of asserting once. Ten consecutive unit-suite runs passed. Tests 571
 unit + 50 smoke; clippy 0; gate 397.
+
+Readme source inference now resolves a bare folder name relative to the readme
+that says it. The real Proper Fixes package ships `Proper Fixes/` at its root
+and same-named folders inside option variants; its root readme line 14
+("Extract the folder \"Proper Fixes\" to your ModLoader folder") previously
+auto-proposed an option variant because inference preferred the longest
+candidate path. A written-out multi-segment path still wins by specificity, but
+a bare or quoted name now prefers the folder beside the readme, and several
+same-named folders with no readme-relative match yield `unknown source` rather
+than a guess. Fresh `analyze` evidence: the line now resolves `Proper Fixes ->
+modloader` at 97%, unchanged optionals behavior. The three regression tests
+live in `part_04_tests_01.rs` to keep the include part under the 1500-line
+trigger. Tests 574 unit + 50 smoke; clippy 0; gate 397.

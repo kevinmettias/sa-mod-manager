@@ -392,6 +392,7 @@ fn readme_instruction_from_line(
         text: trimmed,
         normalized_text: &evidence_context,
     };
+    let document_folder = readme_folder(&document.path);
     if has_generic_install_guidance(lower)
     {
         return None;
@@ -466,7 +467,7 @@ fn readme_instruction_from_line(
     }
     if has_optional_marker(lower)
     {
-        let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates);
+        let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
         return Some(readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {
@@ -505,7 +506,7 @@ fn readme_instruction_from_line(
     {
         return None;
     }
-    let mut source = infer_source_from_line(&evidence_context, inputs.source_candidates);
+    let mut source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
