@@ -3759,3 +3759,8 @@ dry runs match). Recorded that four imports (Spiderfix, VehDeform1, EarShotMod,
 LivelyTrailers) were imported from deleted `F:\build\...` staging folders and
 cannot be re-verified; their library sources remain deployed. SA now matches
 37/62 verifiable plans, with 4 library-only origins.
+
+Refreshed HD Carl Johnson (its CJ HD folder now routes through ModLoader rather
+than over the vanilla tree; needs-review kept) and ESRGAN Original Peds Vary
+(the package now ships the mission-character `(chars)` folder named by its
+readme; both roots load). SA matches 39/62 verifiable plans.

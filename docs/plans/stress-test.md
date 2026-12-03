@@ -3333,3 +3333,13 @@ LivelyTrailers were imported from `F:\build\...` staging folders that no longer
 exist. Their library sources remain deployed and usable, but the planner has no
 package path to compare. SA now matches 37 of 62 verifiable plans; the four
 missing-origin imports are recorded rather than counted as drift.
+
+### SA audit. HD Carl Johnson and ESRGAN peds refreshed
+
+HD Carl Johnson (no readme) now routes its `CJ HD` folder through the
+ModLoader adapter instead of copying its contents over the vanilla game tree;
+review stays `needs-review` and the dry run matches. ESRGAN Original Peds Vary
+now ships both `Original Peds Vary` and `Original Peds Vary (chars)`; the
+readme names the chars folder as mission characters, so the refreshed plan
+includes both under the package's loader folder (reviews/profiles preserved).
+SA matches 39 of 62 verifiable plans.
