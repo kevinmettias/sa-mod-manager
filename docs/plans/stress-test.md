@@ -3477,3 +3477,21 @@ a skipped choice. The mod was refreshed to the story-mode plan (review `auto`,
 profiles preserved, dry run matches). A fixture asserts the platform folder is
 an option and does not install by default. Sweeps: V 33/33, IV 37/37, SR2 4/4,
 SA 47/66 (47 of 62 verifiable). Tests 624 unit + 50 smoke; clippy 0; gate 397.
+
+### SA audit. SA Essentials refreshed; Atmosphere config destination answered
+
+SA Essentials' fresh plan uses the same destinations as the stored plan with a
+simpler shape: the whole `modloader` tree installs into
+`modloader/100_sa_essentials_pack` (the stored split `.data` and `_ESSENTIALS`
+roots land in the same place), and `CLEO` installs whole instead of into
+`CLEO/cleo_plugins`. The mod was refreshed (review `auto`, profiles preserved,
+dry run matches).
+
+The Atmosphere Interface `.ini` question is answered by the package itself: the
+script's strings read `cleo\Enhance ParticleTXD.ini`, so the config belongs in
+`CLEO/` beside its script. Both plans are wrong for it — the stored plan sends
+it to the game root and the fresh plan leaves it in the whole-folder ModLoader
+copy. The rule (an `.ini` beside a `.cs` in a CLEO folder is CLEO content) is
+recorded; implementing it needs the analysis parts split, because every part is
+at the 1500-line trigger and the detection-side shortcut regressed the settings-
+variant mirror test. The mod stays unrefreshed.

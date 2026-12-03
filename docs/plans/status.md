@@ -3813,3 +3813,10 @@ option rather than a second install. RoSA Project Evolved was refreshed to the
 story-mode plan (review auto, profiles kept, dry run matches). SA reaches
 47/66 (47/62 verifiable); other profiles unchanged. Tests 624 unit + 50 smoke;
 clippy 0; gate 397.
+
+SA Essentials refreshed (same destinations, simpler whole-folder roots; review
+auto, profiles kept). The Atmosphere Interface ini destination is now known:
+the script strings read `cleo\Enhance ParticleTXD.ini`, so it belongs in CLEO;
+both stored and fresh plans are wrong. The general rule is recorded but
+implementation is deferred behind the analysis-part 1500-line split. SA matches
+49/62 verifiable plans.
