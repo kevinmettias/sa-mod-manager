@@ -362,6 +362,17 @@ fn should_push_readme_operation(
         .filter(|(_, operation)| sources_overlap(&operation.source_root, &source))
         .map(|(index, _)| index)
         .collect();
+    // A whole-package sentence ("place both DLL files into the game folder")
+    // is the least specific placement; it never replaces the roots the package
+    // layout already resolved.
+    if source == "." && !overlapping.is_empty()
+    {
+        collections.warnings.push(format!(
+            "readme instruction skipped: specific package roots are more precise than the whole package: {}",
+            instruction.text
+        ));
+        return false;
+    }
     if !overlapping.is_empty()
     {
         // The readme confirms an existing root: keep one operation and attach

@@ -568,6 +568,62 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     }
 
     #[test]
+    fn a_whole_package_sentence_never_replaces_specific_roots()
+    {
+        // "place both DLL files into the game directory" resolves to the whole
+        // package; it must not absorb the two per-file roots the layout gives.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-whole-package-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("loader");
+        std::fs::create_dir_all(&source).expect("create fixture");
+        for name in ["vorbisFile.dll", "vorbisHooked.dll"]
+        {
+            std::fs::write(source.join(name), b"dll").expect("write fixture");
+        }
+        std::fs::write(
+            source.join("ReadMe.txt"),
+            "INSTALLATION: place both DLL provided files into game directory, overwriting the old files.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let sources: Vec<&str> = plan
+            .operations
+            .iter()
+            .map(|operation| operation.source_root.as_str())
+            .collect();
+        assert!(
+            !sources.contains(&"."),
+            "the whole package is not an install root here: {sources:?}"
+        );
+        for name in ["vorbisFile.dll", "vorbisHooked.dll"]
+        {
+            assert!(
+                plan.operations
+                    .iter()
+                    .any(|operation| operation.source_root == name
+                        && operation.target_root == game),
+                "{name} keeps its own root: {sources:?}"
+            );
+        }
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_target_fallback_uses_the_payload_root_not_the_envelope()
     {
         // A readme says "copy everything inside GameFiles" and later has

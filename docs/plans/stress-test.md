@@ -3304,3 +3304,19 @@ ModLoader instruction now stands, the dry run matches the stored
 `Myths Maker -> modloader/100_myths_maker_animals_pack`, and no refresh was
 needed. A fixture covers the sentence shape. Sweeps: V 33/33, IV 37/37,
 SR2 4/4, SA 33/66. Tests 619 unit + 50 smoke; clippy 0; gate 397.
+
+### F138. A whole-package sentence replaced the specific loader roots
+
+Silent's ASI Loader says `place both DLL provided files into game directory,
+overwriting the old files.` The sentence has no named source, so the
+target-contents fallback resolved it to `.` (the two DLLs and `scripts/` span
+the package root), and the whole-package instruction absorbed the per-file
+roots — planning the readme and advanced example folder into the game root.
+
+A whole-package instruction (`source == "."`) is the least specific placement;
+when it overlaps roots the package layout already resolved, it is now skipped
+with a warning instead of absorbing them. The loader's fresh plan is exactly
+its stored roots (both DLLs and `scripts/` at the game root) and matches with
+no refresh. A fixture asserts a whole-package sentence keeps per-file roots.
+Sweeps: V 33/33, IV 37/37, SR2 4/4, SA 34/66. Tests 620 unit + 50 smoke;
+clippy 0; gate 397.

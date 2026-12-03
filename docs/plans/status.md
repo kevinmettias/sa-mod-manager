@@ -3746,3 +3746,9 @@ install these") is no longer read as a copy destination; such sentences stay
 below the auto threshold with a "deletion guidance" reason. Myths Maker Animals
 keeps its ModLoader root and matches its stored plan without a refresh; SA
 reaches 33/66, other profiles unchanged.
+
+A readme sentence that resolves to the whole package no longer replaces the
+specific roots the package layout resolved: when it overlaps them it is skipped
+with a warning. Silent's ASI Loader now keeps its two DLL roots and `scripts`
+root and matches the stored plan without refresh; SA reaches 34/66. Other
+profiles unchanged. Tests 620 unit + 50 smoke; clippy 0; gate 397.
