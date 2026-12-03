@@ -4410,6 +4410,21 @@ still says to prepare-run. Unit test covers both sides.
 
 Tests 670 unit + 67 smoke; clippy 0; gate 397.
 
+### F189. `--by-mod` called every shared landing a win or a loss
+
+`conflicts --by-mod` described its counts as "wins" and "losses" and its pairs as
+"B beats A on N files", which reads as a functional override. On the real
+Saints Row 2 profile the pair covers 3 files but 2 are byte-identical (the
+providers ship the same archive), and the real IV profile's 165 targets include
+34 identical copies. Computing identity in by-mod would hash every target
+(about 6x the command's current cost), so the counts stay landing counts and the
+wording now says so: "wins = this mod's copy lands", pairs "land over … for N
+shared file(s)", with a pointer to `conflicts --diff` for byte-identical copies.
+The UI pair row and hover text use the same language; the smoke assertion checks
+the new line.
+
+Tests 670 unit + 67 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

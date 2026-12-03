@@ -659,7 +659,7 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
     else
     {
         println!(
-            "{} mod(s) share conflicting files (wins = this mod's copy survives; losses = another mod's copy wins):",
+            "{} mod(s) share file targets (wins = this mod's copy lands; losses = another mod's copy lands; `conflicts --diff` separates byte-identical copies):",
             report.mods.len()
         );
     }
@@ -681,13 +681,13 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
     if !report.pairs.is_empty()
     {
         println!(
-            "{} mod-vs-mod pair(s) decide shared files (the later-loaded copy wins; swap the pair to flip):",
+            "{} mod-vs-mod pair(s) set which copy lands (swap the pair to flip the landing; `--diff` shows which copies actually differ):",
             report.pairs.len()
         );
         for pair in &report.pairs
         {
             println!(
-                "  {} beats {} on {} file(s)",
+                "  {} lands over {} for {} shared file(s)",
                 pair.winner, pair.loser, pair.files
             );
         }

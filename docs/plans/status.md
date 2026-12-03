@@ -4159,3 +4159,9 @@ names `bootstrap-install <mod-id>` (a run never copies it), while ordinary
 content keeps enable-and-prepare-run. Real GTA V doctor now names the exact
 bootstrap-install command for dinput8.dll. Tests 670 unit + 67 smoke; clippy 0;
 gate 397.
+
+`conflicts --by-mod` now describes landing, not winning: "wins = this mod's copy
+lands" and pairs "land over … for N shared file(s)", pointing at
+`conflicts --diff` for byte-identical copies (real SR2 pair: 2 of 3 files are
+identical; IV has 34 of 165). The UI row and hover text match. Tests 670 unit +
+67 smoke; clippy 0; gate 397.

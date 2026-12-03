@@ -300,7 +300,7 @@ impl SanAndreasModUi
                 load = ui
                     .button("Show pairs")
                     .on_hover_text(
-                        "Winner/loser pairs across conflicting files; moving the loser after the winner flips those files",
+                        "Winner/loser pairs across shared files; moving the loser after the winner flips which copy lands (`conflicts --diff` shows what actually differs)",
                     )
                     .clicked();
                 let Some(report) = self.conflict_report.as_ref() else {
@@ -402,7 +402,7 @@ impl SanAndreasModUi
                                     prefer = Some((pair.winner.clone(), pair.loser.clone()));
                                 }
                                 ui.monospace(format!(
-                                    "{} beats {} on {} file(s)",
+                                    "{} lands over {} for {} shared file(s)",
                                     pair.winner, pair.loser, pair.files
                                 ));
                             });

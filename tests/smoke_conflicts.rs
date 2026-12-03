@@ -152,7 +152,10 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
     let printed = String::from_utf8_lossy(&text.stdout);
     assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
-    assert!(printed.contains("b beats a on 1 file(s)"), "{printed}");
+    assert!(
+        printed.contains("b lands over a for 1 shared file(s)"),
+        "{printed}"
+    );
 
     // Prefer the losing copy: the loser moves after the winner and the pair
     // flips on the next review.
