@@ -4016,3 +4016,8 @@ newline (not invented), a malformed section header (ordinary text), a patch for
 an absent section (section appended, existing content untouched), and a mixed
 batch where replacement runs before a key patch. Tests 653 unit + 61 smoke;
 clippy 0; gate 397.
+
+The coverage inventory (`docs/plans/coverage.md`) was refreshed to the current
+measured gates: SA 3/4/1/3 with 43 runtime files and 9 owner-gated journals, V
+3/4/1/3, IV 4/3/1/3, SR2 6/2/0/3, SR3 7/1/0/3, plus plan reproduction counts
+and the F165 owner-gated list.

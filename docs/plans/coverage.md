@@ -3,33 +3,36 @@
 This file is the snapshot the project review asked for: which games have been
 inspected, how their completion gate currently stands, and where the package
 inventory and fixtures live. The package-level inventory (batches, real
-packages, findings F1–F92, fixtures) stays in `stress-test.md`; this page is the
-current measured status, not a checklist someone ticked.
+packages, findings F1–F168, fixtures) stays in `stress-test.md`; this page is
+the current measured status, not a checklist someone ticked.
 
 Refresh with `report gate <profile>` (text or `--json`) on each install; the
 support bundle embeds the same report as `gate.json`. Status meanings: `ok`,
 `attention` (manual steps, review, conflicts, runtime layers), `blocked`
 (preflight blocks a run), `manual` (owner-only), `unknown` (no evidence yet).
+"Plans reproduced" is the dry-run sweep: how many profile entries still match
+their stored install roots.
 
-## Snapshot 2026-12-02 (stress fixtures)
+## Snapshot 2026-12-03 (stress fixtures)
 
-| Game | Profile | ok | attention | blocked | manual | unknown | Notes |
-|---|---|---|---|---|---|---|---|
-| GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 9 awaiting review, 49 manual steps, 2 conflicts; 9 runtime files, 1 missing (`d3d9.dll`, doctor warns); deploy+restore recorded |
-| GTA IV / EFLC | stress-test | 4 | 3 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 292 manual steps, 165 conflict targets; 6 runtime files present (4 identical, 2 differing); deploy+restore recorded |
-| GTA V | stress-test | 3 | 4 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 187 manual steps, 2 conflicts; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed); deploy+restore recorded |
-| Saints Row 2 | stress-test | 6 | 2 | 0 | 3 | 0 | 4 enabled, 6 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present; deploy+restore recorded |
-| Saints Row 3 (original) | stress-test | 7 | 1 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts; deploy+restore recorded |
+| Game | Profile | Plans reproduced | ok | attention | blocked | manual | unknown | Notes |
+|---|---|---|---|---|---|---|---|---|
+| GTA San Andreas | stress-test | 50/65 (11 live folders, 4 origins gone) | 3 | 4 | 1 | 3 | 0 | 65 enabled, 11 awaiting review, 46 manual steps, 1 conflict (`gta_sa.exe`); 43 runtime files (24 identical, 18 differing, 1 missing `d3d9.dll` from the ethmods preset, bootstrap-listed); 9 retained journals (owner-gated cleanup) |
+| GTA IV / EFLC | stress-test | 36/36 | 4 | 3 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 292 manual steps, 165 conflict targets with line-level review; 6 runtime files present (4 identical, 2 differing) |
+| GTA V | stress-test | 33/33 | 3 | 4 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 187 manual steps, 2 conflicts; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
+| Saints Row 2 | stress-test | 4/4 | 6 | 2 | 0 | 3 | 0 | 4 enabled, 6 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present |
+| Saints Row 3 (original) | stress-test | 2/2 | 7 | 1 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts |
 
-Re-measured with `report gate stress-test` after the F125–F131 refresh cycle.
-Deploy/restore is evidenced for all five installs: each was prepared and
-cleaned up live after the history landed, recording a paired
-`prepared`/`rolled-back` transaction, so the deploy item reads `ok` everywhere
-and `unknown` is zero. The probes restored the trees (GTA V root back to 51
-files, all executables present), and their journals and backup sets were
-removed. The three `manual` items stay manual until the owner validates
-sessions, fixtures and the unsupported list — the manager must not fabricate
-those verdicts.
+Re-measured with `report gate stress-test` after the encoding and data-integrity
+cycle (F143–F168). Runtime counts on SA now include the Mod Loader distribution's
+global tree, which the manager models as a bootstrap layer (42 present, 18
+differing because the installed loader build differs from the archived
+distribution; bootstrap-install owns adopting it). The `blocked` entries are
+review states only; the manager must not approve packages on the owner's behalf.
+The full owner-gated list (review approvals, bootstrap installs, live folders,
+missing origins, the real `save-july-2026` profile, run journals and gameplay
+validation) is recorded in `stress-test.md` F165.
+
 
 ## Gate contents
 
@@ -44,6 +47,14 @@ those verdicts.
 - GTA/SR archives on the drives are fully imported or deliberately deferred;
   see `stress-test.md` batches and the GTA V car-pool coverage note.
 - Runtime layers (ASI loaders, ModLoader, proxy DLLs) are never copied by a
-  run; the gate keeps them visible instead of hiding them.
+  run; the gate keeps them visible instead of hiding them. The Mod Loader
+  distribution itself is a bootstrap layer (`bootstrap-plan` /
+  `bootstrap-install`).
+- Findings F143–F168 added CLEO config ownership, live-folder re-import guards
+  and in-place previews, encoding repair (mojibake paths, cp1252 readmes,
+  UTF-8 7-Zip listings), the completed load-order audit (F151–F163),
+  case-insensitive preset identity, linear-time preset mixing, and randomized
+  plus failure-injection tests. The owner-gated list is in `stress-test.md`
+  F165.
 - Real gameplay sessions remain owner-gated; this page is not evidence of a
   verified working modded environment.
