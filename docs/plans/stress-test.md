@@ -4124,7 +4124,10 @@ target(s) a run never copies"; and the mod-details Conflicts tab labels the row
 `protected` and offers no keep-mine patch for it. `explain` carries the same
 kind (`protected=runtime-layer (a run never copies it)` in text, a `protected`
 field in JSON), so the diagnostic preflight points at explains why load order
-cannot resolve it. Verified on the real SA profile: the only
+cannot resolve it. The completion gate's conflict item counts copyable targets
+only and names protected ones in its detail, so SA's conflict item is `ok`
+(0 copyable, 1 protected) and the gate measures 4 ok / 3 attention / 1 blocked
+(the F165 snapshot predates this). Verified on the real SA profile: the only
 conflict is the executable, marked protected, with empty by-mod/pairs, the new
 preflight sentence and `explain gta_sa.exe` naming the protection. IV/V/SR have
 no protected conflict targets.

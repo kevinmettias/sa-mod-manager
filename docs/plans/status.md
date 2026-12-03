@@ -4066,3 +4066,8 @@ yields no ordering advice. Tests 658 unit + 65 smoke; clippy 0; gate 397.
 text and JSON, so the diagnostic preflight points at explains why the SA
 executable conflict cannot be resolved by load order. Tests 658 unit + 65
 smoke; clippy 0; gate 397.
+
+The completion gate's conflict item counts only copyable targets: SA's sole
+`gta_sa.exe` conflict is named as protected and the item reads ok, moving the
+real SA gate to 4 ok / 3 attention / 1 blocked. Tests 659 unit + 65 smoke;
+clippy 0; gate 397.

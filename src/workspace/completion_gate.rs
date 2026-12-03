@@ -342,10 +342,33 @@ fn collect_conflict_item(
 ) -> Result<(), AppError>
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    // A shared target a run never copies (the game executable, a loader proxy,
+    // save data) is not an unresolved overwrite: load order cannot flip it and
+    // the copy-time guard refuses it, so it stays named in the detail but does
+    // not hold the gate at attention on its own.
+    let copyable: Vec<&crate::workspace::compat::ProfileConflict> = conflicts
+        .iter()
+        .filter(|conflict| conflict.protected.is_none())
+        .collect();
+    let protected = conflicts.len().saturating_sub(copyable.len());
+    let detail = if protected == 0
+    {
+        format!(
+            "{} conflicting target(s); `conflicts --diff` explains the reviewed ones",
+            copyable.len()
+        )
+    }
+    else
+    {
+        format!(
+            "{} conflicting target(s), {protected} protected target(s) a run never copies; `conflicts --diff` explains the reviewed ones",
+            copyable.len()
+        )
+    };
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),
-        status: if conflicts.is_empty()
+        status: if copyable.is_empty()
         {
             GateStatus::Ok
         }
@@ -353,11 +376,8 @@ fn collect_conflict_item(
         {
             GateStatus::Attention
         },
-        detail: format!(
-            "{} conflicting target(s); `conflicts --diff` explains the reviewed ones",
-            conflicts.len()
-        ),
-        evidence: conflicts
+        detail,
+        evidence: copyable
             .iter()
             .take(5)
             .map(|conflict| conflict.target.clone())
@@ -552,6 +572,80 @@ mod tests
     use std::collections::BTreeMap;
     use std::env;
     use std::fs;
+
+    #[test]
+    fn a_protected_target_is_counted_apart_from_a_copiable_conflict()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gate-protected-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let mut configs = Vec::new();
+        for (id, exe, shared) in
+        [
+            ("a", "exe-a", "one"),
+            ("b", "exe-b", "two"),
+        ]
+        {
+            let source = root.join("sources").join(id);
+            fs::create_dir_all(source.join("payload")).expect("create source");
+            fs::write(source.join("payload").join("gta_sa.exe"), exe).expect("write payload");
+            fs::write(source.join("payload").join("settings.ini"), shared).expect("write payload");
+            let config_path = state_directory(&root)
+                .join("mods")
+                .join(id)
+                .join("mod.json");
+            fs::create_dir_all(config_path.parent().expect("mod dir")).expect("create mod dir");
+            fs::write(
+                &config_path,
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":".","kind":"direct","enabled":true,"optional":false}}]}}"#,
+                    source.display().to_string().replace('\\', "\\\\")
+                ),
+            )
+            .expect("write config");
+            configs.push(config_path);
+        }
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        for (index, (id, config)) in [("a", &configs[0]), ("b", &configs[1])]
+            .into_iter()
+            .enumerate()
+        {
+            profile.mods.push(ProfileModEntry {
+                id: id.to_string(),
+                enabled: true,
+                load_order: 100 + index as i32,
+                config: config.clone(),
+                root_overrides: BTreeMap::new(),
+            });
+        }
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let report = collect_completion_gate(&root, "p").expect("gate");
+        let item = report
+            .items
+            .iter()
+            .find(|item| item.id == "conflicts")
+            .expect("conflicts item");
+        assert_eq!(item.status, GateStatus::Attention);
+        assert!(
+            item.detail.contains("1 conflicting target(s), 1 protected"),
+            "{}",
+            item.detail
+        );
+        assert!(
+            item.evidence.iter().all(|line| line != "gta_sa.exe"),
+            "protected targets are not evidence of an unresolved conflict: {:?}",
+            item.evidence
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn the_completion_gate_measures_what_it_can_and_names_manual_items()
