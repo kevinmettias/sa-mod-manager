@@ -2711,3 +2711,25 @@ That is the review policy, recorded rather than bypassed.
 A workspace test builds `Main/model.dff` plus `Main/CLEO/script.cs` with the
 readme sentence and asserts one folder-root operation with 2 files.
 Tests 598 unit + 50 smoke; clippy 0; gate 397.
+
+### F116. A dry run encouraged refreshing adopted live folders (guarded)
+
+SkyGfx and Ped Run Fix are adopted mods whose package path is a live folder
+inside the game (`modloader/SkyGfx`, `modloader/Ped Run Fix`). Previewing them
+showed large root diffs — `skygfx.asi` and six `skygfxN.ini` files to the game
+root, `neo/` to a priority-prefixed sandbox — and the dry run's standard advice
+("run import --refresh-roots to adopt these roots") would have copied the live
+folder into the library, created a second ModLoader sandbox beside the live one,
+and duplicated ASI/ini content at the root. That is exactly the wrong action for
+an in-place package.
+
+The preview now detects that the package being analyzed is inside the game root
+and prints: "the package is a live folder inside the game; a refresh can copy it
+into the library and duplicate the folder — review before adopting", instead of
+the stored-root diff. Archive and library packages are unchanged.
+
+Real evidence: both live-folder previews print the caution; Myths Maker (an
+archive in `E:\Mods`) still reports `roots: match the stored config`. A unit
+test covers Windows and POSIX separators and rejects an archive outside the game
+and a sibling root with the same prefix. Tests 599 unit + 50 smoke; clippy 0;
+gate 397.

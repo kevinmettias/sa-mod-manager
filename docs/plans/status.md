@@ -3498,3 +3498,14 @@ fresh shape (`img-pack`) reset review to needs-review, so the SA gate lists 8
 awaiting-review packages — the review policy, recorded. A workspace test covers
 a folder with a CLEO subfolder collapsing to one root. Tests 598 unit + 50
 smoke; clippy 0; gate 397.
+
+A dry run no longer invites refreshing an adopted live folder. SkyGfx and Ped
+Run Fix are packages whose path is a live folder inside the game; their previews
+suggested a multi-root split, and following the refresh advice would have copied
+the live folder into the library and duplicated it beside a new sandbox (plus
+ASI/ini files at the root). When the previewed package path is inside the game
+root, the dry run now prints a caution instead of the stored-root diff; archives
+and library packages behave as before. Real evidence: both live previews show
+the caution, while Myths Maker still reports a match. A unit test covers both
+separator styles and an outside archive. Tests 599 unit + 50 smoke; clippy 0;
+gate 397.

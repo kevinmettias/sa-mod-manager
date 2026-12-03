@@ -35,6 +35,13 @@ pub(crate) fn preview_import(
 /// preview says something changed.
 fn print_root_drift(plan: &InstallPlan, game_root: &Path)
 {
+    if package_is_live_inside_game(game_root, &plan.package)
+    {
+        println!(
+            "roots: the package is a live folder inside the game; a refresh can copy it into the library and duplicate the folder — review before adopting"
+        );
+        return;
+    }
     let config_path = state_directory(game_root)
         .join("mods")
         .join(&plan.package_id)
@@ -108,6 +115,24 @@ fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, Stri
             return (root_key(&operation.source_root), root_key(&target));
         })
         .collect();
+}
+
+/// Whether the package being previewed is a live folder inside the game (an
+/// adopted mod) rather than an archive or library source.
+fn package_is_live_inside_game(game_root: &Path, package: &Path) -> bool
+{
+    let root = game_root
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    let package = package
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    let root = root.trim_end_matches('/');
+    return package == root || package.starts_with(&(root.to_string() + "/"));
 }
 
 fn root_key(path: &str) -> String
@@ -870,6 +895,29 @@ mod tests
         assert_eq!(plan.operations[0].file_count, 2);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+
+    #[test]
+    fn a_live_package_inside_the_game_is_recognized()
+    {
+        let root = Path::new("F:/Games/SA");
+        assert!(package_is_live_inside_game(
+            root,
+            Path::new("F:/Games/SA/modloader/SkyGfx")
+        ));
+        assert!(package_is_live_inside_game(
+            root,
+            Path::new(r"F:\Games\SA\modloader\SkyGfx")
+        ));
+        assert!(!package_is_live_inside_game(
+            root,
+            Path::new("E:/Mods/GTa Sa/SkyGfx.7z")
+        ));
+        assert!(!package_is_live_inside_game(
+            root,
+            Path::new("F:/Games/SA2/Mod")
+        ));
     }
 
     fn test_root(name: &str) -> PathBuf
