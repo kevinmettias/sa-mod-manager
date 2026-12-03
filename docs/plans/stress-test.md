@@ -4277,6 +4277,25 @@ with the RoSA variant alone.
 
 Tests 665 unit + 65 smoke; clippy 0; gate 397.
 
+### F182. Conflict pairing missed keys that differ only in case
+
+F164 made preset diff/mix treat INI keys and sections case-insensitively, but
+the conflict line differ still keyed settings by their exact spelling. On the
+real GTA IV FusionFix pairs this split a real override: the winner's
+`DefaultCameraAngleInTLaD = 1` and a loser's `DefaultCameraAngleInTLAD = 0`
+printed as "winner adds" plus "loser only" instead of one override, and
+`PedDeathAnimFixFromTBoGT` vs `...TBOGT` with the same value 1 counted as two
+changes.
+
+Setting identity and pairing now compare sections and keys ASCII
+case-insensitively; the display label keeps the winner's spelling
+(`MISC/DefaultCameraAngleInTLaD`). Verified on the real GTA IV report: the
+camera-angle pair is one override with both line numbers, the equal-value
+ped-death pair disappears, and no cross-side case-variant key pairs are left
+unpaired. A unit test covers both real spellings.
+
+Tests 666 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

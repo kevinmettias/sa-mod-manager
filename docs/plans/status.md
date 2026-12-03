@@ -4115,3 +4115,9 @@ family substrings), so the catalog now relates `proper_fixes` and
 same `Proper Fixes` tree and the lower-priority copy is shadowed. Verified on
 the real SA profile (compat lists it; preflight warnings 32 → 33). Tests 665
 unit + 65 smoke; clippy 0; gate 397.
+
+Conflict line diffs pair and compare sections and keys case-insensitively (INI
+identity, as preset mixing already did), while the label keeps the winner's
+spelling. On the real GTA IV report the `DefaultCameraAngleInTLaD`/`...TLaD`
+pair is one override and the equal-value `PedDeathAnimFixFromTBoGT` variant
+disappears. Tests 666 unit + 65 smoke; clippy 0; gate 397.

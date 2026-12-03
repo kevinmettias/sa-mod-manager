@@ -118,7 +118,11 @@ fn setting_identity(line: &str) -> String
     {
         return line.to_string();
     };
-    return format!("{key}\u{0}{}", comparable_setting_value(value));
+    return format!(
+        "{}\u{0}{}",
+        key.to_ascii_lowercase(),
+        comparable_setting_value(value)
+    );
 }
 
 fn split_setting_line(line: &str) -> Option<(&str, &str)>
@@ -204,20 +208,19 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
             used.insert(key.clone());
         }
         pairs.push(LinePair {
-            key,
+            key: pair_display(line),
             winner: Some(line.clone()),
             loser: paired,
         });
     }
     for line in loser
     {
-        let key = pair_identity(line);
-        if winner_keys.contains(&key)
+        if winner_keys.contains(&pair_identity(line))
         {
             continue;
         }
         pairs.push(LinePair {
-            key,
+            key: pair_display(line),
             winner: None,
             loser: Some(line.clone()),
         });
@@ -226,8 +229,20 @@ pub(crate) fn pair_lines_by_key(winner: &[LineAt], loser: &[LineAt]) -> Vec<Line
 }
 
 /// A changed line's identity for pairing: `Section/Key` when the line sits in
-/// an INI section, the bare key otherwise.
+/// an INI section, the bare key otherwise. Sections and keys compare
+/// case-insensitively (INI semantics); the display label keeps the file's own
+/// spelling.
 fn pair_identity(line: &LineAt) -> String
+{
+    let key = line_key(&line.text).to_ascii_lowercase();
+    return match &line.section
+    {
+        Some(section) => format!("{}/{key}", section.to_ascii_lowercase()),
+        None => key,
+    };
+}
+
+fn pair_display(line: &LineAt) -> String
 {
     let key = line_key(&line.text);
     return match &line.section
@@ -287,6 +302,34 @@ mod tests
         assert_eq!(pairs.len(), 1);
         assert_eq!(pairs[0].key, "MAIN/Other");
         assert!(pairs[0].winner.is_some() && pairs[0].loser.is_some());
+    }
+
+    #[test]
+    fn case_variant_keys_pair_and_equal_values_disappear()
+    {
+        // Real FusionFix versions spell these two keys with different casing.
+        let winner = "[MISC]\nDefaultCameraAngleInTLaD=1\nPedDeathAnimFixFromTBoGT=1\n";
+        let loser = "[MISC]\nDefaultCameraAngleInTLAD=0\nPedDeathAnimFixFromTBOGT=1\n";
+        let winner_only = config_lines_unique_to(winner, loser);
+        assert_eq!(
+            winner_only.len(),
+            1,
+            "the equal value with another key case is not a difference: {winner_only:?}"
+        );
+        assert_eq!(winner_only[0].text, "DefaultCameraAngleInTLaD=1");
+        let pairs = pair_lines_by_key(
+            &winner_only,
+            &config_lines_unique_to(loser, winner),
+        );
+        assert_eq!(pairs.len(), 1);
+        assert!(
+            pairs[0].winner.is_some() && pairs[0].loser.is_some(),
+            "case-variant keys pair as one override"
+        );
+        assert_eq!(
+            pairs[0].key, "MISC/DefaultCameraAngleInTLaD",
+            "the label keeps the winner's spelling"
+        );
     }
 
     #[test]
