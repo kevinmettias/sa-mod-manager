@@ -237,6 +237,36 @@ mod tests
     }
 
     #[test]
+    fn every_non_nul_byte_sequence_round_trips_through_its_detected_encoding()
+    {
+        let mut state: u64 = 7;
+        for _ in 0..100
+        {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let length = 1 + (state % 24) as usize;
+            let mut bytes = Vec::with_capacity(length);
+            for _ in 0..length
+            {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let byte = (state >> 33) as u8;
+                // NUL bytes trip the BOM-less UTF-16 heuristic, which is a
+                // different (and deliberately lossy) path.
+                bytes.push(if byte == 0 { 1 } else { byte });
+            }
+            let (decoded, encoding) = decode_text_with_encoding(&bytes);
+            assert_eq!(
+                encode_text(&decoded, encoding),
+                bytes,
+                "bytes {bytes:?} decoded as {encoding:?}"
+            );
+        }
+    }
+
+    #[test]
     fn line_keeping_decode_preserves_line_breaks_and_trailing_newline()
     {
         assert_eq!(decode_text_keeping_lines(b"a\r\nb\nc\n"), "a\nb\nc\n");

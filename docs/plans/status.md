@@ -3997,3 +3997,9 @@ replay the plan, re-import the result). Remaining work is owner-gated: review
 approvals, bootstrap installs, live-folder policy, missing origins, the real SA
 profile/journals, and gameplay validation. No corpus changes invented inside
 the phases.
+
+Randomized invariant tests now cover the pure layers: random acyclic load-order
+graphs always satisfy their edges and solve deterministically; random preset
+mixes never add/remove or alter untouched lines and are idempotent; random
+non-NUL byte sequences round-trip through their detected encoding. Tests 650
+unit + 61 smoke; clippy 0; gate 397.

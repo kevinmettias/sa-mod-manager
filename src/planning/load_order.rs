@@ -282,6 +282,68 @@ mod tests
         assert_eq!(solution.applied, vec!["x-y".to_string()]);
     }
 
+    fn next_seed(seed: &mut u64) -> u64
+    {
+        *seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        return *seed >> 33;
+    }
+
+    /// Edges only point from a lower to a higher index: acyclic by
+    /// construction, so any reported cycle is the solver's bug.
+    fn random_dag_edges(ordered: &[String], state: &mut u64) -> Vec<LoadOrderConstraint>
+    {
+        let mut constraints = Vec::new();
+        for before in 0..ordered.len()
+        {
+            for after in (before + 1)..ordered.len()
+            {
+                if !next_seed(state).is_multiple_of(4)
+                {
+                    continue;
+                }
+                constraints.push(constraint(
+                    &format!("e{before}-{after}"),
+                    &ordered[before],
+                    &ordered[after],
+                ));
+            }
+        }
+        return constraints;
+    }
+
+    #[test]
+    fn every_acyclic_random_graph_is_emitted_with_its_edges_satisfied()
+    {
+        for seed in 1..=50u64
+        {
+            let mut state = seed;
+            let count = 2 + (next_seed(&mut state) % 8) as usize;
+            let ordered: Vec<String> = (0..count).map(|index| format!("m{index}")).collect();
+            let constraints = random_dag_edges(&ordered, &mut state);
+            let solution = solve_load_order(&ordered, &constraints);
+            assert!(solution.cycle.is_empty(), "seed {seed}");
+            let position: BTreeMap<&str, usize> = solution
+                .order
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (id.as_str(), index))
+                .collect();
+            for constraint in &constraints
+            {
+                assert!(
+                    position[constraint.before.as_str()] < position[constraint.after.as_str()],
+                    "seed {seed}: {:?}",
+                    constraint
+                );
+            }
+            assert_eq!(solution.applied.len(), constraints.len(), "seed {seed}");
+            let repeated = solve_load_order(&ordered, &constraints);
+            assert_eq!(solution.order, repeated.order, "same input, same order");
+        }
+    }
+
     #[test]
     fn constraints_with_missing_mods_are_not_applied()
     {

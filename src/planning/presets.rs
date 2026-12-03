@@ -565,6 +565,79 @@ defaultcameraangleintlad=0
         assert!(mixed.unmatched_selectors.is_empty());
     }
 
+    fn next_seed(seed: &mut u64) -> u64
+    {
+        *seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        return *seed >> 33;
+    }
+
+    #[test]
+    fn mixing_random_updates_preserves_untouched_lines_and_is_idempotent()
+    {
+        for seed in 1..=40u64
+        {
+            let mut state = seed;
+            let key_count = 3 + (next_seed(&mut state) % 6) as usize;
+            let mut base = String::from("; header\n");
+            for section in ["A", "B"]
+            {
+                base.push_str(&format!("[{section}]\n"));
+                for index in 0..key_count
+                {
+                    base.push_str(&format!(
+                        "{section}Key{index}={}\n",
+                        next_seed(&mut state) % 100
+                    ));
+                }
+            }
+            let parsed = parse_preset(&base);
+            let mut overlay = Vec::new();
+            for entry in &parsed
+            {
+                if next_seed(&mut state).is_multiple_of(3)
+                {
+                    overlay.push(PresetEntry {
+                        section: entry.section.clone(),
+                        key: entry.key.clone(),
+                        value: format!("new{}", next_seed(&mut state) % 100),
+                        line: 0,
+                    });
+                }
+            }
+            let mixed = mix_presets(&base, &overlay, &[]);
+            let base_lines: Vec<&str> = base.lines().collect();
+            let mixed_lines: Vec<&str> = mixed.text.lines().collect();
+            assert_eq!(
+                mixed_lines.len(),
+                base_lines.len(),
+                "seed {seed}: no line added or removed"
+            );
+            for (before, after) in base_lines.iter().zip(&mixed_lines)
+            {
+                let updated = before
+                    .split_once('=')
+                    .is_some_and(|(key, _)| overlay.iter().any(|entry| entry.key == key));
+                if !updated
+                {
+                    assert_eq!(before, after, "seed {seed}: untouched line changed");
+                }
+            }
+            for entry in &overlay
+            {
+                let expected = format!("{}={}", entry.key, entry.value);
+                assert!(
+                    mixed_lines.contains(&expected.as_str()),
+                    "seed {seed}: {expected} missing"
+                );
+            }
+            let again = mix_presets(&mixed.text, &overlay, &[]);
+            assert_eq!(again.text, mixed.text, "seed {seed}: mixing is idempotent");
+            assert_eq!(again.applied, 0, "seed {seed}: second mix changes nothing");
+        }
+    }
+
     #[test]
     fn a_selector_that_matches_nothing_is_reported()
     {

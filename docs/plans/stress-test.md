@@ -3949,6 +3949,26 @@ The phases are complete as far as package-shape, plan, data-integrity and
 diagnostic engineering can take them without those decisions. Further work
 should not invent corpus changes inside the phases.
 
+### F166. Randomized invariants for the solver, config mixing and decoding
+
+The testing requirements ask for property-based and adversarial coverage; the
+solver, preset mixer and decoder are pure, so they can be stressed with a small
+deterministic generator instead of a new dependency. Three tests over fixed seed
+ranges:
+
+- Load-order solver: 50 random acyclic graphs (2–9 nodes, random edge subsets)
+  always emit an order satisfying every edge, report no cycle, mark every edge
+  applied, and solve identically twice.
+- Preset mixing: 40 random key sets across two sections with random overlays;
+  mixing never adds or removes a line, never changes an untouched line, applies
+  every selected value, and a second identical mix is a no-op.
+- Text decoding: 100 random non-NUL byte sequences round-trip through the
+  detected encoding (UTF-8 or Windows-1252), pinning both directions of the new
+  cp1252 table.
+
+These guard the layers the real corpus stressed: solved orders, preset
+remixing, and archive text. Tests 650 unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
