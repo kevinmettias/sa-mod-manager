@@ -3786,3 +3786,10 @@ into the loader root. The optional-payload build step plans selected option
 subtrees instead of skipping the whole payload. SA reaches 44/66 (44/62
 verifiable); other profiles unchanged. Tests 622 unit + 50 smoke; clippy 0;
 gate 397.
+
+Recorded the Immersive Weapons Pack root cause: deep Dual-Wield choice folders
+inside its loader payload make `is_optional_source` treat the whole payload as
+optional, so the fresh plan has no operations (324 files manual). The design is
+an option-aware decomposition (install non-option subtrees plus selected option
+folders), distinguished from a readme that presents the versions as the whole
+choice. The mod is left unrefreshed.

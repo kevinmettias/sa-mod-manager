@@ -3402,3 +3402,22 @@ step that previously skipped an optional payload now plans the selected option
 subtrees. A fixture covers the nested choice. Sweeps: V 33/33, IV 37/37,
 SR2 4/4, SA 44/66 (44 of 62 verifiable). Tests 622 unit + 50 smoke; clippy 0;
 gate 397.
+
+### SA audit. Immersive Weapons Pack: an inner option makes the whole payload optional
+
+Immersive Weapons Pack ships `To the GTA root folder/{SanViveWeaponsSystem.asi,
+mag_drop.mp3, modloader/Immersive Weapons Pack/…}`. Inside that loader tree are
+two deep choice folders, `I - Base/Dual Wield Mode/.Option 2 - Enable…` and
+`Option 1 - Disable…`, which the option classifier marks (one ends in `.Option`,
+the other starts with `Option`). Because `is_optional_source` treats an
+*ancestor of an option* as optional, both the payload root and the loader folder
+are skipped by default (`optional source skipped` warnings) and the plan has no
+operations at all — while 324 files are reported as manual steps. Selecting an
+option would still install nothing, since the candidate holds the parent.
+
+The fix is an option-aware decomposition: a payload that contains options
+installs its non-option subtrees (and direct files) plus only the selected
+option folders, instead of being skipped whole. That must be distinguished from
+F140's author-named choice (HD Ten Green Bottles), where the readme presents the
+inner versions as the only payload and the default is correctly nothing. The mod
+is left unrefreshed; stored roots are kept.
