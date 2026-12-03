@@ -3426,3 +3426,18 @@ keep the F108 behavior. Real evidence: Myths Maker's default dry run lists only
 default skip, and the flat selected destination. Helpers moved to part_03.rs
 (part_04.rs is exactly 1500); misplaced import tests moved back inside their
 test module. Tests 595 unit + 50 smoke; clippy 0; gate 397.
+
+A readme's explicitly quoted base folder now outranks the shared-payload
+alternative heuristic. ESRGAN Original Peds Vary's base pack and its
+`(alt - bmydj v2)` variant share one file name, so both were marked
+alternatives and the default plan installed only the 2-file `(chars)` pack —
+not the 149-file base the readme instructs. When a package has exactly one
+high-confidence Copy source and the sentence quotes that folder, the source is
+removed from the option groups; prose choice lists (which quote nothing) keep
+their alternatives (the existing prose-option test still passes). Real
+evidence: the default dry run now plans the base pack (149 files) plus chars,
+with the alt still a skipped option. Recorded next step: overlays selected
+beside a base still lose their shared file because operations run in source
+order; sorting overlays after their base is a future slice. Helpers moved to
+part_03.rs; part_04.rs stays at 1500. Tests 595 unit + 50 smoke; clippy 0;
+gate 397.

@@ -2552,3 +2552,32 @@ The split helpers live in `part_03.rs` and `part_04.rs` is exactly 1500 lines
 after the move; gate stays at 397. The import tests that had drifted outside
 their `mod tests` block were moved back inside. Tests 595 unit + 50 smoke;
 clippy 0.
+
+### F110. A base pack the readme instructs was treated as an optional alternative
+
+ESRGAN Original Peds Vary ships the 149-file base pack, a two-file
+`(alt - bmydj v2)` texture variant, and a two-file `(chars)` pack. The base and
+the alt share one file name (`bmydj.txd`), so the shared-payload heuristic
+grouped them as mutually exclusive alternatives; the base became an option
+while the alt was skipped by default. With no option selected, the preview
+installed only `(chars)` (2 files) and not the base pack (149 files) even
+though the readme explicitly says `Extract the folder "Original Peds Vary" to
+your Modloader folder`.
+
+A high-confidence readme instruction that quotes its source folder now
+overrides a shared-payload option grouping for that exact source — but only
+when the package has exactly one such instructed source and the sentence
+really quotes the folder. Prose that describes choices ("Navigate pubic hair
+options (Waxed or with Pubic hair)…") quotes nothing, so the existing prose
+alternative test still marks both siblings as options.
+
+Real evidence: the default dry run now plans `Original Peds Vary` (149 files)
+plus `Original Peds Vary (chars)`, with `(alt - bmydj v2)` remaining a skipped
+selectable option; previously only `(chars)` was planned.
+
+Recorded next step: selecting the alt beside the base is still ineffective for
+the one shared file, because candidate operations apply in source order
+`(alt - …)` sorts before `Original …`, so the base overwrites the alt's
+`bmydj.txd`. Ordering an overlay after the pack it overlays is the next
+load-order-of-operations slice. Helpers moved to `part_03.rs`; `part_04.rs`
+stays at exactly 1500. Tests 595 unit + 50 smoke; clippy 0; gate 397.

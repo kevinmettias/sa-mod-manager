@@ -1188,3 +1188,93 @@ fn translation_language_folders(entries: &[PackageEntry], container: &str) -> BT
     }
     return folders;
 }
+
+/// When a package's readme names exactly one source folder with high
+/// confidence, that folder is the author's install even if the shared-payload
+/// heuristic grouped it with a sibling as an alternative (a base pack beside a
+/// one-model alternate). A package whose readme names several sources may
+/// genuinely describe choices, so its option groups are left alone.
+fn apply_readme_author_sources(report: &mut PackageReport)
+{
+    let auto_confidence = crate::settings::readme_auto_confidence();
+    let sources: BTreeSet<String> = report
+        .readme_instructions
+        .iter()
+        .filter(|instruction| matches!(instruction.action, ReadmeAction::Copy))
+        .filter(|instruction| instruction.confidence >= auto_confidence)
+        .filter(|instruction| instruction_names_a_quoted_source(instruction))
+        .filter_map(|instruction| instruction.source.as_deref())
+        .map(|source| normalize_path(source).to_ascii_lowercase())
+        .collect();
+    if sources.len() != 1
+    {
+        return;
+    }
+    let Some(source) = sources.into_iter().next() else {
+        return;
+    };
+    report
+        .option_groups
+        .retain(|option| normalize_path(option).to_ascii_lowercase() != source);
+}
+
+/// Whether the sentence explicitly quotes the folder it names. Prose that
+/// describes choices ("options (Waxed or Pubic Hair)") can also resolve to one
+/// source at high confidence; only an explicit, quoted folder instruction is
+/// strong enough to override the alternative grouping.
+fn instruction_names_a_quoted_source(instruction: &ReadmeInstruction) -> bool
+{
+    let Some(source) = instruction.source.as_deref() else {
+        return false;
+    };
+    let name = file_name(&source.to_ascii_lowercase()).to_string();
+    let wanted = name_words(&name);
+    return quoted_spans_in_text(&instruction.text)
+        .iter()
+        .any(|quoted| name_words(&quoted.to_ascii_lowercase()) == wanted);
+}
+
+/// Every quoted span in a sentence, trimmed. Used to check whether an
+/// instruction really names its source (prose choice lists also resolve to one
+/// source at high confidence but quote nothing).
+fn quoted_spans_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut spans = Vec::new();
+    let mut index = 0;
+    while index < characters.len()
+    {
+        if !is_quote_character(characters[index])
+        {
+            index += 1;
+            continue;
+        }
+        let quote = characters[index];
+        let open = index;
+        index += 1;
+        let mut close = None;
+        while index < characters.len()
+        {
+            if characters[index] == quote
+            {
+                close = Some(index);
+                break;
+            }
+            index += 1;
+        }
+        let Some(close) = close else {
+            return spans;
+        };
+        let span = characters[open + 1..close]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_string();
+        if !span.is_empty()
+        {
+            spans.push(span);
+        }
+        index = close + 1;
+    }
+    return spans;
+}
