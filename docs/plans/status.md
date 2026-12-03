@@ -3363,3 +3363,19 @@ of the F103 review-only line, so a partial list never silently drops files.
 Unlisted content (HD CJ's `text/american.gxt`, attached saves) stays manual.
 The collector's line loop moved into `readme_document_instructions` to stay
 under the nesting limit. Tests 588 unit + 50 smoke; clippy 0; gate 397.
+
+Superseded readmes can no longer override the current install layout. Enterable
+Hidden Interiors' `Readme (original).txt` named a folder ("GTA San Andreas")
+that exists only in the old layout and told the reader to run `INSTALL -
+EHI.bat`; both parsed at 97% and split the package to root + CLEO, while the
+current readme says the folder belongs in ModLoader. A quoted folder name must
+now exist in the package or the sentence is review-only (quoted names after a
+destination preposition are destinations, not sources), and a run-a-batch/
+script line is a manual step, never a copy. Real evidence: the package's
+preview is one operation, `Enterable Hidden Interiors ->
+modloader/100_enterable_hidden_interiors`, with one 97% instruction; the stale
+sentences are 60% review-only or absent. Vehicle Sounds and SkyGfx parsing is
+unchanged. Quoted-folder recognition covers English "folder"/"directory" only;
+Portuguese `pasta` is recorded as a boundary. The stale test moved into
+`part_04.rs` to keep the test parts under 1500 lines. Tests 590 unit + 50
+smoke; clippy 0; gate 397.

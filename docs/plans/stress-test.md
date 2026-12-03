@@ -2417,3 +2417,43 @@ reading (any package whose readme lists several asset folders), not a mod rule.
 The added branch pushed the instruction collector past the nesting limit, so
 the per-document line loop moved into `readme_document_instructions`; gate is
 back at the 397 baseline. Tests 588 unit + 50 smoke; clippy 0.
+
+### F105. A superseded readme in the same package overrode the current instructions (fixed)
+
+Enterable Hidden Interiors ships its current readme ("Extract the folder
+"Enterable Hidden Interiors" to your Modloader folder") plus a
+`Readme (original).txt` from an older layout: "Drag all files from the 'GTA San
+Andreas' folder to the root game folder" and "Run the 'INSTALL - EHI.bat' file
+located in the root game folder". Both stale sentences parsed at 97% and split
+the package: the CLEO scripts went to `CLEO/`, and the whole folder was planned
+to the game root instead of the author's ModLoader folder. A folder named `GTA
+San Andreas` does not exist in this package (the quote names the old layout),
+and the `install` in `INSTALL - EHI.bat` was read as an install verb.
+
+Two general readme rules now apply:
+
+- A quoted folder name ("the 'GTA San Andreas' folder") must exist in the
+  package. If it does not, the sentence is recorded for review with no source
+  or target instead of borrowing an unrelated folder; a quoted name after a
+  destination preposition ("to \"modloader\" folder") is a destination and is
+  not treated as a source. Several quoted sources in one sentence are left for
+  review rather than guessed.
+- A line telling the reader to run a batch/shell installer (`.bat`, `.cmd`,
+  `.ps1`, `.sh` with run/execute/executar/ejecutar) is a manual step, not a
+  copy; the manager never runs scripts and its filename is not a verb.
+
+Real evidence: the Enterable Hidden Interiors preview now has one operation,
+`Enterable Hidden Interiors -> modloader/100_enterable_hidden_interiors`, and
+only one 97% instruction, matching the current readme. The stale "drag all
+files" sentence is 60% review-only; the `.bat` sentence contributes nothing.
+Regression checks: Real Vehicle Sounds' `Put "GTA VEHICLE SOUNDS" to
+"modloader" folder` still resolves `to modloader/GTA VEHICLE SOUNDS ->
+modloader`, and SkyGfx's `Extract the "SkyGfx" folder…` still targets
+`modloader`.
+
+Boundary: quoted-folder recognition checks the English words "folder" and
+"directory"; a Portuguese `pasta` suffix is not yet covered (the real Portuguese
+readme in this package still parses through its normal folder-name token, which
+is correct here). Moving the stale-readme test into `part_04.rs`'s test block
+keeps the analysis test parts under the 1500-line trigger (1499 and 1496
+lines). Tests 590 unit + 50 smoke; clippy 0; gate 397.

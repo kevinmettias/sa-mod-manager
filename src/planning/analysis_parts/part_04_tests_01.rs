@@ -1465,3 +1465,32 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn a_run_installer_line_is_not_a_copy_instruction()
+    {
+        let root = test_root("run_installer_line");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("ehi.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme.txt",
+                    "Installation:\nRun the \"INSTALL - EHI.bat\" file located in the root game folder.\n",
+                ),
+                ("Mod/map.dff", "model"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .all(|instruction| !instruction.text.to_ascii_lowercase().contains(".bat")),
+            "running an installer script is a manual step, not a copy"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

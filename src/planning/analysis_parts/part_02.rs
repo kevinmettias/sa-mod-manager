@@ -493,6 +493,27 @@ fn listed_folder_source(
     return matches.into_iter().next().map(|(_, _, candidate)| candidate);
 }
 
+/// An instruction kept for human review: it names something the parser cannot
+/// place safely, so no source or destination is claimed.
+fn review_only_instruction(
+    context: &ReadmeInstructionContext<'_>,
+    reason: String,
+) -> ReadmeInstruction
+{
+    return readme_instruction(
+        context,
+        ReadmeInstructionDraft {
+            action: ReadmeAction::Copy,
+            source: None,
+            target: None,
+            confidence: ConfidenceScore {
+                value: crate::settings::readme_review_confidence(),
+                reasons: vec![reason],
+            },
+        },
+    );
+}
+
 fn readme_instruction_from_line(
     document: &ReadmeDocument,
     context: &ReadmeLineContext,
@@ -539,7 +560,7 @@ fn readme_instruction_from_line(
         normalized_text: &evidence_context,
     };
     let document_folder = readme_folder(&document.path);
-    if has_generic_install_guidance(lower)
+    if has_generic_install_guidance(lower) || names_runnable_installer(trimmed, lower)
     {
         return None;
     }
@@ -675,8 +696,39 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    let mut source =
-        infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
+    // A readme that names a quoted folder ("the 'GTA San Andreas' folder")
+    // describes a layout this package must contain. A superseded readme can
+    // name a folder from an older version; borrowing an unrelated folder for
+    // it would install the wrong tree, so such a sentence stays for review.
+    let quoted_sources = quoted_folder_names_in_text(trimmed);
+    let mut resolved_quotes = Vec::new();
+    for name in &quoted_sources
+    {
+        let words = name_words(&name.to_ascii_lowercase());
+        let Some(source) =
+            listed_folder_source(&words, inputs.source_candidates, &document_folder)
+        else
+        {
+            return Some(review_only_instruction(
+                &instruction_context,
+                format!("the readme names the folder `{name}`, which this package does not contain"),
+            ));
+        };
+        resolved_quotes.push(source);
+    }
+    if resolved_quotes.len() > 1
+    {
+        return Some(review_only_instruction(
+            &instruction_context,
+            "the sentence quotes several folders; map each explicitly".to_string(),
+        ));
+    }
+    let quoted_source = resolved_quotes.into_iter().next();
+    let mut source = match quoted_source
+    {
+        Some(source) => Some(source),
+        None => infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder),
+    };
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))

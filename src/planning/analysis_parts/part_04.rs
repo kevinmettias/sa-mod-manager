@@ -135,6 +135,93 @@ fn name_words(name: &str) -> String
         .join(" ");
 }
 
+/// Quoted names that the sentence presents as folders ("the 'GTA San Andreas'
+/// folder"). A quoted name right after a destination preposition ("to
+/// \"modloader\" folder") is a destination, not a source, and is skipped.
+fn quoted_folder_names_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut names = Vec::new();
+    let mut index = 0;
+    while index < characters.len()
+    {
+        if !is_quote_character(characters[index])
+        {
+            index += 1;
+            continue;
+        }
+        let quote = characters[index];
+        let open = index;
+        index += 1;
+        let mut close = None;
+        while index < characters.len()
+        {
+            if characters[index] == quote
+            {
+                close = Some(index);
+                break;
+            }
+            index += 1;
+        }
+        let Some(close) = close else {
+            return names;
+        };
+        index = close + 1;
+        let following = characters[close + 1..]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let following = following.trim_start();
+        let names_a_folder = following.starts_with("folder") || following.starts_with("directory");
+        let before = characters[..open].iter().collect::<String>().to_ascii_lowercase();
+        if !names_a_folder || is_after_destination_preposition(&before)
+        {
+            continue;
+        }
+        let name = characters[open + 1..close]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_string();
+        if !name.is_empty()
+        {
+            names.push(name);
+        }
+    }
+    return names;
+}
+
+/// A line telling the reader to run a batch/shell installer is a manual step,
+/// not a copy: the manager never runs scripts, and the "install" in
+/// `INSTALL - EHI.bat` must not be read as an install verb.
+fn names_runnable_installer(original: &str, normalized: &str) -> bool
+{
+    let runs = ["run", "execute", "executar", "ejecutar"]
+        .iter()
+        .any(|word| has_line_token(LineNeedle { line: normalized, needle: word }));
+    let lower = original.to_ascii_lowercase();
+    let names_script = [".bat", ".cmd", ".ps1", ".sh"]
+        .iter()
+        .any(|extension| lower.contains(extension));
+    return runs && names_script;
+}
+
+fn is_quote_character(character: char) -> bool
+{
+    return matches!(
+        character,
+        '"' | '\'' | '\u{201c}' | '\u{201d}' | '\u{2018}' | '\u{2019}'
+    );
+}
+
+fn is_after_destination_preposition(before: &str) -> bool
+{
+    let before = before.trim_end();
+    return [" to", " into", " in", " at", " inside", " within"]
+        .iter()
+        .any(|word| before.ends_with(word));
+}
+
 fn has_line_phrase(line: &str, phrase: &str) -> bool
 {
     if phrase.is_empty()
@@ -1328,4 +1415,85 @@ mod tests
 {
     include!("part_04_tests_01.rs");
     include!("part_04_tests_02.rs");
+
+    #[test]
+    fn a_stale_readme_naming_an_absent_folder_is_not_applied()
+    {
+        let root = test_root("stale_readme_folder");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("ehi.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme.txt",
+                    "Installation:\nExtract the folder \"EHI\" to your Modloader folder.\n",
+                ),
+                (
+                    "Readme (original).txt",
+                    "Installation:\nDrag all files from the \"GTA San Andreas\" folder to the root game folder.\n",
+                ),
+                ("EHI/CLEO/script.cs", "script"),
+                ("EHI/map.dff", "model"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let stale = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("drag all files"))
+            .expect("the stale sentence is recorded");
+        assert!(
+            stale.source.is_none() && stale.target.is_none(),
+            "a folder from an older version is not borrowed from this package"
+        );
+        assert!(
+            stale.confidence < crate::settings::readme_auto_confidence(),
+            "the stale sentence is not auto-applied: {}",
+            stale.confidence
+        );
+        let primary = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("extract the folder"))
+            .expect("the current sentence is parsed");
+        assert_eq!(primary.target.as_deref(), Some("modloader"));
+        assert!(
+            primary
+                .source
+                .as_deref()
+                .is_some_and(|source| source.ends_with("EHI")),
+            "the folder this package actually contains is the source: {:?}",
+            primary.source
+        );
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        assert!(
+            plan.operations.iter().any(|operation| {
+                operation.source_root.ends_with("EHI")
+                    && operation.target_root.starts_with(root.join("modloader"))
+            }),
+            "the author's ModLoader placement stands: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| !operation.source_root.ends_with("EHI")
+                    || operation.target_root != root),
+            "the stale root placement is not applied"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
 }
