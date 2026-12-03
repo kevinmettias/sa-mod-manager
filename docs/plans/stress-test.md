@@ -4296,6 +4296,24 @@ unpaired. A unit test covers both real spellings.
 
 Tests 666 unit + 65 smoke; clippy 0; gate 397.
 
+### F183. Preflight said every shared file would be overwritten
+
+Preflight's file-conflict warning counted every shared target as "file(s) are
+overwritten by later mods". On the real GTA IV profile it said 165 overwritten,
+but `conflicts --diff` proves 34 of those are byte-identical (the providers ship
+the same file, so load order changes nothing); SA's shared executable and GTA
+V's readme were already classified away by F174/F176. The claim was false for a
+fifth of the reported files and preflight has no identity check to base it on.
+
+The warning now says the files are shared by more than one mod and the
+later-loaded copy lands, and it points at `conflicts --diff` for line
+differences and byte-identical copies; the module doc and `conflicts` help use
+the same wording. Verified on the real IV preflight: `165 file(s) are shared by
+more than one mod` with the diff pointer. The preflight unit test and the
+protected-target smoke assertion check the new sentence.
+
+Tests 666 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -1114,7 +1114,7 @@ mod tests
         assert!(outcome
             .warnings
             .iter()
-            .any(|line| line.contains("overwritten") && line.contains("same.cs")));
+            .any(|line| line.contains("shared by more than one mod") && line.contains("same.cs")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

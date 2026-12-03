@@ -4121,3 +4121,8 @@ identity, as preset mixing already did), while the label keeps the winner's
 spelling. On the real GTA IV report the `DefaultCameraAngleInTLaD`/`...TLaD`
 pair is one override and the equal-value `PedDeathAnimFixFromTBoGT` variant
 disappears. Tests 666 unit + 65 smoke; clippy 0; gate 397.
+
+Preflight's file-conflict warning no longer claims every shared file is
+overwritten: 34 of the real IV profile's 165 shared targets are byte-identical,
+so it now says the later-loaded copy lands and points at `conflicts --diff` for
+identity and line differences. Tests 666 unit + 65 smoke; clippy 0; gate 397.

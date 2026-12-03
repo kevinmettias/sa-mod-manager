@@ -521,8 +521,8 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     assert!(
         !warnings
             .iter()
-            .any(|warning| warning.contains("overwritten by later mods")),
-        "nothing copiable is overwritten: {warnings:?}"
+            .any(|warning| warning.contains("shared by more than one mod")),
+        "nothing copiable is shared: {warnings:?}"
     );
     assert!(
         !warnings.iter().any(|warning| warning.contains("readme.txt")),

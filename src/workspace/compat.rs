@@ -399,10 +399,11 @@ pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> 
         .cloned();
 }
 
-/// Files overwritten by later mods in this profile. Used by preflight so a run
-/// reports what it will overwrite before copying anything. A shared target a
-/// run never copies (the game executable, a loader DLL, save data) is kept in
-/// the list with its `protected` kind instead of being counted as an overwrite.
+/// Files two or more enabled mods share. Used by preflight so a run reports
+/// what it will land before copying anything; identity (byte-identical copies)
+/// is proven separately by `conflicts --diff`. A shared target a run never
+/// copies (the game executable, a loader DLL, save data) is kept in the list
+/// with its `protected` kind instead of being counted as a copied conflict.
 pub(crate) fn collect_profile_conflicts(
     game_root: &Path,
     profile_name: &str,
@@ -511,7 +512,7 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
             })
             .collect();
         warnings.push(format!(
-            "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",
+            "{} file(s) are shared by more than one mod; the later-loaded copy lands. `conflicts --diff` shows line differences and separates byte-identical copies, `explain <file>` shows winners, and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",
             copied.len(),
             sample.join(", ")
         ));
