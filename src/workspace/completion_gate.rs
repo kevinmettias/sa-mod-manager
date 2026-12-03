@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
-    collect_profile_conflicts, read_mod_config_json, resolve_save_policy, state_directory,
-    unix_now,
+    collect_profile_conflicts, latest_deploy_evidence, read_deploy_history, read_mod_config_json,
+    resolve_save_policy, state_directory, unix_now,
 };
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
@@ -303,27 +303,61 @@ fn collect_conflict_item(
 fn collect_deploy_item(game_root: &Path, items: &mut Vec<GateItem>)
 {
     let journals = retained_journals(game_root);
+    let history = read_deploy_history(game_root);
+    let evidence = latest_deploy_evidence(&history);
     let report = collect_doctor_report(game_root).ok();
     let last_run = report
         .as_ref()
         .and_then(|report| report.last_run.as_ref())
-        .map(|run| run.result.clone());
-    let status = match last_run.as_deref()
+        .map(|run| run.result.clone())
+        .unwrap_or_else(|| "none recorded".to_string());
+    let (status, detail, evidence_list) = match evidence
     {
-        Some("success") => GateStatus::Ok,
-        Some(_) => GateStatus::Attention,
-        None => GateStatus::Unknown,
+        Some(evidence) if evidence.rolled_back =>
+        {
+            let name = journal_name(&evidence.journal);
+            (
+                GateStatus::Ok,
+                format!(
+                    "deploy and restore recorded for {name}; last run: {last_run}; {journals} retained journal(s)"
+                ),
+                vec![evidence.journal],
+            )
+        }
+        Some(evidence) =>
+        {
+            let name = journal_name(&evidence.journal);
+            (
+                GateStatus::Attention,
+                format!(
+                    "deployment {name} is still materialized; last run: {last_run}; {journals} retained journal(s)"
+                ),
+                vec![evidence.journal],
+            )
+        }
+        None =>
+        {
+            (
+                GateStatus::Unknown,
+                format!(
+                    "no deploy/restore history yet; last run: {last_run}; {journals} retained journal(s)"
+                ),
+                Vec::new(),
+            )
+        }
     };
     items.push(GateItem {
         id: "deploy".to_string(),
         title: "Profiles deploy and restore reliably".to_string(),
         status,
-        detail: format!(
-            "last run: {}; {journals} retained journal(s)",
-            last_run.as_deref().unwrap_or("none recorded")
-        ),
-        evidence: Vec::new(),
+        detail,
+        evidence: evidence_list,
     });
+}
+
+fn journal_name(journal: &str) -> &str
+{
+    return journal.rsplit('/').next().unwrap_or(journal);
 }
 
 fn retained_journals(game_root: &Path) -> usize
@@ -448,7 +482,7 @@ pub(crate) fn render_completion_gate_markdown(report: &CompletionGateReport) -> 
 mod tests
 {
     use super::*;
-    use crate::prelude::{ProfileJson, ProfileModEntry, write_profile_json};
+    use crate::prelude::{ProfileJson, ProfileModEntry, record_deploy_event, write_profile_json};
     use std::collections::BTreeMap;
     use std::env;
     use std::fs;
@@ -508,6 +542,19 @@ mod tests
         assert_eq!(item("saves").status, GateStatus::Ok);
         assert_eq!(report.summary.manual, 3);
         assert!(render_completion_gate_markdown(&report).contains("[blocked]"));
+
+        record_deploy_event(&root, "prepared", "p", Path::new("a.journal"))
+            .expect("record prepared");
+        record_deploy_event(&root, "rolled-back", "", Path::new("a.journal"))
+            .expect("record rollback");
+        let report = collect_completion_gate(&root, "p").expect("gate after history");
+        let deploy = report
+            .items
+            .iter()
+            .find(|item| item.id == "deploy")
+            .expect("deploy item");
+        assert_eq!(deploy.status, GateStatus::Ok);
+        assert!(deploy.detail.contains("deploy and restore recorded"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

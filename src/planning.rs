@@ -3,6 +3,7 @@ mod apply;
 mod build;
 mod content;
 mod copy_journal;
+mod deploy_history;
 mod hash_cache;
 mod install_lock;
 mod load_order;
@@ -28,6 +29,9 @@ pub(crate) use content::{
     group_entries, is_mergeable_game_resource_file, locate_source_for_target,
     modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,
     read_modloader_log, read_modloader_priorities,
+};
+pub(crate) use deploy_history::{
+    latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };
 pub(crate) use copy_journal::{
     CopyPolicy, destination_is_identical, destination_winner_allows, install_root_destination,

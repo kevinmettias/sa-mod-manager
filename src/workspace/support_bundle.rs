@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, Path, Serialize, discover_install_at, fs, read_active_profile,
+    AppError, Path, Serialize, discover_install_at, fs, read_active_profile, read_deploy_history,
     state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::{
@@ -85,6 +85,7 @@ fn collect_environment(game_root: &Path) -> serde_json::Value
         "steam": steam,
         "special_k": special_k,
         "journals": journal_entries(game_root),
+        "deploy_history": read_deploy_history(game_root),
     });
 }
 

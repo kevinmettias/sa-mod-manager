@@ -3030,3 +3030,14 @@ copies in doctor, the support bundle and the `sk` command. No behavior change:
 `sk status` still resolves SA/SR3 profiles and the IV/SR2 blacklist, doctor and
 bundles are unchanged, and the full suite/gate are unaffected. Tests 553 unit +
 50 smoke; clippy 0; gate 397.
+
+Deploy/restore provenance landed: every successful materialization records a
+`prepared` event and every successful rollback (cleanup-run, launch rollback or
+failed-materialization rollback) records `rolled-back`, paired by a case-folded
+journal identity in `state/deploy-history.jsonl` (capped at 500 lines). The
+completion gate now uses that evidence: paired → ok, still materialized →
+attention, none → unknown; support bundles include the history. Live SA
+evidence: prepare-run + cleanup-run recorded both events and the gate flipped
+deploy/restore to ok; the probe journal was removed and the install verified
+intact. Gate snapshot updated in `coverage.md`. Tests 554 unit + 50 smoke;
+clippy 0; gate 397.

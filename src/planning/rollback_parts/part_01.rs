@@ -47,6 +47,10 @@ pub(crate) fn rollback_journal_with_options(
     apply_rollback_actions(game_root, &rollback, &skipped)?;
 
     log_info!("rollback complete: {}", journal_path.display());
+    if let Err(err) = crate::planning::record_deploy_event(game_root, "rolled-back", "", journal_path)
+    {
+        log_warn!("could not record deploy history: {err}");
+    }
     return Ok(());
 }
 

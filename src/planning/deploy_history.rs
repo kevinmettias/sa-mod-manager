@@ -1,0 +1,149 @@
+use crate::prelude::{
+    AppError, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
+    write_text_atomic,
+};
+
+/// One deploy/restore event. This is provenance, not transaction state: the
+/// journal remains authoritative for rollback, and a missing history file never
+/// blocks an operation.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct DeployEvent
+{
+    /// `prepared` or `rolled-back`.
+    pub(crate) kind: String,
+    /// Profile name for a prepare; empty for a rollback (the journal owns it).
+    pub(crate) profile: String,
+    /// Case-folded journal path; the pairing identity for prepare/rollback.
+    pub(crate) journal: String,
+    pub(crate) unix: u64,
+}
+
+const DEPLOY_HISTORY_VERSION: usize = 500;
+
+fn history_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("deploy-history.jsonl");
+}
+
+/// Normalize the journal identity so a forward-slash invocation and a
+/// backslash invocation pair as one transaction.
+pub(crate) fn journal_identity(journal: &Path) -> String
+{
+    return journal
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+}
+
+/// Append one event, compacting the file when it grows past the retention cap.
+pub(crate) fn record_deploy_event(
+    game_root: &Path,
+    kind: &str,
+    profile: &str,
+    journal: &Path,
+) -> Result<(), AppError>
+{
+    let path = history_path(game_root);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let mut lines = read_lines(&path);
+    lines.push(serde_json::to_string(&DeployEvent {
+        kind: kind.to_string(),
+        profile: profile.to_string(),
+        journal: journal_identity(journal),
+        unix: unix_now(),
+    })
+    .map_err(|err| AppError::Tool(format!("serialize deploy event: {err}")))?);
+    let keep_from = lines.len().saturating_sub(DEPLOY_HISTORY_VERSION);
+    lines.drain(..keep_from);
+    let mut text = lines.join("\n");
+    text.push('\n');
+    return write_text_atomic(&path, &text);
+}
+
+/// Read the recorded events; malformed lines are skipped rather than failing a
+/// diagnostic report.
+pub(crate) fn read_deploy_history(game_root: &Path) -> Vec<DeployEvent>
+{
+    return read_lines(&history_path(game_root))
+        .iter()
+        .filter_map(|line| serde_json::from_str::<DeployEvent>(line).ok())
+        .collect();
+}
+
+fn read_lines(path: &Path) -> Vec<String>
+{
+    let Ok(text) = fs::read_to_string(path) else
+    {
+        return Vec::new();
+    };
+    return text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect();
+}
+
+/// The most recent prepared event and whether its journal was rolled back.
+pub(crate) struct DeployEvidence
+{
+    pub(crate) journal: String,
+    pub(crate) rolled_back: bool,
+}
+
+pub(crate) fn latest_deploy_evidence(history: &[DeployEvent]) -> Option<DeployEvidence>
+{
+    let prepared = history
+        .iter()
+        .rev()
+        .find(|event| event.kind == "prepared")?;
+    let rolled_back = history.iter().any(|event| {
+        event.kind == "rolled-back"
+            && event.journal == prepared.journal
+            && event.unix >= prepared.unix
+    });
+    return Some(DeployEvidence {
+        journal: prepared.journal.clone(),
+        rolled_back,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use std::env;
+
+    #[test]
+    fn deploy_events_pair_prepare_with_its_rollback()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-deploy-history-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        assert!(read_deploy_history(&root).is_empty());
+        assert!(latest_deploy_evidence(&read_deploy_history(&root)).is_none());
+
+        record_deploy_event(&root, "prepared", "p", Path::new("C:\\State\\A.JOURNAL"))
+            .expect("record prepared");
+        let history = read_deploy_history(&root);
+        let evidence = latest_deploy_evidence(&history).expect("evidence");
+        assert!(!evidence.rolled_back);
+        assert_eq!(evidence.journal, "c:/state/a.journal");
+
+        record_deploy_event(&root, "rolled-back", "", Path::new("C:/State/a.journal"))
+            .expect("record rollback");
+        let evidence = latest_deploy_evidence(&read_deploy_history(&root)).expect("evidence");
+        assert!(
+            evidence.rolled_back,
+            "a slash-variant journal path pairs with the prepared event"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}
