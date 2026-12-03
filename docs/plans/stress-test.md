@@ -5484,3 +5484,18 @@ and an undecided winner claim is left to the conflict report rather than
 called shadowing.
 
 Tests 722 unit + 69 smoke; clippy 0; gate 395.
+
+### F239. The requirements rung stopped at five packages without saying so
+
+The SA gate reported `46 manual step(s) carried by enabled packages` and
+listed five carriers. Thirteen packages carry steps, so eight were invisible —
+the same silent truncation F235 fixed for preflight, dependencies, conflicts
+and runtime files. The requirements rung now uses the same cap helper: after
+the top five it prints
+
+`… 8 more package(s) with manual steps; mod info <id> shows each package's steps`
+
+Tool lists were already deduplicated, so a package with twenty identical
+`manual placement` steps still reads as one label.
+
+Tests 722 unit + 69 smoke; clippy 0; gate 395.

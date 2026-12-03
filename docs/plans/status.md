@@ -4462,3 +4462,8 @@ counts and names them, and `conflicts --by-mod` prints the section (JSON
 `shadowed`). Real IV: the two fully shadowed FusionFix variants (148 and 117
 targets); the third, which owns unshared files, is correctly left alone.
 Tests 722 unit + 69 smoke; clippy 0; gate 395.
+
+The requirements rung now counts the packages it leaves out: SA reads its top
+five carriers plus `… 8 more package(s) with manual steps; mod info <id>
+shows each package's steps` (46 steps across 13 packages). Tests 722 unit +
+69 smoke; clippy 0; gate 395.

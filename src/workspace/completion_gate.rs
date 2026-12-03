@@ -187,16 +187,19 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             GateStatus::Ok
         },
         detail: format!("{manual_steps} manual step(s) carried by enabled packages"),
-        evidence: manual
-            .iter()
-            .take(5)
-            .map(|(count, id, tools)| {
-                return format!(
-                    "{id}: {count} step(s) ({})",
-                    tools.iter().cloned().collect::<Vec<_>>().join(", ")
-                );
-            })
-            .collect(),
+        evidence: capped_evidence(
+            manual
+                .iter()
+                .map(|(count, id, tools)| {
+                    return format!(
+                        "{id}: {count} step(s) ({})",
+                        tools.iter().cloned().collect::<Vec<_>>().join(", ")
+                    );
+                })
+                .collect(),
+            5,
+            "package(s) with manual steps; `mod info <id>` shows each package's steps",
+        ),
     });
 }
 
