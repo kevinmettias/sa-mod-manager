@@ -66,14 +66,25 @@ fn is_comment_line(line: &str) -> bool
 
 fn split_setting(line: &str) -> Option<(&str, &str)>
 {
-    let (key, value) = line.split_once('=')?;
+    if let Some((key, value)) = line.split_once('=')
+    {
+        let key = key.trim();
+        if key.is_empty()
+        {
+            return None;
+        }
+        // Keys may contain spaces: ENB shader parameter files spell settings as
+        // `Bloom - Size=0.25` or `CC: Gamma=0.85`, and those are real settings.
+        return Some((key, value.trim()));
+    }
+    // Tab-separated key/value files (`visualSettings.dat`) align the value with
+    // a tab. The key must be one token; prose lines are not settings.
+    let (key, value) = line.split_once('\t')?;
     let key = key.trim();
-    if key.is_empty()
+    if key.is_empty() || key.contains(char::is_whitespace)
     {
         return None;
     }
-    // Keys may contain spaces: ENB shader parameter files spell settings as
-    // `Bloom - Size=0.25` or `CC: Gamma=0.85`, and those are real settings.
     return Some((key, value.trim()));
 }
 
@@ -755,6 +766,33 @@ mod diff_tests
         assert!(
             outcome.text.contains("CC: Gamma=0.85"),
             "unselected parameters stay: {}",
+            outcome.text
+        );
+    }
+
+    #[test]
+    fn tab_separated_settings_parse_and_mix()
+    {
+        // GTA IV visualSettings.dat aligns `key<TAB>value`.
+        let base = "heightReflect.width\t100.00\t\nheightReflect.height\t250.00\n";
+        let entries = parse_preset(base);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].key, "heightReflect.width");
+        assert_eq!(entries[0].value, "100.00");
+
+        let overlay = parse_preset("heightReflect.width\t120.00\nheightReflect.height\t250.00\n");
+        let (patches, unmatched) = selected_mix_patches(base, &overlay, &[]);
+        assert_eq!(patches.len(), 1);
+        assert!(unmatched.is_empty());
+        let outcome = apply_line_patches(base, &patches);
+        assert!(
+            outcome.text.contains("heightReflect.width\t120.00"),
+            "{:?}",
+            outcome.text
+        );
+        assert!(
+            outcome.text.contains("heightReflect.height\t250.00"),
+            "the equal setting stays: {:?}",
             outcome.text
         );
     }

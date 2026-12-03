@@ -4226,3 +4226,8 @@ occurrence before comparing: mixing the real ethmods enblighting.fx.ini
 (`Clouds - Coverage` twice) into a base already at the effective value now
 applies nothing instead of patching the shadowed value. Tests 673 unit + 69
 smoke; clippy 0; gate 397.
+
+Tab-separated key/value configs parse now: the real GTA IV visualSettings.dat
+lists 199 settings (was 0), two ENB copies diff 23 settings and mix 23, and the
+real stream.ini files join the configs list. `.dat` game tables stay out of the
+inventory. Tests 674 unit + 69 smoke; clippy 0; gate 397.

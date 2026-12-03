@@ -4605,6 +4605,26 @@ covers identical effective settings, a repeated base, and a real change.
 
 Tests 673 unit + 69 smoke; clippy 0; gate 397.
 
+### F200. Tab-separated configs were invisible to the preset tools
+
+`visualSettings.dat` (GTA IV) and `stream.ini` (GTA IV/SA) separate key and
+value with a tab, not `=`: `heightReflect.width<TAB>100.00`,
+`virtual<TAB>307200`. `parse_preset` only split on `=`, so `preset inspect` read
+zero settings from the real IV `visualSettings.dat` and `preset diff` between two
+real ENB copies said "no differences" while `conflicts --diff` showed 123 line
+overrides on the same target.
+
+`split_setting` now falls back to a tab separator when no `=` is present; the
+key must be one token. Verified on the real files: each IV `visualSettings.dat`
+lists 199 settings, the simple-ENB vs iCEnhancer copies diff 23 settings
+(`car.brakelight.emissive.off 0.05 → 0.0`, …), and a full mix applies 23. The
+profile `configs` inventory grows by the real tab-separated configs (IV
+`pc/stream.ini`, SA `stream.ini`) but still excludes `.dat` game tables —
+`object.dat` would otherwise list 994 rows as "settings". A unit test covers a
+tab-separated diff and mix.
+
+Tests 674 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

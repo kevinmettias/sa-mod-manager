@@ -282,6 +282,12 @@ pub(crate) fn list_profile_configs(
         {
             continue;
         };
+        // A `.dat` may be binary (fonts, archives); a NUL means it is not a
+        // key/value config even if a stray `=` or tab decodes to one.
+        if text.contains('\u{0}')
+        {
+            continue;
+        }
         let settings = parse_preset(&text).len();
         if settings == 0
         {
