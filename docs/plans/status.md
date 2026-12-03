@@ -3475,3 +3475,14 @@ dry runs now report `roots: match the stored config`; the profile keeps 65
 entries with both mods enabled, reviews, and notes; plan-run shows 150 files
 for the peds base and 0 for the review-blocked interiors package. No bulk
 refresh was performed.
+
+Two more stale stress roots were refreshed from pure-rename previews. Myths
+Maker and Myths Maker Animals Pack changed only their ModLoader sandbox from
+`modloader/<name>` to `modloader/100_<id>`, so `--refresh-roots` was safe:
+dry runs now match, plan-run shows 254 and 396 files, both reviews remain auto,
+the profile keeps 65 entries and load orders 18/19, and the SA gate summary is
+unchanged. `ped_run_fix` was deliberately left alone: its package path is the
+live adopted `modloader/Ped Run Fix` folder, and the previewed rename would
+create a second sandbox instead of moving the live one. Other remaining drift
+is content changes (added/removed roots), which require per-package review; no
+bulk refresh was performed.

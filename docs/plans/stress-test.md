@@ -2661,3 +2661,28 @@ reviews (`needs-review` and `auto`) and notes intact; `plan-run` plans 150 files
 for the peds base at its new sandbox and 0 for Enterable Hidden Interiors
 because it is review-blocked. No other configs were refreshed — the remaining
 preview differences need the same per-package review before adoption.
+
+### F114. Two more plans were a pure ModLoader sandbox rename (refreshed; one adopted package deliberately kept)
+
+A relaxed pass over the remaining drift found packages whose preview differs
+from the stored config only by the old `modloader/<name>` target becoming the
+priority-prefixed `modloader/100_<id>` sandbox, with identical sources and no
+added or removed roots. That is a safe cleanup, and two were refreshed:
+
+- Myths Maker: `modloader/myths maker` → `modloader/100_myths_maker`; its
+  translation container now appears as the per-language options from F109.
+- Myths Maker Animals Pack: `modloader/myths maker` →
+  `modloader/100_myths_maker_animals_pack`.
+
+Both dry runs now print `roots: match the stored config`; `plan-run` shows 254
+files (33.5 MB) and 396 files (41.5 MB) at the new sandboxes; both reviews stay
+`auto`, both profile entries stay enabled at load orders 18 and 19, the profile
+still has 65 entries, and the completion gate remains `3 ok, 4 attention, 1
+blocked, 3 manual, 0 unknown` with the single alsoft.ini conflict.
+
+Deliberately not refreshed: `ped_run_fix`. Its package path is the live
+`modloader/Ped Run Fix` folder it was adopted from; the preview's rename would
+create a second `modloader/100_ped_run_fix` sandbox rather than move the live
+folder, so the stored target stays until adoption/live-folder handling is
+reviewed. The remaining preview differences are content changes (added or
+removed roots), which each need their own read this way; no bulk refresh.
