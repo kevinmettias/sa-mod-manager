@@ -19,16 +19,21 @@ their stored install roots.
 |---|---|---|---|---|---|---|---|---|
 | GTA San Andreas | stress-test | 50/65 (11 live folders, 4 origins gone) | 4 | 3 | 1 | 3 | 0 | 65 enabled, 11 awaiting review, 46 manual steps, 1 conflict (`gta_sa.exe`, protected: never copied, so the conflict item is ok); 43 runtime files (24 identical, 18 differing, 1 missing `d3d9.dll` from the ethmods preset, bootstrap-listed); 9 retained journals (owner-gated cleanup) |
 | GTA IV / EFLC | stress-test | 36/36 | 4 | 3 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 292 manual steps, 165 conflict targets with line-level review; 6 runtime files present (4 identical, 2 differing) |
-| GTA V | stress-test | 33/33 | 3 | 4 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 187 manual steps, 2 conflicts (1 documentation-only); 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
+| GTA V | stress-test | 33/33 | 3 | 4 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 184 manual steps, 2 conflicts (1 documentation-only); 120 undecided external-tool targets; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
 | Saints Row 2 | stress-test | 4/4 | 6 | 2 | 0 | 3 | 0 | 4 enabled, 6 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present |
 | Saints Row 3 (original) | stress-test | 2/2 | 7 | 1 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts |
 
 Re-measured with `report gate stress-test` after the encoding and data-integrity
-cycle (F143–F224). Runtime counts on SA now include the Mod Loader distribution's
+cycle (F143–F225). Runtime counts on SA now include the Mod Loader distribution's
 global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are
 review states only; the manager must not approve packages on the owner's behalf.
+GTA V's manual-step count is now 184 (was 187): the readme-triage cycle
+re-classified external downloads, archive steps and root phrases, and the
+affected live mods (Ford GT, Pagani, V Remastered, Mercedes, Mobile Font,
+Enterable Hidden Interiors) were re-imported with reviews and profile
+membership preserved.
 The full owner-gated list (review approvals, bootstrap installs, live folders,
 missing origins, the real `save-july-2026` profile, run journals and gameplay
 validation) is recorded in `stress-test.md` F165.

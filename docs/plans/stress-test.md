@@ -5191,3 +5191,23 @@ requirement and only the genuine extraction copy (`720p -> modloader`); the
 refreshed mod keeps `review: auto` and profile membership.
 
 Tests 709 unit + 69 smoke; clippy 0; gate 395.
+
+### F225. Completion gates re-measured after the readme-triage cycle
+
+`report gate stress-test` on all five installs after F215–F224:
+
+- GTA SA: 65 enabled, 11 awaiting review, 46 manual steps, 1 protected
+  conflict (`gta_sa.exe`), summaries 4 ok / 3 attention / 1 blocked.
+- GTA IV / EFLC: 36 enabled, 21 awaiting review, 292 manual steps, 165 conflict
+  targets, 4/3/1.
+- GTA V: 33 enabled, 9 awaiting review, **184 manual steps (was 187)**, 1 config
+  conflict plus 1 documentation-only target, 120 undecided external-tool
+  targets, 3/4/1.
+- Saints Row 2: 4 enabled, 6 manual steps, 3 conflicts, 6/2/0.
+- Saints Row 3 (original): 2 enabled, 3 manual steps, 0 conflicts, 7/1/0.
+
+The V manual-step drop follows the readme-triage refreshes (external downloads,
+archive steps, root phrases and advice no longer become manual or copy
+instructions); each refreshed mod kept its review state and profile membership.
+The blocked entries remain review approvals, which the manager does not grant on
+the owner's behalf.

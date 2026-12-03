@@ -4372,3 +4372,8 @@ advice, requirement targets skip imperative verbs, and advice lines cannot
 become copy steps — Mobile Font's false requirement and "uninstall it" copy
 disappeared, leaving its real extraction instruction (`review: auto` kept).
 Tests 709 unit + 69 smoke; clippy 0; gate 395.
+
+Completion gates re-measured on all five installs: SA 65/11 review/46 steps/1
+protected conflict, IV 36/21/292/165, V 33/9/**184** (was 187)/1+1 doc/120
+external, SR2 4/6/3, SR3 2/3/0; summaries unchanged (4/3/1, 4/3/1, 3/4/1,
+6/2/0, 7/1/0). Coverage table updated.
