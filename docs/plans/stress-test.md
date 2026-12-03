@@ -2637,3 +2637,27 @@ including `EN` installs the English child and nothing from `PT`.
 Boundary: including a container intentionally includes every nested option
 under it; a user who wants one nested variant lists that path instead.
 Tests 597 unit + 50 smoke; clippy 0; gate 397.
+
+### F113. Two stored plans still carried the old literal "modloader" target (refreshed)
+
+Several stress configs predate the priority-prefixed ModLoader target. Two were
+refreshed after their previews showed the only difference was the stale target:
+
+- Enterable Hidden Interiors: `modloader/Enterable Hidden Interiors modloader`
+  became `modloader/100_enterable_hidden_interiors`; the readme's one-folder
+  ModLoader placement is unchanged (F105). The new analysis classifies the
+  package as `img-pack` (loose `models/gta3.img/*` content), so the shape
+  changed from the legacy config's none and the merge correctly reset the
+  package to `needs-review` — the stress gate now lists 7 awaiting-review
+  packages instead of 6. That is the review gate doing its job, not an error.
+- ESRGAN Original Peds Vary: `modloader/Original Peds Vary modloader` became
+  `modloader/100_esrgan_original_peds_vary`. The refresh excluded
+  `Original Peds Vary (chars)` so the profile keeps its previous intent (base
+  pack only); the alt remains a selectable option.
+
+Evidence: both dry runs now print `roots: match the stored config`; the profile
+still has 65 entries with both mods enabled at load orders 6 and 7, their
+reviews (`needs-review` and `auto`) and notes intact; `plan-run` plans 150 files
+for the peds base at its new sandbox and 0 for Enterable Hidden Interiors
+because it is review-blocked. No other configs were refreshed — the remaining
+preview differences need the same per-package review before adoption.

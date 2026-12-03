@@ -3462,3 +3462,16 @@ package is a language choice), while `--all-options` now plans the seven
 English operations including `EN/Improved Streaming` plus the Portuguese trees.
 A workspace test covers an EN/PT package, default-empty, and EN-only selection.
 Tests 597 unit + 50 smoke; clippy 0; gate 397.
+
+Selectively refreshed two stale stress configs after dry-run previews showed
+only the old literal target (`modloader/<Name> modloader`) differed from the
+planner. Enterable Hidden Interiors now targets
+`modloader/100_enterable_hidden_interiors`; the fresh analysis classifies it as
+an `img-pack`, so the shape change reset its review to `needs-review` (gate now
+lists 7 awaiting review, correctly). ESRGAN Original Peds Vary now targets
+`modloader/100_esrgan_original_peds_vary`, refreshed with an explicit exclusion
+of `Original Peds Vary (chars)` to keep the profile's base-only intent. Both
+dry runs now report `roots: match the stored config`; the profile keeps 65
+entries with both mods enabled, reviews, and notes; plan-run shows 150 files
+for the peds base and 0 for the review-blocked interiors package. No bulk
+refresh was performed.
