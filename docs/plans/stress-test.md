@@ -5384,3 +5384,22 @@ alone. Stored notes written before the fix keep their old bytes until the
 package is re-analysed; fresh analysis and new runs carry the corrected text.
 
 Tests 717 unit + 69 smoke; clippy 0; gate 395.
+
+### F234. Loose-placement games reported merged resources they cannot merge
+
+The `conflicts` view on the real GTA IV profile marked
+`common/data/vehicles.ide` as `[mergeable]`. The label came from San Andreas'
+ModLoader std.data merger allowlist applied to every adapter. GTA IV copies
+one winner per target, so its IDE, handling and data files are override-only;
+calling a shared one "mergeable" overstates what the deployed game will do and
+misdirects the conflict tools.
+
+Merge semantics now live on the adapter
+(`GameAdapterId::merges_game_resource_file`): only San Andreas merges, and only
+inside its `modloader/<folder>/` sandbox; every loose-placement adapter reports
+the target as an override. The ModLoader conflict view keeps the allowlist
+directly, because that view is about ModLoader itself. Real IV `conflicts` now
+has zero mergeable targets, and `explain common/data/vehicles.ide` reports
+`mergeable=false`.
+
+Tests 718 unit + 69 smoke; clippy 0; gate 395.

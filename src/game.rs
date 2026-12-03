@@ -1495,4 +1495,5 @@ mod tests
         assert!(GameAdapterId::GtaIv.game_directories_only_below_root());
         assert!(GameAdapterId::GtaV.game_directories_only_below_root());
     }
+
 }

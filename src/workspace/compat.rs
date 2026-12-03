@@ -429,7 +429,8 @@ pub(crate) fn collect_profile_conflicts(
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
             documentation: documentation_target(&entry.target),
-            mergeable: is_mergeable_game_resource_file(&entry.target),
+            mergeable: adapter
+                .is_some_and(|adapter| adapter.merges_game_resource_file(&entry.target)),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
@@ -3301,7 +3302,8 @@ pub(crate) fn explain_target_with_diff(
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
             documentation: documentation_target(&entry.target),
-            mergeable: is_mergeable_game_resource_file(&entry.target),
+            mergeable: adapter
+                .is_some_and(|adapter| adapter.merges_game_resource_file(&entry.target)),
             differences,
         });
     }

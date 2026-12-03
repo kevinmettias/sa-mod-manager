@@ -4428,3 +4428,10 @@ Real `mod info` output exposed double-encoded text: 226 mojibake sequences in
 notes, gate evidence, help text and the TUI — are recovered to their intended
 characters; the one intentional mojibake example in `package_repair.rs` is
 left alone. Tests 717 unit + 69 smoke; clippy 0; gate 395.
+
+Conflict labels now follow the adapter's real merge semantics: only GTA SA's
+ModLoader sandbox merges std.data resources; loose-placement adapters report
+`vehicles.ide`/`handling.cfg` as overrides. Real IV `conflicts` lost its false
+`[mergeable]` label (0 mergeable targets) and `explain vehicles.ide` says
+`mergeable=false`; the rule has an adapter-level test. Tests 718 unit + 69
+smoke; clippy 0; gate 395.

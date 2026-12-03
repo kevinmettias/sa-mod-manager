@@ -820,3 +820,68 @@ mod readme_path_tests
         );
     }
 }
+
+impl GameAdapterId
+{
+    /// Whether this adapter's runtime merges a shared game-resource file by
+    /// record instead of letting one copy win. San Andreas is the only in-scope
+    /// game with ModLoader's std.data mergers, and they apply only inside the
+    /// `modloader/<folder>/` sandbox; a loose-placement adapter copies one
+    /// winner per target, so a shared `.ide` or `handling.cfg` there is an
+    /// override, not a merge.
+    pub(crate) fn merges_game_resource_file(self, target: &str) -> bool
+    {
+        if !matches!(self, GameAdapterId::GtaSa)
+        {
+            return false;
+        }
+        let normalized = normalize_path(target).to_ascii_lowercase();
+        let mut segments = normalized.split('/');
+        if segments.next() != Some("modloader")
+        {
+            return false;
+        }
+        let Some(folder) = segments.next() else
+        {
+            return false;
+        };
+        if folder.is_empty() || folder.starts_with('.')
+        {
+            return false;
+        }
+        return crate::planning::is_mergeable_game_resource_file(&normalized);
+    }
+}
+
+#[cfg(test)]
+mod merge_semantics_tests
+{
+    use super::*;
+
+    #[test]
+    fn only_the_modloader_adapter_merges_resource_files_in_its_sandbox()
+    {
+        assert!(
+            GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/handling.cfg")
+        );
+        assert!(GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/maps/x.ide"));
+        assert!(
+            !GameAdapterId::GtaSa.merges_game_resource_file("data/handling.cfg"),
+            "a copy outside the ModLoader sandbox is winner-take-all"
+        );
+        assert!(
+            !GameAdapterId::GtaSa.merges_game_resource_file("modloader/ModA/data/timecyc.dat"),
+            "override-only data is never merged"
+        );
+        assert!(
+            !GameAdapterId::GtaIv.merges_game_resource_file("modloader/ModA/data/handling.cfg"),
+            "a folder named modloader does not give another game merge semantics"
+        );
+        assert!(!GameAdapterId::GtaIv.merges_game_resource_file("common/data/vehicles.ide"));
+        assert!(
+            !GameAdapterId::GtaV
+                .merges_game_resource_file("update/update.rpf/common/data/vehicles.ide")
+        );
+        assert!(!GameAdapterId::SaintsRow2.merges_game_resource_file("data/handling.cfg"));
+    }
+}

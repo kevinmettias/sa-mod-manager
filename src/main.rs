@@ -81,7 +81,7 @@ mod prelude
         detected_option_sources,
         apply_install_plan_with_overrides, asi_view, build_content_index, build_install_plan,
         cleo_view, effective_install_roots, group_entries, interrupted_install,
-        is_mergeable_game_resource_file, cached_content_hash, flush_hash_cache,
+        cached_content_hash, flush_hash_cache,
         locate_source_for_target, modloader_active_profile, modloader_conflicts,
         modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
         PrepareRunReport, record_deploy_event, read_deploy_history, latest_deploy_evidence,
