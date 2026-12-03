@@ -3235,3 +3235,20 @@ bootstrap-status, doctor, the completion gate and support bundles all share the
 planner, they agree on the corrected destination. The ENB package's non-proxy
 files are still routed elsewhere; that classification review remains open and
 is recorded as the next step. Tests 575 unit + 50 smoke; clippy 0; gate 397.
+
+Readme-driven folder placement now survives quoting, lossy decoding and
+line normalization. The real Ethmods ENB preset says `Copy the contents the
+"-Main" in your GTA San Andreas`; the folder name was wrapped in quote/replacement
+characters, the normalizer turned `-Main` into `main`, one-word candidates
+matched as substrings (`Mod` inside `modloader`), and the game's display name
+was not recognized as its install folder. Tokens now match after trimming edge
+punctuation, candidate names are compared as words, one-word paths are whole
+tokens only, and the detected install's display-name aliases name the game
+root. A high-confidence sentence placing a loader-mirrored folder at the game
+root collapses that folder's file-level candidates into one whole-folder root
+(proxy DLLs stay runtime, F95). Real evidence: re-import with `--refresh-roots`
+gave SA's ethmods one root `-Main -> . (asi)`, manual payloads 42 → 1, and
+`plan-run` shows `-Main -> . (asi): 44 file(s), 4.7 MB`; `bootstrap-plan` still
+puts `d3d9.dll` at the root. Profile entry and `review: auto` preserved. Code
+moved to `part_03.rs` to keep `part_01.rs` under the 1500-line trigger. Tests
+578 unit + 50 smoke; clippy 0; gate 397.

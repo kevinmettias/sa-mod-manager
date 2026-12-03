@@ -361,6 +361,8 @@ struct ReadmeLineInputs<'a>
 {
     source_candidates: &'a [String],
     adapter: Option<GameAdapterId>,
+    /// Readme-usable names for the game's install folder ("gta san andreas").
+    game_root_aliases: &'a [String],
 }
 
 fn readme_instruction_from_line(
@@ -514,7 +516,14 @@ fn readme_instruction_from_line(
     let literal_target = absolute_target.is_some();
     let target = absolute_target
         .map(|target| target_with_named_folder(trimmed, source.as_deref(), target))
-        .or_else(|| infer_target_from_line(&evidence_context, source.as_deref(), report));
+        .or_else(|| {
+            infer_target_from_line(
+                &evidence_context,
+                source.as_deref(),
+                report,
+                inputs.game_root_aliases,
+            )
+        });
     if source.is_none()
     {
         // A line that quotes a specific file ("move \"d3d9.dll\" …") must only

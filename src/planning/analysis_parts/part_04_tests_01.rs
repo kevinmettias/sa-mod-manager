@@ -1047,3 +1047,98 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             "a written-out path selects that folder regardless of the readme"
         );
     }
+
+    #[test]
+    fn quoted_and_lossy_folder_names_match_their_candidate()
+    {
+        assert!(super::has_line_token(super::LineNeedle {
+            line: "extract the folder \"models\" to the game folder",
+            needle: "models",
+        }));
+        assert!(super::has_line_token(super::LineNeedle {
+            line: "copy the contents the \u{fffd}-main\u{fffd} in your gta san andreas",
+            needle: "-main",
+        }));
+        assert!(super::has_line_token(super::LineNeedle {
+            line: "replace (models) now",
+            needle: "models",
+        }));
+    }
+
+    #[test]
+    fn the_game_name_names_the_install_folder_but_a_subfolder_does_not()
+    {
+        let aliases = super::game_name_aliases("GTA IV / EFLC");
+        assert_eq!(aliases, vec!["gta iv".to_string(), "eflc".to_string()]);
+        assert!(super::names_install_folder(
+            "copy the contents of data in your gta iv",
+            &aliases
+        ));
+        assert!(
+            !super::names_install_folder(r"copy the contents of data to gta iv\modloader", &aliases),
+            "a path after the game name names a subfolder, not the root"
+        );
+        assert!(!super::names_install_folder("copy the contents to the mods folder", &aliases));
+    }
+
+    #[test]
+    fn a_readme_placed_folder_replaces_the_loader_mirror()
+    {
+        let root = test_root("readme_placement");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("enb.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Mod/Installation.txt",
+                    "Installation:\nENG:\n-Copy the contents the \"-Main\" in your GTA San Andreas\n",
+                ),
+                ("Mod/-Main/enbseries.asi", "asi"),
+                ("Mod/-Main/enbseries.ini", "[GLOBAL]\nUseEffect=true\n"),
+                ("Mod/-Main/d3d9.dll", "proxy"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.source.as_deref().is_some_and(|source| source.ends_with("-Main")))
+            .expect("the install sentence names -Main");
+        assert_eq!(copy.target.as_deref(), Some("."));
+        assert!(
+            copy.confidence >= crate::settings::readme_auto_confidence(),
+            "the sentence is confident enough to act on: {}",
+            copy.confidence
+        );
+        let placed = report
+            .install_candidates
+            .iter()
+            .find(|candidate| candidate.source_root.ends_with("-Main"))
+            .expect("the folder has a candidate");
+        assert_eq!(
+            placed.target_strategy,
+            super::README_PLACEMENT_TARGET_STRATEGY,
+            "the loader mirror is replaced by the readme placement"
+        );
+        assert_eq!(
+            placed.file_count, 2,
+            "the whole folder is one root; the runtime DLL stays out of ordinary copies"
+        );
+        assert!(
+            !placed
+                .file_paths
+                .iter()
+                .any(|path| path.ends_with("d3d9.dll")),
+            "loader proxies are runtime content, not ordinary folder files"
+        );
+        assert!(
+            report
+                .context_hints
+                .iter()
+                .any(|hint| hint.contains("loader mirror was dropped"))
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

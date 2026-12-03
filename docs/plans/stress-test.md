@@ -2148,3 +2148,42 @@ this ENB package is still routed to modloader or manual placement, so the
 preset's ini/fx files need the same package-level placement review; the
 runtime installer alone does not make ENB run. Tests 575 unit + 50 smoke;
 clippy 0; gate 397.
+
+### F96. A readme that places a folder in the game folder was diluted into file-level splits (fixed)
+
+After F95, the real Ethmods ENB preset still did not install as its author
+intended. The package ships `-Main/` (enbseries.ini, enblocal.ini,
+`enbseries/…`, `data/timecyc.*`, a proxy `d3d9.dll`) and its `Installation.txt`
+says `Copy the contents the "-Main" in your GTA San Andreas`. Four separate
+gaps kept that from becoming one game-root install:
+
+1. The name was quoted and, in the real file, surrounded by lossy-decoded
+   characters (`�-Main�`); the token matcher saw `�-main�`, not `-Main`.
+2. `normalize_readme_line` turns `-` into a space, so even a clean `-Main`
+   appeared as `main` and matched no candidate.
+3. `has_line_path` matched a one-word candidate as a substring, so `Mod`
+   matched inside `modloader`; this could outrank the correct source and did for
+   wrapper-shaped packages.
+4. "in your GTA San Andreas" named the game, not the root; the root phrase
+   list only knew "game folder"/"gta sa folder" forms.
+
+Parsing now trims punctuation at word edges, compares a candidate's *words*
+(`-Main` → `main`) against normalized prose, matches multi-segment paths only
+as paths (never a one-word name as a substring), and accepts the detected
+game's own display-name aliases (`GTA IV / EFLC` → `gta iv`, `eflc`) as the
+install folder unless a path separator follows. A high-confidence placement
+sentence for a folder the detector mirrored into the loader now collapses that
+folder's split candidates into one whole-folder root at the game root;
+loader-proxy DLLs stay out of the ordinary file list (F95 plans them at the
+root), so the folder root keeps the right kind and the run copies the tree
+with its relative subpaths intact (`-Main/data/timecyc.dat` → `data/timecyc.dat`).
+
+Real evidence: `import … --refresh-roots` on the stress profile produced one
+root `-Main -> . (asi)` (previously three single-file roots, before that a
+`modloader/100_…` mirror); manual payloads fell from 42 to 1 (`-Extra`, a
+genuine option folder); `plan-run` reports `[49] -Main -> . (asi): 44 file(s),
+4.7 MB`; `bootstrap-plan` still names `d3d9.dll` at the game root. The profile
+kept its 65 entries, one ethmods entry enabled, and `review: auto`. Unit tests
+cover quoted/lossy names, the hyphen-word form, game-name aliases,
+subfolder-after-name rejection, and the collapse to one root that excludes the
+proxy. Tests 578 unit + 50 smoke; clippy 0; gate 397.

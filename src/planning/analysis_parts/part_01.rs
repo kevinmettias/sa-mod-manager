@@ -60,6 +60,7 @@ pub(crate) fn analyze_package_with_options(
     // inside one variant can be kept from borrowing its sibling's files.
     add_readme_install_options(&mut report);
     collect_readme_instructions(&mut report);
+    apply_readme_placement_instructions(&mut report);
     attach_readme_archive_destinations(&mut report);
     report.manual_payloads.extend(synthesize_unrecognized_payloads(
         &report.entries,
@@ -1064,8 +1065,17 @@ fn has_readme_injectable_table(text: &str) -> bool
 fn collect_readme_instructions(report: &mut PackageReport)
 {
     let source_candidates = package_source_candidates(report);
-    let adapter = discover_install_at(&report.game_root).map(|install| install.adapter);
-    let line_inputs = ReadmeLineInputs { source_candidates: &source_candidates, adapter };
+    let install = discover_install_at(&report.game_root);
+    let adapter = install.as_ref().map(|install| install.adapter);
+    let game_root_aliases = install
+        .as_ref()
+        .map(|install| game_name_aliases(&install.display_name))
+        .unwrap_or_default();
+    let line_inputs = ReadmeLineInputs {
+        source_candidates: &source_candidates,
+        adapter,
+        game_root_aliases: &game_root_aliases,
+    };
     let mut instructions = Vec::new();
     for document in &report.readme_documents
     {

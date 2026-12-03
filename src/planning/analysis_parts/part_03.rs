@@ -112,6 +112,9 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
         // the delimited form as well.
         || line.contains(&format!("\"{name}\""))
         || line.contains(&format!("'{name}'"))
+        // Normalization strips punctuation, so compare the name's words too:
+        // `-Main` is written `main` in the normalized line.
+        || has_line_phrase(line, &name_words(name))
 }
 
 struct SourceCandidateLine<'a>
@@ -124,6 +127,7 @@ fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
     report: &PackageReport,
+    game_root_aliases: &[String],
 ) -> Option<String>
 {
     if has_gta3_img_mention(line)
@@ -161,7 +165,7 @@ fn infer_target_from_line(
     {
         return Some("audio".to_string());
     }
-    if has_game_root_mention(line)
+    if names_install_folder(line, game_root_aliases)
     {
         if let Some(source) = source
         {
@@ -177,6 +181,55 @@ fn infer_target_from_line(
         return Some(".".to_string());
     }
     return None
+}
+
+const MIN_GAME_NAME_ALIAS_LENGTH: usize = 4;
+
+/// Folder aliases a readme can use for the game's install folder: the detected
+/// game name and each alternative in a combined display name ("GTA IV /
+/// EFLC"). Short aliases are refused so a stray word is not read as the root.
+fn game_name_aliases(display_name: &str) -> Vec<String>
+{
+    let mut aliases = Vec::new();
+    for part in display_name.split('/')
+    {
+        let alias = part.trim().to_ascii_lowercase();
+        if alias.len() < MIN_GAME_NAME_ALIAS_LENGTH
+        {
+            continue;
+        }
+        if !aliases.contains(&alias)
+        {
+            aliases.push(alias);
+        }
+    }
+    return aliases;
+}
+
+fn names_install_folder(line: &str, aliases: &[String]) -> bool
+{
+    return has_game_root_mention(line) || has_game_name_root_mention(line, aliases);
+}
+
+/// "in your GTA San Andreas" names the install folder. The game name must not
+/// be followed by a path separator: "GTA San Andreas\modloader" names a
+/// subfolder, not the root.
+fn has_game_name_root_mention(line: &str, aliases: &[String]) -> bool
+{
+    for alias in aliases
+    {
+        let Some(position) = line.find(alias.as_str()) else {
+            continue;
+        };
+        let rest = line[position + alias.len()..].trim_start();
+        let follows_path = matches!(rest.chars().next(), Some('/') | Some('\\'));
+        if follows_path
+        {
+            continue;
+        }
+        return true;
+    }
+    return false;
 }
 
 fn has_gta3_img_mention(line: &str) -> bool
@@ -858,4 +911,128 @@ fn has_cleo_mention(line: &str) -> bool
 fn has_modloader_mention(line: &str) -> bool
 {
     return line.contains("modloader") || line.contains("mod loader") || line.contains("mod-loader");
+}
+
+/// Target strategy for a folder the author places in the game folder: a direct
+/// managed copy at the game root, not the bootstrap kind a literal "game root"
+/// would select.
+const README_PLACEMENT_TARGET_STRATEGY: &str = "game directory (readme placement)";
+
+/// A high-confidence readme sentence that places a named package folder in the
+/// game folder outranks the detector's loader mirror for that same folder: the
+/// author has said where the folder goes. Only the mirror is replaced — a
+/// component split that routes files somewhere specific keeps its routing, and
+/// a sentence below the auto threshold changes nothing.
+fn apply_readme_placement_instructions(report: &mut PackageReport)
+{
+    let auto_confidence = crate::settings::readme_auto_confidence();
+    let placements: BTreeSet<String> = report
+        .readme_instructions
+        .iter()
+        .filter(|instruction| matches!(instruction.action, ReadmeAction::Copy))
+        .filter(|instruction| instruction.confidence >= auto_confidence)
+        .filter(|instruction| instruction.target.as_deref() == Some("."))
+        .filter_map(|instruction| instruction.source.as_deref())
+        .map(|source| normalize_path(source).to_ascii_lowercase())
+        .collect();
+    if placements.is_empty()
+    {
+        return;
+    }
+    // Only a folder the detector mirrored into the loader needs correcting; a
+    // folder already placed elsewhere agrees with the author.
+    let mirrored_sources: BTreeSet<String> = report
+        .install_candidates
+        .iter()
+        .filter(|candidate| candidate.target_strategy.contains("modloader"))
+        .map(|candidate| normalize_path(&candidate.source_root).to_ascii_lowercase())
+        .filter(|source| placements.contains(source))
+        .collect();
+    if mirrored_sources.is_empty()
+    {
+        return;
+    }
+    // The sentence places the whole folder, so its split candidates (one for
+    // the ASI, one for a config, ...) collapse into one folder root. Otherwise
+    // the split copies only the recognised files and leaves the rest behind.
+    let mut merged: BTreeMap<String, InstallCandidate> = BTreeMap::new();
+    let mut kept = Vec::new();
+    for candidate in std::mem::take(&mut report.install_candidates)
+    {
+        let source = normalize_path(&candidate.source_root).to_ascii_lowercase();
+        if !mirrored_sources.contains(&source)
+        {
+            kept.push(candidate);
+            continue;
+        }
+        let entry = merged.entry(source).or_insert_with(|| InstallCandidate {
+            source_root: candidate.source_root.clone(),
+            target_strategy: String::new(),
+            file_count: 0,
+            total_bytes: 0,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: Vec::new(),
+        });
+        entry.component_paths.extend(candidate.component_paths);
+        entry.notes.extend(candidate.notes);
+        entry.file_paths.extend(candidate.file_paths);
+    }
+    let mut placed = Vec::new();
+    for (_, mut candidate) in merged
+    {
+        candidate.target_strategy = README_PLACEMENT_TARGET_STRATEGY.to_string();
+        candidate.component_paths.remove(&Component::ModLoaderContent);
+        let source_path = normalize_path(&candidate.source_root);
+        candidate.file_paths = report
+            .entries
+            .iter()
+            .filter(|entry| !entry.is_dir)
+            .map(|entry| normalize_path(&entry.path))
+            .filter(|path| {
+                path_is_under_source(path, &source_path) && !is_runtime_payload_path(path)
+            })
+            .collect();
+        candidate.file_count = candidate.file_paths.len();
+        candidate.total_bytes = report
+            .entries
+            .iter()
+            .filter(|entry| !entry.is_dir)
+            .filter(|entry| !is_runtime_payload_path(&normalize_path(&entry.path)))
+            .filter(|entry| path_is_under_source(&normalize_path(&entry.path), &source_path))
+            .map(|entry| entry.size)
+            .sum();
+        placed.push(candidate.source_root.clone());
+        kept.push(candidate);
+    }
+    report.install_candidates = kept;
+    placed.sort();
+    report.context_hints.insert(format!(
+        "readme places {} in the game folder; the loader mirror was dropped",
+        placed.join(", ")
+    ));
+}
+
+fn path_is_under_source(path: &str, source: &str) -> bool
+{
+    let path = path.to_ascii_lowercase();
+    let source = source.to_ascii_lowercase();
+    return path == source || path.starts_with(&format!("{source}/"));
+}
+
+/// Loader proxies and game executables are runtime content a run never copies;
+/// keeping them out of the merged candidate's file list also keeps the folder
+/// root out of the bootstrap kind.
+fn is_runtime_payload_path(path: &str) -> bool
+{
+    let Some(name) = path.rsplit('/').next() else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
+    return crate::constants::loader_proxy_file_names()
+        .iter()
+        .any(|known| *known == name)
+        || crate::constants::game_executable_names()
+            .iter()
+            .any(|known| *known == name);
 }

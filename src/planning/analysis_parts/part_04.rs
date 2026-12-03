@@ -99,8 +99,40 @@ fn has_line_path(line_path: LinePath<'_>) -> bool
     {
         return true;
     }
+    // Only a multi-segment path can be written with spaces between its
+    // segments. A one-word name must be a whole token: "mod" is not present
+    // because the line says "modloader".
+    if !path.contains('/')
+    {
+        return false;
+    }
     let path_words = path.replace('/', " ");
     return line.contains(&path_words);
+}
+
+/// A folder name as it appears in normalized prose: its alphanumeric words
+/// joined by single spaces. Normalization drops punctuation such as the leading
+/// dash in `-Main`, so matching the raw name would miss it.
+fn name_words(name: &str) -> String
+{
+    return name
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+}
+
+fn has_line_phrase(line: &str, phrase: &str) -> bool
+{
+    if phrase.is_empty()
+    {
+        return false;
+    }
+    if line == phrase || line.starts_with(&(phrase.to_string() + " "))
+    {
+        return true;
+    }
+    return line.contains(&format!(" {phrase} ")) || line.ends_with(&format!(" {phrase}"));
 }
 
 struct LinePath<'a>
@@ -1208,7 +1240,23 @@ fn has_line_token(needle: LineNeedle<'_>) -> bool
 {
     let line = needle.line;
     let token = needle.needle;
-    return line.split_whitespace().any(|part| part == token) || line.contains(&format!(" {token} "));
+    return line
+        .split_whitespace()
+        .map(trim_name_edges)
+        .any(|part| part == token)
+        || line.contains(&format!(" {token} "));
+}
+
+/// Strip quotes and punctuation from a word's edges so a quoted folder name
+/// still matches: readmes write `"models"`, `'models'`, `(models)` and, in a
+/// file decoded from a legacy codepage, `�models�`. Dots, dashes and
+/// underscores stay: they are part of folder names such as `-Main` or
+/// `v1.0.2`.
+fn trim_name_edges(part: &str) -> &str
+{
+    return part.trim_matches(|character: char| {
+        !(character.is_alphanumeric() || character == '_' || character == '-' || character == '.')
+    });
 }
 
 fn list_folder_entries_inner(

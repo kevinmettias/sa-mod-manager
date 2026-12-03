@@ -184,6 +184,11 @@ assembled on the command line can be replayed from the UI.
 Next slice for E2: recognizing ENB's non-`=` files (e.g. `enblocal.ini` is
 plain ini but `enbseries.ini` uses `[SECTION]` + `KeyValues` rows already
 covered) for the same mix flow, and exercising the new form interactively.
+Placement landed: a high-confidence readme that says "copy the contents of X
+in your GTA San Andreas" now makes X one game-root folder root, even when the
+detector had mirrored it into `modloader/`. The real Ethmods preset installs
+`-Main` to the root (44 files) with its proxy DLL planned separately at the
+root (F96).
 
 ### E3. Asset picking and texture-pack remixing (in scope now, file-level first)
 
