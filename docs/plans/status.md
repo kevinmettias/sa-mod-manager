@@ -3854,3 +3854,12 @@ without a refresh. Sweep: 49/65 entries reproduce (11 live folders, 5
 unpreviewable). Tests 626 unit + 52 smoke; clippy 0; gate 397. The live-folder
 roots-only refresh is designed but not implemented (recorded in
 stress-test.md under the live-folder proposal).
+
+A live folder that already backs an imported mod can no longer be re-imported
+into the library: the import is refused with the mod id and in-place guidance,
+so the live content and its stored roots are never duplicated. The preview now
+names the stored mod, checks each enabled root's source inside the live folder,
+and never suggests a refresh. The drift comparison moved to
+`workspace/live_package.rs`. Tests 626 unit + 53 smoke; clippy 0; gate 397.
+The roots-only refresh remains proposed, blocked on preserving the identity
+root when a fresh analysis would relocate it.

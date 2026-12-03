@@ -21,260 +21,35 @@ pub(crate) fn preview_import(
 ) -> Result<(), AppError>
 {
     let prepared = prepare_import(package, options, include_all_options)?;
+    let live = super::live_package::package_is_live_inside_game(
+        &options.game_root,
+        &prepared.plan.package,
+    );
+    if live
+    {
+        println!(
+            "note: this is a live folder; the fresh analysis below is not applied automatically"
+        );
+    }
     print_install_plan(&prepared.plan);
-    print_root_drift(
+    super::live_package::print_root_drift(
         &prepared.plan,
         &prepared.report.option_groups,
         &options.game_root,
     );
     print_recovered_manual_steps(&prepared.report, &prepared.plan);
+    if live
+    {
+        println!(
+            "dry run: nothing extracted or written; this is a live folder, so a run deploys it in place and import never copies it"
+        );
+        return Ok(());
+    }
     println!(
         "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
     );
     return Ok(());
-}
-
-/// Whether the previewed roots match the mod's stored config, and exactly how
-/// they differ. An import with `--refresh-roots` is only meaningful when the
-/// preview says something changed.
-fn print_root_drift(plan: &InstallPlan, option_groups: &[String], game_root: &Path)
-{
-    if package_is_live_inside_game(game_root, &plan.package)
-    {
-        println!(
-            "roots: the package is a live folder inside the game; a refresh can copy it into the library and duplicate the folder — review before adopting"
-        );
-        return;
-    }
-    let config_path = state_directory(game_root)
-        .join("mods")
-        .join(&plan.package_id)
-        .join("mod.json");
-    if !config_path.exists()
-    {
-        println!("roots: new package (no stored mod.json)");
-        return;
-    }
-    let Ok(config) = read_mod_config_json(&config_path) else {
-        println!("roots: stored mod.json could not be read; not compared");
-        return;
-    };
-    let drift = root_drift(&stored_root_pairs(&config), &planned_root_pairs(plan, game_root));
-    if drift.is_empty()
-    {
-        println!("roots: match the stored config");
-        return;
-    }
-    println!("roots: differ from the stored config");
-    for (source, target) in &drift.added
-    {
-        println!("  added: {source} -> {target}");
-    }
-    for (source, target) in &drift.removed
-    {
-        println!("  removed: {source} -> {target}");
-    }
-    for (source, old, new) in &drift.changed
-    {
-        println!("  changed: {source}: {old} => {new}");
-    }
-    if drift.removed.is_empty()
-    {
-        return;
-    }
-    let includes = suggested_includes(option_groups, &drift.removed);
-    if includes.is_empty()
-    {
-        println!(
-            "roots: the removals are a plan change, not a missing option; review them before refreshing"
-        );
-        return;
-    }
-    println!("roots: a refresh without the right selection would remove the roots above");
-    for include in includes
-    {
-        println!("  keep it with: --include \"{include}\"");
-    }
-}
-
-/// The option paths that would re-select the stored roots the preview skipped.
-/// A stored root under an option needs that option included; the deepest
-/// matching option is the smallest selection that keeps it.
-fn suggested_includes(
-    option_groups: &[String],
-    removed: &[(String, String)],
-) -> BTreeSet<String>
-{
-    let mut includes = BTreeSet::new();
-    for (source, _) in removed
-    {
-        let source = source.to_ascii_lowercase();
-        let mut best: Option<&String> = None;
-        for option in option_groups
-        {
-            let option_lower = option.to_ascii_lowercase();
-            let selects = source == option_lower
-                || source.starts_with(&(option_lower.clone() + "/"));
-            if !selects
-            {
-                continue;
-            }
-            let deeper = best
-                .map(|current| option.matches('/').count() > current.matches('/').count())
-                .unwrap_or(true);
-            if deeper
-            {
-                best = Some(option);
-            }
-        }
-        if let Some(option) = best
-        {
-            includes.insert(option.clone());
-        }
-    }
-    return includes;
-}
-
-struct RootDrift
-{
-    added: Vec<(String, String)>,
-    removed: Vec<(String, String)>,
-    changed: Vec<(String, String, String)>,
-}
-
-impl RootDrift
-{
-    fn is_empty(&self) -> bool
-    {
-        return self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty();
-    }
-}
-
-fn stored_root_pairs(config: &ModConfigJson) -> Vec<(String, String)>
-{
-    return config
-        .install_roots
-        .iter()
-        .filter(|root| root.enabled)
-        .map(|root| (root_key(&root.source), root_key(&root.target)))
-        .collect();
-}
-
-fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, String)>
-{
-    return plan
-        .operations
-        .iter()
-        .map(|operation| {
-            let target = operation
-                .target_root
-                .strip_prefix(game_root)
-                .map(|relative| relative.display().to_string())
-                .unwrap_or_else(|_| operation.target_root.display().to_string());
-            return (root_key(&operation.source_root), root_key(&target));
-        })
-        .collect();
-}
-
-/// Whether the package being previewed is a live folder inside the game (an
-/// adopted mod) rather than an archive or library source.
-fn package_is_live_inside_game(game_root: &Path, package: &Path) -> bool
-{
-    let root = game_root
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
-    let package = package
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
-    let root = root.trim_end_matches('/');
-    return package == root || package.starts_with(&(root.to_string() + "/"));
-}
-
-fn root_key(path: &str) -> String
-{
-    let normalized = normalize_path(path).replace('\\', "/");
-    let trimmed = normalized.trim_end_matches('/');
-    if trimmed.is_empty()
-    {
-        return ".".to_string();
-    }
-    return trimmed.to_ascii_lowercase();
-}
-
-/// Pairwise drift by source: a source only on one side is added/removed; a
-/// source on both sides with different targets is changed.
-fn root_drift(stored: &[(String, String)], planned: &[(String, String)]) -> RootDrift
-{
-    let mut stored_by_source: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for (source, target) in stored
-    {
-        stored_by_source
-            .entry(source.as_str())
-            .or_default()
-            .insert(target.as_str());
-    }
-    let mut planned_by_source: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for (source, target) in planned
-    {
-        planned_by_source
-            .entry(source.as_str())
-            .or_default()
-            .insert(target.as_str());
-    }
-    let mut sources: BTreeSet<&str> = BTreeSet::new();
-    sources.extend(stored_by_source.keys());
-    sources.extend(planned_by_source.keys());
-    let mut drift = RootDrift {
-        added: Vec::new(),
-        removed: Vec::new(),
-        changed: Vec::new(),
-    };
-    for source in sources
-    {
-        let stored_targets: BTreeSet<&str> = stored_by_source
-            .get(source)
-            .cloned()
-            .unwrap_or_default();
-        let planned_targets: BTreeSet<&str> = planned_by_source
-            .get(source)
-            .cloned()
-            .unwrap_or_default();
-        if stored_targets.is_empty()
-        {
-            for target in planned_targets
-            {
-                drift.added.push((source.to_string(), target.to_string()));
-            }
-            continue;
-        }
-        if planned_targets.is_empty()
-        {
-            for target in stored_targets
-            {
-                drift.removed.push((source.to_string(), target.to_string()));
-            }
-            continue;
-        }
-        if stored_targets != planned_targets
-        {
-            drift.changed.push((
-                source.to_string(),
-                join_targets(&stored_targets),
-                join_targets(&planned_targets),
-            ));
-        }
-    }
-    return drift;
-}
-
-fn join_targets(targets: &BTreeSet<&str>) -> String
-{
-    return targets.iter().copied().collect::<Vec<_>>().join(", ");
 }
 
 /// Analyze a package and build the plan a real import would persist. All
@@ -368,6 +143,7 @@ pub(crate) fn import_package_with_options(
     let report = prepared.report;
     let plan = prepared.plan;
     let package_id = plan.package_id.clone();
+    super::live_package::refuse_live_reimport(&options.game_root, package, &package_id)?;
     let library_root = state_directory(&options.game_root)
         .join("library")
         .join(&package_id);
@@ -692,6 +468,9 @@ fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
 mod tests
 {
     use super::*;
+    use crate::workspace::live_package::{
+        package_is_live_inside_game, root_drift, root_key, suggested_includes,
+    };
 
     #[test]
     fn openiv_assembly_is_recognized()

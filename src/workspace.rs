@@ -24,6 +24,7 @@ mod import;
 mod infrastructure;
 mod instances;
 mod integrity;
+mod live_package;
 mod load_order;
 mod load_order_export;
 mod membership;

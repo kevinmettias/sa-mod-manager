@@ -3568,24 +3568,52 @@ Sweep: 49 of the SA profile's 65 entries reproduce their stored roots; 11 are
 live folders and 5 cannot be previewed. Tests 626 unit + 52 smoke; clippy 0;
 gate 397.
 
+### F147. A live folder could be re-imported and copied over itself
+
+Eleven SA mods are adopted live folders: their stored config's `package` and
+roots point at the folder under the game. Re-importing one ran the normal
+staging path — copy the live folder into `library/<id>/source`, rewrite the
+config — leaving a second managed revision beside the live one. The preview
+only printed a caution and suppressed the root comparison, so a stale or
+missing source was invisible.
+
+An import of a live folder now looks up the stored config whose `package` is
+exactly that path (case and trailing separators ignored). If one exists, the
+import is refused with the mod id and guidance to manage it in place
+(`adopt`/`dev-link`) or import the original archive; a first import of a folder
+with no stored config still copies. The preview names the stored mod, reports
+each enabled root, and flags a root whose source no longer exists in the live
+folder; it states that runs deploy in place and never suggests a refresh.
+Evidence: Gravity Fix and SkyGfx previews report their stored root and present
+sources; a second Gravity Fix import is refused without touching the library.
+An integration test covers the first import, the refusal without re-staging,
+the stored-root preview, and a missing source.
+
+The drift comparison and live-package reporting now live in
+`workspace/live_package.rs` rather than the import file, so the in-place
+policy has its own module. Sweep unchanged: 49/65 entries reproduce. Tests 626
+unit + 53 smoke; clippy 0; gate 397.
+
 ### Proposed. A roots-only refresh for live-folder mods
 
-Not implemented. Investigation (read-only) found the safe shape: an adopted
-live mod can be modelled in place the way `dev-link` already does — `package`
-and `source_root` both name the live folder, and the root that covers the
-package targets that same folder, which the run planner already reports as
+The safe half is implemented (F147): a live folder that already backs a mod
+cannot be re-imported into the library, and the preview reports its stored
+roots. The roots-only writer is still proposed. Investigation found the shape:
+an adopted live mod can be modelled in place the way `dev-link` already does —
+`package` and `source_root` both name the live folder, and the root that covers
+the package targets that same folder, which the run planner already reports as
 already-present instead of copying. A live-aware `import --refresh-roots`
-could then analyse the folder, require that the stored config's `package`
-matches it exactly (refusing on no match or several), write `target`/`kind` and
-`generated_roots` while preserving `review`, hand notes, hand options, unknown
-fields and per-root toggles, and leave the library copy and its import manifest
-untouched. Two invariants must hold before it is trusted: the fresh plan must
-not relocate the root that covers the package (otherwise refuse rather than
-duplicate user content), and library integrity/preflight must not demand a
-re-import for configs whose source is a live folder. Tests would cover the
-metadata-preserving merge, the no-match refusal, no library writes, and the
-identity/no-copy run behaviour. The dry-run's blanket live-folder caution stays
-until that lands.
+could then analyse the folder and write `target`/`kind` and `generated_roots`
+while preserving `review`, hand notes, hand options, unknown fields and per-root
+toggles, leaving the library copy and import manifest untouched. The blocker
+that must be solved first: a fresh analysis can propose a different layout, not
+a correction — Gravity Fix's fresh plan moves its `CLEO` folder to the game's
+`CLEO/`, while its stored identity root is what currently loads — so the
+refresh must preserve the identity root covering the package and refuse when
+the fresh plan would relocate it. Library integrity/preflight must also not
+demand a re-import for configs whose source is a live folder. Tests would cover
+the metadata-preserving merge, the relocation refusal, no library writes, and
+the identity/no-copy run behaviour.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

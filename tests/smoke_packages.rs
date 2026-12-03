@@ -1065,3 +1065,70 @@ fn a_quoted_destination_after_your_is_not_a_source()
         .starts_with("modloader/100_"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A live folder that already backs a mod deploys in place. Importing it a
+/// second time must not copy the folder into the library (a second managed
+/// revision beside it); the preview reports the stored roots and never invites
+/// a refresh that would relocate or duplicate the folder.
+#[test]
+fn a_live_folder_mod_is_not_copied_into_the_library_again()
+{
+    let root = temp_root("live-folder-guard");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let live = root.join("modloader").join("Live Mod");
+    fs::create_dir_all(&live).expect("create live folder");
+    fs::write(live.join("live.cs"), b"script").expect("write live file");
+    // The first import of a live folder is allowed and copies it into the library.
+    run(&root, &["import", &live.display().to_string(), "--game", &game]);
+    let copied = root
+        .join(".sa-mod-manager")
+        .join("library")
+        .join("live_mod")
+        .join("source")
+        .join("live.cs");
+    assert_eq!(fs::read(&copied).expect("read copied"), b"script");
+
+    fs::write(live.join("live.cs"), b"edited").expect("edit live file");
+    let failure = run_expect_failure(&root, &["import", &live.display().to_string(), "--game", &game]);
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("live folder of the imported mod"), "{message}");
+    assert_eq!(
+        fs::read(&copied).expect("read copied"),
+        b"script",
+        "the library copy is not re-staged"
+    );
+
+    let preview = run(
+        &root,
+        &["import", &live.display().to_string(), "--game", &game, "--dry-run"],
+    );
+    let preview = String::from_utf8_lossy(&preview.stdout);
+    assert!(preview.contains("deploy it in place"), "{preview}");
+    assert!(preview.contains("mod `live_mod`"), "{preview}");
+    assert!(!preview.contains("--refresh-roots"), "{preview}");
+
+    // A stored root whose source no longer exists in the live folder is named.
+    let config_path = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("live_mod")
+        .join("mod.json");
+    let config_text = fs::read_to_string(&config_path).expect("read config");
+    let mut config: serde_json::Value =
+        serde_json::from_str(&config_text).expect("parse config");
+    config["install_roots"][0]["source"] = serde_json::Value::String("gone".to_string());
+    fs::write(
+        &config_path,
+        serde_json::to_string_pretty(&config).expect("serialize config"),
+    )
+    .expect("write config");
+    let preview = run(
+        &root,
+        &["import", &live.display().to_string(), "--game", &game, "--dry-run"],
+    );
+    let preview = String::from_utf8_lossy(&preview.stdout);
+    assert!(preview.contains("missing source: gone"), "{preview}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
