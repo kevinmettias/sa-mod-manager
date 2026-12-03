@@ -1386,3 +1386,70 @@ fn conditional_readme_advice_is_not_stored_as_a_named_conflict()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_wrap_exported_by_the_manager_imports_back_with_its_root_kinds()
+{
+    // The exporter writes TargetKind's spelling (`direct-managed`); the wrap
+    // reader used to reject it, so a manager-made wrap could not be re-imported.
+    let source_root = temp_root("wrap-export");
+    fs::write(source_root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = source_root.display().to_string();
+    run(&source_root, &["init", "--game", &game]);
+    let source = source_root.join("sources").join("wrapped");
+    fs::create_dir_all(source.join("payload")).expect("create source");
+    fs::write(source.join("payload").join("loader.dll"), b"dll").expect("write payload");
+    fs::write(source.join("payload").join("hook.net.dll"), b"dll").expect("write payload");
+    let state = source_root.join(".sa-mod-manager");
+    fs::create_dir_all(state.join("mods").join("wrapped")).expect("create mod dir");
+    let config_path = state.join("mods").join("wrapped").join("mod.json");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"wrapped","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload/loader.dll","target":".","kind":"direct-managed","enabled":true,"optional":false}},{{"source":"payload/hook.net.dll","target":"scripts","kind":"scripts","enabled":true,"optional":false}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write config");
+    let package = source_root.join("wrapped.wrap");
+    run(
+        &source_root,
+        &[
+            "wrap",
+            "export",
+            "wrapped",
+            "--output",
+            package.to_str().expect("path"),
+            "--game",
+            &game,
+        ],
+    );
+
+    let import_root = temp_root("wrap-import");
+    fs::write(import_root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let import_game = import_root.display().to_string();
+    run(&import_root, &["init", "--game", &import_game]);
+    run(
+        &import_root,
+        &[
+            "import",
+            package.to_str().expect("path"),
+            "--game",
+            &import_game,
+        ],
+    );
+    let info = run(
+        &import_root,
+        &["mod", "info", "wrapped", "--game", &import_game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let kinds: Vec<&str> = info["roots"]
+        .as_array()
+        .expect("roots")
+        .iter()
+        .filter_map(|root| root["kind"].as_str())
+        .collect();
+    assert_eq!(kinds, vec!["direct-managed", "scripts"], "{kinds:?}");
+    fs::remove_dir_all(&source_root).expect("remove fixture");
+    fs::remove_dir_all(&import_root).expect("remove fixture");
+}

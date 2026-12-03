@@ -4176,3 +4176,9 @@ undecided `.oiv` targets hold it at attention and are counted in the detail. On
 the real GTA V profile it reads "120 shared external-tool target(s), 120
 undecided" beside the file-conflict counts; IV/SA text is unchanged. Tests 670
 unit + 67 smoke; clippy 0; gate 397.
+
+A wrap exported by the manager now imports back: the reader validates and maps
+root kinds through one parser that accepts the exporter's `direct-managed` and
+`scripts` spellings. Real SR3 Female Nude round-trips with its six roots and two
+option groups; a smoke test covers both kinds. Tests 670 unit + 68 smoke;
+clippy 0; gate 397.

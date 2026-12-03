@@ -406,26 +406,7 @@ fn has_parent_segment(value: &str) -> bool
 
 fn validate_wrap_kind(manifest_path: &str, idx: usize, kind: &str) -> Result<(), AppError>
 {
-    let normalized = kind.to_ascii_lowercase();
-    return if matches!(
-        normalized.as_str(),
-        "modloader"
-            | "cleo"
-            | "cleo_text"
-            | "cleo_plugins"
-            | "cleo_plugin"
-            | "cleo_modules"
-            | "cleo_module"
-            | "cleo_saves"
-            | "cleo_save"
-            | "asi"
-            | "plugin"
-            | "bootstrap"
-            | "runtime"
-            | "direct"
-            | "directmanaged"
-            | "direct_managed"
-    )
+    return if target_kind_from_manifest(kind).is_some()
     {
         Ok(())
     }
@@ -486,27 +467,30 @@ fn manifest_install_root_from_json(root: WrapInstallRootFile) -> ManifestInstall
     return ManifestInstallRoot {
         source: normalize_path(&root.source),
         target: normalize_path(&root.target),
-        kind: target_kind_from_manifest(&root.kind),
+        kind: target_kind_from_manifest(&root.kind).unwrap_or(TargetKind::ModLoader),
         optional: root.optional,
         enabled: root.enabled,
         notes: root.notes,
     };
 }
 
-fn target_kind_from_manifest(kind: &str) -> TargetKind
+fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
 {
     return match kind.to_ascii_lowercase().as_str()
     {
-        "cleo" => TargetKind::Cleo,
-        "cleo_text" => TargetKind::CleoText,
-        "cleo_plugins" | "cleo_plugin" => TargetKind::CleoPlugin,
-        "cleo_modules" | "cleo_module" => TargetKind::CleoModules,
-        "cleo_saves" | "cleo_save" => TargetKind::CleoSaves,
-        "asi" | "plugin" => TargetKind::Asi,
-        "scripts" | "script" => TargetKind::Scripts,
-        "bootstrap" | "runtime" => TargetKind::Bootstrap,
-        "direct" | "directmanaged" | "direct_managed" => TargetKind::DirectManaged,
-        _ => TargetKind::ModLoader,
+        "modloader" => Some(TargetKind::ModLoader),
+        "cleo" => Some(TargetKind::Cleo),
+        "cleo_text" => Some(TargetKind::CleoText),
+        "cleo_plugins" | "cleo_plugin" => Some(TargetKind::CleoPlugin),
+        "cleo_modules" | "cleo_module" => Some(TargetKind::CleoModules),
+        "cleo_saves" | "cleo_save" => Some(TargetKind::CleoSaves),
+        "asi" | "plugin" => Some(TargetKind::Asi),
+        "scripts" | "script" => Some(TargetKind::Scripts),
+        "bootstrap" | "runtime" => Some(TargetKind::Bootstrap),
+        "direct" | "directmanaged" | "direct_managed" | "direct-managed" => {
+            Some(TargetKind::DirectManaged)
+        }
+        _ => None,
     };
 }
 

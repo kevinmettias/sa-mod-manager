@@ -4461,6 +4461,24 @@ targets.
 
 Tests 670 unit + 67 smoke; clippy 0; gate 397.
 
+### F192. The manager could not import a wrap it had exported
+
+`wrap export` writes each root's kind with `TargetKind`'s spelling. For
+`direct-managed` roots (26 of the real GTA IV profile's roots use it) the wrap
+reader rejected the manifest — `install_roots[0].kind is unsupported:
+direct-managed` — and `scripts` was missing from the allowlist too. Re-importing
+the real Saints Row 3 Female Nude wrap failed outright.
+
+The reader now has one kind parser (`target_kind_from_manifest`) that both
+validates and maps every spelling the exporter can write, including
+`direct-managed` and `scripts`; the separate allowlist is gone. Verified
+end-to-end on the real SR3 package: the exported wrap imports back with its six
+`direct-managed` roots, two option groups and one manual step. A smoke test
+exports a wrap with `direct-managed` and `scripts` roots and re-imports it,
+asserting both kinds survive.
+
+Tests 670 unit + 68 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
