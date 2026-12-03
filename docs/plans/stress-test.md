@@ -2826,3 +2826,40 @@ No code changed this tick; the SA gate summary remains `3 ok, 4 attention,
 1 blocked, 3 manual, 0 unknown` with the single alsoft.ini conflict. The
 remaining archive drifts (Prop Vehicles, Urbanize, Real Vehicle Sounds) are
 content changes that still need their own read before adoption.
+
+### F121. A "CLEO and modloader folders" sentence was read as copying one folder into CLEO
+
+Urbanize's readme says `Extract the "CLEO" and "modloader" folders to your GTA
+SA folder. Does not edit any game files.` The parser produced one instruction,
+`modloader -> CLEO`, and the plan split `CLEO/Urbanize/*` into `CLEO/` while
+copying the whole `modloader` folder into `CLEO` — the opposite of the
+sentence. Three general mechanisms were wrong:
+
+1. Multi-folder expansion only recognized asset folders (models/data/anim/…),
+   not loader folders quoted as sources. It now includes quoted `CLEO` and
+   `modloader` names, and a game-root destination ("to your GTA SA folder")
+   wins over a loader word that merely names a source. Each folder keeps the
+   name the author gave it.
+2. A confirmed folder root did not collapse splits that all landed at the same
+   target, because the old rule treated any split inside the target as "more
+   precise". It now keeps a split only when it routes part of the folder
+   *deeper*; equal-target splits are flattened by the split and are absorbed
+   by the folder copy.
+3. The author-source option override (F110) only handled a single quoted
+   source. It now removes every quoted, non-alternative ("or"/"ou"),
+   non-optional ("optional/opcional/extras") instructed source from the option
+   groups, including option groups inside that folder — the author's named
+   folder is the install. A quoted `"or"` alternative keeps its option
+   grouping.
+
+Real evidence: Urbanize now plans `CLEO -> <game>/CLEO` (215 files, 7.9 MB)
+and `modloader -> <game>/modloader/100_sa_urbanize_12-25_final_1` (18 files,
+6.1 MB), each carrying the readme sentence as evidence; per-subfolder splits
+and the `modloader -> CLEO` operation are gone.
+
+Not refreshed: the stored profile selected `(settings)/2- Medium (default)`,
+whose CLEO settings now classify as a root-level ASI config rather than a CLEO
+overlay; refreshing would either drop that stored selection or add a stray ini
+at the game root. The config-follows-plugin targeting for CLEO settings needs
+its own review. Tests: multi-loader roots and quoted alternatives (604 unit +
+50 smoke; clippy 0; gate 397).

@@ -3553,3 +3553,16 @@ whose only drift was the target rename. Both were refreshed with EN, keep
 `review: auto`, keep their profile entries (loads 25 and 27), and their dry
 runs now match. Coverage updated to 9 awaiting review; remaining archive drifts
 are content changes still under review.
+
+Urbanize's "Extract the "CLEO" and "modloader" folders to your GTA SA folder"
+is now read as two whole loader roots. Multi-folder expansion includes quoted
+loader folders; a game-root phrase outranks a loader word that names a source;
+confirmed folder roots absorb same-target splits (only deeper routes stay
+split); and the author-source override covers every quoted, non-"or",
+non-optional instructed source and removes descendant option groups. Real
+evidence: the plan is `CLEO -> <game>/CLEO` (215 files, 7.9 MB) plus
+`modloader -> modloader/100_sa_urbanize_12-25_final_1` (18 files, 6.1 MB) with
+readme evidence, instead of `modloader -> CLEO` and flattened subfolders. The
+package was not refreshed: the stored `(settings)/2- Medium (default)`
+selection now classifies as a root-level ASI config, which needs a separate
+config-follows-plugin review. Tests 604 unit + 50 smoke; clippy 0; gate 397.

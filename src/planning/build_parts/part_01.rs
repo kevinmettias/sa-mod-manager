@@ -410,9 +410,15 @@ fn should_push_readme_operation(
                     || source_strictly_contains(&source, operation_source);
             })
             .collect();
-        let all_inside_target = overlapping
-            .iter()
-            .all(|index| collections.operations[*index].target_root.starts_with(&target_root));
+        // A split that routes part of the folder *deeper* than the named
+        // target (a script into CLEO/cleo_text) is more precise and stands.
+        // Splits that all land at the named target itself flatten the
+        // folder's own structure, so the folder copy wins instead.
+        let deeper_route = overlapping.iter().any(|index| {
+            let operation_target = &collections.operations[*index].target_root;
+            return operation_target.starts_with(&target_root)
+                && !same_target_root(operation_target, &target_root);
+        });
         // A coarse detector root (a language wrapper) may own only files that
         // actually sit inside the author's folder. Then the named folder
         // covers that operation's payload too, and it is not a competing root.
@@ -425,7 +431,7 @@ fn should_push_readme_operation(
         });
         let names_one_folder = !overlapping.is_empty()
             && !source_is_a_file(&source, &context.report.entries)
-            && !all_inside_target
+            && !deeper_route
             && (contained.len() == overlapping.len() || payload_covered);
         if names_one_folder
         {

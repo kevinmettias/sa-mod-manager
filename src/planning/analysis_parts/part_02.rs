@@ -391,7 +391,25 @@ fn readme_multi_folder_instructions(
     {
         return Vec::new();
     }
-    let folders = asset_folders_named_in_line(lower);
+    let mut folders = asset_folders_named_in_line(lower);
+    // Loader folders listed as *sources* ("Extract the "CLEO" and "modloader"
+    // folders to your GTA SA folder") join the expansion. A loader word after
+    // a destination preposition ("to "modloader" folder") is a destination and
+    // is already skipped by the quoted-folder scan.
+    for quoted in quoted_source_names_in_text(context.original.trim())
+    {
+        let words = name_words(&quoted.to_ascii_lowercase());
+        let loader = match words.as_str()
+        {
+            "cleo" => "cleo",
+            "modloader" => "modloader",
+            _ => continue,
+        };
+        if !folders.contains(&loader)
+        {
+            folders.push(loader);
+        }
+    }
     if folders.len() < 2
     {
         return Vec::new();
@@ -421,7 +439,9 @@ fn readme_multi_folder_instructions(
         let target = match &inherited
         {
             MultiFolderTarget::Named(name) => name.clone(),
-            MultiFolderTarget::KeepFolderName => file_name(&source).to_string(),
+            // Each folder keeps the name the author gave it; a loader folder
+            // named CLEO/modloader therefore lands at the loader's own tree.
+            MultiFolderTarget::KeepFolderName => folder.to_string(),
             MultiFolderTarget::Unknown => return Vec::new(),
         };
         let source_option = Some(source.clone());
@@ -447,6 +467,13 @@ fn readme_multi_folder_instructions(
 
 fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
 {
+    // "Extract the CLEO and modloader folders to your GTA SA folder": both
+    // loader words are sources, and the sentence states the game folder. The
+    // explicit destination wins over a loader word that merely names a source.
+    if names_install_folder(line, aliases)
+    {
+        return MultiFolderTarget::KeepFolderName;
+    }
     if has_modloader_mention(line)
     {
         return MultiFolderTarget::Named("modloader".to_string());
@@ -454,10 +481,6 @@ fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
     if has_cleo_mention(line)
     {
         return MultiFolderTarget::Named("CLEO".to_string());
-    }
-    if names_install_folder(line, aliases)
-    {
-        return MultiFolderTarget::KeepFolderName;
     }
     return MultiFolderTarget::Unknown;
 }

@@ -1203,19 +1203,44 @@ fn apply_readme_author_sources(report: &mut PackageReport)
         .filter(|instruction| matches!(instruction.action, ReadmeAction::Copy))
         .filter(|instruction| instruction.confidence >= auto_confidence)
         .filter(|instruction| instruction_names_a_quoted_source(instruction))
+        .filter(|instruction| !instruction_lists_alternatives(&instruction.text))
+        .filter(|instruction| !instruction_mentions_optional_content(&instruction.text))
         .filter_map(|instruction| instruction.source.as_deref())
         .map(|source| normalize_path(source).to_ascii_lowercase())
         .collect();
-    if sources.len() != 1
+    if sources.is_empty()
     {
         return;
     }
-    let Some(source) = sources.into_iter().next() else {
-        return;
-    };
-    report
-        .option_groups
-        .retain(|option| normalize_path(option).to_ascii_lowercase() != source);
+    // The author's named folder is the install; option groups that are the
+    // folder itself or live inside it are alternatives of its contents, not of
+    // the folder as a whole.
+    report.option_groups.retain(|option| {
+        let option = normalize_path(option).to_ascii_lowercase();
+        return !sources.iter().any(|source| {
+            return option == *source || option.starts_with(&(source.clone() + "/"));
+        });
+    });
+}
+
+/// A sentence offering optional content ("optional urbanizations", Portuguese
+/// "opcionais", an "extras" folder) is a choice, not the package install; its
+/// quoted source must not be taken out of the option list.
+fn instruction_mentions_optional_content(text: &str) -> bool
+{
+    let lowered = format!(" {} ", text.to_ascii_lowercase());
+    return [" optional", " opcional", " opcionais", " extras", " extra ", " bonus", " bônus"]
+        .iter()
+        .any(|word| lowered.contains(word));
+}
+
+/// A sentence choosing between quoted alternatives ("Extract the "2K" or "4K"
+/// folder") must keep the alternative grouping; an "and" list is cumulative
+/// ("Extract the "CLEO" and "modloader" folders to your GTA SA folder").
+fn instruction_lists_alternatives(text: &str) -> bool
+{
+    let lowered = format!(" {} ", text.to_ascii_lowercase());
+    return lowered.contains(" or ") || lowered.contains(" ou ");
 }
 
 /// Whether the sentence explicitly quotes the folder it names. Prose that
@@ -1341,4 +1366,58 @@ fn relative_to_source(path: &str, source: &str) -> String
         .strip_prefix(&(source.clone() + "/"))
         .unwrap_or(&path);
     return relative.to_ascii_lowercase();
+}
+
+/// Every quoted name the sentence presents as a source: quoted spans whose
+/// preceding words are not a destination preposition ("to \"modloader\" folder"
+/// is a destination). The sentence must also say "folder(s)" or "directory"
+/// for the names to be folder sources; callers decide.
+fn quoted_source_names_in_text(text: &str) -> Vec<String>
+{
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut names = Vec::new();
+    let mut index = 0;
+    while index < characters.len()
+    {
+        if !is_quote_character(characters[index])
+        {
+            index += 1;
+            continue;
+        }
+        let quote = characters[index];
+        let open = index;
+        index += 1;
+        let mut close = None;
+        while index < characters.len()
+        {
+            if characters[index] == quote
+            {
+                close = Some(index);
+                break;
+            }
+            index += 1;
+        }
+        let Some(close) = close else {
+            return names;
+        };
+        index = close + 1;
+        let before = characters[..open]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if is_after_destination_preposition(&before)
+        {
+            continue;
+        }
+        let name = characters[open + 1..close]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_string();
+        if !name.is_empty()
+        {
+            names.push(name);
+        }
+    }
+    return names;
 }
