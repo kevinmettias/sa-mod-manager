@@ -15,13 +15,14 @@ support bundle embeds the same report as `gate.json`. Status meanings: `ok`,
 
 | Game | Profile | ok | attention | blocked | manual | unknown | Notes |
 |---|---|---|---|---|---|---|---|
-| GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 9 awaiting review, 45 manual steps, 1 conflict; 9 runtime files, 1 missing (`d3d9.dll`, doctor warns; the ENB preset now installs its folder at the game root); deploy+restore recorded |
-| GTA IV / EFLC | stress-test | 3 | 4 | 1 | 3 | 0 | review-gated img-packs block preflight; 6 runtime files present (2 differ between providers); deploy+restore recorded |
-| GTA V | stress-test | 4 | 3 | 1 | 3 | 0 | review-gated packages; OpenIV steps manual; deploy+restore recorded |
-| Saints Row 2 | stress-test | 6 | 2 | 0 | 3 | 0 | Juiced/runtime checks drive attention; no blockers; deploy+restore recorded |
-| Saints Row 3 (original) | stress-test | 7 | 1 | 0 | 3 | 0 | small profile; runtime/bootstrap layer is the attention item; deploy+restore recorded |
+| GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 9 awaiting review, 49 manual steps, 2 conflicts; 9 runtime files, 1 missing (`d3d9.dll`, doctor warns); deploy+restore recorded |
+| GTA IV / EFLC | stress-test | 4 | 3 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 292 manual steps, 165 conflict targets; 6 runtime files present (4 identical, 2 differing); deploy+restore recorded |
+| GTA V | stress-test | 3 | 4 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 187 manual steps, 2 conflicts; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed); deploy+restore recorded |
+| Saints Row 2 | stress-test | 6 | 2 | 0 | 3 | 0 | 4 enabled, 6 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present; deploy+restore recorded |
+| Saints Row 3 (original) | stress-test | 7 | 1 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts; deploy+restore recorded |
 
-Deploy/restore is now evidenced for all five installs: each was prepared and
+Re-measured with `report gate stress-test` after the F125–F131 refresh cycle.
+Deploy/restore is evidenced for all five installs: each was prepared and
 cleaned up live after the history landed, recording a paired
 `prepared`/`rolled-back` transaction, so the deploy item reads `ok` everywhere
 and `unknown` is zero. The probes restored the trees (GTA V root back to 51
