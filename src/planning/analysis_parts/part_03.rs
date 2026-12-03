@@ -918,6 +918,16 @@ fn has_generic_install_guidance(line: &str) -> bool
         || line.contains("prefer to include")
         || line.contains("prefira incluir")
         || line.contains("preferably install")
+        // A loader's own description/usage prose teaches how to install *any*
+        // mod, not how to install this package: "easy way to install and
+        // uninstall your modifications", "the usage is simple", "to install a
+        // mod in Mod Loader".
+        || line.contains("install and uninstall")
+        || line.contains("instalar e desinstalar")
+        || line.contains("install a mod")
+        || line.contains("instalar um mod")
+        || line.contains("usage is simple")
+        || line.contains("deseja instalar")
 }
 
 fn top_level_or_parent_source(path: &str) -> String

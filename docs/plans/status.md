@@ -3322,3 +3322,17 @@ loader file name matches. Real evidence: the Mod Loader dry run reads
 modloader/100_…`; SA Essentials puts `modloader.asi`/`vorbisFile.dll`/
 `vorbisHooked.dll` at the root. Detector and analysis tests cover the placement.
 Tests 585 unit + 50 smoke; clippy 0; gate 397.
+
+Loader usage prose no longer parses as install instructions. Mod Loader's
+readmes (and their `.data` copies, both languages) say things like "To install
+a mod in Mod Loader…", "The usage is simple…" and "an easy way to install and
+uninstall your modifications"; each became a 97% copy from `modloader` to
+`modloader`. `has_generic_install_guidance` now recognizes those usage forms
+("install and uninstall", "instalar e desinstalar", "install a mod", "instalar
+um mod", "usage is simple", "deseja instalar"). Real evidence: the Mod Loader
+analysis now reports only the two real placement sentences (line 17 at 97%,
+line 23 at 78%), and Proper Fixes/Ethmods are unchanged. Line 17's target label
+is still `modloader` because the source folder's name trips the loader-word
+target rule before "into your game directory"; the plan skips it as less
+specific, so it is an insight label only, recorded as a refinement. Tests 586
+unit + 50 smoke; clippy 0; gate 397.

@@ -1301,3 +1301,47 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn loader_usage_prose_is_not_an_install_instruction()
+    {
+        let root = test_root("loader_usage");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("loader.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "Mod Loader is an ASI Plugin that adds an easy way to install and uninstall your modifications.\n\
+                     The usage is simple, you just have to create one or more folders inside modloader directory and then drop the mod contents there.\n\
+                     To install a mod in Mod Loader, just extract the contents of the mod into a folder inside modloader directory.\n\
+                     Then just extract modloader.asi and modloader folder into your game directory.\n",
+                ),
+                ("modloader.asi", "asi"),
+                ("modloader/.data/config.txt", "data"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let usage = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| {
+                let text = instruction.text.to_ascii_lowercase();
+                text.contains("install and uninstall")
+                    || text.contains("usage is simple")
+                    || text.contains("install a mod in")
+            })
+            .count();
+        assert_eq!(usage, 0, "usage prose teaches installing other mods");
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .any(|instruction| instruction.text.to_ascii_lowercase().contains("then just extract")),
+            "the real placement sentence still parses"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

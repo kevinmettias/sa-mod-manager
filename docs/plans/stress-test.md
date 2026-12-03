@@ -2337,3 +2337,28 @@ Tests: the detector test asserts `modloader.asi` is a game-root candidate, and
 an analysis/build test asserts the plan's loader operation targets the root and
 never its own `modloader/` folder. Tests 585 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F102. A loader's usage prose was read as this package's install instructions (fixed)
+
+The Mod Loader readmes and their copies under `modloader/.data` document how to
+install *any* mod ("To install a mod in Mod Loader…", "The usage is simple…",
+"…an easy way to install and uninstall your modifications", Portuguese
+equivalents). Each sentence became a 97% copy instruction from `modloader` to
+`modloader` — six per readme set — polluting the review insights even though
+the plan ignored them because the package layout was more specific.
+
+`has_generic_install_guidance` now recognizes loader usage prose: "install and
+uninstall", "instalar e desinstalar", "install a mod", "instalar um mod",
+"usage is simple" and "deseja instalar". Real evidence: the Mod Loader analyze
+now reports only the two real placement sentences (line 17, "extract
+modloader.asi and modloader folder into your game directory", at 97%; line 23's
+scripts variant at 78%), where it previously emitted six usage-line copies per
+readme. Proper Fixes' three auto-proposals and the Ethmods `-Main -> .` placement
+are unchanged.
+
+Remaining attribution (not fixed, harmless to the plan): line 17's instruction
+target is still `modloader`, because the source folder's name tripped the
+loader-word target rule before the sentence's "into your game directory"; the
+plan skips the instruction as less specific than the detected layout, so this
+is an insight label, not a destination. Tests 586 unit + 50 smoke; clippy 0;
+gate 397.
