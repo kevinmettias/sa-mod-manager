@@ -345,6 +345,41 @@ mod tests
     }
 
     #[test]
+    fn a_large_library_solves_completely_within_a_generous_bound()
+    {
+        const NODE_COUNT: usize = 5_000;
+        const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+        let ordered: Vec<String> = (0..NODE_COUNT).map(|index| format!("m{index}")).collect();
+        let mut constraints = Vec::new();
+        for index in 0..NODE_COUNT - 1
+        {
+            constraints.push(constraint(
+                &format!("chain{index}"),
+                &ordered[index],
+                &ordered[index + 1],
+            ));
+            if index + 3 < NODE_COUNT
+            {
+                constraints.push(constraint(
+                    &format!("skip{index}"),
+                    &ordered[index],
+                    &ordered[index + 3],
+                ));
+            }
+        }
+        let started = std::time::Instant::now();
+        let solution = solve_load_order(&ordered, &constraints);
+        let elapsed = started.elapsed();
+        assert!(solution.cycle.is_empty());
+        assert_eq!(solution.order.len(), NODE_COUNT);
+        assert_eq!(solution.applied.len(), constraints.len());
+        assert!(
+            elapsed < TIME_LIMIT,
+            "a {NODE_COUNT}-node solve took {elapsed:?}"
+        );
+    }
+
+    #[test]
     fn constraints_with_missing_mods_are_not_applied()
     {
         let ordered = ids(&["a"]);

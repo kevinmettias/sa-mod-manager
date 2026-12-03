@@ -218,9 +218,40 @@ fn operation_name(operation: PatchOperation) -> &'static str
 /// Apply line operations in order. A `replace-line`/`remove-line`/`insert-after`
 /// applies to every matching line; an unmatched match is reported instead of
 /// failing the run, so a patch survives a mod update that moved a line.
+/// Whether every patch is a `set-key`, the shape a preset mix always produces.
+fn all_set_key_patches(patches: &[LinePatch]) -> bool
+{
+    if patches.is_empty()
+    {
+        return false;
+    }
+    return patches
+        .iter()
+        .all(|patch| patch.operation == PatchOperation::SetKey);
+}
+
 pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutcome
 {
     let ended_with_newline = text.ends_with('\n');
+    // A preset mix is a run of `set-key` patches, often thousands of them. The
+    // per-patch scan below is O(patches × lines); index the key lines once for
+    // that case so a large config does not take minutes.
+    if all_set_key_patches(patches)
+    {
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let default_separator = inferred_separator(text);
+        let (applied, unmatched) = apply_set_key_patches(&mut lines, patches, default_separator);
+        let mut result = lines.join("\n");
+        if ended_with_newline && !result.is_empty()
+        {
+            result.push('\n');
+        }
+        return PatchOutcome {
+            text: result,
+            applied,
+            unmatched,
+        };
+    }
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
     let mut applied = 0usize;
     let mut unmatched = Vec::new();
@@ -430,6 +461,86 @@ fn split_key_parts<'a>(
 
 /// Replace every matching key line (within the requested section) or append the
 /// key when none matched. Returns whether the file was changed.
+/// Apply a whole run of `set-key` patches with one index of the key lines.
+/// Semantics match [`apply_set_key`]: every matching line in scope is replaced,
+/// and a key with no match is inserted by the normal placement rules.
+fn apply_set_key_patches(
+    lines: &mut Vec<String>,
+    patches: &[LinePatch],
+    default_separator: &str,
+) -> (usize, Vec<String>)
+{
+    let mut by_key: BTreeMap<(Option<String>, String), Vec<usize>> = BTreeMap::new();
+    let mut current_section: Option<String> = None;
+    for (index, line) in lines.iter().enumerate()
+    {
+        if let Some(section) = section_name(line)
+        {
+            current_section = Some(section.to_string());
+            continue;
+        }
+        let Some(parts) = parse_key_line(line) else {
+            continue;
+        };
+        by_key
+            .entry((current_section.clone(), parts.key.to_string()))
+            .or_default()
+            .push(index);
+    }
+    let mut applied = 0usize;
+    let mut missing: Vec<&LinePatch> = Vec::new();
+    for patch in patches
+    {
+        let key = patch.key.as_deref().unwrap_or_default();
+        let value = patch.value.as_deref().unwrap_or_default();
+        let indices: Vec<usize> = match patch.section.as_deref()
+        {
+            Some(section) =>
+            {
+                by_key
+                    .get(&(Some(section.to_string()), key.to_string()))
+                    .cloned()
+                    .unwrap_or_default()
+            }
+            None => by_key
+                .iter()
+                .filter(|((_, candidate), _)| candidate == key)
+                .flat_map(|(_, indices)| indices.iter().copied())
+                .collect(),
+        };
+        if indices.is_empty()
+        {
+            missing.push(patch);
+            continue;
+        }
+        for index in indices
+        {
+            let Some(parts) = parse_key_line(&lines[index]) else {
+                continue;
+            };
+            lines[index] = format!(
+                "{}{}{}{}",
+                parts.prefix, parts.key, parts.separator, value
+            );
+        }
+        applied += 1;
+    }
+    for patch in missing
+    {
+        insert_key_line(
+            lines,
+            InsertedKey {
+                key: patch.key.as_deref().unwrap_or_default(),
+                value: patch.value.as_deref().unwrap_or_default(),
+                section: patch.section.as_deref(),
+                separator: default_separator,
+            },
+        );
+        applied += 1;
+    }
+    return (applied, Vec::new());
+}
+
 fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: &str) -> bool
 {
     let key = patch.key.as_deref().unwrap_or_default();
@@ -693,5 +804,42 @@ mod tests
         )
         .expect("parse extra");
         assert!(parse_profile_patches(&bad).is_err());
+    }
+
+    #[test]
+    fn a_large_preset_mix_is_indexed_not_quadratic()
+    {
+        const KEY_COUNT: usize = 20_000;
+        const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+        let mut base = String::from("[SECTION]
+");
+        for index in 0..KEY_COUNT
+        {
+            base.push_str(&format!("Key{index}=base{index}
+"));
+        }
+        let patches: Vec<LinePatch> = (0..KEY_COUNT)
+            .step_by(2)
+            .map(|index| LinePatch {
+                operation: PatchOperation::SetKey,
+                match_text: None,
+                line: None,
+                key: Some(format!("Key{index}")),
+                value: Some(format!("overlay{index}")),
+                section: Some("SECTION".to_string()),
+            })
+            .collect();
+        let started = std::time::Instant::now();
+        let outcome = apply_line_patches(&base, &patches);
+        let elapsed = started.elapsed();
+        assert_eq!(outcome.applied, KEY_COUNT / 2);
+        assert!(outcome.unmatched.is_empty());
+        assert_eq!(outcome.text.lines().count(), base.lines().count());
+        assert!(outcome.text.contains("Key0=overlay0"));
+        assert!(outcome.text.contains("Key1=base1"));
+        assert!(
+            elapsed < TIME_LIMIT,
+            "a large preset mix took {elapsed:?}; the indexed path is not being used"
+        );
     }
 }

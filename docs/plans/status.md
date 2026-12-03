@@ -4003,3 +4003,9 @@ graphs always satisfy their edges and solve deterministically; random preset
 mixes never add/remove or alter untouched lines and are idempotent; random
 non-NUL byte sequences round-trip through their detected encoding. Tests 650
 unit + 61 smoke; clippy 0; gate 397.
+
+Preset mixing is no longer quadratic: an all-`set-key` batch is indexed once by
+section/key, so a 20,000-line/10,000-patch mix drops from 67 seconds to about
+0.05 s CPU with byte-identical output. A 5,000-node load-order graph solves in
+about 1.4 s under a 15-second guard. Tests 652 unit + 61 smoke; clippy 0;
+gate 397.

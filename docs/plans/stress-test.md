@@ -3969,6 +3969,25 @@ ranges:
 These guard the layers the real corpus stressed: solved orders, preset
 remixing, and archive text. Tests 650 unit + 61 smoke; clippy 0; gate 397.
 
+### F167. A large preset mix was quadratic
+
+Mixing a 20,000-line preset with 10,000 updated keys took 67 seconds: every
+`set-key` patch rescanned the whole file (O(patches × lines)). ENB, ReShade and
+other INI presets are exactly this shape, so the cost was user-visible on large
+configs.
+
+`apply_line_patches` now detects an all-`set-key` batch (what every preset mix
+produces), indexes key lines by section/key once, and applies each patch to the
+indexed lines; missing keys are inserted with the same placement rules. The same
+large mix now takes about 0.05 s of CPU (about 1 s wall including process start
+and file I/O) and produces **byte-identical** output to the old path. A
+regression test mixes 20,000 lines with 10,000 patches under a generous
+20-second bound (the old path took 67 s in the same debug build). A 5,000-node
+load-order graph also solves completely within a 15-second bound (about 1.4 s
+measured).
+
+Tests 652 unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
