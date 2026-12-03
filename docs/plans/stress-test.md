@@ -3421,3 +3421,27 @@ option folders, instead of being skipped whole. That must be distinguished from
 F140's author-named choice (HD Ten Green Bottles), where the readme presents the
 inner versions as the only payload and the default is correctly nothing. The mod
 is left unrefreshed; stored roots are kept.
+
+### F141. A payload holding choices now installs its other content
+
+Immersive Weapons Pack's loader tree contains two deep Dual-Wield choice
+folders; because `is_optional_source` treats an ancestor of an option as
+optional, the whole payload and its loader folder were skipped and the plan had
+no operations. At the same time, an option folder's parent is not itself a
+choice: the rest of the payload should install.
+
+Build now distinguishes three cases: a source *inside* an option stays skipped
+unless selected; a payload whose option folders are payload variants
+(`version`, `resolution`, `quality` — e.g. HD/SD) keeps the author-named whole-
+choice behaviour from F140; and any other payload containing options is
+decomposed into its non-option subtrees and direct files, plus only the
+selected option folders. Decomposed children under a literal `modloader/<name>`
+tree route to the package loader root with their structure preserved.
+
+Immersive Weapons Pack was refreshed: the ASI and mp3 go to the game root and
+nine loader subtrees install under `modloader/100_immersive_weapons_pack-…`
+with the Dual-Wield options left out (review `auto`, profiles preserved, dry
+run matches). HD Ten Green Bottles keeps its F140 behaviour (no default
+install). A fixture covers a payload with inner choices. Sweeps: V 33/33,
+IV 37/37, SR2 4/4, SA 45/66 (45 of 62 verifiable). Tests 623 unit + 50 smoke;
+clippy 0; gate 397.

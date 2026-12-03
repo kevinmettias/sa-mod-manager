@@ -93,6 +93,240 @@ fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &
     return source;
 }
 
+fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildContext)
+{
+    let source = wrapper_stripped_source(
+        normalize_path(&candidate.source_root),
+        context.report.shape,
+        &context.report.entries,
+    );
+    let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
+    if context.options.excludes.contains(&source)
+    {
+        return;
+    }
+    let target_kind = target_kind(candidate);
+    let target_root = adapter_overlay_target(&context.options.game_root, &source)
+        .or_else(|| {
+            if target_kind == TargetKind::ModLoader
+            {
+                adapter_unknown_folder_target(&context.options.game_root, &source, candidate)
+            }
+            else
+            {
+                None
+            }
+        })
+        .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
+    let option_groups = &context.report.option_groups;
+    let inside_option = source_is_inside_option(option_groups, &source);
+    if inside_option && !option_selected(&context.options.includes, &source, option_groups)
+    {
+        context
+            .warnings
+            .push(format!("optional source skipped: {source}"));
+        return;
+    }
+    let contains_option = !option_paths_under(option_groups, &source).is_empty();
+    if contains_option
+    {
+        // A payload holding choices installs its non-option subtrees; a payload
+        // whose versions *are* the choice (HD/SD) installs only a selected one.
+        let roots = if options_are_payload_variants(option_groups, &source)
+        {
+            selected_option_sources(&source, context)
+        }
+        else
+        {
+            decomposed_option_sources(
+                context.report,
+                &source,
+                &context.options.includes,
+                option_groups,
+            )
+        };
+        if roots.is_empty()
+        {
+            context
+                .warnings
+                .push(format!("optional source skipped: {source}"));
+            return;
+        }
+        for child in roots
+        {
+            let stats = SourceStatsIndex::new(context.report).stats(&child);
+            if stats.file_count == 0
+            {
+                continue;
+            }
+            let (child_kind, child_target) =
+                decomposed_destination(&child, target_kind, &target_root, context);
+            context.operations.push(InstallOperation {
+                source_root: child,
+                target_kind: child_kind,
+                target_root: child_target,
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes: candidate.notes.iter().cloned().collect(),
+                optional: false,
+            });
+        }
+        return;
+    }
+    let stats = if source == normalize_path(&candidate.source_root) {
+        SourceStats {
+            file_count: candidate.file_count,
+            total_bytes: candidate.total_bytes,
+        }
+    } else {
+        // The wrapper prefix changed the source, so recount from the report
+        // rather than trusting the candidate's totals for the old root.
+        let index = SourceStatsIndex::new(context.report);
+        index.stats(&source)
+    };
+    context.operations.push(InstallOperation {
+        source_root: source,
+        target_kind,
+        target_root,
+        file_count: stats.file_count,
+        total_bytes: stats.total_bytes,
+        notes: candidate.notes.iter().cloned().collect(),
+        optional: false,
+    });
+}
+
+
+fn option_paths_under(option_groups: &[String], source: &str) -> Vec<String>
+{
+    let source = normalize_path(source).to_ascii_lowercase();
+    let prefix = format!("{source}/");
+    return option_groups
+        .iter()
+        .map(|option| normalize_path(option).to_ascii_lowercase())
+        .filter(|option| option.starts_with(&prefix))
+        .collect();
+}
+
+fn source_is_inside_option(option_groups: &[String], source: &str) -> bool
+{
+    let source = normalize_path(source).to_ascii_lowercase();
+    return option_groups.iter().any(|option| {
+        let option = normalize_path(option).to_ascii_lowercase();
+        source == option || source.starts_with(&(option + "/"))
+    });
+}
+
+fn options_are_payload_variants(option_groups: &[String], source: &str) -> bool
+{
+    return option_paths_under(option_groups, source).iter().any(|option| {
+        matches!(
+            super::analysis::variant_family_key(file_name(option)).as_deref(),
+            Some("version" | "resolution" | "quality")
+        )
+    });
+}
+
+/// Install roots for a payload that contains option folders: its non-option
+/// subtrees and files, plus only the selected option folders.
+fn decomposed_option_sources(
+    report: &PackageReport,
+    source: &str,
+    includes: &BTreeSet<String>,
+    option_groups: &[String],
+) -> Vec<String>
+{
+    let options = option_paths_under(option_groups, source);
+    let source = normalize_path(source);
+    if options.is_empty()
+    {
+        return vec![source];
+    }
+    let source_parts: Vec<&str> = source.split('/').collect();
+    let mut children: BTreeSet<String> = BTreeSet::new();
+    let mut direct_files: BTreeSet<String> = BTreeSet::new();
+    for entry in report.entries.iter()
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').collect();
+        let under = parts.len() > source_parts.len()
+            && parts[..source_parts.len()]
+                .iter()
+                .zip(&source_parts)
+                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        if !under
+        {
+            continue;
+        }
+        let child = parts[..source_parts.len() + 1].join("/");
+        if parts.len() == source_parts.len() + 1 && !entry.is_dir
+        {
+            direct_files.insert(child.clone());
+        }
+        children.insert(child);
+    }
+    let mut roots = Vec::new();
+    for child in children
+    {
+        let is_dir = !direct_files.contains(&child);
+        let lower = child.to_ascii_lowercase();
+        if options.contains(&lower)
+        {
+            if option_selected(includes, &child, option_groups)
+            {
+                roots.push(child);
+            }
+            continue;
+        }
+        let contains_option = options.iter().any(|option| option.starts_with(&format!("{lower}/")));
+        if contains_option
+        {
+            roots.extend(decomposed_option_sources(report, &child, includes, option_groups));
+            continue;
+        }
+        let listed_file = report
+            .entries
+            .iter()
+            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(&child));
+        if is_dir || listed_file
+        {
+            roots.push(child);
+        }
+    }
+    return roots;
+}
+
+
+/// A decomposed child inside a literal `modloader/<name>/` tree keeps its
+/// structure under the package loader root; other children keep the parent
+/// destination.
+fn decomposed_destination(
+    child: &str,
+    fallback_kind: TargetKind,
+    fallback_target: &Path,
+    context: &PlanBuildContext<'_>,
+) -> (TargetKind, PathBuf)
+{
+    let parts: Vec<&str> = child.split('/').collect();
+    let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
+    {
+        return (fallback_kind, fallback_target.to_path_buf());
+    };
+    let rest = parts[index + 2..].join("/");
+    let loader = target_root_for(
+        &TargetKind::ModLoader,
+        &context.options.game_root,
+        context.package_id,
+    );
+    let target = if rest.is_empty() {
+        loader
+    } else {
+        loader.join(rest)
+    };
+    let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
+    return (kind, target);
+}
+
 #[cfg(test)]
 mod tests
 {

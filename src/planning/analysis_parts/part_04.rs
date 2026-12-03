@@ -954,7 +954,7 @@ fn is_overlay_source(
 
 /// Name key shared by sibling variant folders. `None` when the folder carries
 /// no variant marker, so ordinary folders are never treated as a choice.
-fn variant_family_key(folder: &str) -> Option<String>
+pub(crate) fn variant_family_key(folder: &str) -> Option<String>
 {
     let lower = folder.to_ascii_lowercase();
     let tokens: Vec<&str> = lower

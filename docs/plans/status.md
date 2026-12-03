@@ -3793,3 +3793,10 @@ optional, so the fresh plan has no operations (324 files manual). The design is
 an option-aware decomposition (install non-option subtrees plus selected option
 folders), distinguished from a readme that presents the versions as the whole
 choice. The mod is left unrefreshed.
+
+Payloads that contain option folders are decomposed: non-option subtrees and
+direct files install, selected option folders are included, and payload-variant
+options (HD/SD) keep the whole-choice behaviour. Immersive Weapons Pack
+refreshed (root ASI/mp3 plus nine loader subtrees, Dual-Wield options excluded;
+review auto, profiles kept). SA reaches 45/66 (45/62 verifiable); other
+profiles unchanged. Tests 623 unit + 50 smoke; clippy 0; gate 397.

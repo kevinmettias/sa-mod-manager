@@ -568,6 +568,80 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     }
 
     #[test]
+    fn a_payload_with_inner_choices_installs_its_other_content()
+    {
+        // A payload folder that contains option folders must keep installing its
+        // non-option content; the options stay selectable and unselected ones
+        // are left out (not skipped with the whole payload).
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-inner-choices-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        for (folder, file, body) in [
+            ("Base", "a.dat", "base"),
+            ("Choices/Option 1", "a.txt", "one"),
+            ("Choices/Option 2", "a.txt", "two"),
+        ]
+        {
+            let dir = source.join("Pack").join(folder);
+            std::fs::create_dir_all(&dir).expect("create fixture");
+            std::fs::write(dir.join(file), body).expect("write fixture");
+        }
+        std::fs::write(source.join("Pack").join("tool.asi"), b"asi").expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.ends_with("Option 1")),
+            "the inner choices are options: {:?}",
+            report.option_groups
+        );
+        let mut options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let default_plan = crate::prelude::build_install_plan(&report, &options);
+        let sources: Vec<&str> = default_plan
+            .operations
+            .iter()
+            .map(|operation| operation.source_root.as_str())
+            .collect();
+        assert!(sources.contains(&"Pack/Base"), "base content installs: {sources:?}");
+        assert!(sources.contains(&"Pack/tool.asi"), "the ASI installs: {sources:?}");
+        assert!(
+            default_plan
+                .operations
+                .iter()
+                .all(|operation| !operation.source_root.contains("Choices")),
+            "an unchosen option is not installed: {sources:?}"
+        );
+        options
+            .includes
+            .insert("Pack/Choices/Option 2".to_string());
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.source_root == "Pack/Choices/Option 2"),
+            "the chosen option installs: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice()
     {
         // "Choose the version that is best for you, and place the folder
