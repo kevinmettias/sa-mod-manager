@@ -914,7 +914,7 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    let requirement = has_requirement(lower) && !has_negated_requirement(lower) && conditional_source.is_none() && !crate::planning::readme_credit::is_provenance_credit_line(lower);
+    let requirement = has_requirement(lower) && !has_negated_requirement(lower) && conditional_source.is_none() && !crate::planning::readme_prose::is_requirement_advice(lower) && !crate::planning::readme_prose::is_provenance_credit_line(lower);
     if requirement
     {
         return Some(readme_instruction(

@@ -4989,3 +4989,29 @@ stress-test`); its stored analysis lost the false insight while review stayed
 `needs-review` and profile membership was preserved.
 
 Tests 699 unit + 69 smoke; clippy 0; gate 395.
+
+### F216. Usage advice and support prose became dependency requirements
+
+Fresh analyses of two real GTA V packages showed the requirement marker
+turning prose into `Requires` with an unknown target: ExtendedCameraSettings
+line 26 ("…you will need to press the key assigned to the ReloadSettings
+option") and AddonSpawner line 42 ("settings_menu.ini should contain all info
+you need."), and stored insights carried support prose ("If you need help …
+message me"), soft "may need" advice and first-person author notes.
+
+`planning/readme_prose.rs` (renamed from the credit-line module) also
+recognises: soft `may`/`might need|require`, support phrasing (`need
+help/assistance/support`), first-person `I need`/`we need`, `need to
+<interaction verb>` (press, click, select, toggle, type, enter, assign, play,
+edit, change, set, open, close — but not install/download), and a sentence
+ending in a bare "you need."/"you'll need." None becomes a dependency; "You
+need OpenIV to install these files" and "you need to have asi loader installed"
+still do.
+
+Verified by fresh `analyze` on the real packages: ExtendedCameraSettings and
+AddonSpawner now produce zero unknown-target requirement insights while
+ScriptHookV keeps its ASI Loader requirement. Both live mods were re-imported;
+stored notes lost the false dependency, review stayed `auto`, and profile
+membership was preserved.
+
+Tests 701 unit + 69 smoke; clippy 0; gate 395.

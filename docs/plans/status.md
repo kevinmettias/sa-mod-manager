@@ -4317,3 +4317,10 @@ longer read as dependency requirements (the `need` marker fired on the game
 title); `planning/readme_credit.rs` holds the rule and the live Enzo mod was
 re-analysed with review and membership preserved. Tests 699 unit + 69 smoke;
 clippy 0; gate 395.
+
+Requirement prose is filtered further (module now `planning/readme_prose.rs`):
+usage advice ("you will need to press"), dangling "you need.", support prose,
+soft may/might and first-person notes no longer become dependency insights. The
+real ExtendedCameraSettings and AddonSpawner mods were re-analysed (review auto,
+membership preserved); ScriptHookV keeps its ASI Loader requirement. Tests 701
+unit + 69 smoke; clippy 0; gate 395.
