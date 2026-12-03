@@ -3279,3 +3279,17 @@ line is now 47% with no source/target, while the actual install sentence still
 resolves `Proper Vehicles Retex -> modloader` at 97%; Proper Fixes and Ethmods
 are unchanged. This corrects F97's recorded guess (the verb was on the line;
 the target came from the URL). Tests 581 unit + 50 smoke; clippy 0; gate 397.
+
+Import gained a preview: `import <package> --dry-run` analyzes the package,
+applies the same refusals and plan builder as a real import, prints the
+operations/notes/warnings and writes nothing — no extraction, mod.json,
+profile edit or state directory. Real import and preview share one
+`prepare_import`, so adoption with `--refresh-roots` cannot differ from what
+the preview showed. The first real dry run (Ethmods-shaped fixture against the
+SA stress profile) also exposed a false conflicting-destination warning: two
+kinds can name the same root (ASI vs direct-managed at the game root), so
+confirmation now compares the destination root rather than the kind label; the
+plan reports "readme instruction confirms package layout" and keeps the
+readme notes. The stress profile file was byte-identical before and after the
+dry run, and the unit test asserts no state directory is created. Tests 582
+unit + 50 smoke; clippy 0; gate 397.

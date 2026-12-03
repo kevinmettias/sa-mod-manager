@@ -78,7 +78,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  install <package> --permanent [--force]   Apply plan with backups and a journal",
     "  config-new <package> [options]   Write human-editable mod JSON config",
     "  import-batch <folder> [options]   Import every .zip/.7z/.rar/.wrap in a folder serially; failures are reported and the batch continues",
-    "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects option groups; --refresh-roots adopts planner-corrected roots)",
+    "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects option groups; --refresh-roots adopts planner-corrected roots; --dry-run previews the plan without extracting or writing)",
     "  profile-json <name> [game-root]  Write human-editable profile JSON",
     "  profile-export <name> [--output path]   Export a profile plus mod configs as a portable bundle",
     "  profile-import <bundle> [--name n] [--activate] [--force]   Import a profile bundle",

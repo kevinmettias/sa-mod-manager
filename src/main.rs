@@ -155,7 +155,7 @@ mod prelude
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,
         plan_mod_removal, remove_mod, export_wrap,
         detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
-        import_package_with_options,
+        import_package_with_options, preview_import,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
         discovery_roots,
         mark_instance_used,

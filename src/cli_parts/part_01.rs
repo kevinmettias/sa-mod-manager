@@ -467,10 +467,16 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     arguments.retain(|arg| arg != "--all-options");
     let refresh_roots = arguments.iter().any(|arg| arg == "--refresh-roots");
     arguments.retain(|arg| arg != "--refresh-roots");
+    let dry_run = arguments.iter().any(|arg| arg == "--dry-run");
+    arguments.retain(|arg| arg != "--dry-run");
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
+    if dry_run
+    {
+        return preview_import(&package_path, &options, include_all_options);
+    }
     // Serialize imports with runs/cleanup so library and game state cannot race.
     let _run_lock = acquire_run_lock(&options.game_root)?;
     return import_package_with_options(

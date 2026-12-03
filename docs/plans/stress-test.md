@@ -2248,3 +2248,32 @@ line still records an `optional` insight at 62%, which creates no install
 root; treating recommendation wording as advice rather than an optional
 component remains a possible refinement.) Tests 581 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F99. There was no way to preview an import's roots before writing them (fixed)
+
+Adopting planner corrections meant running `import <package> --refresh-roots`
+blind: the analysis and plan were computed only inside the import, after the
+library extraction and state writes. The Ethmods re-import (F96) was the first
+time this mattered enough to be uncomfortable — a wrong planner change would
+have been adopted before it could be seen.
+
+`import <package> --dry-run` now runs the identical analysis, refusals and
+`build_install_plan` as a real import, prints the plan (operations, kinds,
+file counts, notes, warnings) and writes nothing: no extraction, no `mod.json`,
+no profile edit, no state directory. A real import and a preview share one
+`prepare_import`, so they cannot disagree about the roots.
+
+The first real dry run also exposed a diagnostics bug: when the detector's
+operation already landed at the readme's destination but with a different
+target *kind* (ASI vs direct-managed at the game root), the readme operation
+was reported as "package layout sends -Main to  instead of ." — an empty path
+and a false conflict. Confirmation now compares the destination root, not the
+kind label, so the same plan says "readme instruction confirms package layout"
+and attaches the readme notes.
+
+Real evidence: `import F:/build/preview-test.zip --game <SA> --profile
+stress-test --dry-run` printed `-Main -> <game root>, kind: asi, files: 2` and
+"readme instruction confirms package layout", left the stress profile file
+byte-identical, and removed no state; unit test asserts `prepare_import` plans
+the folder root and creates no state directory. Tests 582 unit + 50 smoke;
+clippy 0; gate 397.

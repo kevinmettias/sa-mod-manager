@@ -2,17 +2,43 @@
 
 const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
-/// Import a package, optionally selecting every detected option group. The
-/// chosen roots are persisted in `mod.json`, so the option decision survives.
-pub(crate) fn import_package_with_options(
+/// The analysis and plan an import would use, produced without extracting or
+/// writing anything.
+pub(crate) struct PreparedImport
+{
+    pub(crate) report: PackageReport,
+    pub(crate) plan: InstallPlan,
+}
+
+/// Preview the roots an import would plan, without touching the library, the
+/// profile or the game. Uses the same analysis, refusals and plan builder as a
+/// real import, so adopting it later (`--refresh-roots`) cannot surprise the
+/// user with different destinations.
+pub(crate) fn preview_import(
     package: &Path,
     options: &CommandOptions,
     include_all_options: bool,
-    refresh_roots: bool,
 ) -> Result<(), AppError>
 {
+    let prepared = prepare_import(package, options, include_all_options)?;
+    print_install_plan(&prepared.plan);
+    println!(
+        "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
+        package.display()
+    );
+    return Ok(());
+}
+
+/// Analyze a package and build the plan a real import would persist. All
+/// refusals (installer payload, OpenIV package, standalone tool, nothing to
+/// install) happen here, so a preview and an import agree.
+fn prepare_import(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+) -> Result<PreparedImport, AppError>
+{
     ensure_gta_install(&options.game_root)?;
-    ensure_state(&options.game_root)?;
     let report = analyze_package(package, &options.game_root)?;
     if installer_payload(&report.entries)
     {
@@ -75,6 +101,22 @@ pub(crate) fn import_package_with_options(
         }
     }
     let plan = build_install_plan(&report, &effective_options);
+    return Ok(PreparedImport { report, plan });
+}
+
+/// Import a package, optionally selecting every detected option group. The
+/// chosen roots are persisted in `mod.json`, so the option decision survives.
+pub(crate) fn import_package_with_options(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+    refresh_roots: bool,
+) -> Result<(), AppError>
+{
+    ensure_state(&options.game_root)?;
+    let prepared = prepare_import(package, options, include_all_options)?;
+    let report = prepared.report;
+    let plan = prepared.plan;
     let package_id = plan.package_id.clone();
     let library_root = state_directory(&options.game_root)
         .join("library")
@@ -570,5 +612,37 @@ mod tests
         fs::create_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn a_preview_plans_roots_without_creating_state()
+    {
+        let root = test_root("import_preview");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("-Main")).expect("create fixture");
+        fs::write(source.join("Installation.txt"), "Installation:\nENG:\n-Copy the contents the \"-Main\" in your GTA San Andreas\n")
+            .expect("write fixture");
+        fs::write(source.join("-Main").join("enbseries.asi"), b"asi").expect("write fixture");
+        fs::write(source.join("-Main").join("enbseries.ini"), b"[GLOBAL]\n").expect("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let prepared = prepare_import(&source, &options, false).expect("preview plan");
+        assert_eq!(prepared.plan.operations.len(), 1);
+        assert!(prepared.plan.operations[0].source_root.ends_with("-Main"));
+        assert_eq!(prepared.plan.operations[0].target_root, game_root);
+        assert!(
+            !state_directory(&game_root).exists(),
+            "a preview writes no library, profile or state"
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
     }
 }

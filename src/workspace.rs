@@ -124,7 +124,9 @@ pub(crate) use game_version::detect_game_version;
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
-pub(crate) use import::{import_package_with_options, read_import_manifest, target_template};
+pub(crate) use import::{
+    import_package_with_options, preview_import, read_import_manifest, target_template,
+};
 pub(crate) use instances::{
     discovery_roots, last_used_instance_root, load_instances, mark_instance_used,
     register_installs,

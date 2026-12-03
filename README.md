@@ -331,6 +331,7 @@ The preferred long-term model is not permanent installation. A profile is materi
 
 ```powershell
 cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
+cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z" --dry-run   # preview the planner's roots; nothing extracted or written
 cargo run -- profile-json vanilla-plus
 cargo run -- profile-add vanilla-plus ".sa-mod-manager\mods\gravity_fix\mod.json"
 cargo run -- profile-show vanilla-plus

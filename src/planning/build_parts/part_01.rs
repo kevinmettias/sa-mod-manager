@@ -351,9 +351,11 @@ fn should_push_readme_operation(
         // the prose as evidence. Naming a source as one destination also
         // resolves that source's other candidate placements — they are
         // alternatives, not additional copies.
+        // The destination is what matters: two kinds can name the same root
+        // (ASI and direct-managed both install at the game root), and then the
+        // sentence confirms the plan rather than competing with it.
         let confirmed = collections.operations.iter().position(|operation| {
             same_source_root(&operation.source_root, &source)
-                && operation.target_kind == target_kind
                 && same_target_root(&operation.target_root, &target_root)
         });
         if let Some(index) = confirmed
