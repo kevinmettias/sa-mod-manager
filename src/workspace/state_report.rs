@@ -40,6 +40,11 @@ pub(crate) struct StateReport
     pub(crate) preflight_blockers: Vec<String>,
     pub(crate) preflight_warnings: Vec<String>,
     pub(crate) conflicts: usize,
+    /// Shared targets a run never copies (the game executable, a loader proxy,
+    /// save data), part of `conflicts` but not functional overrides.
+    pub(crate) protected_conflicts: usize,
+    /// Documentation-only shared targets, part of `conflicts` too.
+    pub(crate) documentation_conflicts: usize,
     /// Profile patch targets and their line/key operations applied after copies.
     pub(crate) patch_targets: usize,
     pub(crate) patch_operations: usize,
@@ -134,9 +139,16 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
     let preflight = preflight_profile(game_root, &profile, false).unwrap_or_default();
-    let conflicts = super::compat::collect_profile_conflicts(game_root, &profile)
-        .map(|conflicts| conflicts.len())
-        .unwrap_or(0);
+    let conflicts = super::compat::collect_profile_conflicts(game_root, &profile).unwrap_or_default();
+    let conflict_total = conflicts.len();
+    let protected_conflicts = conflicts
+        .iter()
+        .filter(|conflict| conflict.protected.is_some())
+        .count();
+    let documentation_conflicts = conflicts
+        .iter()
+        .filter(|conflict| conflict.documentation)
+        .count();
     let dependencies = if sa_layout
     {
         super::dependencies::collect_dependency_status(game_root)
@@ -177,7 +189,9 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
         doctor_infos: doctor.summary.infos,
         preflight_blockers: preflight.blockers,
         preflight_warnings: preflight.warnings,
-        conflicts,
+        conflicts: conflict_total,
+        protected_conflicts,
+        documentation_conflicts,
         patch_targets,
         patch_operations,
         dependencies,
@@ -210,7 +224,10 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
         report.preflight_blockers.len(),
         report.preflight_warnings.len()
     ));
-    out.push_str(&format!("- File conflicts: {}\n", report.conflicts));
+    out.push_str(&format!(
+        "- File conflicts: {} ({} protected, {} documentation-only)\n",
+        report.conflicts, report.protected_conflicts, report.documentation_conflicts
+    ));
     out.push_str(&format!(
         "- Profile patches: {} target(s), {} operation(s)\n",
         report.patch_targets, report.patch_operations
@@ -371,6 +388,8 @@ mod tests
             preflight_blockers: Vec::new(),
             preflight_warnings: Vec::new(),
             conflicts: 4,
+            protected_conflicts: 1,
+            documentation_conflicts: 2,
             patch_targets: 2,
             patch_operations: 5,
             dependencies: Vec::new(),
@@ -381,6 +400,7 @@ mod tests
         let text = render_state_report_markdown(&report);
         assert!(text.contains("| 10 | `example` | yes |"));
         assert!(text.contains("| 2 | 3 | 1 |"), "manual/options/readme columns");
+        assert!(text.contains("File conflicts: 4 (1 protected, 2 documentation-only)"));
         assert!(text.contains("Profile patches: 2 target(s), 5 operation(s)"));
         assert!(text.contains("| `Example` | 50 |"));
     }

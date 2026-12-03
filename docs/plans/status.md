@@ -4165,3 +4165,8 @@ lands" and pairs "land over … for N shared file(s)", pointing at
 `conflicts --diff` for byte-identical copies (real SR2 pair: 2 of 3 files are
 identical; IV has 34 of 165). The UI row and hover text match. Tests 670 unit +
 67 smoke; clippy 0; gate 397.
+
+The support bundle's state report splits conflicts into functional, protected
+and documentation-only counts instead of one total, matching `conflicts`; the
+markdown summary says "File conflicts: N (P protected, D documentation-only)".
+Real SA bundle: 1/1/0. Tests 670 unit + 67 smoke; clippy 0; gate 397.

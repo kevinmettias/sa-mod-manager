@@ -4425,6 +4425,22 @@ the new line.
 
 Tests 670 unit + 67 smoke; clippy 0; gate 397.
 
+### F190. The support bundle reported a bare conflict total
+
+`support-bundle`'s `state.json` reported `conflicts` as one number — 1 on the
+real SA root, which is the protected `gta_sa.exe` choice a run never copies —
+and the markdown summary line said only "File conflicts: 1". A reader of the
+diagnostic bundle could not tell a functional override from a protected or
+documentation-only target, unlike `conflicts` itself.
+
+`StateReport` now also carries `protected_conflicts` and
+`documentation_conflicts`, and the markdown line reads
+"File conflicts: N (P protected, D documentation-only)". Verified on a real SA
+support bundle: `conflicts: 1, protected_conflicts: 1, documentation_conflicts:
+0`. The markdown unit test asserts the new line.
+
+Tests 670 unit + 67 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
