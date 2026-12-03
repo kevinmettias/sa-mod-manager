@@ -4047,3 +4047,10 @@ unrepresentable character into `?`: `encode_text_strict` refuses with the
 character named, and the preset commands and the run's patch writer use it
 (UTF-8/UTF-16 unchanged). A refused mix writes nothing. Tests 658 unit + 63
 smoke; clippy 0; gate 397.
+
+An undecided file conflict (winner patterns naming different mods) is now named
+in `conflicts --diff`: a separate `undecided` list in text and JSON, with the
+disagreeing claims, instead of being counted as a binary quiet copy. Preflight's
+conflict sample says "(winner undecided)" rather than leaving the winner blank.
+The conflict-diff smoke tests moved to `tests/smoke_conflicts.rs` to stay under
+the 1500-line trigger. Tests 658 unit + 64 smoke; clippy 0; gate 397.

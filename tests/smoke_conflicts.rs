@@ -1,0 +1,314 @@
+//! Conflict-diff smoke tests: the profile-wide line evidence for text
+//! conflicts, including identical copies and undecided winner claims.
+
+mod common;
+
+use std::fs;
+
+use common::*;
+
+#[test]
+fn conflicts_diff_reports_lines_for_every_text_conflict()
+{
+    let root = temp_root("conflict-diff");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for source in [&source_a, &source_b]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+    }
+    fs::write(
+        source_a.join("payload").join("settings.ini"),
+        "[GENERAL]\nquality=1\n",
+    )
+    .expect("write payload");
+    fs::write(
+        source_b.join("payload").join("settings.ini"),
+        "[GENERAL]\nquality=2\n",
+    )
+    .expect("write payload");
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "cdiff",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("cdiff.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run(&root, &["conflicts", "cdiff", "--game", game, "--diff", "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict diff");
+    assert_eq!(report["conflicts"], 1);
+    assert_eq!(report["with_differences"], 1);
+    assert_eq!(report["identical"], 0);
+    assert_eq!(report["without_line_review"], 0);
+    let entry = &report["entries"][0];
+    assert_eq!(entry["target"], "modloader/shared/settings.ini");
+    assert_eq!(entry["winner"], "b");
+    let loser = entry["differences"]
+        .as_array()
+        .expect("differences list")
+        .iter()
+        .find(|difference| difference["role"] == "loser")
+        .expect("loser difference");
+    assert_eq!(loser["mod_id"], "a");
+    assert_eq!(loser["comparison"], "text");
+    let loser_texts: Vec<&str> = loser["loser_lines"]
+        .as_array()
+        .expect("loser lines")
+        .iter()
+        .map(|line| line["text"].as_str().expect("line text"))
+        .collect();
+    assert!(loser_texts.iter().any(|text| text.contains("quality=1")));
+
+    let output = run(&root, &["conflicts", "cdiff", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("modloader/shared/settings.ini winner=b"));
+    assert!(printed.contains("quality=1"));
+
+    let output = run(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],
+    );
+    let summary: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict summary");
+    let mods = summary["mods"].as_array().expect("mod summaries");
+    let loser = mods
+        .iter()
+        .find(|entry| entry["mod_id"] == "a")
+        .expect("loser summary");
+    assert_eq!(loser["losses"], 1);
+    assert_eq!(loser["wins"], 0);
+    let winner = mods
+        .iter()
+        .find(|entry| entry["mod_id"] == "b")
+        .expect("winner summary");
+    assert_eq!(winner["wins"], 1);
+    assert_eq!(winner["losses"], 0);
+    let pair = &summary["pairs"][0];
+    assert_eq!(pair["winner"], "b");
+    assert_eq!(pair["loser"], "a");
+    assert_eq!(pair["files"], 1);
+    assert_eq!(summary["steps"]["shared"], 0);
+    let text = run(&root, &["conflicts", "cdiff", "--game", game, "--by-mod"]);
+    let printed = String::from_utf8_lossy(&text.stdout);
+    assert!(printed.contains("b: wins 1, loses 0"), "{printed}");
+    assert!(printed.contains("b beats a on 1 file(s)"), "{printed}");
+
+    // Prefer the losing copy: the loser moves after the winner and the pair
+    // flips on the next review.
+    run(
+        &root,
+        &["conflict-prefer", "cdiff", "b", "a", "--game", game],
+    );
+    let flipped_raw = run(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],
+    );
+    let flipped: serde_json::Value =
+        serde_json::from_slice(&flipped_raw.stdout).expect("parse flipped summary");
+    assert_eq!(flipped["pairs"][0]["winner"], "a");
+    assert_eq!(flipped["pairs"][0]["loser"], "b");
+    assert_eq!(flipped["pairs"][0]["files"], 1);
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
+{
+    // Two winner patterns naming different mods for one target suppress every
+    // copy, so the target has no winner to compare. The diff must report it as
+    // undecided (and preflight must block) instead of calling it binary.
+    let root = temp_root("conflict-undecided");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for (source, content) in [(&source_a, "from-a"), (&source_b, "from-b")]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::write(source.join("payload").join("settings.ini"), content).expect("write payload");
+    }
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "undecided",
+        "game_root": root.display().to_string(),
+        "winners": {
+            "modloader/shared/*": "a",
+            "modloader/shared/settings.ini": "b"
+        },
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("undecided.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run(
+        &root,
+        &["conflicts", "undecided", "--game", game, "--diff", "--json"],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict diff");
+    assert_eq!(report["conflicts"], 1);
+    assert_eq!(report["with_differences"], 0);
+    assert_eq!(report["without_line_review"], 0, "not a binary target");
+    assert_eq!(report["entries"].as_array().expect("entries").len(), 0);
+    let undecided = report["undecided"].as_array().expect("undecided list");
+    assert_eq!(undecided.len(), 1);
+    assert_eq!(undecided[0]["target"], "modloader/shared/settings.ini");
+    let claims: Vec<&str> = undecided[0]["claims"]
+        .as_array()
+        .expect("claims")
+        .iter()
+        .filter_map(|claim| claim.as_str())
+        .collect();
+    assert!(claims.contains(&"a") && claims.contains(&"b"), "{claims:?}");
+
+    let text = run(&root, &["conflicts", "undecided", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&text.stdout);
+    assert!(printed.contains("1 undecided"), "{printed}");
+    assert!(
+        printed.contains("modloader/shared/settings.ini") && printed.contains("winner claims"),
+        "{printed}"
+    );
+
+    let preflight = run(
+        &root,
+        &["preflight", "undecided", "--game", game, "--json", "--force"],
+    );
+    let preflight: serde_json::Value =
+        serde_json::from_slice(&preflight.stdout).expect("parse preflight");
+    let overrides: Vec<&str> = preflight["overrides"]
+        .as_array()
+        .expect("overrides")
+        .iter()
+        .filter_map(|override_line| override_line.as_str())
+        .collect();
+    assert!(
+        overrides
+            .iter()
+            .any(|override_line| override_line.contains("winner patterns disagree")),
+        "{overrides:?}"
+    );
+    let warnings: Vec<&str> = preflight["warnings"]
+        .as_array()
+        .expect("warnings")
+        .iter()
+        .filter_map(|warning| warning.as_str())
+        .collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|warning| warning.contains("(winner undecided)")),
+        "{warnings:?}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn conflicts_diff_separates_identical_copies()
+{
+    let root = temp_root("conflict-identical");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    for source in [&source_a, &source_b]
+    {
+        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::write(
+            source.join("payload").join("settings.ini"),
+            "[GENERAL]\nquality=1\n",
+        )
+        .expect("write payload");
+        fs::write(source.join("payload").join("model.wdr"), b"same-bytes")
+            .expect("write payload");
+    }
+    fs::write(source_a.join("payload").join("other.wdr"), b"from-a")
+        .expect("write payload");
+    fs::write(source_b.join("payload").join("other.wdr"), b"from-b")
+        .expect("write payload");
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "same",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("same.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let output = run(&root, &["conflicts", "same", "--game", game, "--diff", "--json"]);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse conflict diff");
+    assert_eq!(report["conflicts"], 3);
+    assert_eq!(report["with_differences"], 0);
+    assert_eq!(report["identical"], 2);
+    assert_eq!(report["without_line_review"], 1);
+    assert!(report["entries"].as_array().expect("entries").is_empty());
+
+    let output = run(&root, &["conflicts", "same", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("2 byte-identical"));
+    assert!(printed.contains("1 without line review"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+

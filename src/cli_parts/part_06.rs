@@ -1031,6 +1031,102 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+/// Print the profile-wide line evidence behind text conflicts: one header per
+/// target, then each provider's role, comparison and keyed line differences.
+fn print_conflict_differences(report: &ConflictDifferenceReport)
+{
+    println!("profile: {}", report.profile);
+    let cap_note = if report.truncated > 0
+    {
+        format!(" ({} not shown; raise --limit)", report.truncated)
+    }
+    else
+    {
+        String::new()
+    };
+    println!(
+        "{} file conflict(s); {} with line-level differences; {} byte-identical (providers ship the same file); {} undecided (conflicting winner claims); {} without line review (binary or unreadable copies){cap_note}",
+        report.conflicts,
+        report.with_differences,
+        report.identical,
+        report.undecided.len(),
+        report.without_line_review
+    );
+    for entry in &report.undecided
+    {
+        println!(
+            "  {} (providers: {}) undecided by winner claims: {}; no mod would copy it",
+            entry.target,
+            entry.providers.join(", "),
+            entry.claims.join(", ")
+        );
+    }
+    for entry in &report.entries
+    {
+        println!(
+            "{} winner={} (providers: {})",
+            entry.target,
+            entry.winner,
+            entry.providers.join(", ")
+        );
+        for difference in &entry.differences
+        {
+            let source = difference
+                .source
+                .as_deref()
+                .unwrap_or("(source not found)");
+            println!(
+                "  [{}] {} ({}) {source}",
+                difference.role, difference.mod_id, difference.comparison
+            );
+            print_line_differences(&difference.winner_lines, &difference.loser_lines);
+            let no_keyed_lines = difference.comparison == "text"
+                && difference.winner_lines.is_empty()
+                && difference.loser_lines.is_empty();
+            if no_keyed_lines
+            {
+                println!("    (no setting lines differ; comments, blank lines or ordering only)");
+            }
+        }
+    }
+}
+
+/// Print keyed line differences: a record on both sides reads as one override
+/// with both line numbers; one-sided lines are labelled as added or omitted.
+fn print_line_differences(winner_lines: &[LineAt], loser_lines: &[LineAt])
+{
+    for pair in pair_lines_by_key(winner_lines, loser_lines)
+    {
+        print_line_pair(&pair);
+    }
+}
+
+fn print_line_pair(pair: &LinePair)
+{
+    match (&pair.winner, &pair.loser)
+    {
+        (Some(winner), Some(loser)) =>
+        {
+            println!(
+                "    override `{}`: winner L{}: {}",
+                pair.key, winner.line, winner.text
+            );
+            println!("                      loser  L{}: {}", loser.line, loser.text);
+        }
+        (Some(winner), None) => {
+            println!("    winner adds L{}: {}", winner.line, winner.text);
+        }
+        (None, Some(loser)) => {
+            println!(
+                "    loser only L{} (not in the winner): {}",
+                loser.line, loser.text
+            );
+        }
+        (None, None) =>
+        {}
+    }
+}
+
 #[cfg(test)]
 mod usage_coverage_tests
 {
@@ -1097,3 +1193,4 @@ mod usage_coverage_tests
         assert!(missing.is_empty(), "commands without usage lines: {missing:?}");
     }
 }
+

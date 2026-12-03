@@ -4083,6 +4083,27 @@ targets are journaled for `cleanup-run`. UTF-8 and UTF-16 writes are unchanged.
 
 Tests 658 unit + 63 smoke; clippy 0; gate 397.
 
+### F173. An undecided conflict looked like a binary quiet copy
+
+When a profile's `winners` patterns name different mods for one target, no mod
+copies the file (`pick_effective_winner` returns none) and preflight blocks the
+run. `conflicts --diff` counted those targets under "without line review
+(binary or unreadable copies)", so the one report that walks conflicts line by
+line blamed a binary and never named the target or the disagreeing claims; the
+plain conflict list also printed `winner ` with a blank. Preflight's own
+warning sample printed the same empty winner.
+
+`ConflictDifferenceReport` now has an `undecided` list (target, providers,
+claims), the text header counts it separately, and each undecided target is
+printed with its claims. Preflight's example line says `(winner undecided)`.
+The IV stress profile is unchanged (165 conflicts: 21 differing, 34 identical,
+110 binary; 0 undecided); a new smoke fixture with two disagreeing patterns
+proves the JSON list, the text listing, the preflight override and the
+undecided label. The conflict-diff tests now live in `tests/smoke_conflicts.rs`
+so neither file crosses the 1500-line trigger (which the first draft did).
+
+Tests 658 unit + 64 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

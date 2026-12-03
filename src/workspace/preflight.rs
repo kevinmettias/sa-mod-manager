@@ -294,7 +294,10 @@ pub(crate) fn preflight_profile_verified(
             let sample: Vec<String> = conflicts
                 .iter()
                 .take(5)
-                .map(|conflict| format!("{} (winner {})", conflict.target, conflict.winner))
+                .map(|conflict| match conflict.winner.as_str() {
+                    "" => format!("{} (winner undecided)", conflict.target),
+                    winner => format!("{} (winner {winner})", conflict.target),
+                })
                 .collect();
             outcome.warnings.push(format!(
                 "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",

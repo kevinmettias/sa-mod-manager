@@ -672,13 +672,26 @@ pub(crate) struct ConflictDifferenceReport
     /// decides which copy lands but nothing is actually overridden.
     pub(crate) identical: usize,
     /// Conflicts with no line-level evidence and no identity proof: binary
-    /// content, unreadable copies, or an override that suppresses every copy.
-    /// Together with `with_differences` and `identical` this accounts for
-    /// every conflict.
+    /// content or unreadable copies. Together with `with_differences`,
+    /// `identical` and `undecided` this accounts for every conflict.
     pub(crate) without_line_review: usize,
+    /// Conflicts whose winner patterns disagree: no mod would copy the file,
+    /// so there is no winner to compare. Preflight blocks a run in this state.
+    pub(crate) undecided: Vec<UndecidedConflict>,
     /// Entries left out by `limit`.
     pub(crate) truncated: usize,
     pub(crate) entries: Vec<TextConflictDifference>,
+}
+
+/// A conflict that cannot be compared because the profile's winner overrides
+/// name different mods for the same target.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct UndecidedConflict
+{
+    pub(crate) target: String,
+    pub(crate) providers: Vec<String>,
+    /// The mod ids the matching winner patterns claim, in profile order.
+    pub(crate) claims: Vec<String>,
 }
 
 /// Whether every losing provider's file is byte-identical to the winner's.
@@ -714,6 +727,7 @@ pub(crate) fn collect_conflict_differences(
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
     let mut entries = Vec::new();
+    let mut undecided = Vec::new();
     let mut conflicts = 0;
     let mut identical = 0;
     let mut without_line_review = 0;
@@ -728,7 +742,11 @@ pub(crate) fn collect_conflict_differences(
         let winner_id = pick_effective_winner(&entry.providers, &claims).unwrap_or_default();
         if winner_id.is_empty()
         {
-            without_line_review += 1;
+            undecided.push(UndecidedConflict {
+                target: entry.target.clone(),
+                providers: entry.providers.clone(),
+                claims,
+            });
             continue;
         }
         let differences = provider_differences(&mods, &entry.target, &entry.providers, &winner_id);
@@ -753,6 +771,7 @@ pub(crate) fn collect_conflict_differences(
         });
     }
     entries.sort_by(|left, right| left.target.cmp(&right.target));
+    undecided.sort_by(|left, right| left.target.cmp(&right.target));
     let with_differences = entries.len();
     let truncated = entries.len().saturating_sub(limit);
     entries.truncate(limit);
@@ -762,6 +781,7 @@ pub(crate) fn collect_conflict_differences(
         with_differences,
         identical,
         without_line_review,
+        undecided,
         truncated,
         entries,
     });
