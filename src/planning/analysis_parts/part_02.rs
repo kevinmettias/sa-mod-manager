@@ -365,6 +365,134 @@ struct ReadmeLineInputs<'a>
     game_root_aliases: &'a [String],
 }
 
+enum MultiFolderTarget
+{
+    /// The sentence names one destination for every folder (`modloader`).
+    Named(String),
+    /// The sentence says the game folder: each source keeps its own name.
+    KeepFolderName,
+    /// No destination could be read from the sentence.
+    Unknown,
+}
+
+/// Expand a sentence that names several asset folders ("Drag and drop
+/// models,anim,data folders into your GTA SA directory") into one copy
+/// instruction per folder. All named folders must resolve to package sources;
+/// otherwise the caller keeps a single review-only instruction rather than
+/// applying a partial plan.
+fn readme_multi_folder_instructions(
+    document: &ReadmeDocument,
+    context: &ReadmeLineContext,
+    inputs: &ReadmeLineInputs<'_>,
+) -> Vec<ReadmeInstruction>
+{
+    let lower = context.normalized.as_str();
+    if !has_install_verb(lower)
+    {
+        return Vec::new();
+    }
+    let folders = asset_folders_named_in_line(lower);
+    if folders.len() < 2
+    {
+        return Vec::new();
+    }
+    let local_context = readme_local_context(context, lower);
+    let inherited = multi_folder_target(&local_context, inputs.game_root_aliases);
+    if matches!(inherited, MultiFolderTarget::Unknown)
+    {
+        return Vec::new();
+    }
+    let document_folder = readme_folder(&document.path);
+    let instruction_context = ReadmeInstructionContext {
+        document,
+        line_number: context.line_number,
+        text: context.original.trim(),
+        normalized_text: &local_context,
+    };
+    let mut instructions = Vec::new();
+    for folder in folders
+    {
+        let Some(source) =
+            listed_folder_source(folder, inputs.source_candidates, &document_folder)
+        else
+        {
+            return Vec::new();
+        };
+        let target = match &inherited
+        {
+            MultiFolderTarget::Named(name) => name.clone(),
+            MultiFolderTarget::KeepFolderName => file_name(&source).to_string(),
+            MultiFolderTarget::Unknown => return Vec::new(),
+        };
+        let source_option = Some(source.clone());
+        let confidence = copy_instruction_score(CopyInstructionScoreInput {
+            source: &source_option,
+            target: &Some(target.clone()),
+            line: &local_context,
+            install_verb: true,
+            install_section: false,
+        });
+        instructions.push(readme_instruction(
+            &instruction_context,
+            ReadmeInstructionDraft {
+                action: ReadmeAction::Copy,
+                source: Some(source),
+                target: Some(target),
+                confidence,
+            },
+        ));
+    }
+    return instructions;
+}
+
+fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
+{
+    if has_modloader_mention(line)
+    {
+        return MultiFolderTarget::Named("modloader".to_string());
+    }
+    if has_cleo_mention(line)
+    {
+        return MultiFolderTarget::Named("CLEO".to_string());
+    }
+    if names_install_folder(line, aliases)
+    {
+        return MultiFolderTarget::KeepFolderName;
+    }
+    return MultiFolderTarget::Unknown;
+}
+
+/// The package folder a listed asset name refers to, preferring the folder
+/// beside the readme and then the shallowest match.
+fn listed_folder_source(
+    folder: &str,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<String>
+{
+    let mut matches = candidates
+        .iter()
+        .filter(|candidate| {
+            let lower = candidate.to_ascii_lowercase().replace('\\', "/");
+            return name_words(file_name(&lower)) == folder;
+        })
+        .map(|candidate| {
+            return (
+                source_parent(candidate) != document_folder,
+                candidate.len(),
+                candidate.clone(),
+            );
+        })
+        .collect::<Vec<_>>();
+    matches.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.1.cmp(&right.1))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+    return matches.into_iter().next().map(|(_, _, candidate)| candidate);
+}
+
 fn readme_instruction_from_line(
     document: &ReadmeDocument,
     context: &ReadmeLineContext,
@@ -524,13 +652,12 @@ fn readme_instruction_from_line(
     {
         return None;
     }
-    // "Drag and drop models,anim,data folders into your GTA SA directory" is
-    // one sentence naming three sources, each of which keeps its own folder
-    // under the game root. One copy instruction cannot carry that: choosing
-    // the first folder as source and a sibling's name as target would send
-    // models/ into data/. Show it for review with no destination instead.
+    // A sentence naming several asset folders ("models,anim,data folders") is
+    // expanded by `readme_multi_folder_instructions` before this function is
+    // called. If that expansion could not resolve every named folder, keep the
+    // line for review with no source or target rather than guessing one.
     let listed_folders = asset_folders_named_in_line(lower);
-    if listed_folders >= 2
+    if listed_folders.len() >= 2
     {
         return Some(readme_instruction(
             &instruction_context,
@@ -541,7 +668,8 @@ fn readme_instruction_from_line(
                 confidence: ConfidenceScore {
                     value: crate::settings::readme_review_confidence(),
                     reasons: vec![format!(
-                        "the sentence names {listed_folders} asset folders; map each folder explicitly"
+                        "the sentence names {} asset folders; map each folder explicitly",
+                        listed_folders.len()
                     )],
                 },
             },

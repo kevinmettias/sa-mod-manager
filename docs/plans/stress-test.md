@@ -2384,7 +2384,36 @@ explicitly"), so it cannot auto-apply. Real evidence: the line is 60%
 back to the package layout (`. -> modloader/100_1499718013_hd_cj`, 5 files,
 227.1 MB) instead of `models -> data`.
 
-Recorded next step: multi-source support — expand such a sentence into one
-root per listed folder (`models`, `anim`, `data` each under the game root)
-rather than only refusing to guess. Tests 587 unit + 50 smoke; clippy 0;
+Multi-source support landed as F104: such a sentence now expands into one
+root per listed folder rather than only refusing to guess. Tests 587 unit + 50 smoke; clippy 0;
 gate 397.
+
+### F104. A multi-folder sentence now expands into one root per folder
+
+F103 left "expand models,anim,data into one root per folder" as the next step.
+A sentence naming several asset folders now produces one copy instruction per
+folder, each with its own resolved source and destination:
+
+- Destination: a loader word named by the sentence (`modloader`, `CLEO`)
+  applies to every folder; a game-root phrase (`your GTA SA directory`) means
+  each folder keeps its own name under the root; no readable destination keeps
+  the line review-only.
+- Source: each folder name resolves against the package's own candidate paths,
+  preferring the folder beside the readme and then the shallowest match.
+- All-or-nothing: if any named folder cannot be resolved in the package, the
+  expansion is abandoned and the single review-only instruction from F103 is
+  kept, so a partial list never drops the unlisted files silently.
+
+Real evidence: HD CJ's "Drag and drop \"models,anim,data\" folders into your
+GTA SA directory" now yields three 97% instructions — `models -> models`,
+`data -> data`, `anim -> anim` — and the dry-run plan reads
+`models -> <game>/models` (1 file, 224.2 MB), `data -> <game>/data` (2 files,
+48.8 KB) and `anim -> <game>/anim` (1 file, 2.2 MB), instead of the F103
+`models -> data` misplacement. The package's `text/american.gxt` and attached
+save files are not named by that sentence, so they remain manual payloads
+rather than being invented. The expansion is a package-format-neutral readme
+reading (any package whose readme lists several asset folders), not a mod rule.
+
+The added branch pushed the instruction collector past the nesting limit, so
+the per-document line loop moved into `readme_document_instructions`; gate is
+back at the 397 baseline. Tests 588 unit + 50 smoke; clippy 0.

@@ -3349,3 +3349,17 @@ a review-only instruction with no source/target (60%, "the sentence names 3
 asset folders; map each folder explicitly"), and the plan falls back to the
 package layout instead. Expanding such sentences into one root per folder is
 recorded as the next step. Tests 587 unit + 50 smoke; clippy 0; gate 397.
+
+Readme sentences that name several asset folders now expand into one root per
+folder. HD CJ's "Drag and drop "models,anim,data" folders into your GTA SA
+directory" produces three 97% instructions and a plan of `models -> models`,
+`data -> data`, `anim -> anim` (224.2 MB, 48.8 KB, 2.2 MB) instead of the
+`models -> data` misplacement. A loader word in the sentence applies to every
+folder; a game-root phrase keeps each folder's own name; an unreadable
+destination stays review-only. Each source resolves against the package's
+candidate paths (beside the readme first, then shallowest), and if any named
+folder is missing from the package the whole expansion is abandoned in favor
+of the F103 review-only line, so a partial list never silently drops files.
+Unlisted content (HD CJ's `text/american.gxt`, attached saves) stays manual.
+The collector's line loop moved into `readme_document_instructions` to stay
+under the nesting limit. Tests 588 unit + 50 smoke; clippy 0; gate 397.

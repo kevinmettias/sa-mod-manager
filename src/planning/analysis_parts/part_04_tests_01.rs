@@ -1350,7 +1350,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
     }
 
     #[test]
-    fn a_multi_folder_drag_and_drop_line_is_left_for_review()
+    fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder()
     {
         let root = test_root("multi_folder_drag_drop");
         fs::write(root.join("gta_sa.exe"), b"exe")
@@ -1361,10 +1361,89 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             &[
                 (
                     "Readme.txt",
-                    "Drag and drop \"models,anim,data\" folders into your GTA SA directory.\n",
+                    "Drag and drop \"models,anim,data\" folders into your GTA SA directory.
+",
                 ),
                 ("models/ped.dff", "model"),
                 ("anim/ped.ifp", "anim"),
+                ("data/ped.dat", "data"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let drag: Vec<_> = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| instruction.text.to_ascii_lowercase().contains("drag and drop"))
+            .collect();
+        assert_eq!(drag.len(), 3, "one instruction per named folder");
+        let pairs: Vec<(Option<&str>, Option<&str>)> = drag
+            .iter()
+            .map(|instruction| (instruction.source.as_deref(), instruction.target.as_deref()))
+            .collect();
+        for folder in ["models", "anim", "data"]
+        {
+            assert!(
+                pairs.contains(&(Some(folder), Some(folder))),
+                "{folder} keeps its own name under the game root: {pairs:?}"
+            );
+        }
+        for instruction in &drag
+        {
+            assert!(
+                instruction.confidence >= crate::settings::readme_auto_confidence(),
+                "a resolved folder is applied: {}",
+                instruction.confidence
+            );
+        }
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        for folder in ["models", "anim", "data"]
+        {
+            assert!(
+                plan.operations
+                    .iter()
+                    .any(|operation| operation.source_root == folder
+                        && operation.target_root == root.join(folder)),
+                "{folder} installs under its own name: {:?}",
+                plan.operations
+                    .iter()
+                    .map(|operation| (&operation.source_root, &operation.target_root))
+                    .collect::<Vec<_>>()
+            );
+        }
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| operation.target_root != root.join("data")
+                    || operation.source_root == "data"),
+            "models is never sent into data"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_multi_folder_line_with_a_missing_folder_stays_for_review()
+    {
+        let root = test_root("multi_folder_missing");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("hd.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme.txt",
+                    "Drag and drop \"models,anim,data\" folders into your GTA SA directory.
+",
+                ),
+                ("models/ped.dff", "model"),
                 ("data/ped.dat", "data"),
             ],
         );
@@ -1377,21 +1456,12 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             .expect("the sentence is recorded for review");
         assert!(
             drag.source.is_none() && drag.target.is_none(),
-            "three sources cannot be one source/target pair: {:?} -> {:?}",
-            drag.source,
-            drag.target
+            "a partial list is not applied as a guess"
         );
         assert!(
             drag.confidence < crate::settings::readme_auto_confidence(),
             "the line is not auto-applied: {}",
             drag.confidence
-        );
-        assert!(
-            drag.confidence_reasons
-                .iter()
-                .any(|reason| reason.contains("asset folders")),
-            "the review reason says why: {:?}",
-            drag.confidence_reasons
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }

@@ -1114,17 +1114,39 @@ fn collect_readme_instructions(report: &mut PackageReport)
         {
             continue;
         }
-        for context in readme_line_contexts(&document.text)
+        for instruction in readme_document_instructions(document, &line_inputs, report)
         {
-            if let Some(instruction) =
-                readme_instruction_from_line(document, &context, &line_inputs, report)
-            {
-                add_readme_instruction_hint(&instruction, &mut report.context_hints);
-                instructions.push(instruction);
-            }
+            add_readme_instruction_hint(&instruction, &mut report.context_hints);
+            instructions.push(instruction);
         }
     }
     report.readme_instructions = instructions;
+}
+
+/// Every instruction one readme document contributes. A line naming several
+/// asset folders expands into one instruction per folder; otherwise the line
+/// yields at most one.
+fn readme_document_instructions(
+    document: &ReadmeDocument,
+    inputs: &ReadmeLineInputs<'_>,
+    report: &PackageReport,
+) -> Vec<ReadmeInstruction>
+{
+    let mut instructions = Vec::new();
+    for context in readme_line_contexts(&document.text)
+    {
+        let multi = readme_multi_folder_instructions(document, &context, inputs);
+        if !multi.is_empty()
+        {
+            instructions.extend(multi);
+            continue;
+        }
+        if let Some(instruction) = readme_instruction_from_line(document, &context, inputs, report)
+        {
+            instructions.push(instruction);
+        }
+    }
+    return instructions;
 }
 
 fn collect_readme_insights(report: &mut PackageReport)

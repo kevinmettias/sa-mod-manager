@@ -85,15 +85,17 @@ fn has_game_asset_folder_mention(mention: GameAssetFolderMention<'_>) -> bool
         && (line.contains("folder") || line.contains("directory") || line.contains("copy"));
 }
 
-/// How many game asset folders a line names as sources. A line naming several
+/// The game asset folders a line names as sources. A line naming several
 /// ("models,anim,data folders") is one sentence with several sources and must
 /// not be reduced to a single source/target pair.
-fn asset_folders_named_in_line(line: &str) -> usize
+fn asset_folders_named_in_line(line: &str) -> Vec<&'static str>
 {
     return ["models", "data", "text", "anim", "audio"]
-        .iter()
-        .filter(|folder| has_game_asset_folder_mention(GameAssetFolderMention { line, folder }))
-        .count();
+        .into_iter()
+        .filter(|folder| {
+            has_game_asset_folder_mention(GameAssetFolderMention { line, folder })
+        })
+        .collect();
 }
 
 struct LineNeedle<'a>
