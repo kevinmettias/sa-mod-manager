@@ -419,11 +419,11 @@ pub(crate) fn compose_package(
             };
             let Some(provider) = provider else {
                 let wanted = pick.from.as_deref().unwrap_or("the profile");
-                unmatched.push(format!("{} (from {wanted})", entry.target));
+                unmatched.push(format!("{} (not provided by {wanted})", entry.target));
                 continue;
             };
             let Some(indexed_mod) = by_id.get(&provider.to_ascii_lowercase()) else {
-                unmatched.push(format!("{} (from {provider})", entry.target));
+                unmatched.push(format!("{} (provider {provider} is not indexed)", entry.target));
                 continue;
             };
             let Some(source) = locate_source_for_target(indexed_mod, &entry.target) else {

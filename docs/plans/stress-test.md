@@ -5560,3 +5560,24 @@ on`, or `--include` at import)`` and ends with `selected: <options>` or
 The option smoke test asserts both states.
 
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+### F243. `compose --from` called an unprovided target "from" that mod
+
+Composing the real IV profile by texture family with
+`--from responsive_plus_gta_iv` listed targets that mod does not provide as
+`update/pc/textures/coronas.wtd (from responsive_plus_gta_iv)`. The wording
+read as though the mod were expected to carry them; those targets are simply
+outside the named mod's content and the profile supplies them from another
+provider.
+
+The reason now reads `(not provided by <mod>)`, and a provider missing from
+the index says so explicitly instead of `(from <provider>)`. The compose smoke
+test picks a beta-only texture `--from alpha` and asserts the reason. The real
+dry-run now reads
+`pc/textures/fxprojtex.wtd (not provided by responsive_plus_gta_iv)`.
+
+The same probe also exercised composition end to end on real IV data: six
+texture files written under their targets, a provenance manifest, and a
+README; the probe output was removed afterwards.
+
+Tests 722 unit + 70 smoke; clippy 0; gate 395.

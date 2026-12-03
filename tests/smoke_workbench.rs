@@ -695,6 +695,7 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
         .expect("write fixture");
     fs::write(alpha.join("unique.txd"), b"unique").expect("write fixture");
     fs::write(alpha.join("vehicle.dff"), b"model").expect("write fixture");
+    fs::write(beta.join("only_beta.txd"), b"beta-only").expect("write fixture");
 
     let state = root.join(".sa-mod-manager");
     let mut config_paths = Vec::new();
@@ -798,6 +799,30 @@ fn compose_builds_a_package_from_picked_files_with_provenance()
             .expect("read composed file"),
         b"alpha-skin",
         "--from takes the named mod's copy"
+    );
+
+    // A --from pick the named mod does not provide says so, rather than
+    // implying the mod was expected to carry it.
+    let missing_pack = root.join("missing_pack");
+    let missing = run(
+        &root,
+        &[
+            "compose",
+            missing_pack.to_str().expect("path"),
+            "--take",
+            "only_beta.txd",
+            "--from",
+            "alpha",
+            "--profile",
+            "stress",
+            "--game",
+            root_text,
+        ],
+    );
+    let missing_text = String::from_utf8_lossy(&missing.stdout);
+    assert!(
+        missing_text.contains("only_beta.txd (not provided by alpha)"),
+        "an --from miss says why: {missing_text}"
     );
 
     // A skip pattern curates the pick: family textures minus one target.

@@ -4486,3 +4486,9 @@ Tests 722 unit + 70 smoke; clippy 0; gate 395.
 import)` followed by `selected: …` or `selected: none` (real mobile font
 round trip, asserted by the smoke suite). Tests 722 unit + 70 smoke; clippy 0;
 gate 395.
+
+Composition's unmatched reasons are accurate: a target the `--from` mod does
+not provide says `(not provided by <mod>)` instead of implying the mod was
+expected to carry it. A real IV texture-family composition was also run end to
+end (six files, provenance manifest, README; probe removed). Tests 722 unit +
+70 smoke; clippy 0; gate 395.
