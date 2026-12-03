@@ -2863,3 +2863,33 @@ overlay; refreshing would either drop that stored selection or add a stray ini
 at the game root. The config-follows-plugin targeting for CLEO settings needs
 its own review. Tests: multi-loader roots and quoted alternatives (604 unit +
 50 smoke; clippy 0; gate 397).
+
+### F122. A settings variant's config was rooted at the game folder, not its loader tree
+
+F121 left Urbanize's `(settings)/2- Medium (default)` selection un-refreshed:
+the variant's `CLEO/Urbanize/Urbanize.ini` was detected as a plugin config
+whose "same target as plugin" strategy fell through to an ASI at the game root,
+so the ini landed beside the executable instead of beside the CLEO script, and
+a refresh would have dropped the stored selection or added a stray root file.
+
+A plugin config nested below a variant root now roots at the game-tree segment
+it mirrors: `(settings)/2- Medium (default)/CLEO/Urbanize/Urbanize.ini` becomes
+the source `(settings)/2- Medium (default)/CLEO` targeting `CLEO`, so the copy
+preserves `Urbanize/Urbanize.ini`. `modloader` mirrors likewise; an
+asset-tree segment (`data`, `models`, …) copies the variant root to the game
+root so the tree name survives. Plans also order a smaller same-target
+operation after the larger one, because a settings variant is an overlay that
+must win its file even when the base operation came from a readme.
+
+Real evidence: Urbanize with the stored selection previews `CLEO -> <game>/CLEO`
+(215 files, 7.9 MB), `modloader -> modloader/100_sa_urbanize_12-25_final_1`
+(18 files, 6.1 MB), then `(settings)/2- Medium (default)/CLEO -> <game>/CLEO`
+(1 file, last). It was refreshed with `--include "(settings)/2- Medium
+(default)"`; the stored roots are those three, review stays `auto`, shape is
+`modloader-archive-root`, the profile keeps 65 entries and load order 36, and
+the same dry run reports `roots: match the stored config`.
+
+The mirror and plugin-stem helpers moved to `part_03.rs`/`part_02.rs`; the test
+additions needed room in `import.rs`, so duplicate blank lines were removed to
+stay at 1499 lines. A workspace test covers the variant mirror and its overlay
+order. Tests 605 unit + 50 smoke; clippy 0; gate 397.

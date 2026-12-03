@@ -1421,3 +1421,48 @@ fn quoted_source_names_in_text(text: &str) -> Vec<String>
     }
     return names;
 }
+
+struct GameTreeMirror
+{
+    source: String,
+    strategy: String,
+    component: Option<Component>,
+}
+
+/// A path below a variant root that mirrors the game tree
+/// ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"): the copy source is the
+/// tree's own folder so `Urbanize/…` stays under CLEO. A tree folder at the
+/// package root is not a mirror (index 0).
+fn game_tree_mirror(path: &str) -> Option<GameTreeMirror>
+{
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    for (index, part) in parts.iter().enumerate()
+    {
+        if index == 0
+        {
+            continue;
+        }
+        let lower = part.to_ascii_lowercase();
+        let (strategy, component, include_segment) = match lower.as_str()
+        {
+            "cleo" => ("cleo", Some(Component::Cleo), true),
+            "modloader" => ("modloader", None, true),
+            "data" | "models" | "text" | "anim" | "audio" => (".", None, false),
+            _ => continue,
+        };
+        let source = if include_segment
+        {
+            parts[..=index].join("/")
+        }
+        else
+        {
+            parts[..index].join("/")
+        };
+        return Some(GameTreeMirror {
+            source,
+            strategy: strategy.to_string(),
+            component,
+        });
+    }
+    return None;
+}

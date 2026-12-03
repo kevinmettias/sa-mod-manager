@@ -3566,3 +3566,14 @@ readme evidence, instead of `modloader -> CLEO` and flattened subfolders. The
 package was not refreshed: the stored `(settings)/2- Medium (default)`
 selection now classifies as a root-level ASI config, which needs a separate
 config-follows-plugin review. Tests 604 unit + 50 smoke; clippy 0; gate 397.
+
+Settings variants now mirror their loader tree. Urbanize's
+`(settings)/2- Medium (default)/CLEO/Urbanize/Urbanize.ini` was treated as a
+plugin config at the game root; it now copies the variant's `CLEO` folder to
+`CLEO`, preserving `Urbanize/Urbanize.ini`, and the finished plan orders the
+smaller same-target operation last so the chosen settings win over the base
+tree. Real evidence: Urbanize (with its stored selection) plans CLEO (215
+files), modloader (18), then the variant (1, last); refreshed, review auto,
+shape modloader-archive-root, profile 65 entries/load 36, dry run matches.
+Helpers moved to part_02/part_03 and import.rs trimmed to 1499 lines to stay
+under the file-size trigger. Tests 605 unit + 50 smoke; clippy 0; gate 397.

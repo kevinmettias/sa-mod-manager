@@ -1172,6 +1172,7 @@ fn mods_source_root(path: &str) -> String
     return parts.first().copied().unwrap_or("Mods").to_string();
 }
 
+
 /// A plugin's own config shares its file stem (`SkyGfx.asi` beside
 /// `skygfx.ini`, `ZolikaPatch.asi` beside `ZolikaPatch.ini`). Such a file must
 /// follow the plugin; left uncovered it became a `manual placement` entry even
@@ -1212,26 +1213,45 @@ fn mark_plugin_config_siblings(
         let Some(stem) = matching_plugin_stem(&plugin_stems, stem) else {
             continue;
         };
-        let source_root = if path.contains('/')
+        // An option variant often mirrors the game tree
+        // ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"). Copying the
+        // leaf's parent drops the mirror path, so copy the variant root that
+        // contains the tree instead; the game-tree folders keep their names.
+        let mirror = game_tree_mirror(&path);
+        let source_root = match &mirror
         {
-            path.rsplit_once('/')
-                .map(|(parent, _)| parent)
-                .unwrap_or(&path)
-                .to_string()
-        }
-        else
-        {
-            path.clone()
+            Some(mirror) => mirror.source.clone(),
+            None if path.contains('/') =>
+            {
+                path.rsplit_once('/')
+                    .map(|(parent, _)| parent)
+                    .unwrap_or(&path)
+                    .to_string()
+            }
+            None => path.clone(),
         };
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::Asi);
+        match &mirror
+        {
+            Some(mirror) =>
+            {
+                component_paths.extend(mirror.component);
+            }
+            None =>
+            {
+                component_paths.insert(Component::Asi);
+            }
+        }
         let mut notes = BTreeSet::new();
         notes.insert(format!("Config follows its matching plugin `{stem}`"));
         merge_install_candidate(
             roots,
             InstallCandidate {
                 source_root,
-                target_strategy: "same target as plugin".to_string(),
+                target_strategy: mirror
+                    .as_ref()
+                    .map(|mirror| mirror.strategy.clone())
+                    .unwrap_or_else(|| "same target as plugin".to_string()),
                 file_count: 1,
                 total_bytes: entry.size,
                 component_paths,
@@ -1242,57 +1262,6 @@ fn mark_plugin_config_siblings(
     }
 }
 
-/// The plugin stem a config belongs to. Exact stems win; otherwise a plugin
-/// whose stem extends the config stem at a word boundary counts, so
-/// `Enhance ParticleTXD.ini` follows
-/// `Enhance ParticleTXD (Junior_Djjr).cs`.
-fn matching_plugin_stem(plugin_stems: &BTreeSet<String>, stem: &str) -> Option<String>
-{
-    if plugin_stems.contains(stem)
-    {
-        return Some(stem.to_string());
-    }
-    for plugin in plugin_stems
-    {
-        let Some(rest) = plugin.strip_prefix(stem) else {
-            continue;
-        };
-        if rest.starts_with([' ', '(', '-', '_'])
-        {
-            return Some(plugin.clone());
-        }
-    }
-    return None;
-}
-
-/// Config extensions a plugin may ship beside it. What binds a config to its
-/// plugin is the shared stem; the container format is incidental (a patch may
-/// use `.ini`, `.toml`, `.json`, `.yaml` or `.xml`), so any known config
-/// format counts.
-const PLUGIN_CONFIG_EXTENSIONS: [&str; 7] = ["ini", "cfg", "toml", "json", "yaml", "yml", "xml"];
-
-fn plugin_config_stem(name: &str) -> Option<&str>
-{
-    let (stem, extension) = name.rsplit_once('.')?;
-    if !PLUGIN_CONFIG_EXTENSIONS.contains(&extension)
-    {
-        return None;
-    }
-    return Some(stem);
-}
-
-fn plugin_stem(name: &str) -> Option<&str>
-{
-    let (stem, extension) = name.rsplit_once('.')?;
-    return if matches!(extension, "asi" | "dll" | "cs" | "cleo")
-    {
-        Some(stem)
-    }
-    else
-    {
-        None
-    };
-}
 
 /// The variant-family folder a candidate belongs to, when one of its ancestors
 /// is a marked choice (`1 - High`, `Minimal Edition`, …). Shared-file

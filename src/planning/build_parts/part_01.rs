@@ -1145,6 +1145,7 @@ fn make_install_plan(
     let mut warnings = parts.warnings;
     drop_user_data_operations(report, options, &mut operations, &mut warnings);
     dedupe_operations(&mut operations);
+    order_overlay_operations(&mut operations);
     return InstallPlan {
         package_id: parts.package_id,
         package: report.package.clone(),
@@ -1154,6 +1155,44 @@ fn make_install_plan(
         skipped_options: skipped_options(report, options),
         warnings,
     };
+}
+
+/// Within one destination, a smaller operation is an overlay (a settings
+/// variant beside the full tree) and must copy after the larger one so its
+/// files win. Readme operations and candidate operations are mixed here, so
+/// this ordering is applied to the finished plan rather than to candidates.
+fn order_overlay_operations(operations: &mut [InstallOperation])
+{
+    let mut overlays: BTreeSet<String> = BTreeSet::new();
+    for (index, operation) in operations.iter().enumerate()
+    {
+        for other in operations.iter().skip(index + 1)
+        {
+            if !same_target_root(&operation.target_root, &other.target_root)
+                || operation.file_count == other.file_count
+            {
+                continue;
+            }
+            let smaller = if operation.file_count < other.file_count
+            {
+                &operation.source_root
+            }
+            else
+            {
+                &other.source_root
+            };
+            overlays.insert(smaller.clone());
+        }
+    }
+    if overlays.is_empty()
+    {
+        return;
+    }
+    operations.sort_by(|left, right| {
+        let left_overlay = overlays.contains(&left.source_root);
+        let right_overlay = overlays.contains(&right.source_root);
+        return left_overlay.cmp(&right_overlay);
+    });
 }
 
 /// A package of game saves and the user-profile files written beside them has

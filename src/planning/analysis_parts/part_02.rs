@@ -972,3 +972,55 @@ fn inherited_conflict_instruction(
         confidence_reasons: vec!["incompatibility inherited from the paragraph".to_string()],
     };
 }
+
+/// The plugin stem a config belongs to. Exact stems win; otherwise a plugin
+/// whose stem extends the config stem at a word boundary counts, so
+/// `Enhance ParticleTXD.ini` follows
+/// `Enhance ParticleTXD (Junior_Djjr).cs`.
+fn matching_plugin_stem(plugin_stems: &BTreeSet<String>, stem: &str) -> Option<String>
+{
+    if plugin_stems.contains(stem)
+    {
+        return Some(stem.to_string());
+    }
+    for plugin in plugin_stems
+    {
+        let Some(rest) = plugin.strip_prefix(stem) else {
+            continue;
+        };
+        if rest.starts_with([' ', '(', '-', '_'])
+        {
+            return Some(plugin.clone());
+        }
+    }
+    return None;
+}
+
+/// Config extensions a plugin may ship beside it. What binds a config to its
+/// plugin is the shared stem; the container format is incidental (a patch may
+/// use `.ini`, `.toml`, `.json`, `.yaml` or `.xml`), so any known config
+/// format counts.
+const PLUGIN_CONFIG_EXTENSIONS: [&str; 7] = ["ini", "cfg", "toml", "json", "yaml", "yml", "xml"];
+
+fn plugin_config_stem(name: &str) -> Option<&str>
+{
+    let (stem, extension) = name.rsplit_once('.')?;
+    if !PLUGIN_CONFIG_EXTENSIONS.contains(&extension)
+    {
+        return None;
+    }
+    return Some(stem);
+}
+
+fn plugin_stem(name: &str) -> Option<&str>
+{
+    let (stem, extension) = name.rsplit_once('.')?;
+    return if matches!(extension, "asi" | "dll" | "cs" | "cleo")
+    {
+        Some(stem)
+    }
+    else
+    {
+        None
+    };
+}

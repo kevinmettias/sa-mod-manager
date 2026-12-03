@@ -847,7 +847,6 @@ mod tests
         assert!(!installer_payload(&[entry("modloader/Example/a.dff")]));
     }
 
-
     #[test]
     fn selecting_a_language_container_includes_its_children()
     {
@@ -908,7 +907,6 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
-
     #[test]
     fn a_named_folder_root_collapses_its_own_split_operation()
     {
@@ -956,7 +954,6 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
-
     #[test]
     fn a_live_package_inside_the_game_is_recognized()
     {
@@ -978,7 +975,6 @@ mod tests
             Path::new("F:/Games/SA2/Mod")
         ));
     }
-
 
     #[test]
     fn a_removed_stored_root_suggests_the_option_that_keeps_it()
@@ -1015,7 +1011,6 @@ mod tests
             "a root outside every option is a plan change, not a missing selection"
         );
     }
-
 
     #[test]
     fn selecting_a_language_does_not_select_nested_settings_variants()
@@ -1075,7 +1070,6 @@ mod tests
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
-
 
     #[test]
     fn a_language_wrapper_around_the_named_folder_is_absorbed()
@@ -1225,6 +1219,92 @@ mod tests
             report.option_groups.iter().any(|option| option == "Pubic"),
             "\"or\" alternatives stay options: {:?}",
             report.option_groups
+        );
+        remove_directory_if_exists(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+
+    #[test]
+    fn a_settings_variant_mirrors_the_loader_tree_and_applies_last()
+    {
+        let root = test_root("settings_variant_mirror");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("source");
+        fs::create_dir_all(source.join("CLEO").join("Urbanize")).expect("create fixture");
+        fs::create_dir_all(
+            source
+                .join("(settings)")
+                .join("2- Medium (default)")
+                .join("CLEO")
+                .join("Urbanize"),
+        )
+        .expect("create fixture");
+        fs::write(
+            source.join("CLEO").join("Urbanize").join("Urbanize.ini"),
+            b"base",
+        )
+        .expect("write fixture");
+        fs::write(
+            source.join("CLEO").join("Urbanize").join("Urbanize.cs"),
+            b"script",
+        )
+        .expect("write fixture");
+        fs::write(
+            source
+                .join("(settings)")
+                .join("2- Medium (default)")
+                .join("CLEO")
+                .join("Urbanize")
+                .join("Urbanize.ini"),
+            b"medium",
+        )
+        .expect("write fixture");
+        fs::write(
+            source.join("Readme.txt"),
+            "Installation:\nExtract the \"CLEO\" folder to your GTA SA folder.\n",
+        )
+        .expect("write fixture");
+        let report = analyze_package(&source, &game_root).expect("analyze fixture");
+        let mut options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        options
+            .includes
+            .insert("(settings)/2- Medium (default)".to_string());
+        let plan = build_install_plan(&report, &options);
+        let base = plan
+            .operations
+            .iter()
+            .position(|operation| operation.source_root == "CLEO")
+            .expect("the CLEO tree installs");
+        let variant = plan
+            .operations
+            .iter()
+            .position(|operation| {
+                operation.source_root.ends_with("/CLEO")
+                    && operation.source_root.contains("(settings)")
+            })
+            .expect("the settings variant installs");
+        assert!(
+            base < variant,
+            "the variant copies after the base so its ini wins: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            plan.operations[variant]
+                .target_root
+                .ends_with("CLEO"),
+            "the mirrored tree keeps the CLEO target"
         );
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
