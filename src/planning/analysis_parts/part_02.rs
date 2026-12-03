@@ -473,6 +473,17 @@ fn readme_multi_folder_instructions(
     {
         return Vec::new();
     }
+    if let MultiFolderTarget::Named(destination) = &inherited
+    {
+        // The destination word is not content ("...to your modloader folder").
+        let destination = name_words(&destination.to_ascii_lowercase());
+        items.retain(|item| match item
+        {
+            MultiSource::Folder(name) =>
+                name_words(&name.to_ascii_lowercase()) != destination,
+            MultiSource::File(_) => true,
+        });
+    }
     let instruction_context = ReadmeInstructionContext {
         document,
         line_number: context.line_number,
@@ -673,20 +684,6 @@ fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Stri
         .filter(|path| !is_documentation_path(path))
         .filter(|path| mentions_name(line, file_name(path)))
         .collect();
-}
-
-fn folder_holds_named_file(folder: &str, files: &[String]) -> bool
-{
-    let prefix = format!("{}/", folder.to_ascii_lowercase());
-    return files
-        .iter()
-        .any(|path| path.to_ascii_lowercase().starts_with(&prefix));
-}
-
-fn mentions_name(line: &str, name: &str) -> bool
-{
-    let words = name_words(&name.to_ascii_lowercase());
-    return !words.is_empty() && has_line_token(LineNeedle { line, needle: &words });
 }
 
 fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
@@ -1328,10 +1325,11 @@ fn is_quote_character(character: char) -> bool
 
 fn is_after_destination_preposition(before: &str) -> bool
 {
-    let before = before.trim_end();
-    return [" to", " into", " in", " at", " inside", " within"]
-        .iter()
-        .any(|word| before.ends_with(word));
+    // "to \"modloader\"" and "to your \"modloader\"" both name a destination;
+    // a possessive or article may sit between the preposition and the name.
+    const DESTINATION: [&str; 6] = ["to", "into", "in", "at", "inside", "within"];
+    let words: Vec<&str> = before.split_whitespace().collect();
+    return words.iter().rev().take(2).any(|word| DESTINATION.contains(word));
 }
 
 /// Character ranges of each quoted span, between its quote characters.

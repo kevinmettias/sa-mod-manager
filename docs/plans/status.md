@@ -3844,3 +3844,13 @@ SA Urbanize was also refreshed after its scripts' strings showed the settings
 file belongs at `CLEO/Urbanize/Urbanize.ini`, not the flattened root the stored
 plan produced. Sweep: 48/65 entries reproduce (11 live folders, 1 difference,
 5 unpreviewable). Tests 626 unit + 51 smoke; clippy 0; gate 397.
+
+A readme sentence's destination is no longer read as a source: `Put "REAL
+WEAPON SOUNDS" to your "modloader" folder` now yields only the quoted source
+instruction, and the loader-container collapse compares the source's own name
+rather than an ancestor `modloader` segment, so the mod's `REAL WEAPON SOUNDS`
+tree survives inside its sandbox. Real Weapon Sounds matches its stored roots
+without a refresh. Sweep: 49/65 entries reproduce (11 live folders, 5
+unpreviewable). Tests 626 unit + 52 smoke; clippy 0; gate 397. The live-folder
+roots-only refresh is designed but not implemented (recorded in
+stress-test.md under the live-folder proposal).

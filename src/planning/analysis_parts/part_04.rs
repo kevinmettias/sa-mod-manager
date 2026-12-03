@@ -123,22 +123,18 @@ fn has_line_path(line_path: LinePath<'_>) -> bool
     return line.contains(&path_words);
 }
 
-/// A folder name as it appears in normalized prose: its alphanumeric words
-/// joined by single spaces. Normalization drops punctuation such as the leading
-/// dash in `-Main`, so matching the raw name would miss it.
-fn name_words(name: &str) -> String
+fn folder_holds_named_file(folder: &str, files: &[String]) -> bool
 {
-    return name
-        .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
+    let prefix = format!("{}/", folder.to_ascii_lowercase());
+    return files
+        .iter()
+        .any(|path| path.to_ascii_lowercase().starts_with(&prefix));
 }
 
-fn file_stem(lower_path: &str) -> String
+fn mentions_name(line: &str, name: &str) -> bool
 {
-    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
-    return name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string();
+    let words = name_words(&name.to_ascii_lowercase());
+    return !words.is_empty() && has_line_token(LineNeedle { line, needle: &words });
 }
 
 /// Whether the line names the stem as a whole word. Short stems are ordinary

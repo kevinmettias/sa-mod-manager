@@ -80,7 +80,10 @@ fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &
         );
     }
     let lower_source = source.to_ascii_lowercase();
-    let named_source = lower_source.contains("modloader") && file_name(&lower_source) != "modloader";
+    let source_name = file_name(&lower_source);
+    // The source's own name, not an ancestor segment: `modloader/My Mod` is
+    // content inside the loader tree, not a loader container.
+    let named_source = source_name.contains("modloader") && source_name != "modloader";
     let single_named_child = named_source && child_names.len() == 1 && !direct_file;
     if single_named_child
     {

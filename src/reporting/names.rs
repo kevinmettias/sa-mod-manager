@@ -533,6 +533,25 @@ pub(crate) fn option_family_root(source: &str) -> String
     return source.to_string();
 }
 
+/// A name reduced to lowercase alphanumeric words, for comparing a readme's
+/// prose to a package folder or file name ("Wheel Detach" == "wheeldetach"
+/// only when compacted separately; this keeps the words spaced).
+pub(crate) fn name_words(name: &str) -> String
+{
+    return name
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+}
+
+/// A file name without its extension, for stem matching beside a plugin.
+pub(crate) fn file_stem(lower_path: &str) -> String
+{
+    let name = lower_path.rsplit('/').next().unwrap_or(lower_path);
+    return name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string();
+}
+
 #[cfg(test)]
 mod tests
 {

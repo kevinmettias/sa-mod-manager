@@ -3542,6 +3542,51 @@ stored roots; 11 are live folders (a refresh would duplicate them), 1 differs
 previewed (four library-only origins and one archive 7-Zip cannot list by its
 non-ASCII name). Tests 626 unit + 51 smoke; clippy 0; gate 397.
 
+### F146. A destination folder was also read as a source, then collapsed
+
+Real Weapon Sounds ships `modloader/REAL WEAPON SOUNDS/GENRL/...` and its
+readme says `1). Put "REAL WEAPON SOUNDS" to your "modloader" folder.` The line
+produced two instructions: the quoted source
+(`modloader/REAL WEAPON SOUNDS -> modloader`) and a spurious
+`modloader -> modloader`, because the quoted destination after "to your" was
+not recognised as a destination word and the package-folder scan named the
+wrapper too. The coarse instruction then won. Separately, the loader-container
+collapse read the ancestor `modloader` segment as part of the source's own
+name and shortened `REAL WEAPON SOUNDS/GENRL` to `GENRL`, which would drop the
+bank folders at the sandbox root instead of preserving the mod's virtual tree.
+
+`is_after_destination_preposition` now allows one article or possessive between
+the preposition and the quoted name ("to your modloader"), the multi-source
+builder drops an item whose folder is the sentence's named destination, and
+the loader-container collapse compares the source's own name rather than any
+ancestor segment. Real evidence: one instruction, plan source
+`modloader/REAL WEAPON SOUNDS` into the package sandbox, and
+`roots: match the stored config`. An integration test imports the sentence and
+asserts the single preserved root.
+
+Sweep: 49 of the SA profile's 65 entries reproduce their stored roots; 11 are
+live folders and 5 cannot be previewed. Tests 626 unit + 52 smoke; clippy 0;
+gate 397.
+
+### Proposed. A roots-only refresh for live-folder mods
+
+Not implemented. Investigation (read-only) found the safe shape: an adopted
+live mod can be modelled in place the way `dev-link` already does — `package`
+and `source_root` both name the live folder, and the root that covers the
+package targets that same folder, which the run planner already reports as
+already-present instead of copying. A live-aware `import --refresh-roots`
+could then analyse the folder, require that the stored config's `package`
+matches it exactly (refusing on no match or several), write `target`/`kind` and
+`generated_roots` while preserving `review`, hand notes, hand options, unknown
+fields and per-root toggles, and leave the library copy and its import manifest
+untouched. Two invariants must hold before it is trusted: the fresh plan must
+not relocate the root that covers the package (otherwise refuse rather than
+duplicate user content), and library integrity/preflight must not demand a
+re-import for configs whose source is a live folder. Tests would cover the
+metadata-preserving merge, the no-match refusal, no library writes, and the
+identity/no-copy run behaviour. The dry-run's blanket live-folder caution stays
+until that lands.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -1027,3 +1027,41 @@ fn a_loader_distribution_is_runtime_but_a_bundle_stays_mod_content()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// "Put \"REAL WEAPON SOUNDS\" to your \"modloader\" folder" names the loader
+/// as the destination, not as a second source, and the loader-wrapper prefix
+/// must not make the source look like a loader container to collapse. The
+/// plan keeps `modloader/REAL WEAPON SOUNDS` whole inside the package sandbox.
+#[test]
+fn a_quoted_destination_after_your_is_not_a_source()
+{
+    let root = temp_root("quoted-destination");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("weapon-sounds.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "modloader/REAL WEAPON SOUNDS/GENRL/Bank_046/sound_001.wav",
+                b"wav",
+            ),
+            (
+                "README Installation.txt",
+                b"Installation:\n1). Put \"REAL WEAPON SOUNDS\" to your \"modloader\" folder.\n",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+    let info = run(&root, &["mod", "info", "weapon-sounds", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    assert_eq!(roots.len(), 1, "{roots:?}");
+    assert_eq!(roots[0]["source"], "modloader/REAL WEAPON SOUNDS");
+    assert!(roots[0]["target"]
+        .as_str()
+        .expect("target")
+        .starts_with("modloader/100_"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -13,7 +13,7 @@ pub(crate) use names::{
     is_legal_document_name, is_parenthesized_name, is_readme_name, is_reference_folder_name,
     is_superseded_folder_name, is_system_metadata_name, is_text_document_name,
     is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
-    option_tree_lines, variant_family_key,
+    option_tree_lines, variant_family_key, file_stem, name_words,
     compact_name,
     path_is_under_folder,
 };
