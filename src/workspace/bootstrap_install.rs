@@ -1,0 +1,597 @@
+use crate::prelude::{
+    AppError, Deserialize, Path, PathBuf, Serialize, acquire_run_lock, collect_files_recursive,
+    destination_is_identical,
+    fs, install_root_destination, path_from_package_root, read_mod_config_json, safe_name,
+    sha256_file, state_directory,
+    unix_now, write_text_atomic,
+};
+
+/// One file the install command touched, or would touch in a dry run.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstallAction
+{
+    pub(crate) destination: String,
+    /// `copied`, `overwritten`, `unchanged`, `removed` or `restored`.
+    pub(crate) action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) backup: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct BootstrapInstallReport
+{
+    pub(crate) mod_id: String,
+    pub(crate) dry_run: bool,
+    pub(crate) actions: Vec<BootstrapInstallAction>,
+    /// Files deliberately not installed (the game executable or launcher).
+    pub(crate) skipped: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BootstrapManifest
+{
+    version: u32,
+    mod_id: String,
+    installed_unix: u64,
+    files: Vec<BootstrapManifestFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BootstrapManifestFile
+{
+    destination: String,
+    /// `copied` or `unchanged` at install time.
+    action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    backup: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sha256: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+struct PlannedFile
+{
+    source: PathBuf,
+    destination: PathBuf,
+}
+
+/// Install one mod's bootstrap roots as a persistent, reversible runtime layer.
+/// The command owns only what it writes: existing destinations are backed up,
+/// the game executable is never touched, and uninstall restores or removes the
+/// exact files it recorded.
+pub(crate) fn install_bootstrap(
+    game_root: &Path,
+    mod_id: &str,
+    dry_run: bool,
+) -> Result<BootstrapInstallReport, AppError>
+{
+    let id = safe_name(mod_id);
+    let _run_lock = acquire_run_lock(game_root)?;
+    let state = state_directory(game_root);
+    let manifest_path = state.join("bootstrap-installs").join(format!("{id}.json"));
+    if manifest_path.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "bootstrap install `{id}` already exists; run bootstrap-uninstall first"
+        )));
+    }
+    let config_path = state.join("mods").join(&id).join("mod.json");
+    let config = read_mod_config_json(&config_path)?;
+    let (planned, skipped) = planned_bootstrap_files(game_root, &config)?;
+    if planned.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "mod `{id}` has no bootstrap roots to install"
+        )));
+    }
+    let mut report = BootstrapInstallReport {
+        mod_id: id.clone(),
+        dry_run,
+        actions: Vec::new(),
+        skipped,
+    };
+    let mut manifest_files = Vec::new();
+    let mut undo: Vec<UndoAction> = Vec::new();
+    for (index, file) in planned.iter().enumerate()
+    {
+        let destination_text = display_destination(game_root, &file.destination);
+        let exists = file.destination.exists();
+        let identical = exists
+            && destination_is_identical(&file.source, &file.destination, game_root)?;
+        if identical
+        {
+            report.actions.push(BootstrapInstallAction {
+                destination: destination_text,
+                action: "unchanged".to_string(),
+                backup: None,
+            });
+            manifest_files.push(BootstrapManifestFile {
+                destination: file.destination.display().to_string(),
+                action: "unchanged".to_string(),
+                backup: None,
+                sha256: Some(sha256_file(&file.destination)?),
+            });
+            continue;
+        }
+        let backup = if exists
+        {
+            let backup_path = state
+                .join("bootstrap-backups")
+                .join(&id)
+                .join(format!("{index}-{}", file_name(&file.destination)));
+            Some(backup_path)
+        }
+        else
+        {
+            None
+        };
+        if dry_run
+        {
+            report.actions.push(BootstrapInstallAction {
+                destination: destination_text,
+                action: if exists { "overwritten" } else { "copied" }.to_string(),
+                backup: backup
+                    .as_ref()
+                    .map(|path| state_relative(game_root, path)),
+            });
+            continue;
+        }
+        let result = apply_one_file(game_root, file, backup.as_deref());
+        let installed_hash = match result
+        {
+            Ok(hash) => hash,
+            Err(err) =>
+            {
+                undo_actions(undo);
+                return Err(err);
+            }
+        };
+        undo.push(if backup.is_some()
+        {
+            UndoAction::Restore {
+                destination: file.destination.clone(),
+                backup: backup.clone().expect("checked above"),
+            }
+        }
+        else
+        {
+            UndoAction::Remove(file.destination.clone())
+        });
+        report.actions.push(BootstrapInstallAction {
+            destination: destination_text,
+            action: if exists { "overwritten" } else { "copied" }.to_string(),
+            backup: backup
+                .as_ref()
+                .map(|path| state_relative(game_root, path)),
+        });
+        manifest_files.push(BootstrapManifestFile {
+            destination: file.destination.display().to_string(),
+            action: if exists { "overwritten" } else { "copied" }.to_string(),
+            backup: backup.map(|path| state_relative(game_root, &path)),
+            sha256: Some(installed_hash),
+        });
+    }
+    if dry_run
+    {
+        return Ok(report);
+    }
+    write_manifest(
+        &manifest_path,
+        BootstrapManifest {
+            version: 1,
+            mod_id: id,
+            installed_unix: unix_now(),
+            files: manifest_files,
+        },
+    )?;
+    return Ok(report);
+}
+
+/// Undo one bootstrap install: restore backed-up originals, remove files it
+/// created, and leave anything changed since the install untouched.
+pub(crate) fn uninstall_bootstrap(
+    game_root: &Path,
+    mod_id: &str,
+    dry_run: bool,
+) -> Result<BootstrapInstallReport, AppError>
+{
+    let id = safe_name(mod_id);
+    let _run_lock = acquire_run_lock(game_root)?;
+    let state = state_directory(game_root);
+    let manifest_path = state.join("bootstrap-installs").join(format!("{id}.json"));
+    let text = fs::read_to_string(&manifest_path).map_err(|err| {
+        AppError::Usage(format!(
+            "no bootstrap install `{id}` at {}: {err}",
+            manifest_path.display()
+        ))
+    })?;
+    let manifest: BootstrapManifest = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid bootstrap manifest: {err}")))?;
+    if manifest.mod_id != id
+    {
+        return Err(AppError::Usage(format!(
+            "bootstrap manifest names `{}`, not `{id}`",
+            manifest.mod_id
+        )));
+    }
+    let mut report = BootstrapInstallReport {
+        mod_id: id.clone(),
+        dry_run,
+        actions: Vec::new(),
+        skipped: Vec::new(),
+    };
+    for file in &manifest.files
+    {
+        if file.action == "unchanged"
+        {
+            report.actions.push(BootstrapInstallAction {
+                destination: file.destination.clone(),
+                action: "unchanged".to_string(),
+                backup: None,
+            });
+            continue;
+        }
+        let destination = PathBuf::from(&file.destination);
+        ensure_unchanged_since_install(file, &destination)?;
+        let action = if file.backup.is_some()
+        {
+            "restored"
+        }
+        else
+        {
+            "removed"
+        };
+        report.actions.push(BootstrapInstallAction {
+            destination: display_destination(game_root, &destination),
+            action: action.to_string(),
+            backup: file.backup.clone(),
+        });
+        if dry_run
+        {
+            continue;
+        }
+        match &file.backup
+        {
+            Some(relative_backup) => restore_backup(&destination, &state.join(relative_backup))?,
+            None => remove_installed(&destination)?,
+        }
+    }
+    if dry_run
+    {
+        return Ok(report);
+    }
+    fs::remove_file(&manifest_path)?;
+    let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
+    return Ok(report);
+}
+
+fn planned_bootstrap_files(
+    game_root: &Path,
+    config: &crate::prelude::ModConfigJson,
+) -> Result<(Vec<PlannedFile>, Vec<String>), AppError>
+{
+    let source_root = config
+        .source_root
+        .clone()
+        .unwrap_or_else(|| config.package.clone());
+    let mut planned = Vec::new();
+    let mut skipped = Vec::new();
+    for root in &config.install_roots
+    {
+        if !root.enabled || !root.kind.eq_ignore_ascii_case("bootstrap")
+        {
+            continue;
+        }
+        let source = if root.source == "."
+        {
+            source_root.clone()
+        }
+        else
+        {
+            source_root.join(path_from_package_root(&root.source)?)
+        };
+        if !source.exists()
+        {
+            continue;
+        }
+        let target_root = game_root.join(path_from_package_root(&root.target)?);
+        let single_file = source.is_file();
+        let candidates = if single_file {
+            vec![source.clone()]
+        } else {
+            collect_files_recursive(&source)?
+        };
+        for file in candidates.iter().filter(|file| file.is_file())
+        {
+            if is_game_executable(file)
+            {
+                skipped.push(file.display().to_string());
+                continue;
+            }
+            let destination =
+                install_root_destination(file, &source, &target_root, single_file);
+            planned.push(PlannedFile {
+                source: file.clone(),
+                destination,
+            });
+        }
+    }
+    return Ok((planned, skipped));
+}
+
+fn is_game_executable(file: &Path) -> bool
+{
+    let Some(name) = file.file_name().and_then(|name| name.to_str()) else
+    {
+        return false;
+    };
+    return crate::constants::game_executable_names()
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name));
+}
+
+fn apply_one_file(
+    game_root: &Path,
+    file: &PlannedFile,
+    backup: Option<&Path>,
+) -> Result<String, AppError>
+{
+    if let Some(backup) = backup
+    {
+        if let Some(parent) = backup.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(&file.destination, backup)?;
+    }
+    if let Some(parent) = file.destination.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    copy_staged(&file.source, &file.destination)?;
+    let identical = destination_is_identical(&file.source, &file.destination, game_root)?;
+    if !identical
+    {
+        return Err(AppError::Tool(format!(
+            "copy did not reproduce {}",
+            file.destination.display()
+        )));
+    }
+    return sha256_file(&file.destination);
+}
+
+/// Copy through a sibling temp file so a failed copy cannot leave a truncated
+/// runtime DLL in place.
+fn copy_staged(source: &Path, destination: &Path) -> Result<(), AppError>
+{
+    let mut temp = destination.as_os_str().to_os_string();
+    temp.push(".sa-tmp");
+    let temp = PathBuf::from(temp);
+    fs::copy(source, &temp)?;
+    if let Err(err) = fs::rename(&temp, destination)
+    {
+        let _ = fs::remove_file(&temp);
+        return Err(err.into());
+    }
+    return Ok(());
+}
+
+fn restore_backup(destination: &Path, backup: &Path) -> Result<(), AppError>
+{
+    if let Some(parent) = destination.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::copy(backup, destination)?;
+    let _ = fs::remove_file(backup);
+    return Ok(());
+}
+
+fn remove_installed(destination: &Path) -> Result<(), AppError>
+{
+    fs::remove_file(destination)?;
+    return Ok(());
+}
+
+fn ensure_unchanged_since_install(
+    file: &BootstrapManifestFile,
+    destination: &Path,
+) -> Result<(), AppError>
+{
+    let Some(expected) = &file.sha256 else
+    {
+        return Ok(());
+    };
+    if !destination.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "{} is missing since the install; refusing to guess a restore",
+            file.destination
+        )));
+    }
+    let actual = sha256_file(destination)?;
+    if &actual != expected
+    {
+        return Err(AppError::Usage(format!(
+            "{} changed since the install; refusing to overwrite or remove it (expected {expected}, found {actual})",
+            file.destination
+        )));
+    }
+    return Ok(());
+}
+
+fn write_manifest(path: &Path, manifest: BootstrapManifest) -> Result<(), AppError>
+{
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize bootstrap manifest: {err}")))?;
+    return write_text_atomic(path, &format!("{text}\n"));
+}
+
+fn display_destination(game_root: &Path, destination: &Path) -> String
+{
+    return destination
+        .strip_prefix(game_root)
+        .unwrap_or(destination)
+        .to_string_lossy()
+        .replace('\\', "/");
+}
+
+fn state_relative(game_root: &Path, path: &Path) -> String
+{
+    return path
+        .strip_prefix(state_directory(game_root))
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/");
+}
+
+fn file_name(path: &Path) -> String
+{
+    return path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
+}
+
+enum UndoAction
+{
+    Remove(PathBuf),
+    Restore
+    {
+        destination: PathBuf,
+        backup: PathBuf,
+    },
+}
+
+fn undo_actions(undo: Vec<UndoAction>)
+{
+    for action in undo.into_iter().rev()
+    {
+        match action
+        {
+            UndoAction::Remove(path) =>
+            {
+                let _ = fs::remove_file(path);
+            }
+            UndoAction::Restore { destination, backup } =>
+            {
+                let _ = fs::copy(backup, destination);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use std::env;
+
+    fn fixture(name: &str) -> (PathBuf, PathBuf)
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-install-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("source")).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("source");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("m").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":".","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        return (root, source);
+    }
+
+    #[test]
+    fn installs_and_uninstalls_a_new_runtime_file()
+    {
+        let (root, source) = fixture("new");
+        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
+        let install = install_bootstrap(&root, "m", false).expect("install");
+        assert_eq!(install.actions.len(), 1);
+        assert_eq!(install.actions[0].action, "copied");
+        assert_eq!(fs::read(root.join("loader.asi")).expect("read dest"), b"loader");
+        assert!(state_directory(&root)
+            .join("bootstrap-installs")
+            .join("m.json")
+            .is_file());
+
+        let uninstall = uninstall_bootstrap(&root, "m", false).expect("uninstall");
+        assert_eq!(uninstall.actions[0].action, "removed");
+        assert!(!root.join("loader.asi").exists());
+        assert!(!state_directory(&root)
+            .join("bootstrap-installs")
+            .join("m.json")
+            .exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restores_an_overwritten_destination()
+    {
+        let (root, source) = fixture("restore");
+        fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
+        let install = install_bootstrap(&root, "m", false).expect("install");
+        assert_eq!(install.actions[0].action, "overwritten");
+        assert!(install.actions[0].backup.is_some());
+        assert_eq!(fs::read(root.join("d3d9.dll")).expect("read dest"), b"new");
+
+        let uninstall = uninstall_bootstrap(&root, "m", false).expect("uninstall");
+        assert_eq!(uninstall.actions[0].action, "restored");
+        assert_eq!(
+            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            b"original"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn refuses_to_remove_a_file_changed_after_install()
+    {
+        let (root, source) = fixture("changed");
+        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
+        install_bootstrap(&root, "m", false).expect("install");
+        fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
+        let error = uninstall_bootstrap(&root, "m", false).expect_err("changed file");
+        assert!(error.to_string().contains("changed since the install"));
+        assert_eq!(
+            fs::read(root.join("loader.asi")).expect("read tampered"),
+            b"tampered"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn skips_the_game_executable_and_keeps_identical_files()
+    {
+        let (root, source) = fixture("identical");
+        fs::write(source.join("gta_sa.exe"), b"bundled exe").expect("write fixture");
+        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
+        fs::write(root.join("loader.asi"), b"loader").expect("write fixture");
+        let install = install_bootstrap(&root, "m", false).expect("install");
+        assert_eq!(install.skipped.len(), 1, "the game executable is skipped");
+        assert_eq!(install.actions.len(), 1);
+        assert_eq!(install.actions[0].action, "unchanged");
+        assert_eq!(fs::read(root.join("gta_sa.exe")).expect("read exe"), b"exe");
+
+        uninstall_bootstrap(&root, "m", false).expect("uninstall");
+        assert_eq!(
+            fs::read(root.join("loader.asi")).expect("read unchanged"),
+            b"loader"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

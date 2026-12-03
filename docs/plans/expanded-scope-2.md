@@ -157,6 +157,18 @@ vorbisFile/vorbisHooked, an ENB d3d9.dll missing at `modloader/…/d3d9.dll`, an
 a bundled `gta_sa.exe`); GTA IV has 6 FusionFix/ENB DLLs, all present, with two
 of three d3d9 providers identical. Read-only; no runtime is installed.
 
+Installation landed: `bootstrap-install <mod-id> [--dry-run]` copies one mod's
+bootstrap roots as a persistent runtime layer under the run lock, backing up
+any existing destination into `state/bootstrap-backups/<id>/` and writing a
+manifest with each file's installed SHA-256; `bootstrap-uninstall <mod-id>`
+restores backups or removes files it created, and refuses when a destination
+changed since the install or is missing. The game executable and launcher names
+are always skipped, copies are staged through a temp file, and a failure
+mid-install rolls completed files back. Real dry-runs: SA's Silent's ASI Loader
+would overwrite `vorbisFile.dll` (backup recorded) and leave `vorbisHooked.dll`
+unchanged; IV's FusionFix 5.1.2 `d3d9`/`dinput8` are already identical no-ops.
+No live runtime was installed on the owner's games.
+
 Landed: `support-bundle --output <folder> [--json]` writes a read-only
 diagnosis folder — `state.json` (profile, mods, priorities, conflicts, saves,
 last run), `doctor.json` (every finding with severity), `environment.json`

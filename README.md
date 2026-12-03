@@ -136,6 +136,8 @@ cargo run -- adopt --merge --apply --profile save-july-2026
 cargo run -- bootstrap verify
 cargo run -- bootstrap verify --learn
 cargo run -- bootstrap-plan <profile>            # runtime files a run skips, with source/destination/state
+cargo run -- bootstrap-install <mod-id> --dry-run  # reversible runtime layer install
+cargo run -- bootstrap-uninstall <mod-id>          # restore/remove what it installed
 
 # Activate the managed ModLoader profile for a plain Steam launch
 cargo run -- prepare-run <profile> --activate

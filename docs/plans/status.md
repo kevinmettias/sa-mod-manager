@@ -3076,3 +3076,16 @@ reports, and the `steam`/`sk` handlers only parse arguments, emit JSON or print
 the rendered text. Real `sk status`, `sk logs` and `steam workshop` output is
 byte-for-byte what it was; the CLI parts regained ~85 lines for future
 commands. Tests 556 unit + 50 smoke; clippy 0; gate 397.
+
+Runtime layer installation landed: `bootstrap-install <mod-id> [--dry-run]`
+installs one mod's bootstrap roots under the run lock, backing up existing
+destinations into `state/bootstrap-backups/<id>/` and recording each installed
+file's SHA-256 in a manifest; `bootstrap-uninstall` restores backups or removes
+created files and refuses when a destination changed or went missing. The game
+executable/launcher names are always skipped, copies are staged atomically, and
+a mid-install failure rolls completed files back. Unit tests cover new-file
+install/uninstall, overwrite/restore, changed-after-install refusal and the
+executable/identical cases. Real dry-runs: SA Silent's ASI Loader would
+overwrite `vorbisFile.dll` (backup) with `vorbisHooked.dll` unchanged; IV
+FusionFix 5.1.2 is already identical. No live runtime was installed. Tests 560
+unit + 50 smoke; clippy 0; gate 397.

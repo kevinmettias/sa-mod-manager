@@ -1364,6 +1364,71 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut library: Option<PathBuf> = None;
+    let mut subcommand: Option<String> = None;
+    let mut selector: Option<String> = None;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--library" =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--library needs a path"))?;
+                library = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(usage_error(&format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if subcommand.is_none()
+                {
+                    subcommand = Some(other.to_string());
+                }
+                else if selector.is_none()
+                {
+                    selector = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error("steam takes at most one selector"));
+                }
+            }
+        }
+    }
+    let subcommand = subcommand.unwrap_or_else(|| "status".to_string());
+    return match subcommand.as_str()
+    {
+        "status" =>
+        {
+            if selector.is_some()
+            {
+                return Err(usage_error("steam status takes no selector"));
+            }
+            steam_status_report(json)
+        }
+        "workshop" =>
+        {
+            let Some(selector) = selector else
+            {
+                return Err(usage_error(
+                    "steam workshop needs an app id or registered instance id",
+                ));
+            };
+            steam_workshop_report(json, &selector, library.as_deref())
+        }
+        _ => Err(usage_error("steam supports `status` and `workshop`")),
+    };
+}
+
 #[cfg(test)]
 mod usage_coverage_tests
 {

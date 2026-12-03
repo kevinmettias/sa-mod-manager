@@ -1350,24 +1350,30 @@ fn steam_workshop_report(
     return Ok(());
 }
 
-fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
+
+
+/// Install or uninstall one mod's bootstrap roots as a reversible runtime
+/// layer. Individual runtime files inside ordinary roots are not installed
+/// here; this command is for a provider the user chose.
+fn handle_bootstrap_install_command(arguments: Vec<String>, uninstall: bool) -> Result<(), AppError>
 {
+    let mut dry_run = false;
     let mut json = false;
-    let mut library: Option<PathBuf> = None;
-    let mut subcommand: Option<String> = None;
-    let mut selector: Option<String> = None;
+    let mut game_root = default_game_root_path();
+    let mut mod_id: Option<String> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
+            "--dry-run" => dry_run = true,
             "--json" => json = true,
-            "--library" =>
+            GAME_FLAG =>
             {
                 let value = iter
                     .next()
-                    .ok_or_else(|| usage_error("--library needs a path"))?;
-                library = Some(PathBuf::from(value));
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') =>
             {
@@ -1375,43 +1381,53 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             other =>
             {
-                if subcommand.is_none()
+                if mod_id.is_some()
                 {
-                    subcommand = Some(other.to_string());
+                    return Err(usage_error("bootstrap install takes one mod id"));
                 }
-                else if selector.is_none()
-                {
-                    selector = Some(other.to_string());
-                }
-                else
-                {
-                    return Err(usage_error("steam takes at most one selector"));
-                }
+                mod_id = Some(other.to_string());
             }
         }
     }
-    let subcommand = subcommand.unwrap_or_else(|| "status".to_string());
-    return match subcommand.as_str()
+    let Some(mod_id) = mod_id
+    else
     {
-        "status" =>
-        {
-            if selector.is_some()
-            {
-                return Err(usage_error("steam status takes no selector"));
-            }
-            steam_status_report(json)
-        }
-        "workshop" =>
-        {
-            let Some(selector) = selector else
-            {
-                return Err(usage_error(
-                    "steam workshop needs an app id or registered instance id",
-                ));
-            };
-            steam_workshop_report(json, &selector, library.as_deref())
-        }
-        _ => Err(usage_error("steam supports `status` and `workshop`")),
+        return Err(usage_error("bootstrap-install needs a mod id"));
     };
+    let report = if uninstall
+    {
+        uninstall_bootstrap(&game_root, &mod_id, dry_run)?
+    }
+    else
+    {
+        install_bootstrap(&game_root, &mod_id, dry_run)?
+    };
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize bootstrap install: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    let verb = if uninstall { "uninstall" } else { "install" };
+    let suffix = if report.dry_run { " (dry run)" } else { "" };
+    println!(
+        "bootstrap {verb} `{}`{suffix}: {} action(s)",
+        report.mod_id,
+        report.actions.len()
+    );
+    for action in &report.actions
+    {
+        let backup = action
+            .backup
+            .as_deref()
+            .map(|backup| format!(" (backup {backup})"))
+            .unwrap_or_default();
+        println!("  {}: {}{backup}", action.action, action.destination);
+    }
+    for skipped in &report.skipped
+    {
+        println!("  skipped (game executable): {skipped}");
+    }
+    return Ok(());
 }
-

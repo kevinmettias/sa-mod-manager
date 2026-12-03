@@ -25,6 +25,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  adopt [--json] [--apply] [--merge] [--profile name] [--activate] [--game]   Discover the installed game; --apply writes a draft profile from detected mod folders; --merge adds missing folders to an existing profile",
     "  bootstrap verify [--json] [--learn] [--game]   Verify the executable, LAA and runtime layer",
     "  bootstrap-plan [profile] [--json] [--game]   List runtime/bootstrap files a run will not copy, with source, destination and whether they are installed",
+    "  bootstrap-install <mod-id> [--dry-run] [--json] [--game]   Install one mod's bootstrap roots as a reversible runtime layer (backups recorded; the game executable is never touched)",
+    "  bootstrap-uninstall <mod-id> [--dry-run] [--json] [--game]   Restore or remove the files a bootstrap-install recorded",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants; --forget drops a registered instance",
     "  steam status|workshop <app-id|instance> [--library dir] [--json]   Read Steam app manifests and installed workshop items (read-only)",
     "  support-bundle --output <folder> [--json]   Write state, doctor, environment, Steam/Special K facts and the log tail for diagnosis (read-only)",
