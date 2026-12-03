@@ -2935,3 +2935,24 @@ the F121 author-folder collapse (the readme tells the user to extract the
 folder); ESRGAN's `(chars)` exclusion is intentional; live adopted folders show
 the F116 caution; and language-choice packages report their missing selection.
 Tests 606 unit + 50 smoke; clippy 0; gate 397.
+
+### F125. A cumulative install sentence dropped the unquoted data folder beside the file
+
+Menyoo's readme ends with `Place Menyoo.asi and menyooStuff (and any other
+important-looking files) in the GTA V directory.` The stored plan had two roots
+(`Menyoo.asi -> .`, `menyooStuff -> menyooStuff`), but the current parser read
+only the ASI: the multi-source expansion looked for quoted names and a fixed
+list of game asset folders (`models`, `data`, `text`, `anim`, `audio`), and
+neither of Menyoo's names is quoted. The dry run therefore reported
+`removed: menyoostuff -> menyoostuff` as a plan change.
+
+Multi-source expansion now also reads unquoted cumulative names from the
+package tree: a root-level file the sentence names, and the folder an entry
+lives in, resolving against every folder path the package stores rather than
+only the detector's candidates (the detector makes no candidate for a menu's
+data folder). A folder named only as the prefix of a mentioned file is not a
+separate source — `Place "skygfx.asi" in the game folder` still does not claim
+the `SkyGfx` folder. The Menyoo preview now plans both roots and reports
+`roots: match the stored config`, so no refresh is needed. A parsing test builds
+the same file-plus-folder fixture and asserts both targets. Tests 607 unit +
+50 smoke; clippy 0; gate 397.

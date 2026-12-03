@@ -3611,3 +3611,12 @@ part_04 1417, part_02 1154) under the 1500-line trigger. No behavior change:
 all 606 unit + 50 smoke tests pass, clippy 0, gate 397, and real dry runs for
 Real Skybox, PedSkills (with their includes) and Urbanize (with its settings
 selection) still report `roots: match the stored config`.
+
+Menyoo's cumulative install line kept its ASI but dropped the unquoted
+`menyooStuff` folder, so the GTA V dry run reported the stored folder root as
+removed. Multi-source expansion now also reads unquoted names from the package
+tree (a named root file, or the folder an entry lives in), resolving against
+every package folder rather than only detector candidates; a folder named only
+as a file's prefix is still not a separate source. The Menyoo preview plans
+both roots and matches the stored config. Regression test in detect_tests_01.
+Tests 607 unit + 50 smoke; clippy 0; gate 397.

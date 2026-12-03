@@ -380,37 +380,68 @@ enum MultiFolderTarget
 /// instruction per folder. All named folders must resolve to package sources;
 /// otherwise the caller keeps a single review-only instruction rather than
 /// applying a partial plan.
+/// One item a multi-source sentence names. Asset/loader folders keep the name
+/// the author gave them; a named file goes to the destination root itself.
+enum MultiSource
+{
+    Folder(String),
+    File(String),
+}
+
 fn readme_multi_folder_instructions(
     document: &ReadmeDocument,
     context: &ReadmeLineContext,
     inputs: &ReadmeLineInputs<'_>,
+    entries: &[PackageEntry],
 ) -> Vec<ReadmeInstruction>
 {
     let lower = context.normalized.as_str();
-    if !has_install_verb(lower)
+    if !has_install_verb(lower) || instruction_lists_alternatives(context.original.trim())
     {
         return Vec::new();
     }
-    let mut folders = asset_folders_named_in_line(lower);
-    // Loader folders listed as *sources* ("Extract the "CLEO" and "modloader"
-    // folders to your GTA SA folder") join the expansion. A loader word after
-    // a destination preposition ("to "modloader" folder") is a destination and
-    // is already skipped by the quoted-folder scan.
+    let document_folder = readme_folder(&document.path);
+    // A named source resolves against the package tree, not only against the
+    // detector's candidates: a folder the detector leaves alone (a menu's data
+    // folder) is still a real source the sentence can place.
+    let mut candidates = inputs.source_candidates.to_vec();
+    push_package_folders(&mut candidates, entries);
+    let mut items: Vec<MultiSource> = Vec::new();
+    for folder in asset_folders_named_in_line(lower)
+    {
+        push_named_folder(&mut items, folder.to_string());
+    }
+    // A cumulative "and" list can also name arbitrary paths: "Place Menyoo.asi
+    // and menyooStuff (and any other important-looking files) in the GTA V
+    // directory." A quoted name is a file when the package stores that path,
+    // otherwise a folder when the package has one with that name.
     for quoted in quoted_source_names_in_text(context.original.trim())
     {
+        if let Some(file) = package_file_for_name(entries, &quoted)
+        {
+            push_named_file(&mut items, file);
+            continue;
+        }
         let words = name_words(&quoted.to_ascii_lowercase());
-        let loader = match words.as_str()
+        if words == "cleo" || words == "modloader"
         {
-            "cleo" => "cleo",
-            "modloader" => "modloader",
-            _ => continue,
-        };
-        if !folders.contains(&loader)
+            push_named_folder(&mut items, words);
+            continue;
+        }
+        if listed_folder_source(&words, &candidates, &document_folder).is_some()
         {
-            folders.push(loader);
+            push_named_folder(&mut items, quoted);
         }
     }
-    if folders.len() < 2
+    for source in package_sources_named_in_line(entries, lower)
+    {
+        match source
+        {
+            MultiSource::Folder(name) => push_named_folder(&mut items, name),
+            MultiSource::File(path) => push_named_file(&mut items, path),
+        }
+    }
+    if items.len() < 2
     {
         return Vec::new();
     }
@@ -420,7 +451,6 @@ fn readme_multi_folder_instructions(
     {
         return Vec::new();
     }
-    let document_folder = readme_folder(&document.path);
     let instruction_context = ReadmeInstructionContext {
         document,
         line_number: context.line_number,
@@ -428,21 +458,13 @@ fn readme_multi_folder_instructions(
         normalized_text: &local_context,
     };
     let mut instructions = Vec::new();
-    for folder in folders
+    for item in &items
     {
-        let Some(source) =
-            listed_folder_source(folder, inputs.source_candidates, &document_folder)
+        let Some((source, target)) =
+            multi_source_placement(item, &inherited, &candidates, &document_folder)
         else
         {
             return Vec::new();
-        };
-        let target = match &inherited
-        {
-            MultiFolderTarget::Named(name) => name.clone(),
-            // Each folder keeps the name the author gave it; a loader folder
-            // named CLEO/modloader therefore lands at the loader's own tree.
-            MultiFolderTarget::KeepFolderName => folder.to_string(),
-            MultiFolderTarget::Unknown => return Vec::new(),
         };
         let source_option = Some(source.clone());
         let confidence = copy_instruction_score(CopyInstructionScoreInput {
@@ -463,6 +485,186 @@ fn readme_multi_folder_instructions(
         ));
     }
     return instructions;
+}
+
+/// Where one named source goes: a folder keeps its authored name under the
+/// destination root, a file goes to the destination root itself. A source that
+/// does not resolve aborts the whole sentence rather than applying a partial
+/// plan.
+fn multi_source_placement(
+    item: &MultiSource,
+    inherited: &MultiFolderTarget,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<(String, String)>
+{
+    return match item
+    {
+        MultiSource::Folder(name) =>
+        {
+            multi_folder_placement(name, inherited, candidates, document_folder)
+        }
+        MultiSource::File(path) => multi_file_placement(path, inherited),
+    };
+}
+
+fn multi_folder_placement(
+    name: &str,
+    inherited: &MultiFolderTarget,
+    candidates: &[String],
+    document_folder: &str,
+) -> Option<(String, String)>
+{
+    let words = name_words(&name.to_ascii_lowercase());
+    let source = listed_folder_source(&words, candidates, document_folder)?;
+    let target = multi_placement_target(inherited, name)?;
+    return Some((source, target));
+}
+
+fn multi_file_placement(path: &str, inherited: &MultiFolderTarget) -> Option<(String, String)>
+{
+    let target = multi_placement_target(inherited, ".")?;
+    return Some((path.to_string(), target));
+}
+
+fn multi_placement_target(inherited: &MultiFolderTarget, keep_name: &str) -> Option<String>
+{
+    return match inherited
+    {
+        MultiFolderTarget::Named(target) => Some(target.clone()),
+        MultiFolderTarget::KeepFolderName => Some(keep_name.to_string()),
+        MultiFolderTarget::Unknown => None,
+    };
+}
+
+fn push_named_folder(items: &mut Vec<MultiSource>, name: String)
+{
+    let duplicate = items.iter().any(|item| match item
+    {
+        MultiSource::Folder(existing) => existing.eq_ignore_ascii_case(&name),
+        MultiSource::File(_) => false,
+    });
+    if !duplicate
+    {
+        items.push(MultiSource::Folder(name));
+    }
+}
+
+fn push_named_file(items: &mut Vec<MultiSource>, path: String)
+{
+    let duplicate = items.iter().any(|item| match item
+    {
+        MultiSource::File(existing) => existing.eq_ignore_ascii_case(&path),
+        MultiSource::Folder(_) => false,
+    });
+    if !duplicate
+    {
+        items.push(MultiSource::File(path));
+    }
+}
+
+/// The package file a quoted name refers to: the full path or its file name
+/// matches, case-insensitively.
+fn package_file_for_name(entries: &[PackageEntry], name: &str) -> Option<String>
+{
+    let wanted = name_words(&name.to_ascii_lowercase());
+    let mut matches = entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| {
+            let full = name_words(&path.to_ascii_lowercase());
+            let file = name_words(file_name(&path.to_ascii_lowercase()));
+            return full == wanted || file == wanted;
+        })
+        .collect::<Vec<_>>();
+    matches.sort();
+    return matches.into_iter().next();
+}
+
+/// Add every folder path the package stores to the source candidates. A named
+/// folder can be a real source even when the detector makes no candidate for it
+/// (a menu's data folder is not installable content by itself).
+fn push_package_folders(candidates: &mut Vec<String>, entries: &[PackageEntry])
+{
+    for entry in entries
+    {
+        let path = normalize_path(&entry.path);
+        let Some((parent, _name)) = path.rsplit_once('/') else
+        {
+            continue;
+        };
+        if candidates
+            .iter()
+            .any(|candidate| candidate.eq_ignore_ascii_case(parent))
+        {
+            continue;
+        }
+        candidates.push(parent.to_string());
+    }
+}
+
+/// Package sources a cumulative install sentence names without quotes: a
+/// root-level file, or the folder an entry lives in. Documentation is never an
+/// install source. A folder named only as the prefix of a mentioned file
+/// ("skygfx.asi" mentions the SkyGfx folder's words) was not named separately.
+fn package_sources_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<MultiSource>
+{
+    let files = package_files_named_in_line(entries, line);
+    let mut named: Vec<MultiSource> = Vec::new();
+    for entry in entries
+    {
+        let path = normalize_path(&entry.path);
+        if is_documentation_path(&path)
+        {
+            continue;
+        }
+        match path.split_once('/')
+        {
+            Some((folder, _rest)) =>
+            {
+                if !mentions_name(line, folder) || folder_holds_named_file(folder, &files)
+                {
+                    continue;
+                }
+                push_named_folder(&mut named, folder.to_string());
+            }
+            None =>
+            {
+                if !entry.is_dir && mentions_name(line, &path)
+                {
+                    push_named_file(&mut named, path);
+                }
+            }
+        }
+    }
+    return named;
+}
+
+/// Package files the line names by file name, at any depth.
+fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<String>
+{
+    return entries
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| normalize_path(&entry.path))
+        .filter(|path| !is_documentation_path(path))
+        .filter(|path| mentions_name(line, file_name(path)))
+        .collect();
+}
+
+fn folder_holds_named_file(folder: &str, files: &[String]) -> bool
+{
+    let prefix = format!("{}/", folder.to_ascii_lowercase());
+    return files
+        .iter()
+        .any(|path| path.to_ascii_lowercase().starts_with(&prefix));
+}
+
+fn mentions_name(line: &str, name: &str) -> bool
+{
+    let words = name_words(&name.to_ascii_lowercase());
+    return !words.is_empty() && has_line_token(LineNeedle { line, needle: &words });
 }
 
 fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget

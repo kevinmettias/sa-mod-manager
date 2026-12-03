@@ -255,3 +255,52 @@ mod tests
         );
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn a_cumulative_install_line_keeps_a_named_data_folder_beside_the_file()
+    {
+        // Menyoo's readme names a file and a data folder in one cumulative
+        // sentence. Both belong in the game folder; the folder keeps its name,
+        // and neither name is quoted, so source inference alone drops one.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-cumulative-sources-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("MenyooSP");
+        std::fs::create_dir_all(source.join("menyooStuff")).expect("create fixture");
+        std::fs::write(source.join("Menyoo.asi"), b"asi").expect("write fixture");
+        std::fs::write(source.join("menyooStuff").join("data.xml"), b"<xml/>")
+            .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "How to install:\nPlace Menyoo.asi and menyooStuff (and any other important-looking files) in the GTA V directory.\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let targets: Vec<(&str, &std::path::Path)> = plan
+            .operations
+            .iter()
+            .map(|operation| (operation.source_root.as_str(), operation.target_root.as_path()))
+            .collect();
+        assert!(
+            targets.contains(&("Menyoo.asi", game.as_path())),
+            "the ASI goes to the game root: {targets:?}"
+        );
+        assert!(
+            targets.contains(&("menyooStuff", game.join("menyooStuff").as_path())),
+            "the data folder keeps its name under the game root: {targets:?}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }

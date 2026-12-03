@@ -1137,7 +1137,8 @@ fn readme_document_instructions(
     let mut instructions = Vec::new();
     for context in readme_line_contexts(&document.text)
     {
-        let multi = readme_multi_folder_instructions(document, &context, inputs);
+        let multi =
+            readme_multi_folder_instructions(document, &context, inputs, &report.entries);
         if !multi.is_empty()
         {
             instructions.extend(multi);
