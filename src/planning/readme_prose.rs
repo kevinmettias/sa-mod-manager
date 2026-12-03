@@ -53,14 +53,31 @@ const INTERACTION_VERBS: [&str; 13] = [
 ];
 
 /// A line that says `need`/`require` but is usage advice, support prose, a
-/// first-person author note, a soft "may/might" statement, or ends in a bare
-/// "you need." with nothing to obtain. None of those is a dependency the
-/// manager can check or the user must install.
+/// first-person author note, a soft "may/might" statement, a redirect to
+/// another download, or ends in a bare "you need." with nothing to obtain.
+/// None of those is a dependency the manager can check or the user must
+/// install; copy instructions skip these lines too, so "you may want to
+/// uninstall it" (whose verb contains `install`) is not a copy step.
 pub(crate) fn is_requirement_advice(line: &str) -> bool
 {
-    const SOFT: [&str; 4] = ["may need", "might need", "may require", "might require"];
+    const SOFT: [&str; 6] = [
+        "may need",
+        "might need",
+        "may require",
+        "might require",
+        "may want",
+        "might want",
+    ];
     const SUPPORT: [&str; 4] = ["need help", "need assistance", "need support", "need any help"];
     const FIRST_PERSON: [&str; 3] = ["i need", "i'll need", "we need"];
+    // A redirect to another download ("doesn't fit? download the other one")
+    // is a variant hint, not a dependency of this package.
+    const REDIRECTS: [&str; 4] = [
+        "download the other",
+        "get the other",
+        "try the other",
+        "use the other",
+    ];
     if SOFT.iter().any(|phrase| line.contains(phrase))
     {
         return true;
@@ -70,6 +87,10 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
         return true;
     }
     if FIRST_PERSON.iter().any(|phrase| line.contains(phrase))
+    {
+        return true;
+    }
+    if REDIRECTS.iter().any(|phrase| line.contains(phrase))
     {
         return true;
     }
@@ -95,6 +116,12 @@ pub(crate) fn requirement_target_from_raw(raw: &str) -> Option<String>
 fn requirement_tool_from_raw(raw: &str) -> Option<String>
 {
     const MARKERS: [&str; 4] = ["you need ", "need ", "requires ", "require "];
+    // An imperative verb after the marker names no object ("you need to
+    // download …"); skip it so the object, when there is one, is the target.
+    const IMPERATIVE_VERBS: [&str; 16] = [
+        "download", "install", "get", "use", "try", "see", "read", "check", "open", "run",
+        "click", "select", "choose", "copy", "put", "drop",
+    ];
     let lower = raw.to_ascii_lowercase();
     for marker in MARKERS
     {
@@ -118,6 +145,10 @@ fn requirement_tool_from_raw(raw: &str) -> Option<String>
                 continue;
             }
             let cleaned_lower = cleaned.to_ascii_lowercase();
+            if IMPERATIVE_VERBS.contains(&cleaned_lower.as_str())
+            {
+                continue;
+            }
             if is_need_stop_word(&cleaned_lower)
             {
                 break;
@@ -389,6 +420,12 @@ mod tests
             "you may need something that disables that"
         ));
         assert!(is_requirement_advice("i need to edit their animations"));
+        assert!(is_requirement_advice(
+            "this version does not fit languages that need ?, download the other on mixmods"
+        ));
+        assert!(is_requirement_advice(
+            "if you have outline_highpriority_text.cs installed, you may want to uninstall it"
+        ));
         assert!(!is_requirement_advice(
             "you need openiv to install these files"
         ));
@@ -419,6 +456,11 @@ mod tests
             )
             .as_deref(),
             Some("gameconfig.xml")
+        );
+        assert_eq!(
+            requirement_target_from_raw("languages that need ?, download the other on mixmods"),
+            None,
+            "a redirect verb is not a named requirement"
         );
     }
 

@@ -5173,3 +5173,21 @@ unknown-target cases (IV/Mobile Font/enbseries) showed the advice and soft
 `DOWNLOAD` target, recorded as a limitation.
 
 Tests 709 unit + 69 smoke; clippy 0; gate 395.
+
+### F224. A variant redirect and an "uninstall it" aside became instructions
+
+Two false instructions remained in the real Mobile Font readme. "THIS VERSION
+DOES NOT FIT LANGUAGES THAT NEED ?, DOWNLOAD THE OTHER ON MIXMODS" was a
+redirect to another download yet produced a requirement whose target was the
+verb `DOWNLOAD`. And "If you have outline_highpriority_text.cs installed, you
+may want to uninstall it" produced a copy step — the advice filter was only
+consulted in the requirement branch, and `uninstall` contains the install verb.
+
+Redirect wording ("download/get/try/use the other") and soft "may/might want"
+now count as advice, verbs after a requirement marker are skipped so the
+object (not the verb) is the target, and the advice filter also gates copy
+instructions. Real evidence: a fresh analysis of the package now has no
+requirement and only the genuine extraction copy (`720p -> modloader`); the
+refreshed mod keeps `review: auto` and profile membership.
+
+Tests 709 unit + 69 smoke; clippy 0; gate 395.

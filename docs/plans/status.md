@@ -4366,3 +4366,9 @@ Andreas") now targets `clean game install`; the refreshed SA Enterable mod
 stores it, review preserved. Other stale unknown-target notes were re-checked:
 IV/enbseries cases are already filtered; Mobile Font's `DOWNLOAD` target is a
 recorded limitation. Tests 709 unit + 69 smoke; clippy 0; gate 395.
+
+Variant redirects ("download the other") and soft "may want to" asides are now
+advice, requirement targets skip imperative verbs, and advice lines cannot
+become copy steps — Mobile Font's false requirement and "uninstall it" copy
+disappeared, leaving its real extraction instruction (`review: auto` kept).
+Tests 709 unit + 69 smoke; clippy 0; gate 395.

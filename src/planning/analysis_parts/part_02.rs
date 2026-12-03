@@ -938,7 +938,7 @@ fn readme_instruction_from_line(
         .as_deref()
         .map(is_install_section_heading)
         .unwrap_or(false);
-    if !install_verb
+    if !install_verb || crate::planning::readme_prose::is_requirement_advice(lower)
     {
         return None;
     }
