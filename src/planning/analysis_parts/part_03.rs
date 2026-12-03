@@ -1,6 +1,14 @@
 ﻿fn normalize_readme_line(line: &str) -> String
 {
-    return line.replace('\\', "/")
+    // A URL is a link, never an install path: its words ("modloader",
+    // "dlcpacks") must not be read as a destination. Strip whole URL tokens
+    // before word matching; the raw line stays as the instruction evidence.
+    let text = line
+        .split_whitespace()
+        .filter(|word| !is_url_word(word))
+        .collect::<Vec<_>>()
+        .join(" ");
+    return text.replace('\\', "/")
         .replace(
             [
                 '"', '\'', '`', '\u{201c}', '\u{201d}', '\u{2018}', '\u{2019}',
@@ -19,6 +27,14 @@
         .collect::<Vec<_>>()
         .join(" ")
         .to_ascii_lowercase()
+}
+
+fn is_url_word(word: &str) -> bool
+{
+    let lower = word.to_ascii_lowercase();
+    return lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("www.");
 }
 
 /// Infer which package folder a readme line names. A line that spells out a

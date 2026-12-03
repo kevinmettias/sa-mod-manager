@@ -1160,3 +1160,51 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             "the named folder is the source; the destination wrapper is not"
         );
     }
+
+    #[test]
+    fn a_url_is_not_read_as_an_install_destination()
+    {
+        let normalized = super::normalize_readme_line(
+            "Download: https://example.com/modloader-priority-tutorial",
+        );
+        assert!(
+            !normalized.contains("modloader"),
+            "URL words are links, not destinations: {normalized}"
+        );
+        assert!(normalized.contains("download"));
+    }
+
+    #[test]
+    fn an_advice_line_with_a_tutorial_url_is_not_an_auto_install()
+    {
+        let root = test_root("readme_advice_url");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("vehicles.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Leiame.txt",
+                    "Instruções:\nExtraia a pasta \"Proper Vehicles Retex\" para a pasta do ModLoader.\n\nÉ recomendado diminuir a prioridade desta pasta caso você queira em seguida instalar novos veículos:\nhttps://example.com/modloader-priority-tutorial\n",
+                ),
+                ("Proper Vehicles Retex/a.txd", "txd"),
+                ("ECG - VehicleTXD/b.txd", "txd"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let auto_confidence = crate::settings::readme_auto_confidence();
+        let advice = report
+            .readme_instructions
+            .iter()
+            .filter(|instruction| instruction.text.to_ascii_lowercase().contains("recomendado"))
+            .collect::<Vec<_>>();
+        assert_eq!(advice.len(), 1, "the advice line is parsed once");
+        assert!(
+            advice[0].confidence < auto_confidence,
+            "advice over a tutorial link is not an auto-install: {}",
+            advice[0].confidence
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

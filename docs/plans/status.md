@@ -3267,3 +3267,15 @@ in `proper_vehicles_retex` inherits its paragraph's copy verb and is recorded
 as a duplicate 97% instruction with the wrong evidence line; requiring the
 line itself to carry the verb (while keeping wrapped-line support) is next.
 Tests 579 unit + 50 smoke; clippy 0; gate 397.
+
+Readme URLs are no longer read as install destinations. `proper_vehicles_retex`
+line 23 ("it is recommended to decrease this folder priority if you want to
+install new vehicles") was recorded as a 97% copy from `ECG - VehicleTXD` to
+`modloader`; the destination came from the next line's MixMods tutorial URL,
+which paragraph context includes. `normalize_readme_line` now drops whole
+`http://`/`https://`/`www.` tokens before instruction matching, so a link's
+words cannot name a target; the raw line stays as evidence. Real evidence: the
+line is now 47% with no source/target, while the actual install sentence still
+resolves `Proper Vehicles Retex -> modloader` at 97%; Proper Fixes and Ethmods
+are unchanged. This corrects F97's recorded guess (the verb was on the line;
+the target came from the URL). Tests 581 unit + 50 smoke; clippy 0; gate 397.

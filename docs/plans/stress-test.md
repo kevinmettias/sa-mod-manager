@@ -2220,3 +2220,31 @@ install sentence. The duplicate names the same source and target as the real
 instruction, but the evidence line is wrong. Requiring the instruction line
 itself to carry the verb or a path — while still supporting wrapped lines —
 is the next parser change. Tests 579 unit + 50 smoke; clippy 0; gate 397.
+
+### F98. A tutorial URL made an advice line a 97% install instruction (fixed)
+
+F97 recorded the real `proper_vehicles_retex` line 23 as a false 97% copy
+instruction and guessed that the line inherited its verb from the paragraph.
+The verb was on the line (`instalar novos veículos`), but the source and
+target were not: the next line is a MixMods tutorial URL containing
+`modloader-gta`, and paragraph context reads adjacent non-blank lines. The URL
+became the destination, and the target-based source fallback then picked the
+package's `ECG - VehicleTXD` folder. The line was recorded as
+`ECG - VehicleTXD -> modloader` at 97% — a duplicate of the real install
+sentence with the wrong evidence and wrong attribution.
+
+`normalize_readme_line` now drops whole URL tokens (`http://`, `https://`,
+`www.`) before any instruction matching. A URL is a link, never an install
+path, and its words ("modloader", "dlcpacks") must not be read as a
+destination. The raw line remains the instruction evidence.
+
+Real evidence: the same line now reports 47% with no source or target
+(previously 97% with `ECG - VehicleTXD -> modloader`); the real instruction on
+line 14 still resolves `Proper Vehicles Retex -> modloader` at 97%; Proper
+Fixes and the Ethmods `-Main` placement are unchanged. Unit tests cover the
+normalizer and an advice line followed by a tutorial URL, which must stay
+below the auto-install threshold. (The English readme's "It's recommended…"
+line still records an `optional` insight at 62%, which creates no install
+root; treating recommendation wording as advice rather than an optional
+component remains a possible refinement.) Tests 581 unit + 50 smoke; clippy 0;
+gate 397.
