@@ -5299,3 +5299,26 @@ snapshot; the INTER preset refreshed to the named loader requirement with
 `review: auto` preserved.
 
 Tests 714 unit + 69 smoke; clippy 0; gate 395.
+
+### F230. A profile sweep caught a flattening regression and a wrong loader root
+
+A full `import --dry-run` sweep of the SA stress profile after the
+readme-triage cycle found two stored plans differing (the other 50 verifiable
+entries matched):
+
+1. NextGen Weapon Sounds: "Copy everything from the folder `To GTA Root
+   Folder` into your GTA San Andreas directory" was treated as "keep the named
+   folder" by the root rule, proposing `<game>/To GTA Root Folder` and dropping
+   the stored ModLoader sandbox route. The named-folder rule now also flattens
+   `contents of`, `everything from` and `all files from`; the plan matches the
+   stored config again.
+2. Silent's ASI Loader: the package's `scripts/global.ini` was stored with
+   target `.` (the game root), while fresh analysis targets `scripts`, which is
+   where the loader reads its global settings. The corrected root was adopted
+   with `--refresh-roots`; the bootstrap DLL roots are unchanged and review
+   stayed `auto`.
+
+Re-sweep: SA matches 50/50 verifiable plans (11 live folders, 4 missing
+origins). The flattening wording has a regression test.
+
+Tests 715 unit + 69 smoke; clippy 0; gate 395.

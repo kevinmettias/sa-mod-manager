@@ -4403,3 +4403,9 @@ dropped on plain re-import while hand notes survive; RER 1.2 refreshed in place
 and wrote its snapshot. Requirement targets now name `AsiLoader` and
 `Scripthook` spellings (INTER preset: `ASI Loader`, was unknown). Tests 714
 unit + 69 smoke; clippy 0; gate 395.
+
+An SA plan sweep caught two deviations: "Copy everything from the folder X"
+flattening (fixed in the named-folder rule, plan matches again) and Silent's
+ASI Loader `scripts/global.ini` targeting the game root (corrected root
+adopted with `--refresh-roots`). Re-sweep: 50/50 verifiable SA plans match.
+Tests 715 unit + 69 smoke; clippy 0; gate 395.

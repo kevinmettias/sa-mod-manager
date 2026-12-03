@@ -307,9 +307,14 @@ pub(crate) fn target_with_named_folder(line: &str, source: Option<&str>, target:
     }
     let lower_line = line.to_ascii_lowercase();
     let lower_name = name.to_ascii_lowercase();
-    // "Copy the contents of the folder X" flattens X into the destination; the
-    // folder's own name is not kept.
-    if lower_line.contains("contents of") || lower_line.contains("content of")
+    // "Copy the contents of the folder X" (or "everything from X") flattens X
+    // into the destination; the folder's own name is not kept.
+    let flattens_folder = lower_line.contains("contents of")
+        || lower_line.contains("content of")
+        || lower_line.contains("everything from")
+        || lower_line.contains("all files from")
+        || lower_line.contains("all the files from");
+    if flattens_folder
     {
         return target;
     }
@@ -880,6 +885,44 @@ Copy the payload folder to the game root.
         assert!(
             targets.contains(&"ASI Loader"),
             "the loader is named: {targets:?}"
+        );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn copying_everything_from_a_folder_flattens_it()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-flatten-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("flatten.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    "Copy everything from the folder \"To GTA Root Folder\" into your GTA San Andreas directory.
+",
+                ),
+                ("To GTA Root Folder/modloader/Plug/x.cs", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.action == ReadmeAction::Copy)
+            .expect("copy parsed");
+        assert_eq!(
+            copy.target.as_deref(),
+            Some("."),
+            "everything from the folder is flattened: {copy_text:?}",
+            copy_text = copy.text
         );
         crate::test_support::remove_fixture_tree(&root);
     }
