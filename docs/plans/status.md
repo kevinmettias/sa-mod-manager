@@ -3223,3 +3223,15 @@ than a guess. Fresh `analyze` evidence: the line now resolves `Proper Fixes ->
 modloader` at 97%, unchanged optionals behavior. The three regression tests
 live in `part_04_tests_01.rs` to keep the include part under the 1500-line
 trigger. Tests 574 unit + 50 smoke; clippy 0; gate 397.
+
+Runtime-layer destinations now follow the Windows loader: `plan_bootstrap_files`
+places every loader-proxy DLL or game executable at the game root (its basename)
+even when its install root maps into `modloader/<mod>/`, and the plan's reason
+says so. Real evidence: SA's Ethmods ENB preset previously reported its
+`d3d9.dll` missing under `modloader/100_…/`, which the game can never load; the
+plan now reads `d3d9.dll [missing] <- …\-Main\d3d9.dll`. IV FusionFix and GTA V
+ScriptHookV entries are unchanged. Because bootstrap-plan, bootstrap-install,
+bootstrap-status, doctor, the completion gate and support bundles all share the
+planner, they agree on the corrected destination. The ENB package's non-proxy
+files are still routed elsewhere; that classification review remains open and
+is recorded as the next step. Tests 575 unit + 50 smoke; clippy 0; gate 397.

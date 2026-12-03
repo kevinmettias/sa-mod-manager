@@ -2122,3 +2122,29 @@ ambiguous namesakes and written-out paths. The three new tests pushed
 `part_04_tests_02.rs` past the 1500-line trigger, so they live in
 `part_04_tests_01.rs` (1,049 lines); the gate stays at the 397 baseline.
 Tests 574 unit + 50 smoke; clippy 0; gate 397.
+
+### F95. A loader proxy inside a modloader root was planned into a folder the game never reads (fixed)
+
+The real Ethmods ENB preset maps its `-Main` folder to
+`modloader/100_1604209571_ethmods_graphics_preset`, so `bootstrap-plan`
+reported the preset's `d3d9.dll` missing at
+`modloader/100_…/d3d9.dll` and `bootstrap-install` would have copied it there.
+Windows finds a loader-proxy DLL beside the executable; a copy under
+`modloader/<mod>/` is never loaded, so the plan and the install were both
+misleading. The install note itself says "Copy the contents the -Main in your
+GTA San Andreas" — the game root.
+
+The shared `plan_bootstrap_files` (used by `bootstrap-plan`,
+`bootstrap-install`/`-status`, doctor, the completion gate and support
+bundles) now gives every runtime-layer file its basename at the game root and
+says why in the reason column; bootstrap-root files that are not loader
+proxies keep their mapped destination. Real evidence after the fix: SA's plan
+reads `1604209571_ethmods_graphics_preset: d3d9.dll [missing] <- …\-Main\d3d9.dll`
+instead of the modloader path, while IV's FusionFix and GTA V's ScriptHookV
+entries stay at the root they already had. Unit test maps a `-Main` folder to
+`modloader/100_x` and asserts the proxy lands at `d3d9.dll` with its config
+left out of the runtime plan. Remaining limitation (next step): the rest of
+this ENB package is still routed to modloader or manual placement, so the
+preset's ini/fx files need the same package-level placement review; the
+runtime installer alone does not make ENB run. Tests 575 unit + 50 smoke;
+clippy 0; gate 397.

@@ -1,4 +1,4 @@
-use crate::prelude::{
+﻿use crate::prelude::{
     AppError, BTreeMap, Path, PathBuf, Serialize, collect_files_recursive, destination_is_identical,
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,
@@ -91,23 +91,34 @@ pub(crate) fn plan_bootstrap_files(
             {
                 continue;
             }
+            // Loader-proxy DLLs and game executables are found by the Windows
+            // loader beside the executable, so their only working destination
+            // is the game root. Mirroring one into `modloader/<mod>/` (or any
+            // other install target) would install a file the game never loads.
+            let (destination, reason) = if runtime_file
+            {
+                (
+                    game_root.join(file.file_name().unwrap_or_default()),
+                    "runtime-layer file (loads from the game root)".to_string(),
+                )
+            }
+            else
+            {
+                (
+                    install_root_destination(
+                        file,
+                        &source,
+                        &target_root,
+                        single_file,
+                    ),
+                    "bootstrap root".to_string(),
+                )
+            };
             planned.push(PlannedBootstrapFile {
                 mod_id: mod_id.to_string(),
                 source: file.clone(),
-                destination: install_root_destination(
-                    file,
-                    &source,
-                    &target_root,
-                    single_file,
-                ),
-                reason: if bootstrap_root
-                {
-                    "bootstrap root".to_string()
-                }
-                else
-                {
-                    "runtime-layer file".to_string()
-                },
+                destination,
+                reason,
                 installable: !is_game_executable(file),
             });
         }
@@ -250,6 +261,65 @@ mod tests
         assert_eq!(plan.missing, 1);
         // Windows can report DirectoryNotEmpty while a just-written fixture or
         // its hash-cache entry is still being finalized.
+        let mut removed = false;
+        for _ in 0..50
+        {
+            if fs::remove_dir_all(&root).is_ok()
+            {
+                removed = true;
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert!(removed, "test fixture directory could not be removed");
+    }
+
+    #[test]
+    fn a_loader_proxy_is_planned_at_the_game_root()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-bootstrap-proxy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = root.join("source");
+        fs::create_dir_all(source.join("-Main")).expect("create fixture");
+        fs::write(source.join("-Main").join("d3d9.dll"), b"proxy").expect("write fixture");
+        fs::write(source.join("-Main").join("enbseries.ini"), b"enable=1").expect("write fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let state = crate::prelude::state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"-Main","target":"modloader/100_ethmods","kind":"modloader","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+        crate::prelude::write_profile_json(&root, &profile).expect("write profile");
+
+        let plan = collect_bootstrap_plan(&root, "p").expect("plan");
+        assert_eq!(plan.files.len(), 1, "only the proxy DLL is runtime content");
+        assert_eq!(
+            plan.files[0].destination, "d3d9.dll",
+            "the loader searches beside the executable, never inside modloader"
+        );
+        assert!(plan.files[0].reason.contains("game root"));
+        assert!(!plan.files[0].exists);
+        assert_eq!(plan.missing, 1);
         let mut removed = false;
         for _ in 0..50
         {
