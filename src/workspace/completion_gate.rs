@@ -1,7 +1,8 @@
 use crate::prelude::{
     AppError, BTreeSet, DeployEvidence, Path, SavePolicyOverrides, Serialize,
-    collect_declared_requirements, collect_bootstrap_plan, collect_mod_conflict_summary,
+    collect_declared_requirements, collect_bootstrap_plan,
     collect_profile_conflicts, latest_deploy_evidence, profile_manifest_hash, read_deploy_history,
+    suggest_step_choices,
     read_mod_config_json, read_run_outcome_for_journal, resolve_save_policy,
     state_directory, unix_now,
 };
@@ -272,6 +273,31 @@ fn capped_evidence(mut entries: Vec<String>, limit: usize, more_suffix: &str) ->
     return entries;
 }
 
+/// One line per undecided external-tool target: who can write it and which
+/// provider the current load order would pick, so the rung carries the decision
+/// rather than only its count.
+fn step_suggestion_evidence(
+    suggestions: &[crate::workspace::compat::StepSuggestion],
+    limit: usize,
+) -> Vec<String>
+{
+    return capped_evidence(
+        suggestions
+            .iter()
+            .map(|suggestion| {
+                format!(
+                    "{} (providers: {}) — suggested: {}",
+                    suggestion.target,
+                    suggestion.providers.join(", "),
+                    suggestion.suggested
+                )
+            })
+            .collect(),
+        limit,
+        "undecided external-tool target(s); run `step-suggest` for the full list",
+    );
+}
+
 fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let Ok(preflight) = preflight_profile(game_root, profile_name, false) else
@@ -402,8 +428,9 @@ fn collect_conflict_item(
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
     // External-tool steps write inside archives, so a profile can have no file
     // conflicts while a hundred declared targets are still undecided; the gate
-    // must not call that resolved.
-    let steps = collect_mod_conflict_summary(game_root, profile_name)?.steps;
+    // must not call that resolved, and it names the targets and the decision
+    // command rather than only a count.
+    let steps = suggest_step_choices(game_root, profile_name)?;
     // A shared target a run never copies (the game executable, a loader proxy,
     // save data) or a documentation-only file is not an unresolved overwrite:
     // neither holds the gate at attention on its own, but both stay named in
@@ -441,6 +468,21 @@ fn collect_conflict_item(
     detail.push_str("; `conflicts --diff` explains the reviewed ones");
     let files_need_review = !copyable.is_empty();
     let steps_need_review = steps.undecided > 0;
+    if steps_need_review
+    {
+        detail.push_str(&format!(
+            "; record each with `step-choice` or accept all with `step-suggest {profile_name} --apply`"
+        ));
+    }
+    let mut evidence = capped_evidence(
+        copyable
+            .iter()
+            .map(|conflict| conflict.target.clone())
+            .collect(),
+        5,
+        "conflicting target(s); run `conflicts` for the full list",
+    );
+    evidence.extend(step_suggestion_evidence(&steps.suggestions, 5));
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),
@@ -453,14 +495,7 @@ fn collect_conflict_item(
             GateStatus::Ok
         },
         detail,
-        evidence: capped_evidence(
-            copyable
-                .iter()
-                .map(|conflict| conflict.target.clone())
-                .collect(),
-            5,
-            "conflicting target(s); run `conflicts` for the full list",
-        ),
+        evidence,
     });
     return Ok(());
 }
@@ -992,6 +1027,31 @@ mod tests
         );
         assert!(deploy.detail.contains("last run: none recorded"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn undecided_external_steps_are_named_with_a_suggestion()
+    {
+        let suggestion = crate::workspace::compat::StepSuggestion {
+            target: "vehicles.rpf::common/data/vehicles.ide".to_string(),
+            providers: vec!["a".to_string(), "b".to_string()],
+            suggested: "b".to_string(),
+        };
+        let evidence = step_suggestion_evidence(&[suggestion], 5);
+        assert_eq!(evidence.len(), 1);
+        assert!(
+            evidence[0].contains("vehicles.rpf::common/data/vehicles.ide"),
+            "the target is named: {evidence:?}"
+        );
+        assert!(
+            evidence[0].contains("providers: a, b") && evidence[0].contains("suggested: b"),
+            "the providers and the load-order suggestion are named: {evidence:?}"
+        );
+        assert_eq!(
+            step_suggestion_evidence(&[], 5),
+            Vec::<String>::new(),
+            "a decided profile adds no external-step lines"
+        );
     }
 
     #[test]

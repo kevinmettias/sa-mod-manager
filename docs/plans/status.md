@@ -4447,3 +4447,10 @@ when the recorded journal is gone it says so in the detail and marks the
 evidence `(since pruned; the deploy history still records it)`, resolving a
 relative path under the game root. Real SA and IV gates both hit this case.
 Tests 719 unit + 69 smoke; clippy 0; gate 395.
+
+The gate conflict rung now names undecided external-tool targets with their
+providers and the load-order-suggested writer (first five, then a count), and
+says to use `step-choice` or `step-suggest <profile> --apply`. Real V: 120
+undecided targets are now visible (vehiclemodelsets.meta,
+weaponanimations.meta, weapons.meta, handling.meta, vehicles.meta; 115 more).
+Tests 720 unit + 69 smoke; clippy 0; gate 395.

@@ -5436,3 +5436,24 @@ relative recorded path is resolved under the game root. Status is unchanged —
 history still counts — and a test covers both the pruned and retained cases.
 
 Tests 719 unit + 69 smoke; clippy 0; gate 395.
+
+### F237. The gate counted undecided external-tool conflicts but did not name them
+
+GTA V's conflict rung read `120 shared external-tool target(s), 120 undecided`
+and pointed at `conflicts --diff`, which covers copied files and says nothing
+about archive steps. The owner could not see which targets were undecided, who
+could write them, which writer the load order favours, or how to record a
+decision — the largest conflict class in that profile was a number.
+
+The rung now runs the step-suggestion pass directly and lists the first five
+undecided targets as `target (providers: …) — suggested: …`, then
+`… N more … run step-suggest`; the detail names `step-choice` and
+`step-suggest <profile> --apply`. Real V output:
+
+- `update/update.rpf::common/data/ai/vehiclemodelsets.meta` (Sparky's Traffic
+  Overhaul vs DriveV; suggested Sparky)
+- `weaponanimations.meta` (RSE 5.3 vs Realistic Weapon Play; suggested RWP)
+- `weapons.meta` (three providers; suggested Custom Muzzle Core Effects)
+- `handling.meta`, `vehicles.meta`, then `… 115 more undecided …`
+
+Tests 720 unit + 69 smoke; clippy 0; gate 395.
