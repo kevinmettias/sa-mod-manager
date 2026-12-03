@@ -1102,7 +1102,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
             } else {
                 format!(
                     "ScriptHookV and .asi mods will not load without a proxy loader. {}",
-                    provider_hint(&providers)
+                    provider_hint(game_root, &providers)
                 )
             };
             FindingDraft::new(
@@ -1134,7 +1134,7 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
         } else {
             format!(
                 ".asi mods need ScriptHookV beside GTA5.exe. {}",
-                provider_hint(&providers)
+                provider_hint(game_root, &providers)
             )
         };
         FindingDraft::new(
@@ -1343,7 +1343,7 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
             } else {
                 format!(
                     "ASI plugins under plugins/ will not load without one. {}",
-                    provider_hint(&providers)
+                    provider_hint(game_root, &providers)
                 )
             };
             FindingDraft::new(
@@ -1717,22 +1717,11 @@ fn library_bootstrap_providers(game_root: &Path, names: &[&str]) -> Vec<(String,
 
 /// How to install a file an imported mod provides: a runtime-layer file (a
 /// proxy loader) is never copied by a run, so it needs `bootstrap-install`;
-/// ordinary content is enabled in the profile and materialized by a run.
-fn provider_hint(providers: &[(String, String)]) -> String
+/// ordinary content is materialized by a run — with no "enable it" advice when
+/// the mod is already enabled in the active profile.
+fn provider_hint(game_root: &Path, providers: &[(String, String)]) -> String
 {
-    let mut runtime: Vec<&(String, String)> = Vec::new();
-    let mut content: Vec<&(String, String)> = Vec::new();
-    for provider in providers.iter().take(3)
-    {
-        if is_runtime_layer_file(Path::new(&provider.1))
-        {
-            runtime.push(provider);
-        }
-        else
-        {
-            content.push(provider);
-        }
-    }
+    let enabled = enabled_mod_ids_for_active_profile(game_root);
     let listing = |items: &[&(String, String)]| -> String {
         items
             .iter()
@@ -1740,12 +1729,37 @@ fn provider_hint(providers: &[(String, String)]) -> String
             .collect::<Vec<_>>()
             .join("; ")
     };
+    let mut runtime: Vec<&(String, String)> = Vec::new();
+    let mut enabled_content: Vec<&(String, String)> = Vec::new();
+    let mut disabled_content: Vec<&(String, String)> = Vec::new();
+    for provider in providers.iter().take(3)
+    {
+        if is_runtime_layer_file(Path::new(&provider.1))
+        {
+            runtime.push(provider);
+        }
+        else if enabled.contains(&provider.0.to_ascii_lowercase())
+        {
+            enabled_content.push(provider);
+        }
+        else
+        {
+            disabled_content.push(provider);
+        }
+    }
     let mut hints = Vec::new();
-    if !content.is_empty()
+    if !enabled_content.is_empty()
+    {
+        hints.push(format!(
+            "{}; it is already enabled in the profile, so run prepare-run to materialize it",
+            listing(&enabled_content)
+        ));
+    }
+    if !disabled_content.is_empty()
     {
         hints.push(format!(
             "{}; enable it in the profile and run prepare-run",
-            listing(&content)
+            listing(&disabled_content)
         ));
     }
     if !runtime.is_empty()
@@ -1757,6 +1771,25 @@ fn provider_hint(providers: &[(String, String)]) -> String
         ));
     }
     return format!("{}.", hints.join(". "));
+}
+
+/// The enabled mod ids of the active profile, lowercased for comparison.
+fn enabled_mod_ids_for_active_profile(game_root: &Path) -> BTreeSet<String>
+{
+    let profile = read_active_profile(game_root);
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile}.json"));
+    let Ok(profile) = read_profile_json(&path) else
+    {
+        return BTreeSet::new();
+    };
+    return profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .map(|entry| entry.id.to_ascii_lowercase())
+        .collect();
 }
 
 /// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
@@ -1944,7 +1977,7 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
         }
         else
         {
-            format!("{base} {}", provider_hint(&providers))
+            format!("{base} {}", provider_hint(game_root, &providers))
         };
         FindingDraft::new(
             "scripts",
@@ -1969,7 +2002,7 @@ fn collect_gta_iv_script_findings(game_root: &Path, findings: &mut Vec<Finding>)
         }
         else
         {
-            format!("{base} {}", provider_hint(&providers))
+            format!("{base} {}", provider_hint(game_root, &providers))
         };
         FindingDraft::new(
             "scripts",
@@ -2214,7 +2247,7 @@ fn collect_infrastructure_findings(game_root: &Path, findings: &mut Vec<Finding>
         } else {
             format!(
                 "{relative} is required by the runtime layer. {}",
-                provider_hint(&providers)
+                provider_hint(game_root, &providers)
             )
         };
         FindingDraft::new("bootstrap", &format!("bootstrap.{relative}.missing"), severity, title)
@@ -2795,13 +2828,41 @@ mod tests
     #[test]
     fn a_runtime_loader_hint_names_bootstrap_install_not_prepare_run()
     {
-        let hint = provider_hint(&[("scripthookv".to_string(), "dinput8.dll".to_string())]);
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-hint-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("default.json"),
+            r#"{"version":1,"name":"default","mods":[{"id":"scripthookv","enabled":true,"load_order":100,"config":"x"}]}"#,
+        )
+        .expect("write fixture");
+
+        let hint = provider_hint(
+            &root,
+            &[("scripthookv".to_string(), "dinput8.dll".to_string())],
+        );
         assert!(hint.contains("bootstrap-install scripthookv"), "{hint}");
         assert!(!hint.contains("prepare-run"), "{hint}");
 
-        let hint = provider_hint(&[("scripthookv".to_string(), "ScriptHookV.dll".to_string())]);
+        let hint = provider_hint(
+            &root,
+            &[("scripthookv".to_string(), "ScriptHookV.dll".to_string())],
+        );
+        assert!(hint.contains("already enabled"), "{hint}");
         assert!(hint.contains("prepare-run"), "{hint}");
+        assert!(!hint.contains("enable it in the profile"), "{hint}");
         assert!(!hint.contains("bootstrap-install"), "{hint}");
+
+        let hint = provider_hint(
+            &root,
+            &[("other_mod".to_string(), "ScriptHookV.dll".to_string())],
+        );
+        assert!(hint.contains("enable it in the profile"), "{hint}");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

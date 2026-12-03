@@ -4497,6 +4497,24 @@ export succeeds. The wrap smoke test now asserts no manifest manual step, no
 
 Tests 670 unit + 68 smoke; clippy 0; gate 397.
 
+### F194. Doctor told an enabled mod to enable itself
+
+The GTA V doctor said `ScriptHookV.dll` "is in imported mod
+`scripthookv_1.0.3095.0`; enable it in the profile and run prepare-run", but the
+active `stress-test` profile already enables that mod; only a run had not
+materialized the file. The hint knew the provider but not the profile state.
+
+`provider_hint` now reads the active profile's enabled ids: an enabled provider
+is described as "already enabled in the profile, so run prepare-run to
+materialize it", a disabled one keeps "enable it in the profile and run
+prepare-run", and runtime-layer files still name `bootstrap-install <mod-id>`.
+Verified on the real GTA V root: the ScriptHookV.dll warning now says it is
+already enabled, while the dinput8 loader warning still names
+`bootstrap-install scripthookv_1.0.3095.0`. A unit test covers enabled,
+disabled and runtime providers.
+
+Tests 670 unit + 68 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

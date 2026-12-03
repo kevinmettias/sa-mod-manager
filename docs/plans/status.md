@@ -4187,3 +4187,8 @@ The `.wrap` manifest is treated as metadata, not content: it is read before
 classification, stripped from an imported source, and skipped by export if an
 old import left one behind. The real SR3 round-trip now imports with no manual
 wrap.json step and exports again. Tests 670 unit + 68 smoke; clippy 0; gate 397.
+
+Doctor's provider hint checks the active profile: an enabled mod is told to run
+prepare-run, not to enable itself, while disabled content and runtime loaders
+keep their own instructions. Real GTA V doctor now says ScriptHookV.dll is
+already enabled in stress-test. Tests 670 unit + 68 smoke; clippy 0; gate 397.
