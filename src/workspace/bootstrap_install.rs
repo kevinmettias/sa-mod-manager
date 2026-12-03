@@ -31,6 +31,10 @@ struct BootstrapManifest
     version: u32,
     mod_id: String,
     installed_unix: u64,
+    /// Written before the first file is touched and cleared only after every
+    /// file is in place, so a crash mid-install leaves a recoverable record.
+    #[serde(default)]
+    in_progress: bool,
     files: Vec<BootstrapManifestFile>,
 }
 
@@ -109,6 +113,24 @@ pub(crate) fn install_bootstrap(
         actions: Vec::new(),
         skipped,
     };
+    let planned_backups = planned_backup_paths(&state, &id, &planned);
+    if !dry_run
+    {
+        // Record every destination and the bytes it will hold *before* the
+        // first mutation. A crash then leaves an in-progress manifest that
+        // `bootstrap-uninstall` can use to restore the originals; without it a
+        // partial install would be invisible.
+        write_manifest(
+            &manifest_path,
+            BootstrapManifest {
+                version: 1,
+                mod_id: id.clone(),
+                installed_unix: unix_now(),
+                in_progress: true,
+                files: planned_manifest_files(game_root, &planned, &planned_backups)?,
+            },
+        )?;
+    }
     let mut manifest_files = Vec::new();
     let mut undo: Vec<UndoAction> = Vec::new();
     for (index, file) in planned.iter().enumerate()
@@ -132,18 +154,7 @@ pub(crate) fn install_bootstrap(
             });
             continue;
         }
-        let backup = if exists
-        {
-            let backup_path = state
-                .join("bootstrap-backups")
-                .join(&id)
-                .join(format!("{index}-{}", file_name(&file.destination)));
-            Some(backup_path)
-        }
-        else
-        {
-            None
-        };
+        let backup = planned_backups.get(index).cloned().flatten();
         if dry_run
         {
             report.actions.push(BootstrapInstallAction {
@@ -161,9 +172,17 @@ pub(crate) fn install_bootstrap(
             Ok(hash) => hash,
             Err(err) =>
             {
-                undo_actions(undo);
-                let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
-                return Err(err);
+                let failures = undo_actions(undo);
+                if failures == 0
+                {
+                    let _ = fs::remove_file(&manifest_path);
+                    let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
+                    return Err(err);
+                }
+                return Err(err.context(format!(
+                    "bootstrap install `{id}` is partially applied and {} file(s) could not be restored; run `bootstrap-uninstall {id}` to recover",
+                    failures
+                )));
             }
         };
         undo.push(if backup.is_some()
@@ -201,10 +220,88 @@ pub(crate) fn install_bootstrap(
             version: 1,
             mod_id: id,
             installed_unix: unix_now(),
+            in_progress: false,
             files: manifest_files,
         },
     )?;
     return Ok(report);
+}
+
+/// The backup path each planned file would use, or `None` when the
+/// destination does not exist yet. Shared by the in-progress manifest and the
+/// install loop so both name the same file.
+fn planned_backup_paths(
+    state: &Path,
+    id: &str,
+    planned: &[super::bootstrap_plan::PlannedBootstrapFile],
+) -> Vec<Option<PathBuf>>
+{
+    let mut backups = Vec::new();
+    for (index, file) in planned.iter().enumerate()
+    {
+        let backup = if file.destination.exists()
+        {
+            Some(
+                state
+                    .join("bootstrap-backups")
+                    .join(id)
+                    .join(format!("{index}-{}", file_name(&file.destination))),
+            )
+        }
+        else
+        {
+            None
+        };
+        backups.push(backup);
+    }
+    return backups;
+}
+
+/// The manifest rows to write before the first mutation. Every changed
+/// destination records the bytes it should hold afterwards, so recovery can
+/// tell an applied file from one the crash never reached.
+fn planned_manifest_files(
+    game_root: &Path,
+    planned: &[super::bootstrap_plan::PlannedBootstrapFile],
+    backups: &[Option<PathBuf>],
+) -> Result<Vec<BootstrapManifestFile>, AppError>
+{
+    let mut files = Vec::new();
+    for (file, backup) in planned.iter().zip(backups)
+    {
+        let exists = file.destination.exists();
+        let identical = exists
+            && destination_is_identical(&file.source, &file.destination, game_root)?;
+        let action = if identical
+        {
+            "unchanged"
+        }
+        else if exists
+        {
+            "overwritten"
+        }
+        else
+        {
+            "copied"
+        };
+        let sha256 = if identical
+        {
+            sha256_file(&file.destination)?
+        }
+        else
+        {
+            sha256_file(&file.source)?
+        };
+        files.push(BootstrapManifestFile {
+            destination: file.destination.display().to_string(),
+            action: action.to_string(),
+            backup: backup
+                .as_ref()
+                .map(|path| state_relative(game_root, path)),
+            sha256: Some(sha256),
+        });
+    }
+    return Ok(files);
 }
 
 /// Undo one bootstrap install: restore backed-up originals, remove files it
@@ -252,6 +349,16 @@ pub(crate) fn uninstall_bootstrap(
             continue;
         }
         let destination = PathBuf::from(&file.destination);
+        if manifest.in_progress
+        {
+            let action = recover_interrupted_file(&state, file, &destination, dry_run)?;
+            report.actions.push(BootstrapInstallAction {
+                destination: display_destination(game_root, &destination),
+                action: action.to_string(),
+                backup: file.backup.clone(),
+            });
+            continue;
+        }
         ensure_unchanged_since_install(file, &destination)?;
         let action = if file.backup.is_some()
         {
@@ -355,6 +462,9 @@ pub(crate) struct BootstrapInstallStatus
 {
     pub(crate) mod_id: String,
     pub(crate) installed_unix: u64,
+    /// The install never completed; `bootstrap-uninstall` restores what it
+    /// can and clears the record.
+    pub(crate) in_progress: bool,
     pub(crate) files: Vec<BootstrapInstalledFile>,
     pub(crate) changed: usize,
     pub(crate) missing: usize,
@@ -415,6 +525,7 @@ pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInsta
         statuses.push(BootstrapInstallStatus {
             mod_id: manifest.mod_id,
             installed_unix: manifest.installed_unix,
+            in_progress: manifest.in_progress,
             files,
             changed,
             missing,
@@ -480,6 +591,78 @@ fn installed_file_state(file: &BootstrapManifestFile, destination: &Path) -> Str
         Ok(actual) if &actual == expected => "unchanged".to_string(),
         Ok(_) => "changed".to_string(),
         Err(_) => "missing".to_string(),
+    };
+}
+
+/// Undo one row of an interrupted install. A file still holding the bytes the
+/// install would have written is restored or removed; one the crash never
+/// reached is left alone. Anything else refuses rather than guessing, exactly
+/// like the completed-manifest path.
+fn recover_interrupted_file(
+    state: &Path,
+    file: &BootstrapManifestFile,
+    destination: &Path,
+    dry_run: bool,
+) -> Result<&'static str, AppError>
+{
+    let Some(expected) = file.sha256.as_deref() else
+    {
+        return Ok("unchanged");
+    };
+    let destination_hash = if destination.exists()
+    {
+        Some(sha256_file(destination)?)
+    }
+    else
+    {
+        None
+    };
+    if let Some(relative_backup) = &file.backup
+    {
+        let Some(destination_hash) = destination_hash else
+        {
+            return Err(AppError::Usage(format!(
+                "{} is missing since the install; refusing to guess a restore",
+                file.destination
+            )));
+        };
+        if destination_hash == expected
+        {
+            if !dry_run
+            {
+                restore_backup(destination, &state.join(relative_backup))?;
+            }
+            return Ok("restored");
+        }
+        let backup = state.join(relative_backup);
+        if !backup.is_file()
+        {
+            return Ok("unchanged");
+        }
+        if sha256_file(&backup)? == destination_hash
+        {
+            return Ok("unchanged");
+        }
+        return Err(AppError::Usage(format!(
+            "{} changed since the install; refusing to overwrite or remove it",
+            file.destination
+        )));
+    }
+    return match destination_hash
+    {
+        None => Ok("unchanged"),
+        Some(hash) if hash == expected =>
+        {
+            if !dry_run
+            {
+                remove_installed(destination)?;
+            }
+            Ok("removed")
+        }
+        _ => Err(AppError::Usage(format!(
+            "{} changed since the install; refusing to overwrite or remove it",
+            file.destination
+        ))),
     };
 }
 
@@ -557,22 +740,33 @@ enum UndoAction
     },
 }
 
-fn undo_actions(undo: Vec<UndoAction>)
+/// Undo in-process work after a failed file, returning how many actions could
+/// not be completed. Zero means every touched destination is back to its
+/// previous state, so the in-progress manifest can be discarded.
+fn undo_actions(undo: Vec<UndoAction>) -> usize
 {
+    let mut failures = 0usize;
     for action in undo.into_iter().rev()
     {
         match action
         {
             UndoAction::Remove(path) =>
             {
-                let _ = fs::remove_file(path);
+                if fs::remove_file(path).is_err()
+                {
+                    failures += 1;
+                }
             }
             UndoAction::Restore { destination, backup } =>
             {
-                let _ = fs::copy(backup, destination);
+                if fs::copy(backup, destination).is_err()
+                {
+                    failures += 1;
+                }
             }
         }
     }
+    return failures;
 }
 
 #[cfg(test)]
@@ -688,6 +882,93 @@ mod tests
     }
 
     #[test]
+    fn an_interrupted_install_is_recoverable_and_leaves_unapplied_files_alone()
+    {
+        let (root, source) = fixture("interrupted");
+        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
+        fs::write(source.join("d3d9.dll"), b"new-d3d").expect("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
+        let state = state_directory(&root);
+        // Simulate a crash: the overwrite landed and its backup exists, while
+        // the new file was never copied.
+        fs::write(root.join("d3d9.dll"), b"new-d3d").expect("write fixture");
+        let backup = state.join("bootstrap-backups").join("m").join("1-d3d9.dll");
+        fs::create_dir_all(backup.parent().expect("parent")).expect("create fixture");
+        fs::write(&backup, b"original").expect("write fixture");
+        let manifest = BootstrapManifest {
+            version: 1,
+            mod_id: "m".to_string(),
+            installed_unix: unix_now(),
+            in_progress: true,
+            files: vec![
+                BootstrapManifestFile {
+                    destination: root.join("d3d9.dll").display().to_string(),
+                    action: "overwritten".to_string(),
+                    backup: Some(
+                        "bootstrap-backups/m/1-d3d9.dll".to_string(),
+                    ),
+                    sha256: Some(sha256_file(&source.join("d3d9.dll")).expect("hash")),
+                },
+                BootstrapManifestFile {
+                    destination: root.join("a.asi").display().to_string(),
+                    action: "copied".to_string(),
+                    backup: None,
+                    sha256: Some(sha256_file(&source.join("a.asi")).expect("hash")),
+                },
+            ],
+        };
+        write_manifest(
+            &state.join("bootstrap-installs").join("m.json"),
+            manifest,
+        )
+        .expect("write manifest");
+        let statuses = collect_bootstrap_installs(&root);
+        assert!(statuses[0].in_progress);
+
+        let uninstall = uninstall_bootstrap(&root, "m", false).expect("recover");
+        assert_eq!(uninstall.actions[0].action, "restored");
+        assert_eq!(uninstall.actions[1].action, "unchanged");
+        assert_eq!(
+            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            b"original"
+        );
+        assert!(!root.join("a.asi").exists());
+        assert!(!state.join("bootstrap-installs").join("m.json").exists());
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn an_interrupted_install_refuses_a_file_changed_since_it_was_written()
+    {
+        let (root, source) = fixture("interrupted-changed");
+        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
+        fs::write(root.join("a.asi"), b"tampered").expect("write fixture");
+        let state = state_directory(&root);
+        let manifest = BootstrapManifest {
+            version: 1,
+            mod_id: "m".to_string(),
+            installed_unix: unix_now(),
+            in_progress: true,
+            files: vec![BootstrapManifestFile {
+                destination: root.join("a.asi").display().to_string(),
+                action: "copied".to_string(),
+                backup: None,
+                sha256: Some(sha256_file(&source.join("a.asi")).expect("hash")),
+            }],
+        };
+        write_manifest(
+            &state.join("bootstrap-installs").join("m.json"),
+            manifest,
+        )
+        .expect("write manifest");
+        let error = uninstall_bootstrap(&root, "m", false).expect_err("tampered file");
+        assert!(error.to_string().contains("changed since the install"));
+        assert_eq!(fs::read(root.join("a.asi")).expect("read"), b"tampered");
+        assert!(state.join("bootstrap-installs").join("m.json").exists());
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
     fn status_reports_unchanged_changed_and_missing_files()
     {
         let (root, source) = fixture("status");
@@ -695,6 +976,7 @@ mod tests
         install_bootstrap(&root, "m", false).expect("install");
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses.len(), 1);
+        assert!(!statuses[0].in_progress);
         assert_eq!(statuses[0].changed, 0);
         assert_eq!(statuses[0].missing, 0);
 

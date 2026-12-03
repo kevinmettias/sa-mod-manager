@@ -4753,3 +4753,42 @@ dependencies (`deps --declared` on GTA V and SA prints none), so no stored
 status changed.
 
 Tests 686 unit + 69 smoke; clippy 0; gate 397.
+
+### F205. A bootstrap install interrupted mid-copy left no record
+
+Review priority #1 names partial-installation failure modes. A bootstrap
+install (runtime proxies such as `d3d9.dll`) wrote its manifest only after every
+file was copied: a crash mid-install left overwritten game files with backups on
+disk and no manifest, so `bootstrap-uninstall`, doctor and the ownership check
+could neither see nor restore the partial state. The in-process failure path
+also ignored undo failures (`let _ = fs::copy`).
+
+The manifest is now written **before** the first mutation (`in_progress: true`)
+with every changed destination's expected hash and backup path, and rewritten
+complete afterwards. `bootstrap-uninstall` on an in-progress manifest restores a
+file that still holds the installed bytes, leaves a file the crash never reached
+alone (it still equals its backup, or is absent when it would have been
+created), and refuses anything else. A failed install whose in-process undo
+cannot finish keeps the manifest and names `bootstrap-uninstall <id>` as the
+remedy; doctor reports `bootstrap-install-incomplete` with the same remedy
+instead of telling the user to reinstall over it.
+
+Unit tests simulate a crash with one applied overwrite plus one unapplied new
+file (recovered exactly), a tampered destination (refuses and keeps the
+manifest), and the doctor finding. Real SA/IV/V installs have no manager
+bootstrap installs yet — the owner-gated `d3d9.dll`/`dinput8.dll` installs are
+pending — so no real state changed.
+
+### F206. Doctor's summary ignored findings collected after the adapter report
+
+Found while verifying F205: `collect_doctor_report` appends environment,
+runtime-layer and bootstrap findings directly to `report.findings` so they can
+avoid repeating the adapter's own findings, but never recomputed `summary`. The
+real SA install printed `[warning] Runtime layer files are missing` under a
+summary of `0 warning(s)`, so `doctor --strict` would also not fail on it.
+
+The summary is recomputed after those collectors. Real SA now reports 1 warning
+(the missing `d3d9.dll`); GTA V keeps its 2 adapter warnings. The runtime-layer
+doctor test asserts the summary counts its finding.
+
+Tests 688 unit + 69 smoke; clippy 0; gate 397.

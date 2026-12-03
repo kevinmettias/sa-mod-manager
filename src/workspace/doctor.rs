@@ -183,6 +183,9 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     );
     collect_runtime_layer_findings(game_root, &mut report.findings);
     collect_bootstrap_install_findings(game_root, &mut report.findings);
+    // These collectors append directly so they can see (and not repeat) the
+    // adapter's findings; recompute the summary so it counts them too.
+    report.summary = summarize_findings(&report.findings);
     return Ok(report);
 }
 
@@ -192,6 +195,32 @@ fn collect_bootstrap_install_findings(game_root: &Path, findings: &mut Vec<Findi
 {
     for install in collect_bootstrap_installs(game_root)
     {
+        if install.in_progress
+        {
+            findings.push(Finding {
+                id: "bootstrap-install-incomplete".to_string(),
+                severity: Severity::Warning,
+                category: "runtime".to_string(),
+                title: "Bootstrap install was interrupted".to_string(),
+                detail: format!(
+                    "bootstrap install `{}` never finished; the originals it back up are still recoverable.",
+                    install.mod_id
+                ),
+                evidence: install
+                    .files
+                    .iter()
+                    .filter(|file| file.state != "unchanged")
+                    .take(5)
+                    .map(|file| format!("{}: {}", file.state, file.destination))
+                    .collect(),
+                suppressed: false,
+                suggested_fix: Some(format!(
+                    "Run `bootstrap-uninstall {}` to restore the originals it recorded, then install again",
+                    install.mod_id
+                )),
+            });
+            continue;
+        }
         let drifted = install.changed + install.missing;
         if drifted == 0
         {
@@ -3531,6 +3560,11 @@ mod tests
                 .any(|finding| finding.id == "runtime-layer-missing"),
             "a missing runtime file is reported"
         );
+        assert!(
+            report.summary.warnings >= 1,
+            "the summary counts findings appended after the adapter report: {:?}",
+            report.summary
+        );
 
         let mut seeded = vec![Finding {
             id: "adapter-runtime".to_string(),
@@ -3618,6 +3652,28 @@ mod tests
             findings
                 .iter()
                 .any(|finding| finding.id == "bootstrap-install-drift"),
+            "{findings:?}"
+        );
+
+        // A manifest left by a crash in progress is reported as recoverable,
+        // not as drift the user must reconcile by hand.
+        let manifest_path = state.join("bootstrap-installs").join("m.json");
+        let mut manifest: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&manifest_path).expect("read manifest"),
+        )
+        .expect("parse manifest");
+        manifest["in_progress"] = serde_json::json!(true);
+        fs::write(
+            &manifest_path,
+            serde_json::to_string_pretty(&manifest).expect("serialize manifest"),
+        )
+        .expect("write manifest");
+        let mut findings = Vec::new();
+        collect_bootstrap_install_findings(&root, &mut findings);
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.id == "bootstrap-install-incomplete"),
             "{findings:?}"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
