@@ -3133,3 +3133,10 @@ missing and the doctor finding. Real installs currently have none recorded, so
 the status is an honest empty list. A flaky fixture cleanup in the bootstrap
 plan test (Windows DirectoryNotEmpty while a hash entry finalized) was made
 retry-tolerant. Tests 564 unit + 50 smoke; clippy 0; gate 397.
+
+Failure-injection coverage added for the copy path: a profile run whose second
+destination is read-only fails mid-copy, and the test proves the journal
+recorded the attempted copy, the earlier overwritten file was restored byte for
+byte, the read-only original is untouched, and no `.sa-tmp` staging file
+remains. This exercises the failure→rollback path rather than only the happy
+run. No product change; tests 565 unit + 50 smoke; clippy 0; gate 397.

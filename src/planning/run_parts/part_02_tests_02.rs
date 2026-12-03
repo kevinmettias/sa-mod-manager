@@ -264,6 +264,79 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    #[test]
+    fn a_failed_copy_rolls_back_the_files_already_copied()
+    {
+        let game_root = test_root("run_copy_failure_rollback");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("a.txt"), b"new-a").expect("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("b.txt"), b"new-b").expect("the test fixture is created before this assertion reads it");
+        let destination = game_root.join("modloader").join("m");
+        fs::create_dir_all(&destination).expect("the test fixture is created before this assertion reads it");
+        fs::write(destination.join("a.txt"), b"old-a").expect("the test fixture is created before this assertion reads it");
+        fs::write(destination.join("b.txt"), b"old-b").expect("the test fixture is created before this assertion reads it");
+        let locked = destination.join("b.txt");
+        let mut permissions = fs::metadata(&locked)
+            .expect("the test fixture is created before this assertion reads it")
+            .permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&locked, permissions).expect("the test fixture is created before this assertion reads it");
+
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+
+        let error = materialize_profile_for_run(&game_root, "default")
+            .expect_err("writing over a read-only destination fails the run")
+            .to_string();
+        assert!(
+            !error.contains("preflight"),
+            "the run reached the copy stage: {error}"
+        );
+        let journals = game_root.join(".sa-mod-manager").join("journals");
+        let attempted = fs::read_dir(&journals)
+            .expect("the test fixture is created before this assertion reads it")
+            .flatten()
+            .filter_map(|entry| fs::read_to_string(entry.path()).ok())
+            .any(|text| text.contains("a.txt"));
+        assert!(attempted, "the journal records the attempted copy");
+
+        assert_eq!(
+            fs::read(destination.join("a.txt")).expect("the test fixture is created before this assertion reads it"),
+            b"old-a",
+            "an earlier copied file is restored by the rollback"
+        );
+        assert_eq!(
+            fs::read(destination.join("b.txt")).expect("the test fixture is created before this assertion reads it"),
+            b"old-b",
+            "the read-only original is untouched"
+        );
+        for entry in fs::read_dir(&destination).expect("the test fixture is created before this assertion reads it").flatten()
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            assert!(!name.ends_with(".sa-tmp"), "staged copy left behind: {name}");
+        }
+
+        // remove_dir_all clears the read-only attribute on Windows itself.
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
     struct TestModConfigRoot<'a>
     {
         source: &'a str,

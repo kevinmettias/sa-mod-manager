@@ -260,6 +260,9 @@ unknown-adapter case. Sub-asset and runtime layers remain future work.
 
 ## Cadence, gates and metrics
 
+- Failure injection exists for the copy/rollback path: a read-only destination
+  fails a run mid-copy, and the test asserts the journal recorded the attempt,
+  earlier copies were restored and no staging file remains.
 - Every ~5th iteration is consolidation: duplication removal, boundary review,
   regression analysis or performance work instead of new features.
   First pass: `install_root_relative` / `install_root_destination` became the
