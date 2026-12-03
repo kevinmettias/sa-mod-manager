@@ -1062,6 +1062,35 @@ fn has_readme_injectable_table(text: &str) -> bool
     });
 }
 
+/// A changelog or release-notes document: history prose, never install steps.
+fn is_change_log_document(path: &str) -> bool
+{
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let stem = match name.rsplit_once('.')
+    {
+        Some((stem, _)) => stem,
+        None => name,
+    };
+    let words = stem
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    return matches!(
+        words.as_str(),
+        "changelog"
+            | "change log"
+            | "changes"
+            | "history"
+            | "news"
+            | "release notes"
+            | "releasenotes"
+            | "whats new"
+            | "what s new"
+    );
+}
+
 fn collect_readme_instructions(report: &mut PackageReport)
 {
     let source_candidates = package_source_candidates(report);
@@ -1079,6 +1108,12 @@ fn collect_readme_instructions(report: &mut PackageReport)
     let mut instructions = Vec::new();
     for document in &report.readme_documents
     {
+        // A changelog describes what once changed, not how to install this
+        // package: its "fixed the CLEO copy" lines are not instructions.
+        if is_change_log_document(&document.path)
+        {
+            continue;
+        }
         for context in readme_line_contexts(&document.text)
         {
             if let Some(instruction) =

@@ -378,7 +378,23 @@ fn readme_instruction_from_line(
         return None;
     }
     let lower = context.normalized.as_str();
-    let evidence_context = combined_readme_context(ReadmeContextParts { line: lower, paragraph: &context.paragraph, section: &context.section });
+    let local_context = readme_local_context(context, lower);
+    // A short block is one installation thought ("Copy the files." /
+    // "Destination: CLEO folder."). A long unbroken block is a notes
+    // document: a path from thirty lines away is not this sentence's
+    // destination, so only the line and a wrapped continuation are read.
+    let evidence_context = if context.paragraph.len() <= MAX_INSTRUCTION_PARAGRAPH_CHARS
+    {
+        combined_readme_context(ReadmeContextParts {
+            line: lower,
+            paragraph: &context.paragraph,
+            section: &context.section,
+        })
+    }
+    else
+    {
+        local_context.clone()
+    };
     // Absolute-path targets come from the instruction line itself plus a
     // wrapped following line, never the whole paragraph: a path mention in
     // nearby prose is not this instruction's destination.
@@ -508,7 +524,8 @@ fn readme_instruction_from_line(
     {
         return None;
     }
-    let mut source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
+    let mut source =
+        infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
         .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
@@ -646,6 +663,22 @@ struct ReadmeContextParts<'a>
     line: &'a str,
     paragraph: &'a str,
     section: &'a Option<String>,
+}
+
+/// A normalized paragraph longer than this is a notes document, not one
+/// installation thought; its distant paths must not become this line's source
+/// or destination.
+const MAX_INSTRUCTION_PARAGRAPH_CHARS: usize = 400;
+
+/// The instruction line plus a wrapped following line (when the line trails
+/// off with a connector), normalized for matching.
+fn readme_local_context(context: &ReadmeLineContext, line: &str) -> String
+{
+    return match &context.continuation
+    {
+        Some(continuation) => format!("{line} {}", normalize_readme_line(continuation)),
+        None => line.to_string(),
+    };
 }
 
 fn combined_readme_context(context: ReadmeContextParts<'_>) -> String

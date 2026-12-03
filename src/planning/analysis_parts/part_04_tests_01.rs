@@ -1208,3 +1208,53 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
+
+    #[test]
+    fn change_log_names_are_recognized()
+    {
+        assert!(super::is_change_log_document("modloader/.data/CHANGELOG.md"));
+        assert!(super::is_change_log_document("Release_Notes.txt"));
+        assert!(super::is_change_log_document("whats-new.md"));
+        assert!(!super::is_change_log_document("Readme.txt"));
+        assert!(!super::is_change_log_document("Leia-me.txt"));
+    }
+
+    #[test]
+    fn changelog_prose_is_not_an_install_instruction()
+    {
+        let root = test_root("changelog_instructions");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("loader.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "README.txt",
+                    "Installation:\nExtract the \"Loader\" folder to your game directory.\n",
+                ),
+                (
+                    "CHANGELOG.md",
+                    "* CLEO files aren't copied and pasted anymore, they're injected into CLEO.asi searches\n",
+                ),
+                ("Loader/loader.asi", "asi"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .all(|instruction| !instruction.source_readme.to_ascii_lowercase().contains("changelog")),
+            "a changelog's fixed/copied lines are not install steps"
+        );
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .any(|instruction| instruction.source_readme.contains("README")),
+            "the real readme still contributes"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }

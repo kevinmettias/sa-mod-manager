@@ -2277,3 +2277,38 @@ stress-test --dry-run` printed `-Main -> <game root>, kind: asi, files: 2` and
 byte-identical, and removed no state; unit test asserts `prepare_import` plans
 the folder root and creates no state directory. Tests 582 unit + 50 smoke;
 clippy 0; gate 397.
+
+### F100. A dry-run audit found two readme-attribution plans that would have installed the wrong thing (fixed)
+
+Used the new `import --dry-run` to audit every SA package with a modloader root
+(48 mods). Thirteen previews matched their stored roots; thirty-three differed,
+mostly because stored configs predate planner changes (priority-prefixed
+`modloader/100_<id>` folders, ASI-at-root classification). Two were real
+misplacements, not stale plans:
+
+1. **SkyGfx Extended**: `Readme (ORIGINAL).txt` is one long unbroken paragraph.
+   Line 10 ("use a DLL/ASI loader … place the inis into the same directory")
+   inherited the target `data` from a sentence much later in the block ("place
+   colorcycle.dat into your data directory"), so the preview planned the whole
+   13-file `SkyGfx` folder into the game's `data/` directory at 97%. The
+   paragraph is now used for source/target inference only when it is a short
+   installation thought (≤400 normalized characters); a long block contributes
+   only the line and its wrapped continuation. Real evidence: the preview now
+   plans `SkyGfx -> modloader/100_sa_skygfx_extended`, matching the author's
+   "Extract the SkyGfx folder to the ModLoader folder"; the compact two-line
+   fixture ("Copy the files." / "Destination: CLEO folder.") still fuses.
+2. **Mod Loader**: its own `.data/CHANGELOG.md` line "* CLEO files aren't
+   copied and pasted anymore, they're injected into CLEO.asi searches" became a
+   97% copy of the entire `modloader` folder (34 files, 6.1 MB) into `CLEO/`.
+   Changelog, release-notes, history and news documents are now excluded from
+   instruction parsing (they remain readme documents). Real evidence: the
+   preview no longer contains the CLEO operation; it lists `modloader.asi` and
+   `modloader/.data` as the package's actual roots.
+
+No stored roots were refreshed during the audit: the remaining differences are
+planner-version drift that needs per-package review. Recorded next steps: the
+Mod Loader's own `modloader.asi` should be bootstrap content at the game root
+(its readme line 17 says so), but the detector routes it into
+`modloader/<mod>`; and generic usage prose ("To install a mod in Mod Loader…")
+still parses as copy lines, though those resolve to the same loader folder and
+did not change a plan. Tests 584 unit + 50 smoke; clippy 0; gate 397.

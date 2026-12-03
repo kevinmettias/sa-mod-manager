@@ -3293,3 +3293,20 @@ plan reports "readme instruction confirms package layout" and keeps the
 readme notes. The stress profile file was byte-identical before and after the
 dry run, and the unit test asserts no state directory is created. Tests 582
 unit + 50 smoke; clippy 0; gate 397.
+
+The import dry run enabled a corpus audit: all 48 SA packages with modloader
+roots were previewed without writing. Two real misplacements surfaced and were
+fixed. (1) SkyGfx Extended's ORIGINAL readme is one unbroken paragraph, and a
+line about placing ASI/ini files borrowed the target `data` from a distant
+colorcycle sentence, planning the whole folder into `data/` at 97%; source and
+target inference now use the paragraph only for short installation blocks
+(≤400 normalized characters), otherwise the line plus a wrapped continuation.
+The preview now plans `SkyGfx -> modloader/100_sa_skygfx_extended` as the
+author wrote, and the compact two-line CLEO fixture still fuses. (2) Mod
+Loader's `.data/CHANGELOG.md` produced a 97% copy of the whole `modloader`
+folder to `CLEO/` from a changelog sentence; changelog/release-notes/history
+documents are now excluded from instruction parsing. The preview no longer
+contains that operation. No roots were refreshed — the other 33 preview
+differences are planner-version drift requiring per-package review; recorded
+next steps include the Mod Loader's own ASI bootstrap placement and generic
+usage prose. Tests 584 unit + 50 smoke; clippy 0; gate 397.
