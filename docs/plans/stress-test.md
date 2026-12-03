@@ -4672,22 +4672,26 @@ mod was refreshed with its settings selection and stored roots now reproduce
 
 The conflict line differ compared a token row by its exact text after trimming,
 so two copies of `handling.dat` that realign their columns reported every
-re-spaced row as an override. On the real GTA IV profile 20 override lines were
-spacing only: `common/data/handling.dat` 392 → 384, `common/data/visualsettings.dat`
-249 → 239 (comma-separated rows likewise) and `common/data/WeaponInfo.xml`
-189 → 187 (re-indented elements). A section header written `[LIGHT1] // sirens`
-in one copy and `[LIGHT1] ; note` in another also counted as changed.
+re-spaced row as an override. On the real GTA IV profile the overrides that
+were spacing only: `common/data/handling.dat` 392 → 384, and for the
+re-indented XML `common/data/WeaponInfo.xml` 189 → 166 (attribute lines are
+re-spaced, not changed). A section header written `[LIGHT1] // sirens` in one
+copy and `[LIGHT1] ; note` in another also counted as changed.
 
-`setting_identity` now collapses runs of whitespace for a non-setting line
-(no `=`/`:` separator), and a section header compares by its bracketed name
-alone; both apply to the config and non-config text comparisons. Comment and
-decimal handling (F177, F201) are unchanged, and a changed field still reports:
-`PEYOTE 1500.0 3.0 90` against `PEYOTE 1500.0 3.0 85`. Verified before/after on
-the real IV profile: total override lines 3692 → 3672 with the same 21 targets.
-A unit test covers re-spaced rows (both comparisons), a changed field, and a
-header whose trailing prose differs.
+A config line's identity (`setting_identity`) now collapses runs of whitespace
+when it has no `=`/`:` separator, and a section header compares by its
+bracketed name alone. A non-config text target keeps whole-line identity — with
+whitespace collapsed, but no config comment or decimal semantics — so a Lua
+`x = a // b` is not read as a setting with a `//` comment. Comment and decimal
+handling (F177, F201) are unchanged in config files, and a changed field still
+reports: `PEYOTE 1500.0 3.0 90` against `PEYOTE 1500.0 3.0 85`. Verified
+before/after on the real IV profile: total override lines 3692 → 3647 with the
+same 21 targets (`common/data/visualsettings.dat` 249 → 239 from its
+comma-separated rows). Unit tests cover re-spaced rows (both comparisons), a
+changed field, a header whose trailing prose differs, and script text whose
+`//` must stay data.
 
 Limitation: internal spacing is also ignored for a non-token prose line; that
 only affects same-destination copies, where the words are the record.
 
-Tests 676 unit + 69 smoke; clippy 0; gate 397.
+Tests 677 unit + 69 smoke; clippy 0; gate 397.

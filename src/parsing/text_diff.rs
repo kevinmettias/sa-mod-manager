@@ -112,7 +112,7 @@ fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> Stri
 {
     if !skip_comments
     {
-        return setting_identity(line);
+        return normalized_tokens(line);
     }
     let Some(section) = section else
     {
@@ -599,6 +599,21 @@ mod tests
                 .collect::<Vec<_>>(),
             vec!["PEYOTE 1500.0 3.0 90".to_string()],
             "a changed field still reports"
+        );
+    }
+
+    #[test]
+    fn non_config_text_keeps_its_line_semantics()
+    {
+        // Config identity strips `//` comments and canonicalises decimals;
+        // another text target's lines stay whole, so script data is never
+        // mistaken for a setting. Lua's `//` is floor division, not a comment.
+        let winner = "x = a // b\nsize = 1.00\n";
+        let loser = "x = a // c\nsize = 1.0\n";
+        assert_eq!(
+            lines_unique_to(winner, loser).len(),
+            2,
+            "both lines differ as text"
         );
     }
 
