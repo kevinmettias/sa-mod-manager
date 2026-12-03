@@ -171,6 +171,8 @@ pub(crate) struct LootImportReport
     /// Rule subjects/targets with no enabled mod, so a masterlist written for
     /// a different install reports what it could not use.
     pub(crate) unmatched: Vec<String>,
+    /// Group names a `groups:` rule references that no plugin entry assigns.
+    pub(crate) unmatched_groups: Vec<String>,
     pub(crate) cycle: Vec<String>,
 }
 
@@ -216,6 +218,7 @@ pub(crate) fn import_loot_order(
         order: report.order,
         constraints: report.constraints,
         unmatched: batch.unmatched,
+        unmatched_groups: batch.unmatched_groups,
         cycle: report.cycle,
     });
 }
@@ -225,6 +228,9 @@ struct LootRuleBatch
     constraints: Vec<LoadOrderConstraint>,
     reports: Vec<ConstraintReport>,
     unmatched: Vec<String>,
+    /// Group names a `groups:` rule references but no plugin entry assigns,
+    /// so a masterlist group defined elsewhere is visible rather than ignored.
+    unmatched_groups: Vec<String>,
 }
 
 /// LOOT rule vocabulary translated into solver terms: `after` and `req` make
@@ -279,6 +285,7 @@ struct LootEdges<'a>
     constraints: Vec<LoadOrderConstraint>,
     reports: Vec<ConstraintReport>,
     unmatched: Vec<String>,
+    unmatched_groups: Vec<String>,
     seen_edges: BTreeSet<(String, String)>,
 }
 
@@ -292,6 +299,7 @@ impl<'a> LootEdges<'a>
             constraints: Vec::new(),
             reports: Vec::new(),
             unmatched: Vec::new(),
+            unmatched_groups: Vec::new(),
             seen_edges: BTreeSet::new(),
         };
     }
@@ -302,6 +310,7 @@ impl<'a> LootEdges<'a>
             constraints: self.constraints,
             reports: self.reports,
             unmatched: self.unmatched,
+            unmatched_groups: self.unmatched_groups,
         };
     }
 
@@ -388,11 +397,13 @@ impl<'a> LootEdges<'a>
         for group in rules
         {
             let Some(later) = members.get(group.name.trim()) else {
+                self.push_unmatched_group(group.name.trim());
                 continue;
             };
             for prior in &group.after
             {
                 let Some(earlier) = members.get(prior.trim()) else {
+                    self.push_unmatched_group(prior.trim());
                     continue;
                 };
                 self.push_group_edges(
@@ -401,6 +412,19 @@ impl<'a> LootEdges<'a>
                 );
             }
         }
+    }
+
+    fn push_unmatched_group(&mut self, group: &str)
+    {
+        if group.is_empty()
+        {
+            return;
+        }
+        if self.unmatched_groups.iter().any(|known| known == group)
+        {
+            return;
+        }
+        self.unmatched_groups.push(group.to_string());
     }
 
     fn push_group_edges(&mut self, names: (&str, &str), members: (&[String], &[String]))
@@ -482,7 +506,18 @@ fn build_loot_constraints(
             edges.add_rule(name, LootRelation::Required, target);
         }
     }
-    let members = group_members(&plugin_groups);
+    let mut members = group_members(&plugin_groups);
+    // LOOT assigns every plugin to `default` unless a rule names a group, so
+    // an unlisted mod must receive `default`-group edges too.
+    let assigned: BTreeSet<String> = members.values().flatten().cloned().collect();
+    let default_members = members.entry(LOOT_DEFAULT_GROUP.to_string()).or_default();
+    for mod_ in matchable
+    {
+        if !assigned.contains(&mod_.id)
+        {
+            default_members.push(mod_.id.clone());
+        }
+    }
     edges.add_group_rules(&rules.groups, &members);
     return edges.into_batch();
 }
@@ -1088,6 +1123,44 @@ mod tests
         assert_eq!(batch.reports.len(), 1);
         assert_eq!(batch.reports[0].status, LOAD_ORDER_STATUS_MISSING);
         assert_eq!(batch.reports[0].source, LOAD_ORDER_CONSTRAINT_LOOT);
+    }
+
+    #[test]
+    fn loot_default_group_reaches_plugins_without_an_entry()
+    {
+        let rules = LootRules {
+            plugins: vec![loot_rule("base.esp", &[], &[], &[], Some("base"))],
+            groups: vec![LootGroupRule {
+                name: "default".to_string(),
+                after: vec!["base".to_string()],
+            }],
+        };
+        let mods = matchable(&["base.esp", "extra.esp"]);
+        let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
+        let edges = edge_set(&batch);
+        assert!(
+            edges.contains(&("base.esp".to_string(), "extra.esp".to_string())),
+            "an unlisted plugin belongs to the default group: {edges:?}"
+        );
+    }
+
+    #[test]
+    fn unknown_loot_groups_are_reported()
+    {
+        let rules = LootRules {
+            plugins: vec![loot_rule("base.esp", &[], &[], &[], Some("base"))],
+            groups: vec![LootGroupRule {
+                name: "ui".to_string(),
+                after: vec!["base".to_string()],
+            }],
+        };
+        let mods = matchable(&["base.esp"]);
+        let batch = build_loot_constraints(&rules, &mods, "userlist.yaml");
+        assert!(
+            batch.unmatched_groups.contains(&"ui".to_string()),
+            "a group defined only elsewhere is named: {:?}",
+            batch.unmatched_groups
+        );
     }
 
     #[test]

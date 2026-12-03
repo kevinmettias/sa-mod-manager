@@ -3911,3 +3911,10 @@ dropping to the bottom, `_separator` rows import as profile separators anchored
 above the mod listed above them, and the MO2 export writes them back at their
 display slots. A round trip reproduces `+high / -middle / +Graphics_separator /
 +low` exactly. Tests 633 unit + 55 smoke; clippy 0; gate 397.
+
+LOOT group rules now reach every plugin: unlisted mods join the `default` group,
+`groups:` rules naming a group defined only elsewhere are reported as
+`unmatched_groups` (JSON and text), and a UTF-8 BOM no longer hides the first
+section. Verified by a `default after base` edge to an unlisted plugin, an
+unknown `ui` group report, and a BOM-prefixed document. Tests 636 unit + 55
+smoke; clippy 0; gate 397.

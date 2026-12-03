@@ -563,6 +563,10 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 println!("  unmatched: {name}");
             }
+            for group in &report.unmatched_groups
+            {
+                println!("  unmatched group: {group}");
+            }
             print_load_order_body(&report.order, &report.constraints, &report.cycle);
         }
         if !report.cycle.is_empty()

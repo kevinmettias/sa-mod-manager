@@ -785,7 +785,7 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
     let userlist = root.join("userlist.yaml");
     fs::write(
         &userlist,
-        "plugins:\n  - name: 'extension_mod'\n    after: ['base_mod']\n    req: ['absent_mod']\n",
+        "plugins:\n  - name: 'extension_mod'\n    after: ['base_mod']\n    req: ['absent_mod']\ngroups:\n  - name: 'ui'\n    after: ['base']\n",
     )
     .expect("write userlist");
     let output = run(
@@ -814,6 +814,15 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
         .collect();
     assert!(statuses.contains(&"applied"));
     assert!(statuses.contains(&"missing-mod"));
+    assert!(
+        report["unmatched_groups"]
+            .as_array()
+            .expect("unmatched groups")
+            .iter()
+            .any(|group| group == "ui"),
+        "a group defined only in a masterlist is named: {}",
+        report["unmatched_groups"]
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

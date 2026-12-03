@@ -3708,31 +3708,47 @@ exactly. Unit tests cover disabled slots, separator import, and separator
 export; a smoke test proves the round trip. Tests 633 unit + 55 smoke; clippy 0;
 gate 397.
 
+### F154. LOOT default-group rules skipped unlisted plugins
+
+Every LOOT plugin belongs to the `default` group unless a rule names one, so a
+userlist `groups: default after [base]` must order plugins that have no rule of
+their own. The translator built group membership only from explicitly listed
+plugins, so the rule reached nobody in that case; `groups:` rules naming a
+group defined only in a masterlist were skipped silently; and a UTF-8 BOM hid
+the first section, yielding an empty document.
+
+Membership now starts from every enabled mod and assigns unlisted ones to
+`default`; group rules naming an unknown group are reported in a new
+`unmatched_groups` list (in JSON and the text output); and the LOOT reader
+strips a BOM like the list importer. Real evidence: a `default after base` rule
+produces the `base → extra` edge for an otherwise unlisted plugin, and a
+userlist group `ui` with no members is reported; a BOM-prefixed document
+parses. Tests 636 unit + 55 smoke; clippy 0; gate 397.
+
 ### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
 credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
-it confirmed is fixed in F151, the Bethesda `plugins.txt` defect in F152, and
-the MO2 disabled-slot/separator defect in F153.
+it confirmed is fixed in F151, the Bethesda `plugins.txt` defect in F152, the
+MO2 disabled-slot/separator defect in F153, and the LOOT default-group/BOM
+defect in F154.
 
-The remaining items, to verify and implement in later units: LOOT puts only
-explicitly listed plugins in the default group, so `default after [group]` does
-not reach unlisted mods, and unknown groups are skipped silently; the LOOT
-reader lacks the list importer's BOM strip and does not support
-anchors/`common`; imported LOOT edges are one-shot and a later `--apply` can
-violate them; `req` is treated as ordering only. For the GTA/SR phases, where
-no LOOT vocabulary exists, the largest missing capability is profile-scoped
-user rules (before/after between mod ids) consumed by the solver,
-conflict-derived edges so a preferred conflict pair survives a later solve, and
-catalog rules no longer gated to SA.
+The remaining items, to verify and implement in later units: the LOOT reader
+does not support YAML anchors/`common`; imported LOOT edges are one-shot and a
+later `--apply` can violate them; `req` is treated as ordering only. For the
+GTA/SR phases, where no LOOT vocabulary exists, the largest missing capability
+is profile-scoped user rules (before/after between mod ids) consumed by the
+solver, conflict-derived edges so a preferred conflict pair survives a later
+solve, and catalog rules no longer gated to SA.
 
 Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
 statuses — **done in F151**; (2) a real Bethesda format mode with
 activation-aware export — **done in F152**; (3) MO2 disabled-position and
 separator fidelity — **done in F153**; (4) LOOT default-group coverage,
-unmatched-group reports and BOM/anchors, (5) composable or persisted LOOT
-edges, (6) user-authored and conflict-derived ordering. Each is coverable by a
-unit test plus a smoke round trip; 4–6 are not implemented yet.
+unmatched-group reports and BOM — **done in F154** (anchors/`common` remain);
+(5) composable or persisted LOOT edges, (6) user-authored and
+conflict-derived ordering. Each is coverable by a unit test plus a smoke round
+trip; 5–6 and YAML anchors are not implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

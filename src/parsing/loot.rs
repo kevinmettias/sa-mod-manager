@@ -99,6 +99,9 @@ struct KeyLine<'a>
 /// comments. Unknown keys are skipped with their nested lists.
 pub(crate) fn parse_loot_rules(text: &str) -> LootRules
 {
+    // A UTF-8 BOM on the first key would stop the top-level section from
+    // opening, silently yielding an empty document.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut rules = LootRules::default();
     let mut state = ParseState::new();
     for raw in text.lines()
@@ -490,6 +493,15 @@ fn is_quoted(value: &str, quote: u8) -> bool
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_utf8_bom_does_not_hide_the_first_section()
+    {
+        let rules = parse_loot_rules("\u{feff}plugins:\n  - name: a.esp\n    after: [b.esp]\n");
+        assert_eq!(rules.plugins.len(), 1);
+        assert_eq!(rules.plugins[0].name, "a.esp");
+        assert_eq!(rules.plugins[0].after, vec!["b.esp".to_string()]);
+    }
 
     #[test]
     fn plugin_rules_support_block_flow_and_ignored_keys()
