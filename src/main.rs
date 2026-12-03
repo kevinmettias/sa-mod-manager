@@ -173,7 +173,7 @@ mod prelude
         read_active_profile, read_executables, read_import_manifest, read_mod_meta,
         read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
         ImportedMod, inspect_imported_mod, list_imported_mods,
-        set_mod_config_review,
+        set_mod_config_review, repair_lossy_path, repair_mod_config_package,
         discover_save_root_for_adapter, observe_saves_for_journal,
         prune_save_snapshots, resolve_save_policy, save_history, scan_roots,
         profile_for_save, reconstruct_save,

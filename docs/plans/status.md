@@ -3959,3 +3959,11 @@ scalar anchor such as `group: &g UI` resolves for its aliases. Mapping anchors
 on ignored message objects are left untouched, as is the `common:` section.
 Tests 642 unit + 60 smoke; clippy 0; gate 397. `req` as a declared requirement
 is the one remaining load-order audit item.
+
+Preflight now warns when an enabled mod's origin package path is missing, and
+recognizes a double-encoded path when the real file exists, naming the file and
+suggesting `mod repair-package <id>`. That command rewrites only `package`
+after verification. The Anima archive's config was repaired in place (`AnimaÃ§Ã£o`
+→ `Animação`), its dry run now matches, and SA reaches 50/65 (11 live folders,
+4 genuinely missing origins: earshotmod, livelytrailers, spreadfix,
+vehdeform1). Tests 645 unit + 61 smoke; clippy 0; gate 397.

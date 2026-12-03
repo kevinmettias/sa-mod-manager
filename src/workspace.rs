@@ -38,6 +38,7 @@ mod modloader_priority;
 mod oiv;
 mod online_policy;
 mod overwrite;
+mod package_repair;
 mod preflight;
 mod profile_bundle;
 mod profile_patch;
@@ -148,6 +149,7 @@ pub(crate) use mod_config::{
     append_mod_config_install_root, manual_payloads_not_planned, set_mod_config_review,
     update_mod_config_install_root, write_mod_config_json, write_mod_config_json_with_source_mode,
 };
+pub(crate) use package_repair::{repair_lossy_path, repair_mod_config_package};
 pub(crate) use mod_inspect::{ImportedMod, inspect_imported_mod, list_imported_mods};
 pub(crate) use mod_meta::{ModMeta, read_mod_meta, write_mod_meta};
 pub(crate) use mod_remove::{plan_mod_removal, remove_mod};

@@ -15,7 +15,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  wrap export <mod-id> [--output path]   Package an imported mod as a .wrap with its install roots",
     "  mod list [--json]                List imported mods, shapes, reviews and profile membership",
     "  mod info <id> [--json]           Show one imported mod's config, roots and import size",
-    "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries",
+    "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries
+  mod repair-package <id>          Repair a double-encoded mod package path when the real file exists",
     "  preflight [profile] [--force] [--verify] [--json]  Check review/compat/library blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",

@@ -3839,6 +3839,24 @@ user rules and conflict-derived ordering — **F156/F157**; catalog scoping —
 **F158**; YAML anchors — **F160**. `req` semantics are the last item and are
 not implemented yet.
 
+### F161. A double-encoded package path hid a real archive; missing origins were silent
+
+The Anima archive's config stored `AnimaÃ§Ã£o de Ferimento.rar` (its UTF-8 bytes
+read as Latin-1), so the manager could not find the file even though
+`Animação de Ferimento.rar` exists on disk; and no diagnostic named mods whose
+origin path was gone. Preflight now warns when an enabled mod's absolute
+package path is missing. If a double-encoded variant of the path exists, the
+warning names the real file and suggests `mod repair-package <id>`, which
+updates only the `package` field after verifying the recovered file exists,
+preserving every other field and hand edit.
+
+Real evidence: the Anima config was repaired in place, and its dry run now
+reports `roots: match the stored config`; preflight lists only the four
+genuinely deleted staging origins (earshotmod, livelytrailers, spreadfix,
+vehdeform1). The sweep is now SA 50/65 (11 live folders, 4 unpreviewable).
+Unit tests cover the mojibake recovery and the lossless config edit; a smoke
+test exercises the CLI command. Tests 645 unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
