@@ -3288,3 +3288,19 @@ resolves, plans `Wheel Detach -> modloader/100_wheel_detach`, and the mod was
 refreshed (review `auto`, profiles kept, dry run matches). A fixture covers the
 quoted-no-space folder. Sweeps: V 33/33, IV 37/37, SR2 4/4, SA 32/66. Tests 618
 unit + 50 smoke; clippy 0; gate 397.
+
+### F137. Deletion guidance was read as a copy destination
+
+Myths Maker Animals' readme says `Extract the folder "Myths Maker" to your
+Modloader folder`, then later `you can delete all original folders in "Myths
+Maker/CLEO/Myths" and install only these` (and the Portuguese equivalent). The
+second sentence's quoted path and install verb produced a copy to
+`cleo/Myths`, which at 97% replaced the author's ModLoader root.
+
+A sentence that mentions deleting/removing content (`delete`, `remove`,
+`apagar`, `borrar`, `eliminar`) no longer auto-applies as a copy: it stays in
+the analysis with a "deletion guidance" reason below the auto threshold. The
+ModLoader instruction now stands, the dry run matches the stored
+`Myths Maker -> modloader/100_myths_maker_animals_pack`, and no refresh was
+needed. A fixture covers the sentence shape. Sweeps: V 33/33, IV 37/37,
+SR2 4/4, SA 33/66. Tests 619 unit + 50 smoke; clippy 0; gate 397.

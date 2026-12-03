@@ -3740,3 +3740,9 @@ the package folder `Wheel Detach` (and its hyphen/space variants). Wheel Detach
 was refreshed to `modloader/100_wheel_detach`; review and profiles kept; SA
 reaches 32/66. No other profile changed (V 33/33, IV 37/37, SR2 4/4). Tests
 618 unit + 50 smoke; clippy 0; gate 397.
+
+Deletion guidance in a readme ("delete the originals in \"X/cleo/Myths\" and
+install these") is no longer read as a copy destination; such sentences stay
+below the auto threshold with a "deletion guidance" reason. Myths Maker Animals
+keeps its ModLoader root and matches its stored plan without a refresh; SA
+reaches 33/66, other profiles unchanged.

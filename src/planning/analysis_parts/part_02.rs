@@ -1075,6 +1075,12 @@ fn readme_instruction_from_line(
         install_verb,
         install_section,
     });
+    // Deletion guidance is not a copy destination; keep it out of auto.
+    if ["delete", "remove", "apagar", "borrar", "eliminar"].iter().any(|word| lower.contains(word))
+    {
+        confidence.value = confidence.value.min(crate::settings::readme_auto_confidence() - 0.01);
+        confidence.reasons.push("deletion guidance".to_string());
+    }
     let action = if conditional_source.is_some()
     {
         // Offered, not applied: the condition is the author's, and only the

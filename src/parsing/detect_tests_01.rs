@@ -446,6 +446,69 @@ Copy the new dlclist.xml to GTA V > mods > update > update.rpf > common > data
     }
 
     #[test]
+    fn deletion_guidance_does_not_become_a_copy_destination()
+    {
+        // "delete all original folders in "Myths Maker/CLEO/Myths" and install
+        // only these" is guidance about an installed tree; the same sentence
+        // must not replace the ModLoader install with a CLEO copy.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-deletion-guidance-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("mythspack");
+        std::fs::create_dir_all(source.join("Myths Maker").join("CLEO").join("Animals"))
+            .expect("create fixture");
+        std::fs::write(
+            source.join("Myths Maker").join("CLEO").join("Animals").join("deer.cs"),
+            b"script",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Extract the folder \"Myths Maker\" to your Modloader folder.
+You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install only these.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let guidance = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("delete"))
+            .expect("the deletion sentence is recorded");
+        assert!(
+            guidance.confidence < crate::settings::readme_auto_confidence(),
+            "deletion guidance stays out of the auto plan: {}",
+            guidance.confidence
+        );
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let loader = game
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(&plan.package_id));
+        assert!(
+            plan.operations.iter().any(|operation| operation.source_root == "Myths Maker"
+                && operation.target_root == loader),
+            "the author's ModLoader root stands: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_folder_named_without_its_space_still_resolves()
     {
         // "Extract the folder "WheelDetach" to your Modloader folder." names a
