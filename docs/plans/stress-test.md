@@ -4965,3 +4965,27 @@ truncation notices at `--lines 5`. The smoke fixture asserts the complete and
 capped output plus both refusals.
 
 Tests 697 unit + 69 smoke; clippy 0; gate 395.
+
+### F215. An asset credit line was recorded as a dependency requirement
+
+The real Ferrari Enzo readme's line 5 is a credit: `Model from: Forza 4, Forza
+Horizon 2, Need for Speed Rivals`. The requirement detector matches the word
+`need`, so the game title "Need for Speed" made the line a `Requires`
+instruction with an unknown target — visible in `mod info` and in the profile's
+readme-constraint count for a package that is awaiting review.
+
+`planning/readme_credit.rs` now recognises asset credit lines before the
+requirement branch: a line led by `model(s)`, `texture(s)`, `sound(s)`, `audio`,
+`music`, `asset(s)`, `mesh(es)` followed by `from`/`by` (optionally after
+`is/are/was/were`), or prefixed by `converted from`/`ported from`/`originally
+from`. Such a line is no longer an installation requirement; a genuine "You
+need OpenIV to install these files" still is. The module is a newly declared
+file because every analysis part is at the 1500-line cap.
+
+Verified on the real package: a fresh analysis of the Enzo zip no longer lists
+the dependency or any `unknown target`, and the live library mod was re-imported
+from `E:/Mods/Gta 5/Cars/05c1cc-2002 Ferrari Enzo.zip` (`--profile
+stress-test`); its stored analysis lost the false insight while review stayed
+`needs-review` and profile membership was preserved.
+
+Tests 699 unit + 69 smoke; clippy 0; gate 395.

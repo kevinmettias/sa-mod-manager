@@ -4311,3 +4311,9 @@ profiles declare nothing. Tests 697 unit + 69 smoke; clippy 0; gate 395.
 `explain --diff --lines N` now caps text evidence like `conflicts --diff`
 (JSON complete); the real IV timecyc explanation drops 1102 → 88 lines at
 `--lines 5`. Tests 697 unit + 69 smoke; clippy 0; gate 395.
+
+Asset credit lines ("Model from: Forza 4, … Need for Speed Rivals") are no
+longer read as dependency requirements (the `need` marker fired on the game
+title); `planning/readme_credit.rs` holds the rule and the live Enzo mod was
+re-analysed with review and membership preserved. Tests 699 unit + 69 smoke;
+clippy 0; gate 395.

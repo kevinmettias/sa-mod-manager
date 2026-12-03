@@ -10,6 +10,7 @@ mod load_order;
 mod manual_edit;
 mod patches;
 mod presets;
+mod readme_credit;
 mod print;
 mod rollback;
 mod run;
