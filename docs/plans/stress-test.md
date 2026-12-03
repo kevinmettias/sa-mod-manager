@@ -3320,3 +3320,16 @@ its stored roots (both DLLs and `scripts/` at the game root) and matches with
 no refresh. A fixture asserts a whole-package sentence keeps per-file roots.
 Sweeps: V 33/33, IV 37/37, SR2 4/4, SA 34/66. Tests 620 unit + 50 smoke;
 clippy 0; gate 397.
+
+### SA audit. Canonical ModLoader targets refreshed; four library-only origins
+
+Player Move Head, Proper Fixes (for RoSA Evolved) and SA Soundize were
+refreshed to the canonical `modloader/100_<id>` targets (SA Soundize also moves
+its `modloader` tree out of the game root into the loader folder). Reviews and
+profile membership are preserved and each dry run matches.
+
+Four SA imports cannot be re-verified: Spiderfix, VehDeform1, EarShotMod and
+LivelyTrailers were imported from `F:\build\...` staging folders that no longer
+exist. Their library sources remain deployed and usable, but the planner has no
+package path to compare. SA now matches 37 of 62 verifiable plans; the four
+missing-origin imports are recorded rather than counted as drift.

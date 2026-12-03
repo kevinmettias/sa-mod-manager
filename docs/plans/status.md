@@ -3752,3 +3752,10 @@ specific roots the package layout resolved: when it overlaps them it is skipped
 with a warning. Silent's ASI Loader now keeps its two DLL roots and `scripts`
 root and matches the stored plan without refresh; SA reaches 34/66. Other
 profiles unchanged. Tests 620 unit + 50 smoke; clippy 0; gate 397.
+
+SA audit: refreshed Player Move Head, Proper Fixes (for RoSA Evolved) and SA
+Soundize to the canonical `modloader/100_<id>` targets (reviews/profiles kept,
+dry runs match). Recorded that four imports (Spiderfix, VehDeform1, EarShotMod,
+LivelyTrailers) were imported from deleted `F:\build\...` staging folders and
+cannot be re-verified; their library sources remain deployed. SA now matches
+37/62 verifiable plans, with 4 library-only origins.
