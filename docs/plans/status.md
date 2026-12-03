@@ -4417,3 +4417,8 @@ after an open-archive step is archive review-only while "to fix it, install X"
 is advice (SupremacyArms). All profiles now match: SA 50/50 verifiable, IV
 36/36, V 33/33, SR2 4/4, SR3 2/2. Tests 717 unit + 69 smoke; clippy 0;
 gate 395.
+
+The completion gate's pending-review evidence now names each package's shape,
+root count and manual-step count, plus a "… N more" line past five, so approval
+decisions carry the deployment facts (real V: img-pack, 1 root/0 steps, etc.).
+Tests 717 unit + 69 smoke; clippy 0; gate 395.

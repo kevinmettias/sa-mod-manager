@@ -112,7 +112,7 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         .collect();
     let disabled = profile.mods.len().saturating_sub(enabled.len());
     let mut review_pending = 0usize;
-    let mut pending: Vec<String> = Vec::new();
+    let mut pending: Vec<(String, String, usize, usize)> = Vec::new();
     let mut manual_steps = 0usize;
     let mut manual: Vec<(usize, String, BTreeSet<String>)> = Vec::new();
     for entry in &enabled
@@ -124,7 +124,12 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         if config.review.as_deref() == Some("needs-review")
         {
             review_pending += 1;
-            pending.push(config.id.clone());
+            pending.push((
+                config.id.clone(),
+                config.shape.clone().unwrap_or_else(|| "package".to_string()),
+                config.install_roots.len(),
+                config.manual_payloads.len(),
+            ));
         }
         manual_steps += config.manual_payloads.len();
         if !config.manual_payloads.is_empty()
@@ -137,7 +142,7 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             manual.push((config.manual_payloads.len(), config.id.clone(), tools));
         }
     }
-    pending.sort();
+    pending.sort_by(|left, right| left.0.cmp(&right.0));
     manual.sort_by(|left, right| {
         return right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1));
     });
@@ -159,7 +164,14 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         evidence: pending
             .iter()
             .take(5)
-            .map(|id| format!("awaiting review: {id}"))
+            .map(|(id, shape, roots, steps)| {
+                format!("awaiting review: {id} ({shape}, {roots} root(s), {steps} step(s))")
+            })
+            .chain(
+                (pending.len() > 5).then(|| {
+                    format!("… {} more awaiting review", pending.len() - 5)
+                }),
+            )
             .collect(),
     });
     items.push(GateItem {
@@ -799,6 +811,14 @@ mod tests
             .evidence
             .iter()
             .any(|line| line.contains("awaiting review: m")));
+        assert!(
+            item("inventory")
+                .evidence
+                .iter()
+                .any(|line| line.contains("root(s)") && line.contains("step(s)")),
+            "a pending review names its shape, roots and steps: {:?}",
+            item("inventory").evidence
+        );
         assert_eq!(item("requirements").status, GateStatus::Attention);
         assert!(
             item("requirements")

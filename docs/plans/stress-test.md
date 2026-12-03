@@ -5348,3 +5348,19 @@ SR2 4/4, SR3 2/2. Regression tests cover the game-named folder, the unquoted
 installer and the archive insertion.
 
 Tests 717 unit + 69 smoke; clippy 0; gate 395.
+
+### F232. The gate's pending-review list named ids without what approval would deploy
+
+The inventory rung listed up to five `awaiting review: <id>` names and said
+nothing about the package shape, what roots approval would enable, or how many
+manual steps come with it — the information the owner needs before approving a
+review blocker. The gate already reads every enabled config, so the evidence is
+now `awaiting review: <id> (<shape>, <N> root(s), <M> step(s))` and, when more
+than five are pending, a `… N more awaiting review` line.
+
+Real GTA V evidence: the nine pending packages now read, for example,
+`05c1cc-2002_ferrari_enzo (img-pack, 1 root(s), 0 step(s))`, `1c8bdc-… (img-pack,
+0 root(s), 15 step(s))`, `844709-… (img-pack, 0 root(s), 9 step(s))`, followed by
+`… 4 more awaiting review`.
+
+Tests 717 unit + 69 smoke; clippy 0; gate 395.
