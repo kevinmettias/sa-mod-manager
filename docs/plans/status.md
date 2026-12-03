@@ -4355,3 +4355,8 @@ A spaced dash now ends a readme path like other prose connectors; the real
 Mercedes readme's OpenIV steps resolve to named archive steps
 (`update/update.rpf`, `…/mpluxe/dlc.rpf`) instead of an unexplained copy. Tests
 707 unit + 69 smoke; clippy 0; gate 395.
+
+Review notes now name the most specific confidence reason (archive step,
+"target not found", …), and auto-proposed instructions stay concise; the
+Mercedes notes were refreshed with the archive reasons, review preserved. Tests
+708 unit + 69 smoke; clippy 0; gate 395.

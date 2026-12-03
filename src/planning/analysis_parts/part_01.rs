@@ -1468,7 +1468,7 @@ fn add_dry_run_insights(report: &PackageReport, insights: &mut Vec<ReadmeInsight
         let insight = readme_insight!(
             ReadmeInsightKind::DryRun,
             "install preview".to_string(),
-            format!("{state}: {source} -> {target}"),
+            format!("{state}: {source} -> {target}{}", crate::planning::readme_prose::review_reason_note(&instruction.confidence_reasons, state == "will auto-propose")),
             ReadmeInsightMeta {
                 source_readme: &instruction.source_readme,
                 line_number: instruction.line_number,

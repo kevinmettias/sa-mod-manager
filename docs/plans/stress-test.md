@@ -5134,3 +5134,23 @@ now resolve to named archive steps —
 tests cover an en dash, an em dash and a trailing carriage return.
 
 Tests 707 unit + 69 smoke; clippy 0; gate 395.
+
+### F222. A review note said only "unknown source -> unknown target"
+
+The dry-run insight and readme instruction hint for a non-auto instruction
+carried no explanation, even though the instruction's confidence reasons held
+one. The real Mercedes readme's archive lines read `needs review before use:
+unknown source -> unknown target` with no clue why, and "And drop the files"
+read the same way.
+
+Both now append the most specific confidence reason: score reasons are pushed
+from generic to explanatory, so the last one names the actual problem (a
+single review reason is used as-is). Auto-proposed instructions stay concise.
+The Mercedes notes now read `needs review before use: unknown source -> unknown
+target (the readme places this content inside the archive `update/update.rpf`;
+apply it with the game's archive tool, not as loose files)` and `warning only:
+unknown source -> unknown target (target not found)`. The live mod was
+re-analysed; review stayed `needs-review`. A unit test covers the selection
+and the auto case.
+
+Tests 708 unit + 69 smoke; clippy 0; gate 395.

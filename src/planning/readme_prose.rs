@@ -270,6 +270,22 @@ pub(crate) fn is_download_link_line(line: &str) -> bool
     return lower.starts_with("http://") || lower.starts_with("https://");
 }
 
+/// The most specific confidence reason as a parenthetical, for review/warning
+/// notes: score reasons are pushed from generic to explanatory, so the last
+/// one names the actual problem. An auto-proposed instruction needs none.
+pub(crate) fn review_reason_note(reasons: &[String], auto: bool) -> String
+{
+    if auto
+    {
+        return String::new();
+    }
+    return match reasons.last()
+    {
+        Some(reason) => format!(" ({reason})"),
+        None => String::new(),
+    };
+}
+
 /// The first download link in an instruction line or its wrapped continuation.
 /// A line that tells the user to install something it does not ship, and points
 /// at a URL, is an external download rather than a package copy.
@@ -302,7 +318,7 @@ mod tests
 {
     use super::{
         external_download_url, is_provenance_credit_line, is_requirement_advice,
-        requirement_target_from_raw,
+        requirement_target_from_raw, review_reason_note,
     };
     use crate::prelude::{Path, PathBuf, ReadmeAction, Write, analyze_package, env, fs, unix_now};
     use zip::write::SimpleFileOptions;
@@ -381,6 +397,18 @@ mod tests
             .as_deref(),
             Some("gameconfig.xml")
         );
+    }
+
+    #[test]
+    fn review_reasons_are_shown_for_non_auto_instructions()
+    {
+        let reasons = vec![
+            "install/copy verb present".to_string(),
+            "source not found".to_string(),
+        ];
+        assert_eq!(review_reason_note(&reasons, false), " (source not found)");
+        assert_eq!(review_reason_note(&reasons, true), "");
+        assert_eq!(review_reason_note(&[], false), "");
     }
 
     #[test]

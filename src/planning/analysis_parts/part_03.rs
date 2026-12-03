@@ -749,13 +749,17 @@ fn add_readme_instruction_hint(instruction: &ReadmeInstruction, hints: &mut BTre
     let source = instruction.source.as_deref().unwrap_or("unknown source");
     let target = instruction.target.as_deref().unwrap_or("unknown target");
     hints.insert(format!(
-        "readme instruction {} {} -> {} confidence {:.0}% ({}, line {})",
+        "readme instruction {} {} -> {} confidence {:.0}% ({}, line {}){}",
         instruction.action,
         source,
         target,
         instruction.confidence * CONFIDENCE_PERCENT_SCALE,
         instruction.source_readme,
-        instruction.line_number
+        instruction.line_number,
+        crate::planning::readme_prose::review_reason_note(
+            &instruction.confidence_reasons,
+            instruction.confidence >= crate::settings::readme_auto_confidence(),
+        )
     ));
 }
 
