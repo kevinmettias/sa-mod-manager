@@ -3577,3 +3577,12 @@ files), modloader (18), then the variant (1, last); refreshed, review auto,
 shape modloader-archive-root, profile 65 entries/load 36, dry run matches.
 Helpers moved to part_02/part_03 and import.rs trimmed to 1499 lines to stay
 under the file-size trigger. Tests 605 unit + 50 smoke; clippy 0; gate 397.
+
+Refreshed Real Vehicle Sounds II to include the executable replacement its
+readme names. The stored plan only had the ModLoader sound pack; the new plan
+adds `to SA folder/gta_sa.exe -> .`, so the shipped executable appears in the
+runtime plan rather than vanishing. Review stays needs-review (shape
+installer-payload), profile 65 entries/load 750, dry run matches. Runs still
+never copy the exe; bootstrap-plan now lists 9 runtime files (8 present, 4
+identical/4 differing, 1 missing d3d9.dll) and the gate agrees. Coverage
+updated to 9 runtime files; installing the exe is owner-gated.

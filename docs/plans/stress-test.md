@@ -2893,3 +2893,20 @@ The mirror and plugin-stem helpers moved to `part_03.rs`/`part_02.rs`; the test
 additions needed room in `import.rs`, so duplicate blank lines were removed to
 stay at 1499 lines. A workspace test covers the variant mirror and its overlay
 order. Tests 605 unit + 50 smoke; clippy 0; gate 397.
+
+### F123. A readme-named executable replacement was missing from the stored plan (refreshed)
+
+Real Vehicle Sounds II's readme says `Put gta_sa.exe to your GTA San Andreas
+folder with replacement.` The stored plan only had the ModLoader sound-pack
+root; the new analysis adds the readme's `to SA folder/gta_sa.exe -> .` root,
+so the replacement executable is visible to the runtime plan instead of being
+silently absent. The package was refreshed; its review stays `needs-review`
+(shape `installer-payload` unchanged), the profile keeps 65 entries and load
+order 750, and the dry run now matches.
+
+Runs still never copy the executable (the copy guard skips game executables by
+name), but `bootstrap-plan` now lists it: the SA profile has 9 runtime files,
+8 present (4 identical, 4 differing), 1 missing (`d3d9.dll` from the Ethmods
+preset), and the completion gate's runtime item reports the same. Coverage
+updated from 8 to 9 runtime files. Installing the executable remains an
+owner-gated runtime decision.
