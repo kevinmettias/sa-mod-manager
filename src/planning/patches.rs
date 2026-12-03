@@ -387,7 +387,7 @@ fn section_matches(wanted: Option<&str>, current: Option<&str>) -> bool
     return match wanted
     {
         None => true,
-        Some(wanted) => current == Some(wanted),
+        Some(wanted) => current.is_some_and(|current| current.eq_ignore_ascii_case(wanted)),
     };
 }
 
@@ -479,7 +479,12 @@ fn apply_set_key_patches(
             continue;
         };
         by_key
-            .entry((current_section.clone(), parts.key.to_string()))
+            .entry((
+                current_section
+                    .as_ref()
+                    .map(|section| section.to_ascii_lowercase()),
+                parts.key.to_ascii_lowercase(),
+            ))
             .or_default()
             .push(index);
     }
@@ -494,13 +499,16 @@ fn apply_set_key_patches(
             Some(section) =>
             {
                 by_key
-                    .get(&(Some(section.to_string()), key.to_string()))
+                    .get(&(
+                        Some(section.to_ascii_lowercase()),
+                        key.to_ascii_lowercase(),
+                    ))
                     .cloned()
                     .unwrap_or_default()
             }
             None => by_key
                 .iter()
-                .filter(|((_, candidate), _)| candidate == key)
+                .filter(|((_, candidate), _)| candidate.eq_ignore_ascii_case(key))
                 .flat_map(|(_, indices)| indices.iter().copied())
                 .collect(),
         };
@@ -558,7 +566,7 @@ fn apply_set_key(lines: &mut Vec<String>, patch: &LinePatch, default_separator: 
         let Some(parts) = parse_key_line(line) else {
             continue;
         };
-        if parts.key != key
+        if !parts.key.eq_ignore_ascii_case(key)
         {
             continue;
         }
@@ -609,7 +617,7 @@ fn insert_key_line(lines: &mut Vec<String>, inserted: InsertedKey<'_>)
             insert_at = index;
             break;
         }
-        if name == section
+        if name.eq_ignore_ascii_case(section)
         {
             header_index = Some(index);
         }
@@ -647,7 +655,7 @@ fn remove_key_lines(lines: &mut Vec<String>, patch: &LinePatch) -> usize
         let Some(parts) = parse_key_line(line) else {
             return true;
         };
-        return parts.key != key;
+        return !parts.key.eq_ignore_ascii_case(key);
     });
     return before - lines.len();
 }
@@ -688,6 +696,48 @@ mod tests
             value: value.map(str::to_string),
             section: section.map(str::to_string),
         };
+    }
+
+    #[test]
+    fn key_and_section_matching_ignores_case_and_keeps_file_spelling()
+    {
+        let text = "[GENERAL]\nQuality=1\n[Episodes]\nQuality=2\n";
+        // The indexed all-set-key path, with the patch spelling differing.
+        let outcome = apply_line_patches(
+            text,
+            &[
+                key_patch(PatchOperation::SetKey, "QUALITY", Some("3"), Some("general")),
+                key_patch(PatchOperation::SetKey, "Quality", Some("4"), Some("EPISODES")),
+            ],
+        );
+        assert_eq!(outcome.applied, 2);
+        assert_eq!(outcome.text, "[GENERAL]\nQuality=3\n[Episodes]\nQuality=4\n");
+
+        // The sequential path (a non-set-key patch forces it) matches the same way.
+        let outcome = apply_line_patches(
+            text,
+            &[
+                key_patch(PatchOperation::SetKey, "quality", Some("7"), Some("episodes")),
+                patch(PatchOperation::AppendLine, None, Some("END")),
+            ],
+        );
+        assert_eq!(outcome.text, "[GENERAL]\nQuality=1\n[Episodes]\nQuality=7\nEND\n");
+
+        let outcome = apply_line_patches(
+            text,
+            &[key_patch(PatchOperation::RemoveKey, "quality", None, Some("GENERAL"))],
+        );
+        assert_eq!(outcome.text, "[GENERAL]\n[Episodes]\nQuality=2\n");
+
+        // A missing key lands in the existing section whatever its case.
+        let outcome = apply_line_patches(
+            text,
+            &[key_patch(PatchOperation::SetKey, "NewKey", Some("1"), Some("general"))],
+        );
+        assert_eq!(
+            outcome.text,
+            "[GENERAL]\nQuality=1\nNewKey=1\n[Episodes]\nQuality=2\n"
+        );
     }
 
     #[test]

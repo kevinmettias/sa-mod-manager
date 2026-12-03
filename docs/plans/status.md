@@ -4097,3 +4097,8 @@ settings stay in their own section. The real iCEnhancer High/Medium mix drops
 from 20 operations changing 21 lines (cross-section value leaks) to 5
 operations changing exactly the 5 quality settings, with CRLF preserved. Tests
 662 unit + 65 smoke; clippy 0; gate 397.
+
+Profile patches now match keys and sections case-insensitively (INI identity,
+matching preset mixing since F164) while preserving the file's spelling; the
+indexed and sequential paths agree, and a missing key lands in an existing
+section whatever its case. Tests 663 unit + 65 smoke; clippy 0; gate 397.

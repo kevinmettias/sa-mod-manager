@@ -144,6 +144,26 @@ fn profile_line_patches_apply_after_copy_and_cleanup_restores()
             &root.display().to_string(),
         ],
     );
+    // A hand-written key patch may spell the key/section in another case; the
+    // file's own spelling is replaced, not duplicated.
+    run(
+        &root,
+        &[
+            "profile-patch",
+            "patched",
+            "data/settings.ini",
+            "--op",
+            "set-key",
+            "--key",
+            "ARMOR",
+            "--value",
+            "50",
+            "--section",
+            "HEALTH",
+            "--game",
+            &root.display().to_string(),
+        ],
+    );
     let listed = run(
         &root,
         &[
@@ -165,7 +185,11 @@ fn profile_line_patches_apply_after_copy_and_cleanup_restores()
         ],
     );
     let patched = fs::read_to_string(&target).expect("read patched file");
-    assert_eq!(patched, "[health]\nmax=999\narmor=100\n");
+    assert_eq!(
+        patched,
+        "[health]\nmax=999\narmor=50\n",
+        "the case-insensitive key patch edits the existing line"
+    );
 
     let journal = latest_journal(&root);
     run(

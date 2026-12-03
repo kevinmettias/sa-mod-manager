@@ -4216,6 +4216,26 @@ settings.
 
 Tests 662 unit + 65 smoke; clippy 0; gate 397.
 
+### F179. A hand-written patch's key case could append a duplicate setting
+
+Preset diff/mix has treated INI sections and keys case-insensitively since
+F164, but the patch applier compared both exactly. A `profile-patch --op
+set-key --key armor --section health` against a file spelling `[health] armor`
+therefore matched nothing and inserted a second key (or a new section) instead
+of editing the existing line — the same class of duplicate-setting bug F164
+fixed for mixing, left in the write path a user drives directly.
+
+`section_matches`, the set-key/remove-key key comparisons and the indexed
+all-`set-key` lookup now compare ASCII case-insensitively while the replacement
+keeps the file's own key spelling (as before), and a missing key is inserted
+into an existing section regardless of case. Unit tests cover the indexed and
+sequential paths, remove-key and insertion; the smoke test now writes a
+lower-case `--key ARMOR --section HEALTH` patch and checks the run edited
+`[health] armor` rather than duplicating it. No real profile carries such a
+patch today, so this is proven by the fixtures, not the corpus.
+
+Tests 663 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
