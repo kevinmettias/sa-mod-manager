@@ -174,8 +174,46 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         .into_iter()
         .find(|path| path.is_dir());
     collect_environment_integration_findings(game_root, special_k_root.as_deref(), &mut findings);
+    collect_runtime_layer_findings(game_root, &mut findings);
     report.append_findings(findings);
     return Ok(report);
+}
+
+/// Runtime-layer files the active profile expects but the game folder does not
+/// have. A run never copies these, so the finding names the file and provider
+/// and points at the reversible install command.
+fn collect_runtime_layer_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let profile = read_active_profile(game_root);
+    let Ok(plan) = collect_bootstrap_plan(game_root, &profile) else
+    {
+        return;
+    };
+    let missing_count = plan.files.iter().filter(|file| !file.exists).count();
+    if missing_count == 0
+    {
+        return;
+    }
+    findings.push(Finding {
+        id: "runtime-layer-missing".to_string(),
+        severity: Severity::Warning,
+        category: "runtime".to_string(),
+        title: "Runtime layer files are missing".to_string(),
+        detail: format!(
+            "{missing_count} runtime file(s) the profile `{profile}` expects are not in the game folder; runs never copy them."
+        ),
+        evidence: plan
+            .files
+            .iter()
+            .filter(|file| !file.exists)
+            .take(5)
+            .map(|file| format!("{} from {}", file.destination, file.mod_id))
+            .collect(),
+        suppressed: false,
+        suggested_fix: Some(
+            "Run `bootstrap-plan <profile>` then `bootstrap-install <mod-id>` for one provider".to_string(),
+        ),
+    });
 }
 
 /// Findings that come from the tools around the game rather than its files:
@@ -3189,5 +3227,62 @@ mod tests
             "{findings:?}"
         );
         fs::remove_dir_all(&library).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_missing_runtime_layer_files_for_the_active_profile()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-runtime-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(root.join("source").join("framework")).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::write(root.join("source").join("framework").join("d3d9.dll"), b"proxy")
+            .expect("write fixture");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m")).expect("create fixture");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"framework","target":".","kind":"bootstrap","enabled":true,"optional":false}}]}}"#,
+                root.join("source").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        let mut profile = crate::prelude::ProfileJson {
+            name: "default".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(crate::prelude::ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: std::collections::BTreeMap::new(),
+        });
+        crate::prelude::write_profile_json(&root, &profile).expect("write profile");
+
+        let report = collect_doctor_report(&root).expect("doctor");
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|finding| finding.id == "runtime-layer-missing"),
+            "a missing runtime file is reported"
+        );
+
+        fs::write(root.join("d3d9.dll"), b"proxy").expect("install fixture");
+        let report = collect_doctor_report(&root).expect("doctor again");
+        assert!(
+            !report
+                .findings
+                .iter()
+                .any(|finding| finding.id == "runtime-layer-missing"),
+            "an installed identical file clears the finding"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

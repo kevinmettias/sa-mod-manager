@@ -3098,3 +3098,12 @@ present (4 identical, 3 differing), 1 missing
 IV 6 files, all present (4 identical, 2 differing) → ok. Gate summaries are
 unchanged because the condition was already surfaced, but it now says exactly
 what is missing and where. Tests 560 unit + 50 smoke; clippy 0; gate 397.
+
+Doctor now reports missing runtime layers for the active profile: it measures
+the bootstrap plan and raises `runtime-layer-missing` (warning) with each
+missing destination and provider plus the `bootstrap-plan`/`bootstrap-install`
+fix; an installed identical file clears it. Real evidence: SA doctor warns
+about the missing `modloader/100_1604209571_ethmods_graphics_preset/d3d9.dll`
+from `1604209571_ethmods_graphics_preset`; GTA IV (all six runtime files
+present) stays clean. Unit test covers missing → installed. Tests 561 unit +
+50 smoke; clippy 0; gate 397.

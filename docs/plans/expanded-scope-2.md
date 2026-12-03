@@ -159,7 +159,8 @@ of three d3d9 providers identical. Read-only; no runtime is installed.
 
 The completion gate now measures its runtime item from this plan (files,
 identical/differing/present, missing with destinations) instead of counting
-roots, so attention names the file that is absent.
+roots, so attention names the file that is absent. Doctor raises the same
+missing files as a warning with the provider and the install command.
 
 Installation landed: `bootstrap-install <mod-id> [--dry-run]` copies one mod's
 bootstrap roots as a persistent runtime layer under the run lock, backing up
