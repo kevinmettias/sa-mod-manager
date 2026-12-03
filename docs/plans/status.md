@@ -3719,3 +3719,11 @@ SA audit: HD CJ refreshed to the new ModLoader routing (models/data/anim under
 Pack's `Enhance ParticleTXD.ini` sits beside CLEO scripts but has no detector
 candidate and no install readme, so its destination (exe root vs script dir)
 is left unrefreshed for a readme-backed rule.
+
+Option selections now persist: plans write `included_options` into the mod
+config, and a later dry run or re-import reuses that selection when no
+`--include`/`--all-options` is given. The three language-selected SA mods
+(PedSkills, Praia Realista, Improved Streaming) were refreshed with
+`--include en` and now reproduce without flags; SA reaches 28/66, other
+profiles unchanged (V 33/33, IV 37/37, SR2 4/4). Tests 617 unit + 50 smoke;
+clippy 0; gate 397.

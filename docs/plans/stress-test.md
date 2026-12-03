@@ -3241,3 +3241,22 @@ crashinfo/limit/ola), and the package has no install readme, only credits, so
 whether that config belongs beside the executable or beside its script is not
 established by evidence. The mod is left unrefreshed; a general rule for a
 script config beside a CLEO script needs a real readme that states it.
+
+### F135. An option choice is stored, so the plan reproduces without flags
+
+Language-selected SA mods stored roots under an option (`EN/PedSkills`,
+`EN/Realistic Beach`, `EN/Improved Streaming`), but the selection existed only
+on the command line: a flagless dry run reported those roots as removals, and a
+refresh without the right `--include` would have dropped them. The selection is
+now part of the mod state: `InstallPlan` carries `included_options`,
+`mod.json` writes `included_options` (serde-defaulted for old files), and
+`prepare_import` reuses the stored selection when the caller names none
+(`--all-options` or an explicit `--include` still wins).
+
+PedSkills, Praia Realista and Improved Streaming were refreshed with
+`--include en`; their stored roots now reproduce with a plain dry run, and
+Improved Streaming adopts the canonical `modloader/100_improved_streaming`
+target. Reviews and profile membership are preserved; SA matches 28/66, and the
+other profiles are unchanged (V 33/33, IV 37/37, SR2 4/4). Tests cover the
+config field and the reuse-only-when-empty rule. Tests 617 unit + 50 smoke;
+clippy 0; gate 397.

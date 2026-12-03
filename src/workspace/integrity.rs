@@ -202,6 +202,7 @@ mod tests
             manual_payloads: Vec::new(),
             package_metadata: Vec::new(),
             available_options: Vec::new(),
+            included_options: Vec::new(),
             notes: Vec::new(),
             readme_order: Vec::new(),
             readme_conflicts: Vec::new(),

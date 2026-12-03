@@ -348,6 +348,8 @@ fn prepare_import(
             println!("included {count} detected option group(s)");
         }
     }
+    // With no explicit selection, reproduce the option choice stored on the mod.
+    super::mod_config::apply_stored_includes(&mut effective_options.includes, &options.game_root, package);
     let plan = build_install_plan(&report, &effective_options);
     return Ok(PreparedImport { report, plan });
 }
@@ -1130,7 +1132,6 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
     }
 
-
     #[test]
     fn a_multi_loader_sentence_installs_each_loader_tree_whole()
     {
@@ -1224,7 +1225,6 @@ mod tests
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
-
 
     #[test]
     fn a_settings_variant_mirrors_the_loader_tree_and_applies_last()

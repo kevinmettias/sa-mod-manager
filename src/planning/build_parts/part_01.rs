@@ -1218,6 +1218,7 @@ fn make_install_plan(
         profile: options.profile.clone(),
         operations,
         skipped_options: skipped_options(report, options),
+        included_options: options.includes.iter().cloned().collect(),
         warnings,
     };
 }

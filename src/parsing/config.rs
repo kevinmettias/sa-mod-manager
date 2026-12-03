@@ -220,6 +220,7 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         manual_payloads: raw.manual_payloads,
         package_metadata: raw.package_metadata,
         available_options: raw.available_options,
+        included_options: raw.included_options,
         notes: raw.notes,
         readme_order: raw.readme_order,
         readme_conflicts: raw.readme_conflicts,
@@ -250,6 +251,8 @@ struct ModConfigJsonFile
     package_metadata: Vec<PackageMetadata>,
     #[serde(default)]
     available_options: Vec<String>,
+    #[serde(default)]
+    included_options: Vec<String>,
     #[serde(default)]
     notes: Vec<String>,
     #[serde(default)]
@@ -451,6 +454,26 @@ mod tests
             read_mod_config_json(&dir.join("mod.json")).expect("read mod config");
         assert_eq!(config.available_options, vec!["1 - High", "2 - Medium"]);
         assert_eq!(config.notes, vec!["readme option-set 78%"]);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn reads_the_stored_option_selection()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modconfig-includes-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let dir = root.join("mods").join("m");
+        fs::create_dir_all(&dir).expect("create fixture");
+        fs::write(
+            dir.join("mod.json"),
+            r#"{"version":1,"id":"m","package":"C:/pkg.zip","included_options":["en","Optionals/HD"]}"#,
+        )
+        .expect("write fixture");
+        let config = read_mod_config_json(&dir.join("mod.json")).expect("read mod config");
+        assert_eq!(config.included_options, vec!["en", "Optionals/HD"]);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

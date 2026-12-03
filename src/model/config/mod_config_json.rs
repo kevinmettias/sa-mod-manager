@@ -24,6 +24,9 @@ pub(crate) struct ModConfigJson
     /// Detected option groups (quality tiers, variants, distributions) a user
     /// may include; hand-added options are preserved on re-import.
     pub(crate) available_options: Vec<String>,
+    /// Option sources the stored plan was built with; a later analysis uses
+    /// them as its default selection when the caller passes no .
+    pub(crate) included_options: Vec<String>,
     /// Analysis notes, risks and readme insights recorded at import.
     pub(crate) notes: Vec<String>,
     /// Load-order constraints the package's readme states ("load after X"),

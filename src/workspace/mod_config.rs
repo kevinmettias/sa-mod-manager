@@ -1,5 +1,37 @@
 ﻿use crate::prelude::*;
 
+/// The option selection a previously stored plan recorded, so a dry run or
+/// re-import reproduces the same roots without re-passing `--include`.
+pub(crate) fn apply_stored_includes(
+    includes: &mut BTreeSet<String>,
+    game_root: &Path,
+    package: &Path,
+)
+{
+    if includes.is_empty()
+    {
+        *includes = stored_included_options(game_root, package);
+    }
+}
+
+fn stored_included_options(game_root: &Path, package: &Path) -> BTreeSet<String>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(package_id(package))
+        .join("mod.json");
+    let Ok(config) = read_mod_config_json(&path) else
+    {
+        return BTreeSet::new();
+    };
+    return config
+        .included_options
+        .into_iter()
+        .map(|option| normalize_path(&option))
+        .filter(|option| !option.is_empty())
+        .collect();
+}
+
 pub(crate) fn write_mod_config_json(
     report: &PackageReport,
     plan: &InstallPlan,
@@ -35,7 +67,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     write_mod_config_generated_roots(&mut file, plan)?;
     write_mod_config_manual_payloads(&mut file, report, plan)?;
     write_mod_config_package_metadata(&mut file, report)?;
-    write_mod_config_options(&mut file, report)?;
+    write_mod_config_options(&mut file, report, plan)?;
     write_mod_config_readme_order(&mut file, report)?;
     write_mod_config_readme_conflicts(&mut file, report)?;
     write_mod_config_notes(&mut file, report)?;
@@ -555,13 +587,14 @@ fn write_json_comma_or_newline(
     return Ok(());
 }
 
-fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport) -> Result<(), AppError>
+fn write_mod_config_options(file: &mut Vec<u8>, report: &PackageReport, plan: &InstallPlan) -> Result<(), AppError>
 {
     // `generated_options` is the planner's snapshot: a re-import can replace
     // options that still match it (stale detections) while keeping hand edits,
     // exactly like `generated_roots`.
     write_json_string_array(file, "available_options", &report.option_groups)?;
     write_json_string_array(file, "generated_options", &report.option_groups)?;
+    write_json_string_array(file, "included_options", &plan.included_options)?;
     return Ok(());
 }
 
@@ -1315,5 +1348,30 @@ mod tests
         assert_eq!(entries[0].text, "-DXVK, DxWrapper");
         assert!(entries[0].evidence.contains("line 2"));
         assert_eq!(entries[1].text, "These mods are not compatible");
+    }
+
+    #[test]
+    fn a_stored_selection_is_reused_only_when_the_caller_names_none()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-stored-includes-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let package = PathBuf::from("C:/pkg.zip");
+        let dir = state_directory(&root).join("mods").join(package_id(&package));
+        fs::create_dir_all(&dir).expect("create fixture");
+        fs::write(
+            dir.join("mod.json"),
+            r#"{"version":1,"id":"pkg","package":"C:/pkg.zip","included_options":["en"]}"#,
+        )
+        .expect("write fixture");
+        let mut includes = BTreeSet::new();
+        apply_stored_includes(&mut includes, &root, &package);
+        assert_eq!(includes, BTreeSet::from(["en".to_string()]));
+        let mut chosen = BTreeSet::from(["Optionals/HD".to_string()]);
+        apply_stored_includes(&mut chosen, &root, &package);
+        assert_eq!(chosen, BTreeSet::from(["Optionals/HD".to_string()]));
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
