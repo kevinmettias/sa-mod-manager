@@ -345,6 +345,87 @@ fn decomposed_destination(
     return (kind, target);
 }
 
+/// Whether `small` is a selected option variant of `large`: it ships a strict
+/// subset of the larger root's relative file names (same names, same places
+/// inside their source folders) but was routed to a different destination.
+/// A ModLoader container is the usual case — `(settings)/Dense/MixSets.ini`
+/// belongs beside `MixSets/MixSets.asi`, not at the game root.
+fn is_option_overlay(
+    small_paths: &BTreeSet<String>,
+    large: &InstallOperation,
+    large_paths: &BTreeSet<String>,
+) -> bool
+{
+    if small_paths.is_empty()
+    {
+        return false;
+    }
+    if large.target_kind != TargetKind::ModLoader
+    {
+        return false;
+    }
+    if large_paths.len() <= small_paths.len()
+    {
+        return false;
+    }
+    return small_paths.is_subset(large_paths);
+}
+
+/// Whether an operation's source is one of the package's option groups (or
+/// lives inside one). The selected option is the variant, whatever its root's
+/// own optional flag says.
+fn source_is_option_group(report: &PackageReport, source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return report.option_groups.iter().any(|option| {
+        let option = normalize_path(option);
+        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
+    });
+}
+
+/// Route a selected option variant to the destination of the tree it variants.
+/// The operation keeps its notes and file stats; only the landing place changes.
+fn retarget_option_overlays(operations: &mut [InstallOperation], report: &PackageReport)
+{
+    let index = SourceStatsIndex::new(report);
+    let paths: Vec<BTreeSet<String>> = operations
+        .iter()
+        .map(|operation| index.relative_paths(&operation.source_root))
+        .collect();
+    let option_sources: Vec<bool> = operations
+        .iter()
+        .map(|operation| source_is_option_group(report, &operation.source_root))
+        .collect();
+    let mut changes: Vec<(usize, usize)> = Vec::new();
+    for small in 0..operations.len()
+    {
+        if !option_sources[small]
+        {
+            continue;
+        }
+        for large in 0..operations.len()
+        {
+            let same_target = operations[small].target_root == operations[large].target_root;
+            let overlay = !same_target
+                && is_option_overlay(&paths[small], &operations[large], &paths[large]);
+            if overlay
+            {
+                changes.push((small, large));
+                break;
+            }
+        }
+    }
+    for (small, large) in changes
+    {
+        operations[small].target_root = operations[large].target_root.clone();
+        operations[small].target_kind = operations[large].target_kind;
+        operations[small].notes.push(format!(
+            "overlay of `{}`: the same file names land in its ModLoader folder",
+            operations[large].source_root
+        ));
+    }
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -394,6 +475,41 @@ mod tests
             let kind = target_kind(&candidate_with(component));
             assert_eq!(target_root_for(&kind, game, "pkg"), expected);
         }
+    }
+
+    fn operation(kind: TargetKind, target: &str, files: usize) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: "Pack".to_string(),
+            target_kind: kind,
+            target_root: PathBuf::from(target),
+            file_count: files,
+            total_bytes: files as u64,
+            notes: Vec::new(),
+            optional: true,
+        };
+    }
+
+    #[test]
+    fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
+    {
+        let small: BTreeSet<String> = ["MixSets.ini".to_string()].into();
+        let large: BTreeSet<String> =
+            ["MixSets.asi".to_string(), "MixSets.ini".to_string()].into();
+        let tree = operation(TargetKind::ModLoader, "/game/modloader/100_pkg", 2);
+        assert!(
+            is_option_overlay(&small, &tree, &large),
+            "a one-file settings variant overlays the tree that ships the same file name"
+        );
+        assert!(
+            !is_option_overlay(&large, &tree, &large),
+            "equal file sets are alternatives, not an overlay of one another"
+        );
+        let direct = operation(TargetKind::DirectManaged, "/game", 2);
+        assert!(
+            !is_option_overlay(&small, &direct, &large),
+            "only a ModLoader tree owns the overlay destination"
+        );
     }
 
     #[test]

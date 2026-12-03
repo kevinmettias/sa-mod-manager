@@ -4497,3 +4497,9 @@ The gate's conflict rung now surfaces copy/step collisions — files one mod
 copies and another's external step overwrites (V 3, IV 4) — naming the target,
 the copier and the step writer in the evidence. Tests 723 unit + 70 smoke;
 clippy 0; gate 395.
+
+Option variants that overlay a ModLoader tree are now routed beside it: the
+real MixSets settings ini plans into `modloader/100_…/` with the plugin
+instead of the game root (`overlay of EN/MixSets`), while non-ModLoader
+destinations and equal-size alternatives are left alone. Tests 724 unit + 70
+smoke; clippy 0; gate 395.

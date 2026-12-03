@@ -5599,3 +5599,26 @@ lists each target with its copier and step writer (capped by the shared
 quantv_singleplayer_21-12-30)`, and IV names its four Riverside/Enb targets.
 
 Tests 723 unit + 70 smoke; clippy 0; gate 395.
+
+### F245. An option variant of a ModLoader tree landed at the game root
+
+Selecting `EN` and `EN/(settings)/All disabled` for the real MixSets package
+planned the settings `MixSets.ini` at the game root while `MixSets.asi` and
+the base ini went to `modloader/100_<id>/`. The readme keeps the ini beside
+the plugin, and the planner's own note said "Config file should stay beside
+its matching ASI/plugin", but the root planner had no way to express it.
+
+The plan now retargets a selected option variant onto the ModLoader tree it
+variants: when an option source's non-documentation relative file names are a
+strict subset of a larger ModLoader operation's file names, the option
+operation takes that operation's target and kind and records
+`overlay of …` in its notes. `order_overlay_operations` already makes the
+smaller operation copy last, so the variant wins. Documentation files do not
+count when comparing the sets.
+
+Verified on the real package: both operations now print
+`modloader/100_…`, the variant after the base tree; the config was restored to
+no selection afterwards. Unit tests cover the subset, equal-size and
+non-ModLoader cases.
+
+Tests 724 unit + 70 smoke; clippy 0; gate 395.

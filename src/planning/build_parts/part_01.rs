@@ -808,6 +808,27 @@ impl SourceStatsIndex
         return Self { entries, total };
     }
 
+    /// Every file under `source`, relative to it, for overlay detection.
+    fn relative_paths(&self, source: &str) -> BTreeSet<String>
+    {
+        let source = normalize_path(source);
+        let prefix = if source == "."
+        {
+            String::new()
+        }
+        else
+        {
+            format!("{source}/")
+        };
+        return self
+            .entries
+            .iter()
+            .filter_map(|(path, _)| path.strip_prefix(&prefix))
+            .filter(|relative| !relative.is_empty() && !is_documentation_file_name(relative))
+            .map(str::to_string)
+            .collect();
+    }
+
     fn stats(&self, source: &str) -> SourceStats
     {
         let source = normalize_path(source);
@@ -1191,6 +1212,7 @@ fn make_install_plan(
     let mut warnings = parts.warnings;
     drop_user_data_operations(report, options, &mut operations, &mut warnings);
     dedupe_operations(&mut operations);
+    retarget_option_overlays(&mut operations, report);
     order_overlay_operations(&mut operations);
     return InstallPlan {
         package_id: parts.package_id,
