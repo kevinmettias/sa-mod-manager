@@ -262,7 +262,10 @@ unknown-adapter case. Sub-asset and runtime layers remain future work.
 
 - Failure injection exists for the copy/rollback path: a read-only destination
   fails a run mid-copy, and the test asserts the journal recorded the attempt,
-  earlier copies were restored and no staging file remains.
+  earlier copies were restored and no staging file remains. The same injection
+  covers bootstrap install: a read-only destination fails the install, earlier
+  files are restored, the backup folder and staging file are removed and no
+  manifest is written.
 - Every ~5th iteration is consolidation: duplication removal, boundary review,
   regression analysis or performance work instead of new features.
   First pass: `install_root_relative` / `install_root_destination` became the

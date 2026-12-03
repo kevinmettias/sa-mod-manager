@@ -151,6 +151,7 @@ pub(crate) fn install_bootstrap(
             Err(err) =>
             {
                 undo_actions(undo);
+                let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
                 return Err(err);
             }
         };
@@ -651,5 +652,49 @@ mod tests
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses[0].missing, 1);
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
+    {
+        let (root, source) = fixture("failure");
+        fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
+        fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
+        fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
+        fs::write(root.join("b.asi"), b"old-b").expect("write fixture");
+        let locked = root.join("b.asi");
+        let mut permissions = fs::metadata(&locked)
+            .expect("the test fixture is created before this assertion reads it")
+            .permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&locked, permissions).expect("the test fixture is created before this assertion reads it");
+
+        install_bootstrap(&root, "m", false)
+            .expect_err("writing over a read-only destination fails the install");
+
+        assert_eq!(
+            fs::read(root.join("a.asi")).expect("the test fixture is created before this assertion reads it"),
+            b"old-a",
+            "an earlier overwritten file is restored"
+        );
+        assert_eq!(
+            fs::read(&locked).expect("the test fixture is created before this assertion reads it"),
+            b"old-b",
+            "the read-only original is untouched"
+        );
+        assert!(!state_directory(&root)
+            .join("bootstrap-installs")
+            .join("m.json")
+            .exists());
+        assert!(!state_directory(&root)
+            .join("bootstrap-backups")
+            .join("m")
+            .exists());
+        for entry in fs::read_dir(&root).expect("the test fixture is created before this assertion reads it").flatten()
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            assert!(!name.ends_with(".sa-tmp"), "staging file left behind: {name}");
+        }
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }
 }

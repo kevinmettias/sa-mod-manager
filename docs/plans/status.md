@@ -3140,3 +3140,11 @@ recorded the attempted copy, the earlier overwritten file was restored byte for
 byte, the read-only original is untouched, and no `.sa-tmp` staging file
 remains. This exercises the failure→rollback path rather than only the happy
 run. No product change; tests 565 unit + 50 smoke; clippy 0; gate 397.
+
+Failure injection now covers the runtime installer too: a bootstrap install
+whose second destination is read-only fails mid-install, and the install rolls
+back the earlier overwritten file, removes its backup folder, leaves no
+manifest and no `.sa-tmp` staging file; the read-only original is untouched.
+The error path now deletes the partially used backup directory as part of that
+rollback. Unit test uses a read-only destination to force the failure. Tests 566
+unit + 50 smoke; clippy 0; gate 397.
