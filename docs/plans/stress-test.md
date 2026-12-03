@@ -3343,3 +3343,21 @@ now ships both `Original Peds Vary` and `Original Peds Vary (chars)`; the
 readme names the chars folder as mission characters, so the refreshed plan
 includes both under the package's loader folder (reviews/profiles preserved).
 SA matches 39 of 62 verifiable plans.
+
+### F139. A copy of a loader container nested a second ModLoader level
+
+Prop Vehicles Project and Missing Lampposts Fix say `copy the contents of the
+folder "To copy to game folder" into the game folder`; that folder's payload
+is a literal `modloader/<name>/` tree. Copying the container's contents into
+the package loader folder produced `modloader/100_<pkg>/modloader/<name>/`
+instead of `modloader/100_<pkg>/`. Real Vehicle Sounds' source is a folder
+named `to modloader` whose only child is the named mod folder, with the same
+nesting.
+
+For the SA ModLoader adapter, a source whose payload lies entirely under its
+own `modloader/<name>/` tree, or a source folder named as a loader container
+holding one named folder, now collapses to that named folder. An exact
+`modloader` source still installs the whole loader tree (the multi-loader
+readme contract). The three mods match their stored plans with no refresh; a
+fixture covers the container copy. Sweeps: V 33/33, IV 37/37, SR2 4/4,
+SA 42/66 (42 of 62 verifiable). Tests 621 unit + 50 smoke; clippy 0; gate 397.

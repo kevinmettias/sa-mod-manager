@@ -17,6 +17,82 @@ fn target_order(kind: &TargetKind) -> u8
     };
 }
 
+/// A copy whose payload sits entirely under its own `modloader/<name>/` tree
+/// installs that named folder into the loader package; keeping the container
+/// would nest a second `modloader/` level. The same applies when the source
+/// folder itself is a loader container ("modloader", "to modloader") holding
+/// one named folder.
+fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &str) -> String
+{
+    if plan_adapter(game_root) != GameAdapterId::GtaSa
+    {
+        return source.to_string();
+    }
+    let source = normalize_path(source);
+    let source_parts: Vec<&str> = source.split('/').collect();
+    let mut child_names: BTreeSet<String> = BTreeSet::new();
+    let mut loader_names: BTreeSet<String> = BTreeSet::new();
+    let mut directories: BTreeSet<String> = BTreeSet::new();
+    let mut files = 0;
+    let mut loader_covered = 0;
+    let mut direct_file = false;
+    for entry in report.entries.iter()
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').collect();
+        let under_source = parts.len() > source_parts.len()
+            && parts[..source_parts.len()]
+                .iter()
+                .zip(&source_parts)
+                .all(|(left, right)| left.eq_ignore_ascii_case(right));
+        if !under_source
+        {
+            continue;
+        }
+        if entry.is_dir
+        {
+            directories.insert(parts[source_parts.len()].to_string());
+            continue;
+        }
+        files += 1;
+        if parts.len() == source_parts.len() + 1
+        {
+            direct_file = true;
+            continue;
+        }
+        child_names.insert(parts[source_parts.len()].to_string());
+        let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
+        if loader_segment && parts.len() > source_parts.len() + 2
+        {
+            loader_names.insert(parts[source_parts.len() + 1].to_string());
+            loader_covered += 1;
+        }
+    }
+    if files == 0
+    {
+        return source;
+    }
+    if loader_names.len() == 1 && loader_covered == files
+    {
+        return format!(
+            "{source}/modloader/{}",
+            loader_names.into_iter().next().unwrap_or_default()
+        );
+    }
+    let lower_source = source.to_ascii_lowercase();
+    let named_source = lower_source.contains("modloader") && file_name(&lower_source) != "modloader";
+    let single_named_child = named_source && child_names.len() == 1 && !direct_file;
+    if single_named_child
+    {
+        let name = child_names.into_iter().next().unwrap_or_default();
+        if directories.contains(&name)
+        {
+            return format!("{source}/{name}");
+        }
+    }
+    return source;
+}
+
 #[cfg(test)]
 mod tests
 {

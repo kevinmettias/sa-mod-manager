@@ -3764,3 +3764,10 @@ Refreshed HD Carl Johnson (its CJ HD folder now routes through ModLoader rather
 than over the vanilla tree; needs-review kept) and ESRGAN Original Peds Vary
 (the package now ships the mission-character `(chars)` folder named by its
 readme; both roots load). SA matches 39/62 verifiable plans.
+
+A copy of a loader container no longer nests a second ModLoader level: SA
+sources whose payload sits under their own `modloader/<name>/` tree, or under a
+folder named as a loader container with one named child, collapse to the named
+folder. Prop Vehicles, Missing Lampposts and Real Vehicle Sounds match their
+stored plans without refresh; an exact `modloader` source still installs the
+whole tree. SA reaches 42/66 (42/62 verifiable); other profiles unchanged.

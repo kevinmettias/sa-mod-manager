@@ -568,6 +568,77 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     }
 
     #[test]
+    fn a_copy_of_a_loader_container_installs_its_named_folder()
+    {
+        // Readme: copy the contents of "To copy to game folder" into the game
+        // folder. The contents are a literal modloader/<name>/ tree; the named
+        // folder is the payload, not a second modloader level.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-loader-container-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        std::fs::create_dir_all(
+            source
+                .join("Pack")
+                .join("To copy to game folder")
+                .join("modloader")
+                .join("Prop Vehicles"),
+        )
+        .expect("create fixture");
+        std::fs::write(
+            source
+                .join("Pack")
+                .join("To copy to game folder")
+                .join("modloader")
+                .join("Prop Vehicles")
+                .join("x.txd"),
+            b"tex",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Copy the contents of the folder \"To copy to game folder\" into the game folder.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let loader = game
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(&plan.package_id));
+        let sources: Vec<&str> = plan
+            .operations
+            .iter()
+            .map(|operation| operation.source_root.as_str())
+            .collect();
+        assert!(
+            sources.iter().any(|source| source
+                .to_ascii_lowercase()
+                .ends_with("to copy to game folder/modloader/prop vehicles")),
+            "the named loader folder is the source: {sources:?}"
+        );
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.target_root == loader),
+            "the payload installs into the package loader folder: {sources:?}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_whole_package_sentence_never_replaces_specific_roots()
     {
         // "place both DLL files into the game directory" resolves to the whole

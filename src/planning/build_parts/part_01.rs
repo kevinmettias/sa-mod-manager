@@ -258,6 +258,7 @@ fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
+    let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
     if conditional && !include_names_source(&context.options.includes, &source)
     {
         collections.warnings.push(format!(
@@ -943,6 +944,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         context.report.shape,
         &context.report.entries,
     );
+    let source = collapse_modloader_source(context.report, &context.options.game_root, &source);
     if context.options.excludes.contains(&source)
     {
         return;
