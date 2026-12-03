@@ -4667,3 +4667,27 @@ script's strings read `CLEO\Urbanize\Urbanize.ini`. The selected option's
 `CLEO` folder must therefore copy whole so the `Urbanize` folder survives; the
 mod was refreshed with its settings selection and stored roots now reproduce
 (F145).
+
+### F202. Token-table column spacing counted as a line override
+
+The conflict line differ compared a token row by its exact text after trimming,
+so two copies of `handling.dat` that realign their columns reported every
+re-spaced row as an override. On the real GTA IV profile 20 override lines were
+spacing only: `common/data/handling.dat` 392 → 384, `common/data/visualsettings.dat`
+249 → 239 (comma-separated rows likewise) and `common/data/WeaponInfo.xml`
+189 → 187 (re-indented elements). A section header written `[LIGHT1] // sirens`
+in one copy and `[LIGHT1] ; note` in another also counted as changed.
+
+`setting_identity` now collapses runs of whitespace for a non-setting line
+(no `=`/`:` separator), and a section header compares by its bracketed name
+alone; both apply to the config and non-config text comparisons. Comment and
+decimal handling (F177, F201) are unchanged, and a changed field still reports:
+`PEYOTE 1500.0 3.0 90` against `PEYOTE 1500.0 3.0 85`. Verified before/after on
+the real IV profile: total override lines 3692 → 3672 with the same 21 targets.
+A unit test covers re-spaced rows (both comparisons), a changed field, and a
+header whose trailing prose differs.
+
+Limitation: internal spacing is also ignored for a non-token prose line; that
+only affects same-destination copies, where the words are the record.
+
+Tests 676 unit + 69 smoke; clippy 0; gate 397.

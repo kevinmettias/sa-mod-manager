@@ -112,24 +112,30 @@ fn line_identity(section: Option<&str>, line: &str, skip_comments: bool) -> Stri
 {
     if !skip_comments
     {
-        return line.to_string();
+        return setting_identity(line);
     }
     let Some(section) = section else
     {
-        return line.to_string();
+        return setting_identity(line);
     };
     return format!("{section}\u{0}{}", setting_identity(line));
 }
 
 /// The key/value identity of a setting line: spacing around the separator and
 /// a trailing inline `//` comment do not make two lines different settings.
-/// Lines without a separator keep their text, so token tables (`handling.dat`,
-/// `.ide` records, timecyc rows) compare as whole lines.
+/// Lines without a separator carry the same meaning whatever their field
+/// spacing, so token tables (`handling.dat`, `.ide` records, timecyc rows)
+/// compare after runs of whitespace are collapsed. A section header compares
+/// by its bracketed name, not by trailing prose.
 fn setting_identity(line: &str) -> String
 {
+    if let Some(name) = section_header_name(line)
+    {
+        return format!("[{name}]");
+    }
     let Some((key, value)) = split_setting_line(line) else
     {
-        return line.to_string();
+        return normalized_tokens(line);
     };
     return format!(
         "{}\u{0}{}",
@@ -152,6 +158,14 @@ fn split_setting_line(line: &str) -> Option<(&str, &str)>
         }
     }
     return None;
+}
+
+/// A token-table line compared by its fields, not by column alignment: mod
+/// authors realign and re-space `handling.dat` rows freely, and only the
+/// fields carry meaning.
+fn normalized_tokens(line: &str) -> String
+{
+    return line.split_whitespace().collect::<Vec<_>>().join(" ");
 }
 
 /// The value a setting carries, without a trailing inline comment, in a
@@ -553,6 +567,39 @@ mod tests
         assert_eq!(section_header_name("[A] ; note"), Some("A"));
         assert_eq!(section_header_name("[]"), None);
         assert_eq!(section_header_name("not a header"), None);
+
+        let winner = "[LIGHT1] // sirens\nKey=1\n";
+        let loser = "[LIGHT1] ; other note\nKey=1\n";
+        assert!(
+            config_lines_unique_to(winner, loser).is_empty(),
+            "a header's trailing prose is not a changed line"
+        );
+    }
+
+    #[test]
+    fn token_table_field_spacing_is_not_a_record_difference()
+    {
+        // Two GTA IV handling.dat copies realign most of their shared rows;
+        // only different field values are overrides.
+        let winner = "[HANDLING]\nPEYOTE  1500.0 3.0 85\nADMIRAL 1700.0\t2.5 75\n";
+        let loser = "[HANDLING]\nPEYOTE 1500.0  3.0 85\nADMIRAL   1700.0 2.5 75\n";
+        assert!(
+            config_lines_unique_to(winner, loser).is_empty(),
+            "re-spaced token rows are not overrides"
+        );
+        assert!(
+            lines_unique_to(winner, loser).is_empty(),
+            "the same holds for non-config text targets"
+        );
+        let changed = "[HANDLING]\nPEYOTE 1500.0 3.0 90\n";
+        assert_eq!(
+            config_lines_unique_to(changed, loser)
+                .into_iter()
+                .map(|line| line.text)
+                .collect::<Vec<_>>(),
+            vec!["PEYOTE 1500.0 3.0 90".to_string()],
+            "a changed field still reports"
+        );
     }
 
     #[test]

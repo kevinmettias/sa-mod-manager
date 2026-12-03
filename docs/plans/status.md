@@ -4237,3 +4237,9 @@ one value. The real IV visualsettings diff-profile drops 4 → 2 differences, th
 ENB visualSettings diff 23 → 19 lines, and that target's conflict overrides
 123 → 121. `1.10` equals `1.1` numerically (documented limitation). Tests 675
 unit + 69 smoke; clippy 0; gate 397.
+
+Token-table rows compare by their fields: field spacing and a header's trailing
+prose are not overrides. Real IV conflict overrides drop 3692 → 3672 lines
+(`handling.dat` 392 → 384, `visualsettings.dat` 249 → 239, `WeaponInfo.xml`
+189 → 187) with the same 21 targets. Tests 676 unit + 69 smoke; clippy 0;
+gate 397.
