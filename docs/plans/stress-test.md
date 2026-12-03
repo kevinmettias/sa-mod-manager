@@ -4172,6 +4172,27 @@ ordering), while SA/IV/SR2 counts are unchanged.
 
 Tests 659 unit + 65 smoke; clippy 0; gate 397.
 
+### F177. Inline comments read as setting changes
+
+FusionFix configs spell settings as `Key = value // note`. `parse_preset` keeps
+the whole remainder as the value, so `diff-profile` compared the comments too:
+on the real `plugins/GTAIV.EFLC.FusionFix.ini` (four providers) 6 of 81
+differences were the same value with a different note (`VehicleBudget` 0 vs 0,
+and the sensitivity ranges), and `preset mix-profile --from fusion_fix-234`
+reported 9 operations where 6 would only have rewritten a comment.
+
+`comparable_preset_value` drops a trailing inline `//` comment (space or tab
+before the slashes, the FusionFix convention) for difference and mix-selection
+equality; a value that really differs is still patched with the overlay's full
+line, and comment-only keys are left alone. Verified on the real FusionFix
+config: differences 81 → 75 and dry-run operations 9 → 3, the three remaining
+being real value changes (`FpsLimit -2 → 0`, `DefaultCameraAngleInTLaD 1 → 0`,
+`ExtraDynamicShadows 2 → 1`). A unit test covers comment-only equality, the
+tab-separated form and a real difference. An inline `;` is still data: only the
+`//` convention is treated as a comment.
+
+Tests 660 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

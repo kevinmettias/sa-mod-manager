@@ -4084,3 +4084,9 @@ overwrite warning, counted apart by the gate, and labelled by `explain` and the
 Conflicts tab. Generic `.txt` stays functional (GTA IV/V `commandline.txt`).
 GTA V now shows 1 functional conflict + 1 documentation-only; SA/IV/SR2
 unchanged. Tests 659 unit + 65 smoke; clippy 0; gate 397.
+
+Preset difference and mixing ignore a trailing inline `//` comment (FusionFix
+style): comment-only changes are neither reported nor mixed. On the real
+FusionFix ini differences drop 81 → 75 and a dry-run mix-profile drops 9 → 3
+operations, the three remaining being real value changes. Tests 660 unit + 65
+smoke; clippy 0; gate 397.

@@ -336,7 +336,9 @@ pub(crate) fn selected_mix_patches(
                 used_selectors.insert(selector.clone());
             }
         }
-        if matched_base.is_some_and(|base| base.value == entry.value)
+        if matched_base.is_some_and(|base| {
+            comparable_preset_value(&base.value) == comparable_preset_value(&entry.value)
+        })
         {
             continue;
         }
@@ -387,6 +389,21 @@ pub(crate) struct PresetDifference
 
 /// Settings that differ between two documents, in identity order. Equal
 /// settings are omitted, so the list is exactly what a mix can choose from.
+/// The value a setting carries, without a trailing inline `//` comment. Two
+/// lines whose values match here set the same thing even if their comments
+/// differ, so a comment change is neither reported nor mixed as a setting.
+pub(crate) fn comparable_preset_value(value: &str) -> &str
+{
+    for marker in [" //", "\t//"]
+    {
+        if let Some((before, _)) = value.split_once(marker)
+        {
+            return before.trim_end();
+        }
+    }
+    return value;
+}
+
 pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<PresetDifference>
 {
     let base_entries = parse_preset(base_text);
@@ -406,7 +423,7 @@ pub(crate) fn diff_presets(base_text: &str, overlay: &[PresetEntry]) -> Vec<Pres
         let base = base_by_id.get(&identity);
         let overlay = overlay_by_id.get(&identity);
         if let (Some(base), Some(overlay)) = (base, overlay)
-            && base.value == overlay.value
+            && comparable_preset_value(&base.value) == comparable_preset_value(&overlay.value)
         {
             continue;
         }
@@ -700,6 +717,34 @@ mod diff_tests
         );
         assert!(differences[1].base.is_none(), "only in the overlay");
         assert!(differences[2].overlay.is_none(), "only in the base");
+    }
+
+    #[test]
+    fn inline_comments_are_not_setting_differences()
+    {
+        let base = "[A]\nKey=0 // base note\nOther=1 // keep\n";
+        let overlay = parse_preset("[A]\nKey=0 // overlay note\nOther=2 // new\n");
+        let differences = diff_presets(base, &overlay);
+        assert_eq!(differences.len(), 1, "{differences:?}");
+        assert_eq!(differences[0].key, "Other");
+        assert_eq!(
+            differences[0]
+                .overlay
+                .as_ref()
+                .map(|value| value.value.as_str()),
+            Some("2 // new"),
+            "the reported value keeps the line the file has"
+        );
+
+        let (patches, unmatched) = selected_mix_patches(base, &overlay, &[]);
+        assert_eq!(patches.len(), 1, "an equal value with another comment is not mixed");
+        assert_eq!(patches[0].key.as_deref(), Some("Other"));
+        assert_eq!(patches[0].value.as_deref(), Some("2 // new"));
+        assert!(unmatched.is_empty());
+
+        // Tab-separated inline comments are the same convention.
+        let tabbed = parse_preset("[A]\nKey=0\t// overlay note\n");
+        assert!(diff_presets("[A]\nKey=0\t// base note\n", &tabbed).is_empty());
     }
 
     #[test]
