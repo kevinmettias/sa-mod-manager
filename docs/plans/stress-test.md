@@ -5697,3 +5697,20 @@ a manual step. A synthetic nested-zip smoke test covers the cycle, and IV's
 manual-step count moves 292 → 293.
 
 Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+### F250. The option-only warning showed three choices and no hint of the rest
+
+A sweep of every profile's "installs nothing" warnings found only genuine
+option choices left: 4 SA packages, IV's enbseries, 5 V car/config packages
+(including the Add-on vs Replace branches) and one SR2 variant pack. Nothing
+was rootless after F249. But CityLights alone has 14 option groups (Manual
+install vs OIV installer, HPS vs LED lights, three LOD tiers), and preflight
+listed the first three and stopped — the warning looked like the complete list
+and hid the installer/manual branch after them.
+
+The sample now ends with `… N more` when choices are omitted; the real
+CityLights warning reads
+`… "CityLights by VisualParadox/Manual install/HPS Lights/Medium LOD", …
+11 more`. The preflight fixture carries four options and asserts the count.
+
+Tests 726 unit + 72 smoke; clippy 0; gate 395.

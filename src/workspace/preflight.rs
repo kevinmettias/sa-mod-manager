@@ -810,13 +810,22 @@ fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &ModConfigJso
         ));
         return;
     }
-    let sample = config
+    let listed: Vec<String> = config
         .available_options
         .iter()
         .take(3)
         .map(|option| format!("\"{option}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+        .collect();
+    let hidden = config.available_options.len().saturating_sub(listed.len());
+    let suffix = if hidden > 0
+    {
+        format!(", … {hidden} more")
+    }
+    else
+    {
+        String::new()
+    };
+    let sample = format!("{}{suffix}", listed.join(", "));
     outcome.warnings.push(format!(
         "{} is enabled but installs nothing: all of its content is under option folders and none is selected. Select one with `option {} <option> on` (choices: {}), or re-import {} with --include <option> (or --all-options)",
         config.id, config.id, sample, config.package.display()
@@ -1440,7 +1449,7 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +"],"manual_payloads":[{{"path":"720p","tool":"manual placement","reason":"unrecognised option content"}}]}}"#,
+                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +","1440p","2160p"],"manual_payloads":[{{"path":"720p","tool":"manual placement","reason":"unrecognised option content"}}]}}"#,
                 source.display().to_string().replace('\\', "\\\\")
             ),
         )
@@ -1472,6 +1481,14 @@ mod tests
                 .iter()
                 .any(|warning| warning.contains("option font <option> on")),
             "the warning names the command that fixes it: {:?}",
+            report.warnings
+        );
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("… 1 more")),
+            "choices past the third are counted: {:?}",
             report.warnings
         );
         fs::remove_dir_all(&root).expect("remove fixture");

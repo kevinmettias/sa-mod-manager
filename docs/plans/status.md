@@ -4526,3 +4526,9 @@ extracted source: the real `gta_iv_sprint_in_interiors` re-imported with its
 three `pc`/`TBoGT/pc`/`TLAD/pc` roots instead of none (review and membership
 preserved; only its standalone "FORGOT THIS ONE" IDE stays manual). A synthetic
 nested-zip smoke test covers it. Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+The option-only install warning now counts the choices it omits (`… 11 more`
+for CityLights' 14 option groups) instead of stopping silently at three. A
+full five-profile sweep confirmed every remaining empty package is a genuine
+option choice (4 SA, 1 IV, 5 V add-on/replace cars and configs, 1 SR2) rather
+than a routing failure. Tests 726 unit + 72 smoke; clippy 0; gate 395.
