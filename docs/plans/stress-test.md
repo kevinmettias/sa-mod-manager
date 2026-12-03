@@ -5821,3 +5821,24 @@ the four choices. SA manual steps fall 53 → 45 (eight are now choices, not
 obligations).
 
 Tests 728 unit + 73 smoke; clippy 0; gate 395.
+
+### F256. Stored configs still carried the option steps the filters had dropped
+
+The F251/F252 filters apply when a config is written, so packages imported
+before them kept their old option-gated steps. A scan for manual payloads
+inside an unselected option found 18 packages (SA graphics packs, IV ENB
+packs, V QuantV/ReShade archives) with 201 stale steps.
+
+Re-importing those 18 packages from their originals — review states, roots and
+profile membership unchanged — cleaned the corpus:
+
+- SA: 45 → **13** manual steps
+- IV: 291 → **190**
+- V: 106 → **33**
+- SR2/SR3 unchanged (5/3)
+
+A repeat scan reports zero stale option-gated steps. Spot checks confirm the
+pending reviews survived (`proper_fixes` and `iCEnhancer` still
+`needs-review`) and each package kept its roots.
+
+Tests 728 unit + 73 smoke; clippy 0; gate 395.

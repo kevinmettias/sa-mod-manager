@@ -4566,3 +4566,9 @@ mean the same choice: HD Ten Green Bottles re-imported with four options
 (Mobile HD/SD, PC HD/Low res) instead of eight manual steps for the PC pair,
 and SA manual steps fall 53 → 45. Tests 728 unit + 73 smoke; clippy 0;
 gate 395.
+
+Stored configs were re-imported where an option-gated step survived from
+before the filters: 18 packages, 201 stale steps removed, with reviews, roots
+and membership preserved. Manual-step totals now read SA 13, IV 190, V 33,
+SR2 5, SR3 3; a repeat scan finds zero stale steps. Tests 728 unit + 73 smoke;
+clippy 0; gate 395.
