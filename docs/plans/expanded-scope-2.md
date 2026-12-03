@@ -178,7 +178,9 @@ No live runtime was installed on the owner's games.
 
 Provenance: `bootstrap-status [--json]` reports each recorded install's files
 as unchanged, changed or missing; doctor warns on drift (uninstall would
-refuse), and support bundles carry the install list.
+refuse), and support bundles carry the install list. Ownership is explicit: a
+second provider overlapping a recorded install is refused until the recorded
+one is uninstalled.
 
 Landed: `support-bundle --output <folder> [--json]` writes a read-only
 diagnosis folder — `state.json` (profile, mods, priorities, conflicts, saves,

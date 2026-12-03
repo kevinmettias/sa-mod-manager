@@ -3148,3 +3148,11 @@ manifest and no `.sa-tmp` staging file; the read-only original is untouched.
 The error path now deletes the partially used backup directory as part of that
 rollback. Unit test uses a read-only destination to force the failure. Tests 566
 unit + 50 smoke; clippy 0; gate 397.
+
+Bootstrap installs now enforce explicit ownership: installing a second
+provider whose files overlap a recorded install is refused with the owning mod
+id, so two runtime packages cannot silently trade a loader DLL; the user
+uninstalls the recorded provider first (the guard applies to dry runs too).
+Unit test installs one provider, is refused for a second with the same
+destination, then succeeds after uninstall. Tests 567 unit + 50 smoke; clippy 0;
+gate 397.

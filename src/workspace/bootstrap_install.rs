@@ -92,6 +92,17 @@ pub(crate) fn install_bootstrap(
             "mod `{id}` has no bootstrap roots to install"
         )));
     }
+    let owners = recorded_destination_owners(&state);
+    for file in &planned
+    {
+        if let Some(owner) = owners.get(&normalized_path(&file.destination))
+        {
+            return Err(AppError::Usage(format!(
+                "{} is owned by bootstrap install `{owner}`; uninstall it before installing `{id}`",
+                display_destination(game_root, &file.destination)
+            )));
+        }
+    }
     let mut report = BootstrapInstallReport {
         mod_id: id.clone(),
         dry_run,
@@ -413,6 +424,47 @@ pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInsta
     return statuses;
 }
 
+/// The mod id owning each destination recorded by another bootstrap install.
+/// Comparing case-folded paths prevents two providers from silently trading a
+/// runtime file; the user must uninstall the recorded provider first.
+fn recorded_destination_owners(state: &Path) -> BTreeMap<String, String>
+{
+    let folder = state.join("bootstrap-installs");
+    let Ok(entries) = fs::read_dir(&folder) else
+    {
+        return BTreeMap::new();
+    };
+    let mut owners = BTreeMap::new();
+    for entry in entries.flatten()
+    {
+        let Ok(text) = fs::read_to_string(entry.path()) else
+        {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<BootstrapManifest>(&text) else
+        {
+            continue;
+        };
+        for file in &manifest.files
+        {
+            owners.insert(
+                normalized_path(Path::new(&file.destination)),
+                manifest.mod_id.clone(),
+            );
+        }
+    }
+    return owners;
+}
+
+fn normalized_path(path: &Path) -> String
+{
+    return path
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+}
+
 fn installed_file_state(file: &BootstrapManifestFile, destination: &Path) -> String
 {
     if !destination.exists()
@@ -696,5 +748,49 @@ mod tests
             assert!(!name.ends_with(".sa-tmp"), "staging file left behind: {name}");
         }
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_second_provider_must_wait_for_the_recorded_owner_to_be_uninstalled()
+    {
+        let (root, source) = fixture("ownership");
+        fs::write(source.join("loader.asi"), b"first").expect("write fixture");
+        install_bootstrap(&root, "m", false).expect("install first provider");
+
+        let source_two = root.join("source2");
+        fs::create_dir_all(&source_two).expect("create fixture");
+        fs::write(source_two.join("loader.asi"), b"second").expect("write fixture");
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("mods").join("m2")).expect("create fixture");
+        let config = serde_json::json!({
+            "version": 1,
+            "id": "m2",
+            "package": "x",
+            "source_root": source_two.display().to_string(),
+            "enabled": true,
+            "install_roots": [{
+                "source": ".",
+                "target": ".",
+                "kind": "bootstrap",
+                "enabled": true,
+                "optional": false
+            }]
+        });
+        fs::write(state.join("mods").join("m2").join("mod.json"), config.to_string())
+            .expect("write fixture");
+
+        let error = install_bootstrap(&root, "m2", false)
+            .expect_err("the recorded owner must be uninstalled first");
+        assert!(
+            error.to_string().contains("owned by bootstrap install `m`"),
+            "{error}"
+        );
+        assert_eq!(fs::read(root.join("loader.asi")).expect("read"), b"first");
+
+        uninstall_bootstrap(&root, "m", false).expect("uninstall first provider");
+        install_bootstrap(&root, "m2", false).expect("install second provider");
+        assert_eq!(fs::read(root.join("loader.asi")).expect("read"), b"second");
+        uninstall_bootstrap(&root, "m2", false).expect("uninstall second provider");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
