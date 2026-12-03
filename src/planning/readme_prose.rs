@@ -81,10 +81,144 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
         || without_punctuation.ends_with("you'll need");
 }
 
+/// The tool or file a "need/require" sentence names ("You need OpenIV to
+/// install these files"), read from the original text so its case is kept.
+/// Words after `to`/`for`/`the` are the purpose, not the requirement; a
+/// trailing state word ("installed") is not part of the name.
+pub(crate) fn requirement_target_from_raw(raw: &str) -> Option<String>
+{
+    return requirement_tool_from_raw(raw).or_else(|| file_name_in_requirement_line(raw));
+}
+
+fn requirement_tool_from_raw(raw: &str) -> Option<String>
+{
+    const MARKERS: [&str; 4] = ["you need ", "need ", "requires ", "require "];
+    let lower = raw.to_ascii_lowercase();
+    for marker in MARKERS
+    {
+        let Some(index) = lower.find(marker) else {
+            continue;
+        };
+        let mut words: Vec<&str> = Vec::new();
+        for word in raw[index + marker.len()..].split_whitespace()
+        {
+            // A file token is the fallback's job; keeping it here would lose
+            // its extension to punctuation trimming.
+            if word.contains('.')
+            {
+                break;
+            }
+            let cleaned = word.trim_matches(|character: char| {
+                !character.is_alphanumeric() && character != '-' && character != '_'
+            });
+            if cleaned.is_empty()
+            {
+                continue;
+            }
+            let cleaned_lower = cleaned.to_ascii_lowercase();
+            if is_need_stop_word(&cleaned_lower)
+            {
+                break;
+            }
+            words.push(cleaned);
+            if words.len() == 3
+            {
+                break;
+            }
+        }
+        while words
+            .last()
+            .is_some_and(|word| is_trailing_requirement_noise(&word.to_ascii_lowercase()))
+        {
+            words.pop();
+        }
+        let target = words.join(" ");
+        if !target.is_empty() && target.len() <= 40
+        {
+            return Some(target);
+        }
+    }
+    return None;
+}
+
+/// Words that end a requirement's name: what follows is the reason or a
+/// qualifier, not part of the dependency.
+fn is_need_stop_word(word: &str) -> bool
+{
+    return matches!(
+        word,
+        "to" | "for"
+            | "in"
+            | "and"
+            | "or"
+            | "with"
+            | "which"
+            | "that"
+            | "the"
+            | "a"
+            | "an"
+            | "version"
+            | "from"
+            | "before"
+            | "after"
+            | "if"
+            | "when"
+            | "this"
+            | "your"
+            | "are"
+            | "is"
+            | "at"
+            | "on"
+            | "of"
+            | "you"
+            | "we"
+            | "it"
+            | "as"
+            | "like"
+    );
+}
+
+/// A state word that trails a tool name ("scripthook installed") without
+/// naming anything else.
+fn is_trailing_requirement_noise(word: &str) -> bool
+{
+    return matches!(word, "installed" | "present" | "enabled" | "available");
+}
+
+/// Extensions a requirement sentence can name as the thing to obtain
+/// (`gameconfig.xml`, `handling.meta`, a loader `.dll`).
+const REQUIREMENT_FILE_EXTENSIONS: [&str; 12] = [
+    "xml", "meta", "ini", "dat", "ide", "ipl", "dll", "asi", "rpf", "img", "cfg", "txt",
+];
+
+fn file_name_in_requirement_line(raw: &str) -> Option<String>
+{
+    for word in raw.split_whitespace()
+    {
+        let cleaned = word.trim_matches(|character: char| {
+            !character.is_alphanumeric() && character != '.' && character != '-' && character != '_'
+        });
+        let Some((stem, extension)) = cleaned.rsplit_once('.') else
+        {
+            continue;
+        };
+        if stem.is_empty()
+        {
+            continue;
+        }
+        let extension_lower = extension.to_ascii_lowercase();
+        if REQUIREMENT_FILE_EXTENSIONS.contains(&extension_lower.as_str())
+        {
+            return Some(cleaned.to_string());
+        }
+    }
+    return None;
+}
+
 #[cfg(test)]
 mod tests
 {
-    use super::{is_provenance_credit_line, is_requirement_advice};
+    use super::{is_provenance_credit_line, is_requirement_advice, requirement_target_from_raw};
     use crate::prelude::{Path, PathBuf, ReadmeAction, Write, analyze_package, env, fs, unix_now};
     use zip::write::SimpleFileOptions;
 
@@ -135,6 +269,33 @@ mod tests
             "you need openiv to install these files"
         ));
         assert!(!is_requirement_advice("you will need scripthook installed"));
+    }
+
+    #[test]
+    fn requirement_targets_name_tools_files_and_drop_state_words()
+    {
+        assert_eq!(
+            requirement_target_from_raw("You need OpenIV to install these files").as_deref(),
+            Some("OpenIV")
+        );
+        assert_eq!(
+            requirement_target_from_raw("You need gameconfig.xml for this").as_deref(),
+            Some("gameconfig.xml")
+        );
+        assert_eq!(
+            requirement_target_from_raw(
+                "You'll need scripthook installed for the latest version"
+            )
+            .as_deref(),
+            Some("scripthook")
+        );
+        assert_eq!(
+            requirement_target_from_raw(
+                "you will need to either download a custom gameconfig.xml file"
+            )
+            .as_deref(),
+            Some("gameconfig.xml")
+        );
     }
 
     #[test]

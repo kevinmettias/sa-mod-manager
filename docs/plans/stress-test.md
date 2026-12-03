@@ -5040,3 +5040,26 @@ Adapter unit tests cover the root path, the prose mention (`None`), and the
 overlay-word-before-alias case; the whole suite passes.
 
 Tests 701 unit + 69 smoke; clippy 0; gate 395.
+
+### F218. A requirement naming a file was reported as an unknown target
+
+Fresh analyses of real packages showed requirement insights with no usable
+target: CityLights ("you will need to either download a custom
+`gameconfig.xml` file") reported `unknown target`, and Sparky's Traffic
+Overhaul reported the dependency as `scripthook installed`.
+
+Requirement target extraction now strips trailing state words (`installed`,
+`present`, `enabled`, `available`) and falls back to a file token with a known
+game/config extension (`xml`, `meta`, `ini`, `dat`, `ide`, `ipl`, `dll`, `asi`,
+`rpf`, `img`, `cfg`, `txt`) when the marker clause names no tool. Tool scanning
+stops at a dotted token so an extension is never lost to punctuation trimming.
+The extraction moved from the analysis part (at the 1500-line cap) into
+`planning/readme_prose.rs`.
+
+Verified by fresh analysis: CityLights lines 24 and 46 now name
+`gameconfig.xml`, Sparky names `scripthook` and `OpenIV`. Both live mods were
+re-imported; stored insights show the targets, and review state was preserved
+(CityLights `needs-review`, Sparky `auto`). Limitation: CityLights line 111
+says "custom gameconfig file" without an extension and stays `unknown target`.
+
+Tests 702 unit + 69 smoke; clippy 0; gate 395.

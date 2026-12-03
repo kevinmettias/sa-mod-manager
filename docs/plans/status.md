@@ -4331,3 +4331,8 @@ to X:\Grand Theft Auto V\") is not mistaken for the destination. The real
 Pagani mod was re-analysed (`[Add-On]/update -> ./update`); review and
 membership preserved, roots unchanged. Tests 701 unit + 69 smoke; clippy 0;
 gate 395.
+
+Requirement insights now name files and drop state-word noise: CityLights
+reports `gameconfig.xml`, Sparky `scripthook`/`OpenIV` (both re-analysed,
+review preserved); extraction moved into `planning/readme_prose.rs`. Tests 702
+unit + 69 smoke; clippy 0; gate 395.
