@@ -3051,3 +3051,10 @@ Probe journals and backup sets were removed. `coverage.md` refreshed: SA
 3/4/1/3/0, IV 3/4/1/3/0, V 4/3/1/3/0, SR2 6/2/0/3/0, SR3 7/1/0/3/0
 (ok/attention/blocked/manual/unknown). No code change; tests remain 554 unit +
 50 smoke; clippy 0; gate 397.
+
+Asset-family conflict reporting (G8 semantic slice): `conflicts --assets
+[--json]` groups contested targets by the adapter's declared family, reusing
+`GameAdapterId::asset_family` so the report has no game-specific branches. Real
+SA result: 0 contested asset targets (its one conflict is the `alsoft.ini`
+config), reported honestly; unit test covers `txd`/`dff` grouping and the
+unknown-adapter case. Tests 555 unit + 50 smoke; clippy 0; gate 397.

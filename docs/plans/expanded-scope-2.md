@@ -217,6 +217,14 @@ The next semantic slice is record-level comparison for the established
 token-table formats and asset-family-aware conflict reporting where the
 adapter declares families.
 
+Asset-family conflict reporting landed: `conflicts --assets [--json]` groups
+contested content targets by the adapter's declared family (SA `txd`/`dff`,
+IV `wtd`/`wdr`/`yft`, V `ytd`/`ydr`), so "how many textures and models are
+contested" is answered without game-specific branches in the report. The real
+SA stress profile has no asset-family conflicts (its single conflict is
+`alsoft.ini`, a config); the unit test covers texture/model grouping and the
+unknown-adapter case. Sub-asset and runtime layers remain future work.
+
 ## Cadence, gates and metrics
 
 - Every ~5th iteration is consolidation: duplication removal, boundary review,

@@ -66,6 +66,7 @@ cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
 cargo run -- baseline create
 cargo run -- baseline diff
 cargo run -- conflicts <profile>
+cargo run -- conflicts <profile> --assets          # group contested targets by asset family
 cargo run -- modloader prune --dry-run
 cargo run -- doctor --fix
 cargo run -- profile-ignore <profile> weapon.dat

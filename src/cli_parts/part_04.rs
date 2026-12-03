@@ -166,6 +166,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut diff = false;
     let mut by_mod = false;
+    let mut assets = false;
     let mut limit = 100usize;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
@@ -177,6 +178,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--diff" => diff = true,
             "--by-mod" => by_mod = true,
+            "--assets" => assets = true,
             "--limit" => {
                 let value = iter
                     .next()
@@ -210,6 +212,51 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if assets
+    {
+        if diff || by_mod
+        {
+            return Err(usage_error(
+                "--assets cannot be combined with --diff or --by-mod",
+            ));
+        }
+        let conflicts = collect_profile_conflicts(&game_root, &profile)?;
+        let adapter = discover_install_at(&game_root).map(|install| install.adapter);
+        let groups = group_conflicts_by_asset_family(adapter, &conflicts);
+        let total: usize = groups.values().map(Vec::len).sum();
+        if json
+        {
+            let text = serde_json::to_string_pretty(&serde_json::json!({
+                "profile": profile,
+                "asset_targets": total,
+                "families": groups,
+            }))
+            .map_err(|err| AppError::Tool(format!("serialize asset conflicts: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        println!("profile: {profile}");
+        println!("{total} contested asset target(s)");
+        for (family, targets) in &groups
+        {
+            println!("  {family}: {} target(s)", targets.len());
+            for target in targets.iter().take(10)
+            {
+                println!("    {target}");
+            }
+            if targets.len() > 10
+            {
+                println!("    … and {} more", targets.len() - 10);
+            }
+        }
+        if groups.is_empty()
+        {
+            println!(
+                "no file conflicts in a declared asset family; config and external-tool conflicts are reported by `conflicts` and `conflicts --diff`"
+            );
+        }
+        return Ok(());
+    }
     if by_mod
     {
         let summary = collect_mod_conflict_summary(&game_root, &profile)?;

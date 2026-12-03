@@ -86,6 +86,7 @@ pub(crate) use compose::{
 pub(crate) use completion_gate::{collect_completion_gate, render_completion_gate_markdown};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
+    group_conflicts_by_asset_family,
     collect_cross_kind_collisions, collect_manual_step_collisions, collect_manual_step_inventory,
     collect_bootstrap_collisions,
     BootstrapCollision,

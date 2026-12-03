@@ -299,6 +299,38 @@ pub(crate) struct ProfileConflict
     pub(crate) mergeable: bool,
 }
 
+/// Group conflicted content targets by the adapter's declared asset family.
+/// This is the asset layer of the conflict hierarchy: two mods replacing the
+/// same texture are still one file conflict, but the grouping answers "how many
+/// texture/model assets are contested" without game-specific branches here.
+pub(crate) fn group_conflicts_by_asset_family(
+    adapter: Option<GameAdapterId>,
+    conflicts: &[ProfileConflict],
+) -> BTreeMap<String, Vec<String>>
+{
+    let Some(adapter) = adapter else
+    {
+        return BTreeMap::new();
+    };
+    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for conflict in conflicts
+    {
+        let extension = conflict
+            .target
+            .rsplit_once('.')
+            .map(|(_, extension)| extension)
+            .unwrap_or_default();
+        if let Some(family) = adapter.asset_family(extension)
+        {
+            groups
+                .entry(family.to_string())
+                .or_default()
+                .push(conflict.target.clone());
+        }
+    }
+    return groups;
+}
+
 /// Read a profile's `winners` map (pattern → mod id); empty when absent.
 pub(crate) fn profile_winner_map(
     game_root: &Path,
@@ -3769,5 +3801,49 @@ mod manual_step_target_tests
         );
         apply_step_choices(&mut targets, &choices);
         assert_eq!(targets[0].chosen.as_deref(), Some("beta"));
+    }
+}
+
+#[cfg(test)]
+mod asset_conflict_tests
+{
+    use super::*;
+
+    fn conflict(target: &str) -> ProfileConflict
+    {
+        return ProfileConflict {
+            target: target.to_string(),
+            providers: vec!["a".to_string(), "b".to_string()],
+            winner: "b".to_string(),
+            winner_override: None,
+            mergeable: false,
+        };
+    }
+
+    #[test]
+    fn conflicts_group_by_adapter_asset_family()
+    {
+        let conflicts = vec![
+            conflict("models/car.txd"),
+            conflict("models/car.dff"),
+            conflict("data/handling.cfg"),
+        ];
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-asset-families-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let adapter = discover_install_at(&root).map(|install| install.adapter);
+        let groups = group_conflicts_by_asset_family(adapter, &conflicts);
+        assert_eq!(groups.get("texture").map(Vec::len), Some(1));
+        assert_eq!(groups.get("model").map(Vec::len), Some(1));
+        assert!(!groups.contains_key("config"));
+        assert!(
+            group_conflicts_by_asset_family(None, &conflicts).is_empty(),
+            "an unknown adapter declares no asset families"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
