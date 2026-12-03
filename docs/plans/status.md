@@ -3195,3 +3195,18 @@ comment and the markers. It now strips the BOM and parses both cases as MO2
 does, so activation is carried for foreign mods and the whole list imports;
 the parser test uses a BOM, CRLF, a star entry and an unprefixed entry.
 Tests 569 unit + 50 smoke; clippy 0; gate 397.
+
+Foreign state no longer reads an MO2 modlist as an empty Fluffy `installed.ini`.
+`foreign state`/`foreign diff` now refuse a file whose first content line is
+MO2's `+`/`-`/`*` marker and name the command that does read it:
+`load-order <profile> --import-list <path> --mo2 --apply-activation`. Real CLI
+evidence: a synthetic `modlist.txt` exits with the usage error naming that
+command, while the real Fluffy DMC5 `installed.ini` still lists its six mods
+(433 files). The `installed.ini` parser also drops a UTF-8 BOM, which would
+otherwise attach to the first `[Section]` header; both cases have unit tests.
+
+The doctor runtime-file test's intermittent failure was its own cleanup:
+Windows occasionally returns DirectoryNotEmpty from `remove_dir_all` while a
+just-read fixture finalizes. It now retries like the other fixture cleanups
+instead of asserting once. Ten consecutive unit-suite runs passed. Tests 571
+unit + 50 smoke; clippy 0; gate 397.

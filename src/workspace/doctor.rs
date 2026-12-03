@@ -3363,7 +3363,20 @@ mod tests
                 .any(|finding| finding.id == "runtime-layer-missing"),
             "an installed identical file clears the finding"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        // Windows can report DirectoryNotEmpty while a just-read fixture or its
+        // hash-cache entry is still being finalized. A failing cleanup here
+        // fails the test, so retry it instead of asserting once.
+        let mut removed = false;
+        for _ in 0..50
+        {
+            if fs::remove_dir_all(&root).is_ok()
+            {
+                removed = true;
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert!(removed, "test fixture directory could not be removed");
     }
 
     #[test]

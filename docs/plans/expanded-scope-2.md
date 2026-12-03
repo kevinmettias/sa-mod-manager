@@ -237,7 +237,8 @@ and then reads "files: unchanged since link" at 124 files.
 Already: MO2 `modlist.txt`, Bethesda `plugins.txt`, LOOT YAML, Fluffy
 `installed.ini`. MO2's list is read with MO2's own rules (`src/profile.cpp`):
 `-` disabled, `+`/`*` enabled, no prefix enabled, separators ordinary, BOM
-tolerated. Extend only where a proven format exists (NMM/Vortex exports are
+tolerated; the Fluffy-state commands refuse an MO2 file and name the import
+command that reads it. Extend only where a proven format exists (NMM/Vortex exports are
 XML/JSON with their own ownership semantics). Rule: import into a profile as a
 decision record, but do not mirror the foreign manager's database; record the
 source path/version in the profile so staleness is visible.
