@@ -122,8 +122,8 @@ fn configs_lists_key_value_configs_with_setting_counts()
     let state = root.join(".sa-mod-manager");
     let mut configs = Vec::new();
     for (id, files) in [
-        ("alpha", [("settings.ini", "[A]\nK=1\n"), ("readme.txt", "docs")]),
-        ("beta", [("settings.ini", "[A]\nK=2\n"), ("extra.cfg", "[B]\nX=1\nY=2\n")]),
+        ("alpha", [("settings.ini", "[A]\nK=1\n"), ("readme.txt", "docs"), ("desktop.ini", "[.ShellClassInfo]\nIconResource=shell32.dll\n")]),
+        ("beta", [("settings.ini", "[A]\nK=2\n"), ("extra.cfg", "[B]\nX=1\nY=2\n"), ("notes.txt", "docs")]),
     ]
     {
         let source = root.join("sources").join(id);
@@ -184,6 +184,10 @@ fn configs_lists_key_value_configs_with_setting_counts()
         serde_json::from_slice(&listed.stdout).expect("parse configs");
     let entries = listed.as_array().expect("configs list");
     assert_eq!(entries.len(), 3);
+    assert!(
+        entries.iter().all(|entry| entry["target"] != "desktop.ini"),
+        "folder metadata is not a config: {entries:?}"
+    );
     let settings = entries
         .iter()
         .find(|entry| entry["target"] == "settings.ini")

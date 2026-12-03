@@ -4572,6 +4572,20 @@ unit test covers both styles, the colour guard and a comment-only config pair.
 
 Tests 672 unit + 69 smoke; clippy 0; gate 397.
 
+### F198. Folder metadata was offered as a mixable config
+
+`configs` filters by `.ini`/`.cfg`/`.conf` and a non-zero setting count, so the
+eight `desktop.ini` files shipped inside SA packages (ModLoader folders,
+weapons/myths packs, RoSA model folders) were listed as configs with one or two
+"settings" — Windows shell metadata, not mod configuration.
+
+`list_profile_configs` now skips system metadata names (desktop.ini,
+thumbs.db, `.DS_Store`, `.gitkeep`, `.keep`). Verified on the real SA profile:
+128 configs → 120, zero desktop.ini; IV and V lists unchanged. The workbench
+smoke fixture now includes a desktop.ini and asserts it is not listed.
+
+Tests 672 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

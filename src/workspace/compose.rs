@@ -3,9 +3,9 @@ use crate::planning::{
     parse_preset, winner_pattern_matches,
 };
 use crate::prelude::{
-    AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, read_capped,
-    read_mod_config_json, read_profile_json, read_text_any_encoding_capped, state_directory,
-    write_text_atomic,
+    AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, is_system_metadata_name,
+    read_capped, read_mod_config_json, read_profile_json, read_text_any_encoding_capped,
+    state_directory, write_text_atomic,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -242,6 +242,12 @@ pub(crate) fn list_profile_configs(
     for entry in &index.entries
     {
         if !is_config_extension(&entry.target)
+        {
+            continue;
+        }
+        // A folder's desktop.ini is Windows metadata, not a mod setting.
+        let file_name = entry.target.rsplit('/').next().unwrap_or(&entry.target);
+        if is_system_metadata_name(file_name)
         {
             continue;
         }
