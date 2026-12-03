@@ -3660,3 +3660,15 @@ Physics; sweeps now show 33/33 (V) and 36/37 (IV) match. `bullet_penetration`
 is left untouched: its two editions are installed together because readme
 edition wording is not yet an option; recorded for a general rule. Tests 613
 unit + 50 smoke; clippy 0; gate 397.
+
+Swept SR3 (2/2 match), SR2 (2/4) and SA (24/66). The SA sweep caught a safety
+regression from literal path auto-apply: readme copies of `models/`, `data/`,
+`anim/` were going over the vanilla trees. A readme copy of a game asset folder
+now routes through the ModLoader adapter (`modloader/<package>/<folder>`); the
+multi-folder test asserts that tree. SA's remaining differences are the known
+prefix/language/live-folder classes; SR2's two drifts are recorded for audit.
+A delegated analysis explained `bullet_penetration`: the subset-overlay rule
+drops `Minimal Edition` (strict subset of `Main Files`) although the readme
+presents it as an alternative; a marker-gated subset exemption is recorded as
+the next unit, with counterexamples. Tests 613 unit + 50 smoke; clippy 0;
+gate 397.

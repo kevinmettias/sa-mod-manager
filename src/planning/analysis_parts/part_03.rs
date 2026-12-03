@@ -49,6 +49,26 @@ fn strip_url_words(line: &str) -> String
         .join(" ");
 }
 
+/// The folder a step header navigated to, used by a line that says only
+/// "drag & drop … into the folder". A line naming an archive is an archive
+/// step and does not borrow this folder destination.
+fn step_folder_target(line: &str, step_folder: Option<&str>) -> Option<String>
+{
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("into the archive")
+    {
+        return None;
+    }
+    let points_at_folder = lower.contains("into the folder")
+        || lower.contains("into that folder")
+        || lower.contains("into this folder");
+    if !points_at_folder
+    {
+        return None;
+    }
+    return step_folder.map(str::to_string);
+}
+
 /// The game-relative folder a step header navigates to ("Navigate to
 /// \common\data", "Navigate to x:\Grand Theft Auto IV\common\data"), so a
 /// following line that says only "into the folder" keeps its destination. The
@@ -129,15 +149,6 @@ fn strip_leading_drive(path: &str) -> String
     return path.to_string();
 }
 
-fn is_drive_segment(segment: &str) -> bool
-{
-    let mut characters = segment.chars();
-    let letter = characters.next();
-    let colon = characters.next();
-    return letter.is_some_and(|character| character.is_ascii_alphabetic())
-        && colon == Some(':')
-        && characters.next().is_none();
-}
 
 /// Infer which package folder a readme line names. A line that spells out a
 /// folder path may name any depth, so the longest matching path is the most

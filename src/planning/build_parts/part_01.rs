@@ -314,6 +314,8 @@ fn should_push_readme_operation(
             return false;
         }
     };
+    let (target_kind, target_root) =
+        overlay_readme_target(context, &target, target_kind, target_root);
     let stats = context.index.stats(&source);
     if stats.file_count == 0
     {
@@ -1340,6 +1342,29 @@ pub(crate) fn sort_operations_for_apply(plan: &mut InstallPlan)
             .then_with(|| target_order(&left.target_kind).cmp(&target_order(&right.target_kind)))
             .then_with(|| left.source_root.cmp(&right.source_root))
     });
+}
+
+/// A ModLoader game keeps a readme's copy of a game asset folder in its
+/// virtual tree: `models/` becomes `modloader/<package>/models/`, never a copy
+/// over the vanilla game files.
+fn overlay_readme_target(
+    context: &PlanReadmeContext<'_>,
+    target: &str,
+    target_kind: TargetKind,
+    target_root: PathBuf,
+) -> (TargetKind, PathBuf)
+{
+    let adapter = plan_adapter(&context.options.game_root);
+    if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
+    {
+        return (target_kind, target_root);
+    }
+    let Ok(relative) = path_from_package_root(target) else
+    {
+        return (target_kind, target_root);
+    };
+    let loader = target_root_for(&TargetKind::ModLoader, &context.options.game_root, context.package_id);
+    return (TargetKind::ModLoader, loader.join(relative));
 }
 
 fn readme_target_kind(target: &str) -> TargetKind

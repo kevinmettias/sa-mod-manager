@@ -1404,14 +1404,18 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             write_manifest: false,
         };
         let plan = build_install_plan(&report, &options);
+        // GTA SA: asset folders live in the package's ModLoader tree.
+        let loader = root
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(&plan.package_id));
         for folder in ["models", "anim", "data"]
         {
             assert!(
                 plan.operations
                     .iter()
                     .any(|operation| operation.source_root == folder
-                        && operation.target_root == root.join(folder)),
-                "{folder} installs under its own name: {:?}",
+                        && operation.target_root == loader.join(folder)),
+                "{folder} installs under its own name in the loader tree: {:?}",
                 plan.operations
                     .iter()
                     .map(|operation| (&operation.source_root, &operation.target_root))

@@ -66,6 +66,22 @@ impl GameAdapterId
         };
     }
 
+    /// Whether a readme target is a game asset folder this adapter overlays
+    /// through its loader. GTA SA is a ModLoader game: `models/`, `data/`,
+    /// `anim/` and friends belong in the virtual `modloader/` tree, never a
+    /// copy over the vanilla game files. Loose-placement adapters copy into
+    /// the game tree directly, so they return false.
+    pub(crate) fn modloader_overlay_target(self, target: &str) -> bool
+    {
+        if !matches!(self, GameAdapterId::GtaSa)
+        {
+            return false;
+        }
+        let normalized = normalize_path(target).to_ascii_lowercase();
+        let first = normalized.split('/').next().unwrap_or("");
+        return matches!(first, "models" | "data" | "text" | "anim" | "audio");
+    }
+
     /// Whether an extension is an installer *package*: the file describes
     /// archive edits a tool must apply, so a readme naming it is a manual
     /// package step, never a loose copy of the folder that holds it.

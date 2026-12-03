@@ -3070,3 +3070,39 @@ Deferred: `bullet_penetration` installs both `Main Files` and
 detection misses the top-level siblings; its stored config is left untouched
 while a general rule for sibling edition folders is designed. Tests 613 unit +
 50 smoke; clippy 0; gate 397.
+
+### F130. Saints Row and SA sweeps; readme asset folders route through ModLoader
+
+Extending the stored-plan sweep to the remaining three profiles: Saints Row 3
+(original) matches 2/2, Saints Row 2 matches 2/4, and SA matches 24/66. The SA
+sweep exposed a safety regression from F129's literal-target change: a readme
+that says "drag models, anim, data folders into your GTA SA directory" was
+planned as copies over the vanilla `models/`, `data/` and `anim/` trees
+(`1499718013_hd_cj`). The manager's SA placement contract is ModLoader, so a
+readme copy of a game asset folder (`models`, `data`, `text`, `anim`, `audio`)
+now resolves through the adapter's loader root:
+`modloader/<package>/<folder>`. The existing multi-folder test was updated to
+assert the loader tree, and the vanilla-tree copy never appears.
+
+SA's remaining differences are the previously explained classes: ModLoader
+package-prefix roots, language-choice selections, live adopted folders, and
+author-folder collapses; those are audited by their own findings (F110, F116,
+F121) rather than refreshed blind. Saints Row 2's two drifts are recorded for
+the next audit: Gentlemen of the Row adds a shaders-fix folder at the root, and
+the full-mod pack's `gamefiles` wrapper flattening changed.
+
+The delegated analysis of `bullet_penetration` pinned the editions bug: its
+`Main Files` / `Minimal Edition` folders are the exact shape
+`mark_shared_payload_options` exists for, but `is_overlay_source` drops
+`Minimal Edition` because its file set is a strict subset of `Main Files` — a
+reduced *edition* is treated as an overlay patch. The proposed general rule
+(recorded for implementation) is: a strict-subset sibling stays an
+alternative, not an overlay, only when it carries an edition/version/
+alternative family marker and the readme presents it as an alternative
+(`Alternately`, `this version`, its own parallel section); subsets named
+Patch/Bonus/Hotfix/Update/Compat/Add-on/Extra remain overlays. Counterexamples
+are pinned in the analysis: improved_animations_pack's per-tree folders,
+fusionfix's cumulative plugins/update trees, Rivers of Blood's "A.oiv and
+B.oiv", and Sprint In Interiors' "GRAB THIS TOO" addendum. The implementation
+and its tests are the next bounded unit; `bullet_penetration` stays untouched
+meanwhile. Tests 613 unit + 50 smoke; clippy 0; gate 397.

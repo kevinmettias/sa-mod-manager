@@ -1076,25 +1076,6 @@ fn readme_instruction_from_line(
         },
     ));
 }
-/// The folder a step header navigated to, used by a line that says only
-/// "drag & drop … into the folder". A line naming an archive is an archive
-/// step and does not borrow this folder destination.
-fn step_folder_target(line: &str, step_folder: Option<&str>) -> Option<String>
-{
-    let lower = line.to_ascii_lowercase();
-    if lower.contains("into the archive")
-    {
-        return None;
-    }
-    let points_at_folder = lower.contains("into the folder")
-        || lower.contains("into that folder")
-        || lower.contains("into this folder");
-    if !points_at_folder
-    {
-        return None;
-    }
-    return step_folder.map(str::to_string);
-}
 
 /// A path target derived from a readme naming the folder itself ("copy the
 /// miura folder to …\dlcpacks") is that folder inside the destination, not its
@@ -1384,6 +1365,16 @@ fn quoted_spans_in_text(text: &str) -> Vec<String>
 /// The package file a quoted file name refers to, preferring a file that
 /// already sits under the instruction's target (the same file name can exist
 /// in TBoGT/ and TLAD/), then the shallowest match.
+fn is_drive_segment(segment: &str) -> bool
+{
+    let mut characters = segment.chars();
+    let letter = characters.next();
+    let colon = characters.next();
+    return letter.is_some_and(|character| character.is_ascii_alphabetic())
+        && colon == Some(':')
+        && characters.next().is_none();
+}
+
 fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) -> Option<String>
 {
     let names = quoted_file_names_in_text(line);
