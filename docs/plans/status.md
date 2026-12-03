@@ -4454,3 +4454,11 @@ says to use `step-choice` or `step-suggest <profile> --apply`. Real V: 120
 undecided targets are now visible (vehiclemodelsets.meta,
 weaponanimations.meta, weapons.meta, handling.meta, vehicles.meta; 115 more).
 Tests 720 unit + 69 smoke; clippy 0; gate 395.
+
+Packages that install nothing are now named: one content scan returns both
+conflict and shadowed-mod data; preflight warns `X currently installs no
+copyable file: all N of its target(s) … (Y wins N)`, the gate conflict rung
+counts and names them, and `conflicts --by-mod` prints the section (JSON
+`shadowed`). Real IV: the two fully shadowed FusionFix variants (148 and 117
+targets); the third, which owns unshared files, is correctly left alone.
+Tests 722 unit + 69 smoke; clippy 0; gate 395.

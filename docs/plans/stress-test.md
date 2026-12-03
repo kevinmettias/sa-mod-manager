@@ -5457,3 +5457,30 @@ undecided targets as `target (providers: …) — suggested: …`, then
 - `handling.meta`, `vehicles.meta`, then `… 115 more undecided …`
 
 Tests 720 unit + 69 smoke; clippy 0; gate 395.
+
+### F238. A package that installs nothing because another mod wins every file was only a win/loss row
+
+GTA IV's `conflicts --by-mod` showed `cm3nxsvk_…: wins 0, loses 148` and
+`gtaiv.eflc.fusionfix: wins 0, loses 117`, but nothing said those two packages
+install nothing. A zero-win row alone cannot say it: `fusion_fix-234-…` also
+wins 0 on shared targets yet owns unshared files, so it does contribute. The
+verdict needs the whole content index, not the conflict list.
+
+One content scan now produces a profile conflict report with both halves:
+the shared conflicts and **shadowed mods** — enabled mods that provide at
+least one copyable target and win none, with no undecided claim among them.
+Protected runtime/save targets and documentation do not count. Preflight now
+warns, for example:
+
+`cm3nxsvk_gtaiv-eflc-fusionfix-512 currently installs no copyable file: all
+148 of its target(s) are also provided by a higher-priority mod
+(gtaiv.eflc.fusionfix-v5.1.2 wins 148). Enable only one or reorder them.`
+
+The gate's conflict rung counts them (`2 package(s) install no copyable
+file`) and names each (`… installs nothing: 148 target(s), … wins 148`);
+`conflicts --by-mod` prints the same section and `--json` carries `shadowed`.
+The detector leaves `fusion_fix-234-…` alone because it has unshared files,
+and an undecided winner claim is left to the conflict report rather than
+called shadowing.
+
+Tests 722 unit + 69 smoke; clippy 0; gate 395.

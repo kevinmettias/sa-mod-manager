@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, BTreeSet, DeployEvidence, Path, SavePolicyOverrides, Serialize,
     collect_declared_requirements, collect_bootstrap_plan,
-    collect_profile_conflicts, latest_deploy_evidence, profile_manifest_hash, read_deploy_history,
+    collect_profile_conflict_report, latest_deploy_evidence, profile_manifest_hash, read_deploy_history,
     suggest_step_choices,
     read_mod_config_json, read_run_outcome_for_journal, resolve_save_policy,
     state_directory, unix_now,
@@ -425,7 +425,7 @@ fn collect_conflict_item(
     items: &mut Vec<GateItem>,
 ) -> Result<(), AppError>
 {
-    let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    let report = collect_profile_conflict_report(game_root, profile_name)?;
     // External-tool steps write inside archives, so a profile can have no file
     // conflicts while a hundred declared targets are still undecided; the gate
     // must not call that resolved, and it names the targets and the decision
@@ -435,15 +435,18 @@ fn collect_conflict_item(
     // save data) or a documentation-only file is not an unresolved overwrite:
     // neither holds the gate at attention on its own, but both stay named in
     // the detail so nothing disappears silently.
-    let copyable: Vec<&crate::workspace::compat::ProfileConflict> = conflicts
+    let copyable: Vec<&crate::workspace::compat::ProfileConflict> = report
+        .conflicts
         .iter()
         .filter(|conflict| conflict.protected.is_none() && !conflict.documentation)
         .collect();
-    let protected = conflicts
+    let protected = report
+        .conflicts
         .iter()
         .filter(|conflict| conflict.protected.is_some())
         .count();
-    let documentation = conflicts
+    let documentation = report
+        .conflicts
         .iter()
         .filter(|conflict| conflict.documentation)
         .count();
@@ -474,6 +477,13 @@ fn collect_conflict_item(
             "; record each with `step-choice` or accept all with `step-suggest {profile_name} --apply`"
         ));
     }
+    if !report.shadowed.is_empty()
+    {
+        detail.push_str(&format!(
+            "; {} package(s) install no copyable file",
+            report.shadowed.len()
+        ));
+    }
     let mut evidence = capped_evidence(
         copyable
             .iter()
@@ -483,6 +493,20 @@ fn collect_conflict_item(
         "conflicting target(s); run `conflicts` for the full list",
     );
     evidence.extend(step_suggestion_evidence(&steps.suggestions, 5));
+    evidence.extend(capped_evidence(
+        report
+            .shadowed
+            .iter()
+            .map(|shadowed| {
+                format!(
+                    "{} installs nothing: {} target(s), {} wins {}",
+                    shadowed.mod_id, shadowed.provided, shadowed.winner, shadowed.won_by_winner
+                )
+            })
+            .collect(),
+        5,
+        "shadowed package(s); run `conflicts --by-mod` for the full list",
+    ));
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),

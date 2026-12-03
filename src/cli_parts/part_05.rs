@@ -678,6 +678,20 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
             entry.mod_id, entry.wins, entry.losses
         );
     }
+    if !report.shadowed.is_empty()
+    {
+        println!(
+            "{} mod(s) install no copyable file (every target they provide is won by another mod):",
+            report.shadowed.len()
+        );
+        for shadowed in &report.shadowed
+        {
+            println!(
+                "  {}: {} target(s), {} wins {}",
+                shadowed.mod_id, shadowed.provided, shadowed.winner, shadowed.won_by_winner
+            );
+        }
+    }
     if !report.pairs.is_empty()
     {
         println!(

@@ -289,13 +289,20 @@ pub(crate) fn preflight_profile_verified(
     }
     // File-overwrite reporting is adapter-neutral (GTA IV overlays and Saints
     // Row loose files conflict the same way), so it runs for every install.
-    match super::compat::collect_profile_conflicts(game_root, profile_name)
+    match super::compat::collect_profile_conflict_report(game_root, profile_name)
     {
-        Ok(conflicts) if !conflicts.is_empty() =>
+        Ok(report) if !report.conflicts.is_empty() || !report.shadowed.is_empty() =>
         {
             outcome
                 .warnings
-                .extend(super::compat::file_conflict_warnings(&conflicts));
+                .extend(super::compat::file_conflict_warnings(&report.conflicts));
+            for shadowed in &report.shadowed
+            {
+                outcome.warnings.push(format!(
+                    "{} currently installs no copyable file: all {} of its target(s) are also provided by a higher-priority mod ({} wins {}). Enable only one or reorder them.",
+                    shadowed.mod_id, shadowed.provided, shadowed.winner, shadowed.won_by_winner
+                ));
+            }
         }
         Ok(_) => {}
         Err(err) => outcome.warnings.push(format!(

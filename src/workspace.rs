@@ -105,7 +105,7 @@ pub(crate) use compat::{
     collect_bootstrap_collisions,
     BootstrapCollision,
     collect_manual_step_targets,
-    collect_profile_conflicts, collect_mod_conflict_summary,
+    collect_profile_conflicts, collect_profile_conflict_report, collect_mod_conflict_summary,
     CrossKindCollision,
     ModConflictReport, prefer_conflict_copy,
     losing_differences_for_mod, single_value_patch_document, clear_step_choice,

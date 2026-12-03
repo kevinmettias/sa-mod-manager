@@ -399,6 +399,31 @@ pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> 
         .cloned();
 }
 
+/// One enabled mod whose copyable files all lose to another mod: it currently
+/// installs no game file through a run. A duplicate or older import left
+/// enabled beside its successor is the common cause; the remedy is to disable
+/// one or move it, not to change what a run copies.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ShadowedMod
+{
+    pub(crate) mod_id: String,
+    /// Copyable targets it provides (protected and documentation excluded).
+    pub(crate) provided: usize,
+    /// The mod that wins the most of them.
+    pub(crate) winner: String,
+    pub(crate) won_by_winner: usize,
+}
+
+/// The whole profile conflict picture from one content scan: the shared targets
+/// and the mods that contribute nothing because every target they provide is
+/// won elsewhere.
+#[derive(Clone, Debug)]
+pub(crate) struct ProfileConflictReport
+{
+    pub(crate) conflicts: Vec<ProfileConflict>,
+    pub(crate) shadowed: Vec<ShadowedMod>,
+}
+
 /// Files two or more enabled mods share. Used by preflight so a run reports
 /// what it will land before copying anything; identity (byte-identical copies)
 /// is proven separately by `conflicts --diff`. A shared target a run never
@@ -408,6 +433,14 @@ pub(crate) fn collect_profile_conflicts(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<Vec<ProfileConflict>, AppError>
+{
+    return Ok(collect_profile_conflict_report(game_root, profile_name)?.conflicts);
+}
+
+pub(crate) fn collect_profile_conflict_report(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ProfileConflictReport, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
@@ -434,7 +467,99 @@ pub(crate) fn collect_profile_conflicts(
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
-    return Ok(conflicts);
+    let shadowed = shadowed_mods(&index.entries, &winners, adapter);
+    return Ok(ProfileConflictReport {
+        conflicts,
+        shadowed,
+    });
+}
+
+/// A mod is shadowed when it provides at least one copyable target and wins
+/// none of them, with no undecided claim among them: something else lands
+/// every file it offers. Sole-provider targets count as wins, so a mod with any
+/// unshared content is not reported.
+fn is_copyable_target(adapter: Option<GameAdapterId>, target: &str) -> bool
+{
+    let protected = protected_target_kind(adapter, target).is_some();
+    return !protected && !documentation_target(target);
+}
+
+fn shadowed_mods(
+    entries: &[ContentEntry],
+    winners: &BTreeMap<String, String>,
+    adapter: Option<GameAdapterId>,
+) -> Vec<ShadowedMod>
+{
+    let mut provided: BTreeMap<String, usize> = BTreeMap::new();
+    let mut won: BTreeMap<String, usize> = BTreeMap::new();
+    let mut undecided: BTreeMap<String, usize> = BTreeMap::new();
+    let mut winner_counts: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    for entry in entries
+    {
+        if !is_copyable_target(adapter, &entry.target)
+        {
+            continue;
+        }
+        for provider in &entry.providers
+        {
+            *provided.entry(provider.clone()).or_default() += 1;
+        }
+        let claims = winner_claims(winners, &entry.target);
+        match pick_effective_winner(&entry.providers, &claims)
+        {
+            Some(winner) =>
+            {
+                *won.entry(winner.clone()).or_default() += 1;
+                for provider in &entry.providers
+                {
+                    *winner_counts
+                        .entry(provider.clone())
+                        .or_default()
+                        .entry(winner.clone())
+                        .or_default() += 1;
+                }
+            }
+            None =>
+            {
+                for provider in &entry.providers
+                {
+                    *undecided.entry(provider.clone()).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut shadowed = Vec::new();
+    for (mod_id, count) in &provided
+    {
+        let has_win = won.get(mod_id).copied().unwrap_or(0) > 0;
+        let has_undecided = undecided.get(mod_id).copied().unwrap_or(0) > 0;
+        let contributes_something = *count > 0 && !has_win && !has_undecided;
+        if !contributes_something
+        {
+            continue;
+        }
+        let Some((winner, won_by_winner)) = winner_counts.get(mod_id).and_then(|counts| {
+            counts
+                .iter()
+                .max_by(|left, right| left.1.cmp(right.1).then_with(|| right.0.cmp(left.0)))
+        }) else
+        {
+            continue;
+        };
+        shadowed.push(ShadowedMod {
+            mod_id: mod_id.clone(),
+            provided: *count,
+            winner: winner.clone(),
+            won_by_winner: *won_by_winner,
+        });
+    }
+    shadowed.sort_by(|left, right| {
+        right
+            .provided
+            .cmp(&left.provided)
+            .then_with(|| left.mod_id.cmp(&right.mod_id))
+    });
+    return shadowed;
 }
 
 /// Classify a shared target an ordinary run never copies: the game executable
@@ -595,6 +720,9 @@ pub(crate) struct ModConflictReport
     /// Runtime-layer files more than one enabled mod ships.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) bootstrap: Vec<BootstrapCollision>,
+    /// Enabled mods whose every copyable target is won by another mod.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) shadowed: Vec<ShadowedMod>,
 }
 
 pub(crate) fn collect_mod_conflict_summary(
@@ -602,16 +730,17 @@ pub(crate) fn collect_mod_conflict_summary(
     profile_name: &str,
 ) -> Result<ModConflictReport, AppError>
 {
-    let conflicts = collect_profile_conflicts(game_root, profile_name)?;
+    let report = collect_profile_conflict_report(game_root, profile_name)?;
     let steps = suggest_step_choices(game_root, profile_name)?;
     let cross_kind = collect_cross_kind_collisions(game_root, profile_name)?;
     let bootstrap = collect_bootstrap_collisions(game_root, profile_name)?;
     return Ok(ModConflictReport {
-        mods: summarize_conflicts(&conflicts),
-        pairs: summarize_conflict_pairs(&conflicts),
+        mods: summarize_conflicts(&report.conflicts),
+        pairs: summarize_conflict_pairs(&report.conflicts),
         steps: summarize_step_suggestions(&steps),
         cross_kind,
         bootstrap,
+        shadowed: report.shadowed,
     });
 }
 
@@ -4118,5 +4247,51 @@ mod asset_conflict_tests
             "an unknown adapter declares no asset families"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}
+
+#[cfg(test)]
+mod shadowed_mod_tests
+{
+    use super::*;
+
+    fn entry(target: &str, providers: &[&str]) -> ContentEntry
+    {
+        return ContentEntry {
+            target: target.to_string(),
+            category: ContentCategory::Data,
+            providers: providers.iter().map(|id| id.to_string()).collect(),
+        };
+    }
+
+    #[test]
+    fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
+    {
+        let entries = [
+            entry("a.dat", &["old", "new"]),
+            entry("b.dat", &["old", "new"]),
+            entry("unique.dat", &["partial", "new"]),
+            entry("solo.dat", &["partial"]),
+            entry("readme.txt", &["old", "new"]),
+        ];
+        let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None);
+        assert_eq!(shadowed.len(), 1, "only `old` wins nothing: {shadowed:?}");
+        assert_eq!(shadowed[0].mod_id, "old");
+        assert_eq!(shadowed[0].provided, 2, "documentation does not count");
+        assert_eq!(shadowed[0].winner, "new");
+        assert_eq!(shadowed[0].won_by_winner, 2);
+    }
+
+    #[test]
+    fn a_mod_with_an_undecided_claim_is_not_called_shadowed()
+    {
+        let entries = [entry("a.dat", &["old", "new"])];
+        let mut winners = BTreeMap::new();
+        winners.insert("a.dat".to_string(), "old".to_string());
+        winners.insert("*.dat".to_string(), "new".to_string());
+        assert!(
+            shadowed_mods(&entries, &winners, None).is_empty(),
+            "conflicting winner claims are a different problem, not shadowing"
+        );
     }
 }
