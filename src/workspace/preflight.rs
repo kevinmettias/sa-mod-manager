@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use crate::game::ContentHazardKind;
+use crate::workspace::declared_preflight::push_declared_findings;
 
 /// The result of checking a profile before any mutation. Blockers stop the
 /// action unless `--force`; with force they become recorded overrides.
@@ -628,27 +629,6 @@ fn push_stale_step_choice_warning(
     ));
 }
 
-/// Package-declared dependencies (Fabric/Forge `depends`/`breaks`) are checked
-/// for every adapter: an enabled mod whose mandatory requirement no imported
-/// mod provides cannot work, and one whose provider is merely disabled is a
-/// one-command fix.
-fn push_declared_findings(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
-{
-    match collect_declared_requirements(game_root, profile_name)
-    {
-        Ok(requirements) =>
-        {
-            for requirement in &requirements
-            {
-                record_declared_finding(outcome, requirement);
-            }
-        }
-        Err(err) => outcome.warnings.push(format!(
-            "declared package dependencies could not be evaluated: {err}"
-        )),
-    }
-}
-
 /// Words too generic to identify a mod in an author's incompatibility line;
 /// matching them would warn about unrelated mods.
 const GENERIC_README_CONFLICT_WORDS: [&str; 21] = [
@@ -803,37 +783,6 @@ fn tokens_mentioned_in_line(line: &str, haystack: &str, subject_tokens: &BTreeSe
                 && !subject_tokens.contains(token)
                 && words.contains(token)
         });
-}
-
-fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &DeclaredRequirement)
-{
-    match requirement.status.as_str()
-    {
-        DECLARED_STATUS_MISSING =>
-        {
-            outcome.blockers.push(format!(
-                "{} declares required dependency `{}` ({}), which no imported or enabled mod provides",
-                requirement.dependent, requirement.dependency, requirement.evidence
-            ));
-        }
-        DECLARED_STATUS_AVAILABLE =>
-        {
-            let provider = requirement.provider.as_deref().unwrap_or("an imported mod");
-            outcome.warnings.push(format!(
-                "{} declares required dependency `{}`, provided by imported mod `{provider}` but not enabled; run `deps --satisfy`",
-                requirement.dependent, requirement.dependency
-            ));
-        }
-        DECLARED_STATUS_CONFLICTING =>
-        {
-            let provider = requirement.provider.as_deref().unwrap_or("another mod");
-            outcome.blockers.push(format!(
-                "{} declares a conflict with `{}`, provided by enabled mod `{provider}` ({}); disable one of them",
-                requirement.dependent, requirement.dependency, requirement.evidence
-            ));
-        }
-        _ => {}
-    }
 }
 
 /// An enabled mod with nothing a run can deploy is invisible: no roots and no

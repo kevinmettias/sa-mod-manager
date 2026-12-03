@@ -10,6 +10,7 @@ mod compose;
 mod cleo_diagnostics;
 mod content_identity;
 mod declared_dependencies;
+mod declared_preflight;
 mod dependencies;
 mod dev_link;
 mod doctor;
@@ -117,6 +118,7 @@ pub(crate) use compat::{
 pub(crate) use content_identity::{hash_tree, sha256_file};
 pub(crate) use declared_dependencies::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+    DECLARED_STATUS_VERSION_MISMATCH,
     DeclaredRequirement, DeclaredSatisfyReport, collect_declared_requirements,
     satisfy_declared_dependencies,
 };

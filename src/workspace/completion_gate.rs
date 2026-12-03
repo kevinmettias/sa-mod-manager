@@ -6,6 +6,7 @@ use crate::prelude::{
 };
 use crate::prelude::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+    DECLARED_STATUS_VERSION_MISMATCH,
 };
 use crate::workspace::{collect_doctor_report, load_profile_for_edit, preflight_profile};
 
@@ -290,11 +291,16 @@ fn collect_dependency_item(
         .iter()
         .filter(|requirement| requirement.status == DECLARED_STATUS_CONFLICTING)
         .count();
+    let mismatched = requirements
+        .iter()
+        .filter(|requirement| requirement.status == DECLARED_STATUS_VERSION_MISMATCH)
+        .count();
     let available = requirements
         .iter()
         .filter(|requirement| requirement.status == DECLARED_STATUS_AVAILABLE)
         .count();
-    let status = if missing > 0 || conflicting > 0
+    let unsatisfied = missing > 0 || conflicting > 0 || mismatched > 0;
+    let status = if unsatisfied
     {
         GateStatus::Blocked
     }
@@ -311,7 +317,7 @@ fn collect_dependency_item(
         title: "Mandatory dependencies validated".to_string(),
         status,
         detail: format!(
-            "{} declared; {missing} missing, {conflicting} conflicting, {available} imported but disabled",
+            "{} declared; {missing} missing, {conflicting} conflicting, {mismatched} version-mismatched, {available} imported but disabled",
             requirements.len()
         ),
         evidence: requirements
@@ -319,6 +325,7 @@ fn collect_dependency_item(
             .filter(|requirement| {
                 requirement.status == DECLARED_STATUS_MISSING
                     || requirement.status == DECLARED_STATUS_CONFLICTING
+                    || requirement.status == DECLARED_STATUS_VERSION_MISMATCH
             })
             .take(5)
             .map(|requirement| {

@@ -11,6 +11,7 @@ mod path;
 mod readme_markers;
 mod text_diff;
 mod text_encoding;
+mod version;
 
 pub(crate) use archive::{
     ExtractBudget, collect_files_recursive, copy_tree_contents, extract_archive_entry_to_file,
@@ -46,3 +47,4 @@ pub(crate) use text_encoding::{
     TextEncoding, decode_text_with_encoding, encode_text_strict,
     read_text_any_encoding, read_text_any_encoding_capped, read_text_keeping_lines,
 };
+pub(crate) use version::version_satisfies;

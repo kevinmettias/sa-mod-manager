@@ -1,7 +1,7 @@
 use crate::model::{
     AppError, DeclaredDependency, ModConfigJson, PackageMetadata, ProfileJson, ProfileModEntry,
 };
-use crate::parsing::{ecosystem_platform_dependencies, read_mod_config_json};
+use crate::parsing::{ecosystem_platform_dependencies, read_mod_config_json, version_satisfies};
 use crate::reporting::state_directory;
 use crate::workspace::{
     MatchableMod, load_profile_for_edit, match_mods, matchable_for, write_profile_json,
@@ -22,6 +22,8 @@ pub(crate) const DECLARED_STATUS_SATISFIED: &str = "satisfied";
 pub(crate) const DECLARED_STATUS_AVAILABLE: &str = "available";
 pub(crate) const DECLARED_STATUS_MISSING: &str = "missing";
 pub(crate) const DECLARED_STATUS_CONFLICTING: &str = "conflicting";
+/// The provider is enabled but declares a version the requirement rejects.
+pub(crate) const DECLARED_STATUS_VERSION_MISMATCH: &str = "version-mismatch";
 /// The dependency is a loader/runtime the ecosystem supplies itself.
 pub(crate) const DECLARED_STATUS_PLATFORM: &str = "platform";
 
@@ -55,6 +57,10 @@ pub(crate) struct DeclaredRequirement
     /// Enabled provider mod id, or an imported-but-disabled provider id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) provider: Option<String>,
+    /// Version the provider's metadata declares for this dependency, when it
+    /// was readable and comparable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) provider_version: Option<String>,
     pub(crate) provider_enabled: bool,
     /// One of the `DECLARED_STATUS_*` values.
     pub(crate) status: String,
@@ -98,9 +104,11 @@ pub(crate) fn collect_declared_requirements(
         .collect();
     let library = library_configs(game_root);
     let matchable = library_matchable(&profile, &library);
+    let versions = provider_versions(&library);
     let scope = DependencyScope {
         matchable: &matchable,
         enabled: &enabled,
+        versions: &versions,
     };
     let mut requirements = Vec::new();
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
@@ -271,13 +279,77 @@ struct DependencyScope<'a>
 {
     matchable: &'a [MatchableMod],
     enabled: &'a BTreeSet<String>,
+    versions: &'a [ProviderVersion],
+}
+
+/// One metadata document's own version for one of its declared ids.
+struct ProviderVersion
+{
+    format: String,
+    /// The ecosystem id the document declares, lowercased for matching.
+    id: String,
+    /// The manager's library id for the package carrying the document.
+    mod_id: String,
+    version: String,
+}
+
+fn provider_versions(library: &[ModConfigJson]) -> Vec<ProviderVersion>
+{
+    let mut versions = Vec::new();
+    for config in library
+    {
+        for metadata in &config.package_metadata
+        {
+            let Some(id) = &metadata.id else
+            {
+                continue;
+            };
+            let Some(version) = &metadata.version else
+            {
+                continue;
+            };
+            versions.push(ProviderVersion {
+                format: metadata.format.clone(),
+                id: id.to_ascii_lowercase(),
+                mod_id: config.id.clone(),
+                version: version.clone(),
+            });
+        }
+    }
+    return versions;
+}
+
+/// The provider's version for `dependency_id`, read from metadata of the same
+/// ecosystem. The ecosystem id is the primary match (a package can declare
+/// several ids); the library id is the fallback when the provider document does
+/// not name the dependency itself.
+fn provider_version<'a>(
+    versions: &'a [ProviderVersion],
+    format: &str,
+    dependency_id: &str,
+    provider_id: &str,
+) -> Option<&'a str>
+{
+    let dependency_id = dependency_id.to_ascii_lowercase();
+    let by_id = versions
+        .iter()
+        .find(|row| row.format == format && row.id == dependency_id);
+    if let Some(row) = by_id
+    {
+        return Some(row.version.as_str());
+    }
+    let by_mod = versions
+        .iter()
+        .find(|row| row.format == format && row.mod_id == provider_id);
+    return by_mod.map(|row| row.version.as_str());
 }
 
 /// Where a declared dependency was found: the providing mod if any, whether it
-/// is enabled, and the resulting status.
+/// is enabled, its declared version when known, and the resulting status.
 struct DeclaredMatch
 {
     provider: Option<String>,
+    provider_version: Option<String>,
     provider_enabled: bool,
     status: &'static str,
 }
@@ -305,6 +377,7 @@ fn evaluate_declared(
             {
                 DeclaredMatch {
                     provider: Some(provider),
+                    provider_version: None,
                     provider_enabled: true,
                     status: DECLARED_STATUS_SATISFIED,
                 }
@@ -313,6 +386,7 @@ fn evaluate_declared(
             {
                 DeclaredMatch {
                     provider: Some(provider),
+                    provider_version: None,
                     provider_enabled: false,
                     status: DECLARED_STATUS_AVAILABLE,
                 }
@@ -321,6 +395,7 @@ fn evaluate_declared(
             {
                 DeclaredMatch {
                     provider: None,
+                    provider_version: None,
                     provider_enabled: false,
                     status: DECLARED_STATUS_PLATFORM,
                 }
@@ -329,10 +404,12 @@ fn evaluate_declared(
             {
                 DeclaredMatch {
                     provider: None,
+                    provider_version: None,
                     provider_enabled: false,
                     status: DECLARED_STATUS_MISSING,
                 }
             };
+            let matched = apply_version_constraint(matched, metadata, dependency, scope);
             Some(requirement_row(dependent, metadata, dependency, matched))
         }
         // A declared conflict only matters when the conflicting provider is
@@ -341,6 +418,7 @@ fn evaluate_declared(
         {
             let matched = DeclaredMatch {
                 provider: Some(enabled_provider?),
+                provider_version: None,
                 provider_enabled: true,
                 status: DECLARED_STATUS_CONFLICTING,
             };
@@ -348,6 +426,43 @@ fn evaluate_declared(
         }
         _ => None,
     }
+}
+
+/// A mandatory requirement can name a version predicate (`>=1.2`,
+/// `[1.20,1.21)`, `1.2.x`). When the enabled provider declares a comparable
+/// version that the predicate rejects, the requirement is a mismatch rather
+/// than satisfied. Unknown shapes (a branch name, a pre-release suffix) leave
+/// the status alone: the evaluator never guesses.
+fn apply_version_constraint(
+    mut matched: DeclaredMatch,
+    metadata: &PackageMetadata,
+    dependency: &DeclaredDependency,
+    scope: &DependencyScope<'_>,
+) -> DeclaredMatch
+{
+    if !matched.provider_enabled
+    {
+        return matched;
+    }
+    let Some(provider) = matched.provider.clone() else
+    {
+        return matched;
+    };
+    let Some(requirement) = dependency.version.as_deref() else
+    {
+        return matched;
+    };
+    let known = provider_version(scope.versions, &metadata.format, &dependency.id, &provider);
+    let Some(known) = known else
+    {
+        return matched;
+    };
+    matched.provider_version = Some(known.to_string());
+    if version_satisfies(requirement, known) == Some(false)
+    {
+        matched.status = DECLARED_STATUS_VERSION_MISMATCH;
+    }
+    return matched;
 }
 
 fn requirement_row(
@@ -365,6 +480,7 @@ fn requirement_row(
         mandatory: dependency.mandatory,
         evidence: metadata.source.clone(),
         provider: matched.provider,
+        provider_version: matched.provider_version,
         provider_enabled: matched.provider_enabled,
         status: matched.status.to_string(),
     };
@@ -419,6 +535,8 @@ mod tests
         metadata_id: &'a str,
         format: &'a str,
         depends: &'a [&'a str],
+        /// `requires` entries carrying a version predicate.
+        versioned_depends: &'a [(&'a str, &'a str)],
         breaks: &'a [&'a str],
     }
 
@@ -429,6 +547,7 @@ mod tests
             metadata_id,
             format: "fabric",
             depends,
+            versioned_depends: &[],
             breaks,
         };
         write_mod_fixture(root, id, &fixture);
@@ -442,6 +561,19 @@ mod tests
                 .depends
                 .iter()
                 .map(|dependency| declared("requires", dependency)),
+        );
+        dependencies.extend(
+            fixture
+                .versioned_depends
+                .iter()
+                .map(|(dependency, version)| {
+                    serde_json::json!({
+                        "id": dependency,
+                        "kind": "requires",
+                        "mandatory": true,
+                        "version": version,
+                    })
+                }),
         );
         dependencies.extend(
             fixture
@@ -555,6 +687,7 @@ mod tests
             metadata_id: "app",
             format: "forge",
             depends: &["forge", "minecraft", "fabricloader"],
+            versioned_depends: &[],
             breaks: &[],
         };
         write_mod_fixture(&root, "app", &fixture);
@@ -570,6 +703,52 @@ mod tests
             DECLARED_STATUS_MISSING,
             "another ecosystem's loader is not platform"
         );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_version_predicate_decides_whether_the_provider_satisfies()
+    {
+        let root = fixture_root();
+        let fixture = DeclaredFixture {
+            metadata_id: "app",
+            format: "fabric",
+            depends: &[],
+            versioned_depends: &[
+                ("librarymod", ">=1.0"),
+                ("librarymod", ">=2.0"),
+                ("librarymod", "git"),
+            ],
+            breaks: &[],
+        };
+        write_mod_fixture(&root, "app", &fixture);
+        write_mod(&root, "library", "librarymod", &[], &[]);
+        write_profile_row(&root, "app", true);
+        write_profile_row(&root, "library", true);
+        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let status_for = |predicate: &str| -> &str {
+            &requirements
+                .iter()
+                .find(|requirement| requirement.version.as_deref() == Some(predicate))
+                .expect("versioned requirement")
+                .status
+        };
+        assert_eq!(status_for(">=1.0"), DECLARED_STATUS_SATISFIED);
+        assert_eq!(
+            status_for(">=2.0"),
+            DECLARED_STATUS_VERSION_MISMATCH,
+            "the provider's 1.0.0 does not satisfy >=2.0"
+        );
+        assert_eq!(
+            status_for("git"),
+            DECLARED_STATUS_SATISFIED,
+            "a predicate that cannot be compared is not a mismatch"
+        );
+        let mismatch = requirements
+            .iter()
+            .find(|requirement| requirement.version.as_deref() == Some(">=2.0"))
+            .expect("mismatch row");
+        assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0"));
         crate::test_support::remove_fixture_tree(&root);
     }
 

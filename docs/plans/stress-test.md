@@ -4719,3 +4719,37 @@ Unit tests cover the table and a Forge document requiring `fabricloader`
 (missing) alongside `forge`/`minecraft` (platform).
 
 Tests 679 unit + 69 smoke; clippy 0; gate 397.
+
+### F204. Version predicates were ignored when a provider was enabled
+
+Review §5.4 names the version-aware dependency solver as its largest gap:
+declared requirements already carried a `version`, but `evaluate_declared`
+marked any enabled provider `satisfied`. A Fabric `depends {"fabric-api":
+">=2.0"}` against a provider that declares `1.0.0` (or a Forge range
+`[1.20,1.21)` against 1.19.4) was reported as satisfied.
+
+`parsing::version_satisfies` now compares dotted numeric versions — `1.10` is
+newer than `1.9`, and `1.2` equals `1.2.0` — and understands the predicate
+shapes package metadata actually uses: comparison terms (`>=`, `<=`, `>`, `<`,
+`=`), tilde and caret ranges, `1.2.x`/`*` wildcards, space-separated
+conjunctions, `||` alternatives, and Maven ranges (`[1.20,1.21)`, open ends,
+`[1.20]`). A shape it cannot read (a branch name, a pre-release suffix) returns
+unknown, so the evaluator never claims a mismatch it cannot prove.
+
+The provider's version comes from metadata of the same ecosystem (the declared
+ecosystem id first, the library id as fallback); a comparable rejection becomes
+the `version-mismatch` status with the provider's version on the row. Preflight
+blocks a mandatory mismatch naming both versions, and the completion gate counts
+it with missing/conflicting requirements. Non-comparable predicates keep the
+previous status.
+
+The declared-dependency preflight findings moved to
+`workspace/declared_preflight.rs` so `preflight.rs` returns under its
+1500-line cap (1508 → 1444), and the new status keeps the dispatch arms short.
+Unit tests cover numeric ordering, conjunctions/alternatives, tilde/caret/
+wildcards, Maven inclusivity at both ends, unknown shapes, the ecosystem-scoped
+provider version, and the blocker text. Real profiles declare no package
+dependencies (`deps --declared` on GTA V and SA prints none), so no stored
+status changed.
+
+Tests 686 unit + 69 smoke; clippy 0; gate 397.

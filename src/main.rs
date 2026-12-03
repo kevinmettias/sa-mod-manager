@@ -161,6 +161,7 @@ mod prelude
         collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,
         collect_declared_requirements, satisfy_declared_dependencies,
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+        DECLARED_STATUS_VERSION_MISMATCH,
         DeclaredRequirement, DeclaredSatisfyReport,
         print_dependencies, OivExportRequest, inspect_oiv_package, oiv_target_label,
         write_catalog_template,

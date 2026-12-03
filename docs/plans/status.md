@@ -4250,3 +4250,11 @@ Platform dependency ids now come from the declaring metadata's ecosystem
 generic evaluator, so a Forge document requiring `fabricloader` is missing, not
 platform. Coverage: table test plus a cross-ecosystem requirement test. Tests
 679 unit + 69 smoke; clippy 0; gate 397.
+
+Declared dependency versions are checked: `version_satisfies` understands
+Fabric predicates and Maven ranges, an enabled provider whose declared version
+fails becomes `version-mismatch`, preflight blocks it naming both versions, and
+the gate counts it. Unknown shapes never claim a mismatch; real profiles declare
+no package dependencies. Declared preflight findings moved to
+`workspace/declared_preflight.rs` (preflight 1508 → 1444 lines). Tests 686 unit
++ 69 smoke; clippy 0; gate 397.
