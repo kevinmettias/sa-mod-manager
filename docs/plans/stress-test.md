@@ -3660,6 +3660,37 @@ demand a re-import for configs whose source is a live folder. Tests would cover
 the metadata-preserving merge, the relocation refusal, no library writes, and
 the identity/no-copy run behaviour.
 
+### Proposed. Load-order audit (not implemented)
+
+A read-only audit of the solver and the external formats found the tooling
+credible but weaker than LOOT/MO2 in four areas. Two defects were confirmed in
+the code: `solve_load_order` appends every node Kahn leaves unemitted to
+`cycle`, so nodes merely downstream of a cycle are reported as cycle members,
+and constraints are pushed to `applied` before the cycle is known, so an edge
+out of a cycle can be reported applied while the emitted order violates it.
+Separately, Bethesda `plugins.txt` unprefixed lines parse as "no marker", and
+activation never deactivates them, so importing a real list with
+`--apply-activation` cannot disable an unstarred plugin.
+
+The rest of the audit, to verify and implement in later units: MO2 disabled
+entries lose their slots and `_separator` lines are ordinary unmatched entries
+(neither imported nor exported); LOOT puts only explicitly listed plugins in
+the default group, so `default after [group]` does not reach unlisted mods, and
+unknown groups are skipped silently; the LOOT reader lacks the list importer's
+BOM strip and does not support anchors/`common`; imported LOOT edges are
+one-shot and a later `--apply` can violate them; `req` is treated as ordering
+only. For the GTA/SR phases, where no LOOT vocabulary exists, the largest
+missing capability is profile-scoped user rules (before/after between mod ids)
+consumed by the solver, conflict-derived edges so a preferred conflict pair
+survives a later solve, and catalog rules no longer gated to SA.
+
+Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
+statuses, (2) a real Bethesda format mode with activation-aware export, (3)
+MO2 disabled-position and separator fidelity, (4) LOOT default-group coverage
+and unmatched-group reports, (5) composable or persisted LOOT edges, (6)
+user-authored and conflict-derived ordering. Every item is coverable by a
+unit test plus a smoke round trip; none is implemented yet.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -3884,3 +3884,10 @@ instead of silently absent; V/IV/SR3 have none. Re-swept after the readme
 changes: V 33/33, IV 36/36 stress entries (its 37th mod is save data, kept out
 of the profile), SR2 4/4, SR3 original 2/2, SA 49/65. Tests 627 unit + 53
 smoke; clippy 0; gate 397.
+
+A read-only load-order audit is recorded with two verified defects (cycle
+diagnostics absorb downstream nodes and can mark violated edges applied;
+Bethesda `plugins.txt` unprefixed lines cannot be deactivated) and ranked next
+steps covering MO2 disabled/separator fidelity, LOOT default-group coverage,
+composable LOOT edges, and profile-scoped user rules for GTA/SR. Nothing from
+that audit is implemented yet.
