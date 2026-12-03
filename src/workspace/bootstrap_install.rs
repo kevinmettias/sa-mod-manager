@@ -579,7 +579,9 @@ fn undo_actions(undo: Vec<UndoAction>)
 mod tests
 {
     use super::*;
+    use crate::test_support::remove_fixture_tree;
     use std::env;
+
 
     fn fixture(name: &str) -> (PathBuf, PathBuf)
     {
@@ -625,7 +627,7 @@ mod tests
             .join("bootstrap-installs")
             .join("m.json")
             .exists());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -645,7 +647,7 @@ mod tests
             fs::read(root.join("d3d9.dll")).expect("read restored"),
             b"original"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -661,7 +663,7 @@ mod tests
             fs::read(root.join("loader.asi")).expect("read tampered"),
             b"tampered"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -682,7 +684,7 @@ mod tests
             fs::read(root.join("loader.asi")).expect("read unchanged"),
             b"loader"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -703,7 +705,7 @@ mod tests
         fs::remove_file(root.join("loader.asi")).expect("remove fixture");
         let statuses = collect_bootstrap_installs(&root);
         assert_eq!(statuses[0].missing, 1);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -747,7 +749,7 @@ mod tests
             let name = entry.file_name().to_string_lossy().to_string();
             assert!(!name.ends_with(".sa-tmp"), "staging file left behind: {name}");
         }
-        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        remove_fixture_tree(&root);
     }
 
     #[test]
@@ -791,6 +793,6 @@ mod tests
         install_bootstrap(&root, "m2", false).expect("install second provider");
         assert_eq!(fs::read(root.join("loader.asi")).expect("read"), b"second");
         uninstall_bootstrap(&root, "m2", false).expect("uninstall second provider");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture_tree(&root);
     }
 }

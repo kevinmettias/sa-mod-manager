@@ -4210,3 +4210,9 @@ value ends at a whitespace-preceded `//`, `;`, or `# ` marker, while a colour
 like `#FF00FF` stays data. Stripping 30 `#` notes from Atmosphere's
 Enhance ParticleTXD.ini and 7 `;` notes from RagDoll_physics.ini now yields
 "no differences". Tests 672 unit + 69 smoke; clippy 0; gate 397.
+
+Unit tests remove fixture trees through one `test_support::remove_fixture_tree`
+helper that retries briefly for the Windows DirectoryNotEmpty race that
+intermittently failed `copy_journal` and `bootstrap_install` cleanup; the
+existing inline retry and both modules' duplicated helpers are gone. Gate
+stays 397. Tests 672 unit + 69 smoke; clippy 0.

@@ -10,6 +10,8 @@ mod parsing;
 mod planning;
 mod reporting;
 mod settings;
+#[cfg(test)]
+mod test_support;
 mod ui;
 mod workspace;
 
