@@ -315,7 +315,11 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     else
     {
         println!("profile: {profile}");
-        println!("{} file conflict(s):", conflicts.len());
+        let protected = conflicts
+            .iter()
+            .filter(|conflict| conflict.protected.is_some())
+            .count();
+        println!("{} file conflict(s) ({protected} protected):", conflicts.len());
         for conflict in &conflicts
         {
             let winner = if conflict.winner.is_empty() {
@@ -328,8 +332,13 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 .as_ref()
                 .map(|over| format!(" [override: {over}]"))
                 .unwrap_or_default();
+            let protected_note = conflict
+                .protected
+                .as_deref()
+                .map(|kind| format!(" [protected: {kind}; a run never copies it]"))
+                .unwrap_or_default();
             println!(
-                "  {} -> winner {winner}{override_note} (providers: {}){}",
+                "  {} -> winner {winner}{override_note} (providers: {}){}{protected_note}",
                 if conflict.target.is_empty() {
                     "(game root)"
                 } else {

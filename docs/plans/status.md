@@ -4054,3 +4054,10 @@ disagreeing claims, instead of being counted as a binary quiet copy. Preflight's
 conflict sample says "(winner undecided)" rather than leaving the winner blank.
 The conflict-diff smoke tests moved to `tests/smoke_conflicts.rs` to stay under
 the 1500-line trigger. Tests 658 unit + 64 smoke; clippy 0; gate 397.
+
+A shared target a run never copies (the game executable, a loader proxy, save
+data) is now labelled `protected` instead of reading as an ordinary overwrite:
+`conflicts` marks it, `--by-mod` and its pairs skip it, `--diff` reports a
+protected count, and preflight separates "overwritten" from "never copied".
+Verified on the real SA profile, whose sole conflict is `gta_sa.exe` and now
+yields no ordering advice. Tests 658 unit + 65 smoke; clippy 0; gate 397.

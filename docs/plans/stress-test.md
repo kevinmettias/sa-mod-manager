@@ -4104,6 +4104,29 @@ so neither file crosses the 1500-line trigger (which the first draft did).
 
 Tests 658 unit + 64 smoke; clippy 0; gate 397.
 
+### F174. The game executable was reported as an ordinary file overwrite
+
+Every SA stress run reported one file conflict, `gta_sa.exe`, and `conflicts
+--by-mod` offered a winner/loser pair for it; preflight said the file "would be
+overwritten by later mods". But a run never copies the game executable (F13's
+copy-time guard journals `blocked_bootstrap`), so no ordering move can flip it
+and no run overwrites anything. Save files shipped by two packages had the same
+false framing.
+
+`ProfileConflict` now carries a `protected` kind (`runtime-layer` for the
+executable and loader proxies, `save` for adapter save names). The
+`conflicts` text marks each one (`[protected: runtime-layer; a run never copies
+it]`) and counts them separately; `--by-mod` and its winner/loser pairs skip
+them, so ordering advice no longer points at files that cannot be copied;
+`conflicts --diff` has a `protected` bucket instead of counting them as
+unreviewed binaries; preflight splits "N file(s) overwritten" from "N shared
+target(s) a run never copies"; and the mod-details Conflicts tab labels the row
+`protected` and offers no keep-mine patch for it. Verified on the real SA profile: the only
+conflict is the executable, marked protected, with empty by-mod/pairs and the
+new preflight sentence. IV/V/SR have no protected conflict targets.
+
+Tests 658 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

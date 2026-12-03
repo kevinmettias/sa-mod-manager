@@ -154,11 +154,18 @@ impl SanAndreasModUi
         // Report the same winner a run would materialize: profile `winners`
         // overrides can beat load order (or suppress every copy).
         let winners = profile_winner_map(&self.game_root(), &self.selected_profile).unwrap_or_default();
+        let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
         let mut wins = 0usize;
         let mut overwritten = 0usize;
         let mut undecided = 0usize;
+        let mut protected = 0usize;
         for entry in &conflicts
         {
+            if protected_target_kind(adapter, &entry.target).is_some()
+            {
+                protected += 1;
+                continue;
+            }
             let claims = winner_claims(&winners, &entry.target);
             match pick_effective_winner(&entry.providers, &claims)
             {
@@ -168,7 +175,7 @@ impl SanAndreasModUi
             }
         }
         ui.label(format!(
-            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided",
+            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided, {protected} protected (never copied)",
             conflicts.len()
         ));
         if overwritten > 0
@@ -216,9 +223,14 @@ impl SanAndreasModUi
                             let winner = pick_effective_winner(&entry.providers, &claims);
                             ui.monospace(&entry.target);
                             let wins = winner.as_deref() == Some(id);
+                            let protected = protected_target_kind(adapter, &entry.target).is_some();
                             if wins
                             {
                                 ui.colored_label(win_color, "wins");
+                            }
+                            else if protected
+                            {
+                                ui.colored_label(lose_color, "protected");
                             }
                             else
                             {
@@ -227,7 +239,7 @@ impl SanAndreasModUi
                             ui.label(
                                 winner.clone().unwrap_or_else(|| "none (winner override)".to_string()),
                             );
-                            if wins
+                            if wins || protected
                             {
                                 ui.label("");
                             }

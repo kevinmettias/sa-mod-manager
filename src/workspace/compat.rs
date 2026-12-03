@@ -296,6 +296,11 @@ pub(crate) struct ProfileConflict
     /// The profile `winners` override that decided this target, when one applies.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) winner_override: Option<String>,
+    /// A shared file an ordinary run never copies (`runtime-layer` executable or
+    /// loader, `save` data). The choice belongs to the user, outside the
+    /// manager, so this is not an overwrite any run performs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) protected: Option<String>,
     pub(crate) mergeable: bool,
 }
 
@@ -380,7 +385,9 @@ pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> 
 }
 
 /// Files overwritten by later mods in this profile. Used by preflight so a run
-/// reports what it will overwrite before copying anything.
+/// reports what it will overwrite before copying anything. A shared target a
+/// run never copies (the game executable, a loader DLL, save data) is kept in
+/// the list with its `protected` kind instead of being counted as an overwrite.
 pub(crate) fn collect_profile_conflicts(
     game_root: &Path,
     profile_name: &str,
@@ -389,6 +396,7 @@ pub(crate) fn collect_profile_conflicts(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let mut conflicts = Vec::new();
     for entry in &index.entries
     {
@@ -403,11 +411,78 @@ pub(crate) fn collect_profile_conflicts(
             providers: entry.providers.clone(),
             winner: winner.unwrap_or_default(),
             winner_override: claims.first().cloned(),
+            protected: protected_target_kind(adapter, &entry.target),
             mergeable: is_mergeable_game_resource_file(&entry.target),
         });
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
     return Ok(conflicts);
+}
+
+/// Classify a shared target an ordinary run never copies: the game executable
+/// and loader proxies are runtime-layer files, and adapter save names are user
+/// data. Everything else is ordinary copied content. Callers that already know
+/// the adapter (the UI) pass it once rather than rediscovering per target.
+pub(crate) fn protected_target_kind(
+    adapter: Option<GameAdapterId>,
+    target: &str,
+) -> Option<String>
+{
+    if is_runtime_layer_file(Path::new(target))
+    {
+        return Some("runtime-layer".to_string());
+    }
+    let name = target.rsplit('/').next().unwrap_or(target);
+    if adapter.is_some_and(|adapter| adapter.is_save_file_name(name))
+    {
+        return Some("save".to_string());
+    }
+    return None;
+}
+
+/// Preflight warnings for shared files: what a run would overwrite, and what it
+/// can never copy because it is runtime or save data the user installs by hand.
+pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<String>
+{
+    let mut warnings = Vec::new();
+    let copied: Vec<&ProfileConflict> = conflicts
+        .iter()
+        .filter(|conflict| conflict.protected.is_none())
+        .collect();
+    if !copied.is_empty()
+    {
+        let sample: Vec<String> = copied
+            .iter()
+            .take(5)
+            .map(|conflict| match conflict.winner.as_str() {
+                "" => format!("{} (winner undecided)", conflict.target),
+                winner => format!("{} (winner {winner})", conflict.target),
+            })
+            .collect();
+        warnings.push(format!(
+            "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",
+            copied.len(),
+            sample.join(", ")
+        ));
+    }
+    let protected: Vec<&ProfileConflict> = conflicts
+        .iter()
+        .filter(|conflict| conflict.protected.is_some())
+        .collect();
+    if !protected.is_empty()
+    {
+        let sample: Vec<&str> = protected
+            .iter()
+            .take(5)
+            .map(|conflict| conflict.target.as_str())
+            .collect();
+        warnings.push(format!(
+            "{} shared target(s) are runtime or save files a run never copies; install one by hand if wanted. Examples: {}",
+            protected.len(),
+            sample.join(", ")
+        ));
+    }
+    return warnings;
 }
 
 /// How many conflicting files one mod wins and loses: the per-mod view of the
@@ -520,7 +595,12 @@ fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSu
     let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
     for conflict in conflicts
     {
-        if conflict.winner.is_empty() || conflict.winner_override.is_some()
+        // Load order cannot flip a file the run never copies, and a fixed
+        // override or an undecided target is not flipped by moving a mod.
+        let no_load_order_choice = conflict.winner.is_empty()
+            || conflict.winner_override.is_some()
+            || conflict.protected.is_some();
+        if no_load_order_choice
         {
             continue;
         }
@@ -615,6 +695,12 @@ fn summarize_conflicts(conflicts: &[ProfileConflict]) -> Vec<ModConflictSummary>
     let mut counts: BTreeMap<String, ModConflictSummary> = BTreeMap::new();
     for conflict in conflicts
     {
+        // A run never copies a protected target, so no load-order move can win
+        // or lose it; counting it would recommend an ordering that does nothing.
+        if conflict.protected.is_some()
+        {
+            continue;
+        }
         for provider in &conflict.providers
         {
             let entry = counts
@@ -671,9 +757,12 @@ pub(crate) struct ConflictDifferenceReport
     /// binary only when the files are small enough to prove), so load order
     /// decides which copy lands but nothing is actually overridden.
     pub(crate) identical: usize,
+    /// Shared targets a run never copies (the game executable, a loader DLL,
+    /// save data), so there is no copy to compare.
+    pub(crate) protected: usize,
     /// Conflicts with no line-level evidence and no identity proof: binary
     /// content or unreadable copies. Together with `with_differences`,
-    /// `identical` and `undecided` this accounts for every conflict.
+    /// `identical`, `protected` and `undecided` this accounts for every conflict.
     pub(crate) without_line_review: usize,
     /// Conflicts whose winner patterns disagree: no mod would copy the file,
     /// so there is no winner to compare. Preflight blocks a run in this state.
@@ -726,10 +815,12 @@ pub(crate) fn collect_conflict_differences(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let mut entries = Vec::new();
     let mut undecided = Vec::new();
     let mut conflicts = 0;
     let mut identical = 0;
+    let mut protected = 0;
     let mut without_line_review = 0;
     for entry in &index.entries
     {
@@ -738,6 +829,11 @@ pub(crate) fn collect_conflict_differences(
             continue;
         }
         conflicts += 1;
+        if protected_target_kind(adapter, &entry.target).is_some()
+        {
+            protected += 1;
+            continue;
+        }
         let claims = winner_claims(&winners, &entry.target);
         let winner_id = pick_effective_winner(&entry.providers, &claims).unwrap_or_default();
         if winner_id.is_empty()
@@ -780,6 +876,7 @@ pub(crate) fn collect_conflict_differences(
         conflicts,
         with_differences,
         identical,
+        protected,
         without_line_review,
         undecided,
         truncated,
@@ -2433,6 +2530,7 @@ mod tests
             providers: providers.iter().map(|id| id.to_string()).collect(),
             winner: winner.to_string(),
             winner_override: None,
+            protected: None,
             mergeable: false,
         };
         let overridden = |winner: &str, providers: &[&str]| ProfileConflict {
@@ -3851,6 +3949,7 @@ mod asset_conflict_tests
             providers: vec!["a".to_string(), "b".to_string()],
             winner: "b".to_string(),
             winner_override: None,
+            protected: None,
             mergeable: false,
         };
     }

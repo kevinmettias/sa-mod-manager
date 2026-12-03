@@ -290,20 +290,11 @@ pub(crate) fn preflight_profile_verified(
     // Row loose files conflict the same way), so it runs for every install.
     match super::compat::collect_profile_conflicts(game_root, profile_name)
     {
-        Ok(conflicts) if !conflicts.is_empty() => {
-            let sample: Vec<String> = conflicts
-                .iter()
-                .take(5)
-                .map(|conflict| match conflict.winner.as_str() {
-                    "" => format!("{} (winner undecided)", conflict.target),
-                    winner => format!("{} (winner {winner})", conflict.target),
-                })
-                .collect();
-            outcome.warnings.push(format!(
-                "{} file(s) are overwritten by later mods in this profile; `explain <file>` shows winners and `conflicts --by-mod` shows each mod's win/loss counts. Examples: {}",
-                conflicts.len(),
-                sample.join(", ")
-            ));
+        Ok(conflicts) if !conflicts.is_empty() =>
+        {
+            outcome
+                .warnings
+                .extend(super::compat::file_conflict_warnings(&conflicts));
         }
         Ok(_) => {}
         Err(err) => outcome.warnings.push(format!(

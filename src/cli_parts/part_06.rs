@@ -1045,10 +1045,11 @@ fn print_conflict_differences(report: &ConflictDifferenceReport)
         String::new()
     };
     println!(
-        "{} file conflict(s); {} with line-level differences; {} byte-identical (providers ship the same file); {} undecided (conflicting winner claims); {} without line review (binary or unreadable copies){cap_note}",
+        "{} file conflict(s); {} with line-level differences; {} byte-identical (providers ship the same file); {} protected (a run never copies them); {} undecided (conflicting winner claims); {} without line review (binary or unreadable copies){cap_note}",
         report.conflicts,
         report.with_differences,
         report.identical,
+        report.protected,
         report.undecided.len(),
         report.without_line_review
     );
