@@ -38,6 +38,7 @@ mod modloader_cleanup;
 mod modloader_priority;
 mod oiv;
 mod online_policy;
+mod option_select;
 mod overwrite;
 mod package_repair;
 mod preflight;
@@ -167,6 +168,7 @@ pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
     OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
 };
+pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{
     collect_steam_status, collect_workshop_inventory, no_instances_error,

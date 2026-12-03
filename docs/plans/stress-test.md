@@ -5499,3 +5499,25 @@ Tool lists were already deduplicated, so a package with twenty identical
 `manual placement` steps still reads as one label.
 
 Tests 722 unit + 69 smoke; clippy 0; gate 395.
+
+### F240. Option-only packages could only be configured by re-importing
+
+Four enabled SA packages install nothing because all their content is under
+option folders (`enbseries_gtasa_v0430`, `loadscreens_4k_definitive`,
+`mobile_font_fixed_pt-br`, `sa_mixsets_password_mixmods.com.br`). Import
+records `available_options` but no roots for unselected options, so
+`profile-root` had nothing to toggle and preflight could only recommend a
+re-import with `--include`.
+
+`option <mod-id> <option> on|off` now re-analyses the imported library source
+with the updated include set, rebuilds the plan and writes the config through
+the merge that preserves enabled, review, load order and hand notes. The
+original archive is not required — only the library source — and the package
+id and recorded package path stay the imported ones. Verified on the real
+enbseries package: selecting `AsiVersion` records `AsiVersion -> .` with
+`review auto` and the package still enabled; clearing it removes the root
+again. A synthetic smoke fixture covers the same round trip. Options remain
+package-level (shared by profiles); `profile-root` is still the per-profile
+switch and `--include` still works at import.
+
+Tests 722 unit + 70 smoke; clippy 0; gate 395.

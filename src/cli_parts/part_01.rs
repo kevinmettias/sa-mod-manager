@@ -247,6 +247,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "profile-online" => handle_profile_online_command(arguments),
         "profile-root" => handle_profile_root_command(arguments),
         "profile-root-target" => handle_profile_root_target_command(arguments),
+        "option" => handle_option_command(arguments),
         "game" => handle_game_command(arguments),
         "doctor" => handle_doctor_command(arguments),
         "last-run" => handle_last_run_command(arguments),

@@ -520,3 +520,68 @@ fn preset_mix_profile_records_chosen_overlay_values_as_patches()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+
+/// An option-only package can have one variant selected and cleared after
+/// import: the library source is re-analysed, the root appears and disappears,
+/// and the human-owned fields (enabled, review) survive the round trip.
+#[test]
+fn an_option_can_be_selected_and_cleared_without_reimporting()
+{
+    let root = temp_root("option-select");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("enbseries-shaped");
+    fs::create_dir_all(package.join("AsiVersion")).expect("create option");
+    fs::create_dir_all(package.join("WrapperVersion")).expect("create option");
+    fs::write(package.join("AsiVersion").join("enbseries.asi"), b"asi").expect("write option");
+    fs::write(package.join("WrapperVersion").join("enbseries.dll"), b"dll")
+        .expect("write option");
+    fs::write(
+        package.join("readme.txt"),
+        "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
+    )
+    .expect("write readme");
+    let package = package.to_str().expect("package path");
+    run(&root, &["import", package, "--game", &game]);
+
+    let listed = run(&root, &["mod", "list", "--json", "--game", &game]);
+    let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).expect("parse mods");
+    let id = listed[0]["id"].as_str().expect("mod id").to_string();
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join(&id)
+        .join("mod.json");
+    let read_config = || -> serde_json::Value {
+        return serde_json::from_str(&fs::read_to_string(&config).expect("read config"))
+            .expect("parse config");
+    };
+    let before = read_config();
+    assert_eq!(
+        before["available_options"].as_array().expect("options").len(),
+        2
+    );
+    assert!(before["included_options"].as_array().expect("options").is_empty());
+    assert!(before["install_roots"].as_array().expect("roots").is_empty());
+
+    run(&root, &["option", &id, "AsiVersion", "on", "--game", &game]);
+    let selected = read_config();
+    assert_eq!(selected["included_options"][0], "AsiVersion");
+    let roots = selected["install_roots"].as_array().expect("roots");
+    assert_eq!(roots.len(), 1);
+    assert_eq!(roots[0]["source"], "AsiVersion");
+    assert_eq!(roots[0]["target"], ".");
+    assert_eq!(selected["enabled"], true);
+    assert_eq!(selected["review"], "auto");
+
+    run(&root, &["option", &id, "AsiVersion", "off", "--game", &game]);
+    let cleared = read_config();
+    assert!(cleared["included_options"].as_array().expect("options").is_empty());
+    assert!(cleared["install_roots"].as_array().expect("roots").is_empty());
+    assert_eq!(
+        cleared["enabled"], true,
+        "clearing an option does not disable the package"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

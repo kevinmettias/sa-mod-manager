@@ -190,6 +190,7 @@ mod prelude
         profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
+        set_mod_option, OptionSelectionReport,
         collect_steam_status, no_instances_error,
         collect_workshop_inventory, render_steam_status, render_workshop_inventory,
         write_support_bundle,

@@ -72,6 +72,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  profile-args [--game p] <name> ..  Set profile launch arguments",
     "  profile-root <name> <mod> <src> on|off  Toggle a mod's install root for a profile",
     "  profile-root-target <name> <mod> <src> <target>  Retarget a mod's install root for a profile",
+    "  option <mod-id> <option> on|off  Select or clear one of an imported package's option groups without re-importing it (the library source is re-analysed)",
     "  scan [mod-root ...]              Inventory archives and folders",
     "  analyze <archive-or-folder>      Detect install roots, options, risks, and compatibility hints
                                   (--deep also inspects nested archives)",

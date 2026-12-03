@@ -4467,3 +4467,9 @@ The requirements rung now counts the packages it leaves out: SA reads its top
 five carriers plus `… 8 more package(s) with manual steps; mod info <id>
 shows each package's steps` (46 steps across 13 packages). Tests 722 unit +
 69 smoke; clippy 0; gate 395.
+
+Option-only packages can now be configured without re-importing: `option
+<mod-id> <option> on|off` re-analyses the library source, rebuilds the roots
+and preserves enabled/review/order. The real enbseries round trip records
+`AsiVersion -> .` and clears it again; a smoke fixture covers the cycle.
+Tests 722 unit + 70 smoke; clippy 0; gate 395.
