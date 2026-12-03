@@ -5780,3 +5780,25 @@ is empty). A smoke fixture places a one-item ACF in a second library and
 asserts the item id and size are read.
 
 Tests 726 unit + 73 smoke; clippy 0; gate 395.
+
+### F254. Steam libraries were invisible unless an install was already registered
+
+`steam status` listed only registered instances, and discovery had never
+registered GTA V or Saints Row: The Third: they live in `G:/SteamLibrary`, and
+the default scan looks only at last-used and registered roots. It reported 4
+installs while six supported games are installed across the machine's five
+Steam libraries.
+
+`steam libraries` now reads the Steam client's `libraryfolders.vdf` (from the
+usual Program Files locations and registered installs' libraries), scans each
+library's `steamapps/common`, and names every supported install as registered
+or not. Real output: 5 libraries (C:, D:, E:, F:, G:) and 6 supported installs
+(GTA IV, SA, SR2, SR3R on F:; GTA V and SR3 on G:).
+
+A `games --roots G:/SteamLibrary/steamapps/common --register` pass added GTA V
+and SR3 to the instance registry, so `steam status` now reports 6 installs with
+app ids 271590 and 55230 and their correct libraries. Instance registration is
+per-machine state, not a repo artifact; the read-only library inventory is the
+general fix.
+
+Tests 727 unit + 73 smoke; clippy 0; gate 395.

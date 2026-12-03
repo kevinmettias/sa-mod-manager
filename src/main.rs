@@ -193,6 +193,7 @@ mod prelude
         set_mod_option, OptionSelectionReport,
         collect_steam_status, no_instances_error,
         collect_workshop_inventory, render_steam_status, render_workshop_inventory,
+        collect_steam_library_inventory, render_steam_libraries, steam_library_root_for_game,
         write_support_bundle,
         SteamInstanceNames, collect_special_k_status, default_special_k_roots,
         collect_special_k_logs, steam_instance_names,

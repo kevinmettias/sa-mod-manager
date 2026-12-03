@@ -4554,3 +4554,9 @@ library (real GTA V manifest is empty: 0 items). Candidates are tried in
 order — explicit `--library`, the install-derived library, registered
 libraries — and the one holding the app's ACF wins. Tests 726 unit + 73 smoke;
 clippy 0; gate 395.
+
+`steam libraries` reads the client's `libraryfolders.vdf` and scans every
+library's `steamapps/common`, naming supported installs and whether they are
+registered (real machine: 5 libraries, 6 installs). GTA V and SR3 were then
+registered from `G:/SteamLibrary`, so `steam status` reports all six with app
+ids and libraries. Tests 727 unit + 73 smoke; clippy 0; gate 395.

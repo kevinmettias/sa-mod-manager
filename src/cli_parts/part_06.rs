@@ -1017,6 +1017,14 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             steam_status_report(json)
         }
+        "libraries" =>
+        {
+            if selector.is_some()
+            {
+                return Err(usage_error("steam libraries takes no selector"));
+            }
+            steam_libraries_report(json)
+        }
         "workshop" =>
         {
             let Some(selector) = selector else
@@ -1027,7 +1035,7 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
             };
             steam_workshop_report(json, &selector, library.as_deref())
         }
-        _ => Err(usage_error("steam supports `status` and `workshop`")),
+        _ => Err(usage_error("steam supports `status`, `libraries` and `workshop`")),
     };
 }
 
@@ -1169,24 +1177,27 @@ fn handle_option_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-/// The Steam library root a game install lives in, from its `steamapps`
-/// ancestor (`G:/SteamLibrary/steamapps/common/GTA V` -> `G:/SteamLibrary`).
-fn steam_library_for_game_root(game_root: &Path) -> Option<PathBuf>
+fn steam_libraries_report(json: bool) -> Result<(), AppError>
 {
-    for ancestor in game_root.ancestors()
+    let roots: Vec<PathBuf> = load_instances()
+        .into_iter()
+        .map(|instance| PathBuf::from(instance.root))
+        .collect();
+    let inventory = collect_steam_library_inventory(&roots);
+    if json
     {
-        let Some(name) = ancestor.file_name() else
-        {
-            continue;
-        };
-        if name.eq_ignore_ascii_case("steamapps")
-        {
-            return ancestor.parent().map(Path::to_path_buf);
-        }
+        let text = serde_json::to_string_pretty(&inventory)
+            .map_err(|err| AppError::Tool(format!("serialize steam libraries: {err}")))?;
+        println!("{text}");
+        return Ok(());
     }
-    return None;
+    println!("{}", render_steam_libraries(&inventory));
+    return Ok(());
 }
 
+/// Print or serialize Steam's installed workshop items for one app, resolved
+/// either from a registered instance id or from a numeric app id plus
+/// `--library`.
 fn steam_workshop_report(
     json: bool,
     selector: &str,
@@ -1231,7 +1242,7 @@ fn steam_workshop_report(
     {
         candidates.push(path);
     }
-    if let Some(path) = steam_library_for_game_root(&default_game_root_path())
+    if let Some(path) = steam_library_root_for_game(&default_game_root_path())
     {
         candidates.push(path);
     }

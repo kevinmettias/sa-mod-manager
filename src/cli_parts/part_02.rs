@@ -1283,9 +1283,6 @@ fn steam_status_report(json: bool) -> Result<(), AppError>
     return Ok(());
 }
 
-/// Print or serialize Steam's installed workshop items for one app, resolved
-/// either from a registered instance id or from a numeric app id plus
-/// `--library`.
 /// Whether a selector is a bare numeric Steam app id.
 fn looks_like_app_id(selector: &str) -> bool
 {

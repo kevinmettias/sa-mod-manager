@@ -30,7 +30,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  bootstrap-uninstall <mod-id> [--dry-run] [--json] [--game]   Restore or remove the files a bootstrap-install recorded",
     "  bootstrap-status [--json] [--game]   Show recorded bootstrap installs and whether their files are unchanged, changed or missing",
     "  games [--json] [--roots a;b] [--register] [--forget id]   Discover supported game installs and variants (no --roots scans the last-used and registered install folders); --forget drops a registered instance",
-    "  steam status|workshop <app-id|instance> [--library dir] [--json]   Read Steam app manifests and installed workshop items (read-only)",
+    "  steam status|libraries|workshop <app-id|instance> [--library dir] [--json]   Read Steam app manifests, library folders and installed workshop items (read-only; libraries marks supported installs as registered or not)",
     "  support-bundle --output <folder> [--json]   Write state, doctor, environment, Steam/Special K facts and the log tail for diagnosis (read-only)",
     "  sk status|logs [--root dir] [--json]   Read Special K's blacklist, whitelist, game profiles and per-game logs (read-only)",
     "  deps [--json] [--write-catalog <path>] [--declared [--profile name] [--satisfy]]   Report dependencies; --declared shows package-metadata requirements for a profile and --satisfy enables imported providers; --write-catalog writes a fill-in catalog template",

@@ -173,7 +173,8 @@ pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{
     collect_steam_status, collect_workshop_inventory, no_instances_error,
-    render_steam_status, render_workshop_inventory,
+    collect_steam_library_inventory, render_steam_status, render_steam_libraries,
+    render_workshop_inventory, steam_library_root_for_game,
 };
 pub(crate) use special_k::{
     SteamInstanceNames, collect_special_k_logs, collect_special_k_status,

@@ -1,5 +1,6 @@
 use crate::prelude::{AppError, Path, PathBuf, Serialize};
 use std::collections::BTreeMap;
+use std::env;
 use std::fs;
 
 /// What Steam's own files say about one registered game install. The manager
@@ -101,6 +102,182 @@ fn steam_library_for(root: &Path) -> Option<SteamLibrary>
         current = path.parent();
     }
     return None;
+}
+
+/// The Steam library root an install lives in.
+pub(crate) fn steam_library_root_for_game(root: &Path) -> Option<PathBuf>
+{
+    return steam_library_for(root).map(|library| library.root);
+}
+
+/// Every Steam library root the client knows: the libraries listed in the
+/// Steam client's `libraryfolders.vdf`, plus the libraries registered installs
+/// already live in. The client stays the authority for which libraries exist.
+pub(crate) fn collect_steam_library_roots(registered_roots: &[PathBuf]) -> Vec<PathBuf>
+{
+    let mut steam_clients: Vec<PathBuf> = Vec::new();
+    for variable in ["ProgramFiles(x86)", "ProgramFiles"]
+    {
+        if let Ok(base) = env::var(variable)
+        {
+            steam_clients.push(PathBuf::from(base).join("Steam"));
+        }
+    }
+    for root in registered_roots
+    {
+        if let Some(library) = steam_library_root_for_game(root)
+        {
+            steam_clients.push(library);
+        }
+    }
+    let mut libraries: Vec<PathBuf> = Vec::new();
+    for client in steam_clients
+    {
+        let manifest = client.join("steamapps").join("libraryfolders.vdf");
+        let Ok(text) = fs::read_to_string(&manifest) else
+        {
+            continue;
+        };
+        for path in parse_library_paths(&text)
+        {
+            if !path.is_dir()
+            {
+                continue;
+            }
+            if libraries.iter().any(|known| same_path(known, &path))
+            {
+                continue;
+            }
+            libraries.push(path);
+        }
+    }
+    libraries.sort();
+    return libraries;
+}
+
+/// Paths as the registry and Steam write them differ in separators and
+/// casing; compare one canonical spelling.
+fn comparable_path(path: &str) -> String
+{
+    return path
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+}
+
+fn same_path(left: &Path, right: &Path) -> bool
+{
+    return left
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&right.to_string_lossy());
+}
+
+/// `"path" "D:\SteamLibrary"` rows of a `libraryfolders.vdf`.
+fn parse_library_paths(text: &str) -> Vec<PathBuf>
+{
+    let mut paths = Vec::new();
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        let Some(rest) = trimmed.strip_prefix("\"path\"") else
+        {
+            continue;
+        };
+        let mut quoted = rest.split('"');
+        quoted.next();
+        let Some(value) = quoted.next() else
+        {
+            continue;
+        };
+        let path = value.replace("\\\\", "\\");
+        if !path.is_empty()
+        {
+            paths.push(PathBuf::from(path));
+        }
+    }
+    return paths;
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SteamLibraryInstall
+{
+    pub(crate) display_name: String,
+    pub(crate) adapter: String,
+    pub(crate) root: String,
+    pub(crate) registered: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SteamLibraryInventory
+{
+    pub(crate) path: String,
+    pub(crate) installs: Vec<SteamLibraryInstall>,
+}
+
+/// Supported game installs found in each Steam library, marking the ones the
+/// manager already knows. Read-only: registration stays an explicit command.
+pub(crate) fn collect_steam_library_inventory(
+    registered_roots: &[PathBuf],
+) -> Vec<SteamLibraryInventory>
+{
+    let registered: Vec<String> = registered_roots
+        .iter()
+        .map(|root| comparable_path(&root.to_string_lossy()))
+        .collect();
+    let mut inventory = Vec::new();
+    for library in collect_steam_library_roots(registered_roots)
+    {
+        let common = library.join("steamapps").join("common");
+        let installs = crate::prelude::discover_installs(&[common])
+            .into_iter()
+            .map(|install| {
+                let root = install.root.clone();
+                let known = registered.contains(&comparable_path(&root));
+                return SteamLibraryInstall {
+                    display_name: install.display_name,
+                    adapter: install.adapter.as_str().to_string(),
+                    root,
+                    registered: known,
+                };
+            })
+            .collect();
+        inventory.push(SteamLibraryInventory {
+            path: library.display().to_string(),
+            installs,
+        });
+    }
+    return inventory;
+}
+
+/// Text rendering for `steam libraries`; the CLI handles only JSON.
+pub(crate) fn render_steam_libraries(inventory: &[SteamLibraryInventory]) -> String
+{
+    let mut rows = vec![format!("steam libraries: {}", inventory.len())];
+    for library in inventory
+    {
+        rows.push(format!(
+            "  {}: {} supported install(s)",
+            library.path,
+            library.installs.len()
+        ));
+        for install in &library.installs
+        {
+            let state = if install.registered
+            {
+                "registered"
+            }
+            else
+            {
+                "not registered"
+            };
+            rows.push(format!(
+                "    {} [{}] {} ({state})",
+                install.display_name, install.adapter, install.root
+            ));
+        }
+    }
+    return rows.join("
+");
 }
 
 /// The name of the `common` child folder that contains the game root.
@@ -617,5 +794,28 @@ mod tests
         assert!(inventory.items[1].content_folder.is_none());
         assert!(workshop_item_line(&inventory.items[0]).contains("downloaded"));
         fs::remove_dir_all(&library).expect("remove fixture");
+    }
+
+    #[test]
+    fn library_folders_manifest_paths_are_unescaped()
+    {
+        let backslash = char::from(92u8);
+        let quote = char::from(34u8);
+        let text = format!(
+            "{quote}path{quote} {quote}C:{backslash}{backslash}Program Files (x86){backslash}{backslash}Steam{quote}
+{quote}path{quote} {quote}G:{backslash}{backslash}SteamLibrary{quote}
+"
+        );
+        let paths = parse_library_paths(&text);
+        assert_eq!(paths.len(), 2);
+        assert_eq!(
+            paths[0],
+            PathBuf::from(format!("C:{backslash}Program Files (x86){backslash}Steam"))
+        );
+        assert_eq!(paths[1], PathBuf::from(format!("G:{backslash}SteamLibrary")));
+        assert_eq!(
+            comparable_path(&format!("F:/SteamLibrary{backslash}steamapps/")),
+            "f:/steamlibrary/steamapps"
+        );
     }
 }
