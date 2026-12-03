@@ -3450,3 +3450,15 @@ the larger pack. Real evidence: the `--all-options` dry run plans the base,
 chars, then the alt last. True alternatives with equal file counts keep their
 existing order. A workspace test covers Base(3 files) vs Alt(2 files) sharing
 one name. Tests 596 unit + 50 smoke; clippy 0; gate 397.
+
+Option selection is now ancestry-aware: naming a container selects its subtree.
+Improved Streaming's English tree (including its ASI) never installed under
+`--all-options` because includes matched option paths exactly and the candidate
+source was a child of `EN`; only the Portuguese tree installed because its path
+was itself an option. The include check used for manifest roots, readme
+operations, split operations and plan operations now accepts an include that is
+the source or a parent of it. Real evidence: default still plans nothing (the
+package is a language choice), while `--all-options` now plans the seven
+English operations including `EN/Improved Streaming` plus the Portuguese trees.
+A workspace test covers an EN/PT package, default-empty, and EN-only selection.
+Tests 597 unit + 50 smoke; clippy 0; gate 397.

@@ -134,7 +134,7 @@ fn push_manifest_operation(
     {
         return;
     }
-    if root.optional && !options.includes.contains(&source)
+    if root.optional && !option_selected(&options.includes, &source)
     {
         collections
             .warnings
@@ -268,7 +268,7 @@ fn should_push_readme_operation(
     // A readme sentence can name one variant ("use the 1080p folder"); that is
     // still a choice, not an instruction to install every alternative.
     if is_optional_source(&source, &context.report.option_groups)
-        && !context.options.includes.contains(&source)
+        && !option_selected(&context.options.includes, &source)
     {
         collections.warnings.push(format!(
             "readme instruction skipped: {source} is an unselected variant/option: {}",
@@ -723,7 +723,7 @@ fn push_split_operations(
 )
 {
     let optional = is_optional_source(source, &context.report.option_groups);
-    if optional && !context.options.includes.contains(source)
+    if optional && !option_selected(&context.options.includes, source)
     {
         context
             .warnings
@@ -773,7 +773,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         return;
     }
     let optional = is_optional_source(&source, &context.report.option_groups);
-    if optional && !context.options.includes.contains(&source)
+    if optional && !option_selected(&context.options.includes, &source)
     {
         context
             .warnings
@@ -1007,6 +1007,18 @@ fn adapter_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
     // Overlay recognition is the adapter's strategy: each game knows which
     // tree prefixes its install already carries.
     return plan_adapter(game_root).overlay_target(game_root, source);
+}
+
+/// Whether the user selected an option, or a parent folder of it. Choosing a
+/// language or option container selects its subtree; requiring every nested
+/// path to be listed separately makes a container include impossible.
+fn option_selected(includes: &BTreeSet<String>, source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return includes.iter().any(|include| {
+        let include = normalize_path(include);
+        return source == include || source.starts_with(&(include + "/"));
+    });
 }
 
 fn make_install_plan(

@@ -2609,3 +2609,31 @@ asserts Base precedes Alt in the plan.
 Boundary: this orders copies within one package. Two true alternatives both
 selected with `--all-options` still resolve by their existing order (last
 wins), unchanged. Tests 596 unit + 50 smoke; clippy 0; gate 397.
+
+### F112. Selecting a language folder did not select the folder's contents
+
+The real Improved Streaming package offers the same mod under `EN/` and `PT/`
+language trees. Both language folders are option groups, so every source under
+them is optional; but the "included" check compared each candidate source
+against the option list exactly. `--all-options` included `EN`, `EN/(settings)`
+and the Portuguese leaves, yet no source equalled `EN`, so the whole English
+tree (including `EN/Improved Streaming/ImprovedStreaming.SA.asi`) was skipped.
+The Portuguese side installed only because `PT/Improved Streaming` was itself
+an option entry.
+
+Option selection is now ancestry-aware: an include selects a source when it is
+the source or a parent folder of it, and the rule is used for manifest roots,
+readme operations, split operations and ordinary plan operations. Selecting a
+language or option container selects its subtree, which is what the option list
+promises; choosing a nested path still selects only that path.
+
+Real evidence: the default preview still plans nothing because no language is
+chosen (the package is a language choice), while `--all-options` now plans
+seven English operations — `EN/(settings)/0…6` and `EN/Improved Streaming` —
+plus the Portuguese trees; previously only Portuguese installed. A workspace
+test builds an EN/PT package, asserts the default plan is empty, and that
+including `EN` installs the English child and nothing from `PT`.
+
+Boundary: including a container intentionally includes every nested option
+under it; a user who wants one nested variant lists that path instead.
+Tests 597 unit + 50 smoke; clippy 0; gate 397.
