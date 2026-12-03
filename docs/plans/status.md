@@ -3156,3 +3156,10 @@ uninstalls the recorded provider first (the guard applies to dry runs too).
 Unit test installs one provider, is refused for a second with the same
 destination, then succeeds after uninstall. Tests 567 unit + 50 smoke; clippy 0;
 gate 397.
+
+`profiles` no longer lists obsolete header-only `.profile` files: the real SA
+state had `default.profile`/`vanilla-plus.profile` beside their JSON profiles,
+so both names appeared twice and two listed names could not be loaded by any
+command. Listing now includes only `.json` profiles and reports the ignored
+legacy count. Unit test covers shadowed and legacy-only headers. Tests 568 unit
++ 50 smoke; clippy 0; gate 397.

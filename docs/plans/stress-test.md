@@ -2083,3 +2083,15 @@ existing 1, runtime 1`; after `cleanup-run` the root returned to 51 files and
 the probe journal/backup set were removed. Unit test covers an identical, a
 changed and an absent destination through both entry points. Tests 535 unit +
 50 smoke; clippy 0; gate 397.
+
+### F93. The profile list showed every legacy profile twice (fixed)
+
+The real SA state folder carried header-only `.profile` files from an older
+format (`version=1`, `name`, `created_unix`) beside the modern `.json`
+profiles: `default` and `vanilla-plus` each existed in both forms, so
+`profiles` printed `default` twice and listed two names no command can load
+(only `.json` profiles are read). The listing now includes only `.json`
+profiles and prints `ignored N legacy .profile file(s); only .json profiles are
+listed and loadable`, so the list matches what the manager can actually open.
+Unit test covers a shadowed legacy header and a legacy-only name. Tests 568
+unit + 50 smoke; clippy 0; gate 397.
