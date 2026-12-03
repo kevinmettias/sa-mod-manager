@@ -516,7 +516,11 @@ pub(crate) fn trim_path_tail(text: &str) -> &str
     let tail = &text[..end];
     let lower = tail.to_ascii_lowercase();
     // Prose after the path ("…\dlcpacks and copy the files") is not part of it.
-    let prose = [" and ", " then ", " to ", " into ", " from ", " with ", " so ", " for "]
+    // A spaced dash introduces prose too ("…\common\data – and extract").
+    let prose = [
+        " and ", " then ", " to ", " into ", " from ", " with ", " so ", " for ", " - ",
+        " – ", " — ",
+    ]
         .iter()
         .filter_map(|phrase| lower.find(phrase))
         .filter(|index| lower[..*index].contains('/'))
@@ -731,6 +735,29 @@ mod readme_path_tests
                     relative
                 }
             });
+    }
+
+    #[test]
+    fn a_path_followed_by_an_em_dash_and_prose_still_resolves()
+    {
+        assert_eq!(
+            relative(
+                GameAdapterId::GtaV,
+                "2. Using OpenIV, go to: \\Grand Theft Auto V\\update\\update.rpf\\common\\data – and extract the \"dlclist.xml\" in some folder of your choice."
+            )
+            .as_deref(),
+            Some("update/update.rpf/common/data"),
+            "the dash and trailing prose are not part of the path"
+        );
+        assert_eq!(
+            relative(
+                GameAdapterId::GtaV,
+                "2. Using OpenIV, go to: \\Grand Theft Auto V\\update\\update.rpf\\common\\data — and extract the \"dlclist.xml\" in some folder of your choice.\r"
+            )
+            .as_deref(),
+            Some("update/update.rpf/common/data"),
+            "an em dash and a carriage return are not path characters"
+        );
     }
 
     #[test]

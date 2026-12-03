@@ -4350,3 +4350,8 @@ root keeps its name (`mods -> ./mods`) unless the line says "contents of". V
 Remastered's `GTA 5 directory` instruction now resolves and its live config
 adopted `V Remastered 2.0b/mods -> mods` via `--refresh-roots` (review and
 membership preserved). Tests 706 unit + 69 smoke; clippy 0; gate 395.
+
+A spaced dash now ends a readme path like other prose connectors; the real
+Mercedes readme's OpenIV steps resolve to named archive steps
+(`update/update.rpf`, `…/mpluxe/dlc.rpf`) instead of an unexplained copy. Tests
+707 unit + 69 smoke; clippy 0; gate 395.

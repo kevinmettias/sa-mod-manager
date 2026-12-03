@@ -5116,3 +5116,21 @@ Its OpenIV dlclist step remains a manual step. Unit tests cover the `GTA 5
 directory` root, the kept folder name, and the contents-of flattening.
 
 Tests 706 unit + 69 smoke; clippy 0; gate 395.
+
+### F221. A spaced dash in a readme path kept prose in the destination
+
+The real Mercedes-Benz 300SL Add-on readme writes an OpenIV step as
+`…\Grand Theft Auto V\update\update.rpf\common\data — and extract the
+"dlclist.xml" …`. `trim_path_tail` knew prose connectors (" and ", " to ") but
+not a spaced dash, so the resolved destination kept the dash and prose, and the
+archive-step check could not name `update.rpf`: the step stayed an unexplained
+unreviewable copy.
+
+A spaced dash (` - `, ` – `, ` — `) now ends a readme path like other prose
+connectors. Verified on the real package: the Add-on and Replace OpenIV lines
+now resolve to named archive steps —
+`update/update.rpf` and `update/x64/dlcpacks/mpluxe/dlc.rpf` — with the
+"apply it with the game's archive tool" reason instead of an unknown copy. Unit
+tests cover an en dash, an em dash and a trailing carriage return.
+
+Tests 707 unit + 69 smoke; clippy 0; gate 395.
