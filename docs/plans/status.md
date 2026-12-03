@@ -4231,3 +4231,9 @@ Tab-separated key/value configs parse now: the real GTA IV visualSettings.dat
 lists 199 settings (was 0), two ENB copies diff 23 settings and mix 23, and the
 real stream.ini files join the configs list. `.dat` game tables stay out of the
 inventory. Tests 674 unit + 69 smoke; clippy 0; gate 397.
+
+Decimal spelling no longer counts as a change: `10`/`10.00`, `0.1`/`0.10` are
+one value. The real IV visualsettings diff-profile drops 4 → 2 differences, the
+ENB visualSettings diff 23 → 19 lines, and that target's conflict overrides
+123 → 121. `1.10` equals `1.1` numerically (documented limitation). Tests 675
+unit + 69 smoke; clippy 0; gate 397.

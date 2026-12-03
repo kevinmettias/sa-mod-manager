@@ -154,13 +154,20 @@ fn split_setting_line(line: &str) -> Option<(&str, &str)>
     return None;
 }
 
-/// The value a setting carries, without a trailing inline comment. Two lines
-/// whose values match here set the same thing even if their comments differ,
-/// so a comment change is neither a conflict difference nor a preset change.
-/// A comment marker must be preceded by whitespace: `//` (ENB/FusionFix), `;`
+/// The value a setting carries, without a trailing inline comment, in a
+/// canonical form for comparison. Two lines whose values match here set the
+/// same thing even if their comments or decimal spelling differ, so `10` and
+/// `10.00` are one setting (GTA IV's visualSettings mixes both). A comment
+/// marker must be preceded by whitespace: `//` (ENB/FusionFix), `;`
 /// (SkyGfx/RagDoll), or `#` followed by a space (CLEO plugins). A colour value
 /// such as `Color = #FF00FF` is data, not a comment.
-pub(crate) fn comparable_setting_value(value: &str) -> &str
+pub(crate) fn comparable_setting_value(value: &str) -> String
+{
+    let stripped = strip_inline_comment(value);
+    return canonical_decimal(stripped).unwrap_or_else(|| stripped.to_string());
+}
+
+fn strip_inline_comment(value: &str) -> &str
 {
     for (index, _) in value.char_indices()
     {
@@ -180,6 +187,58 @@ pub(crate) fn comparable_setting_value(value: &str) -> &str
         }
     }
     return value;
+}
+
+/// A plain decimal such as `10.00` or `-0.10`, written without redundant
+/// leading or trailing zeros (`10`, `-0.1`). Values that are not a single
+/// decimal number keep their text.
+fn canonical_decimal(value: &str) -> Option<String>
+{
+    let (sign, body) = match value.strip_prefix('-')
+    {
+        Some(rest) => ("-", rest),
+        None => ("", value.strip_prefix('+').unwrap_or(value)),
+    };
+    if !has_one_decimal_point(body)
+    {
+        return None;
+    }
+    if !body.chars().all(|character| character.is_ascii_digit() || character == '.')
+    {
+        return None;
+    }
+    let (whole, fraction) = body.split_once('.')?;
+    let fraction = fraction.trim_end_matches('0');
+    let whole = whole.trim_start_matches('0');
+    let whole = if whole.is_empty() { "0" } else { whole };
+    let canonical = if fraction.is_empty() {
+        whole.to_string()
+    } else {
+        format!("{whole}.{fraction}")
+    };
+    if canonical == "0"
+    {
+        return Some("0".to_string());
+    }
+    return Some(format!("{sign}{canonical}"));
+}
+
+fn has_one_decimal_point(body: &str) -> bool
+{
+    let mut seen = false;
+    for character in body.chars()
+    {
+        if character != '.'
+        {
+            continue;
+        }
+        if seen
+        {
+            return false;
+        }
+        seen = true;
+    }
+    return seen;
 }
 
 /// Whether the remainder of a value starts an inline comment. A marker has
@@ -373,6 +432,27 @@ fn line_key(text: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn decimal_spelling_is_not_a_setting_difference()
+    {
+        assert_eq!(comparable_setting_value("10.00"), "10");
+        assert_eq!(comparable_setting_value("10"), "10");
+        assert_eq!(comparable_setting_value("0.10"), "0.1");
+        assert_eq!(comparable_setting_value("-0.0"), "0");
+        assert_eq!(comparable_setting_value(".5"), "0.5");
+        assert_eq!(
+            comparable_setting_value("1.0, 2.0"),
+            "1.0, 2.0",
+            "a list of numbers stays text"
+        );
+        let winner = "[A]\nKey=10\n";
+        let loser = "[A]\nKey=10.00\n";
+        assert!(
+            config_lines_unique_to(winner, loser).is_empty(),
+            "the same number in another spelling is not a difference"
+        );
+    }
 
     #[test]
     fn inline_semicolon_and_hash_comments_are_not_values()

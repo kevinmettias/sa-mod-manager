@@ -4625,6 +4625,27 @@ tab-separated diff and mix.
 
 Tests 674 unit + 69 smoke; clippy 0; gate 397.
 
+### F201. `10` and `10.00` counted as different settings
+
+GTA IV `visualSettings.dat` providers spell the same tunable with different
+precision: `cam.aimweapon.blur.damage.y` is `10` in one copy and `10.00` in
+another, `blur.zoom.y` `0.1` vs `0.10`. The comparable value kept the spelling,
+so `preset diff-profile` listed those as overrides (2 of its 4 differences on
+the real profile) and a mix could rewrite a value that had not changed.
+
+`comparable_setting_value` now canonicalises a plain decimal (one dot, digits
+only): leading and trailing zeros are removed (`10.00` → `10`, `0.10` → `0.1`,
+`.5` → `0.5`, `-0.0` → `0`); lists and other text keep their spelling. Verified
+on the real files: the visualsettings diff-profile drops 4 → 2 differences (the
+two genuinely different blur values remain), the simple-ENB vs iCEnhancer
+`visualSettings.dat` preset diff drops 23 → 19 lines, and that target's
+conflict overrides drop 123 → 121. A unit test covers the spellings, `-0.0`,
+`.5`, a numeric list staying text, and a config pair differing only in precision.
+Limitation: a decimal value is compared numerically, so `1.10` equals `1.1`
+(appropriate for game tunables, conceivably a version string in another file).
+
+Tests 675 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
