@@ -5648,3 +5648,21 @@ still applies to declared single-player profiles without a verified offline
 launch, and an undeclared policy is now surfaced instead of silently allowed.
 
 Tests 725 unit + 70 smoke; clippy 0; gate 395.
+
+### F247. Importing another manager's list applied it before you could inspect it
+
+`load-order --import-list` wrote the profile order and activation markers
+immediately; only the solver's own order had a preview. A round trip of the
+real IV profile through MO2's format worked (36 mods, 0 unmatched, and
+export → import → export was byte-identical), and the LOOT round trip was
+empty-but-clean (0 rules, because the bundled ordering catalog is SA-scoped),
+but adopting a foreign list was still a write-first operation.
+
+`--import-list` now accepts `--dry-run`: it parses and matches the list,
+reports `N listed mod(s) would apply, M name(s) unmatched (dry run; nothing
+written)` plus the activation counts, and writes neither the profile nor its
+separators. Verified on a real IV profile copy: the surrounding MO2 exports
+were byte-identical before and after, and the copy was deleted afterwards. A
+unit test covers matching, activation and ordering under a dry run.
+
+Tests 726 unit + 70 smoke; clippy 0; gate 395.

@@ -1240,55 +1240,6 @@ mod tests
     }
 
     #[test]
-    fn mo2_import_can_apply_activation_markers()
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-order-activation-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        ensure_state(&root).expect("create fixture state");
-        let profile = ProfileJson {
-            name: "act".to_string(),
-            mods: vec![
-                export_entry("low", true, 0),
-                export_entry("high", true, 1),
-            ],
-            ..Default::default()
-        };
-        write_profile_json(&root, &profile).expect("write fixture profile");
-        let list = root.join("modlist.txt");
-        fs::write(&list, "-low
-+high
-").expect("write list");
-        let imported = import_profile_order(
-            &root,
-            "act",
-            &list,
-            ImportOrderOptions {
-                format: ExternalOrderFormat::Mo2,
-                apply_activation: true,
-            },
-        )
-        .expect("import list");
-        assert_eq!(imported.deactivated, 1);
-        assert_eq!(imported.activated, 0);
-        assert_eq!(
-            imported.matched,
-            vec!["high".to_string(), "low".to_string()],
-            "a disabled entry keeps its slot; MO2's top is highest priority"
-        );
-        let read = load_profile_for_edit(&root, "act").expect("read profile");
-        let low = read
-            .mods
-            .iter()
-            .find(|entry| entry.id == "low")
-            .expect("low is present");
-        assert!(!low.enabled, "the - marker disables the matched entry");
-        fs::remove_dir_all(&root).expect("remove fixture");
-    }
-
-    #[test]
     fn mo2_disabled_entries_keep_their_positions_in_the_order()
     {
         let root = env::temp_dir().join(format!(
@@ -1316,6 +1267,7 @@ mod tests
             ImportOrderOptions {
                 format: ExternalOrderFormat::Mo2,
                 apply_activation: false,
+                dry_run: false,
             },
         )
         .expect("import list");
@@ -1358,6 +1310,7 @@ mod tests
             ImportOrderOptions {
                 format: ExternalOrderFormat::Mo2,
                 apply_activation: false,
+                dry_run: false,
             },
         )
         .expect("import list");
@@ -1436,6 +1389,7 @@ mod tests
             ImportOrderOptions {
                 format: ExternalOrderFormat::Bethesda,
                 apply_activation: true,
+                dry_run: false,
             },
         )
         .expect("import list");

@@ -4509,3 +4509,9 @@ services), IV/EFLC and V are attention with an undeclared policy and the
 `profile-online` remedy; declared single-player uses a verified offline launch
 or is refused, and declared online is ok. Launch behaviour is unchanged —
 undeclared policies are surfaced, not silently allowed. Tests 725 unit + 70 smoke; clippy 0; gate 395.
+
+`load-order --import-list --dry-run` previews a foreign MO2/Bethesda list
+without writing the profile or its separators (real IV: 36 matched, 0
+unmatched, surrounding export unchanged). The real MO2 round trip is
+byte-identical; the LOOT round trip is empty because the ordering catalog is
+SA-scoped. Tests 726 unit + 70 smoke; clippy 0; gate 395.

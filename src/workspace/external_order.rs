@@ -115,6 +115,9 @@ pub(crate) struct ImportOrderOptions
     /// Apply the list's activation markers to matching profile entries, so a
     /// switch from another manager carries which mods are enabled.
     pub(crate) apply_activation: bool,
+    /// Report what the list would do without writing the profile, order or
+    /// separators: inspect a foreign manager's list before adopting it.
+    pub(crate) dry_run: bool,
 }
 
 /// Apply an external ordered list (MO2 `modlist.txt`, a Bethesda `plugins.txt`
@@ -145,7 +148,7 @@ pub(crate) fn import_profile_order(
     {
         (0, 0)
     };
-    if activated + deactivated > 0
+    if activated + deactivated > 0 && !options.dry_run
     {
         write_profile_json(game_root, &profile)?;
     }
@@ -193,6 +196,15 @@ pub(crate) fn import_profile_order(
         {
             order.push(entry.id.clone());
         }
+    }
+    if options.dry_run
+    {
+        return Ok(ImportedOrder {
+            matched,
+            unmatched,
+            activated,
+            deactivated,
+        });
     }
     set_profile_mod_order_list(game_root, profile_name, &order)?;
     if options.format == ExternalOrderFormat::Mo2 && !separator_anchors.is_empty()
@@ -373,4 +385,125 @@ pub(crate) fn import_list_format(mo2: bool, bethesda: bool) -> ExternalOrderForm
     {
         ExternalOrderFormat::Plain
     };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::{
+        ProfileJson, ProfileModEntry, ensure_state, load_profile_for_edit, unix_now,
+        write_profile_json,
+    };
+    use std::env;
+    use std::fs;
+
+    fn export_entry(id: &str, enabled: bool, load_order: i32) -> ProfileModEntry
+    {
+        return ProfileModEntry {
+            id: id.to_string(),
+            enabled,
+            load_order,
+            config: std::path::PathBuf::from(format!("{id}.json")),
+            ..Default::default()
+        };
+    }
+
+    #[test]
+    fn mo2_import_can_apply_activation_markers()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-activation-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "act".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("high", true, 1),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let list = root.join("modlist.txt");
+        fs::write(&list, "-low
++high
+").expect("write list");
+        let imported = import_profile_order(
+            &root,
+            "act",
+            &list,
+            ImportOrderOptions {
+                format: ExternalOrderFormat::Mo2,
+                apply_activation: true,
+                dry_run: false,
+            },
+        )
+        .expect("import list");
+        assert_eq!(imported.deactivated, 1);
+        assert_eq!(imported.activated, 0);
+        assert_eq!(
+            imported.matched,
+            vec!["high".to_string(), "low".to_string()],
+            "a disabled entry keeps its slot; MO2's top is highest priority"
+        );
+        let read = load_profile_for_edit(&root, "act").expect("read profile");
+        let low = read
+            .mods
+            .iter()
+            .find(|entry| entry.id == "low")
+            .expect("low is present");
+        assert!(!low.enabled, "the - marker disables the matched entry");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_dry_run_import_reports_without_writing_the_profile()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-order-dry-run-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        ensure_state(&root).expect("create fixture state");
+        let profile = ProfileJson {
+            name: "preview".to_string(),
+            mods: vec![
+                export_entry("low", true, 0),
+                export_entry("high", true, 1),
+            ],
+            ..Default::default()
+        };
+        write_profile_json(&root, &profile).expect("write fixture profile");
+        let list = root.join("modlist.txt");
+        fs::write(&list, "-low
++high
+")
+        .expect("write list");
+        let imported = import_profile_order(
+            &root,
+            "preview",
+            &list,
+            ImportOrderOptions {
+                format: ExternalOrderFormat::Mo2,
+                apply_activation: true,
+                dry_run: true,
+            },
+        )
+        .expect("preview import");
+        assert_eq!(imported.matched, vec!["high".to_string(), "low".to_string()]);
+        assert_eq!(imported.deactivated, 1);
+        let read = load_profile_for_edit(&root, "preview").expect("read profile");
+        let low = read
+            .mods
+            .iter()
+            .find(|entry| entry.id == "low")
+            .expect("low is present");
+        assert!(low.enabled, "a dry run does not apply the - marker");
+        assert_eq!(low.load_order, 0, "a dry run does not reorder");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
 }

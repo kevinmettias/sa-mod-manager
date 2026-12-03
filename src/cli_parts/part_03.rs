@@ -58,7 +58,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  preset mix-profile <profile> --target <game-relative config> [--from <mod-id>] [--only <Section/Key>|Key|Section/*]... [--plan <file>] [--save-plan <file>] [--dry-run] [--json]   Take chosen settings from a losing provider (nearest loser by default), or from an ordered recipe of providers with --plan, and record them as profile patches (any key=value config: ReShade, ENB, …)",
     "  preset diff <a> <b> [--json]   List settings that differ between two configs with both values and line numbers",
     "  preset export-patches <base> <overlay> --target <game-relative path> --output <file> [--only <Section/Key>|Key|Section/*]... [--dry-run]   Write the mix as a portable profile patch document (profile-import-patches reads it)",
-    "  load-order [profile] [--json] [--apply] [--rule before after]... [--clear-rules] [--import-list path [--mo2|--bethesda] [--apply-activation]] [--import-loot path]... [--export-list path [--mo2]] [--export-loot path]   Solve ordering constraints; --apply writes the order; --rule stores a profile-scoped before/after rule and --clear-rules removes them; --import-list applies an MO2 modlist.txt, Bethesda plugins.txt or plain ordered list (--mo2: top is highest priority; --bethesda: unprefixed lines are disabled and * is enabled); --import-loot reads one or more LOOT userlist/masterlist YAML documents, merged as LOOT merges them (--apply writes the result); --export-list writes the current order as an MO2 modlist.txt (--mo2) or Bethesda plugins.txt for another manager; --export-loot writes the derived ordering rules as a LOOT userlist",
+    "  load-order [profile] [--json] [--apply] [--rule before after]... [--clear-rules] [--import-list path [--mo2|--bethesda] [--apply-activation] [--dry-run]] [--import-loot path]... [--export-list path [--mo2]] [--export-loot path]   Solve ordering constraints; --apply writes the order; --rule stores a profile-scoped before/after rule and --clear-rules removes them; --import-list applies an MO2 modlist.txt, Bethesda plugins.txt or plain ordered list (--mo2: top is highest priority; --bethesda: unprefixed lines are disabled and * is enabled); --import-loot reads one or more LOOT userlist/masterlist YAML documents, merged as LOOT merges them (--apply writes the result); --export-list writes the current order as an MO2 modlist.txt (--mo2) or Bethesda plugins.txt for another manager; --export-loot writes the derived ordering rules as a LOOT userlist",
     "  report state [--json] [--output path] [--game]   Generate the durable game/mod state report",
     "  report gate [profile] [--json] [--output path] [--game]   Measure the per-game completion gate (inventory, requirements, dependencies, conflicts, deploy, runtime, saves; manual items named)",
     "  logs [game-root]                 Show the persistent diagnostics log (recent lines)",
@@ -203,6 +203,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut mo2 = false;
     let mut bethesda = false;
     let mut apply_activation = false;
+    let mut dry_run = false;
     let mut import_list: Option<PathBuf> = None;
     let mut import_loot: Vec<PathBuf> = Vec::new();
     let mut export_list: Option<PathBuf> = None;
@@ -221,6 +222,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "--mo2" => mo2 = true,
             "--bethesda" => bethesda = true,
             "--apply-activation" => apply_activation = true,
+            "--dry-run" => dry_run = true,
             "--rule" => {
                 let before = iter.next().ok_or_else(|| {
                     usage_error("--rule needs a before mod and an after mod")
@@ -407,6 +409,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             ImportOrderOptions {
                 format: import_list_format(mo2, bethesda),
                 apply_activation,
+                dry_run,
             },
         )?;
         if json
@@ -422,15 +425,18 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("{text}");
             return Ok(());
         }
+        let applied = if dry_run { "would apply" } else { "applied" };
         println!(
-            "profile `{profile}`: {} listed mod(s) applied, {} name(s) unmatched",
+            "profile `{profile}`: {} listed mod(s) {applied}, {} name(s) unmatched{}",
             imported.matched.len(),
-            imported.unmatched.len()
+            imported.unmatched.len(),
+            if dry_run { " (dry run; nothing written)" } else { "" }
         );
         if imported.activated + imported.deactivated > 0
         {
+            let activation = if dry_run { "would enable" } else { "enabled" };
             println!(
-                "activation: {} enabled, {} disabled",
+                "activation: {activation} {}, {} disabled",
                 imported.activated, imported.deactivated
             );
         }
