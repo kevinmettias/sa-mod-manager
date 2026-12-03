@@ -3734,3 +3734,9 @@ Urbanize with its medium-settings option. All three reproduce flaglessly,
 reviews/profiles preserved; SA reaches 31/66. Remaining SA differences are the
 recorded container/source-shape, live-folder, ini-destination and singleton
 classes.
+
+Readme source matching now compares compact names, so `"WheelDetach"` resolves
+the package folder `Wheel Detach` (and its hyphen/space variants). Wheel Detach
+was refreshed to `modloader/100_wheel_detach`; review and profiles kept; SA
+reaches 32/66. No other profile changed (V 33/33, IV 37/37, SR2 4/4). Tests
+618 unit + 50 smoke; clippy 0; gate 397.

@@ -446,6 +446,65 @@ Copy the new dlclist.xml to GTA V > mods > update > update.rpf > common > data
     }
 
     #[test]
+    fn a_folder_named_without_its_space_still_resolves()
+    {
+        // "Extract the folder "WheelDetach" to your Modloader folder." names a
+        // package folder written "Wheel Detach"; the compact forms match.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-compact-name-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("wheelpack");
+        std::fs::create_dir_all(source.join("Wheel Detach")).expect("create fixture");
+        std::fs::write(
+            source.join("Wheel Detach").join("WheelDetach.SA.asi"),
+            b"asi",
+        )
+        .expect("write fixture");
+        std::fs::write(source.join("Wheel Detach").join("WheelDetach.ini"), b"ini")
+            .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Extract the folder \"WheelDetach\" to your Modloader folder.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("wheeldetach"))
+            .expect("the folder sentence is parsed");
+        assert_eq!(copy.source.as_deref(), Some("Wheel Detach"));
+        assert_eq!(copy.target.as_deref(), Some("modloader"));
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let loader = game
+            .join("modloader")
+            .join(crate::settings::modloader_folder_name(&plan.package_id));
+        assert!(
+            plan.operations.iter().any(|operation| operation.source_root == "Wheel Detach"
+                && operation.target_root == loader),
+            "the named folder installs into the loader tree: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| (&operation.source_root, &operation.target_root))
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_target_fallback_uses_the_payload_root_not_the_envelope()
     {
         // A readme says "copy everything inside GameFiles" and later has

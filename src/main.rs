@@ -97,7 +97,7 @@ mod prelude
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
         is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
-        is_parenthesized_name, is_drive_segment, path_is_under_folder,
+        is_parenthesized_name, is_drive_segment, path_is_under_folder, compact_name,
         is_text_document_name, is_translation_folder_name,
         is_legal_document_name, is_uninstall_path,
         json_escape, list_matching, normalize_path, option_tree_lines, package_id, print_report,

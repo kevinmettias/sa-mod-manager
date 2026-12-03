@@ -3273,3 +3273,18 @@ SA matches 31/66. Remaining differences are the ModLoader container/source
 shapes, live-folder cautions, the Atmosphere Interface `.ini` open question,
 and a few singleton audits (wheel_detach's root target, myths_maker's
 modloader→cleo/myths move, silents_asi_loader's runtime split).
+
+### F136. A folder named without its space was not recognised
+
+Wheel Detach's readme says `Extract the folder "WheelDetach" to your Modloader
+folder.` but the package folder is `Wheel Detach`. The quoted name normalizes
+to one token (`wheeldetach`), the folder's words are two (`wheel detach`), so
+source inference failed and the detector's ASI-at-game-root candidate won — the
+opposite of the author's Modloader instruction.
+
+Source matching now also compares the compact alphanumeric form of a name, so
+`WheelDetach`, `Wheel Detach` and `wheel-detach` are the same source. The line
+resolves, plans `Wheel Detach -> modloader/100_wheel_detach`, and the mod was
+refreshed (review `auto`, profiles kept, dry run matches). A fixture covers the
+quoted-no-space folder. Sweeps: V 33/33, IV 37/37, SR2 4/4, SA 32/66. Tests 618
+unit + 50 smoke; clippy 0; gate 397.

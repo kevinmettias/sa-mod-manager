@@ -36,6 +36,17 @@ pub(crate) fn is_parenthesized_name(name: &str) -> bool
     return trimmed.starts_with('(') && trimmed.ends_with(')');
 }
 
+/// The alphanumeric-only lowercase form of a name, so "Wheel Detach" and
+/// "WheelDetach" compare equal.
+pub(crate) fn compact_name(name: &str) -> String
+{
+    return name
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .map(|character| character.to_ascii_lowercase())
+        .collect();
+}
+
 /// Whether `path` is `folder` or lies inside it, comparing normalized,
 /// case-insensitive paths.
 pub(crate) fn path_is_under_folder(path: &str, folder: &str) -> bool

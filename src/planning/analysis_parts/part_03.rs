@@ -264,9 +264,9 @@ fn is_source_candidate_match_for_line(context: SourceCandidateLine<'_>) -> bool
         // the delimited form as well.
         || line.contains(&format!("\"{name}\""))
         || line.contains(&format!("'{name}'"))
-        // Normalization strips punctuation, so compare the name's words too:
-        // `-Main` is written `main` in the normalized line.
         || has_line_phrase(line, &name_words(name))
+        // "WheelDetach" matches "Wheel Detach": compare compact forms.
+        || line.split(|character: char| !character.is_alphanumeric()).any(|token| token.eq_ignore_ascii_case(&compact_name(name)))
 }
 
 struct SourceCandidateLine<'a>
