@@ -800,15 +800,16 @@ fn add_catalog_constraints(
     reports: &mut Vec<ConstraintReport>,
 )
 {
-    let sa_install = discover_install_at(game_root)
-        .map(|install| install.adapter.has_sa_runtime_mechanics())
-        .unwrap_or(false);
-    if !sa_install
+    let Some(install) = discover_install_at(game_root) else
     {
         return;
-    }
+    };
     for rule in super::priority_constraints()
     {
+        if !rule.applies_to(install.adapter)
+        {
+            continue;
+        }
         let above = match_mods(matchable, &rule.above);
         let below = match_mods(matchable, &rule.below);
         if above.is_empty() || below.is_empty()

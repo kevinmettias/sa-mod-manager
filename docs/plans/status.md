@@ -3939,3 +3939,10 @@ unit + 57 smoke; clippy 0; gate 397.
 `loser`) in addition to moving the loser, so a later solve cannot split the
 pair. Verified by preferring `a` over `b`, reversing the numeric order, and
 still solving to `a, b`. Tests 639 unit + 58 smoke; clippy 0; gate 397.
+
+Catalog `priority_above` rules are now adapter-scoped: the bundled SA rule
+carries `"adapter": "gta-sa"`, a user rule without a scope applies to any
+detected game, and the planner builds edges from the rules that apply. A user
+catalog scoped to `gta-iv` orders two GTA IV mods via `load-order --config`,
+while the SA profile still applies its catalog constraints. Tests 640 unit +
+59 smoke; clippy 0; gate 397.

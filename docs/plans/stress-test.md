@@ -3772,18 +3772,34 @@ Real evidence: preferring `a` over `b`, reversing the numeric order, then
 applying the solver still yields `a, b`; the existing unit test now also asserts
 the stored rule. Tests 639 unit + 58 smoke; clippy 0; gate 397.
 
+### F158. Catalog rules were gated to San Andreas
+
+The compatibility catalog (`priority_above` rules from the bundled
+`rules/sa-compat.json` plus the user's `compatibility_rules` file) was skipped
+unless the detected adapter was SA, so a user could not give GTA IV/V or Saints
+Row the same declarative ordering vocabulary. Rules now carry an optional
+`adapter` scope: the bundled SA rule is scoped to `gta-sa`, while a user rule
+with no scope applies to any detected game. The planner builds catalog edges
+from whichever rules apply to the current adapter.
+
+Real evidence: a user catalog with `"adapter": "gta-iv"` orders two GTA IV mods
+through `load-order --config` (the constraint reports its `catalog` source),
+and the SA stress profile still shows its catalog constraints applied. Unit
+tests cover the scoped/generic parse and the `applies_to` predicate; a smoke
+test proves the GTA IV path. Tests 640 unit + 59 smoke; clippy 0; gate 397.
+
 ### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
 credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
 is fixed in F151, Bethesda activation in F152, MO2 disabled slots/separators in
 F153, LOOT default groups/BOM in F154, composable LOOT imports in F155,
-profile-scoped user rules in F156, and conflict-derived ordering in F157.
+profile-scoped user rules in F156, conflict-derived ordering in F157, and
+adapter-scoped catalog rules in F158.
 
 The remaining items, to verify and implement in later units: the LOOT reader
 does not support YAML anchors/`common`; persisted imported LOOT edges (a later
-`--apply` can still reorder them); `req` is treated as ordering only; and
-catalog rules are still gated to SA.
+`--apply` can still reorder them); and `req` is treated as ordering only.
 
 Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
 statuses — **done in F151**; (2) a real Bethesda format mode with
@@ -3791,9 +3807,9 @@ activation-aware export — **done in F152**; (3) MO2 disabled-position and
 separator fidelity — **done in F153**; (4) LOOT default-group coverage,
 unmatched-group reports and BOM — **done in F154** (anchors/`common` remain);
 (5) composable LOOT edges — **done in F155**, persistence remains; (6)
-profile-scoped user rules and conflict-derived ordering — **done in F156/F157**.
-Persisted LOOT edges, YAML anchors, `req` semantics and SA-gated catalog rules
-are not implemented yet.
+profile-scoped user rules and conflict-derived ordering — **done in F156/F157**;
+catalog rules are now adapter-scoped (F158). Persisted LOOT edges, YAML anchors
+and `req` semantics are not implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

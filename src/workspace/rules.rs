@@ -23,6 +23,10 @@ pub(crate) struct CompatRule
     pub(crate) above: Option<String>,
     #[serde(default)]
     pub(crate) below: Option<String>,
+    /// Adapter id this rule is scoped to (`gta-sa`, `gta-iv`, ...). Absent
+    /// means the rule applies to any detected game.
+    #[serde(default)]
+    pub(crate) adapter: Option<String>,
     pub(crate) severity: String,
     pub(crate) message: String,
     #[serde(default)]
@@ -92,6 +96,21 @@ pub(crate) struct PriorityConstraint
     pub(crate) id: String,
     pub(crate) above: String,
     pub(crate) below: String,
+    pub(crate) adapter: Option<String>,
+}
+
+impl PriorityConstraint
+{
+    /// A rule with no adapter scope applies to any detected game; a scoped
+    /// rule applies only to that adapter. This lets the bundled SA catalog
+    /// stay SA-only while a user catalog can order GTA IV/V or Saints Row.
+    pub(crate) fn applies_to(&self, adapter: GameAdapterId) -> bool
+    {
+        return self
+            .adapter
+            .as_deref()
+            .is_none_or(|scope| scope.eq_ignore_ascii_case(adapter.as_str()));
+    }
 }
 
 /// `priority_above` rules the planner's folder-order solver must honor. The
@@ -106,6 +125,7 @@ pub(crate) fn priority_constraints() -> Vec<PriorityConstraint>
                 id: rule.id,
                 above: rule.above?,
                 below: rule.below?,
+                adapter: rule.adapter,
             })
         })
         .collect();
@@ -122,6 +142,15 @@ mod tests
         let rules = compat_rules_with(None);
         assert!(rules.iter().any(|rule| rule.id == "storyline-proper-fixes"));
         assert!(rules.iter().any(|rule| rule.kind == "ignore_file"));
+        let priority = rules
+            .iter()
+            .find(|rule| rule.id == "priority-proper-fixes-above-rosa")
+            .expect("bundled priority rule");
+        assert_eq!(
+            priority.adapter.as_deref(),
+            Some("gta-sa"),
+            "the bundled catalog is scoped to San Andreas"
+        );
         let mut ids: Vec<&str> = rules.iter().map(|rule| rule.id.as_str()).collect();
         ids.sort();
         ids.dedup();
@@ -151,5 +180,49 @@ mod tests
         assert_eq!(rule.severity, "info");
         assert_eq!(rule.message, "downgraded");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_catalog_rule_can_be_scoped_to_one_adapter()
+    {
+        let path = std::env::temp_dir().join(format!(
+            "sa-mod-manager-catalog-scope-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        std::fs::write(
+            &path,
+            r#"{"rules":[
+                {"id":"iv-priority","kind":"priority_above","adapter":"gta-iv","above":"a","below":"b","severity":"error","message":"m"},
+                {"id":"generic-priority","kind":"priority_above","above":"x","below":"y","severity":"error","message":"m"}
+            ]}"#,
+        )
+        .expect("write catalog");
+        let rules = compat_rules_with(Some(&path));
+        let scoped = rules
+            .iter()
+            .find(|rule| rule.id == "iv-priority")
+            .expect("scoped rule");
+        assert_eq!(scoped.adapter.as_deref(), Some("gta-iv"));
+        let generic = rules
+            .iter()
+            .find(|rule| rule.id == "generic-priority")
+            .expect("generic rule");
+        assert!(generic.adapter.is_none());
+
+        let scoped = PriorityConstraint {
+            id: "iv-priority".to_string(),
+            above: "a".to_string(),
+            below: "b".to_string(),
+            adapter: Some("gta-iv".to_string()),
+        };
+        assert!(scoped.applies_to(GameAdapterId::GtaIv));
+        assert!(!scoped.applies_to(GameAdapterId::GtaSa));
+        let generic = PriorityConstraint {
+            adapter: None,
+            ..scoped
+        };
+        assert!(generic.applies_to(GameAdapterId::SaintsRow2));
+        std::fs::remove_file(&path).expect("remove catalog");
     }
 }

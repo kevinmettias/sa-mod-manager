@@ -60,6 +60,7 @@
     {
       "id": "priority-proper-fixes-above-rosa",
       "kind": "priority_above",
+      "adapter": "gta-sa",
       "when": ["proper_fixes_for_rosa_evolved", "rosa_evolved"],
       "above": "proper fixes",
       "below": "rosa project evolved",
