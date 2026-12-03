@@ -498,6 +498,7 @@ fn seven_zip_preflight(
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")
+        .arg("-sccUTF-8")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .stdout(Stdio::piped())
@@ -527,6 +528,7 @@ fn seven_zip_preflight(
             // 7-Zip prints legacy-encoded filenames; decode lossily so one such
             // entry does not abort the whole preflight.
             let line = String::from_utf8_lossy(&raw);
+            let line = line.strip_prefix('\u{feff}').unwrap_or(&line);
             let line = line.trim_end_matches(['\r', '\n']);
             if line.starts_with("----------")
             {

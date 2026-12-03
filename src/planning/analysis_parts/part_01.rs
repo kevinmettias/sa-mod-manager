@@ -299,6 +299,7 @@ fn stream_archive_listing(
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")
+        .arg("-sccUTF-8")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .stdout(std::process::Stdio::piped())
@@ -320,6 +321,7 @@ fn stream_archive_listing(
             // archive can emit non-UTF-8 bytes that `lines()` rejects outright.
             // Decode lossily: a mangled name is still a name we can classify.
             let line = String::from_utf8_lossy(&raw);
+            let line = line.strip_prefix('\u{feff}').unwrap_or(&line);
             on_line(line.trim_end_matches(['\r', '\n']))?;
         }
     }

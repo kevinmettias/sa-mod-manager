@@ -9,6 +9,10 @@ pub(crate) enum TextEncoding
     Utf16LeBom,
     Utf16BeBom,
     Utf16Le,
+    /// Legacy Windows text (a mod readme saved by an editor in the system
+    /// code page). Decoding it as UTF-8 would turn accented characters into
+    /// replacement characters and corrupt any file name taken from it.
+    Windows1252,
 }
 
 /// Decode bytes the game or a mod may have written as UTF-8, UTF-16LE/BE
@@ -44,10 +48,71 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> (String, TextEncoding)
             .collect();
         return (String::from_utf16_lossy(&units), TextEncoding::Utf16Le);
     }
-    return (
-        String::from_utf8_lossy(bytes).to_string(),
-        TextEncoding::Utf8,
-    );
+    if let Ok(text) = std::str::from_utf8(bytes)
+    {
+        return (text.to_string(), TextEncoding::Utf8);
+    }
+    let text: String = bytes
+        .iter()
+        .map(|byte| windows1252_character(*byte))
+        .collect();
+    return (text, TextEncoding::Windows1252);
+}
+
+/// CP1252 bytes 0x80-0x9F that are not Latin-1 control characters.
+const WINDOWS_1252_SPECIAL: [(u8, char); 27] = [
+    (0x80, '\u{20ac}'),
+    (0x82, '\u{201a}'),
+    (0x83, '\u{192}'),
+    (0x84, '\u{201e}'),
+    (0x85, '\u{2026}'),
+    (0x86, '\u{2020}'),
+    (0x87, '\u{2021}'),
+    (0x88, '\u{2c6}'),
+    (0x89, '\u{2030}'),
+    (0x8a, '\u{160}'),
+    (0x8b, '\u{2039}'),
+    (0x8c, '\u{152}'),
+    (0x8e, '\u{17d}'),
+    (0x91, '\u{2018}'),
+    (0x92, '\u{2019}'),
+    (0x93, '\u{201c}'),
+    (0x94, '\u{201d}'),
+    (0x95, '\u{2022}'),
+    (0x96, '\u{2013}'),
+    (0x97, '\u{2014}'),
+    (0x98, '\u{2dc}'),
+    (0x99, '\u{2122}'),
+    (0x9a, '\u{161}'),
+    (0x9b, '\u{203a}'),
+    (0x9c, '\u{153}'),
+    (0x9e, '\u{17e}'),
+    (0x9f, '\u{178}'),
+];
+
+fn windows1252_character(byte: u8) -> char
+{
+    for (code, character) in WINDOWS_1252_SPECIAL
+    {
+        if code == byte
+        {
+            return character;
+        }
+    }
+    return char::from(byte);
+}
+
+fn windows1252_byte(character: char) -> Option<u8>
+{
+    let code = character as u32;
+    if code <= u32::from(u8::MAX)
+    {
+        return Some(code as u8);
+    }
+    return WINDOWS_1252_SPECIAL
+        .iter()
+        .find(|(_, mapped)| *mapped == character)
+        .map(|(byte, _)| *byte);
 }
 
 pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
@@ -76,6 +141,15 @@ pub(crate) fn encode_text(text: &str, encoding: TextEncoding) -> Vec<u8>
             for unit in text.encode_utf16()
             {
                 bytes.extend_from_slice(&unit.to_le_bytes());
+            }
+            bytes
+        }
+        TextEncoding::Windows1252 =>
+        {
+            let mut bytes = Vec::with_capacity(text.len());
+            for character in text.chars()
+            {
+                bytes.push(windows1252_byte(character).unwrap_or(b'?'));
             }
             bytes
         }
@@ -146,6 +220,20 @@ mod tests
         assert_eq!(decode_text(b"  plain utf8 \n"), "plain utf8");
         let bytes = encode_text("uncontrolled build", TextEncoding::Utf16Le);
         assert_eq!(decode_text(&bytes), "uncontrolled build");
+    }
+
+    #[test]
+    fn a_legacy_windows_readme_keeps_its_accented_names()
+    {
+        let bytes = b"2-acordo de licen\xe7a.txt";
+        let (decoded, encoding) = decode_text_with_encoding(bytes);
+        assert_eq!(decoded, "2-acordo de licen\u{00e7}a.txt");
+        assert_eq!(encoding, TextEncoding::Windows1252);
+        assert_eq!(
+            encode_text(&decoded, encoding),
+            bytes,
+            "a patch writes the same code page back"
+        );
     }
 
     #[test]

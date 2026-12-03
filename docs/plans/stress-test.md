@@ -3857,6 +3857,32 @@ vehdeform1). The sweep is now SA 50/65 (11 live folders, 4 unpreviewable).
 Unit tests cover the mojibake recovery and the lossless config edit; a smoke
 test exercises the CLI command. Tests 645 unit + 61 smoke; clippy 0; gate 397.
 
+### F162. A legacy-encoded readme corrupted an install-root path
+
+RoSA Evolved's install instructions are Windows-1252, but readme text was
+decoded as UTF-8 lossily: `2-acordo de licença.txt` became `...licen�a.txt` in
+a readme-derived install root. The library file has the real name, so doctor
+reported the root's source as missing and a run would have skipped it.
+
+Two fixes at the encoding layer, where the damage happened: text that is not
+valid UTF-8 now decodes as Windows-1252 (with a matching encoding so a line
+patch writes the same code page back), and both 7-Zip listings request
+`-sccUTF-8` so archive entry names are emitted as UTF-8 instead of the console
+code page. The RoSA plan now carries the correct file name; the mod was
+refreshed and its dry run reports `roots: match the stored config`, and doctor
+no longer reports the missing source. A unit test covers the cp1252 round trip.
+
+The UTF-8 listing also exposed a readme whose file name is Unicode-styled
+(`𝗥𝗘𝗔𝗗𝗠𝗘 𝗣𝗟𝗘𝗔𝗦𝗘.txt`), which the lossy listing had hidden. With that
+readme read, the NextGen Weapon Sounds plan no longer collapses the author's
+`modloader/EarShotMod/EarShot` tree one level; the plan keeps the `EarShot`
+folder the author shipped and was refreshed to match. Listings also strip a
+leading BOM that `-sccUTF-8` can emit.
+
+Sweep after both refreshes: SA 50/65 (11 live folders, 4 missing origins), GTA
+V 33/33, GTA IV 36/36, Saints Row 2 4/4, Saints Row the Third 2/2. Tests 646
+unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

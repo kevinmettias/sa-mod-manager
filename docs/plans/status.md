@@ -3967,3 +3967,12 @@ after verification. The Anima archive's config was repaired in place (`AnimaÃ§
 → `Animação`), its dry run now matches, and SA reaches 50/65 (11 live folders,
 4 genuinely missing origins: earshotmod, livelytrailers, spreadfix,
 vehdeform1). Tests 645 unit + 61 smoke; clippy 0; gate 397.
+
+Legacy Windows text now decodes as Windows-1252 (round-tripping on patch)
+instead of UTF-8 replacement characters, and 7-Zip listings force `-sccUTF-8`
+(with a leading-BOM strip). This fixed a corrupted RoSA install-root path
+(`licen�a` → `licença`) and exposed a Unicode-styled readme that had been
+hidden, so NextGen Weapon Sounds now keeps the author's `EarShot` folder
+instead of collapsing it. Both mods were refreshed; doctor's missing-source
+warning is gone. Sweep: SA 50/65 (11 live, 4 missing origins), V 33/33, IV
+36/36, SR2 4/4, SR3 2/2. Tests 646 unit + 61 smoke; clippy 0; gate 397.
