@@ -3680,3 +3680,12 @@ overlays. Bullet Penetration now plans only Main Files, with Minimal Edition a
 skipped selectable option, and was refreshed (review auto, profile kept,
 options ["Minimal Edition"]). Re-sweeps show GTA V 33/33 and GTA IV 37/37
 match. Tests 613 unit + 50 smoke; clippy 0; gate 397.
+
+Conditional install lines are optional sources, not dependencies: the parser
+requires a condition phrase, an install verb and a source resolved from that
+line. ScriptHookV's NativeTrainer.asi is now `optional` (not a phantom
+requirement), and Gentlemen of the Row's shaders fix no longer auto-copies
+(3/4 SR2 plans match). Deferred, with audit evidence recorded: a first-class
+conditional-copy action (condition + destination, default-off selectable), and
+the full-mod-pack envelope/payload-root fix (depth-1 truncation plus ancestor
+absorption). Tests 614 unit + 50 smoke; clippy 0; gate 397.

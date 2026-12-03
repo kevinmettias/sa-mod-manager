@@ -3131,3 +3131,36 @@ root `Main Files/common -> common`, `available_options: ["Minimal Edition"]`.
 Re-swept after the change: GTA V 33/33 and GTA IV 37/37 stored plans match
 (no regression), SA stays 24/66 and SR2 2/4. Tests 613 unit + 50 smoke;
 clippy 0; gate 397.
+
+### F132. Conditional install lines were recorded as dependencies or auto-applied
+
+ScriptHookV's readme says "if you need a trainer then copy NativeTrainer.asi as
+well"; it was parsed through the requirement path (because of "you need") and
+never named the trainer as a source. Gentlemen of the Row's shaders fix says
+"IF you are having this problem, AND you are using the 1.1 version of SR2, AND
+NOT the German version, simply copy the included shaders_pc file …"; it is
+conditional (Steam 1.2 does not need it, German must not use it), but it
+auto-applied as a root at `shaders_pc -> .`.
+
+A line that offers a conditional copy is now an optional source, not a missing
+dependency: the wording must name a condition (`if you need`, `if you want`,
+`if you'd like`, `if needed`, `if you are having this problem`, `if you have
+this problem`, `if you are experiencing`), carry an install/copy verb, and
+resolve a package source *from that line* (the surrounding paragraph's earlier
+files must not win). ScriptHookV now records
+`optional bin/NativeTrainer.asi`; Gentlemen's shaders fix is recorded optional
+and no longer planned, so both dry runs report `roots: match the stored config`.
+Support prose ("If you need help, message me") stays out of the optional path.
+
+Deferred from the audits: (a) a full conditional-copy action carrying its
+condition and destination, exposed as a selectable, default-off source rather
+than an insight-only Optional (Gentlemen's report records the design and the
+counterexamples: introfix's mandatory "Unpack to … Steam", the full-mod-pack's
+main "Copy everything inside GameFiles", the female-nude `shaders_pc` copy);
+(b) the full-mod-pack source root: its README's explicit
+`GameFiles -> .` is later replaced by envelope-level lines because the target-`"."`
+fallback truncates the payload root to depth 1 and `names_one_folder` lets the
+envelope absorb the content root. The fix (payload common-root plus an
+envelope/payload guard in the ancestor-absorption rule) is recorded for the
+next unit; Saints Row 2 now matches 3/4. Tests 614 unit + 50 smoke; clippy 0;
+gate 397.

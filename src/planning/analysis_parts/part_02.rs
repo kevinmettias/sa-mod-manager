@@ -894,9 +894,19 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    if has_optional_marker(lower)
+    // "if you need a trainer then copy NativeTrainer.asi as well" offers
+    // optional content; "if you need help" is prose. A conditional copy with a
+    // resolved package source is an option, not a missing dependency.
+    let phrases = ["if you need ", "if you want ", "if you'd like", "if needed",
+        "if you are having this problem", "if you have this problem", "if you are experiencing"];
+    let conditional = has_install_verb(lower) && phrases.iter().any(|phrase| lower.contains(phrase));
+    let conditional_source = conditional
+        .then(|| infer_source_from_line(lower, inputs.source_candidates, &document_folder))
+        .flatten();
+    if has_optional_marker(lower) || conditional_source.is_some()
     {
-        let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
+        let optional_source = conditional_source
+            .or_else(|| infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder));
         return Some(readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {

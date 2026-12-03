@@ -446,6 +446,75 @@ Copy the new dlclist.xml to GTA V > mods > update > update.rpf > common > data
     }
 
     #[test]
+    fn a_conditional_copy_line_offers_optional_content()
+    {
+        // "If you need a trainer then copy NativeTrainer.asi as well" offers an
+        // optional file; it is not a missing dependency. Support prose with no
+        // copy verb stays out of the optional path.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-conditional-copy-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("ScriptHookV");
+        std::fs::create_dir_all(source.join("bin")).expect("create fixture");
+        for name in ["ScriptHookV.dll", "dinput8.dll", "NativeTrainer.asi", "PatchFile.dat"]
+        {
+            std::fs::write(source.join("bin").join(name), b"file").expect("write fixture");
+        }
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Installation:
+1. Copy ScriptHookV.dll to the game's main folder.
+2. If you need a trainer then copy NativeTrainer.asi as well.
+3. If you need help, message me on twitter.
+4. If you are having this problem, copy PatchFile.dat to the game folder.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let trainer = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("trainer"))
+            .expect("the conditional line is recorded");
+        assert_eq!(trainer.action, crate::prelude::ReadmeAction::Optional);
+        assert!(
+            trainer
+                .source
+                .as_deref()
+                .is_some_and(|source| source.ends_with("NativeTrainer.asi")),
+            "the optional file is the source: {:?}",
+            trainer.source
+        );
+        assert!(
+            report.readme_instructions.iter().all(|instruction| {
+                !instruction.text.to_ascii_lowercase().contains("need help")
+                    || instruction.action != crate::prelude::ReadmeAction::Optional
+            }),
+            "support prose is not optional install content"
+        );
+        let symptom = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("having this problem"))
+            .expect("the symptom-gated line is recorded");
+        assert_eq!(symptom.action, crate::prelude::ReadmeAction::Optional);
+        assert!(
+            symptom
+                .source
+                .as_deref()
+                .is_some_and(|source| source.ends_with("PatchFile.dat")),
+            "the conditional patch is the optional source: {:?}",
+            symptom.source
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
     {
         // The readme names one DLL inside bin/; refining the coarse bin root
