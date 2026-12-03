@@ -3910,6 +3910,45 @@ match case-insensitively. Real evidence: the FusionFix diff now reports
 one operation. A unit test covers both. Tests 647 unit + 61 smoke; clippy 0;
 gate 397.
 
+### F165. Phase-readiness snapshot (verified, not gameplay-validated)
+
+Every GTA/SR stress profile reproduces its stored plans after the last
+refreshes: SA 50/65 (11 owner-managed live folders, 4 genuinely missing
+origins), GTA V 33/33, GTA IV 36/36, Saints Row 2 4/4, Saints Row the Third
+2/2. The per-game completion gates measure:
+
+- SA: 3 ok, 4 attention, 1 blocked (13 preflight blockers, all review states),
+  3 manual; 46 manual steps; 43 runtime files with 1 missing (`d3d9.dll`,
+  ethmods preset) and the `bootstrap-install` command named; 1 conflict; 9
+  retained journals.
+- GTA V: 3 ok, 4 attention, 1 blocked (9 review states), 3 manual; 187 manual
+  steps; 1 missing runtime file (`dinput8.dll`, ScriptHookV) with
+  `bootstrap-install` named; 2 conflicts.
+- GTA IV: 4 ok, 3 attention, 1 blocked (21 review states), 3 manual; 292 manual
+  steps; 6 runtime files present (2 differ); 165 conflicts with line-level
+  review.
+- Saints Row 2: 6 ok, 2 attention, 0 blocked; 6 manual steps; 3 conflicts.
+- Saints Row the Third: 7 ok, 1 attention, 0 blocked; 3 manual steps.
+
+Composition was exercised on real data: composing `*fonts.txd` from Atmosphere
+produced a one-file package, replaying the saved plan reproduced it apart from
+the manifest path in its README, and re-importing the composed folder plans one
+clean sandbox root.
+
+Owner-gated items, deliberately not worked around: review approvals for
+img-pack-shaped packages (11 SA, 9 V, 21 IV) block runs by policy; runtime
+layers (`d3d9.dll`, `dinput8.dll`) install only through explicit
+`bootstrap-install`; 11 SA live folders are managed in place and a refresh would
+duplicate them; the 4 missing SA origins have no equivalent package on disk
+(vehdeform's candidate zip is password-protected; the LivelyTrailers bundle is
+not the extracted mod); the real SA profile `save-july-2026`, two run journals
+and `F:\build\stress` remain untouched; real gameplay validation is the
+owner's alone.
+
+The phases are complete as far as package-shape, plan, data-integrity and
+diagnostic engineering can take them without those decisions. Further work
+should not invent corpus changes inside the phases.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

@@ -3988,3 +3988,12 @@ semantics) while keeping each file's spelling: FusionFix's
 `DefaultCameraAngleInTLAD` / `...TLaD` now reads as one override, and a mix
 selector in either case patches the base file's own key. Tests 647 unit + 61
 smoke; clippy 0; gate 397.
+
+Phase-readiness snapshot recorded: plan reproduction is SA 50/65, V 33/33, IV
+36/36, SR2 4/4, SR3 2/2; gates measure 0 blocked for SR2/SR3 and review-state
+blockers only for SA/V/IV, with runtime-layer installs named and manual steps
+counted. Composition was exercised on real data (compose `*fonts.txd`, save and
+replay the plan, re-import the result). Remaining work is owner-gated: review
+approvals, bootstrap installs, live-folder policy, missing origins, the real SA
+profile/journals, and gameplay validation. No corpus changes invented inside
+the phases.
