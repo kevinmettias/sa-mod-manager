@@ -4244,3 +4244,9 @@ overrides drop 3692 → 3647 lines (`handling.dat` 392 → 384,
 `visualsettings.dat` 249 → 239, `WeaponInfo.xml` 189 → 166) with the same 21
 targets. Non-config text keeps whole-line identity (no config `//`-comment or
 decimal semantics). Tests 677 unit + 69 smoke; clippy 0; gate 397.
+
+Platform dependency ids now come from the declaring metadata's ecosystem
+(`fabric`/`forge`/`neoforge`) instead of a hardcoded Minecraft-wide list in the
+generic evaluator, so a Forge document requiring `fabricloader` is missing, not
+platform. Coverage: table test plus a cross-ecosystem requirement test. Tests
+679 unit + 69 smoke; clippy 0; gate 397.

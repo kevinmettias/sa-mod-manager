@@ -1,7 +1,7 @@
 use crate::model::{
     AppError, DeclaredDependency, ModConfigJson, PackageMetadata, ProfileJson, ProfileModEntry,
 };
-use crate::parsing::read_mod_config_json;
+use crate::parsing::{ecosystem_platform_dependencies, read_mod_config_json};
 use crate::reporting::state_directory;
 use crate::workspace::{
     MatchableMod, load_profile_for_edit, match_mods, matchable_for, write_profile_json,
@@ -25,20 +25,15 @@ pub(crate) const DECLARED_STATUS_CONFLICTING: &str = "conflicting";
 /// The dependency is a loader/runtime the ecosystem supplies itself.
 pub(crate) const DECLARED_STATUS_PLATFORM: &str = "platform";
 
-/// Loader and runtime ids that the ecosystem's own launcher provides; no
-/// package can or needs to provide them, so a `requires` on one is satisfied.
-const PLATFORM_DEPENDENCIES: [&str; 5] = [
-    "minecraft",
-    "forge",
-    "neoforge",
-    "fabricloader",
-    "java",
-];
-
-fn is_platform_dependency(id: &str) -> bool
+/// Whether the metadata document's own ecosystem supplies this id. The
+/// platform set comes from the format the document was parsed as, so a Forge
+/// requirement on `fabricloader` is a real missing dependency.
+fn is_platform_dependency(metadata: &PackageMetadata, id: &str) -> bool
 {
-    let id = id.trim().to_ascii_lowercase();
-    return PLATFORM_DEPENDENCIES.iter().any(|platform| *platform == id);
+    let id = id.trim();
+    return ecosystem_platform_dependencies(&metadata.format)
+        .iter()
+        .any(|platform| platform.eq_ignore_ascii_case(id));
 }
 
 /// One dependency (or declared conflict) from a package's own machine-readable
@@ -322,7 +317,7 @@ fn evaluate_declared(
                     status: DECLARED_STATUS_AVAILABLE,
                 }
             }
-            else if is_platform_dependency(&dependency.id)
+            else if is_platform_dependency(metadata, &dependency.id)
             {
                 DeclaredMatch {
                     provider: None,
@@ -418,12 +413,42 @@ mod tests
         });
     }
 
+    /// How one mod config's metadata document declares its dependencies.
+    struct DeclaredFixture<'a>
+    {
+        metadata_id: &'a str,
+        format: &'a str,
+        depends: &'a [&'a str],
+        breaks: &'a [&'a str],
+    }
+
     /// One mod config with Fabric metadata declaring `depends`/`breaks`.
     fn write_mod(root: &Path, id: &str, metadata_id: &str, depends: &[&str], breaks: &[&str])
     {
+        let fixture = DeclaredFixture {
+            metadata_id,
+            format: "fabric",
+            depends,
+            breaks,
+        };
+        write_mod_fixture(root, id, &fixture);
+    }
+
+    fn write_mod_fixture(root: &Path, id: &str, fixture: &DeclaredFixture<'_>)
+    {
         let mut dependencies: Vec<serde_json::Value> = Vec::new();
-        dependencies.extend(depends.iter().map(|dependency| declared("requires", dependency)));
-        dependencies.extend(breaks.iter().map(|dependency| declared("conflicts", dependency)));
+        dependencies.extend(
+            fixture
+                .depends
+                .iter()
+                .map(|dependency| declared("requires", dependency)),
+        );
+        dependencies.extend(
+            fixture
+                .breaks
+                .iter()
+                .map(|dependency| declared("conflicts", dependency)),
+        );
         write_json(
             &state_directory(root).join("mods").join(id).join("mod.json"),
             &serde_json::json!({
@@ -433,10 +458,10 @@ mod tests
                 "enabled": true,
                 "install_roots": [],
                 "package_metadata": [{
-                    "source": "fabric.mod.json",
-                    "format": "fabric",
-                    "id": metadata_id,
-                    "name": metadata_id,
+                    "source": "metadata",
+                    "format": fixture.format,
+                    "id": fixture.metadata_id,
+                    "name": fixture.metadata_id,
                     "version": "1.0.0",
                     "dependencies": dependencies
                 }]
@@ -518,6 +543,34 @@ mod tests
             DECLARED_STATUS_CONFLICTING
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn platform_ids_are_scoped_to_the_declaring_ecosystem()
+    {
+        let root = fixture_root();
+        // A Forge document requiring Fabric's loader names a real dependency;
+        // only the ids its own ecosystem supplies are platform.
+        let fixture = DeclaredFixture {
+            metadata_id: "app",
+            format: "forge",
+            depends: &["forge", "minecraft", "fabricloader"],
+            breaks: &[],
+        };
+        write_mod_fixture(&root, "app", &fixture);
+        write_profile_row(&root, "app", true);
+        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        assert_eq!(status_of(&requirements, "forge"), DECLARED_STATUS_PLATFORM);
+        assert_eq!(
+            status_of(&requirements, "minecraft"),
+            DECLARED_STATUS_PLATFORM
+        );
+        assert_eq!(
+            status_of(&requirements, "fabricloader"),
+            DECLARED_STATUS_MISSING,
+            "another ecosystem's loader is not platform"
+        );
+        crate::test_support::remove_fixture_tree(&root);
     }
 
     #[test]

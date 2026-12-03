@@ -4695,3 +4695,27 @@ Limitation: internal spacing is also ignored for a non-token prose line; that
 only affects same-destination copies, where the words are the record.
 
 Tests 677 unit + 69 smoke; clippy 0; gate 397.
+
+### F203. Platform dependency ids were hardcoded in the generic evaluator
+
+The project review (`sa mod manager.txt`, §5.4) recorded a concrete
+abstraction leak: the declared-dependency evaluator hardcoded `minecraft`,
+`forge`, `neoforge`, `fabricloader` and `java` as platform-supplied ids. That
+made ecosystem facts generic, and it was wrong across ecosystems: a Forge
+metadata document requiring `fabricloader` was reported as `platform`
+(satisfied by nobody) instead of the real missing dependency it names.
+
+The mapping now lives with the metadata formats the scanners produce:
+`parsing::ecosystem_platform_dependencies(format)` returns the loader/runtime
+ids each format's launcher supplies — Fabric: `minecraft`, `java`,
+`fabricloader`; Forge: `minecraft`, `java`, `forge`; NeoForge: `minecraft`,
+`java`, `neoforge`; Bethesda, resource packs and unknown formats: none. The
+evaluator asks the requirement's own metadata document, so a status is scoped
+to the ecosystem that declared it.
+
+Real profiles declare no package metadata dependencies (`deps --declared` on
+GTA V prints "no package-declared dependencies"), so no stored status moved.
+Unit tests cover the table and a Forge document requiring `fabricloader`
+(missing) alongside `forge`/`minecraft` (platform).
+
+Tests 679 unit + 69 smoke; clippy 0; gate 397.

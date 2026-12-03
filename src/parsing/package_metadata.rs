@@ -5,6 +5,22 @@ const MAX_PLUGIN_HEADER_BYTES: usize = 1024 * 1024;
 const MAX_BETHESDA_PLUGINS: usize = 32;
 const MAX_FLUFFY_MODINFO: usize = 4;
 
+/// Loader and runtime ids the declaring ecosystem's launcher supplies, so a
+/// package's `requires` on one needs no provider of its own. The mapping
+/// belongs to the metadata format, not to the dependency evaluator: a Forge
+/// plugin requiring `fabricloader` declares a real missing dependency, while a
+/// Fabric mod requiring it does not.
+pub(crate) fn ecosystem_platform_dependencies(format: &str) -> &'static [&'static str]
+{
+    return match format
+    {
+        "fabric" => &["minecraft", "java", "fabricloader"],
+        "forge" => &["minecraft", "java", "forge"],
+        "neoforge" => &["minecraft", "java", "neoforge"],
+        _ => &[],
+    };
+}
+
 /// Bethesda plugin headers declare their master files. A master must load
 /// before the plugin that needs it, so each master becomes an `after`
 /// declaration (this plugin loads after that file).
@@ -489,6 +505,22 @@ fn unquote_toml(value: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn platform_dependencies_follow_the_metadata_ecosystem()
+    {
+        let fabric = ecosystem_platform_dependencies("fabric");
+        assert!(fabric.contains(&"fabricloader"));
+        assert!(!fabric.contains(&"forge"));
+        let forge = ecosystem_platform_dependencies("forge");
+        assert!(forge.contains(&"forge"));
+        assert!(!forge.contains(&"fabricloader"));
+        let neoforge = ecosystem_platform_dependencies("neoforge");
+        assert!(neoforge.contains(&"neoforge"));
+        assert!(!neoforge.contains(&"forge"));
+        assert!(ecosystem_platform_dependencies("bethesda").is_empty());
+        assert!(ecosystem_platform_dependencies("unknown").is_empty());
+    }
 
     fn subrecord(kind: &[u8; 4], data: &[u8]) -> Vec<u8>
     {
