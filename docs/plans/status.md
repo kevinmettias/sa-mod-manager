@@ -3542,3 +3542,14 @@ After review the package was refreshed: its stored root is now the single
 `particle.txd` the readme names, under `modloader/100_agua_com_repeticao_perfeita_auto`,
 review auto, profile 65 entries/load 2, dry run matches. The suggestion test
 covers the no-option case. Tests 602 unit + 50 smoke; clippy 0; gate 397.
+
+Refreshed three more stale stress plans. SA Wind Farm was a pure rename
+(`modloader/wind farm` → `modloader/100_sa_wind_farm_mod`); its fresh shape is
+`img-pack`, so the legacy none shape reset review to needs-review and the gate
+now lists 9 awaiting-review packages. Praia Realista and Ragdoll Bullet Physics
+are EN/PT language-choice packages; the default preview suggested
+`--include "EN"`, and with that include each showed a single language folder
+whose only drift was the target rename. Both were refreshed with EN, keep
+`review: auto`, keep their profile entries (loads 25 and 27), and their dry
+runs now match. Coverage updated to 9 awaiting review; remaining archive drifts
+are content changes still under review.

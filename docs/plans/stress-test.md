@@ -2804,3 +2804,25 @@ refreshed, so the stored root is
 `auto`, the profile keeps 65 entries and load order 2, and the dry run now
 matches. The suggestion test also asserts that a root outside every option
 yields no include. Tests 602 unit + 50 smoke; clippy 0; gate 397.
+
+### F120. Three more stale plans refreshed; two language choices used the include guard
+
+Continuing the per-package drift review:
+
+- SA Wind Farm Mod was a pure target rename (`modloader/wind farm` →
+  `modloader/100_sa_wind_farm_mod`); refreshed, its fresh classification is
+  `img-pack`, so the legacy none shape changed and the review reset to
+  `needs-review`. The SA gate now lists 9 awaiting-review packages.
+- Praia Realista and Ragdoll Bullet Physics are language-choice packages
+  (`EN/` beside `PT/`). Their default previews printed F117's guidance
+  (`keep it with: --include "EN"`); reviewed with that include, each showed one
+  language folder root whose only difference was the target rename
+  (`modloader/realistic beach` → `modloader/100_praia_realista`,
+  `modloader/ragdoll bullet physics` → `modloader/100_ragdoll_bullet_physics`).
+  Both were refreshed with `--include EN`, keep `review: auto` and their
+  profile entries (load orders 25 and 27), and their dry runs now match.
+
+No code changed this tick; the SA gate summary remains `3 ok, 4 attention,
+1 blocked, 3 manual, 0 unknown` with the single alsoft.ini conflict. The
+remaining archive drifts (Prop Vehicles, Urbanize, Real Vehicle Sounds) are
+content changes that still need their own read before adoption.
