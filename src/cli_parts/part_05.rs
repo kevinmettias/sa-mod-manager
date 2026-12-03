@@ -348,10 +348,21 @@ fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if !item.available_options.is_empty()
     {
-        println!("option groups (include one with `--include`):");
+        println!(
+            "option groups (choose one with `option {} <option> on`, or `--include` at import):",
+            item.id
+        );
         for line in option_tree_lines(&item.available_options)
         {
             println!("  {line}");
+        }
+        if item.included_options.is_empty()
+        {
+            println!("selected: none");
+        }
+        else
+        {
+            println!("selected: {}", item.included_options.join(", "));
         }
     }
     if !item.notes.is_empty()

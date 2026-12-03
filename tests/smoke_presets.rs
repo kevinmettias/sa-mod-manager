@@ -574,6 +574,12 @@ fn an_option_can_be_selected_and_cleared_without_reimporting()
     assert_eq!(roots[0]["target"], ".");
     assert_eq!(selected["enabled"], true);
     assert_eq!(selected["review"], "auto");
+    let info = run(&root, &["mod", "info", &id, "--game", &game]);
+    let info = String::from_utf8_lossy(&info.stdout);
+    assert!(
+        info.contains("selected: AsiVersion"),
+        "mod info names the selected option: {info}"
+    );
 
     run(&root, &["option", &id, "AsiVersion", "off", "--game", &game]);
     let cleared = read_config();
@@ -582,6 +588,12 @@ fn an_option_can_be_selected_and_cleared_without_reimporting()
     assert_eq!(
         cleared["enabled"], true,
         "clearing an option does not disable the package"
+    );
+    let info = run(&root, &["mod", "info", &id, "--game", &game]);
+    let info = String::from_utf8_lossy(&info.stdout);
+    assert!(
+        info.contains("selected: none"),
+        "mod info says when nothing is selected: {info}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

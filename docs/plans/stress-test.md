@@ -5545,3 +5545,18 @@ measures 48 manual steps across 14 packages (was 46/13) and the capped
 requirements list reads `… 9 more package(s)`.
 
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+### F242. `mod info` still described options as an import-time-only choice
+
+`mod info` printed `option groups (include one with --include)` even after
+`option on` made selection a post-import operation, and it did not say which
+options were selected — the roots showed the effect, but the choice itself was
+invisible.
+
+The section now reads ``option groups (choose one with `option <id> <option>
+on`, or `--include` at import)`` and ends with `selected: <options>` or
+`selected: none`. Real mobile font: selecting `- 720p` shows
+`selected: - 720p` and its modloader root; clearing returns `selected: none`.
+The option smoke test asserts both states.
+
+Tests 722 unit + 70 smoke; clippy 0; gate 395.

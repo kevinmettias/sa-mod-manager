@@ -19,6 +19,8 @@ pub(crate) struct ImportedMod
     pub(crate) unreadable_manual_steps: Vec<String>,
     pub(crate) package_metadata: Vec<PackageMetadata>,
     pub(crate) available_options: Vec<String>,
+    /// Option sources the stored plan selected; empty when none are chosen.
+    pub(crate) included_options: Vec<String>,
     pub(crate) notes: Vec<String>,
     /// Incompatibilities the package's own readme declares.
     pub(crate) readme_conflicts: Vec<ReadmeConflictEntry>,
@@ -69,6 +71,7 @@ pub(crate) fn list_imported_mods(game_root: &Path) -> Result<Vec<ImportedMod>, A
             unreadable_manual_steps: Vec::new(),
             package_metadata: config.package_metadata,
             available_options: config.available_options,
+            included_options: config.included_options,
             notes: config.notes,
             readme_conflicts: config.readme_conflicts,
             profiles: member_of,

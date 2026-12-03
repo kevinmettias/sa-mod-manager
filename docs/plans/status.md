@@ -4480,3 +4480,9 @@ warning even when the fresh plan records option-folder steps (HD Ten Green
 Bottles). That warning now names `option <mod-id> <option> on` first, then the
 re-import alternative. SA re-measures 48 manual steps across 14 packages.
 Tests 722 unit + 70 smoke; clippy 0; gate 395.
+
+`mod info` now names the option command and the current selection:
+`option groups (choose one with option <id> <option> on, or --include at
+import)` followed by `selected: …` or `selected: none` (real mobile font
+round trip, asserted by the smoke suite). Tests 722 unit + 70 smoke; clippy 0;
+gate 395.
