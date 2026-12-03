@@ -1361,7 +1361,10 @@ fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>
 fn print_saves_history(game_root: &Path) -> Result<(), AppError>
 {
     let records = save_history(game_root);
-    if records.is_empty()
+    // Restores are their own append-only log; showing them with the snapshots
+    // makes a restore (and the safety snapshot taken before it) auditable.
+    let restores = restore_history(game_root);
+    if records.is_empty() && restores.is_empty()
     {
         println!("(no save provenance recorded)");
         return Ok(());
@@ -1371,6 +1374,12 @@ fn print_saves_history(game_root: &Path) -> Result<(), AppError>
         .filter(|record| record.get("available") == Some(&serde_json::Value::Bool(false)))
         .count();
     for record in records
+    {
+        let text = serde_json::to_string_pretty(&record)
+            .map_err(|err| AppError::Tool(format!("serialize save history: {err}")))?;
+        println!("{text}");
+    }
+    for record in restores
     {
         let text = serde_json::to_string_pretty(&record)
             .map_err(|err| AppError::Tool(format!("serialize save history: {err}")))?;

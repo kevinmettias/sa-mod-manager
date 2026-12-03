@@ -195,7 +195,7 @@ pub(crate) use saves::{
 };
 pub(crate) use saves_reconstruction::{
     SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
-    reconstruct_save, restore_save_snapshot,
+    reconstruct_save, restore_history, restore_save_snapshot,
 };
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};

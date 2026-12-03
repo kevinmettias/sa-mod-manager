@@ -4908,3 +4908,25 @@ attention and names `helpermod`. Real profiles declare no package
 dependencies, so nothing changed there.
 
 Tests 695 unit + 69 smoke; clippy 0; gate 395.
+
+### F212. Save-restore provenance was written but never shown
+
+Restores append to `provenance/restores.jsonl`, but nothing read that file:
+`saves history`, the Saves tab and `report state` showed only `saves.jsonl`.
+A restore, and the pre-restore safety snapshot that makes an interrupted
+restore recoverable, were therefore invisible — and the completion event was
+the only record, so a crash between taking the safety snapshot and finishing
+the copies left no entry naming it.
+
+`restore_save_snapshot` now appends a `restore-started` event (snapshot,
+profile, file count, safety snapshot id) before the first copy, then the
+`restored` event with its count; legacy entries without a kind read as
+`restored`. `restore_history` surfaces both, and `saves history` plus
+`report state` list them alongside snapshots. The copies themselves already go
+through the atomic copy helper (F207).
+
+Tests: the SR3 restore fixture yields a started and a restored event sharing
+the snapshot and naming the safety snapshot; a legacy kindless record gains
+`restored`. Real SA has no restores log, so its history output is unchanged.
+
+Tests 696 unit + 69 smoke; clippy 0; gate 395.

@@ -4296,3 +4296,9 @@ too, preflight warns instead of suggesting `--satisfy`, the report lists them
 under `refused`, and the gate treats an idle mismatch as attention. Real
 profiles declare no dependencies. Tests 695 unit + 69 smoke; clippy 0;
 gate 395.
+
+Save restores are now auditable: a `restore-started` event names the
+pre-restore safety snapshot before any copy, the completion event follows, and
+`restore_history` is shown by `saves history` and `report state` (legacy
+kindless records read as `restored`). Real SA has no restores log. Tests 696
+unit + 69 smoke; clippy 0; gate 395.

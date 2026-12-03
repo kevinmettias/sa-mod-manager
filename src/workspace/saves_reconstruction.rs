@@ -339,6 +339,21 @@ pub(crate) fn restore_save_snapshot(
         .ok()
         .flatten()
         .map(|snapshot| snapshot.id);
+    // Record the intent before the first byte is copied: if the restore is
+    // interrupted, the history still names the safety snapshot that holds the
+    // pre-restore saves.
+    append_jsonl(
+        &provenance_path(game_root, "restores.jsonl"),
+        &serde_json::json!({
+            "version": 1,
+            "kind": "restore-started",
+            "snapshot": snapshot.id,
+            "profile": snapshot.profile,
+            "files": snapshot.files.len(),
+            "safety_snapshot": safety.clone(),
+            "started_unix": unix_now(),
+        }),
+    )?;
     let mut restored = 0;
     for file in &snapshot.files
     {
@@ -365,6 +380,7 @@ pub(crate) fn restore_save_snapshot(
         &provenance_path(game_root, "restores.jsonl"),
         &serde_json::json!({
             "version": 1,
+            "kind": "restored",
             "snapshot": snapshot.id,
             "profile": snapshot.profile,
             "restored": restored,
@@ -474,6 +490,33 @@ fn annotate_snapshot_availability(value: &mut serde_json::Value)
     }
 }
 
+/// Save-restore provenance, newest last. An entry recorded before kinds were
+/// written (and carrying a `restored` count) is a completed restore.
+pub(crate) fn restore_history(game_root: &Path) -> Vec<serde_json::Value>
+{
+    let path = provenance_path(game_root, "restores.jsonl");
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    return text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .map(|mut value| {
+            if value.get("kind").is_none()
+            {
+                if let Some(object) = value.as_object_mut()
+                {
+                    object.insert(
+                        "kind".to_string(),
+                        serde_json::Value::String("restored".to_string()),
+                    );
+                }
+            }
+            value
+        })
+        .collect();
+}
+
 pub(crate) fn snapshot_candidates_for_adapter(
     root: &Path,
     adapter: Option<GameAdapterId>,
@@ -566,4 +609,30 @@ pub(crate) fn is_save_slot_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
     return lower.starts_with("gtasasf") && lower.ends_with(".b");
+}
+
+#[cfg(test)]
+mod restore_history_tests
+{
+    use super::*;
+    use std::env;
+
+    #[test]
+    fn a_legacy_restore_record_gains_a_kind()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-restore-history-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = provenance_path(&root, "restores.jsonl");
+        fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
+        // Recorded before kinds existed: the presence of `restored` marks it.
+        fs::write(&path, "{\"version\":1,\"snapshot\":\"x\",\"restored\":1}\n")
+            .expect("write fixture");
+        let history = restore_history(&root);
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0]["kind"], serde_json::json!("restored"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }

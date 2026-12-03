@@ -185,7 +185,7 @@ mod prelude
         ImportedMod, inspect_imported_mod, list_imported_mods,
         set_mod_config_review, repair_lossy_path, repair_mod_config_package,
         discover_save_root_for_adapter, observe_saves_for_journal,
-        prune_save_snapshots, resolve_save_policy, save_history, scan_roots,
+        prune_save_snapshots, resolve_save_policy, save_history, restore_history, scan_roots,
         profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
         OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,

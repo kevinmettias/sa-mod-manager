@@ -1099,6 +1099,15 @@ mod tests
         fs::write(&save, b"changed").expect("change save");
         restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
+        let history = crate::workspace::saves_reconstruction::restore_history(&root);
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0]["kind"], serde_json::json!("restore-started"));
+        assert_eq!(history[1]["kind"], serde_json::json!("restored"));
+        assert_eq!(history[0]["snapshot"], history[1]["snapshot"]);
+        assert!(
+            history[0]["safety_snapshot"].is_string(),
+            "the pre-restore safety snapshot is recorded before copying"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
