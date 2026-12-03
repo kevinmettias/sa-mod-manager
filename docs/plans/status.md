@@ -3712,3 +3712,10 @@ case/normalization behavior (analysis and build). It now lives once in
 use it; analysis part_02 drops to 1494 lines and build part_01 to 1444. No
 behavior change: 615 unit + 50 smoke tests pass, clippy 0, gate 397, and the
 profile sweeps are unchanged (V 33/33, IV 37/37, SR2 4/4, SA 24/66).
+
+SA audit: HD CJ refreshed to the new ModLoader routing (models/data/anim under
+`modloader/100_<id>/`; review and profile kept; dry run matches), taking SA to
+25/66. Recorded an open question instead of guessing: Atmosphere Interface
+Pack's `Enhance ParticleTXD.ini` sits beside CLEO scripts but has no detector
+candidate and no install readme, so its destination (exe root vs script dir)
+is left unrefreshed for a readme-backed rule.

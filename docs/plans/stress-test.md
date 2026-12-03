@@ -3221,3 +3221,23 @@ part_02 falls to 1494 lines and build part_01 to 1444, relieving the 1500-line
 pressure that has been forcing mechanical moves. No behavior change: the
 profile sweeps remain V 33/33, IV 37/37, SR2 4/4, SA 24/66; tests 615 unit +
 50 smoke; clippy 0; gate 397.
+
+### SA audit. HD CJ refreshed; a script config's destination stays open
+
+HD CJ's readme ("drag models,anim,data folders into your GTA SA directory")
+now routes those folders through the ModLoader adapter; the refreshed roots are
+`models`, `data` and `anim` under `modloader/100_1499718013_hd_cj/` instead of
+one whole-package root. Review stays `needs-review`, the profile keeps the mod,
+the gallery/user-save files stay manual payloads, and the dry run matches. SA
+now matches 25/66.
+
+Open question recorded rather than guessed: `1526598318_atmosphere_interface_pack`
+ships `Interface HD/cleo/Enhance ParticleTXD.ini` beside two CLEO scripts. The
+stored plan sends the scripts to `CLEO/` and the ini to the game root; the
+fresh plan copies the scripts as a folder to `CLEO/` and swallows the ini into
+the whole-folder ModLoader root. The ini has no detector candidate
+(`is_plugin_config_candidate` only knows streaming/skygfx/mixsets/silentpatch/
+crashinfo/limit/ola), and the package has no install readme, only credits, so
+whether that config belongs beside the executable or beside its script is not
+established by evidence. The mod is left unrefreshed; a general rule for a
+script config beside a CLEO script needs a real readme that states it.
