@@ -3414,3 +3414,15 @@ selectable. Real evidence: the default dry run lists `(translation)` under
 `--all-options` includes the translation operation. Recorded next step:
 per-language roots that flatten each language directly into `cleo_text`.
 Tests 594 unit + 50 smoke; clippy 0; gate 397.
+
+Translation containers now split into per-language roots. A container with two
+or more language folders becomes one option per language, and selecting a
+language copies its files flat into `CLEO/cleo_text` instead of nesting a
+language folder; the container leaves the option list. Single-child containers
+keep the F108 behavior. Real evidence: Myths Maker's default dry run lists only
+`(translation)/(en - default)` and `(translation)/(pt-br)` as options;
+`--all-options` plans each to `CLEO/cleo_text` with one file and the note
+"language folder of (translation)". A workspace test covers the split, the
+default skip, and the flat selected destination. Helpers moved to part_03.rs
+(part_04.rs is exactly 1500); misplaced import tests moved back inside their
+test module. Tests 595 unit + 50 smoke; clippy 0; gate 397.

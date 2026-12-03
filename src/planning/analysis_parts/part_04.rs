@@ -556,6 +556,7 @@ fn classify_entries(report: &mut PackageReport)
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
     mark_replace_only_delivery_hint(&report.entries, adapter, &mut state);
+    split_translation_container_candidates(&report.entries, &mut roots, &mut state);
     let variant_tokens = adapter
         .map(GameAdapterId::variant_folder_tokens)
         .unwrap_or(&[]);

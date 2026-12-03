@@ -1086,3 +1086,105 @@ fn is_runtime_payload_path(path: &str) -> bool
             .iter()
             .any(|known| *known == name);
 }
+
+/// A translation container's immediate language folders are the choices. One
+/// candidate for the whole container would copy
+/// `cleo_text/<language>/file`, but CLEO reads text files flat, so split the
+/// container into one candidate per language; each is an option and copies
+/// its own files directly into the target.
+fn split_translation_container_candidates(
+    entries: &[PackageEntry],
+    roots: &mut BTreeMap<String, InstallCandidate>,
+    state: &mut EntryClassificationState,
+)
+{
+    let container_keys: Vec<String> = roots
+        .iter()
+        .filter(|(_, candidate)| {
+            normalize_path(&candidate.source_root)
+                .rsplit('/')
+                .next()
+                .is_some_and(is_translation_folder_name)
+        })
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in container_keys
+    {
+        let Some(candidate) = roots.remove(&key) else {
+            continue;
+        };
+        let container = normalize_path(&candidate.source_root);
+        let children = translation_language_folders(entries, &container);
+        if children.len() < 2
+        {
+            roots.insert(key, candidate);
+            continue;
+        }
+        // The language folders are the choices; the container itself no
+        // longer names a source, so it does not belong in the option list.
+        state
+            .option_roots
+            .retain(|option| !option.eq_ignore_ascii_case(&container));
+        for child in children
+        {
+            let files = candidate
+                .file_paths
+                .iter()
+                .filter(|path| path_is_under_source(&normalize_path(path), &child))
+                .cloned()
+                .collect::<Vec<_>>();
+            if files.is_empty()
+            {
+                continue;
+            }
+            let (file_count, total_bytes) = entries
+                .iter()
+                .filter(|entry| !entry.is_dir)
+                .filter(|entry| path_is_under_source(&normalize_path(&entry.path), &child))
+                .fold((0usize, 0u64), |(count, bytes), entry| {
+                    (count + 1, bytes + entry.size)
+                });
+            let mut notes = candidate.notes.clone();
+            notes.insert(format!("language folder of {container}"));
+            roots.insert(
+                child.clone(),
+                InstallCandidate {
+                    source_root: child.clone(),
+                    target_strategy: candidate.target_strategy.clone(),
+                    file_count,
+                    total_bytes,
+                    component_paths: candidate.component_paths.clone(),
+                    notes,
+                    file_paths: files,
+                },
+            );
+            state.option_roots.insert(child);
+        }
+    }
+}
+
+/// The immediate child folders of a translation container that hold files.
+fn translation_language_folders(entries: &[PackageEntry], container: &str) -> BTreeSet<String>
+{
+    let container_parts: Vec<&str> = container.split('/').filter(|part| !part.is_empty()).collect();
+    let mut folders = BTreeSet::new();
+    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        if parts.len() <= container_parts.len()
+        {
+            continue;
+        }
+        let shares_container = parts
+            .iter()
+            .zip(&container_parts)
+            .all(|(part, container)| part.eq_ignore_ascii_case(container));
+        if !shares_container
+        {
+            continue;
+        }
+        folders.insert(parts[..container_parts.len() + 1].join("/"));
+    }
+    return folders;
+}

@@ -2526,3 +2526,29 @@ per language folder and copy that language's files directly into `cleo_text`
 (flat), instead of copying the container with its language subfolders. Until
 then, selecting the option keeps the pre-existing flat-container behavior.
 Tests 594 unit + 50 smoke; clippy 0; gate 397.
+
+### F109. Translation languages now install as flat per-language choices
+
+F108 stopped a translation container from installing by default, but selecting
+it still copied `(translation)/(en - default)/text.fxt` and the Portuguese
+sibling as subfolders under `CLEO/cleo_text`, a layout CLEO does not read.
+A translation container with two or more immediate language folders is now
+split into one candidate per language; each is an option, and selecting it
+copies that language's files directly into `CLEO/cleo_text`. The container
+itself drops out of the option list because it no longer names a source. A
+container with a single child keeps the F108 behavior (there is no choice to
+make).
+
+Real evidence: Myths Maker's default dry run lists exactly
+`(translation)/(en - default)` and `(translation)/(pt-br)` under "skipped
+selectable options"; `--all-options` plans
+`(translation)/(en - default) -> CLEO/cleo_text` and
+`(translation)/(pt-br) -> CLEO/cleo_text`, each with 1 file and the note
+"language folder of (translation)". A workspace-level test builds a synthetic
+package, asserts the language folders are options, that the default plan skips
+them, and that selecting English installs one file flat into `cleo_text`.
+
+The split helpers live in `part_03.rs` and `part_04.rs` is exactly 1500 lines
+after the move; gate stays at 397. The import tests that had drifted outside
+their `mod tests` block were moved back inside. Tests 595 unit + 50 smoke;
+clippy 0.
