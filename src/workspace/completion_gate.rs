@@ -91,6 +91,7 @@ pub(crate) fn collect_completion_gate(
     collect_conflict_item(game_root, profile_name, &mut items)?;
     collect_deploy_item(game_root, profile_name, &mut items);
     collect_save_item(game_root, profile_name, &mut items);
+    collect_online_item(game_root, profile_name, &mut items)?;
     push_manual_items(&mut items);
     let summary = summarize(&items);
     return Ok(CompletionGateReport {
@@ -686,6 +687,95 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     });
 }
 
+/// The game's online posture and the profile's declared policy. The manager
+/// never bypasses anti-cheat or multiplayer restrictions: it can only say
+/// whether a managed launch is substantiated as offline, and refuse when it is
+/// not. An undeclared policy on an online-capable game is not safe to assume.
+fn online_policy_item(
+    adapter: crate::prelude::GameAdapterId,
+    policy: crate::prelude::OnlinePolicy,
+    profile_name: &str,
+) -> (GateStatus, String)
+{
+    if !adapter.has_online_services()
+    {
+        return (
+            GateStatus::Ok,
+            format!(
+                "{} has no online services; the profile is single-player by nature",
+                adapter.display_name()
+            ),
+        );
+    }
+    let verified = adapter.verified_offline_launch_arguments();
+    return match policy
+    {
+        crate::prelude::OnlinePolicy::Online => (
+            GateStatus::Ok,
+            "profile is declared online; the manager does not restrict online play".to_string(),
+        ),
+        crate::prelude::OnlinePolicy::SinglePlayer if !verified.is_empty() =>
+        {
+            (
+                GateStatus::Ok,
+                format!(
+                    "profile is single-player; managed launches add {}",
+                    verified.join(" ")
+                ),
+            )
+        }
+        crate::prelude::OnlinePolicy::SinglePlayer =>
+        {
+            (
+                GateStatus::Attention,
+                format!(
+                    "profile is single-player, but {} has no verified offline launch; managed launches are refused",
+                    adapter.display_name()
+                ),
+            )
+        }
+        crate::prelude::OnlinePolicy::Unspecified =>
+        {
+            (
+                GateStatus::Attention,
+                format!(
+                    "online policy is not declared; {} has online services, so the manager cannot tell whether a managed launch is safe. Declare it with `profile-online {profile_name} single-player|online`",
+                    adapter.display_name()
+                ),
+            )
+        }
+    };
+}
+
+fn collect_online_item(
+    game_root: &Path,
+    profile_name: &str,
+    items: &mut Vec<GateItem>,
+) -> Result<(), AppError>
+{
+    let Some(install) = crate::prelude::discover_install_at(game_root) else
+    {
+        items.push(GateItem {
+            id: "online".to_string(),
+            title: "Online and single-player policy declared".to_string(),
+            status: GateStatus::Unknown,
+            detail: "no supported game was detected under the game root".to_string(),
+            evidence: Vec::new(),
+        });
+        return Ok(());
+    };
+    let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
+    let (status, detail) = online_policy_item(install.adapter, policy, profile_name);
+    items.push(GateItem {
+        id: "online".to_string(),
+        title: "Online and single-player policy declared".to_string(),
+        status,
+        detail,
+        evidence: vec![format!("policy: {}", policy.policy_name())],
+    });
+    return Ok(());
+}
+
 fn journal_is_retained(game_root: &Path, journal: &str) -> bool
 {
     let path = Path::new(journal);
@@ -956,7 +1046,7 @@ mod tests
         write_profile_json(&root, &profile).expect("write profile");
 
         let report = collect_completion_gate(&root, "p").expect("gate");
-        assert_eq!(report.items.len(), 11);
+        assert_eq!(report.items.len(), 12);
         let item = |id: &str| {
             report
                 .items
@@ -1131,6 +1221,28 @@ mod tests
         assert!(evidence[0].contains("enbseries.ini"), "{evidence:?}");
         assert!(evidence[0].contains("copied: presets"), "{evidence:?}");
         assert!(evidence[0].contains("step: quantv"), "{evidence:?}");
+    }
+
+    #[test]
+    fn the_online_item_refuses_to_assume_an_undeclared_policy()
+    {
+        use crate::prelude::{GameAdapterId, OnlinePolicy};
+        let (status, detail) =
+            online_policy_item(GameAdapterId::GtaV, OnlinePolicy::Unspecified, "p");
+        assert_eq!(status, GateStatus::Attention);
+        assert!(detail.contains("profile-online p"), "{detail}");
+        let (status, detail) =
+            online_policy_item(GameAdapterId::GtaV, OnlinePolicy::SinglePlayer, "p");
+        assert_eq!(status, GateStatus::Ok);
+        assert!(detail.contains("-scofflineonly"), "{detail}");
+        let (status, detail) =
+            online_policy_item(GameAdapterId::GtaIv, OnlinePolicy::SinglePlayer, "p");
+        assert_eq!(status, GateStatus::Attention);
+        assert!(detail.contains("refused"), "{detail}");
+        let (status, _) = online_policy_item(GameAdapterId::GtaSa, OnlinePolicy::Unspecified, "p");
+        assert_eq!(status, GateStatus::Ok, "San Andreas has no online services");
+        let (status, _) = online_policy_item(GameAdapterId::GtaV, OnlinePolicy::Online, "p");
+        assert_eq!(status, GateStatus::Ok);
     }
 
     #[test]

@@ -5622,3 +5622,29 @@ no selection afterwards. Unit tests cover the subset, equal-size and
 non-ModLoader cases.
 
 Tests 724 unit + 70 smoke; clippy 0; gate 395.
+
+### F246. The gate never asked whether a profile was safe to launch online
+
+The manager refuses a managed launch for a profile *declared* single-player on
+a game with online services and no verified offline switch, but a profile that
+declares nothing was treated as allowed. The V stress profile (mods enabled,
+BattlEye installed) and the IV/SR profiles all sat at `unspecified` with no
+gate visibility at all — the safety rule existed but the report never
+exercised it.
+
+The gate now carries an **Online and single-player policy declared** rung:
+
+- no online services (SA): ok;
+- declared online: ok;
+- single-player with a verified offline launch (V, `-scofflineonly`): ok;
+- single-player without one (IV/EFLC, SR): attention, managed launches are
+  refused;
+- undeclared on an online-capable game: attention, with
+  `profile-online <profile> single-player|online` as the remedy.
+
+Real results: SA reads ok ("no online services"); IV and V read attention with
+the declaration command. The rung never changes what a launch does: the refusal
+still applies to declared single-player profiles without a verified offline
+launch, and an undeclared policy is now surfaced instead of silently allowed.
+
+Tests 725 unit + 70 smoke; clippy 0; gate 395.

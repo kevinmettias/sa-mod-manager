@@ -4503,3 +4503,9 @@ real MixSets settings ini plans into `modloader/100_…/` with the plugin
 instead of the game root (`overlay of EN/MixSets`), while non-ModLoader
 destinations and equal-size alternatives are left alone. Tests 724 unit + 70
 smoke; clippy 0; gate 395.
+
+The completion gate now carries an online-policy rung: SA is ok (no online
+services), IV/EFLC and V are attention with an undeclared policy and the
+`profile-online` remedy; declared single-player uses a verified offline launch
+or is refused, and declared online is ok. Launch behaviour is unchanged —
+undeclared policies are surfaced, not silently allowed. Tests 725 unit + 70 smoke; clippy 0; gate 395.
