@@ -1171,11 +1171,6 @@ fn source_belongs_to_another_option(
         .any(|option| option != owner && path_is_under_folder(&source, option));
 }
 
-fn path_is_under_folder(path: &str, folder: &str) -> bool
-{
-    return path == folder || path.starts_with(&format!("{folder}/"));
-}
-
 struct ReadmeContextParts<'a>
 {
     line: &'a str,

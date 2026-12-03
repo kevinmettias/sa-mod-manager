@@ -3211,3 +3211,13 @@ the analysis report carries the extra list.
 
 All sweeps unchanged: GTA V 33/33, GTA IV 37/37, Saints Row 2 4/4, SA 24/66.
 Tests 615 unit + 50 smoke; clippy 0; gate 397.
+
+### Consolidation. One path-under-folder predicate
+
+The analysis and build layers each carried their own `path_is_under_folder`,
+one comparing raw strings and one normalizing first. They are now one helper in
+`reporting::names` with normalized, case-insensitive semantics. Analysis
+part_02 falls to 1494 lines and build part_01 to 1444, relieving the 1500-line
+pressure that has been forcing mechanical moves. No behavior change: the
+profile sweeps remain V 33/33, IV 37/37, SR2 4/4, SA 24/66; tests 615 unit +
+50 smoke; clippy 0; gate 397.

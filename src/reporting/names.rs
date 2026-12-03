@@ -36,6 +36,15 @@ pub(crate) fn is_parenthesized_name(name: &str) -> bool
     return trimmed.starts_with('(') && trimmed.ends_with(')');
 }
 
+/// Whether `path` is `folder` or lies inside it, comparing normalized,
+/// case-insensitive paths.
+pub(crate) fn path_is_under_folder(path: &str, folder: &str) -> bool
+{
+    let path = normalize_path(path).trim_end_matches('/').to_ascii_lowercase();
+    let folder = normalize_path(folder).trim_end_matches('/').to_ascii_lowercase();
+    return path == folder || path.starts_with(&format!("{folder}/"));
+}
+
 /// A one-letter drive prefix (`x:`) in a readme-written path.
 pub(crate) fn is_drive_segment(segment: &str) -> bool
 {

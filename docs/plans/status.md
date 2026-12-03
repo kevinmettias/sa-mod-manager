@@ -3705,3 +3705,10 @@ source explicitly, and a selected one installs as an optional root. ScriptHookV
 and Gentlemen of the Row verify both directions; all profile sweeps are
 unchanged (V 33/33, IV 37/37, SR2 4/4, SA 24/66). Tests 615 unit + 50 smoke;
 clippy 0; gate 397.
+
+Consolidation pass: `path_is_under_folder` existed twice with different
+case/normalization behavior (analysis and build). It now lives once in
+`reporting::names` with normalized, case-insensitive semantics and both parts
+use it; analysis part_02 drops to 1494 lines and build part_01 to 1444. No
+behavior change: 615 unit + 50 smoke tests pass, clippy 0, gate 397, and the
+profile sweeps are unchanged (V 33/33, IV 37/37, SR2 4/4, SA 24/66).

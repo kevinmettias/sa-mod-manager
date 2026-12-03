@@ -1442,9 +1442,3 @@ fn source_is_a_file(source: &str, entries: &[PackageEntry]) -> bool
         .any(|entry| !entry.is_dir && normalize_path(&entry.path) == source);
 }
 
-fn path_is_under_folder(path: &str, folder: &str) -> bool
-{
-    let path = normalize_path(path).trim_end_matches('/').to_ascii_lowercase();
-    let folder = normalize_path(folder).trim_end_matches('/').to_ascii_lowercase();
-    return path == folder || path.starts_with(&format!("{folder}/"));
-}
