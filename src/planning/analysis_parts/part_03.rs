@@ -149,6 +149,15 @@ fn strip_leading_drive(path: &str) -> String
     return path.to_string();
 }
 
+/// The game-relative target for an absolute readme path; a path naming the
+/// game root itself is `"."`, not an empty string.
+fn relative_game_target(game_root: &Path, path: &Path) -> Option<String>
+{
+    let relative = path.strip_prefix(game_root).ok()?;
+    let normalized = normalize_path(&relative.display().to_string());
+    return Some(if normalized.is_empty() { ".".to_string() } else { normalized });
+}
+
 /// Infer which package folder a readme line names. A line that spells out a
 /// folder path may name any depth, so the longest matching path is the most
 /// specific. A line that only names a folder ("extract the folder X") is

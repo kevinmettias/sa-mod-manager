@@ -998,8 +998,7 @@ fn readme_instruction_from_line(
     };
     let absolute_target = inputs.adapter
         .and_then(|adapter| adapter.readme_path_target(&report.game_root, &target_context))
-        .and_then(|path| path.strip_prefix(&report.game_root).ok().map(|relative| relative.to_path_buf()))
-        .map(|relative| normalize_path(&relative.display().to_string()));
+        .and_then(|path| relative_game_target(&report.game_root, &path));
     // A quoted file name is the source of the copy when the folder the parser
     // matched is really a destination segment: "Drag and drop \"handling.dat\"
     // to GTA IV \ TBoGT \ common \ data" must copy the file, not the TBoGT

@@ -384,6 +384,18 @@ fn absolute_path_target(
         }
     }
     candidates.sort_by_key(|(index, _)| *index);
+    // A game-name alias is the anchor of an absolute path; an overlay word
+    // before it is part of the sentence ("Copy update folder to X:\Grand Theft
+    // Auto V\") and names the thing being copied, not a destination segment.
+    let alias_anchor = candidates
+        .iter()
+        .find(|(_, is_alias)| *is_alias)
+        .map(|(index, _)| *index);
+    let candidates = match alias_anchor
+    {
+        Some(index) => vec![(index, true)],
+        None => candidates,
+    };
     for (index, is_alias) in candidates
     {
         let tail = trim_path_tail(&slashed[index..]);
@@ -404,11 +416,27 @@ fn absolute_path_target(
         let relative = tighten_path_segments(&relative);
         if relative.is_empty()
         {
+            // A path that names only the game root ("X:\Grand Theft Auto V\")
+            // is the root itself, not an unresolved destination. Require a
+            // path-like prefix so a prose mention of the game name is not
+            // turned into a destination.
+            if is_alias && path_context_before_alias(&slashed[..index])
+            {
+                return Some(game_root.join("."));
+            }
             continue;
         }
         return Some(game_root.join(relative));
     }
     return None;
+}
+
+/// Whether the text before a game-name alias looks like the start of a path
+/// rather than prose: an absolute drive path or a folder separator. A sentence
+/// such as "This mod is for Grand Theft Auto V" has neither.
+fn path_context_before_alias(prefix: &str) -> bool
+{
+    return prefix.is_empty() || prefix.contains(':') || prefix.contains('/');
 }
 
 /// A readme often spaces the separators of a game path ("GTAIV // pc // anim
@@ -671,8 +699,17 @@ mod readme_path_tests
                     .map(|relative| relative.to_path_buf())
             })
             .map(|path| {
-                path.to_string_lossy()
-                    .replace(std::path::MAIN_SEPARATOR, "/")
+                let relative = path
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                if relative.is_empty()
+                {
+                    ".".to_string()
+                }
+                else
+                {
+                    relative
+                }
             });
     }
 
@@ -696,6 +733,21 @@ mod readme_path_tests
         assert_eq!(
             relative(GameAdapterId::GtaV, "mods/update/x64/dlcpacks/mycar").as_deref(),
             Some("mods/update/x64/dlcpacks/mycar")
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, r"X:\Grand Theft Auto V\").as_deref(),
+            Some("."),
+            "a path naming only the game root is the root, not unknown"
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, r"1:Copy update folder to X:\Grand Theft Auto V\").as_deref(),
+            Some("."),
+            "an overlay word before the game root names the source, not the destination"
+        );
+        assert_eq!(
+            relative(GameAdapterId::GtaV, "This mod is for Grand Theft Auto V.").as_deref(),
+            None,
+            "a prose mention of the game name is not a destination"
         );
         assert_eq!(
             relative(GameAdapterId::GtaIv, "GTAIV/pc/data").as_deref(),

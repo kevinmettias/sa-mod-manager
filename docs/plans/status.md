@@ -4324,3 +4324,10 @@ soft may/might and first-person notes no longer become dependency insights. The
 real ExtendedCameraSettings and AddonSpawner mods were re-analysed (review auto,
 membership preserved); ScriptHookV keeps its ASI Loader requirement. Tests 701
 unit + 69 smoke; clippy 0; gate 395.
+
+Readme paths naming only the game root resolve to `.`, and a game-name alias
+now anchors the path so an overlay word in the sentence ("Copy update folder
+to X:\Grand Theft Auto V\") is not mistaken for the destination. The real
+Pagani mod was re-analysed (`[Add-On]/update -> ./update`); review and
+membership preserved, roots unchanged. Tests 701 unit + 69 smoke; clippy 0;
+gate 395.

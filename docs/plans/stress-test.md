@@ -5015,3 +5015,28 @@ stored notes lost the false dependency, review stayed `auto`, and profile
 membership was preserved.
 
 Tests 701 unit + 69 smoke; clippy 0; gate 395.
+
+### F217. A readme path naming only the game root resolved to nothing, and a prose overlay word won over the root
+
+The real Pagani Huayra readme installs with two lines: `1:Copy update folder
+to` / `X:\Grand Theft Auto V\`. Two gaps turned that into an unreadable
+target. First, `absolute_path_target` treated a path that resolves to the game
+root itself as unknown (empty relative path). Second, overlay-folder candidates
+were considered purely by position, so the word `update` in "Copy update
+folder" anchored the destination before the game-name alias did — the recorded
+target was the prose `update folder to X:/Grand Theft Auto V/update`.
+
+A game-name alias is now the anchor of an absolute path: any overlay word
+before it belongs to the sentence ("the update folder") and is not a
+destination segment. A path that names only the root resolves to `.`, and the
+caller maps an empty relative path to `.` as well. The named-folder rule then
+yields the correct `./update` for the Pagani instruction.
+
+Verified on the real package: fresh analysis and the refreshed library mod both
+read `[Add-On]/update -> ./update` instead of prose; review stayed
+`needs-review`, profile membership was preserved, and the dry run still reports
+"roots: match the stored config" (both variant folders remain unselected).
+Adapter unit tests cover the root path, the prose mention (`None`), and the
+overlay-word-before-alias case; the whole suite passes.
+
+Tests 701 unit + 69 smoke; clippy 0; gate 395.
