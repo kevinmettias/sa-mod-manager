@@ -3697,3 +3697,11 @@ each to its top folder, so the envelope no longer absorbs the explicit
 37/37, SA unchanged 24/66. A fixture covers the envelope/payload shape. The
 conditional-copy action (condition + destination, default-off selectable) stays
 deferred. Tests 615 unit + 50 smoke; clippy 0; gate 397.
+
+Conditional copies are now first-class and default-off: the instruction keeps
+source and destination (`ReadmeAction::ConditionalCopy`), the report lists
+`conditional_sources`, the plan refuses them unless the profile includes the
+source explicitly, and a selected one installs as an optional root. ScriptHookV
+and Gentlemen of the Row verify both directions; all profile sweeps are
+unchanged (V 33/33, IV 37/37, SR2 4/4, SA 24/66). Tests 615 unit + 50 smoke;
+clippy 0; gate 397.

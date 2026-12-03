@@ -403,6 +403,7 @@ fn empty_package_report(
         component_paths: BTreeSet::new(),
         install_candidates: Vec::new(),
         option_groups: Vec::new(),
+        conditional_sources: Vec::new(),
         context_hints: BTreeSet::new(),
         risks: BTreeSet::new(),
         manual_payloads: Vec::new(),
@@ -1137,6 +1138,10 @@ fn collect_readme_instructions(report: &mut PackageReport)
         }
     }
     report.readme_instructions = instructions;
+    report.conditional_sources = report.readme_instructions.iter()
+        .filter(|instruction| instruction.action == ReadmeAction::ConditionalCopy)
+        .filter_map(|instruction| instruction.source.clone()).collect::<BTreeSet<_>>()
+        .into_iter().collect();
 }
 
 /// Every instruction one readme document contributes. A line naming several
@@ -1188,7 +1193,7 @@ fn add_instruction_insights(report: &PackageReport, insights: &mut Vec<ReadmeIns
             ReadmeAction::Copy => ReadmeInsightKind::Recipe,
             ReadmeAction::Requires => ReadmeInsightKind::Dependency,
             ReadmeAction::Conflict | ReadmeAction::DoNotInstall => ReadmeInsightKind::Conflict,
-            ReadmeAction::Optional => ReadmeInsightKind::OptionSet,
+            ReadmeAction::Optional | ReadmeAction::ConditionalCopy => ReadmeInsightKind::OptionSet,
             ReadmeAction::LoadAfter | ReadmeAction::LoadBefore => ReadmeInsightKind::Conflict,
         };
         let source = instruction.source.as_deref().unwrap_or("unknown source");
@@ -1196,7 +1201,7 @@ fn add_instruction_insights(report: &PackageReport, insights: &mut Vec<ReadmeIns
         let detail = match instruction.action {
             ReadmeAction::Copy => format!("recipe step: copy {source} to {target}"),
             ReadmeAction::Requires => format!("dependency requirement: {target}"),
-            ReadmeAction::Optional => format!("optional source or compatibility choice: {source}"),
+            ReadmeAction::Optional | ReadmeAction::ConditionalCopy => format!("optional or conditional source: {source} -> {target}"),
             ReadmeAction::Conflict => "compatibility warning from readme".to_string(),
             ReadmeAction::LoadAfter | ReadmeAction::LoadBefore => {
                 "load-order or priority warning from readme".to_string()

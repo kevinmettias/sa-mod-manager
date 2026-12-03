@@ -42,6 +42,9 @@ pub(crate) enum ReadmeInsightKind
 pub(crate) enum ReadmeAction
 {
     Copy,
+    /// A copy the author gates on a condition ("if you are having this
+    /// problem…"): offered but never installed unless explicitly included.
+    ConditionalCopy,
     Requires,
     Optional,
     Conflict,
@@ -56,6 +59,7 @@ impl fmt::Display for ReadmeAction
     {
         return match self {
             ReadmeAction::Copy => write!(f, "copy"),
+            ReadmeAction::ConditionalCopy => write!(f, "conditional-copy"),
             ReadmeAction::Requires => write!(f, "requires"),
             ReadmeAction::Optional => write!(f, "optional"),
             ReadmeAction::Conflict => write!(f, "conflict"),

@@ -30,6 +30,23 @@ pub(crate) fn file_name(path: &str) -> &str
     return path.rsplit('/').next().unwrap_or(path);
 }
 
+pub(crate) fn is_parenthesized_name(name: &str) -> bool
+{
+    let trimmed = name.trim();
+    return trimmed.starts_with('(') && trimmed.ends_with(')');
+}
+
+/// A one-letter drive prefix (`x:`) in a readme-written path.
+pub(crate) fn is_drive_segment(segment: &str) -> bool
+{
+    let mut characters = segment.chars();
+    let letter = characters.next();
+    let colon = characters.next();
+    return letter.is_some_and(|character| character.is_ascii_alphabetic())
+        && colon == Some(':')
+        && characters.next().is_none();
+}
+
 pub(crate) fn is_readme_name(name: &str) -> bool
 {
     let lower = name.trim().to_ascii_lowercase();

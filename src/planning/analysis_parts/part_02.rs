@@ -895,18 +895,15 @@ fn readme_instruction_from_line(
         ));
     }
     // "if you need a trainer then copy NativeTrainer.asi as well" offers
-    // optional content; "if you need help" is prose. A conditional copy with a
-    // resolved package source is an option, not a missing dependency.
+    // optional content; "if you need help" is prose. A conditional copy keeps
+    // its destination but is never installed unless explicitly included.
     let phrases = ["if you need ", "if you want ", "if you'd like", "if needed",
         "if you are having this problem", "if you have this problem", "if you are experiencing"];
     let conditional = has_install_verb(lower) && phrases.iter().any(|phrase| lower.contains(phrase));
-    let conditional_source = conditional
-        .then(|| infer_source_from_line(lower, inputs.source_candidates, &document_folder))
-        .flatten();
-    if has_optional_marker(lower) || conditional_source.is_some()
+    let conditional_source = conditional.then(|| infer_source_from_line(lower, inputs.source_candidates, &document_folder)).flatten();
+    if has_optional_marker(lower)
     {
-        let optional_source = conditional_source
-            .or_else(|| infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder));
+        let optional_source = infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
         return Some(readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {
@@ -920,7 +917,8 @@ fn readme_instruction_from_line(
             },
         ));
     }
-    if has_requirement(lower) && !has_negated_requirement(lower)
+    let requirement = has_requirement(lower) && !has_negated_requirement(lower) && conditional_source.is_none();
+    if requirement
     {
         return Some(readme_instruction(
             &instruction_context,
@@ -1021,6 +1019,7 @@ fn readme_instruction_from_line(
             source = Some(file);
         }
     }
+    source = conditional_source.clone().or(source);
     if let Some(archive) = absolute_target.as_deref().and_then(archive_target_path)
     {
         // A destination inside a container archive (`pc/anim/anim.img`) is an
@@ -1069,17 +1068,33 @@ fn readme_instruction_from_line(
     {
         source = None;
     }
-    let confidence = copy_instruction_score(CopyInstructionScoreInput {
+    let mut confidence = copy_instruction_score(CopyInstructionScoreInput {
         source: &source,
         target: &target,
         line: &evidence_context,
         install_verb,
         install_section,
     });
+    let action = if conditional_source.is_some()
+    {
+        // Offered, not applied: the condition is the author's, and only the
+        // profile can decide whether it holds.
+        confidence.value = confidence
+            .value
+            .min(crate::settings::readme_auto_confidence() - 0.01);
+        confidence
+            .reasons
+            .push("conditional install: include the source explicitly".to_string());
+        ReadmeAction::ConditionalCopy
+    }
+    else
+    {
+        ReadmeAction::Copy
+    };
     return Some(readme_instruction(
         &instruction_context,
         ReadmeInstructionDraft {
-            action: ReadmeAction::Copy,
+            action,
             source,
             target,
             confidence,
@@ -1375,22 +1390,6 @@ fn quoted_spans_in_text(text: &str) -> Vec<String>
 /// The package file a quoted file name refers to, preferring a file that
 /// already sits under the instruction's target (the same file name can exist
 /// in TBoGT/ and TLAD/), then the shallowest match.
-fn is_parenthesized_name(name: &str) -> bool
-{
-    let trimmed = name.trim();
-    return trimmed.starts_with('(') && trimmed.ends_with(')');
-}
-
-fn is_drive_segment(segment: &str) -> bool
-{
-    let mut characters = segment.chars();
-    let letter = characters.next();
-    let colon = characters.next();
-    return letter.is_some_and(|character| character.is_ascii_alphabetic())
-        && colon == Some(':')
-        && characters.next().is_none();
-}
-
 fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) -> Option<String>
 {
     let names = quoted_file_names_in_text(line);

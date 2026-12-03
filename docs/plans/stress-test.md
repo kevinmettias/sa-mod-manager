@@ -3189,3 +3189,25 @@ Sweeps after the change: GTA V 33/33, GTA IV 37/37, Saints Row 2 4/4 (all
 matching), SA unchanged at 24/66. The deferred conditional-copy action
 (condition + destination, default-off selectable) remains the next design unit.
 Tests 615 unit + 50 smoke; clippy 0; gate 397.
+
+### F134. Conditional copies are offered, not applied; a profile can opt in
+
+F132 recorded a conditional copy as an insight-only `Optional` and discarded
+its destination. The readme's condition is the author's, but the choice is the
+profile's, so the instruction now keeps both: `ReadmeAction::ConditionalCopy`
+carries the source and destination, and `report.conditional_sources` lists the
+offered sources. The plan never applies one by default — the dry run says
+`conditional source offered, not applied: <source> (include it explicitly)` —
+and an explicit include of the source plans the copy as an optional root with
+the readme's destination. Conditional instructions bypass the auto-confidence
+threshold only when that include is present.
+
+Real checks: ScriptHookV's `NativeTrainer.asi` is offered (no destination in
+that sentence, so selecting it plans nothing); Gentlemen of the Row's
+`Shaders Fix …/shaders_pc` is offered with `-> .`, and
+`--include "<that source>"` plans it at the game root while the default profile
+still matches the stored roots. `TaskResult::Analyze` boxes the report now that
+the analysis report carries the extra list.
+
+All sweeps unchanged: GTA V 33/33, GTA IV 37/37, Saints Row 2 4/4, SA 24/66.
+Tests 615 unit + 50 smoke; clippy 0; gate 397.

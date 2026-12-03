@@ -540,7 +540,7 @@ create the install folder, settings, and save folders.
             .iter()
             .find(|instruction| instruction.text.to_ascii_lowercase().contains("trainer"))
             .expect("the conditional line is recorded");
-        assert_eq!(trainer.action, crate::prelude::ReadmeAction::Optional);
+        assert_eq!(trainer.action, crate::prelude::ReadmeAction::ConditionalCopy);
         assert!(
             trainer
                 .source
@@ -552,7 +552,7 @@ create the install folder, settings, and save folders.
         assert!(
             report.readme_instructions.iter().all(|instruction| {
                 !instruction.text.to_ascii_lowercase().contains("need help")
-                    || instruction.action != crate::prelude::ReadmeAction::Optional
+                    || instruction.action == crate::prelude::ReadmeAction::Requires
             }),
             "support prose is not optional install content"
         );
@@ -561,7 +561,7 @@ create the install folder, settings, and save folders.
             .iter()
             .find(|instruction| instruction.text.to_ascii_lowercase().contains("having this problem"))
             .expect("the symptom-gated line is recorded");
-        assert_eq!(symptom.action, crate::prelude::ReadmeAction::Optional);
+        assert_eq!(symptom.action, crate::prelude::ReadmeAction::ConditionalCopy);
         assert!(
             symptom
                 .source
@@ -570,6 +570,46 @@ create the install folder, settings, and save folders.
             "the conditional patch is the optional source: {:?}",
             symptom.source
         );
+        assert!(
+            report
+                .conditional_sources
+                .iter()
+                .any(|source| source.ends_with("PatchFile.dat")),
+            "the conditional source is offered to the profile: {:?}",
+            report.conditional_sources
+        );
+        let default_options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let default_plan = crate::prelude::build_install_plan(&report, &default_options);
+        assert!(
+            default_plan
+                .operations
+                .iter()
+                .all(|operation| !operation.source_root.ends_with("PatchFile.dat")),
+            "a conditional copy is never installed by default: {:?}",
+            default_plan
+                .operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        let mut included = default_options.clone();
+        included
+            .includes
+            .insert("bin/PatchFile.dat".to_string());
+        let opt_in = crate::prelude::build_install_plan(&report, &included);
+        let patch = opt_in
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.ends_with("PatchFile.dat"))
+            .expect("including the source installs the conditional copy");
+        assert_eq!(patch.target_root, game);
+        assert!(patch.optional, "the included conditional root stays optional");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

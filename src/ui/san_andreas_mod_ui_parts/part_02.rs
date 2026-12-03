@@ -303,7 +303,7 @@ impl SanAndreasModUi
                 "imported package",
                 result.map(|_| "imported package".into()),
             ),
-            TaskResult::Analyze(result) => self.apply_analysis(result),
+            TaskResult::Analyze(result) => self.apply_analysis(result.map(|report| *report)),
             TaskResult::Play(result) => self.apply_play(result),
         }
     }

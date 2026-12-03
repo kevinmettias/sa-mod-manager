@@ -14,6 +14,10 @@ pub(crate) struct Report
     pub(crate) component_paths: BTreeSet<Component>,
     pub(crate) install_candidates: Vec<InstallCandidate>,
     pub(crate) option_groups: Vec<String>,
+    /// Sources the readme offers conditionally (an edition-, symptom- or
+    /// setup-gated copy). They are never auto-selected; a caller opts in by
+    /// naming the source in `includes`.
+    pub(crate) conditional_sources: Vec<String>,
     pub(crate) context_hints: BTreeSet<String>,
     pub(crate) risks: BTreeSet<String>,
     /// Files that must be applied with an external tool rather than copied

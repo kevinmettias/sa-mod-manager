@@ -333,7 +333,7 @@ pub(super) struct BackgroundTask
 pub(super) enum TaskResult
 {
     Import(Result<(), AppError>),
-    Analyze(Result<PackageReport, AppError>),
+    Analyze(Result<Box<PackageReport>, AppError>),
     Play(Result<(ActiveRun, std::process::Child), AppError>),
 }
 

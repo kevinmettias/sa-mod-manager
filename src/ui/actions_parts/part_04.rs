@@ -31,7 +31,7 @@ impl SanAndreasModUi
                     deep,
                 },
             );
-            TaskResult::Analyze(analysis_result)
+            TaskResult::Analyze(analysis_result.map(Box::new))
         });
     }
 

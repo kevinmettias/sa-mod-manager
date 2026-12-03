@@ -242,8 +242,15 @@ fn should_push_readme_operation(
     collections: &mut PlanBuildCollections,
 ) -> bool
 {
-    if !matches!(instruction.action, ReadmeAction::Copy)
-        || instruction.confidence < context.auto_confidence
+    let conditional = instruction.action == ReadmeAction::ConditionalCopy;
+    if !matches!(
+        instruction.action,
+        ReadmeAction::Copy | ReadmeAction::ConditionalCopy
+    )
+    {
+        return false;
+    }
+    if !conditional && instruction.confidence < context.auto_confidence
     {
         return false;
     }
@@ -251,6 +258,14 @@ fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
+    if conditional && !include_names_source(&context.options.includes, &source)
+    {
+        collections.warnings.push(format!(
+            "conditional source offered, not applied: {source} (include it explicitly): {}",
+            instruction.text
+        ));
+        return false;
+    }
     let target = match &instruction.target {
         Some(value) => normalize_path(value),
         None => return false,
@@ -450,7 +465,7 @@ fn should_push_readme_operation(
                 file_count: stats.file_count,
                 total_bytes: stats.total_bytes,
                 notes,
-                optional: false,
+                optional: conditional,
             });
             collections.warnings.push(format!(
                 "readme instruction applied: {}",
@@ -515,7 +530,7 @@ fn should_push_readme_operation(
         file_count: stats.file_count,
         total_bytes: stats.total_bytes,
         notes,
-        optional: false,
+        optional: conditional,
     });
     collections
         .warnings
@@ -1365,6 +1380,17 @@ fn overlay_readme_target(
     };
     let loader = target_root_for(&TargetKind::ModLoader, &context.options.game_root, context.package_id);
     return (TargetKind::ModLoader, loader.join(relative));
+}
+
+/// Whether a caller's include selection names this source (an exact path or a
+/// folder containing it).
+fn include_names_source(includes: &BTreeSet<String>, source: &str) -> bool
+{
+    let source = normalize_path(source).to_ascii_lowercase();
+    return includes.iter().any(|include| {
+        let include = normalize_path(include).to_ascii_lowercase();
+        return source == include || source.starts_with(&format!("{include}/"));
+    });
 }
 
 fn readme_target_kind(target: &str) -> TargetKind
