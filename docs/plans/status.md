@@ -3952,3 +3952,10 @@ with `source: loot` and the file list as evidence, deduplicated and without
 overwriting a user rule for the same pair. A later solve with no LOOT file
 keeps the imported order; a second identical import adds nothing. Tests 641
 unit + 60 smoke; clippy 0; gate 397.
+
+LOOT anchors are resolved: a masterlist's `after: &base [a, b]` followed by
+`after: *base` (or `[x, *base]`) now yields the intended ordering list, and a
+scalar anchor such as `group: &g UI` resolves for its aliases. Mapping anchors
+on ignored message objects are left untouched, as is the `common:` section.
+Tests 642 unit + 60 smoke; clippy 0; gate 397. `req` as a declared requirement
+is the one remaining load-order audit item.

@@ -3803,6 +3803,20 @@ Real evidence: import `low after high`, reverse the numeric order, solve again
 rules. Unit tests cover dedupe and provenance, and a smoke test proves the
 later solve. Tests 641 unit + 60 smoke; clippy 0; gate 397.
 
+### F160. LOOT anchors and aliases were read literally
+
+LOOT masterlists share ordering values with YAML anchors/aliases
+(`after: &base [a, b]` then `after: *base`) and use a `common:` section for
+shared metadata. The reader ignored `common:` harmlessly, but an alias in an
+ordering field became the literal `*base`, losing the rule. The LOOT reader now
+resolves anchors on scalar and flow-list values and expands aliases outside
+quoted strings, splicing an anchored flow list into another flow list; anchors
+on mapping items (the messages this reader ignores) stay untouched.
+
+Real evidence: a fixture with an anchored `after` list and `group`, a
+whole-value alias, and an alias inside a flow list parses to the intended
+values. Tests 642 unit + 60 smoke; clippy 0; gate 397.
+
 ### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
@@ -3810,16 +3824,19 @@ credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
 is fixed in F151, Bethesda activation in F152, MO2 disabled slots/separators in
 F153, LOOT default groups/BOM in F154, composable LOOT imports in F155,
 profile-scoped user rules in F156, conflict-derived ordering in F157,
-adapter-scoped catalog rules in F158, and persisted LOOT edges in F159.
+adapter-scoped catalog rules in F158, persisted LOOT edges in F159, and YAML
+anchors in F160.
 
-The remaining items, to verify and implement in later units: the LOOT reader
-does not support YAML anchors/`common`; and `req` is treated as ordering only.
+The remaining item is `req`: LOOT's requirement list is currently treated as
+ordering only. It could feed the existing declared-dependency reporting so an
+imported masterlist surfaces a missing requirement before a run, instead of
+silently ordering around it.
 
 Ranked next steps: (1) true SCC cycle diagnostics — **F151**; (2) Bethesda
 format mode — **F152**; (3) MO2 fidelity — **F153**; (4) LOOT groups/BOM —
-**F154** (anchors/`common` remain); (5) composable LOOT edges — **F155** and
-persisted in **F159**; (6) profile user rules and conflict-derived ordering —
-**F156/F157**; catalog scoping — **F158**. YAML anchors and `req` semantics are
+**F154**; (5) composable and persisted LOOT edges — **F155/F159**; (6) profile
+user rules and conflict-derived ordering — **F156/F157**; catalog scoping —
+**F158**; YAML anchors — **F160**. `req` semantics are the last item and are
 not implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered

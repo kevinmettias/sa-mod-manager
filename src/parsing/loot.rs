@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 /// One `plugins:` entry from a LOOT userlist or masterlist. Only the fields
 /// the load-order solver can act on are kept; messages, tags, dirty edits and
@@ -93,6 +94,160 @@ struct KeyLine<'a>
     value: Option<&'a str>,
 }
 
+/// Replace the YAML anchors/aliases a LOOT masterlist uses for shared ordering
+/// values. An anchor on a scalar (`group: &g UI`) or a flow list
+/// (`after: &base [a, b]`) is recorded; a later `*name` is expanded, splicing a
+/// flow list into another flow list. Mapping anchors (`- &message`) carry the
+/// message objects this reader ignores and are left untouched.
+fn resolve_loot_anchors(text: &str) -> String
+{
+    let mut anchors: BTreeMap<String, String> = BTreeMap::new();
+    let mut resolved = String::with_capacity(text.len());
+    for raw in text.lines()
+    {
+        let mut line = raw.to_string();
+        if let Some((name, value, cleaned)) = take_anchor(&line)
+        {
+            line = cleaned;
+            let value = value.trim();
+            if !value.is_empty()
+            {
+                anchors.insert(name, value.to_string());
+            }
+        }
+        resolved.push_str(&expand_aliases(&line, &anchors));
+        resolved.push('\n');
+    }
+    return resolved;
+}
+
+/// Find the first unquoted anchor on a line and return its name, its value text
+/// (the remainder of the line after the anchor) and the line with the anchor
+/// token removed.
+fn take_anchor(line: &str) -> Option<(String, String, String)>
+{
+    let index = find_unquoted(line, '&')?;
+    let rest = &line[index + 1..];
+    let name_len = rest
+        .chars()
+        .take_while(|character| {
+            character.is_ascii_alphanumeric() || *character == '_' || *character == '-'
+        })
+        .count();
+    if name_len == 0
+    {
+        return None;
+    }
+    let name = rest[..name_len].to_string();
+    let after_name = &rest[name_len..];
+    let value = after_name.trim_start().to_string();
+    let mut cleaned = String::with_capacity(line.len());
+    cleaned.push_str(&line[..index]);
+    cleaned.push_str(after_name.trim_start());
+    return Some((name, value, cleaned));
+}
+
+/// Expand `*name` aliases outside quoted scalars. Inside a flow list, an alias
+/// of a flow list contributes that list's items rather than a nested list.
+fn expand_aliases(line: &str, anchors: &BTreeMap<String, String>) -> String
+{
+    if !line.contains('*') || anchors.is_empty()
+    {
+        return line.to_string();
+    }
+    let characters: Vec<char> = line.chars().collect();
+    let mut result = String::with_capacity(line.len());
+    let mut quote: Option<char> = None;
+    let mut index = 0;
+    while index < characters.len()
+    {
+        let character = characters[index];
+        if let Some(active) = quote
+        {
+            result.push(character);
+            if character == active
+            {
+                quote = None;
+            }
+            index += 1;
+            continue;
+        }
+        if character == '\'' || character == '"'
+        {
+            quote = Some(character);
+            result.push(character);
+            index += 1;
+            continue;
+        }
+        if character != '*'
+        {
+            result.push(character);
+            index += 1;
+            continue;
+        }
+        let name_len = characters[index + 1..]
+            .iter()
+            .take_while(|candidate| {
+                candidate.is_ascii_alphanumeric() || **candidate == '_' || **candidate == '-'
+            })
+            .count();
+        if name_len == 0
+        {
+            result.push(character);
+            index += 1;
+            continue;
+        }
+        let name: String = characters[index + 1..index + 1 + name_len].iter().collect();
+        let Some(value) = anchors.get(&name) else {
+            result.push(character);
+            index += 1;
+            continue;
+        };
+        let before: String = characters[..index].iter().collect();
+        let inside_flow = before.rfind('[').is_some_and(|open| {
+            before.rfind(']').is_none_or(|close| open > close)
+        });
+        let flow_value = value.starts_with('[') && value.ends_with(']');
+        if inside_flow && flow_value
+        {
+            let inner = value.trim_start_matches('[').trim_end_matches(']').trim();
+            result.push_str(inner);
+        }
+        else
+        {
+            result.push_str(value);
+        }
+        index += 1 + name_len;
+    }
+    return result;
+}
+
+fn find_unquoted(text: &str, target: char) -> Option<usize>
+{
+    let mut quote: Option<char> = None;
+    for (index, character) in text.char_indices()
+    {
+        if let Some(active) = quote
+        {
+            if character == active
+            {
+                quote = None;
+            }
+            continue;
+        }
+        if character == '\'' || character == '"'
+        {
+            quote = Some(character);
+            continue;
+        }
+        if character == target
+        {
+            return Some(index);
+        }
+    }
+    return None;
+}
+
 /// Parse the small YAML subset LOOT uses for ordering rules: top-level
 /// `plugins:` and `groups:` sequences, `name:`/`after:`/`before:`/`req:`/
 /// `group:` keys, block lists and inline `[a, b]` lists, quoted scalars and
@@ -154,6 +309,7 @@ pub(crate) fn parse_loot_rules(text: &str) -> LootRules
     // A UTF-8 BOM on the first key would stop the top-level section from
     // opening, silently yielding an empty document.
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let text = resolve_loot_anchors(text);
     let mut rules = LootRules::default();
     let mut state = ParseState::new();
     for raw in text.lines()
@@ -572,6 +728,41 @@ mod tests
         assert_eq!(plugin.before, vec!["c.esp".to_string()]);
         assert_eq!(plugin.group.as_deref(), Some("ui"));
         assert_eq!(rules.groups.len(), 1);
+    }
+
+    #[test]
+    fn anchors_and_aliases_resolve_shared_ordering_values()
+    {
+        let text = concat!(
+            "plugins:\n",
+            "  - name: 'a.esp'\n",
+            "    after: &base [b.esp, c.esp]\n",
+            "    group: &shared UI\n",
+            "  - name: 'd.esp'\n",
+            "    after: *base\n",
+            "    group: *shared\n",
+            "  - name: 'e.esp'\n",
+            "    after: [x.esp, *base]\n",
+        );
+        let rules = parse_loot_rules(text);
+        assert_eq!(rules.plugins.len(), 3);
+        assert_eq!(rules.plugins[0].after, vec!["b.esp", "c.esp"]);
+        assert_eq!(
+            rules.plugins[0].group.as_deref(),
+            Some("UI"),
+            "a scalar anchor is recorded without its token"
+        );
+        assert_eq!(
+            rules.plugins[1].after,
+            vec!["b.esp", "c.esp"],
+            "a whole-value alias expands to the anchored flow list"
+        );
+        assert_eq!(rules.plugins[1].group.as_deref(), Some("UI"));
+        assert_eq!(
+            rules.plugins[2].after,
+            vec!["x.esp", "b.esp", "c.esp"],
+            "an alias inside a flow list splices the anchored items"
+        );
     }
 
     #[test]
