@@ -4357,6 +4357,23 @@ still pair. Unit test covers repeated keys staying one-sided.
 
 Tests 667 unit + 66 smoke; clippy 0; gate 397.
 
+### F186. A failed import left an invisible library folder
+
+The GTA V batch-25 encrypted nested archive failed its first import and left
+`library/realistichnye-hd-jeffekty-nextgen_1678611309_111318` — an empty folder
+with no `import.json` and no `mod.json`. `mod list`, `doctor`, `gc` and `mod
+remove` never mentioned it; only a manual directory listing showed it.
+
+Doctor's library check now also reports library folders no imported mod
+references that carry no import manifest (a kept library always has one, so
+`mod remove --keep-library` is not mistaken for debris). It names the folder and
+suggests re-importing or removing it; it does not delete owner state. Verified on
+the real GTA V root: doctor lists the aborted folder and no other; SA, IV and
+SR2 report none. A unit test covers the referenced/manifest case and the aborted
+one.
+
+Tests 668 unit + 66 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

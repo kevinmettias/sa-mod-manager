@@ -4141,3 +4141,10 @@ invented overrides between unrelated rows. `LineAt` records the ambiguity and
 only unique-on-both-side keys pair; on the real IV report every remaining
 timecyc override is on a key unique in its winner file. Tests 667 unit + 66
 smoke; clippy 0; gate 397.
+
+Doctor now names library folders with no import manifest and no mod config, so
+an aborted import is visible instead of silently occupying the library. On the
+real GTA V root it reports the empty folder left by the failed encrypted
+import; kept libraries with `import.json` and the other game roots report
+nothing. It only reports; the owner decides whether to remove it. Tests 668 unit
++ 66 smoke; clippy 0; gate 397.

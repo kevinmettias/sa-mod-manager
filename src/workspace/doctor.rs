@@ -1791,8 +1791,13 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
     let Ok(entries) = fs::read_dir(&mods_root) else {
         return;
     };
+    let mut referenced: BTreeSet<String> = BTreeSet::new();
     for entry in entries.filter_map(|entry| entry.ok())
     {
+        if let Some(name) = entry.file_name().to_str()
+        {
+            referenced.insert(name.to_string());
+        }
         let config_path = entry.path().join("mod.json");
         let Ok(config) = read_mod_config_json(&config_path) else {
             continue;
@@ -1813,6 +1818,48 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
             .push(findings);
         }
     }
+    report_unreferenced_library_folders(game_root, &referenced, findings);
+}
+
+/// A failed import can leave `library/<id>` with no `import.json` and no mod
+/// config (the real GTA V encrypted-package attempt did). Nothing can deploy
+/// it and no command lists it, so doctor names it for cleanup.
+fn report_unreferenced_library_folders(
+    game_root: &Path,
+    referenced: &BTreeSet<String>,
+    findings: &mut Vec<Finding>,
+)
+{
+    let library_root = state_directory(game_root).join("library");
+    let Ok(entries) = fs::read_dir(&library_root) else {
+        return;
+    };
+    let mut incomplete: Vec<String> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().to_string();
+            !referenced.contains(&name) && !entry.path().join("import.json").is_file()
+        })
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .collect();
+    if incomplete.is_empty()
+    {
+        return;
+    }
+    incomplete.sort();
+    FindingDraft::new(
+        "library",
+        "library.unreferenced",
+        Severity::Info,
+        &format!(
+            "{} library folder(s) have no import manifest or mod config",
+            incomplete.len()
+        ),
+    )
+    .detail("A failed import can leave content here; nothing deploys it. Re-import the package to use it, or remove the folder.")
+    .evidence(incomplete.iter().take(5).cloned().collect())
+    .push(findings);
 }
 
 /// Report GTA IV script content: the `scripts/` inventory, and ScriptHook /
@@ -2666,6 +2713,51 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.category == "winners"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_names_a_library_folder_an_aborted_import_left_behind()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-library-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        // A kept, referenced library carries its import manifest.
+        let kept = state.join("library").join("kept");
+        fs::create_dir_all(kept.join("source")).expect("create fixture");
+        fs::write(kept.join("source").join("x.cs"), b"x").expect("write fixture");
+        fs::write(kept.join("import.json"), b"{}").expect("write fixture");
+        fs::create_dir_all(state.join("mods").join("kept")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("kept").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"kept","package":"x","source_root":"{}","enabled":true,"install_roots":[]}}"#,
+                kept.join("source").display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+        // The failed encrypted import left an empty folder and no manifest.
+        fs::create_dir_all(state.join("library").join("aborted")).expect("create fixture");
+
+        let report = collect_doctor_report(&root).expect("doctor report");
+        let finding = report
+            .findings
+            .iter()
+            .find(|finding| finding.id == "library.unreferenced")
+            .expect("aborted library is named");
+        assert!(
+            finding.evidence.iter().any(|line| line == "aborted"),
+            "{:?}",
+            finding.evidence
+        );
+        assert!(
+            !finding.evidence.iter().any(|line| line == "kept"),
+            "a referenced library with a manifest is not reported: {:?}",
+            finding.evidence
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
