@@ -1,4 +1,4 @@
-# Stress test: real mods as design input
+﻿# Stress test: real mods as design input
 
 Goal: import every installed mod for every supported game into a stress-test
 profile, read each package's readme/metadata/docs, and turn the recurring
@@ -2356,9 +2356,35 @@ scripts variant at 78%), where it previously emitted six usage-line copies per
 readme. Proper Fixes' three auto-proposals and the Ethmods `-Main -> .` placement
 are unchanged.
 
-Remaining attribution (not fixed, harmless to the plan): line 17's instruction
-target is still `modloader`, because the source folder's name tripped the
-loader-word target rule before the sentence's "into your game directory"; the
-plan skips the instruction as less specific than the detected layout, so this
-is an insight label, not a destination. Tests 586 unit + 50 smoke; clippy 0;
+Correction (F103): line 17's target `modloader` is right, not a mislabel. The
+folder keeps its name under the game root (`<root>/modloader/...`); a bare `.`
+would flatten its contents into the root. No target-precedence change was
+needed. Tests 586 unit + 50 smoke; clippy 0;
+gate 397.
+
+### F103. A multi-folder drag-and-drop sentence installed models/ into data/ (fixed)
+
+F102's recorded refinement turned out to be false: the Mod Loader sentence
+"extract modloader.asi and modloader folder into your game directory" should
+target `modloader`, not `.` — the folder keeps its name under the game root,
+and a bare `.` would flatten its contents into the root. An attempted
+target-precedence change broke the existing CLEO fixture, so it was reverted;
+the loader-usage regression test now pins the `modloader` target and explains
+why.
+
+Auditing the remaining drift found the real defect instead. The real HD CJ
+package says `Drag and drop "models,anim,data" folders into your GTA SA
+directory` — one sentence with three sources. The parser picked `models` as
+the source and the sibling name `data` as the target, planning the 224 MB
+models folder into `data/`. A sentence naming several asset folders is now
+recorded for review with no source or target (confidence at the review
+threshold, reason "the sentence names 3 asset folders; map each folder
+explicitly"), so it cannot auto-apply. Real evidence: the line is 60%
+`needs review before use: unknown source -> unknown target`, and the plan falls
+back to the package layout (`. -> modloader/100_1499718013_hd_cj`, 5 files,
+227.1 MB) instead of `models -> data`.
+
+Recorded next step: multi-source support — expand such a sentence into one
+root per listed folder (`models`, `anim`, `data` each under the game root)
+rather than only refusing to guess. Tests 587 unit + 50 smoke; clippy 0;
 gate 397.

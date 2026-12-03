@@ -1336,12 +1336,62 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             })
             .count();
         assert_eq!(usage, 0, "usage prose teaches installing other mods");
+        let real = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("then just extract"))
+            .expect("the real placement sentence still parses");
+        assert_eq!(
+            real.target.as_deref(),
+            Some("modloader"),
+            "the folder keeps its name under the game root; a bare . would flatten it"
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_multi_folder_drag_and_drop_line_is_left_for_review()
+    {
+        let root = test_root("multi_folder_drag_drop");
+        fs::write(root.join("gta_sa.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("hd.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "Readme.txt",
+                    "Drag and drop \"models,anim,data\" folders into your GTA SA directory.\n",
+                ),
+                ("models/ped.dff", "model"),
+                ("anim/ped.ifp", "anim"),
+                ("data/ped.dat", "data"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let drag = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.text.to_ascii_lowercase().contains("drag and drop"))
+            .expect("the sentence is recorded for review");
         assert!(
-            report
-                .readme_instructions
+            drag.source.is_none() && drag.target.is_none(),
+            "three sources cannot be one source/target pair: {:?} -> {:?}",
+            drag.source,
+            drag.target
+        );
+        assert!(
+            drag.confidence < crate::settings::readme_auto_confidence(),
+            "the line is not auto-applied: {}",
+            drag.confidence
+        );
+        assert!(
+            drag.confidence_reasons
                 .iter()
-                .any(|instruction| instruction.text.to_ascii_lowercase().contains("then just extract")),
-            "the real placement sentence still parses"
+                .any(|reason| reason.contains("asset folders")),
+            "the review reason says why: {:?}",
+            drag.confidence_reasons
         );
         fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
     }

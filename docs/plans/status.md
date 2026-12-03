@@ -3336,3 +3336,16 @@ is still `modloader` because the source folder's name trips the loader-word
 target rule before "into your game directory"; the plan skips it as less
 specific, so it is an insight label only, recorded as a refinement. Tests 586
 unit + 50 smoke; clippy 0; gate 397.
+
+Corrected F102's open question and fixed a real misplacement. Line 17's target
+`modloader` ("extract modloader folder into your game directory") is right: the
+folder keeps its name under the root, and `.` would flatten it; the attempted
+target-precedence rule broke the CLEO fixture and was reverted, with the
+loader-usage test now pinning the target. The audit then found HD CJ's
+"Drag and drop "models,anim,data" folders into your GTA SA directory": one
+sentence with three sources had been parsed as `models -> data`, a 224 MB
+install into the wrong folder. A line naming several asset folders now records
+a review-only instruction with no source/target (60%, "the sentence names 3
+asset folders; map each folder explicitly"), and the plan falls back to the
+package layout instead. Expanding such sentences into one root per folder is
+recorded as the next step. Tests 587 unit + 50 smoke; clippy 0; gate 397.

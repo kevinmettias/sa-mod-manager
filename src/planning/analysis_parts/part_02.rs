@@ -524,6 +524,29 @@ fn readme_instruction_from_line(
     {
         return None;
     }
+    // "Drag and drop models,anim,data folders into your GTA SA directory" is
+    // one sentence naming three sources, each of which keeps its own folder
+    // under the game root. One copy instruction cannot carry that: choosing
+    // the first folder as source and a sibling's name as target would send
+    // models/ into data/. Show it for review with no destination instead.
+    let listed_folders = asset_folders_named_in_line(lower);
+    if listed_folders >= 2
+    {
+        return Some(readme_instruction(
+            &instruction_context,
+            ReadmeInstructionDraft {
+                action: ReadmeAction::Copy,
+                source: None,
+                target: None,
+                confidence: ConfidenceScore {
+                    value: crate::settings::readme_review_confidence(),
+                    reasons: vec![format!(
+                        "the sentence names {listed_folders} asset folders; map each folder explicitly"
+                    )],
+                },
+            },
+        ));
+    }
     let mut source =
         infer_source_from_line(&evidence_context, inputs.source_candidates, &document_folder);
     let absolute_target = inputs.adapter
