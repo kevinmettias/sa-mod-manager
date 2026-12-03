@@ -24,7 +24,7 @@ their stored install roots.
 | Saints Row 3 (original) | stress-test | 2/2 | 7 | 1 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts |
 
 Re-measured with `report gate stress-test` after the encoding and data-integrity
-cycle (F143–F225). Runtime counts on SA now include the Mod Loader distribution's
+cycle (F143–F226). Runtime counts on SA now include the Mod Loader distribution's
 global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are

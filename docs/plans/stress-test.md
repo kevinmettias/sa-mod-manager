@@ -5211,3 +5211,29 @@ archive steps, root phrases and advice no longer become manual or copy
 instructions); each refreshed mod kept its review state and profile membership.
 The blocked entries remain review approvals, which the manager does not grant on
 the owner's behalf.
+
+### F226. A changelog was parsed as installation guidance
+
+The real Saints Row 2 Gentlemen of the Row package ships a Changelog next to
+its readme, and `is_readme_name` accepts changelogs, so descriptive lines
+became instructions: "FIX: victims that needed saving…" produced a requirement
+(`needed`), "All reference documentation … moved" produced a copy, and the
+co-op notes ("your coop partner will look like he also installed this mod")
+produced copy steps. The title line "… - Install Instructions" with the site
+link even became an external-download requirement.
+
+A changelog describes what changed, not how to install. `is_change_log_name`
+excludes changelog/change-log/patch-notes/release-notes/version-history
+documents from instruction parsing (they remain package files), the state word
+`installed` is no longer an install verb, "install instructions"/"installation
+guide" titles count as generic guidance, co-op/installed observations are
+advice, and "need to know" reading advice is not a dependency.
+
+Real evidence: fresh analysis of the package now yields two instructions — its
+real `optional_mod_stuff/tools -> .` root and one installer-UI prose warning —
+instead of a dozen. The live mod was refreshed: `review: approved` and profile
+membership preserved, gate manual steps 44 unchanged. Limitation: the
+interactive-installer prose (STEP 2) still appears as a target-not-found
+warning.
+
+Tests 711 unit + 69 smoke; clippy 0; gate 395.

@@ -10,7 +10,7 @@ pub(crate) use escape::{escape_value, json_escape, unescape_value, unix_now};
 pub(crate) use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub(crate) use names::{
     file_name, human_bytes, human_datetime, is_documentation_folder_name, is_drive_segment,
-    is_legal_document_name, is_parenthesized_name, is_readme_name, is_reference_folder_name,
+    is_change_log_name, is_legal_document_name, is_parenthesized_name, is_readme_name, is_reference_folder_name,
     is_superseded_folder_name, is_system_metadata_name, is_text_document_name,
     is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
     option_tree_lines, variant_family_key, file_stem, name_words,

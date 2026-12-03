@@ -67,6 +67,19 @@ pub(crate) fn is_drive_segment(segment: &str) -> bool
         && characters.next().is_none();
 }
 
+/// A changelog describes what changed; it is not installation guidance, so its
+/// lines are not parsed into instructions even though it ships as a text
+/// document beside the readme.
+pub(crate) fn is_change_log_name(name: &str) -> bool
+{
+    let lower = name.trim().to_ascii_lowercase();
+    return lower.contains("changelog")
+        || lower.contains("change log")
+        || lower.contains("patch notes")
+        || lower.contains("release notes")
+        || lower.contains("version history");
+}
+
 pub(crate) fn is_readme_name(name: &str) -> bool
 {
     let lower = name.trim().to_ascii_lowercase();

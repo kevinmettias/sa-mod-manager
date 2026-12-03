@@ -789,7 +789,6 @@ fn has_install_verb(line: &str) -> bool
         "drop",
         "transfer",
         "install",
-        "installed",
         "copiar",
         "copie",
         "skopiuj",
@@ -997,6 +996,10 @@ fn has_skip_install_marker(line: &str) -> bool
 fn has_generic_install_guidance(line: &str) -> bool
 {
     return line.contains("how to install")
+        || line.contains("install instructions")
+        || line.contains("installation instructions")
+        || line.contains("install guide")
+        || line.contains("installation guide")
         || line.contains("como instalar")
         || line.contains("when installing a")
         || line.contains("ao instalar")

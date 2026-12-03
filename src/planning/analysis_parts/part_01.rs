@@ -1023,7 +1023,7 @@ fn collect_readme_documents(report: &mut PackageReport) -> Result<(), AppError>
     const MAX_README_BYTES: usize = 16 * 1024;
     let mut documents = Vec::new();
     let mut injectable = Vec::new();
-    for readme in report.readmes.iter().take(README_SAMPLE_LIMIT)
+    for readme in report.readmes.iter().take(README_SAMPLE_LIMIT).filter(|readme| !is_change_log_name(readme))
     {
         if let Some(raw) = read_package_text_file(&report.package, readme, MAX_README_BYTES)?
         {

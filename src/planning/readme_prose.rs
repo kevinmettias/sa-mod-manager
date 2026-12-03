@@ -78,6 +78,15 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
         "try the other",
         "use the other",
     ];
+    // Observations about a co-op partner or the player's current state
+    // ("will look like he also installed this mod") describe, not instruct.
+    const NOTES: [&str; 4] = [
+        "will look like",
+        "didn't install",
+        "did not install",
+        // "info you need to know" is reading advice, not a dependency.
+        "need to know",
+    ];
     if SOFT.iter().any(|phrase| line.contains(phrase))
     {
         return true;
@@ -91,6 +100,10 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
         return true;
     }
     if REDIRECTS.iter().any(|phrase| line.contains(phrase))
+    {
+        return true;
+    }
+    if NOTES.iter().any(|phrase| line.contains(phrase))
     {
         return true;
     }
@@ -426,6 +439,9 @@ mod tests
         assert!(is_requirement_advice(
             "if you have outline_highpriority_text.cs installed, you may want to uninstall it"
         ));
+        assert!(is_requirement_advice(
+            "your coop partner will look like he also installed this mod in-game even if he didn't install it"
+        ));
         assert!(!is_requirement_advice(
             "you need openiv to install these files"
         ));
@@ -652,6 +668,98 @@ mod tests
             Some("./mods"),
             "the named folder lands inside the GTA 5 root: {copy_text:?}",
             copy_text = copy.text
+        );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn prose_that_mentions_install_is_not_an_install_step()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-install-prose-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("prose.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    "# Your coop partner will look like he also installed this mod
+Install Instructions
+Copy the payload folder to the game root.
+",
+                ),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        let texts: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .map(|instruction| instruction.text.as_str())
+            .collect();
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .any(|instruction| instruction.action == ReadmeAction::Copy),
+            "the real copy is kept: {texts:?}"
+        );
+        assert!(
+            !texts
+                .iter()
+                .any(|text| text.contains("coop partner") || text == &"Install Instructions"),
+            "'installed' as a state and an 'Install Instructions' title are not steps: {texts:?}"
+        );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_changelog_is_not_installation_guidance()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-changelog-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("changelog.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("readme.txt", "Copy the payload folder to the game root.
+"),
+                (
+                    "Changelog.txt",
+                    "FIX: victims that needed saving no longer go missing.
+Copy the old folder to the museum.
+",
+                ),
+                ("payload/data.dat", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        let texts: Vec<&str> = report
+            .readme_instructions
+            .iter()
+            .map(|instruction| instruction.text.as_str())
+            .collect();
+        assert!(
+            texts.iter().any(|text| text.contains("payload")),
+            "the readme instruction is kept: {texts:?}"
+        );
+        assert!(
+            texts
+                .iter()
+                .all(|text| !text.contains("victims") && !text.contains("museum")),
+            "a changelog line is not an instruction: {texts:?}"
         );
         crate::test_support::remove_fixture_tree(&root);
     }

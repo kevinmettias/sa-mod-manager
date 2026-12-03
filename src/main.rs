@@ -105,6 +105,7 @@ mod prelude
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
         find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
         is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
+        is_change_log_name,
         is_parenthesized_name, is_drive_segment, path_is_under_folder, compact_name,
         variant_family_key,
         is_text_document_name, is_translation_folder_name,

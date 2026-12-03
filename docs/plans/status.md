@@ -4377,3 +4377,9 @@ Completion gates re-measured on all five installs: SA 65/11 review/46 steps/1
 protected conflict, IV 36/21/292/165, V 33/9/**184** (was 187)/1+1 doc/120
 external, SR2 4/6/3, SR3 2/3/0; summaries unchanged (4/3/1, 4/3/1, 3/4/1,
 6/2/0, 7/1/0). Coverage table updated.
+
+Changelogs are no longer parsed as installation guidance (`is_change_log_name`),
+`installed` is not an install verb, install-guide titles and co-op observations
+are advice. The SR2 Gentlemen package dropped from a dozen instructions to its
+real tools root plus one installer-prose warning; review (`approved`) and
+membership preserved. Tests 711 unit + 69 smoke; clippy 0; gate 395.
