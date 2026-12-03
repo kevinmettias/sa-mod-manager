@@ -963,3 +963,67 @@ fn preflight_warns_when_a_readme_conflict_names_an_enabled_mod()
         .contains("Incompatible Mods.txt"));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// The Mod Loader distribution is the loader's own runtime: its `modloader`
+/// tree installs into the game's loader folder as a bootstrap layer. A mod
+/// pack that bundles the loader beside its own `modloader/<mod>` content still
+/// sandboxes that content, because only a pure runtime tree is global.
+#[test]
+fn a_loader_distribution_is_runtime_but_a_bundle_stays_mod_content()
+{
+    let root = temp_root("loader-distribution");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let loader = root.join("loader.zip");
+    write_zip(
+        &loader,
+        &[
+            ("modloader.asi", b"loader"),
+            ("modloader/.data/plugins/gta3/std.data.dll", b"plugin"),
+            (
+                "Readme.txt",
+                b"Extract *modloader.asi* and *modloader* folder into your game directory.",
+            ),
+        ],
+    );
+    run(&root, &["import", &loader.display().to_string(), "--game", &game]);
+    let info = run(&root, &["mod", "info", "loader", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse loader");
+    let tree = info["roots"]
+        .as_array()
+        .expect("roots")
+        .iter()
+        .find(|listed| listed["source"] == "modloader")
+        .expect("loader tree root");
+    assert_eq!(tree["kind"], "bootstrap");
+    assert_eq!(tree["target"], "modloader");
+
+    let bundle = root.join("bundle.zip");
+    write_zip(
+        &bundle,
+        &[
+            ("modloader.asi", b"loader"),
+            ("modloader/.data/plugins/gta3/std.data.dll", b"plugin"),
+            ("modloader/_ESSENTIALS/SilentPatch/SilentPatch.asi", b"asi"),
+        ],
+    );
+    run(&root, &["import", &bundle.display().to_string(), "--game", &game]);
+    let info = run(&root, &["mod", "info", "bundle", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse bundle");
+    let roots = info["roots"].as_array().expect("roots");
+    let tree = roots
+        .iter()
+        .find(|listed| listed["source"] == "modloader/.data")
+        .expect("bundle loader data root");
+    assert_eq!(tree["kind"], "modloader");
+    assert!(tree["target"]
+        .as_str()
+        .expect("target")
+        .starts_with("modloader/100_"));
+    assert!(
+        !roots.iter().any(|listed| listed["target"] == "modloader"),
+        "a bundle's loader tree is not the runtime distribution"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

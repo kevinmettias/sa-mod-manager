@@ -3499,6 +3499,49 @@ a fixture asserts one CLEO root whose file list includes the config. Sweeps:
 V 33/33, IV 37/37, SR2 4/4, SA 48/66 (48 of 62 verifiable). Tests 625 unit +
 50 smoke; clippy 0; gate 397.
 
+### F144. The Mod Loader distribution was installed as a mod sandbox
+
+Mod Loader's own package ships `modloader.asi` and `modloader/.data` (the
+loader's global plugin DLLs and config templates). The package was planned as
+mod content: the tree went to `modloader/100_<id>`, where the loader never
+looks for its runtime. A runtime layer is not a mod.
+
+A package whose `modloader` tree is purely the runtime (`.data`, `.profiles`)
+beside a top-level `modloader.asi` now yields one `loader root` candidate: the
+whole tree with `Component::ModLoader`, targeted at the game's `modloader/`.
+The planner keeps it a bootstrap operation, so ordinary runs never materialize
+it; `bootstrap-plan` lists each file with its `modloader/.data/...`
+destination and `bootstrap-install` can apply it journaled with backups. A
+readme sentence naming the folder into `modloader` confirms that global target
+instead of re-homing it into the sandbox. A pack that bundles the loader beside
+its own `modloader/<mod>` content (SA Essentials' `_ESSENTIALS`) is not a
+distribution and keeps its sandbox — verified against that package, whose
+stored roots still match.
+
+Real evidence: Mod Loader `modloader` (34 files) -> `modloader/` bootstrap,
+`modloader.asi` -> game root; `bootstrap-plan` shows `modloader/.data/...`
+destinations and `bootstrap-install --dry-run` reports the overwrites with
+backups. Mod refreshed (review auto, profiles kept, dry run matches). Tests 626
+unit + 51 smoke; clippy 0; gate 397.
+
+### F145. A selected settings folder must keep the structure its script reads
+
+SA Urbanize's stored settings root copied
+`(settings)/2- Medium (default)/CLEO/Urbanize` into `CLEO/`, which flattened
+the file to `CLEO/Urbanize.ini`. The package's own scripts read
+`CLEO\Urbanize\Urbanize.ini` (the scripts themselves sit in
+`CLEO/Urbanize/`), so the folder must be preserved. The option-aware build's
+selected-source plan copies the option's `CLEO` folder, yielding the correct
+`CLEO/Urbanize/Urbanize.ini`; the mod was refreshed with
+`--include "(settings)/2- Medium (default)"` and its stored roots now
+reproduce.
+
+Sweep after both refreshes: 48 of the SA profile's 65 entries reproduce their
+stored roots; 11 are live folders (a refresh would duplicate them), 1 differs
+(Real Weapon Sounds' readme names the `modloader` wrapper), and 5 cannot be
+previewed (four library-only origins and one archive 7-Zip cannot list by its
+non-ASCII name). Tests 626 unit + 51 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
@@ -3513,10 +3556,10 @@ script's strings read `cleo\Enhance ParticleTXD.ini`, so the config belongs in
 `CLEO/` beside its script. F143 implements the rule; the mod was refreshed and
 its stored roots now reproduce with the config inside the CLEO root.
 
-The option-aware build also changed SA Urbanize's selected settings root from
-`(settings)/2- Medium (default)/CLEO -> CLEO` to `.../CLEO/Urbanize -> CLEO`.
-That moves the scripts one level up into CLEO and drops the `Urbanize` folder.
-CLEO does not read scripts from a subfolder (the manager's own CLEO diagnostics
-report stray subfolder scripts), so the shallower shape is correct; Urbanize
-was refreshed with its settings selection and SA now matches 48/62 verifiable
-plans.
+The option-aware build moved SA Urbanize's selected settings root to a shape
+that flattened `Urbanize.ini`: the stored root copied
+`(settings)/2- Medium (default)/CLEO/Urbanize` into `CLEO/`, while the
+script's strings read `CLEO\Urbanize\Urbanize.ini`. The selected option's
+`CLEO` folder must therefore copy whole so the `Urbanize` folder survives; the
+mod was refreshed with its settings selection and stored roots now reproduce
+(F145).

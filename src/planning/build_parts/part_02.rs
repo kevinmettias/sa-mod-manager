@@ -106,18 +106,33 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         return;
     }
     let target_kind = target_kind(candidate);
-    let target_root = adapter_overlay_target(&context.options.game_root, &source)
-        .or_else(|| {
-            if target_kind == TargetKind::ModLoader
-            {
-                adapter_unknown_folder_target(&context.options.game_root, &source, candidate)
-            }
-            else
-            {
-                None
-            }
-        })
-        .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
+    let target_root = if candidate.target_strategy == "loader root"
+    {
+        // The loader distribution's own tree installs into the game's loader
+        // folder; sandboxing it would hide its plugins from the loader.
+        context.options.game_root.join("modloader")
+    }
+    else
+    {
+        adapter_overlay_target(&context.options.game_root, &source)
+            .or_else(|| {
+                if target_kind == TargetKind::ModLoader
+                {
+                    adapter_unknown_folder_target(&context.options.game_root, &source, candidate)
+                }
+                else
+                {
+                    None
+                }
+            })
+            .unwrap_or_else(|| {
+                target_root_for(
+                    &target_kind,
+                    &context.options.game_root,
+                    context.package_id,
+                )
+            })
+    };
     let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
     let option_groups = &context.report.option_groups;
     let inside_option = source_is_inside_option(option_groups, &source);

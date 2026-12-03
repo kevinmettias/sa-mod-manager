@@ -77,6 +77,81 @@ mod tests
     }
 
     #[test]
+    fn the_mod_loader_distribution_installs_into_the_loader_folder()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-loader-dist-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        std::fs::create_dir_all(source.join("modloader").join(".data").join("plugins"))
+            .expect("create fixture");
+        std::fs::write(source.join("modloader.asi"), b"loader").expect("write fixture");
+        std::fs::write(
+            source
+                .join("modloader")
+                .join(".data")
+                .join("plugins")
+                .join("std.data.dll"),
+            b"plugin",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("modloader").join(".data").join("modloader.ini.0"),
+            b"[config]\n",
+        )
+        .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Then just extract *modloader.asi* and *modloader* folder into your game directory.\n",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        assert!(
+            !report
+                .install_candidates
+                .iter()
+                .any(|candidate| candidate
+                    .source_root
+                    .to_ascii_lowercase()
+                    .starts_with("modloader/")),
+            "the loader's own .data is not a mod sandbox"
+        );
+        let loader = report
+            .install_candidates
+            .iter()
+            .find(|candidate| candidate.source_root.eq_ignore_ascii_case("modloader"))
+            .expect("one runtime tree");
+        assert_eq!(loader.target_strategy, "loader root");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let tree = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root == "modloader")
+            .expect("the loader tree operation");
+        assert_eq!(tree.target_root, game.join("modloader"));
+        assert!(
+            tree.notes
+                .iter()
+                .any(|note| note.contains("readme evidence")),
+            "the author's sentence confirms the global target: {:?}",
+            tree.notes
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn cleo_modules_and_saves_route_to_their_own_components()
     {
         let modules = component_paths("cleo/cleo_modules/shared.txt");

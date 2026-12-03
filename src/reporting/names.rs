@@ -515,6 +515,24 @@ fn is_multiplier_token(token: &str) -> bool
         && digits.chars().all(|character| character.is_ascii_digit());
 }
 
+/// The variant-family folder a candidate belongs to, when one of its ancestors
+/// is a marked choice (`1 - High`, `Minimal Edition`, …). Shared-file
+/// alternative detection then groups whole choices instead of every file
+/// candidate inside them, which otherwise turns one tier folder into dozens of
+/// per-file option roots.
+pub(crate) fn option_family_root(source: &str) -> String
+{
+    let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
+    for index in (0..parts.len()).rev()
+    {
+        if variant_family_key(parts[index]).is_some()
+        {
+            return parts[..=index].join("/");
+        }
+    }
+    return source.to_string();
+}
+
 #[cfg(test)]
 mod tests
 {

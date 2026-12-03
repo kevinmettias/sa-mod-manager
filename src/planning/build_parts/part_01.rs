@@ -332,6 +332,16 @@ fn should_push_readme_operation(
     };
     let (target_kind, target_root) =
         overlay_readme_target(context, &target, target_kind, target_root);
+    // A runtime distribution's tree lives at the loader's own root; the
+    // author's "into modloader" names that layer, not a package sandbox, so
+    // the sentence confirms the bootstrap root instead of re-homing it.
+    let (target_kind, target_root) = match collections.operations.iter().find(|operation| {
+        operation.target_kind == TargetKind::Bootstrap
+            && same_source_root(&operation.source_root, &source)
+    }) {
+        Some(runtime) => (runtime.target_kind, runtime.target_root.clone()),
+        None => (target_kind, target_root),
+    };
     let stats = context.index.stats(&source);
     if stats.file_count == 0
     {

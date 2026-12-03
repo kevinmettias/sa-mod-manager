@@ -188,7 +188,6 @@ fn archive_entry_names(line_lower: &str, path_lower: &str) -> Option<bool>
     return Some(names_file);
 }
 
-
 /// Whether the line actually moves content into an archive. A step header
 /// ("Open weapons.img located in …") names one but does not copy into it; only
 /// a transfer verb makes a claim.
@@ -216,8 +215,6 @@ fn archive_claim_destination(context: &ReadmeLineContext, line_lower: &str) -> O
     return archive_destination_token(&context.original);
 }
 
-
-
 /// A line telling the reader to run a batch/shell installer is a manual step,
 /// not a copy: the manager never runs scripts, and the "install" in
 /// `INSTALL - EHI.bat` must not be read as an install verb.
@@ -232,8 +229,6 @@ fn names_runnable_installer(original: &str, normalized: &str) -> bool
         .any(|extension| lower.contains(extension));
     return runs && names_script;
 }
-
-
 
 fn has_line_phrase(line: &str, phrase: &str) -> bool
 {
@@ -565,6 +560,7 @@ fn classify_entries(report: &mut PackageReport)
         }
     }
     state.readmes = readmes;
+    mark_loader_distribution(&mut roots, &report.entries, adapter);
     mark_plugin_config_siblings(&mut roots, &report.entries);
     mark_named_option_folders(&report.entries, &mut state);
     mark_variant_option_groups(&report.entries, &mut state);
@@ -951,7 +947,6 @@ fn is_overlay_source(
     });
 }
 
-
 fn classify_package_entry(
     entry: &PackageEntry,
     roots: &mut BTreeMap<String, InstallCandidate>,
@@ -1071,7 +1066,6 @@ fn mods_source_root(path: &str) -> String
     return parts.first().copied().unwrap_or("Mods").to_string();
 }
 
-
 /// A plugin's own config shares its file stem (`SkyGfx.asi` beside
 /// `skygfx.ini`, `ZolikaPatch.asi` beside `ZolikaPatch.ini`). Such a file must
 /// follow the plugin; left uncovered it became a `manual placement` entry even
@@ -1105,7 +1099,7 @@ fn mark_plugin_config_siblings(
         let Some(stem) = plugin_config_stem(name) else {
             continue;
         };
-        let has_cleo_sibling = cleo_script_beside(entries, &lower);
+        let has_cleo_sibling = cleo_script_beside(entries, &lower, None);
         if covered.contains(&lower)
         {
             // A coarse folder candidate can own a config that belongs beside a
@@ -1126,7 +1120,7 @@ fn mark_plugin_config_siblings(
         // `CLEO/`, so it follows CLEO rather than the ASI placement rule.
         let cleo_config = match &stem
         {
-            Some(stem) => cleo_script_stem_beside(entries, &lower, stem),
+            Some(stem) => cleo_script_beside(entries, &lower, Some(stem)),
             None => has_cleo_sibling,
         };
         // An option variant often mirrors the game tree
@@ -1199,6 +1193,57 @@ fn mark_plugin_config_siblings(
     }
 }
 
+/// A package that ships the Mod Loader runtime itself (`modloader.asi` beside
+/// `modloader/.data`) is a runtime distribution, not a mod: the tree holds the
+/// loader's own plugins and config templates, read from the game's `modloader/`
+/// folder. A package sandbox would put them where the loader never looks.
+fn mark_loader_distribution(
+    roots: &mut BTreeMap<String, InstallCandidate>,
+    entries: &[PackageEntry],
+    adapter: Option<GameAdapterId>,
+)
+{
+    let is_loader_file = |entry: &PackageEntry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return !entry.is_dir && path.starts_with("modloader/");
+    };
+    let has_asi = entries.iter().any(|entry| {
+        return !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case("modloader.asi");
+    });
+    // A pack that bundles the loader beside its own `modloader/<mod>` content
+    // still sandboxes that content; only a pure runtime tree is global.
+    let runtime_only = entries.iter().all(|entry| {
+        let path = normalize_path(&entry.path).to_ascii_lowercase();
+        return path
+            .strip_prefix("modloader/")
+            .and_then(|rest| rest.split('/').next())
+            .is_none_or(|child| matches!(child, ".data" | ".profiles"));
+    });
+    let is_distribution = adapter == Some(GameAdapterId::GtaSa) && has_asi && runtime_only;
+    if !is_distribution
+    {
+        return;
+    }
+    roots.retain(|_, candidate| {
+        let source = normalize_path(&candidate.source_root).to_ascii_lowercase();
+        return source != "modloader" && !source.starts_with("modloader/");
+    });
+    let files: Vec<&PackageEntry> = entries.iter().filter(|entry| is_loader_file(entry)).collect();
+    merge_install_candidate(
+        roots,
+        InstallCandidate {
+            source_root: "modloader".to_string(),
+            target_strategy: "loader root".to_string(),
+            file_count: files.len(),
+            total_bytes: files.iter().map(|entry| entry.size).sum(),
+            component_paths: BTreeSet::from([Component::ModLoader]),
+            notes: BTreeSet::from([
+                "Mod Loader's own global tree; the loader reads it from `modloader/`".to_string(),
+            ]),
+            file_paths: files.iter().map(|entry| normalize_path(&entry.path)).collect(),
+        },
+    );
+}
 
 /// Remove a config file from a coarse folder candidate so it can be placed
 /// beside its CLEO script. Returns false when no coarse root owns it or it
@@ -1233,27 +1278,9 @@ fn detach_config_from_coarse(
     return false;
 }
 
-/// Whether a CLEO script sits in the same folder as this config file.
-fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str) -> bool
-{
-    let Some((folder, _)) = file_lower.rsplit_once('/') else
-    {
-        return false;
-    };
-    return entries.iter().filter(|entry| !entry.is_dir).any(|entry| {
-        let path = normalize_path(&entry.path).to_ascii_lowercase();
-        return path.rsplit_once('/').is_some_and(|(other, name)| {
-            other == folder && has_cleo_script_extension(name)
-        });
-    });
-}
-
-/// Whether a CLEO script in this config's folder has the given stem.
-fn cleo_script_stem_beside(
-    entries: &[PackageEntry],
-    file_lower: &str,
-    stem: &str,
-) -> bool
+/// Whether a CLEO script in this config's folder shares the given stem (or
+/// any CLEO script when `stem` is None).
+fn cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
 {
     let Some((folder, _)) = file_lower.rsplit_once('/') else
     {
@@ -1264,7 +1291,7 @@ fn cleo_script_stem_beside(
         return path.rsplit_once('/').is_some_and(|(other, name)| {
             other == folder
                 && has_cleo_script_extension(name)
-                && plugin_stem(name) == Some(stem)
+                && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
         });
     });
 }
@@ -1281,24 +1308,6 @@ fn matching_candidate_strategy(
         .values()
         .find(|candidate| candidate.source_root == source)
         .map(|candidate| candidate.target_strategy.clone());
-}
-
-/// The variant-family folder a candidate belongs to, when one of its ancestors
-/// is a marked choice (`1 - High`, `Minimal Edition`, …). Shared-file
-/// alternative detection then groups whole choices instead of every file
-/// candidate inside them, which otherwise turns one tier folder into dozens of
-/// per-file option roots.
-fn option_family_root(source: &str) -> String
-{
-    let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
-    for index in (0..parts.len()).rev()
-    {
-        if variant_family_key(parts[index]).is_some()
-        {
-            return parts[..=index].join("/");
-        }
-    }
-    return source.to_string();
 }
 
 fn merge_install_candidate(

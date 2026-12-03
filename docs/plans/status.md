@@ -3833,3 +3833,14 @@ adopts the folder's destination strategy instead of adding a second root. The
 mod was refreshed (review kept, profiles preserved, dry run reports three CLEO
 files and matching roots). Tests 625 unit + 50 smoke; clippy 0; gate 397; SA
 matches 48/62 verifiable plans.
+
+The Mod Loader distribution is a runtime layer, not a mod: a package whose
+`modloader` tree is purely `.data`/`.profiles` beside `modloader.asi` installs
+that tree into the game's own `modloader/` as a bootstrap operation (normal
+runs never copy it; `bootstrap-plan` and `bootstrap-install` own it). A bundle
+that adds its own `modloader/<mod>` content stays sandboxed. Mod Loader
+refreshed, dry run matches, and `bootstrap-plan` shows the `.data` destinations.
+SA Urbanize was also refreshed after its scripts' strings showed the settings
+file belongs at `CLEO/Urbanize/Urbanize.ini`, not the flattened root the stored
+plan produced. Sweep: 48/65 entries reproduce (11 live folders, 1 difference,
+5 unpreviewable). Tests 626 unit + 51 smoke; clippy 0; gate 397.
