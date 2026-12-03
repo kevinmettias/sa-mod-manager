@@ -5714,3 +5714,34 @@ CityLights warning reads
 11 more`. The preflight fixture carries four options and asserts the count.
 
 Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+### F251. Unselected option variants' manual steps were stored and counted
+
+Five V car/config packages and SR2's Gentlemen of the Row are option-only, but
+their configs carried the manual steps of every variant: Gentlemen stored 44
+steps (most under an unselected `optional_mod_stuff` tree), Mercedes stored
+both the Add-on and Replace branches' steps, and the V gate counted 184 manual
+steps for work nobody had chosen. Selecting Replace still listed the Add-on's
+`dlc.rpf` step.
+
+The manual-step list is now filtered when written and when summarised: a step
+inside an option folder the stored plan did not select is dropped (a step
+covered by a selected option, or by a selected parent, stays). The writer and
+the import summary share `final_manual_payloads`, so they cannot disagree.
+Re-importing the option-only packages with no selection produced:
+
+- Gentlemen of the Row: 44 → 2 steps (review `approved` preserved)
+- GTA V profile: 184 → 106 manual steps
+- GTA IV: 293 → 291
+- SR2: 6 → 5
+- SA: 48 → 53, because the fresh re-imports recorded non-option steps the old
+  configs predated (HD Ten Green Bottles 2 → 8)
+
+Known limitation (proposed): selecting a parent option group still pulls in
+nested variant groups under it (NaturalVision's trash-density variants). The
+smoke tests pin both sides — 2 base steps before a choice, 6 after selecting
+the parent — until a sibling-alternative selection rule is designed. MixSets
+could not be re-imported (password-protected archive, no password supplied);
+it stores no steps, so nothing is stale.
+
+Tests 726 unit + 72 smoke; clippy 0; gate 395.

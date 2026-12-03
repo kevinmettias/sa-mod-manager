@@ -528,13 +528,7 @@ fn write_mod_config_manual_payloads(
     plan: &InstallPlan,
 ) -> Result<(), AppError>
 {
-    let mut payloads: Vec<ManualPayload> = manual_payloads_not_planned(report, plan)
-        .into_iter()
-        .cloned()
-        .collect();
-    // A refined readme root can leave part of a coarse package root out of the
-    // plan; record those files as manual steps rather than dropping them.
-    payloads.extend(recovered_manual_payloads(report, &payloads, plan));
+    let payloads = super::manual_steps::final_manual_payloads(report, plan);
     let total = payloads.len();
     writeln!(file, "  \"manual_payloads\": [")?;
     for (idx, payload) in payloads.into_iter().enumerate()

@@ -678,3 +678,104 @@ fn a_nested_archive_package_imports_its_flattened_content()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// The DriveV-shaped package (stress batch 23's optional block) imports as
+/// manual steps: an Install/Uninstall `.oiv` pair, a readme-declared archive
+/// destination for the traffic data, its originals under `Uninstall/`, and a
+/// FiveM resource that no rule recognises.
+#[test]
+fn drivev_style_package_imports_as_manual_archive_steps()
+{
+    let root = temp_root("drivev-import");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("drivev.zip");
+    write_zip(
+        &package,
+        &[
+            ("Install.oiv", b"PK"),
+            ("Uninstall.oiv", b"PK"),
+            ("FiveM/vehicles.meta", b"<xml/>"),
+            ("FiveM/__resource.lua", b"resource"),
+            ("Optional Traffic Edits/popcycle.dat", b"traffic"),
+            (
+                "Optional Traffic Edits/Uninstall/popcycle.dat",
+                b"original",
+            ),
+            (
+                "Installation readme.txt",
+                b"Optional Traffic Edits installation path : Mods/Update/update.rpf/common/data/\n",
+            ),
+        ],
+    );
+    run(&root, &["import", &package.display().to_string(), "--game", &game]);
+
+    let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
+    let payloads = info["manual_payloads"]
+        .as_array()
+        .expect("manual payloads");
+    let payload = |suffix: &str| {
+        payloads
+            .iter()
+            .find(|payload| {
+                payload["path"]
+                    .as_str()
+                    .map(|path| path.ends_with(suffix))
+                    .unwrap_or(false)
+            })
+            .expect("payload listed")
+    };
+    assert_eq!(
+        payloads.len(),
+        3,
+        "only the base pair and the unrecognised FiveM tree apply before the option is chosen"
+    );
+    assert_eq!(payload("Install.oiv")["tool"], "OpenIV");
+    assert_eq!(payload("Uninstall.oiv")["tool"], "uninstall");
+    assert_eq!(payload("FiveM")["tool"], "manual placement");
+    let options: Vec<&str> = info["available_options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .filter_map(|option| option.as_str())
+        .collect();
+    assert!(options.contains(&"Optional Traffic Edits"));
+    run(
+        &root,
+        &["option", "drivev", "Optional Traffic Edits", "on", "--game", &game],
+    );
+    let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let payloads = info["manual_payloads"].as_array().expect("manual payloads");
+    assert_eq!(payloads.len(), 5, "the traffic edit adds its install/restore pair");
+    let payload = |suffix: &str| {
+        payloads
+            .iter()
+            .find(|payload| {
+                payload["path"]
+                    .as_str()
+                    .map(|path| path.ends_with(suffix))
+                    .unwrap_or(false)
+            })
+            .expect("payload listed")
+    };
+    assert_eq!(
+        payload("Optional Traffic Edits/popcycle.dat")["tool"],
+        "OpenIV",
+        "the readme destination makes the traffic file an archive step"
+    );
+    let evidence = payload("Optional Traffic Edits/popcycle.dat")["readme_evidence"]
+        .as_str()
+        .expect("readme evidence");
+    assert!(evidence.contains("Installation readme.txt line 1"), "{evidence}");
+    assert!(evidence.contains("Mods/Update/update.rpf/common/data/"), "{evidence}");
+    assert_eq!(
+        payload("Optional Traffic Edits/Uninstall/popcycle.dat")["tool"],
+        "uninstall",
+        "the originals under Uninstall/ are removal steps"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

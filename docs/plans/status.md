@@ -4532,3 +4532,11 @@ for CityLights' 14 option groups) instead of stopping silently at three. A
 full five-profile sweep confirmed every remaining empty package is a genuine
 option choice (4 SA, 1 IV, 5 V add-on/replace cars and configs, 1 SR2) rather
 than a routing failure. Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+Manual steps now follow the selected options: steps inside unselected option
+folders are dropped from configs, and the import summary uses the same
+filtered list (`final_manual_payloads`). Real re-imports: Gentlemen of the Row
+44 → 2 steps with `approved` preserved, V 184 → 106, IV 293 → 291, SR2 6 → 5;
+SA 48 → 53 reflects newly recorded non-option steps. Selecting a parent option
+still includes nested variant groups, recorded as a proposed limitation.
+Tests 726 unit + 72 smoke; clippy 0; gate 395.

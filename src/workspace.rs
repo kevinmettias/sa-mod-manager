@@ -30,6 +30,7 @@ mod live_package;
 mod load_order;
 mod load_order_export;
 mod membership;
+mod manual_steps;
 mod mod_config;
 mod mod_inspect;
 mod mod_meta;
@@ -150,7 +151,7 @@ pub(crate) use membership::{
     set_profile_mod_order, set_profile_mod_order_list,
 };
 pub(crate) use mod_config::{
-    append_mod_config_install_root, manual_payloads_not_planned, set_mod_config_review,
+    append_mod_config_install_root, set_mod_config_review,
     update_mod_config_install_root, write_mod_config_json, write_mod_config_json_with_source_mode,
 };
 pub(crate) use package_repair::{repair_lossy_path, repair_mod_config_package};

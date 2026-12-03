@@ -184,7 +184,7 @@ pub(crate) fn import_package_with_options(
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     println!("imported: {package_id}");
     println!("source : {}", source_root.display());
-    let manual_steps = manual_payloads_not_planned(&report, &plan).len() + recovered_manual_payloads(&report, &report.manual_payloads, &plan).len();
+    let manual_steps = super::manual_steps::final_manual_payloads(&report, &plan).len();
     if manual_steps > 0
     {
         println!(

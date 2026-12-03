@@ -208,7 +208,6 @@ mod prelude
         set_profile_root_override, set_profile_root_target, show_profile_json, target_template,
         update_mod_config_install_root, write_executables, write_mod_config_json,
         write_mod_config_json_with_source_mode, write_mod_meta, write_modloader_overrides,
-        manual_payloads_not_planned,
         write_profile_json, write_profile_json_file, write_separators,
     };
     pub(crate) use serde::{Deserialize, Serialize};

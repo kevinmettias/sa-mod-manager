@@ -105,14 +105,17 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
             })
             .expect("payload listed")
     };
-    assert_eq!(payloads.len(), 6);
+    assert_eq!(
+        payloads.len(),
+        2,
+        "only the cumulative base installer parts apply before an option is chosen"
+    );
     assert_eq!(payload("PART ONE.oiv")["tool"], "OpenIV");
     assert_eq!(payload("PART TWO.oiv")["tool"], "OpenIV");
     assert!(
         payload("PART ONE.oiv").get("choice_group").is_none(),
         "installer parts are cumulative, not a choice"
     );
-    assert_eq!(payload("UNINSTALL - Darker Nights.oiv")["tool"], "uninstall");
     let options: Vec<&str> = info["available_options"]
         .as_array()
         .expect("options")
@@ -126,84 +129,21 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
     assert!(options
         .iter()
         .any(|option| option.contains("More Trash Density")));
-    fs::remove_dir_all(&root).expect("remove fixture");
-}
-
-/// The DriveV-shaped package (stress batch 23's optional block) imports as
-/// manual steps: an Install/Uninstall `.oiv` pair, a readme-declared archive
-/// destination for the traffic data, its originals under `Uninstall/`, and a
-/// FiveM resource that no rule recognises.
-#[test]
-fn drivev_style_package_imports_as_manual_archive_steps()
-{
-    let root = temp_root("drivev-import");
-    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
-    let game = root.display().to_string();
-    run(&root, &["init", "--game", &game]);
-    let package = root.join("drivev.zip");
-    write_zip(
-        &package,
-        &[
-            ("Install.oiv", b"PK"),
-            ("Uninstall.oiv", b"PK"),
-            ("FiveM/vehicles.meta", b"<xml/>"),
-            ("FiveM/__resource.lua", b"resource"),
-            ("Optional Traffic Edits/popcycle.dat", b"traffic"),
-            (
-                "Optional Traffic Edits/Uninstall/popcycle.dat",
-                b"original",
-            ),
-            (
-                "Installation readme.txt",
-                b"Optional Traffic Edits installation path : Mods/Update/update.rpf/common/data/\n",
-            ),
-        ],
+    run(
+        &root,
+        &["option", "nve", "Optional Add-Ons", "on", "--game", &game],
     );
-    run(&root, &["import", &package.display().to_string(), "--game", &game]);
-
-    let info = run(&root, &["mod", "info", "drivev", "--game", &game, "--json"]);
+    let info = run(&root, &["mod", "info", "nve", "--game", &game, "--json"]);
     let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
-    assert_eq!(info["roots"].as_array().expect("roots").len(), 0);
-    let payloads = info["manual_payloads"]
-        .as_array()
-        .expect("manual payloads");
-    let payload = |suffix: &str| {
-        payloads
-            .iter()
-            .find(|payload| {
-                payload["path"]
-                    .as_str()
-                    .map(|path| path.ends_with(suffix))
-                    .unwrap_or(false)
-            })
-            .expect("payload listed")
-    };
-    assert_eq!(payloads.len(), 5);
-    assert_eq!(payload("Install.oiv")["tool"], "OpenIV");
-    assert_eq!(payload("Uninstall.oiv")["tool"], "uninstall");
+    let payloads = info["manual_payloads"].as_array().expect("manual payloads");
     assert_eq!(
-        payload("Optional Traffic Edits/popcycle.dat")["tool"],
-        "OpenIV",
-        "the readme destination makes the traffic file an archive step"
+        payloads.len(),
+        6,
+        "selecting the optional group contributes every variant's steps"
     );
-    let evidence = payload("Optional Traffic Edits/popcycle.dat")["readme_evidence"]
+    assert!(payloads.iter().any(|payload| payload["path"]
         .as_str()
-        .expect("readme evidence");
-    assert!(evidence.contains("Installation readme.txt line 1"), "{evidence}");
-    assert!(evidence.contains("Mods/Update/update.rpf/common/data/"), "{evidence}");
-    assert_eq!(
-        payload("Optional Traffic Edits/Uninstall/popcycle.dat")["tool"],
-        "uninstall",
-        "the originals under Uninstall/ are removal steps"
-    );
-    assert_eq!(payload("FiveM")["tool"], "manual placement");
-    let options: Vec<&str> = info["available_options"]
-        .as_array()
-        .expect("options")
-        .iter()
-        .filter_map(|option| option.as_str())
-        .collect();
-    assert!(options.contains(&"Optional Traffic Edits"));
+        .is_some_and(|path| path.ends_with("UNINSTALL - Darker Nights.oiv"))));
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
