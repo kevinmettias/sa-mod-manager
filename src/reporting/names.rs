@@ -176,6 +176,28 @@ pub(crate) fn is_documentation_folder_name(name: &str) -> bool
         });
 }
 
+/// A folder that offers translations (`Translation`, `(translation)`,
+/// `Localization`, Portuguese `Tradução`). The language folders inside are the
+/// choices; the container itself must not install by default.
+pub(crate) fn is_translation_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    let trimmed = lower.trim_matches(|character: char| !character.is_alphanumeric());
+    return matches!(
+        trimmed,
+        "translation"
+            | "translations"
+            | "localization"
+            | "localisation"
+            | "tradução"
+            | "traduções"
+            | "traducao"
+            | "traducoes"
+            | "languages"
+            | "lang"
+    );
+}
+
 /// A folder that is exactly a superseded-version word (`Old`, `(old)`,
 /// `Older`, `Previous`, `Outdated`, `Legacy`). Unlike a versioned reference
 /// tree (`Old Versions`) or a backup, this offers the previous build as a

@@ -3402,3 +3402,15 @@ Versioned reference trees (`Old Versions`), backups, and longer names like
 dry run lists `(old)` under "skipped selectable options" with only the current
 folder + CLEO planned; `--all-options` adds `(old)` as operation 3 to the same
 ModLoader folder. Tests 593 unit + 50 smoke; clippy 0; gate 397.
+
+A translation folder is now a selectable option, not default content. Myths
+Maker's `(translation)` container (with `(en - default)` and `(pt-br)` CLEO
+text folders) was planned into `CLEO/cleo_text`, creating language subfolders
+CLEO does not read and mixing both languages. A folder named exactly
+Translation/Translations/Localization/Localisation/Tradução/Traduções/
+Traducao/Traducoes/Languages/Lang is now an option group: skipped by default,
+selectable. Real evidence: the default dry run lists `(translation)` under
+"skipped selectable options" and plans only the `Myths Maker` folder;
+`--all-options` includes the translation operation. Recorded next step:
+per-language roots that flatten each language directly into `cleo_text`.
+Tests 594 unit + 50 smoke; clippy 0; gate 397.

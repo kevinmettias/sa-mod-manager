@@ -184,3 +184,22 @@ mod tests
         );
         assert_eq!(detect_option_group("Old Town Textures"), None);
     }
+
+    #[test]
+    fn a_translation_container_is_an_optional_choice()
+    {
+        assert_eq!(
+            detect_option_group("(translation)"),
+            Some("(translation)".to_string()),
+            "language content is a choice, not default content"
+        );
+        assert_eq!(
+            detect_option_group("Tradução"),
+            Some("Tradução".to_string())
+        );
+        assert_eq!(
+            detect_option_group("Translation Setup Guide.txt"),
+            None,
+            "a longer name is ordinary content"
+        );
+    }

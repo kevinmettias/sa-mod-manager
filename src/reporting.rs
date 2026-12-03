@@ -11,7 +11,7 @@ pub(crate) use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub(crate) use names::{
     file_name, human_bytes, human_datetime, is_documentation_folder_name, is_legal_document_name,
     is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
-    is_text_document_name,
+    is_text_document_name, is_translation_folder_name,
     is_uninstall_path, normalize_path, option_tree_lines,
 };
 pub(crate) use report::{extract_to_staging, print_report};

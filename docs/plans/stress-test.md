@@ -2503,3 +2503,26 @@ preview with `--all-options` includes `(old)` as a third operation targeting the
 same ModLoader folder, matching the readme's optional offer. Unit test covers
 `(old)`/`Old` as options and `Old Versions`/`Old Town Textures` as not.
 Tests 593 unit + 50 smoke; clippy 0; gate 397.
+
+### F108. A translation container installed by default with the wrong shape (fixed)
+
+Myths Maker ships a `(translation)` folder holding `(en - default)` and
+`(pt-br)` language folders (CLEO `.fxt` text). The preview planned the whole
+container into `CLEO/cleo_text`, which would create
+`cleo_text/(en - default)/…` subfolders — CLEO text is loaded flat — and put
+both languages in place at once. The English readme never mentions translations;
+they are additional language choices.
+
+A folder named exactly `Translation`/`Translations`/`Localization`/
+`Localisation`/`Tradução`/`Traduções`/`Traducao`/`Traducoes`/`Languages`/`Lang`
+is now an option group: skipped by default and listed as a selectable option,
+like Optional and (old). Real evidence: the default Myths Maker dry run lists
+`(translation)` under "skipped selectable options" and plans only the
+`Myths Maker` folder; the same preview with `--all-options` includes the
+translation operation.
+
+Recorded next step: language-level roots — split the container into one option
+per language folder and copy that language's files directly into `cleo_text`
+(flat), instead of copying the container with its language subfolders. Until
+then, selecting the option keeps the pre-existing flat-container behavior.
+Tests 594 unit + 50 smoke; clippy 0; gate 397.
