@@ -161,6 +161,23 @@ fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 /// pointing at `--json` for the rest.
 const MANUAL_STEP_TARGETS_SHOWN: usize = 25;
 
+/// Read `--lines N`: a positive count of line differences printed per target.
+fn parse_line_limit(iter: &mut impl Iterator<Item = String>) -> Result<usize, AppError>
+{
+    let value = iter
+        .next()
+        .ok_or_else(|| usage_error("--lines needs a number"))?;
+    let parsed = value
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| usage_error("--lines needs a whole number of line differences"))?;
+    if parsed == 0
+    {
+        return Err(usage_error("--lines needs a number of at least 1"));
+    }
+    return Ok(parsed);
+}
+
 fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut json = false;
@@ -168,6 +185,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut by_mod = false;
     let mut assets = false;
     let mut limit = 100usize;
+    let mut lines: Option<usize> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     let mut iter = arguments.into_iter();
@@ -187,6 +205,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                     usage_error("--limit needs a whole number of conflict entries")
                 })?;
             }
+            "--lines" => lines = Some(parse_line_limit(&mut iter)?),
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -210,6 +229,10 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 profile = Some(safe_name(other));
             }
         }
+    }
+    if lines.is_some() && !diff
+    {
+        return Err(usage_error("--lines only applies with --diff"));
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     if assets
@@ -280,7 +303,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("{text}");
             return Ok(());
         }
-        print_conflict_differences(&report);
+        print_conflict_differences(&report, lines);
         return Ok(());
     }
     let conflicts = collect_profile_conflicts(&game_root, &profile)?;
@@ -637,7 +660,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
                 "  [{}] {} ({}) {source}",
                 difference.role, difference.mod_id, difference.comparison
             );
-            print_line_differences(&difference.winner_lines, &difference.loser_lines);
+            print_line_differences(&difference.winner_lines, &difference.loser_lines, None);
             if difference.comparison == "text"
                 && difference.winner_lines.is_empty()
                 && difference.loser_lines.is_empty()

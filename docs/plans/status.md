@@ -4071,3 +4071,8 @@ The completion gate's conflict item counts only copyable targets: SA's sole
 `gta_sa.exe` conflict is named as protected and the item reads ok, moving the
 real SA gate to 4 ok / 3 attention / 1 blocked. Tests 659 unit + 65 smoke;
 clippy 0; gate 397.
+
+`conflicts --diff --lines N` caps the text evidence per target (JSON stays
+complete); on the real GTA IV report `--lines 20` cuts 3158 lines / 1.1 MB to
+932 lines / 310 KB with truncation notices. Tests 659 unit + 65 smoke;
+clippy 0; gate 397.

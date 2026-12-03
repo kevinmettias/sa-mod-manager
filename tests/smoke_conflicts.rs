@@ -21,12 +21,12 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     }
     fs::write(
         source_a.join("payload").join("settings.ini"),
-        "[GENERAL]\nquality=1\n",
+        "[GENERAL]\nquality=1\ncolor=red\n",
     )
     .expect("write payload");
     fs::write(
         source_b.join("payload").join("settings.ini"),
-        "[GENERAL]\nquality=2\n",
+        "[GENERAL]\nquality=2\ncolor=blue\n",
     )
     .expect("write payload");
     write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
@@ -87,6 +87,43 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.contains("modloader/shared/settings.ini winner=b"));
     assert!(printed.contains("quality=1"));
+    assert!(printed.contains("color=red"), "both differences print by default");
+
+    // The text report can cap differences per target; JSON keeps them all.
+    let capped = run(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--diff", "--lines", "1"],
+    );
+    let capped = String::from_utf8_lossy(&capped.stdout);
+    assert_eq!(capped.matches("override `").count(), 1, "{capped}");
+    assert!(capped.contains("1 more difference(s)"), "{capped}");
+    let complete = run(
+        &root,
+        &[
+            "conflicts", "cdiff", "--game", game, "--diff", "--lines", "1", "--json",
+        ],
+    );
+    let complete: serde_json::Value =
+        serde_json::from_slice(&complete.stdout).expect("parse diff json");
+    let complete_loser = complete["entries"][0]["differences"]
+        .as_array()
+        .expect("differences")
+        .iter()
+        .find(|difference| difference["role"] == "loser")
+        .expect("loser difference");
+    assert_eq!(
+        complete_loser["loser_lines"].as_array().expect("lines").len(),
+        2,
+        "JSON keeps every line regardless of the text cap"
+    );
+    run_expect_failure(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--lines", "1"],
+    );
+    run_expect_failure(
+        &root,
+        &["conflicts", "cdiff", "--game", game, "--diff", "--lines", "0"],
+    );
 
     let output = run(
         &root,

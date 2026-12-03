@@ -4134,6 +4134,22 @@ no protected conflict targets.
 
 Tests 658 unit + 65 smoke; clippy 0; gate 397.
 
+### F175. A large conflict diff had no per-target cap
+
+`conflicts --diff` on the GTA IV profile printed 3158 lines (1.1 MB) for 21
+targets, with the largest target alone holding 174 setting overrides; `--limit`
+caps the number of targets but nothing caps a single target's line evidence, so
+the report the UI points users at is hard to review in a terminal.
+
+`--lines N` now caps the keyed differences printed per provider comparison, with
+a `... N more difference(s); raise --lines or use --json` note; the JSON report
+stays complete, and the flag without `--diff` or below 1 is a usage error. On
+the real IV profile `--lines 20` compresses 3158 lines / 1.1 MB to 932 lines /
+310 KB with 24 truncation notices. The smoke fixture now has two differing keys
+and asserts the cap, the note, the JSON completeness and both refusals.
+
+Tests 659 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
