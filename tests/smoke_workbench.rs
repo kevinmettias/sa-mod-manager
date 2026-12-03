@@ -1143,3 +1143,52 @@ fn dev_link_registers_a_working_folder_in_place()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn bethesda_import_deactivates_unstarred_plugins_and_export_keeps_them()
+{
+    let root = temp_root("bethesda-activation");
+    write_two_mod_profile(&root, "plugins", "off_mod", "on_mod");
+    let list = root.join("plugins.txt");
+    fs::write(&list, "*on_mod\noff_mod\n").expect("write list");
+    let game = root.to_str().expect("fixture path");
+    let output = run(
+        &root,
+        &[
+            "load-order",
+            "plugins",
+            "--game",
+            game,
+            "--import-list",
+            list.to_str().expect("list path"),
+            "--bethesda",
+            "--apply-activation",
+            "--json",
+        ],
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse import report");
+    assert_eq!(report["activated"], 0);
+    assert_eq!(report["deactivated"], 1);
+
+    let export = root.join("exported-plugins.txt");
+    run(
+        &root,
+        &[
+            "load-order",
+            "plugins",
+            "--game",
+            game,
+            "--export-list",
+            export.to_str().expect("export path"),
+        ],
+    );
+    let text = fs::read_to_string(&export).expect("read exported list");
+    assert!(text.contains("*on_mod"), "{text}");
+    assert!(
+        text.lines().any(|line| line == "off_mod"),
+        "a disabled plugin exports unprefixed: {text}"
+    );
+    assert!(!text.contains("*off_mod"), "{text}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

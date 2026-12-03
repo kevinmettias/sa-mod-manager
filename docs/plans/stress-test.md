@@ -3675,16 +3675,29 @@ two ids and refuses the order; the SA stress profile still solves with no cycle
 and exits 0. Unit tests cover a cycle with a blocked dependant and an unrelated
 edge applied beside a cycle. Tests 629 unit + 53 smoke; clippy 0; gate 397.
 
-### Proposed. Load-order audit (not implemented)
+### F152. Bethesda plugin lists could not disable a plugin
+
+`plugins.txt` marks enabled plugins with `*`; an unprefixed line is installed
+but disabled. The importer treated unprefixed as "no marker", so
+`--apply-activation` could enable starred plugins but never disable an
+unstarred one, and the export wrote only enabled entries. The list format is
+now an explicit choice (`--bethesda`) instead of a second boolean: unprefixed
+lines parse as disabled and deactivate matching profile entries, the Bethesda
+export writes disabled plugins unprefixed so activation survives a round trip,
+and `--mo2 --bethesda` together is refused. The external-list reader and writer
+moved to `workspace/external_order.rs`, keeping the solver module under the
+1500-line trigger. Real evidence: a smoke test imports `*on_mod` + `off_mod`
+with `--bethesda --apply-activation` (one deactivated), exports the list, and
+finds `off_mod` unprefixed and `on_mod` starred. Tests 630 unit + 54 smoke;
+clippy 0; gate 396.
+
+### Proposed. Load-order audit (remaining items)
 
 A read-only audit of the solver and the external formats found the tooling
 credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
-it confirmed is fixed in F151; the remaining confirmed defect is Bethesda
-`plugins.txt` semantics: unprefixed lines parse as "no marker", and activation
-never deactivates them, so importing a real list with `--apply-activation`
-cannot disable an unstarred plugin.
+it confirmed is fixed in F151, and the Bethesda `plugins.txt` defect in F152.
 
-The rest of the audit, to verify and implement in later units: MO2 disabled
+The remaining items, to verify and implement in later units: MO2 disabled
 entries lose their slots and `_separator` lines are ordinary unmatched entries
 (neither imported nor exported); LOOT puts only explicitly listed plugins in
 the default group, so `default after [group]` does not reach unlisted mods, and
@@ -3698,10 +3711,11 @@ survives a later solve, and catalog rules no longer gated to SA.
 
 Ranked next steps: (1) true SCC cycle diagnostics and truthful `applied`
 statuses — **done in F151**; (2) a real Bethesda format mode with
-activation-aware export, (3) MO2 disabled-position and separator fidelity, (4)
-LOOT default-group coverage and unmatched-group reports, (5) composable or
-persisted LOOT edges, (6) user-authored and conflict-derived ordering. Each is
-coverable by a unit test plus a smoke round trip; 2–6 are not implemented yet.
+activation-aware export — **done in F152**; (3) MO2 disabled-position and
+separator fidelity, (4) LOOT default-group coverage and unmatched-group
+reports, (5) composable or persisted LOOT edges, (6) user-authored and
+conflict-derived ordering. Each is coverable by a unit test plus a smoke round
+trip; 3–6 are not implemented yet.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

@@ -3898,3 +3898,10 @@ recomputed from the emitted order and excludes edges touching a cycle, and the
 constraint report adds `blocked-by-cycle`. A synthetic two-mod cycle is refused
 with exactly those ids; the SA profile still solves cleanly. Tests 629 unit +
 53 smoke; clippy 0; gate 397.
+
+Bethesda plugin lists now carry activation: `--bethesda` selects the format,
+an unprefixed `plugins.txt` line disables the matching mod, and the export
+writes disabled plugins unprefixed (starred ones enabled). `--mo2 --bethesda`
+is refused. The external-list reader/writer moved to
+`workspace/external_order.rs`, keeping the solver under the line cap. Tests 630
+unit + 54 smoke; clippy 0; gate 396.

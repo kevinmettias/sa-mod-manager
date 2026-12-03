@@ -16,6 +16,7 @@ mod doctor;
 mod foreign;
 mod preset_profile;
 mod executables;
+mod external_order;
 mod game;
 mod game_version;
 mod gta_iv_logs;
@@ -61,10 +62,12 @@ pub(crate) use profile_patch::{
     export_profile_patches, import_profile_patches, list_profile_patches, merge_patch_document,
     preview_profile_patch,
 };
+pub(crate) use external_order::{
+    ImportOrderOptions, export_profile_order, import_list_format, import_profile_order,
+};
 pub(crate) use load_order::{
-    ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order,
-    export_profile_order, import_profile_order, ImportOrderOptions, match_mods, matchable_for,
-    plan_load_order,
+    ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order, match_mods,
+    matchable_for, plan_load_order,
 };
 pub(crate) use load_order_export::export_loot_userlist;
 pub(crate) use baseline::{create_baseline, diff_baseline};

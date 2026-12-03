@@ -411,6 +411,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut apply = false;
     let mut mo2 = false;
+    let mut bethesda = false;
     let mut apply_activation = false;
     let mut import_list: Option<PathBuf> = None;
     let mut import_loot: Option<PathBuf> = None;
@@ -426,6 +427,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--apply" => apply = true,
             "--mo2" => mo2 = true,
+            "--bethesda" => bethesda = true,
             "--apply-activation" => apply_activation = true,
             "--import-list" => {
                 let value = iter
@@ -476,6 +478,12 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if mo2 && bethesda
+    {
+        return Err(usage_error(
+            "--mo2 and --bethesda describe different list formats; pass one",
+        ));
+    }
     let list_operations = usize::from(import_list.is_some())
         + usize::from(import_loot.is_some())
         + usize::from(export_list.is_some())
@@ -573,7 +581,7 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
             &profile,
             &path,
             ImportOrderOptions {
-                mo2,
+                format: import_list_format(mo2, bethesda),
                 apply_activation,
             },
         )?;
