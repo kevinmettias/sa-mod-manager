@@ -500,6 +500,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut diff = false;
     let mut patch_template = false;
+    let mut lines: Option<usize> = None;
     let mut game_root = None;
     let mut profile = None;
     let mut query = None;
@@ -510,6 +511,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--diff" => diff = true,
+            "--lines" => lines = Some(parse_line_limit(&mut iter)?),
             "--patch-template" =>
             {
                 patch_template = true;
@@ -536,6 +538,10 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
     let Some(query) = query else {
         return Err(usage_error("explain requires a target or file name"));
     };
+    if lines.is_some() && !diff
+    {
+        return Err(usage_error("--lines only applies with --diff"));
+    }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     let explanation = explain_target_with_diff(&game_root, &profile, &query, diff)?;
@@ -677,7 +683,7 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
                 "  [{}] {} ({}) {source}",
                 difference.role, difference.mod_id, difference.comparison
             );
-            print_line_differences(&difference.winner_lines, &difference.loser_lines, None);
+            print_line_differences(&difference.winner_lines, &difference.loser_lines, lines);
             if difference.comparison == "text"
                 && difference.winner_lines.is_empty()
                 && difference.loser_lines.is_empty()

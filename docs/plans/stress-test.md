@@ -4948,3 +4948,20 @@ the same id; the report names `alpha` and `--satisfy` enables only `alpha`.
 Real profiles declare no dependencies, so nothing changed there.
 
 Tests 697 unit + 69 smoke; clippy 0; gate 395.
+
+### F214. `explain --diff` had no cap for one target's evidence
+
+`conflicts --diff --lines N` caps a target's text evidence (F175), but
+`explain --diff` on the same large target printed everything. On the real GTA
+IV profile `explain pc/data/timecyc.dat --diff` printed 1102 lines, because
+repeated-key rows are intentionally never paired (F185), so most rows are
+one-sided.
+
+`--lines N` now caps each provider comparison in explain's text report with the
+same "... N more difference(s); raise --lines or use --json" note; JSON stays
+complete, and the flag without `--diff` or below 1 is a usage error, matching
+`conflicts`. Real evidence: the timecyc explanation drops 1102 → 88 lines with 7
+truncation notices at `--lines 5`. The smoke fixture asserts the complete and
+capped output plus both refusals.
+
+Tests 697 unit + 69 smoke; clippy 0; gate 395.

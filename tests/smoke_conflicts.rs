@@ -125,6 +125,66 @@ fn conflicts_diff_reports_lines_for_every_text_conflict()
         &["conflicts", "cdiff", "--game", game, "--diff", "--lines", "0"],
     );
 
+    // `explain --diff` can cap its evidence the same way; JSON stays complete.
+    let complete = run(
+        &root,
+        &[
+            "explain",
+            "modloader/shared/settings.ini",
+            "--profile",
+            "cdiff",
+            "--game",
+            game,
+            "--diff",
+        ],
+    );
+    let complete = String::from_utf8_lossy(&complete.stdout);
+    assert_eq!(complete.matches("override `").count(), 2, "{complete}");
+    let capped = run(
+        &root,
+        &[
+            "explain",
+            "modloader/shared/settings.ini",
+            "--profile",
+            "cdiff",
+            "--game",
+            game,
+            "--diff",
+            "--lines",
+            "1",
+        ],
+    );
+    let capped = String::from_utf8_lossy(&capped.stdout);
+    assert_eq!(capped.matches("override `").count(), 1, "{capped}");
+    assert!(capped.contains("1 more difference(s)"), "{capped}");
+    run_expect_failure(
+        &root,
+        &[
+            "explain",
+            "modloader/shared/settings.ini",
+            "--profile",
+            "cdiff",
+            "--game",
+            game,
+            "--lines",
+            "1",
+        ],
+    );
+    run_expect_failure(
+        &root,
+        &[
+            "explain",
+            "modloader/shared/settings.ini",
+            "--profile",
+            "cdiff",
+            "--game",
+            game,
+            "--diff",
+            "--lines",
+            "0",
+        ],
+    );
+
     let output = run(
         &root,
         &["conflicts", "cdiff", "--game", game, "--by-mod", "--json"],

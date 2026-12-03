@@ -4307,3 +4307,7 @@ Declared-dependency provider selection is deterministic: the library is read in
 mod-id order, so when two mods declare the same id the first enabled match (or
 first imported match) wins, for the report and `deps --satisfy` alike. Real
 profiles declare nothing. Tests 697 unit + 69 smoke; clippy 0; gate 395.
+
+`explain --diff --lines N` now caps text evidence like `conflicts --diff`
+(JSON complete); the real IV timecyc explanation drops 1102 → 88 lines at
+`--lines 5`. Tests 697 unit + 69 smoke; clippy 0; gate 395.

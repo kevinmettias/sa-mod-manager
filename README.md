@@ -256,6 +256,7 @@ cargo run -- conflicts <profile> --diff --limit 100
 cargo run -- conflicts <profile> --by-mod   # wins/losses, winner/loser pairs and undecided external steps
 cargo run -- conflict-prefer <profile> <winner> <loser>   # move the loser after the winner
 cargo run -- explain "data/handling.dat" --diff --profile <profile>
+cargo run -- explain "data/handling.dat" --diff --lines 20 --profile <profile>   # cap the text evidence
 cargo run -- explain "data/handling.dat" --patch-template --profile <profile>
 # Per-setting manual patching from the diff: profile-patch --op set-key ...
 
