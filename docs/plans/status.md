@@ -4076,3 +4076,11 @@ clippy 0; gate 397.
 complete); on the real GTA IV report `--lines 20` cuts 3158 lines / 1.1 MB to
 932 lines / 310 KB with truncation notices. Tests 659 unit + 65 smoke;
 clippy 0; gate 397.
+
+Documentation-only shared targets (readmes, licences, `.md`/`.nfo`/`.pdf`
+documents) are now labelled and counted apart from functional conflicts: they
+are skipped by `--by-mod`/pairs, counted in `--diff`, omitted from preflight's
+overwrite warning, counted apart by the gate, and labelled by `explain` and the
+Conflicts tab. Generic `.txt` stays functional (GTA IV/V `commandline.txt`).
+GTA V now shows 1 functional conflict + 1 documentation-only; SA/IV/SR2
+unchanged. Tests 659 unit + 65 smoke; clippy 0; gate 397.

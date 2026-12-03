@@ -352,22 +352,23 @@ fn conflicts_diff_separates_identical_copies()
 #[test]
 fn conflicts_label_protected_targets_a_run_never_copies()
 {
-    // Two mods shipping the game executable and a save file share targets, but a
-    // run refuses both (copy-time guard). They must be labelled protected, not
-    // reported as overwrites, and load-order tooling must not count them.
+    // Two mods shipping the game executable, a save file and a readme share
+    // targets; a run refuses the first two (copy-time guard) and the readme is
+    // documentation. All three must be labelled, not reported as overwrites.
     let root = temp_root("conflict-protected");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
     run(&root, &["init", "--game", &root.display().to_string()]);
     let source_a = root.join("sources").join("a");
     let source_b = root.join("sources").join("b");
-    for (source, exe, save) in [
-        (&source_a, "exe-a", "save-a"),
-        (&source_b, "exe-b", "save-b"),
+    for (source, exe, save, readme) in [
+        (&source_a, "exe-a", "save-a", "readme-a"),
+        (&source_b, "exe-b", "save-b", "readme-b"),
     ]
     {
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(source.join("payload").join("gta_sa.exe"), exe).expect("write payload");
         fs::write(source.join("payload").join("GTASAsf1.b"), save).expect("write payload");
+        fs::write(source.join("payload").join("readme.txt"), readme).expect("write payload");
     }
     write_mod_config(&root, "a", &source_a, ".", "direct");
     write_mod_config(&root, "b", &source_b, ".", "direct");
@@ -401,7 +402,7 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("parse conflicts");
     let conflicts = report["conflicts"].as_array().expect("conflicts");
-    assert_eq!(conflicts.len(), 2);
+    assert_eq!(conflicts.len(), 3);
     let exe = conflicts
         .iter()
         .find(|conflict| conflict["target"] == "gta_sa.exe")
@@ -412,11 +413,23 @@ fn conflicts_label_protected_targets_a_run_never_copies()
         .find(|conflict| conflict["target"] == "GTASAsf1.b")
         .expect("save conflict");
     assert_eq!(save["protected"], "save");
+    let readme = conflicts
+        .iter()
+        .find(|conflict| conflict["target"] == "readme.txt")
+        .expect("readme conflict");
+    assert_eq!(readme["documentation"], true);
 
     let text = run(&root, &["conflicts", "protected", "--game", game]);
     let printed = String::from_utf8_lossy(&text.stdout);
-    assert!(printed.contains("2 file conflict(s) (2 protected)"), "{printed}");
+    assert!(
+        printed.contains("0 file conflict(s) (2 protected, 1 documentation-only)"),
+        "{printed}"
+    );
     assert!(printed.contains("[protected: runtime-layer"), "{printed}");
+    assert!(
+        printed.contains("[documentation-only; no functional effect]"),
+        "{printed}"
+    );
 
     // No load-order move can flip a protected target, so the by-mod view is empty.
     let by_mod = run(
@@ -432,8 +445,9 @@ fn conflicts_label_protected_targets_a_run_never_copies()
         &["conflicts", "protected", "--game", game, "--diff", "--json"],
     );
     let diff: serde_json::Value = serde_json::from_slice(&diff.stdout).expect("parse diff");
-    assert_eq!(diff["conflicts"], 2);
+    assert_eq!(diff["conflicts"], 3);
     assert_eq!(diff["protected"], 2);
+    assert_eq!(diff["documentation"], 1);
     assert_eq!(diff["without_line_review"], 0);
     assert!(diff["entries"].as_array().expect("entries").is_empty());
 
@@ -463,6 +477,29 @@ fn conflicts_label_protected_targets_a_run_never_copies()
         "{printed}"
     );
 
+    let explained = run(
+        &root,
+        &[
+            "explain",
+            "readme.txt",
+            "--profile",
+            "protected",
+            "--game",
+            game,
+            "--json",
+        ],
+    );
+    let explained: serde_json::Value =
+        serde_json::from_slice(&explained.stdout).expect("parse readme explanation");
+    assert_eq!(explained["matches"][0]["documentation"], true);
+
+    let explained = run(
+        &root,
+        &["explain", "readme.txt", "--profile", "protected", "--game", game],
+    );
+    let printed = String::from_utf8_lossy(&explained.stdout);
+    assert!(printed.contains("documentation-only"), "{printed}");
+
     let preflight = run(
         &root,
         &["preflight", "protected", "--game", game, "--json", "--force"],
@@ -486,6 +523,10 @@ fn conflicts_label_protected_targets_a_run_never_copies()
             .iter()
             .any(|warning| warning.contains("overwritten by later mods")),
         "nothing copiable is overwritten: {warnings:?}"
+    );
+    assert!(
+        !warnings.iter().any(|warning| warning.contains("readme.txt")),
+        "a documentation collision is not an overwrite warning: {warnings:?}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }

@@ -159,11 +159,17 @@ impl SanAndreasModUi
         let mut overwritten = 0usize;
         let mut undecided = 0usize;
         let mut protected = 0usize;
+        let mut documentation = 0usize;
         for entry in &conflicts
         {
             if protected_target_kind(adapter, &entry.target).is_some()
             {
                 protected += 1;
+                continue;
+            }
+            if documentation_target(&entry.target)
+            {
+                documentation += 1;
                 continue;
             }
             let claims = winner_claims(&winners, &entry.target);
@@ -175,7 +181,7 @@ impl SanAndreasModUi
             }
         }
         ui.label(format!(
-            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided, {protected} protected (never copied)",
+            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided, {protected} protected (never copied), {documentation} documentation-only",
             conflicts.len()
         ));
         if overwritten > 0
@@ -224,6 +230,7 @@ impl SanAndreasModUi
                             ui.monospace(&entry.target);
                             let wins = winner.as_deref() == Some(id);
                             let protected = protected_target_kind(adapter, &entry.target).is_some();
+                            let documentation = documentation_target(&entry.target);
                             if wins
                             {
                                 ui.colored_label(win_color, "wins");
@@ -232,6 +239,10 @@ impl SanAndreasModUi
                             {
                                 ui.colored_label(lose_color, "protected");
                             }
+                            else if documentation
+                            {
+                                ui.colored_label(lose_color, "documentation");
+                            }
                             else
                             {
                                 ui.colored_label(lose_color, "overwritten");
@@ -239,7 +250,10 @@ impl SanAndreasModUi
                             ui.label(
                                 winner.clone().unwrap_or_else(|| "none (winner override)".to_string()),
                             );
-                            if wins || protected
+                            // A win needs no patch; protected and documentation
+                            // targets have no functional value to patch.
+                            let patching_does_nothing = wins || protected || documentation;
+                            if patching_does_nothing
                             {
                                 ui.label("");
                             }

@@ -343,15 +343,22 @@ fn collect_conflict_item(
 {
     let conflicts = collect_profile_conflicts(game_root, profile_name)?;
     // A shared target a run never copies (the game executable, a loader proxy,
-    // save data) is not an unresolved overwrite: load order cannot flip it and
-    // the copy-time guard refuses it, so it stays named in the detail but does
-    // not hold the gate at attention on its own.
+    // save data) or a documentation-only file is not an unresolved overwrite:
+    // neither holds the gate at attention on its own, but both stay named in
+    // the detail so nothing disappears silently.
     let copyable: Vec<&crate::workspace::compat::ProfileConflict> = conflicts
         .iter()
-        .filter(|conflict| conflict.protected.is_none())
+        .filter(|conflict| conflict.protected.is_none() && !conflict.documentation)
         .collect();
-    let protected = conflicts.len().saturating_sub(copyable.len());
-    let detail = if protected == 0
+    let protected = conflicts
+        .iter()
+        .filter(|conflict| conflict.protected.is_some())
+        .count();
+    let documentation = conflicts
+        .iter()
+        .filter(|conflict| conflict.documentation)
+        .count();
+    let detail = if protected == 0 && documentation == 0
     {
         format!(
             "{} conflicting target(s); `conflicts --diff` explains the reviewed ones",
@@ -361,7 +368,7 @@ fn collect_conflict_item(
     else
     {
         format!(
-            "{} conflicting target(s), {protected} protected target(s) a run never copies; `conflicts --diff` explains the reviewed ones",
+            "{} conflicting target(s), {protected} protected, {documentation} documentation-only; `conflicts --diff` explains the reviewed ones",
             copyable.len()
         )
     };

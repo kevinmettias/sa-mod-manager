@@ -4150,6 +4150,28 @@ and asserts the cap, the note, the JSON completeness and both refusals.
 
 Tests 659 unit + 65 smoke; clippy 0; gate 397.
 
+### F176. A readme overwrite counted as a mod conflict
+
+The GTA V stress profile's two file conflicts were `ExtendedCameraSettings.ini`
+(a real config override) and `readme.txt` — two mods install a readme to the
+game root. The readme counted as a conflict in the gate, in `--by-mod`
+winnings/losses and in `--diff`, even though overwriting one documentation file
+with another has no functional effect and load order cannot matter.
+
+`ProfileConflict` now carries `documentation` (readme, licence, system metadata
+or a documentation-format document such as `.md`/`.nfo`/`.pdf`). Generic `.txt`
+is deliberately not enough: GTA IV/V `commandline.txt` and engine data tables
+are functional, so only documentation-looking names qualify. Documentation
+targets are labelled `[documentation-only; no functional effect]` and counted
+separately in `conflicts`, skipped by `--by-mod`/pairs, counted as a
+`documentation` bucket in `--diff`, omitted from preflight's overwrite warning,
+counted apart by the completion gate, and labelled by `explain` and the
+mod-details Conflicts tab. Verified on the real GTA V profile: 1 functional
+conflict plus 1 documentation-only (the `readme.txt` pair is gone from
+ordering), while SA/IV/SR2 counts are unchanged.
+
+Tests 659 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

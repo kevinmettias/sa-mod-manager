@@ -71,6 +71,9 @@ pub(crate) struct ExplainedTarget
     /// `runtime-layer` or `save` when an ordinary run never copies this target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) protected: Option<String>,
+    /// Documentation-only target (readme, licence, changelog).
+    #[serde(skip_serializing_if = "flag_is_false")]
+    pub(crate) documentation: bool,
     pub(crate) mergeable: bool,
     /// Populated by `explain --diff` for conflicting targets.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -304,7 +307,16 @@ pub(crate) struct ProfileConflict
     /// manager, so this is not an overwrite any run performs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) protected: Option<String>,
+    /// Documentation-only target (readme, licence, changelog): a run copies one
+    /// copy, but nothing functional is overridden and load order cannot matter.
+    #[serde(skip_serializing_if = "flag_is_false")]
+    pub(crate) documentation: bool,
     pub(crate) mergeable: bool,
+}
+
+fn flag_is_false(value: &bool) -> bool
+{
+    return !*value;
 }
 
 /// Group conflicted content targets by the adapter's declared asset family.
@@ -415,6 +427,7 @@ pub(crate) fn collect_profile_conflicts(
             winner: winner.unwrap_or_default(),
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
+            documentation: documentation_target(&entry.target),
             mergeable: is_mergeable_game_resource_file(&entry.target),
         });
     }
@@ -443,6 +456,41 @@ pub(crate) fn protected_target_kind(
     return None;
 }
 
+/// A shared target that carries documentation only: a readme, licence, system
+/// metadata file or a documentation-format document. Generic `.txt` is not
+/// enough on its own — GTA IV/V `commandline.txt` and engine data tables are
+/// functional — so only documentation-looking names qualify.
+pub(crate) fn documentation_target(target: &str) -> bool
+{
+    let name = target.rsplit('/').next().unwrap_or(target);
+    if documentation_file_name(name)
+    {
+        return true;
+    }
+    let Some((_, extension)) = name.rsplit_once('.') else
+    {
+        return false;
+    };
+    return matches!(
+        extension.to_ascii_lowercase().as_str(),
+        "md" | "nfo" | "pdf" | "rtf" | "doc" | "docx" | "htm" | "html" | "url" | "lnk"
+    );
+}
+
+/// Documentation-looking file names: readmes, licences and system metadata.
+fn documentation_file_name(name: &str) -> bool
+{
+    return is_readme_name(name) || is_legal_document_name(name) || is_system_metadata_name(name);
+}
+
+/// Whether load order can meaningfully decide this conflict. Protected targets
+/// are never copied and documentation has no functional effect, so neither is
+/// an ordering choice.
+fn is_orderable_conflict(conflict: &ProfileConflict) -> bool
+{
+    return conflict.protected.is_none() && !conflict.documentation;
+}
+
 /// Preflight warnings for shared files: what a run would overwrite, and what it
 /// can never copy because it is runtime or save data the user installs by hand.
 pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<String>
@@ -450,7 +498,7 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
     let mut warnings = Vec::new();
     let copied: Vec<&ProfileConflict> = conflicts
         .iter()
-        .filter(|conflict| conflict.protected.is_none())
+        .filter(|conflict| conflict.protected.is_none() && !conflict.documentation)
         .collect();
     if !copied.is_empty()
     {
@@ -598,12 +646,13 @@ fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSu
     let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
     for conflict in conflicts
     {
-        // Load order cannot flip a file the run never copies, and a fixed
-        // override or an undecided target is not flipped by moving a mod.
-        let no_load_order_choice = conflict.winner.is_empty()
-            || conflict.winner_override.is_some()
-            || conflict.protected.is_some();
-        if no_load_order_choice
+        // Load order cannot flip a file the run never copies or a documentation
+        // file; a fixed override or an undecided target is not flipped either.
+        if !is_orderable_conflict(conflict)
+        {
+            continue;
+        }
+        if conflict.winner.is_empty() || conflict.winner_override.is_some()
         {
             continue;
         }
@@ -698,9 +747,10 @@ fn summarize_conflicts(conflicts: &[ProfileConflict]) -> Vec<ModConflictSummary>
     let mut counts: BTreeMap<String, ModConflictSummary> = BTreeMap::new();
     for conflict in conflicts
     {
-        // A run never copies a protected target, so no load-order move can win
-        // or lose it; counting it would recommend an ordering that does nothing.
-        if conflict.protected.is_some()
+        // A run never copies a protected target and documentation has no
+        // functional effect, so no load-order move can win or lose either;
+        // counting them would recommend an ordering that does nothing.
+        if !is_orderable_conflict(conflict)
         {
             continue;
         }
@@ -763,9 +813,13 @@ pub(crate) struct ConflictDifferenceReport
     /// Shared targets a run never copies (the game executable, a loader DLL,
     /// save data), so there is no copy to compare.
     pub(crate) protected: usize,
+    /// Shared documentation targets (readmes, licences): copied, but with no
+    /// functional effect to compare.
+    pub(crate) documentation: usize,
     /// Conflicts with no line-level evidence and no identity proof: binary
     /// content or unreadable copies. Together with `with_differences`,
-    /// `identical`, `protected` and `undecided` this accounts for every conflict.
+    /// `identical`, `protected`, `documentation` and `undecided` this accounts
+    /// for every conflict.
     pub(crate) without_line_review: usize,
     /// Conflicts whose winner patterns disagree: no mod would copy the file,
     /// so there is no winner to compare. Preflight blocks a run in this state.
@@ -824,6 +878,7 @@ pub(crate) fn collect_conflict_differences(
     let mut conflicts = 0;
     let mut identical = 0;
     let mut protected = 0;
+    let mut documentation = 0;
     let mut without_line_review = 0;
     for entry in &index.entries
     {
@@ -835,6 +890,11 @@ pub(crate) fn collect_conflict_differences(
         if protected_target_kind(adapter, &entry.target).is_some()
         {
             protected += 1;
+            continue;
+        }
+        if documentation_target(&entry.target)
+        {
+            documentation += 1;
             continue;
         }
         let claims = winner_claims(&winners, &entry.target);
@@ -880,6 +940,7 @@ pub(crate) fn collect_conflict_differences(
         with_differences,
         identical,
         protected,
+        documentation,
         without_line_review,
         undecided,
         truncated,
@@ -2534,6 +2595,7 @@ mod tests
             winner: winner.to_string(),
             winner_override: None,
             protected: None,
+            documentation: false,
             mergeable: false,
         };
         let overridden = |winner: &str, providers: &[&str]| ProfileConflict {
@@ -3176,6 +3238,7 @@ pub(crate) fn explain_target_with_diff(
             winner: winner_id,
             winner_override: claims.first().cloned(),
             protected: protected_target_kind(adapter, &entry.target),
+            documentation: documentation_target(&entry.target),
             mergeable: is_mergeable_game_resource_file(&entry.target),
             differences,
         });
@@ -3665,6 +3728,7 @@ mod losing_difference_tests
                 winner: "b".to_string(),
                 winner_override: None,
                 protected: None,
+                documentation: false,
                 mergeable: false,
                 differences: vec![
                     difference("b", "winner"),
@@ -3956,6 +4020,7 @@ mod asset_conflict_tests
             winner: "b".to_string(),
             winner_override: None,
             protected: None,
+            documentation: false,
             mergeable: false,
         };
     }

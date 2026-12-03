@@ -342,7 +342,14 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
             .iter()
             .filter(|conflict| conflict.protected.is_some())
             .count();
-        println!("{} file conflict(s) ({protected} protected):", conflicts.len());
+        let documentation = conflicts
+            .iter()
+            .filter(|conflict| conflict.documentation)
+            .count();
+        let functional = conflicts.len().saturating_sub(protected + documentation);
+        println!(
+            "{functional} file conflict(s) ({protected} protected, {documentation} documentation-only):"
+        );
         for conflict in &conflicts
         {
             let winner = if conflict.winner.is_empty() {
@@ -360,8 +367,13 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
                 .as_deref()
                 .map(|kind| format!(" [protected: {kind}; a run never copies it]"))
                 .unwrap_or_default();
+            let documentation_note = if conflict.documentation {
+                " [documentation-only; no functional effect]"
+            } else {
+                ""
+            };
             println!(
-                "  {} -> winner {winner}{override_note} (providers: {}){}{protected_note}",
+                "  {} -> winner {winner}{override_note} (providers: {}){}{protected_note}{documentation_note}",
                 if conflict.target.is_empty() {
                     "(game root)"
                 } else {
@@ -634,8 +646,13 @@ fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
             .as_deref()
             .map(|kind| format!(" protected={kind} (a run never copies it)"))
             .unwrap_or_default();
+        let documentation_note = if target.documentation {
+            " documentation-only"
+        } else {
+            ""
+        };
         println!(
-            "{} [{}] winner={winner}{override_note} mergeable={}{protected_note}",
+            "{} [{}] winner={winner}{override_note} mergeable={}{protected_note}{documentation_note}",
             target.target, target.category, target.mergeable
         );
         for provider in target.providers
