@@ -3639,3 +3639,12 @@ claims require a transfer verb, extensionless files are claimed by folder only,
 and files a refined readme root drops are surfaced by the preview and kept as
 manual steps. SupremacyArms refreshed (needs-review, profile kept, 1 root,
 5 manual steps); tests 610 unit + 50 smoke; clippy 0; gate 397.
+
+Refreshed the GTA V runtime/ASI mods after auditing them: AddonSpawner's
+`AddonSpawner` folder now targets its own name instead of flattening to the
+root, ExtendedCameraSettings gains its plugin-following config root, and
+ScriptHookV no longer loses `dinput8.dll` when the readme refines the coarse
+`bin` root — a refinement now rescues runtime-layer files as bootstrap roots,
+so `bootstrap-plan` lists the loader again. NativeTrainer.asi stays a manual
+step (optional sample; noted as a limitation). Tests 611 unit + 50 smoke;
+clippy 0; gate 397.

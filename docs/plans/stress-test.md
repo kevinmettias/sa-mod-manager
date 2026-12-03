@@ -3010,3 +3010,25 @@ single root is `Files/Weapon Specs -> common/data`, the two sound containers
 cite `pc/audio/Sfx/resident.rpf`, and the three weapon-model files are OpenIV
 steps. Tests cover the step-folder and step-archive sequences and the
 leftover-file recovery. Tests 610 unit + 50 smoke; clippy 0; gate 397.
+
+### F128. A refined root hid the ASI loader from the bootstrap plan
+
+The GTA V audit of the runtime/ASI mods found three stale plans and one real
+regression. AddonSpawner's readme ("Put AddonSpawner.asi and the AddonSpawner
+folder in the main GTA V folder") now plans the folder under its own name
+(`AddonSpawner -> AddonSpawner`, not the old flattened `.`), thanks to F125's
+cumulative-name reading. ExtendedCameraSettings' plan now includes the config
+that follows its plugin (`ExtendedCameraSettings.ini -> .`). ScriptHookV's
+readme names one DLL inside `bin/`, so the plan refined the coarse `bin` root to
+`bin/ScriptHookV.dll -> .` — but `bootstrap-plan` only scans install roots, so
+`bin/dinput8.dll`, the ASI loader the readme calls part of the distribution,
+disappeared from the runtime list and became a generic manual step.
+
+A plan refinement now rescues runtime-layer files from the coarse root it
+drops: each becomes a bootstrap root at the game root. ScriptHookV refreshed to
+two roots (`bin/ScriptHookV.dll` managed, `bin/dinput8.dll` bootstrap), its plan
+matches, and `bootstrap-plan` again reports the loader (0 present, 1 missing)
+while the game is not claiming it copied. The sample trainer
+(`NativeTrainer.asi`, "if you need a trainer then copy … as well") remains a
+visible manual step rather than an optional selectable root — recorded as a
+limitation. Tests 611 unit + 50 smoke; clippy 0; gate 397.

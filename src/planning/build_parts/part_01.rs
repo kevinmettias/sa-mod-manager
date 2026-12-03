@@ -476,12 +476,19 @@ fn should_push_readme_operation(
             .collect();
         if !refined.is_empty()
         {
+            let rescued = runtime_files_left_by_refinement(
+                context,
+                collections.operations,
+                &refined,
+                &source,
+            );
             drop_refined_operations(
                 collections.operations,
                 collections.warnings,
                 &refined,
                 &format!("{source} -> {target}"),
             );
+            collections.operations.extend(rescued);
         }
         else
         {
@@ -638,6 +645,47 @@ fn drop_refined_operations(
         kept.push(operation);
     }
     *operations = kept;
+}
+
+/// Runtime-layer files under a coarse root a readme refines away are never
+/// copied by a run, but they must stay visible so `bootstrap-plan` can offer
+/// them. Keep each as a bootstrap root at the game root.
+fn runtime_files_left_by_refinement(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    dropped: &[usize],
+    kept: &str,
+) -> Vec<InstallOperation>
+{
+    let mut rescued = Vec::new();
+    for index in dropped
+    {
+        let dropped_source = normalize_path(&operations[*index].source_root);
+        for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+        {
+            let path = normalize_path(&entry.path);
+            if !path_is_under_folder(&path, &dropped_source)
+                || path_is_under_folder(&path, kept)
+            {
+                continue;
+            }
+            if !is_runtime_layer_file(Path::new(&path))
+            {
+                continue;
+            }
+            let stats = context.index.stats(&path);
+            rescued.push(InstallOperation {
+                source_root: path,
+                target_kind: TargetKind::Bootstrap,
+                target_root: context.options.game_root.clone(),
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes: vec!["runtime-layer file (loads from the game root)".to_string()],
+                optional: false,
+            });
+        }
+    }
+    return rescued;
 }
 
 fn same_source_root(left: &str, right: &str) -> bool

@@ -306,6 +306,73 @@ mod tests
     }
 
     #[test]
+    fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
+    {
+        // The readme names one DLL inside bin/; refining the coarse bin root
+        // away must not hide the ASI loader from bootstrap-plan, which only
+        // scans install roots.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-runtime-rescue-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("GTA5.exe"), b"exe").expect("write fixture");
+        let source = root.join("ScriptHookV");
+        std::fs::create_dir_all(source.join("bin")).expect("create fixture");
+        std::fs::write(source.join("bin").join("ScriptHookV.dll"), b"hook").expect("write fixture");
+        std::fs::write(source.join("bin").join("dinput8.dll"), b"loader").expect("write fixture");
+        std::fs::write(source.join("bin").join("NativeTrainer.asi"), b"trainer")
+            .expect("write fixture");
+        std::fs::write(
+            source.join("Readme.txt"),
+            "Installation:
+1. Copy ScriptHookV.dll to the game's main folder, i.e. where GTA5.exe is located.
+",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        let hook = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.ends_with("ScriptHookV.dll"))
+            .expect("the readme's DLL is planned");
+        assert_ne!(hook.target_kind, crate::prelude::TargetKind::Bootstrap);
+        assert_eq!(hook.target_root, game);
+        let loader = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.ends_with("dinput8.dll"))
+            .unwrap_or_else(|| {
+                panic!(
+                    "the ASI loader stays visible after the coarse root is refined: {:?}",
+                    plan.operations
+                        .iter()
+                        .map(|operation| (&operation.source_root, &operation.target_kind))
+                        .collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(loader.target_kind, crate::prelude::TargetKind::Bootstrap);
+        assert_eq!(loader.target_root, game);
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| operation.source_root != "bin"),
+            "the coarse root is refined away"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_navigate_to_folder_completes_the_next_drop_line()
     {
         // A step header names the folder once ("Navigate to \common\data");
