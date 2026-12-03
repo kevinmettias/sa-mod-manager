@@ -3182,3 +3182,16 @@ while SA still raises the runtime warning for the ethmods `d3d9.dll` no other
 finding names. Unit test seeds an adapter finding for the fixture's file and
 asserts no runtime-layer finding is added. Tests 569 unit + 50 smoke; clippy 0;
 gate 397.
+
+MO2 modlist import now follows Mod Organizer 2's own parser instead of a
+guess. Reading `modlist.txt` from MO2's `src/profile.cpp`: `-` is disabled,
+`+` and `*` are enabled (the star marks a mod MO2 treats as foreign),
+an unprefixed line is an enabled mod name, separators are ordinary entries
+with no special syntax, and a UTF-8 BOM is not stripped by MO2 (community
+copies carry one anyway). The shared `parse_import_entries` used by
+`load-order --import-list --mo2` had skipped `*` lines and treated unprefixed
+lines as carrying no activation marker, and a BOM defeated both the header
+comment and the markers. It now strips the BOM and parses both cases as MO2
+does, so activation is carried for foreign mods and the whole list imports;
+the parser test uses a BOM, CRLF, a star entry and an unprefixed entry.
+Tests 569 unit + 50 smoke; clippy 0; gate 397.
