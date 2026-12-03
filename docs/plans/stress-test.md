@@ -2581,3 +2581,31 @@ the one shared file, because candidate operations apply in source order
 `bmydj.txd`. Ordering an overlay after the pack it overlays is the next
 load-order-of-operations slice. Helpers moved to `part_03.rs`; `part_04.rs`
 stays at exactly 1500. Tests 595 unit + 50 smoke; clippy 0; gate 397.
+
+### F111. A selected overlay copied before its base and lost its shared file
+
+F110 stopped the readme's base pack being hidden by the alternative grouping,
+but selecting the `(alt - bmydj v2)` overlay beside it still did nothing for
+the one shared file: operations apply in source order, and `(alt - …)` sorts
+before `Original …`, so the base copied last and overwrote the alt's
+`bmydj.txd`. The same applies to any small alternate texture shipped beside a
+larger base pack.
+
+Within one install target, a candidate that shares destination-relative files
+with another and ships fewer files is now treated as an overlay and sorted
+after the candidates it overlays; unrelated candidates and true alternatives
+(same file counts, no direction) keep their existing order. The comparison is
+destination-relative (source prefix stripped) and scoped to the same target
+strategy, so it applies to ordinary modloader or direct roots without
+inventing cross-target rules.
+
+Real evidence: ESRGAN Original Peds Vary with `--all-options` now plans
+`Original Peds Vary`, `Original Peds Vary (chars)`, then `(alt - bmydj v2)` —
+the alt last, so its `bmydj.txd` wins while the base's other files remain.
+Previously the alt was first and the base overwrote it. A workspace test builds
+a three-file Base and a two-file Alt sharing one name, selects both, and
+asserts Base precedes Alt in the plan.
+
+Boundary: this orders copies within one package. Two true alternatives both
+selected with `--all-options` still resolve by their existing order (last
+wins), unchanged. Tests 596 unit + 50 smoke; clippy 0; gate 397.

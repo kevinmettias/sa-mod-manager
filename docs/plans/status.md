@@ -3441,3 +3441,12 @@ beside a base still lose their shared file because operations run in source
 order; sorting overlays after their base is a future slice. Helpers moved to
 part_03.rs; part_04.rs stays at 1500. Tests 595 unit + 50 smoke; clippy 0;
 gate 397.
+
+Selected overlays now copy after the pack they overlay. ESRGAN's
+`(alt - bmydj v2)` sorts before `Original Peds Vary`, so with both selected the
+base overwrote the alt's shared `bmydj.txd`; candidates in one target that
+share destination-relative files and ship fewer files are now ordered after
+the larger pack. Real evidence: the `--all-options` dry run plans the base,
+chars, then the alt last. True alternatives with equal file counts keep their
+existing order. A workspace test covers Base(3 files) vs Alt(2 files) sharing
+one name. Tests 596 unit + 50 smoke; clippy 0; gate 397.

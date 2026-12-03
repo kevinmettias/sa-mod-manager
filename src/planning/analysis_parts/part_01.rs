@@ -62,6 +62,7 @@ pub(crate) fn analyze_package_with_options(
     collect_readme_instructions(&mut report);
     apply_readme_placement_instructions(&mut report);
     apply_readme_author_sources(&mut report);
+    order_overlay_candidates(&mut report.install_candidates);
     attach_readme_archive_destinations(&mut report);
     report.manual_payloads.extend(synthesize_unrecognized_payloads(
         &report.entries,
