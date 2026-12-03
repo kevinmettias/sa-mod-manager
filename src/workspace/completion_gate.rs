@@ -199,7 +199,16 @@ fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<Ga
             .iter()
             .filter(|file| !file.exists)
             .take(5)
-            .map(|file| format!("missing: {} ({})", file.destination, file.mod_id))
+            .map(|file| {
+                if file.installable
+                {
+                    return format!(
+                        "missing: {} ({}) — install with `bootstrap-install {}`",
+                        file.destination, file.mod_id, file.mod_id
+                    );
+                }
+                return format!("missing: {} ({})", file.destination, file.mod_id);
+            })
             .collect(),
     });
 }
@@ -567,6 +576,14 @@ mod tests
         assert_eq!(item("requirements").status, GateStatus::Attention);
         assert_eq!(item("runtime").status, GateStatus::Attention);
         assert!(item("runtime").detail.contains("1 missing"));
+        assert!(
+            item("runtime")
+                .evidence
+                .iter()
+                .any(|line| line.contains("bootstrap-install m")),
+            "a missing runtime file names how to install it: {:?}",
+            item("runtime").evidence
+        );
         assert_eq!(item("preflight").status, GateStatus::Blocked);
         assert_eq!(item("dependencies").status, GateStatus::Ok);
         assert_eq!(item("conflicts").status, GateStatus::Ok);

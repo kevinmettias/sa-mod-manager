@@ -3863,3 +3863,9 @@ and never suggests a refresh. The drift comparison moved to
 `workspace/live_package.rs`. Tests 626 unit + 53 smoke; clippy 0; gate 397.
 The roots-only refresh remains proposed, blocked on preserving the identity
 root when a fresh analysis would relocate it.
+
+The completion gate now names the remedy for a missing runtime file:
+`bootstrap-install <mod-id>` on the evidence line for an installable bootstrap
+root, while the game executable keeps a plain line. Verified on the SA gate's
+missing `d3d9.dll` (ethmods preset). Tests 626 unit + 53 smoke; clippy 0;
+gate 397.

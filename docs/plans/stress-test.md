@@ -3594,6 +3594,17 @@ The drift comparison and live-package reporting now live in
 policy has its own module. Sweep unchanged: 49/65 entries reproduce. Tests 626
 unit + 53 smoke; clippy 0; gate 397.
 
+### F148. A missing runtime file named no way to install it
+
+The completion gate reported `missing: d3d9.dll
+(1604209571_ethmods_graphics_preset)` but not how to remedy it. Runtime files
+are bootstrap roots by definition, so the fix is `bootstrap-install <mod-id>`,
+which the gate now names on the evidence line. A non-installable entry (the
+game executable itself) keeps the plain line, so the suggestion never invites
+writing over the executable. Real evidence: the SA gate now reads `missing:
+d3d9.dll (...) — install with bootstrap-install ...`; the completion-gate unit
+test asserts the command appears for its missing bootstrap root.
+
 ### Proposed. A roots-only refresh for live-folder mods
 
 The safe half is implemented (F147): a live folder that already backs a mod
