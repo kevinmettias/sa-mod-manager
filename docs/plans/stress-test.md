@@ -2686,3 +2686,28 @@ create a second `modloader/100_ped_run_fix` sandbox rather than move the live
 folder, so the stored target stays until adoption/live-folder handling is
 reviewed. The remaining preview differences are content changes (added or
 removed roots), which each need their own read this way; no bulk refresh.
+
+### F115. A confirmed author folder root still let its CLEO split install separately
+
+Combat Improvement and Melee Overhaul's readme says `Extract the folder
+"Combat improvement and Melee overhaul" to your Modloader folder.` The preview
+kept two roots: the folder with its 6 model files, plus
+`Combat improvement and Melee overhaul/CLEO` → `CLEO/` (1 script). The sentence
+matched the folder's own operation exactly (same source, same target root), so
+the reconciliation took the "confirms package layout" path — but that path only
+dropped *same-source* alternatives and left the finer CLEO split standing.
+
+The confirmed folder root now also absorbs finer splits inside it whose
+destination differs, and the confirmed operation's file count and bytes are
+recomputed from the whole folder (the fold previously counted only the
+candidate's 6 files). Real evidence: the preview is now one operation,
+`Combat improvement and Melee overhaul -> modloader/100_combat_…`, with 7 files
+and 338.8 KB; `roots: match the stored config` after the refresh. The package
+was then refreshed (the drift was only the old target plus the absorbed split),
+and its fresh analysis classifies it as `img-pack`, so the shape change reset
+its review to `needs-review`; the SA gate now lists 8 awaiting-review packages.
+That is the review policy, recorded rather than bypassed.
+
+A workspace test builds `Main/model.dff` plus `Main/CLEO/script.cs` with the
+readme sentence and asserts one folder-root operation with 2 files.
+Tests 598 unit + 50 smoke; clippy 0; gate 397.

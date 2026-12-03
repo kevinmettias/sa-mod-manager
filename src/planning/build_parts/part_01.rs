@@ -361,12 +361,28 @@ fn should_push_readme_operation(
         if let Some(index) = confirmed
         {
             collections.operations[index].notes.extend(notes);
+            // The confirmed operation now covers the whole folder, including
+            // parts that were split out as separate candidates.
+            collections.operations[index].file_count = stats.file_count;
+            collections.operations[index].total_bytes = stats.total_bytes;
             drop_alternative_source_operations(
                 collections.operations,
                 collections.warnings,
                 &source,
                 &target_root,
             );
+            // The author named the whole folder, so a finer split inside it
+            // that sends part of the folder elsewhere is an alternative
+            // placement too (a CLEO subfolder beside a ModLoader root).
+            if !source_is_a_file(&source, &context.report.entries)
+            {
+                absorb_refined_operations(
+                    collections.operations,
+                    collections.warnings,
+                    &source,
+                    &target_root,
+                );
+            }
             collections.warnings.push(format!(
                 "readme instruction confirms package layout: {}",
                 instruction.text
@@ -385,7 +401,13 @@ fn should_push_readme_operation(
             .iter()
             .copied()
             .filter(|index| {
-                source_strictly_contains(&source, &collections.operations[*index].source_root)
+                let operation_source = &collections.operations[*index].source_root;
+                // The folder's own operation counts as part of the author's
+                // folder root; otherwise an equal-source candidate makes the
+                // overlap look mixed and the sentence is skipped as "less
+                // specific" even though it names the whole folder.
+                return same_source_root(&source, operation_source)
+                    || source_strictly_contains(&source, operation_source);
             })
             .collect();
         let all_inside_target = contained
@@ -518,6 +540,36 @@ fn drop_alternative_source_operations(
 
 /// Remove the coarse operations a more specific readme instruction replaces,
 /// reporting each removal so the plan explains why it changed.
+/// A confirmed author folder root absorbs the finer splits inside it whose
+/// destination differs; the folder copy already carries those files.
+fn absorb_refined_operations(
+    operations: &mut Vec<InstallOperation>,
+    warnings: &mut Vec<String>,
+    source: &str,
+    target_root: &Path,
+)
+{
+    let absorbed: Vec<usize> = operations
+        .iter()
+        .enumerate()
+        .filter(|(_, operation)| {
+            source_strictly_contains(source, &operation.source_root)
+                && !same_target_root(&operation.target_root, target_root)
+        })
+        .map(|(candidate_index, _)| candidate_index)
+        .collect();
+    if absorbed.is_empty()
+    {
+        return;
+    }
+    drop_refined_operations(
+        operations,
+        warnings,
+        &absorbed,
+        &format!("the author's folder root {source}"),
+    );
+}
+
 fn drop_refined_operations(
     operations: &mut Vec<InstallOperation>,
     warnings: &mut Vec<String>,

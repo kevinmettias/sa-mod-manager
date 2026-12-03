@@ -3486,3 +3486,15 @@ live adopted `modloader/Ped Run Fix` folder, and the previewed rename would
 create a second sandbox instead of moving the live one. Other remaining drift
 is content changes (added/removed roots), which require per-package review; no
 bulk refresh was performed.
+
+A confirmed author folder root now absorbs its own finer split. Combat
+Improvement's readme says to extract the folder to ModLoader, but the plan kept
+`…/CLEO -> CLEO/` beside the folder root; the "confirms package layout" path
+only dropped same-source alternatives. The confirmed operation now drops
+contained operations with a different destination and recomputes its file
+count/bytes from the whole folder. Real evidence: the preview is one root with
+7 files (was 6 + CLEO 1), refreshed, and the dry run now matches. The refresh's
+fresh shape (`img-pack`) reset review to needs-review, so the SA gate lists 8
+awaiting-review packages — the review policy, recorded. A workspace test covers
+a folder with a CLEO subfolder collapsing to one root. Tests 598 unit + 50
+smoke; clippy 0; gate 397.
