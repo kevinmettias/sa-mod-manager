@@ -5322,3 +5322,29 @@ Re-sweep: SA matches 50/50 verifiable plans (11 live folders, 4 missing
 origins). The flattening wording has a regression test.
 
 Tests 715 unit + 69 smoke; clippy 0; gate 395.
+
+### F231. The GTA IV sweep caught three plan deviations
+
+Extending the sweep to every profile found three GTA IV entries whose fresh
+plans no longer matched their stored roots; all three were readme-parse
+deviations, not stale plans:
+
+- **Rivers of Blood** proposed copying `Rivers of blood v 4.3 HD.oiv` to the
+  game root. Installer detection only looked at quoted names; unquoted `.oiv`
+  tokens are now installer packages too, so the line is a review-only installer
+  step and the stored manual payloads stand.
+- **Trilogy HD Protagonists** proposed nesting the mod's `GTAIV` folder as
+  `<game>/GTAIV` ("Drag & Drop the folders from mod's `GTAIV` folder, into your
+  own game"). A source folder carrying the game's own name is dropped at the
+  root as its contents, and "folders from" now flattens like "files from".
+- **SupremacyArms** proposed roots for `Files/Models` and `Files/Sounds`, whose
+  readme installs them into `weapons.img`/`details.img`/`resident.rpf`. A
+  "drag & drop … into the archive" line following an "Open <archive> located
+  in …" step is now archive review-only, and a "To fix it, install <other
+  mod>" recommendation counts as advice rather than a copy.
+
+Re-sweeps after the fixes: SA 50/50 verifiable, GTA IV 36/36, GTA V 33/33,
+SR2 4/4, SR3 2/2. Regression tests cover the game-named folder, the unquoted
+installer and the archive insertion.
+
+Tests 717 unit + 69 smoke; clippy 0; gate 395.

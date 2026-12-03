@@ -5,6 +5,7 @@
 //! asset credits ("Model from: Forza 4 … Need for Speed Rivals"), usage advice
 //! ("you will need to press the key") and support prose ("if you need help").
 
+use crate::game::GameAdapterId;
 use crate::reporting::file_name;
 
 /// Asset credit lines ("Model from: Forza 4", "Textures are from GTA V",
@@ -80,12 +81,20 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
     ];
     // Observations about a co-op partner or the player's current state
     // ("will look like he also installed this mod") describe, not instruct.
-    const NOTES: [&str; 4] = [
+    const NOTES: [&str; 10] = [
         "will look like",
         "didn't install",
         "did not install",
         // "info you need to know" is reading advice, not a dependency.
         "need to know",
+        // A recommendation to install another mod fixes or improves the game;
+        // it is not a copy of this package's content.
+        "to fix it",
+        "it is recommended",
+        "i recommend",
+        "we recommend",
+        "you should install",
+        "recommend installing",
     ];
     if SOFT.iter().any(|phrase| line.contains(phrase))
     {
@@ -313,7 +322,8 @@ pub(crate) fn target_with_named_folder(line: &str, source: Option<&str>, target:
         || lower_line.contains("content of")
         || lower_line.contains("everything from")
         || lower_line.contains("all files from")
-        || lower_line.contains("all the files from");
+        || lower_line.contains("all the files from")
+        || lower_line.contains("folders from");
     if flattens_folder
     {
         return target;
@@ -387,6 +397,33 @@ pub(crate) fn clean_game_requirement(line: &str) -> Option<String>
         return Some("clean game install".to_string());
     }
     return None;
+}
+
+/// Whether a source folder carries the game install's own name (`GTAIV`): it
+/// is dropped at the root as its contents, never nested as `<game>/<game>`.
+pub(crate) fn is_game_root_folder_name(source: Option<&str>, aliases: &[String]) -> bool
+{
+    let Some(source) = source else
+    {
+        return false;
+    };
+    let name = file_name(source).to_ascii_lowercase();
+    return aliases.iter().any(|alias| alias == &name);
+}
+
+/// Whether a name (quoted or bare) is an installer package the adapter's own
+/// tool applies (`Example.oiv`).
+pub(crate) fn is_installer_name(span: &str, adapter: GameAdapterId) -> bool
+{
+    let cleaned = span.trim_matches(|character: char| {
+        !character.is_alphanumeric() && character != '.' && character != '_' && character != '-'
+    });
+    let Some((_, extension)) = cleaned.rsplit_once('.') else
+    {
+        return false;
+    };
+    let extension = extension.trim_matches(|character: char| !character.is_ascii_alphanumeric());
+    return adapter.is_installer_package_extension(extension);
 }
 
 /// The first download link in an instruction line or its wrapped continuation.
@@ -474,6 +511,9 @@ mod tests
         ));
         assert!(is_requirement_advice(
             "if you have outline_highpriority_text.cs installed, you may want to uninstall it"
+        ));
+        assert!(is_requirement_advice(
+            "to fix it, install the improved animations pack"
         ));
         assert!(is_requirement_advice(
             "your coop partner will look like he also installed this mod in-game even if he didn't install it"
@@ -923,6 +963,87 @@ Copy the payload folder to the game root.
             Some("."),
             "everything from the folder is flattened: {copy_text:?}",
             copy_text = copy.text
+        );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_game_named_folder_dropped_at_the_root_is_its_contents()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-game-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("trilogy.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    "Drag & Drop the folders from mod's \"GTAIV\" folder, into your own game.
+",
+                ),
+                ("GTAIV/pc/models/x.wdr", "x"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        let copy = report
+            .readme_instructions
+            .iter()
+            .find(|instruction| instruction.action == ReadmeAction::Copy)
+            .expect("copy parsed");
+        assert_eq!(
+            copy.target.as_deref(),
+            Some("."),
+            "a folder named like the game is dropped as its contents: {copy_text:?}",
+            copy_text = copy.text
+        );
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn an_unquoted_oiv_and_a_drag_into_an_opened_archive_are_not_copies()
+    {
+        let root: PathBuf = env::temp_dir().join(format!(
+            "sa-mod-manager-oiv-archive-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let package = root.join("oiv.zip");
+        write_zip_package(
+            &package,
+            &[
+                (
+                    "readme.txt",
+                    r#"Just put Example.oiv into the tool.
+Open resident.rpf located in \pc\audio\Sfx
+Drag & drop contents of the Sounds folder into the archive.
+"#,
+                ),
+                ("Example.oiv", "oiv"),
+                ("Sounds/x.wav", "wav"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze package");
+        assert!(
+            report.readme_instructions.iter().all(|instruction| {
+                instruction.action != ReadmeAction::Copy
+                    || instruction.target.as_deref() != Some(".")
+                    || instruction.source.as_deref().is_none()
+            }),
+            "an installer and an archive insertion are not loose copies: {:?}",
+            report
+                .readme_instructions
+                .iter()
+                .map(|instruction| (instruction.source.as_deref(), instruction.target.as_deref()))
+                .collect::<Vec<_>>()
         );
         crate::test_support::remove_fixture_tree(&root);
     }

@@ -4409,3 +4409,11 @@ flattening (fixed in the named-folder rule, plan matches again) and Silent's
 ASI Loader `scripts/global.ini` targeting the game root (corrected root
 adopted with `--refresh-roots`). Re-sweep: 50/50 verifiable SA plans match.
 Tests 715 unit + 69 smoke; clippy 0; gate 395.
+
+The IV sweep caught three deviations: unquoted `.oiv` names now count as
+installer steps (Rivers of Blood), a game-named source folder is dropped as its
+contents and "folders from" flattens (Trilogy HD), and "drag into the archive"
+after an open-archive step is archive review-only while "to fix it, install X"
+is advice (SupremacyArms). All profiles now match: SA 50/50 verifiable, IV
+36/36, V 33/33, SR2 4/4, SR3 2/2. Tests 717 unit + 69 smoke; clippy 0;
+gate 395.

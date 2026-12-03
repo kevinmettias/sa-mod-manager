@@ -1052,6 +1052,11 @@ fn readme_instruction_from_line(
             ),
         ));
     }
+    if let Some(archive) = &context.step_archive
+        && lower.contains("archive")
+    {
+        return Some(review_only_instruction(&instruction_context, format!("the readme places this content inside the archive `{archive}`; apply it with the game's archive tool, not as loose files")));
+    }
     let target = absolute_target
         .map(|target| crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target))
         .or_else(|| {
@@ -1062,15 +1067,14 @@ fn readme_instruction_from_line(
                 inputs.game_root_aliases,
             )
             .map(|target| {
-                // "Drag the mods folder into your GTA 5 directory": the named
-                // folder lands inside the root, not its contents flattened.
-                if target == "."
-                {
-                    crate::planning::readme_prose::target_with_named_folder(
-                        trimmed,
+                let keep_name = target == "."
+                    && !crate::planning::readme_prose::is_game_root_folder_name(
                         source.as_deref(),
-                        target,
-                    )
+                        inputs.game_root_aliases,
+                    );
+                if keep_name
+                {
+                    crate::planning::readme_prose::target_with_named_folder(trimmed, source.as_deref(), target)
                 }
                 else
                 {
@@ -1428,16 +1432,10 @@ fn quoted_file_source(report: &PackageReport, line: &str, target: Option<&str>) 
 /// reads whole quoted spans rather than the bare-file scanner.
 fn installer_package_named_in_text(line: &str, adapter: GameAdapterId) -> Option<String>
 {
-    return quoted_spans_in_text(line).into_iter().find(|span| {
-        let Some((_, extension)) = span.rsplit_once('.') else
-        {
-            return false;
-        };
-        let extension = extension.trim_matches(|character: char| {
-            !character.is_ascii_alphanumeric()
-        });
-        return adapter.is_installer_package_extension(extension);
-    });
+    return quoted_spans_in_text(line)
+        .into_iter()
+        .chain(line.split_whitespace().map(str::to_string))
+        .find(|span| crate::planning::readme_prose::is_installer_name(span, adapter));
 }
 
 /// Every quoted name the sentence presents as a source: quoted spans whose
