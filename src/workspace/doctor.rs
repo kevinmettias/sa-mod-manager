@@ -170,13 +170,19 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // any game, and the development loop depends on the source folder existing.
     let mut findings = Vec::new();
     collect_local_package_findings(game_root, &mut findings);
+    report.append_findings(findings);
     let special_k_root = default_special_k_roots()
         .into_iter()
         .find(|path| path.is_dir());
-    collect_environment_integration_findings(game_root, special_k_root.as_deref(), &mut findings);
-    collect_runtime_layer_findings(game_root, &mut findings);
-    collect_bootstrap_install_findings(game_root, &mut findings);
-    report.append_findings(findings);
+    // These read the findings already present (including adapter findings), so
+    // a runtime file the adapter already named is not reported twice.
+    collect_environment_integration_findings(
+        game_root,
+        special_k_root.as_deref(),
+        &mut report.findings,
+    );
+    collect_runtime_layer_findings(game_root, &mut report.findings);
+    collect_bootstrap_install_findings(game_root, &mut report.findings);
     return Ok(report);
 }
 
@@ -226,11 +232,36 @@ fn collect_runtime_layer_findings(game_root: &Path, findings: &mut Vec<Finding>)
     {
         return;
     };
-    let missing_count = plan.files.iter().filter(|file| !file.exists).count();
-    if missing_count == 0
+    // Do not repeat a file another finding already names (an adapter's
+    // "ScriptHookV.dll is missing" is the same fact). Report only files no
+    // existing finding covers.
+    let mut uncovered = Vec::new();
+    for file in plan.files.iter().filter(|file| !file.exists)
+    {
+        let name = file
+            .destination
+            .rsplit('/')
+            .next()
+            .unwrap_or(&file.destination)
+            .to_ascii_lowercase();
+        let covered = findings.iter().any(|finding| {
+            finding.title.to_ascii_lowercase().contains(&name)
+                || finding.detail.to_ascii_lowercase().contains(&name)
+                || finding
+                    .evidence
+                    .iter()
+                    .any(|evidence| evidence.to_ascii_lowercase().contains(&name))
+        });
+        if !covered
+        {
+            uncovered.push(format!("{} from {}", file.destination, file.mod_id));
+        }
+    }
+    if uncovered.is_empty()
     {
         return;
     }
+    let missing_count = uncovered.len();
     findings.push(Finding {
         id: "runtime-layer-missing".to_string(),
         severity: Severity::Warning,
@@ -239,13 +270,7 @@ fn collect_runtime_layer_findings(game_root: &Path, findings: &mut Vec<Finding>)
         detail: format!(
             "{missing_count} runtime file(s) the profile `{profile}` expects are not in the game folder; runs never copy them."
         ),
-        evidence: plan
-            .files
-            .iter()
-            .filter(|file| !file.exists)
-            .take(5)
-            .map(|file| format!("{} from {}", file.destination, file.mod_id))
-            .collect(),
+        evidence: uncovered.into_iter().take(5).collect(),
         suppressed: false,
         suggested_fix: Some(
             "Run `bootstrap-plan <profile>` then `bootstrap-install <mod-id>` for one provider".to_string(),
@@ -3309,6 +3334,24 @@ mod tests
                 .iter()
                 .any(|finding| finding.id == "runtime-layer-missing"),
             "a missing runtime file is reported"
+        );
+
+        let mut seeded = vec![Finding {
+            id: "adapter-runtime".to_string(),
+            severity: Severity::Warning,
+            category: "runtime".to_string(),
+            title: "d3d9.dll is missing".to_string(),
+            detail: String::new(),
+            evidence: Vec::new(),
+            suppressed: false,
+            suggested_fix: None,
+        }];
+        collect_runtime_layer_findings(&root, &mut seeded);
+        assert!(
+            !seeded
+                .iter()
+                .any(|finding| finding.id == "runtime-layer-missing"),
+            "a file another finding already names is not repeated"
         );
 
         fs::write(root.join("d3d9.dll"), b"proxy").expect("install fixture");

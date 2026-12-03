@@ -201,6 +201,13 @@ GTA IV's doctor reports `Special K blacklists this game` (entry
 `common\Grand Theft Auto IV`), while SA — fully installed and not blacklisted
 — gains no new finding.
 
+The doctor findings are one diagnosis, not one per subsystem: a missing runtime
+file whose name an adapter warning already carries is not repeated by the
+runtime-layer check. The runtime check filters against every finding already
+present, so GTA V's missing `dinput8.dll` appears once, while SA's ethmods
+`d3d9.dll` — named by no adapter — still raises the runtime warning with the
+plan/install fix.
+
 ### G5. Mod-development loop
 
 Continue E5: dev-link, JSON deploy, recipe replay. Next ergonomic slice is the

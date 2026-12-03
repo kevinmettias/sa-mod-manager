@@ -3171,3 +3171,14 @@ registered installs, `games --json` moved from 1 to 4 entries (GTA IV, SA, SR2,
 SR3 Remastered). A pure `discovery_roots` helper de-duplicates shared common
 folders case-insensitively; unit test covers the shared-folder case. Tests 569
 unit + 50 smoke; clippy 0; gate 397.
+
+Doctor no longer reports the same missing runtime file twice. Adapter findings
+are appended before the runtime-layer and bootstrap checks run, and the
+runtime-layer warning now skips a missing file whose name another finding's
+title, detail or evidence already names; the warning's count and evidence are
+built from the uncovered files only. Real evidence: GTA V's doctor shows the
+adapter's missing `dinput8.dll` warning without the duplicate runtime warning,
+while SA still raises the runtime warning for the ethmods `d3d9.dll` no other
+finding names. Unit test seeds an adapter finding for the fixture's file and
+asserts no runtime-layer finding is added. Tests 569 unit + 50 smoke; clippy 0;
+gate 397.
