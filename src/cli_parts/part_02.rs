@@ -1294,63 +1294,6 @@ fn looks_like_app_id(selector: &str) -> bool
         .all(|character| character.is_ascii_digit());
 }
 
-fn steam_workshop_report(
-    json: bool,
-    selector: &str,
-    library_override: Option<&Path>,
-) -> Result<(), AppError>
-{
-    let roots: Vec<(String, PathBuf)> = load_instances()
-        .into_iter()
-        .filter(|instance| Path::new(&instance.root).is_dir())
-        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
-        .collect();
-    let statuses = collect_steam_status(&roots);
-    let mut library = library_override.map(Path::to_path_buf);
-    let mut app_id: Option<String> = None;
-    if let Some(status) = statuses
-        .iter()
-        .find(|status| status.instance_id.eq_ignore_ascii_case(selector))
-    {
-        app_id = status.app_id.clone();
-        if library.is_none()
-        {
-            library = status.library.clone().map(PathBuf::from);
-        }
-    }
-    let app_id_from_selector = looks_like_app_id(selector).then(|| selector.to_string());
-    if app_id.is_none()
-    {
-        app_id = app_id_from_selector;
-    }
-    let Some(app_id) = app_id
-    else
-    {
-        return Err(usage_error(
-            "selector is neither a registered instance id nor a numeric app id",
-        ));
-    };
-    let library = library
-        .or_else(|| {
-            statuses
-                .iter()
-                .find_map(|status| status.library.clone())
-                .map(PathBuf::from)
-        })
-        .ok_or_else(|| usage_error("no Steam library known; pass --library <path>"))?;
-    let inventory = collect_workshop_inventory(&library, &app_id)?;
-    if json
-    {
-        let text = serde_json::to_string_pretty(&inventory)
-            .map_err(|err| AppError::Tool(format!("serialize workshop inventory: {err}")))?;
-        println!("{text}");
-        return Ok(());
-    }
-    println!("{}", render_workshop_inventory(&inventory));
-    return Ok(());
-}
-
-
 
 /// Install or uninstall one mod's bootstrap roots as a reversible runtime
 /// layer. Individual runtime files inside ordinary roots are not installed

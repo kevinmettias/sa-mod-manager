@@ -4547,3 +4547,10 @@ groups below it (NaturalVision: 2 base → 4 after selecting Optional Add-Ons,
 not 6). Plan-level parent selection is unchanged; the language tests still
 install their payload and leave nested settings unchosen. Tests 726 unit + 72
 smoke; clippy 0; gate 395.
+
+Steam workshop discovery follows the install's own library: `--install
+G:/.../GTA V` now reads `G:/SteamLibrary` instead of the first registered F:
+library (real GTA V manifest is empty: 0 items). Candidates are tried in
+order — explicit `--library`, the install-derived library, registered
+libraries — and the one holding the app's ACF wins. Tests 726 unit + 73 smoke;
+clippy 0; gate 395.

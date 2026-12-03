@@ -5760,3 +5760,23 @@ selecting `Optional Add-Ons` (Darker Nights only), and the language-selection
 tests keep their payload folder while nested settings stay unchosen.
 
 Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+### F253. Steam workshop discovery looked in the wrong library
+
+`steam workshop 271590 --install G:/SteamLibrary/.../Grand Theft Auto V`
+reported `no readable workshop manifest ... at
+F:/SteamLibrary\steamapps\workshop\appworkshop_271590.acf`. The manifest
+exists — in `G:/SteamLibrary/steamapps/workshop/`, the install's own library.
+The command used the first registered instance's library instead of deriving
+it from the selected install (this machine has Steam libraries on F: and G:,
+and GTA V and SR3 are not registered instances).
+
+Workshop discovery now builds a candidate list — explicit `--library`, the
+install's library derived from its `steamapps` ancestor, then registered
+libraries — and uses the first candidate that actually holds the app's
+manifest. Real GTA V now reads
+`workshop app 271590: 0 item(s), 0 byte(s) in G:/SteamLibrary` (that manifest
+is empty). A smoke fixture places a one-item ACF in a second library and
+asserts the item id and size are read.
+
+Tests 726 unit + 73 smoke; clippy 0; gate 395.

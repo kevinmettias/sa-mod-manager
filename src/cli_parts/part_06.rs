@@ -1169,6 +1169,117 @@ fn handle_option_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// The Steam library root a game install lives in, from its `steamapps`
+/// ancestor (`G:/SteamLibrary/steamapps/common/GTA V` -> `G:/SteamLibrary`).
+fn steam_library_for_game_root(game_root: &Path) -> Option<PathBuf>
+{
+    for ancestor in game_root.ancestors()
+    {
+        let Some(name) = ancestor.file_name() else
+        {
+            continue;
+        };
+        if name.eq_ignore_ascii_case("steamapps")
+        {
+            return ancestor.parent().map(Path::to_path_buf);
+        }
+    }
+    return None;
+}
+
+fn steam_workshop_report(
+    json: bool,
+    selector: &str,
+    library_override: Option<&Path>,
+) -> Result<(), AppError>
+{
+    let roots: Vec<(String, PathBuf)> = load_instances()
+        .into_iter()
+        .filter(|instance| Path::new(&instance.root).is_dir())
+        .map(|instance| (instance.id, PathBuf::from(&instance.root)))
+        .collect();
+    let statuses = collect_steam_status(&roots);
+    let mut library = library_override.map(Path::to_path_buf);
+    let mut app_id: Option<String> = None;
+    if let Some(status) = statuses
+        .iter()
+        .find(|status| status.instance_id.eq_ignore_ascii_case(selector))
+    {
+        app_id = status.app_id.clone();
+        if library.is_none()
+        {
+            library = status.library.clone().map(PathBuf::from);
+        }
+    }
+    let app_id_from_selector = looks_like_app_id(selector).then(|| selector.to_string());
+    if app_id.is_none()
+    {
+        app_id = app_id_from_selector;
+    }
+    let Some(app_id) = app_id
+    else
+    {
+        return Err(usage_error(
+            "selector is neither a registered instance id nor a numeric app id",
+        ));
+    };
+    // The install's own Steam library wins over an arbitrary registered one:
+    // a game installed in G:/SteamLibrary may have its workshop manifest there
+    // even when no registered instance points at that drive.
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(path) = library
+    {
+        candidates.push(path);
+    }
+    if let Some(path) = steam_library_for_game_root(&default_game_root_path())
+    {
+        candidates.push(path);
+    }
+    for status in statuses
+        .iter()
+        .filter(|status| status.app_id.as_deref() == Some(app_id.as_str()))
+    {
+        if let Some(path) = &status.library
+        {
+            candidates.push(PathBuf::from(path));
+        }
+    }
+    for status in &statuses
+    {
+        if let Some(path) = &status.library
+        {
+            candidates.push(PathBuf::from(path));
+        }
+    }
+    let mut seen = BTreeSet::new();
+    candidates.retain(|path| seen.insert(path.clone()));
+    let manifest_for = |library: &Path| {
+        library
+            .join("steamapps")
+            .join("workshop")
+            .join(format!("appworkshop_{app_id}.acf"))
+            .is_file()
+    };
+    let library = candidates
+        .iter()
+        .find(|library| manifest_for(library))
+        .cloned()
+        .or_else(|| candidates.into_iter().next())
+        .ok_or_else(|| usage_error("no Steam library known; pass --library <path>"))?;
+    let inventory = collect_workshop_inventory(&library, &app_id)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&inventory)
+            .map_err(|err| AppError::Tool(format!("serialize workshop inventory: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!("{}", render_workshop_inventory(&inventory));
+    return Ok(());
+}
+
+
+
 #[cfg(test)]
 mod usage_coverage_tests
 {
