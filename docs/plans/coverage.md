@@ -3,7 +3,7 @@
 This file is the snapshot the project review asked for: which games have been
 inspected, how their completion gate currently stands, and where the package
 inventory and fixtures live. The package-level inventory (batches, real
-packages, findings F1–F224, fixtures) stays in `stress-test.md`; this page is
+packages, findings F1–F226, fixtures) stays in `stress-test.md`; this page is
 the current measured status, not a checklist someone ticked.
 
 Refresh with `report gate <profile>` (text or `--json`) on each install; the
@@ -55,7 +55,7 @@ validation) is recorded in `stress-test.md` F165.
   run; the gate keeps them visible instead of hiding them. The Mod Loader
   distribution itself is a bootstrap layer (`bootstrap-plan` /
   `bootstrap-install`).
-- Findings F143–F224 added CLEO config ownership, live-folder re-import guards
+- Findings F143–F226 added CLEO config ownership, live-folder re-import guards
   and in-place previews, encoding repair (mojibake paths, cp1252 readmes,
   UTF-8 7-Zip listings, legacy-encoded presets read and written back in their
   own code page, listed for composition, with writes refused rather than
