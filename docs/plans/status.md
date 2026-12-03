@@ -4204,3 +4204,9 @@ ENB shader parameters whose names contain spaces (`Bloom - Size=0.25`,
 146 settings instead of 116 and the ethmods/SA_DirectX bloom diff reports 9
 spaced-key differences. Corpus-wide, 7052 such lines across 175 config files.
 Tests 671 unit + 69 smoke; clippy 0; gate 397.
+
+Inline `;` and `#` annotations no longer count as value changes: the comparable
+value ends at a whitespace-preceded `//`, `;`, or `# ` marker, while a colour
+like `#FF00FF` stays data. Stripping 30 `#` notes from Atmosphere's
+Enhance ParticleTXD.ini and 7 `;` notes from RagDoll_physics.ini now yields
+"no differences". Tests 672 unit + 69 smoke; clippy 0; gate 397.

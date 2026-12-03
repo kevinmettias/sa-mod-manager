@@ -154,20 +154,54 @@ fn split_setting_line(line: &str) -> Option<(&str, &str)>
     return None;
 }
 
-/// The value a setting carries, without a trailing inline `//` comment. Two
-/// lines whose values match here set the same thing even if their comments
-/// differ, so a comment change is neither a conflict difference nor a preset
-/// change.
+/// The value a setting carries, without a trailing inline comment. Two lines
+/// whose values match here set the same thing even if their comments differ,
+/// so a comment change is neither a conflict difference nor a preset change.
+/// A comment marker must be preceded by whitespace: `//` (ENB/FusionFix), `;`
+/// (SkyGfx/RagDoll), or `#` followed by a space (CLEO plugins). A colour value
+/// such as `Color = #FF00FF` is data, not a comment.
 pub(crate) fn comparable_setting_value(value: &str) -> &str
 {
-    for marker in [" //", "\t//"]
+    for (index, _) in value.char_indices()
     {
-        if let Some((before, _)) = value.split_once(marker)
+        let after_whitespace = index > 0
+            && value[..index]
+                .chars()
+                .next_back()
+                .is_some_and(char::is_whitespace);
+        if !after_whitespace
         {
-            return before.trim_end();
+            continue;
+        }
+        let rest = &value[index..];
+        if is_inline_comment(rest)
+        {
+            return value[..index].trim_end();
         }
     }
     return value;
+}
+
+/// Whether the remainder of a value starts an inline comment. A marker has
+/// already been required to follow whitespace by the caller.
+fn is_inline_comment(rest: &str) -> bool
+{
+    let Some(first) = rest.chars().next() else
+    {
+        return false;
+    };
+    return match first
+    {
+        '/' => rest.starts_with("//"),
+        ';' => true,
+        '#' =>
+        {
+            let bare = rest.len() == 1;
+            let followed_by_space = rest.chars().nth(1).is_some_and(char::is_whitespace);
+            return bare || followed_by_space;
+        }
+        _ => false,
+    };
 }
 
 /// The `[Section]` name a trimmed line introduces, if it is a header. Text
@@ -339,6 +373,23 @@ fn line_key(text: &str) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn inline_semicolon_and_hash_comments_are_not_values()
+    {
+        // SkyGfx/RagDoll use `;`, CLEO plugins use `#`; both follow whitespace.
+        assert_eq!(comparable_setting_value("1\t\t\t# enable"), "1");
+        assert_eq!(comparable_setting_value("2 ; note"), "2");
+        assert_eq!(comparable_setting_value("#FF00FF"), "#FF00FF", "a colour is data");
+        assert_eq!(comparable_setting_value("plain"), "plain");
+
+        let winner = "[A]\nKey=1\t; one\n";
+        let loser = "[A]\nKey=1 ; two\n";
+        assert!(
+            config_lines_unique_to(winner, loser).is_empty(),
+            "an annotation change is not a setting change"
+        );
+    }
 
     #[test]
     fn repeated_keys_are_reported_one_sided_not_paired_by_guess()

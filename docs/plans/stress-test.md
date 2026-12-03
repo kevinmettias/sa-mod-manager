@@ -4554,6 +4554,24 @@ differences including `Bloom - Size 1.0 → 0.25`. A unit test mixes
 
 Tests 671 unit + 69 smoke; clippy 0; gate 397.
 
+### F197. Inline `;` and `#` annotations counted as setting changes
+
+The comparable-value rule ignored only `//` comments (FusionFix). SA configs
+commonly annotate values with `;` (SkyGfx, RagDoll, MixSets — 2606 such lines in
+the corpus's `mixsets.ini` alone) or `#` (CLEO plugins such as
+`Enhance ParticleTXD.ini`), so two files that differed only in an author's note
+showed as changed settings and a mix could rewrite the note.
+
+`comparable_setting_value` now ends the value at a comment marker that follows
+whitespace: `//`, `;`, or `#` followed by a space; a bare `#` also counts. A
+colour such as `Color = #FF00FF` is not a comment because no space follows the
+hash. Verified on real files: stripping 30 `#` annotation tails from the
+Atmosphere `Enhance ParticleTXD.ini` and 7 `;` tails from the real
+`RagDoll_physics.ini` yields `preset diff` "no differences" for each pair. A
+unit test covers both styles, the colour guard and a comment-only config pair.
+
+Tests 672 unit + 69 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
