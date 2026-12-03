@@ -2478,3 +2478,28 @@ added/removed/changed, identical roots, and path normalization.
 
 The comparison is read-only and side-effect-free; no stored config was
 refreshed. Tests 592 unit + 50 smoke; clippy 0; gate 397.
+
+### F107. An "(old)" folder installed with the current build by default (fixed)
+
+The real Combat Improvement and Melee Overhaul package ships its current
+payload plus an `(old)` folder holding functions from previous versions. Its
+readme says the old functions are optional ("Não é necessário, mas se você
+deseja funções das versões antigas do mod, instale-as da pasta "(old)""), but
+the preview planned `(old)` into the same ModLoader folder as the current
+build: `(old) -> modloader/100_combat_…` (6 files) beside the current 6 files,
+so both generations would land together.
+
+A folder named exactly a superseded-version word (`Old`, `(old)`, `Older`,
+`Previous`, `Outdated`, `Legacy`) is now an option group, like "Optional" and
+"Recommended": skipped by default and included with `--all-options`. A
+versioned reference tree (`Old Versions`, `Old ver. 1.9.3`) and a `Backup`
+folder stay documentation, not choices; a longer name such as `Old Town
+Textures` is ordinary content. The rule is name-based and package-format
+neutral, not tied to this mod.
+
+Real evidence: the default dry run now lists `(old)` under "skipped selectable
+options" and plans only the current folder plus its CLEO script; the same
+preview with `--all-options` includes `(old)` as a third operation targeting the
+same ModLoader folder, matching the readme's optional offer. Unit test covers
+`(old)`/`Old` as options and `Old Versions`/`Old Town Textures` as not.
+Tests 593 unit + 50 smoke; clippy 0; gate 397.

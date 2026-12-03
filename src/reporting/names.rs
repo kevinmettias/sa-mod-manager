@@ -176,6 +176,21 @@ pub(crate) fn is_documentation_folder_name(name: &str) -> bool
         });
 }
 
+/// A folder that is exactly a superseded-version word (`Old`, `(old)`,
+/// `Older`, `Previous`, `Outdated`, `Legacy`). Unlike a versioned reference
+/// tree (`Old Versions`) or a backup, this offers the previous build as a
+/// choice, so callers treat it as an option rather than documentation.
+pub(crate) fn is_superseded_folder_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect();
+    return tokens.len() == 1
+        && matches!(tokens[0], "old" | "older" | "previous" | "outdated" | "legacy");
+}
+
 /// Folder names holding superseded or copied material rather than install
 /// content: an `Old Versions` tree offers a downgrade as if it were a choice,
 /// and a `Backup` folder is a stale copy. A caller that knows the folder is

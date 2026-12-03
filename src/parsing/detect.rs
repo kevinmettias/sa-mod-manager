@@ -647,6 +647,7 @@ pub(crate) fn detect_option_group(path: &str) -> Option<String>
     {
         let lower = part.to_ascii_lowercase();
         let is_option = is_conditional_folder_name(&lower)
+            || is_superseded_folder_name(&lower)
             || lower.contains("option")
             || lower.contains("settings")
             || lower.contains("recommended")

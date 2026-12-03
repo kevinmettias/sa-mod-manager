@@ -3390,3 +3390,15 @@ HD CJ reports the three added folder roots (models/data/anim) and the removed
 whole-package root, exactly the F104 expansion. Unit tests cover the drift
 categories and normalization; nothing is written and no roots were refreshed.
 Tests 592 unit + 50 smoke; clippy 0; gate 397.
+
+An "(old)" folder is now a selectable option, not default content. Combat
+Improvement and Melee Overhaul ships its current payload plus `(old)` (old
+functions) and the readme calls the old folder optional; the preview had
+planned both into the same ModLoader folder. A folder named exactly a
+superseded word (`Old`, `(old)`, `Older`, `Previous`, `Outdated`, `Legacy`) is
+now an option group: skipped by default, included with `--all-options`.
+Versioned reference trees (`Old Versions`), backups, and longer names like
+`Old Town Textures` keep their existing meaning. Real evidence: the default
+dry run lists `(old)` under "skipped selectable options" with only the current
+folder + CLEO planned; `--all-options` adds `(old)` as operation 3 to the same
+ModLoader folder. Tests 593 unit + 50 smoke; clippy 0; gate 397.

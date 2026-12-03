@@ -167,3 +167,20 @@ mod tests
         assert!(detect_install_candidate("Mod/items.xtbl", 1, None).is_none());
     }
 
+
+    #[test]
+    fn a_bare_old_folder_is_an_optional_choice_not_default_content()
+    {
+        assert_eq!(
+            detect_option_group("(old)"),
+            Some("(old)".to_string()),
+            "an old-version folder is a choice"
+        );
+        assert_eq!(detect_option_group("Old"), Some("Old".to_string()));
+        assert_eq!(
+            detect_option_group("Old Versions"),
+            None,
+            "a versioned reference tree stays documentation, not an option"
+        );
+        assert_eq!(detect_option_group("Old Town Textures"), None);
+    }
