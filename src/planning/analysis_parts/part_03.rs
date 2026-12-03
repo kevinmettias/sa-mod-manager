@@ -346,6 +346,33 @@ fn infer_target_from_line(
 
 const MIN_GAME_NAME_ALIAS_LENGTH: usize = 4;
 
+/// The adapter's own root vocabulary plus the detected display name, so both
+/// "GTA 5 directory" and "Grand Theft Auto V folder" name the install root.
+fn install_root_aliases(install: Option<&GameInstall>) -> Vec<String>
+{
+    let mut aliases: Vec<String> = install
+        .map(|install| {
+            install
+                .adapter
+                .root_aliases()
+                .iter()
+                .map(|alias| alias.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(install) = install
+    {
+        for alias in game_name_aliases(&install.display_name)
+        {
+            if !aliases.contains(&alias)
+            {
+                aliases.push(alias);
+            }
+        }
+    }
+    return aliases;
+}
+
 /// Folder aliases a readme can use for the game's install folder: the detected
 /// game name and each alternative in a combined display name ("GTA IV /
 /// EFLC"). Short aliases are refused so a stray word is not read as the root.

@@ -1115,10 +1115,7 @@ fn collect_readme_instructions(report: &mut PackageReport)
     let source_candidates = package_source_candidates(report);
     let install = discover_install_at(&report.game_root);
     let adapter = install.as_ref().map(|install| install.adapter);
-    let game_root_aliases = install
-        .as_ref()
-        .map(|install| game_name_aliases(&install.display_name))
-        .unwrap_or_default();
+    let game_root_aliases = install_root_aliases(install.as_ref());
     let line_inputs = ReadmeLineInputs {
         source_candidates: &source_candidates,
         adapter,

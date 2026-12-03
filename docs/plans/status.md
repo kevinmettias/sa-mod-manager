@@ -4341,5 +4341,12 @@ An instruction that names no package source but points at a download link (on
 its line or a bare-link continuation) is now a `Requires` URL rather than a
 source-less copy or archive step. The real Ford GT mod was re-analysed: its
 dependency insight carries the gta5-mods link, review preserved, and its gate
-manual-step count dropped 5 → 4. Tests 704 unit + 69 smoke; clippy 0;
+manual-step count dropped 5 → 4. Tests 705 unit + 69 smoke; clippy 0;
 gate 395.
+
+Readme root vocabulary now comes from the adapter (`root_aliases`, adding
+`gta 5`/`gta 4`) plus the display name, and a named folder inferred at the
+root keeps its name (`mods -> ./mods`) unless the line says "contents of". V
+Remastered's `GTA 5 directory` instruction now resolves and its live config
+adopted `V Remastered 2.0b/mods -> mods` via `--refresh-roots` (review and
+membership preserved). Tests 706 unit + 69 smoke; clippy 0; gate 395.

@@ -5091,3 +5091,28 @@ INTER preset pack's "Get and install the RTGI Shader from
 https://www.patreon.com/mcflypg" is now correctly a requirement.
 
 Tests 705 unit + 69 smoke; clippy 0; gate 395.
+
+### F220. "GTA 5" did not name the game root, and a folder dropped at the root was flattened
+
+The real V Remastered readme says `Drag and drop "mods" folder inside your
+GTA 5 directory`. The readme root vocabulary came only from the detected
+display name ("Grand Theft Auto V"), so `GTA 5` matched nothing and the copy's
+target stayed unknown (no root proposed). Treating the inferred root target
+like an absolute one then showed the second half: the named folder was not kept
+(dropping its contents straight into the root), which is wrong for "drop the
+mods folder into GTA 5" (`<game>/mods`, not `<game>/update`).
+
+Readme analysis now takes its root vocabulary from the adapter
+(`GameAdapterId::root_aliases`, which gained `gta 5` and `gta 4`) plus the
+detected display name, mapping the words to the right layer. A named folder
+inferred to land at the root keeps its name (`mods -> ./mods`), while "copy the
+contents of the folder X" still flattens (explicit contents wording).
+
+Real evidence: V Remastered's instruction is now `V Remastered 2.0b/mods ->
+./mods` (was unknown), and the live mod was refreshed with `--refresh-roots`:
+its stored config gained `V Remastered 2.0b/mods -> mods`, the dry run now
+matches, and review (`needs-review`) plus profile membership were preserved.
+Its OpenIV dlclist step remains a manual step. Unit tests cover the `GTA 5
+directory` root, the kept folder name, and the contents-of flattening.
+
+Tests 706 unit + 69 smoke; clippy 0; gate 395.

@@ -1061,6 +1061,22 @@ fn readme_instruction_from_line(
                 report,
                 inputs.game_root_aliases,
             )
+            .map(|target| {
+                // "Drag the mods folder into your GTA 5 directory": the named
+                // folder lands inside the root, not its contents flattened.
+                if target == "."
+                {
+                    crate::planning::readme_prose::target_with_named_folder(
+                        trimmed,
+                        source.as_deref(),
+                        target,
+                    )
+                }
+                else
+                {
+                    target
+                }
+            })
         })
         .or_else(|| step_folder_target(trimmed, context.step_folder.as_deref()));
     if source.is_none()

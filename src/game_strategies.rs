@@ -246,7 +246,7 @@ fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 /// at the archive root or under an author/locale wrapper folder.
 const GTA_V_OVERLAY_FOLDERS: [&str; 9] =
     ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"];
-const GTA_V_ROOT_ALIASES: [&str; 3] = ["gtav", "gta v", "grand theft auto v"];
+const GTA_V_ROOT_ALIASES: [&str; 4] = ["gtav", "gta v", "gta 5", "grand theft auto v"];
 
 fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
@@ -270,7 +270,7 @@ fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 const GTA_IV_OVERLAY_FOLDERS: [&str; 8] = [
     "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
 ];
-const GTA_IV_ROOT_ALIASES: [&str; 3] = ["gtaiv", "iv", "eflc"];
+const GTA_IV_ROOT_ALIASES: [&str; 4] = ["gtaiv", "iv", "eflc", "gta 4"];
 
 fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
@@ -333,6 +333,26 @@ const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
 
 impl GameAdapterId
 {
+    /// The vocabulary readmes use for this install's root folder (`GTA 5`,
+    /// `GTAV`, `Grand Theft Auto V`), so a prose line that names the game
+    /// folder resolves to the root. The mapping belongs to the adapter, not to
+    /// the generic readme parser.
+    pub(crate) fn root_aliases(self) -> &'static [&'static str]
+    {
+        return match self
+        {
+            GameAdapterId::GtaSa => &SA_ROOT_ALIASES,
+            GameAdapterId::GtaIv => &GTA_IV_ROOT_ALIASES,
+            GameAdapterId::GtaV => &GTA_V_ROOT_ALIASES,
+            GameAdapterId::SaintsRow2
+            | GameAdapterId::SaintsRow3
+            | GameAdapterId::SaintsRow3Remastered =>
+            {
+                &[]
+            }
+        };
+    }
+
     /// The game-relative destination a readme line spells out as a path, using
     /// this adapter's overlay folders and install-name aliases. A line such as
     /// `x:\Grand Theft Auto V\update\x64\dlcpacks` yields `update/x64/dlcpacks`;
