@@ -4256,6 +4256,27 @@ covers comment and separator-spacing equality plus real differences.
 
 Tests 664 unit + 65 smoke; clippy 0; gate 397.
 
+### F181. The two Proper Fixes variants could not be related by a rule
+
+The SA stress profile enables both `proper_fixes` and
+`proper_fixes_for_rosa_evolved`. Their readmes make the relationship explicit —
+the RoSA build is "a version for use with RoSA Evolved only" and says to delete
+the old folder first — and the packages confirm it: both install a `Proper
+Fixes` ModLoader folder with the same 146 relative paths and no unique file, so
+whichever copy has lower priority is fully shadowed. The catalog could not
+express "both of these exact mods" because a `when` token is matched as a
+substring and `proper_fixes` also matches `proper_fixes_for_rosa_evolved`.
+
+Rule tokens now accept `=name` as one exact id (bare tokens keep the family
+substring semantics), and the catalog gains
+`proper-fixes-standard-and-rosa-variant` (warning: same file tree, lower copy
+shadowed, enable only one). Verified on the real SA profile: `compat` lists the
+new warning and preflight's warning count rises 32 → 33 with the gate summary
+unchanged. Unit tests prove the exact token fires only with both ids and never
+with the RoSA variant alone.
+
+Tests 665 unit + 65 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

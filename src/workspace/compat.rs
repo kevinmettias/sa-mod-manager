@@ -2250,6 +2250,13 @@ fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
 
 fn id_matches(id: &str, token: &str) -> bool
 {
+    // A bare token is a family match (`rosa_evolved` finds
+    // `rosa_evolved_june`); `=name` is one exact id, needed when one mod id
+    // contains another (`proper_fixes` inside `proper_fixes_for_rosa_evolved`).
+    if let Some(exact) = token.strip_prefix('=')
+    {
+        return id.eq_ignore_ascii_case(exact);
+    }
     return id.to_ascii_lowercase().contains(&token.to_ascii_lowercase());
 }
 
@@ -3169,6 +3176,60 @@ mod tests
             .expect("recheck")
             .iter()
             .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn exact_rule_tokens_distinguish_a_mod_from_its_variant()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-compat-exact-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let write_profile = |ids: &[&str]| {
+            let mods: Vec<serde_json::Value> = ids
+                .iter()
+                .map(|id| {
+                    serde_json::json!({
+                        "id": id,
+                        "enabled": true,
+                        "load_order": 100,
+                        "config": format!("{id}/mod.json"),
+                    })
+                })
+                .collect();
+            let profile = serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": mods
+            });
+            fs::write(
+                profiles.join("p.json"),
+                serde_json::to_string(&profile).expect("serialize"),
+            )
+            .expect("write fixture");
+        };
+        let rule = |ids: &[&str]| -> bool {
+            write_profile(ids);
+            check_profile_compat(&root, "p")
+                .expect("check")
+                .iter()
+                .any(|finding| finding.rule == "proper-fixes-standard-and-rosa-variant")
+        };
+
+        assert!(
+            rule(&["proper_fixes", "proper_fixes_for_rosa_evolved"]),
+            "both variants are redundant"
+        );
+        assert!(!rule(&["proper_fixes"]), "the standard pack alone is fine");
+        assert!(
+            !rule(&["proper_fixes_for_rosa_evolved"]),
+            "the RoSA variant alone must not satisfy the `=proper_fixes` token"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

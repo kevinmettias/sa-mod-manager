@@ -4108,3 +4108,10 @@ mixing: inline `//` comments and separator spacing don't count as overrides.
 On the real GTA IV FusionFix report total overrides drop 463 → 453 and four
 comment-only entries disappear, leaving the real value changes. Tests 664 unit
 + 65 smoke; clippy 0; gate 397.
+
+Compatibility-rule tokens accept `=name` for an exact mod id (bare tokens stay
+family substrings), so the catalog now relates `proper_fixes` and
+`proper_fixes_for_rosa_evolved`: the new warning reports that both install the
+same `Proper Fixes` tree and the lower-priority copy is shadowed. Verified on
+the real SA profile (compat lists it; preflight warnings 32 → 33). Tests 665
+unit + 65 smoke; clippy 0; gate 397.

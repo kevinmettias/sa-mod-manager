@@ -33,6 +33,18 @@
       "evidence": ["Use the standard Proper Fixes for a non-RoSA profile"]
     },
     {
+      "id": "proper-fixes-standard-and-rosa-variant",
+      "kind": "warning",
+      "when": ["=proper_fixes", "=proper_fixes_for_rosa_evolved"],
+      "severity": "warning",
+      "message": "The standard Proper Fixes and the RoSA-adapted version install the same 'Proper Fixes' file tree; the lower-priority copy is fully shadowed. Enable only one.",
+      "evidence": [
+        "Both packages provide the same relative file paths under 'Proper Fixes'",
+        "The RoSA build's readme calls it a version for use with RoSA Evolved only",
+        "The readme says to delete the old folder before installing the new one"
+      ]
+    },
+    {
       "id": "first-person-direct-root",
       "kind": "warning",
       "when": ["first_person_mod_fixed"],

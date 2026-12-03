@@ -192,6 +192,9 @@ only appears for GTA SA installs.
 
 - `rules/sa-compat.json` is the bundled rule catalog (`conflict`, `warning`,
   `requires`, `ignore_file`, `priority_above`); a user file replaces rules by id.
+  A `when`/`unless` token is a case-insensitive substring of a mod id; prefix it
+  with `=` to match one exact id (needed when one id contains another, such as
+  `proper_fixes` inside `proper_fixes_for_rosa_evolved`).
 - `workspace/integrity.rs` verifies library source against `import.json`
   (metadata always, SHA-256 tree with `preflight --verify`) and hashes the enabled
   profile manifest into each run journal.

@@ -142,6 +142,11 @@ mod tests
         let rules = compat_rules_with(None);
         assert!(rules.iter().any(|rule| rule.id == "storyline-proper-fixes"));
         assert!(rules.iter().any(|rule| rule.kind == "ignore_file"));
+        assert!(
+            rules
+                .iter()
+                .any(|rule| rule.id == "proper-fixes-standard-and-rosa-variant")
+        );
         let priority = rules
             .iter()
             .find(|rule| rule.id == "priority-proper-fixes-above-rosa")

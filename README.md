@@ -208,7 +208,10 @@ or `--all-files` for readmes/other files. The manager never edits RPF archives
 itself; review and apply the package in OpenIV, then re-run `doctor` and launch.
 
 Compatibility rules are data, not code: `rules/sa-compat.json` ships conflict,
-warning, `requires`, `ignore_file` and `priority_above` rules. Point
+warning, `requires`, `ignore_file` and `priority_above` rules. A `when`/`unless`
+token matches any mod id containing it; prefix the token with `=` to match one
+exact id (for example `=proper_fixes` next to `=proper_fixes_for_rosa_evolved`,
+where one id contains the other). Point
 `compatibility_rules` (or `SA_MOD_MANAGER_COMPAT_RULES`) at a JSON file to replace
 rules by id or add new ones. `compat --fix` writes safe fixes into the profile
 (`ignore_files`, priority overrides) and records them in
