@@ -807,6 +807,63 @@ mod tests
     }
 
     #[test]
+    fn degenerate_and_hostile_inputs_never_lose_unrelated_lines()
+    {
+        // Duplicate keys: every occurrence in scope is replaced, and the patch
+        // is counted once.
+        let duplicate = "[A]\nK=1\nMid=x\nK=1\n";
+        let outcome = apply_line_patches(
+            duplicate,
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A"))],
+        );
+        assert_eq!(outcome.applied, 1);
+        assert_eq!(outcome.text, "[A]\nK=2\nMid=x\nK=2\n");
+
+        // A missing final newline stays missing.
+        let truncated = "[A]\nK=1";
+        let outcome = apply_line_patches(
+            truncated,
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A"))],
+        );
+        assert_eq!(outcome.text, "[A]\nK=2");
+
+        // A malformed section header is ordinary text, not a scope boundary.
+        let malformed = "[A]\n[SECTION\nK=1\n";
+        let outcome = apply_line_patches(
+            malformed,
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("A"))],
+        );
+        assert_eq!(outcome.text, "[A]\n[SECTION\nK=2\n");
+
+        // A patch for a section that does not exist appends that section
+        // without touching the existing content.
+        let missing_section = "[A]\nK=1\n";
+        let outcome = apply_line_patches(
+            missing_section,
+            &[key_patch(PatchOperation::SetKey, "K", Some("2"), Some("B"))],
+        );
+        assert!(outcome.text.starts_with("[A]\nK=1\n"), "{}", outcome.text);
+        assert!(outcome.text.contains("[B]\nK=2"), "{}", outcome.text);
+        assert_eq!(outcome.applied, 1);
+
+        // A mixed batch keeps patch order: the line replacement runs first and
+        // the key patch sees the resulting text.
+        let mixed = "[A]\nK=old\nOther=1\n";
+        let outcome = apply_line_patches(
+            mixed,
+            &[
+                patch(
+                    PatchOperation::ReplaceLine,
+                    Some("Other=1"),
+                    Some("Other=2"),
+                ),
+                key_patch(PatchOperation::SetKey, "K", Some("new"), Some("A")),
+            ],
+        );
+        assert_eq!(outcome.text, "[A]\nK=new\nOther=2\n");
+    }
+
+    #[test]
     fn a_large_preset_mix_is_indexed_not_quadratic()
     {
         const KEY_COUNT: usize = 20_000;

@@ -4009,3 +4009,10 @@ section/key, so a 20,000-line/10,000-patch mix drops from 67 seconds to about
 0.05 s CPU with byte-identical output. A 5,000-node load-order graph solves in
 about 1.4 s under a 15-second guard. Tests 652 unit + 61 smoke; clippy 0;
 gate 397.
+
+Patch application now has failure-injection coverage with exact-text
+assertions: duplicate keys (all replaced, patch counted once), a missing final
+newline (not invented), a malformed section header (ordinary text), a patch for
+an absent section (section appended, existing content untouched), and a mixed
+batch where replacement runs before a key patch. Tests 653 unit + 61 smoke;
+clippy 0; gate 397.

@@ -3988,6 +3988,20 @@ measured).
 
 Tests 652 unit + 61 smoke; clippy 0; gate 397.
 
+### F168. Patch application under degenerate input
+
+Failure-injection coverage for the patch layer now exercises the inputs real
+mods and hand edits produce: duplicate key lines in one section (every
+occurrence replaced, unrelated lines kept, the patch counted once), a file with
+no final newline (the newline is not invented), a malformed `[SECTION` header
+(treated as ordinary text, not a scope boundary), a patch naming a section that
+does not exist (the section is appended without touching existing content), and
+a mixed batch where a line replacement runs before a key patch (ordering
+preserved). Each case asserts the exact resulting text, so a future fast path
+or refactor cannot silently drop lines.
+
+Tests 653 unit + 61 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
