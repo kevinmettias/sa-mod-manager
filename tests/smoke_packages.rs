@@ -813,7 +813,7 @@ fn loot_order_import_applies_rules_and_reports_a_missing_target()
         .map(|constraint| constraint["status"].as_str().expect("status"))
         .collect();
     assert!(statuses.contains(&"applied"));
-    assert!(statuses.contains(&"missing-mod"));
+    assert!(statuses.contains(&"missing-requirement"));
     assert!(
         report["unmatched_groups"]
             .as_array()

@@ -3817,27 +3817,21 @@ Real evidence: a fixture with an anchored `after` list and `group`, a
 whole-value alias, and an alias inside a flow list parses to the intended
 values. Tests 642 unit + 60 smoke; clippy 0; gate 397.
 
-### Proposed. Load-order audit (remaining items)
+### Load-order audit — closed
 
 A read-only audit of the solver and the external formats found the tooling
-credible but weaker than LOOT/MO2 in four areas. The cycle/diagnostics defect
-is fixed in F151, Bethesda activation in F152, MO2 disabled slots/separators in
-F153, LOOT default groups/BOM in F154, composable LOOT imports in F155,
-profile-scoped user rules in F156, conflict-derived ordering in F157,
-adapter-scoped catalog rules in F158, persisted LOOT edges in F159, and YAML
-anchors in F160.
+credible but weaker than LOOT/MO2 in several areas. All of them are now
+addressed: cycle diagnostics (F151), Bethesda activation (F152), MO2 disabled
+slots/separators (F153), LOOT default groups/BOM (F154), composable LOOT
+imports (F155), profile-scoped user rules (F156), conflict-derived ordering
+(F157), adapter-scoped catalog rules (F158), persisted LOOT edges (F159), YAML
+anchors (F160), and a distinct `missing-requirement` report for LOOT `req`
+(F163).
 
-The remaining item is `req`: LOOT's requirement list is currently treated as
-ordering only. It could feed the existing declared-dependency reporting so an
-imported masterlist surfaces a missing requirement before a run, instead of
-silently ordering around it.
-
-Ranked next steps: (1) true SCC cycle diagnostics — **F151**; (2) Bethesda
-format mode — **F152**; (3) MO2 fidelity — **F153**; (4) LOOT groups/BOM —
-**F154**; (5) composable and persisted LOOT edges — **F155/F159**; (6) profile
-user rules and conflict-derived ordering — **F156/F157**; catalog scoping —
-**F158**; YAML anchors — **F160**. `req` semantics are the last item and are
-not implemented yet.
+One deliberate scope boundary remains: LOOT `req` is advisory ordering, not a
+declared dependency imported into `mod.json`. Importing it as a dependency
+would duplicate LOOT-owned state without a merge/staleness policy; the report
+now names the missing requirement instead.
 
 ### F161. A double-encoded package path hid a real archive; missing origins were silent
 
@@ -3882,6 +3876,21 @@ leading BOM that `-sccUTF-8` can emit.
 Sweep after both refreshes: SA 50/65 (11 live folders, 4 missing origins), GTA
 V 33/33, GTA IV 36/36, Saints Row 2 4/4, Saints Row the Third 2/2. Tests 646
 unit + 61 smoke; clippy 0; gate 397.
+
+### F163. A missing LOOT requirement looked like an ordinary ordering miss
+
+LOOT's `req` entries became ordering edges (the required plugin loads first),
+but a target with no enabled mod was reported with the same `missing-mod`
+status as an `after`/`before` miss. A masterlist naming an uninstalled
+requirement therefore looked like an optional ordering hint. A missing `req`
+target now reports `missing-requirement`; ordinary ordering targets keep
+`missing-mod`. The existing CLI fixture (a `req: ['absent_mod']` alongside an
+`after` rule) asserts the new status.
+
+This closes the load-order audit. LOOT requirements remain advisory ordering,
+not imported dependencies: duplicating them into `mod.json` would create a
+second owner for the same state without a merge/staleness policy, so the report
+now names the requirement instead.
 
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 

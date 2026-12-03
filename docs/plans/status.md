@@ -3976,3 +3976,9 @@ hidden, so NextGen Weapon Sounds now keeps the author's `EarShot` folder
 instead of collapsing it. Both mods were refreshed; doctor's missing-source
 warning is gone. Sweep: SA 50/65 (11 live, 4 missing origins), V 33/33, IV
 36/36, SR2 4/4, SR3 2/2. Tests 646 unit + 61 smoke; clippy 0; gate 397.
+
+A missing LOOT `req` target now reports `missing-requirement` instead of the
+generic `missing-mod`, so an uninstalled requirement is distinguishable from an
+ordinary ordering miss. LOOT requirements stay advisory ordering (not imported
+dependencies, which would duplicate LOOT-owned state without a merge policy).
+The load-order audit is closed. Tests 646 unit + 61 smoke; clippy 0; gate 397.

@@ -172,17 +172,12 @@ fn enabled_entries(game_root: &Path, profile_name: &str) -> Result<Vec<ProfileMo
 pub(crate) struct LootImportReport
 {
     pub(crate) profile: String,
-    /// Ordering-bearing entries read from the LOOT document.
     pub(crate) rules: usize,
-    /// Whether the solved order was written to the profile.
     pub(crate) applied: bool,
     pub(crate) persisted_rules: usize,
     pub(crate) order: Vec<OrderedMod>,
     pub(crate) constraints: Vec<ConstraintReport>,
-    /// Rule subjects/targets with no enabled mod, so a masterlist written for
-    /// a different install reports what it could not use.
     pub(crate) unmatched: Vec<String>,
-    /// Group names a `groups:` rule references that no plugin entry assigns.
     pub(crate) unmatched_groups: Vec<String>,
     pub(crate) cycle: Vec<String>,
 }
@@ -404,6 +399,11 @@ impl<'a> LootEdges<'a>
     fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
     {
         let (before, after) = relation.orient(target, subject);
+        let status = match relation
+        {
+            LootRelation::Required => "missing-requirement",
+            _ => LOAD_ORDER_STATUS_MISSING,
+        };
         self.reports.push(ConstraintReport {
             id: format!("loot:{}:{subject}:{target}", relation.label()),
             before,
@@ -411,7 +411,7 @@ impl<'a> LootEdges<'a>
             source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
             reason: format!("LOOT rule: {subject} {} {target}", relation.label()),
             evidence: self.evidence.to_string(),
-            status: LOAD_ORDER_STATUS_MISSING.to_string(),
+            status: status.to_string(),
         });
     }
 
