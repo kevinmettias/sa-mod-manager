@@ -795,11 +795,12 @@ fn print_satisfy_report(report: &DeclaredSatisfyReport, json: bool) -> Result<()
         return Ok(());
     }
     println!(
-        "profile `{}`: {} declared requirement(s); {} provider(s) enabled, {} missing",
+        "profile `{}`: {} declared requirement(s); {} provider(s) enabled, {} missing, {} version-mismatched",
         report.profile,
         report.requirements,
         report.enabled.len(),
-        report.missing.len()
+        report.missing.len(),
+        report.refused.len()
     );
     for enabled in &report.enabled
     {
@@ -809,6 +810,10 @@ fn print_satisfy_report(report: &DeclaredSatisfyReport, json: bool) -> Result<()
         );
     }
     for requirement in &report.missing
+    {
+        print_declared_line(requirement);
+    }
+    for requirement in &report.refused
     {
         print_declared_line(requirement);
     }

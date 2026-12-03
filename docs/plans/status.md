@@ -4289,3 +4289,10 @@ hash, the gate shows `ok (current profile revision)` when it still matches,
 `attention` naming both revisions after a profile edit, and leaves legacy
 records without a hash as ok. Real profiles predate the field. Tests 693 unit +
 69 smoke; clippy 0; gate 395.
+
+`deps --satisfy` no longer enables a disabled provider whose declared version
+cannot satisfy the requirement: the check now applies to imported providers
+too, preflight warns instead of suggesting `--satisfy`, the report lists them
+under `refused`, and the gate treats an idle mismatch as attention. Real
+profiles declare no dependencies. Tests 695 unit + 69 smoke; clippy 0;
+gate 395.

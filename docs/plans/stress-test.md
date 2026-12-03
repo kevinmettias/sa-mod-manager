@@ -4886,3 +4886,25 @@ is not falsely flagged. Real SA/IV/V history predates the field and remains ok.
 Tests: evidence passes the recorded hash through; the gate fixture asserts a
 revision-matched deploy is ok, a load-order edit turns it attention, and
 another profile stays unknown. Tests 693 unit + 69 smoke; clippy 0; gate 395.
+
+### F211. `deps --satisfy` could enable a provider whose version cannot satisfy
+
+F204 checked version predicates only when the provider was already enabled. A
+disabled provider with a failing version stayed `available`, so `deps
+--satisfy` enabled it and the next preflight turned the profile from a warning
+into a blocked run — a dead end only manual disabling could undo.
+
+Version checks now apply to an imported provider whether it is enabled or not.
+An enabled mismatch remains a blocker; a disabled one is a warning naming both
+versions and saying enabling it would not help (no useless `deps --satisfy`
+suggestion). `--satisfy` leaves such providers off and reports them in a new
+`refused` list ("N version-mismatched"); the completion gate treats an idle
+mismatch as attention (not blocked) while an enabled mismatch still blocks.
+
+Tests: a disabled mismatched provider is `version-mismatch`, satisfy enables
+nothing and lists it as refused, preflight warns without the useless remedy,
+and the gate fixture (enabled dependent, imported `1.0.0` vs `>=2.0`) is
+attention and names `helpermod`. Real profiles declare no package
+dependencies, so nothing changed there.
+
+Tests 695 unit + 69 smoke; clippy 0; gate 395.

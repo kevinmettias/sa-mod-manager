@@ -62,9 +62,18 @@ fn record_declared_finding(outcome: &mut PreflightOutcome, requirement: &Declare
         }
         DECLARED_STATUS_VERSION_MISMATCH =>
         {
-            outcome
-                .blockers
-                .push(version_mismatch_blocker(requirement));
+            if requirement.provider_enabled
+            {
+                outcome
+                    .blockers
+                    .push(version_mismatch_blocker(requirement));
+            }
+            else
+            {
+                outcome
+                    .warnings
+                    .push(idle_version_mismatch_warning(requirement));
+            }
         }
         _ => {}
     }
@@ -81,6 +90,23 @@ fn version_mismatch_blocker(requirement: &DeclaredRequirement) -> String
     return format!(
         "{} declares required dependency `{}` {required}, but enabled mod `{provider}` supplies {supplied}; update one of them or disable the dependent ({})",
         requirement.dependent, requirement.dependency, requirement.evidence
+    );
+}
+
+/// The provider is imported but disabled, and its version would not satisfy the
+/// requirement either. `deps --satisfy` will not enable it, so say why instead
+/// of suggesting that command.
+fn idle_version_mismatch_warning(requirement: &DeclaredRequirement) -> String
+{
+    let provider = requirement.provider.as_deref().unwrap_or("an imported mod");
+    let required = requirement.version.as_deref().unwrap_or("a version");
+    let supplied = requirement
+        .provider_version
+        .as_deref()
+        .unwrap_or("an unknown version");
+    return format!(
+        "{} declares required dependency `{}` {required}; imported mod `{provider}` is disabled and supplies {supplied}, so enabling it would not satisfy the requirement",
+        requirement.dependent, requirement.dependency
     );
 }
 
@@ -116,5 +142,21 @@ mod tests
         assert!(blocker.contains("1.0.0"), "{blocker}");
         assert!(blocker.contains("`library`"), "{blocker}");
         assert!(outcome.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_disabled_mismatched_provider_warns_instead_of_blocking()
+    {
+        let mut idle = requirement(DECLARED_STATUS_VERSION_MISMATCH);
+        idle.provider_enabled = false;
+        let mut outcome = PreflightOutcome::default();
+        record_declared_finding(&mut outcome, &idle);
+        assert!(outcome.blockers.is_empty());
+        assert_eq!(outcome.warnings.len(), 1);
+        assert!(outcome.warnings[0].contains("would not satisfy"));
+        assert!(
+            !outcome.warnings[0].contains("deps --satisfy"),
+            "the remedy is not a command that cannot help"
+        );
     }
 }

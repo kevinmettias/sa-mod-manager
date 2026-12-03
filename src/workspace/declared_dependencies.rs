@@ -82,6 +82,9 @@ pub(crate) struct DeclaredSatisfyReport
     pub(crate) enabled: Vec<SatisfiedDependency>,
     /// Mandatory requirements no imported mod can satisfy.
     pub(crate) missing: Vec<DeclaredRequirement>,
+    /// Requirements whose imported provider declares a version the predicate
+    /// rejects; enabling it would not satisfy them, so `--satisfy` leaves it off.
+    pub(crate) refused: Vec<DeclaredRequirement>,
     pub(crate) requirements: usize,
 }
 
@@ -161,6 +164,11 @@ pub(crate) fn satisfy_declared_dependencies(
         .filter(|requirement| requirement.status == DECLARED_STATUS_MISSING)
         .cloned()
         .collect();
+    let refused: Vec<DeclaredRequirement> = requirements
+        .iter()
+        .filter(|requirement| requirement.status == DECLARED_STATUS_VERSION_MISMATCH)
+        .cloned()
+        .collect();
     let mut by_provider: BTreeMap<String, Vec<SatisfiedDependency>> = BTreeMap::new();
     for requirement in &requirements
     {
@@ -185,6 +193,7 @@ pub(crate) fn satisfy_declared_dependencies(
         profile: profile_name.to_string(),
         enabled,
         missing,
+        refused,
         requirements: requirements.len(),
     });
 }
@@ -429,10 +438,12 @@ fn evaluate_declared(
 }
 
 /// A mandatory requirement can name a version predicate (`>=1.2`,
-/// `[1.20,1.21)`, `1.2.x`). When the enabled provider declares a comparable
-/// version that the predicate rejects, the requirement is a mismatch rather
-/// than satisfied. Unknown shapes (a branch name, a pre-release suffix) leave
-/// the status alone: the evaluator never guesses.
+/// `[1.20,1.21)`, `1.2.x`). When the provider declares a comparable version
+/// that the predicate rejects, the requirement is a mismatch rather than
+/// satisfied — whether the provider is enabled or merely imported, so
+/// `deps --satisfy` never enables a provider that cannot help. Unknown shapes
+/// (a branch name, a pre-release suffix) leave the status alone: the evaluator
+/// never guesses.
 fn apply_version_constraint(
     mut matched: DeclaredMatch,
     metadata: &PackageMetadata,
@@ -440,10 +451,6 @@ fn apply_version_constraint(
     scope: &DependencyScope<'_>,
 ) -> DeclaredMatch
 {
-    if !matched.provider_enabled
-    {
-        return matched;
-    }
     let Some(provider) = matched.provider.clone() else
     {
         return matched;
@@ -749,6 +756,41 @@ mod tests
             .find(|requirement| requirement.version.as_deref() == Some(">=2.0"))
             .expect("mismatch row");
         assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0"));
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_disabled_provider_with_the_wrong_version_is_not_enabled()
+    {
+        let root = fixture_root();
+        let fixture = DeclaredFixture {
+            metadata_id: "app",
+            format: "fabric",
+            depends: &[],
+            versioned_depends: &[("librarymod", ">=2.0")],
+            breaks: &[],
+        };
+        write_mod_fixture(&root, "app", &fixture);
+        write_mod(&root, "library", "librarymod", &[], &[]);
+        write_profile_row(&root, "app", true);
+        write_profile_row(&root, "library", false);
+        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let mismatched = requirements
+            .iter()
+            .find(|requirement| requirement.dependency == "librarymod")
+            .expect("requirement");
+        assert_eq!(mismatched.status, DECLARED_STATUS_VERSION_MISMATCH);
+        assert!(!mismatched.provider_enabled);
+
+        let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");
+        assert!(report.enabled.is_empty(), "enabling would not satisfy it");
+        assert_eq!(report.refused.len(), 1);
+        assert_eq!(report.refused[0].dependency, "librarymod");
+        let profile = load_profile_for_edit(&root, "test").expect("read profile");
+        assert!(profile
+            .mods
+            .iter()
+            .any(|entry| entry.id == "library" && !entry.enabled));
         crate::test_support::remove_fixture_tree(&root);
     }
 

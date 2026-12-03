@@ -292,20 +292,35 @@ fn collect_dependency_item(
         .iter()
         .filter(|requirement| requirement.status == DECLARED_STATUS_CONFLICTING)
         .count();
-    let mismatched = requirements
+    let mismatched_active = requirements
         .iter()
-        .filter(|requirement| requirement.status == DECLARED_STATUS_VERSION_MISMATCH)
+        .filter(|requirement| {
+            requirement.status == DECLARED_STATUS_VERSION_MISMATCH
+                && requirement.provider_enabled
+        })
         .count();
+    // A disabled provider whose version is wrong is like an unusable imported
+    // provider: worth attention, but enabling it would not help, and the run is
+    // not blocked by a requirement it cannot satisfy anyway.
+    let mismatched_idle = requirements
+        .iter()
+        .filter(|requirement| {
+            requirement.status == DECLARED_STATUS_VERSION_MISMATCH
+                && !requirement.provider_enabled
+        })
+        .count();
+    let mismatched = mismatched_active + mismatched_idle;
     let available = requirements
         .iter()
         .filter(|requirement| requirement.status == DECLARED_STATUS_AVAILABLE)
         .count();
-    let unsatisfied = missing > 0 || conflicting > 0 || mismatched > 0;
+    let unsatisfied = missing > 0 || conflicting > 0 || mismatched_active > 0;
+    let imported_but_unusable = available > 0 || mismatched_idle > 0;
     let status = if unsatisfied
     {
         GateStatus::Blocked
     }
-    else if available > 0
+    else if imported_but_unusable
     {
         GateStatus::Attention
     }
@@ -744,9 +759,17 @@ mod tests
         fs::write(
             &config_path,
             format!(
-                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":"cleo","target":"CLEO","kind":"cleo","enabled":true,"optional":false}},{{"source":"framework","target":".","kind":"bootstrap","enabled":true,"optional":false}}],"manual_payloads":[{{"path":"a.img","tool":"OpenIV","reason":"archive"}}]}}"#,
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"review":"needs-review","install_roots":[{{"source":"cleo","target":"CLEO","kind":"cleo","enabled":true,"optional":false}},{{"source":"framework","target":".","kind":"bootstrap","enabled":true,"optional":false}}],"manual_payloads":[{{"path":"a.img","tool":"OpenIV","reason":"archive"}}],"package_metadata":[{{"source":"fabric.mod.json","format":"fabric","id":"m","version":"1.0.0","dependencies":[{{"id":"helpermod","kind":"requires","mandatory":true,"version":">=2.0"}}]}}]}}"#,
                 source.display().to_string().replace('\\', "\\\\")
             ),
+        )
+        .expect("write fixture");
+        // An imported but disabled provider whose version cannot satisfy m's
+        // requirement: a warning-level dependency item, not a blocked one.
+        fs::create_dir_all(state.join("mods").join("h")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("h").join("mod.json"),
+            r#"{"version":1,"id":"h","package":"x","enabled":false,"install_roots":[],"package_metadata":[{"source":"fabric.mod.json","format":"fabric","id":"helpermod","version":"1.0.0","dependencies":[]}]}"#,
         )
         .expect("write fixture");
         let mut profile = ProfileJson {
@@ -796,7 +819,20 @@ mod tests
             item("runtime").evidence
         );
         assert_eq!(item("preflight").status, GateStatus::Blocked);
-        assert_eq!(item("dependencies").status, GateStatus::Ok);
+        assert_eq!(item("dependencies").status, GateStatus::Attention);
+        assert!(
+            item("dependencies").detail.contains("1 version-mismatched"),
+            "{}",
+            item("dependencies").detail
+        );
+        assert!(
+            item("dependencies")
+                .evidence
+                .iter()
+                .any(|line| line.contains("helpermod") && line.contains("version-mismatch")),
+            "the mismatched provider is named: {:?}",
+            item("dependencies").evidence
+        );
         assert_eq!(item("conflicts").status, GateStatus::Ok);
         assert_eq!(item("deploy").status, GateStatus::Unknown);
         assert_eq!(item("saves").status, GateStatus::Ok);
