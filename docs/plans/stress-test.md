@@ -3260,3 +3260,16 @@ target. Reviews and profile membership are preserved; SA matches 28/66, and the
 other profiles are unchanged (V 33/33, IV 37/37, SR2 4/4). Tests cover the
 config field and the reuse-only-when-empty rule. Tests 617 unit + 50 smoke;
 clippy 0; gate 397.
+
+### SA audit. Remaining option-selected mods refreshed
+
+The three remaining language/settings selections now reproduce from stored
+config with F135's persisted choice: Ragdoll Bullet Physics and Real Skybox
+refreshed with `--include en`, and SA Urbanize with
+`--include "(settings)/2- Medium (default)"` (its stored CLEO + ModLoader +
+medium-settings roots). All three dry runs report `roots: match the stored
+config` without flags; reviews stay `auto` and profile membership is preserved.
+SA matches 31/66. Remaining differences are the ModLoader container/source
+shapes, live-folder cautions, the Atmosphere Interface `.ini` open question,
+and a few singleton audits (wheel_detach's root target, myths_maker's
+modloader→cleo/myths move, silents_asi_loader's runtime split).

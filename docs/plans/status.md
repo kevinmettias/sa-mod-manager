@@ -3727,3 +3727,10 @@ config, and a later dry run or re-import reuses that selection when no
 `--include en` and now reproduce without flags; SA reaches 28/66, other
 profiles unchanged (V 33/33, IV 37/37, SR2 4/4). Tests 617 unit + 50 smoke;
 clippy 0; gate 397.
+
+Applied the persisted option selection to the remaining SA option mods:
+Ragdoll Bullet Physics and Real Skybox refreshed with `--include en`, SA
+Urbanize with its medium-settings option. All three reproduce flaglessly,
+reviews/profiles preserved; SA reaches 31/66. Remaining SA differences are the
+recorded container/source-shape, live-folder, ini-destination and singleton
+classes.
