@@ -831,16 +831,11 @@ fn is_option_like_segment(segment: &str) -> bool
     return lower.contains("option") || is_conditional_folder_name(&lower);
 }
 
-/// Packages often ship several complete payloads — `Main Files/` and
-/// `Minimal Edition/`, an HD and an SD texture set, extras and backups — with
-/// the same file names inside. Installing all of them overwrites one complete
-/// choice with another. When two or more top-level payload folders contain the
-/// same file name, they are alternatives: each becomes an option group and is
-/// skipped until one is explicitly included.
-///
-/// Folder names the adapter reserves for game variants/episodes (`IV/`,
-/// `EFLC/`, `TBoGT/`, ...) are excluded: those are cumulative parts of one
-/// install, not a choice.
+/// Payload folders with the same file names are complete alternatives: each
+/// becomes an option group, skipped until included. A strict-subset sibling is
+/// an overlay (a bonus/upscaled copy) unless its name marks an edition or
+/// version. Adapter game-variant folders (`IV/`, `EFLC/`, `TBoGT/`) are
+/// cumulative parts of one install, never a choice.
 fn mark_shared_payload_options(
     roots: &BTreeMap<String, InstallCandidate>,
     variant_tokens: &[&str],
@@ -931,6 +926,16 @@ fn is_overlay_source(
     names_by_source: &BTreeMap<String, BTreeSet<String>>,
 ) -> bool
 {
+    // A reduced edition ships fewer files on purpose: a complete alternative,
+    // not an overlay. A subset named Bonus/Patch/Upscaled has no marker.
+    let reduced_edition = matches!(
+        variant_family_key(&file_name(source).to_ascii_lowercase()).as_deref(),
+        Some("kind:edition" | "kind:version" | "kind:variant" | "kind:alternative")
+    );
+    if reduced_edition
+    {
+        return false;
+    }
     let Some(names) = names_by_source.get(source) else {
         return false;
     };
@@ -946,14 +951,9 @@ fn is_overlay_source(
     });
 }
 
+
 /// Name key shared by sibling variant folders. `None` when the folder carries
 /// no variant marker, so ordinary folders are never treated as a choice.
-fn is_parenthesized_name(name: &str) -> bool
-{
-    let trimmed = name.trim();
-    return trimmed.starts_with('(') && trimmed.ends_with(')');
-}
-
 fn variant_family_key(folder: &str) -> Option<String>
 {
     let lower = folder.to_ascii_lowercase();

@@ -3106,3 +3106,28 @@ fusionfix's cumulative plugins/update trees, Rivers of Blood's "A.oiv and
 B.oiv", and Sprint In Interiors' "GRAB THIS TOO" addendum. The implementation
 and its tests are the next bounded unit; `bullet_penetration` stays untouched
 meanwhile. Tests 613 unit + 50 smoke; clippy 0; gate 397.
+
+### F131. A reduced edition was mistaken for an overlay patch
+
+Bullet Penetration ships `Main Files` (four files) and `Minimal Edition` (one
+file, `materials.dat`) as alternative installs; the readme says "Alternately,
+this version targets glass penetration only" and warns to restore vanilla files
+before switching. `mark_shared_payload_options` recognised the shared file name,
+but `is_overlay_source` dropped `Minimal Edition` because its file set is a
+strict subset of `Main Files` — a reduced *edition* was classified as a bonus
+overlay, leaving one candidate and no option. The default plan then copied both
+editions to `common/`, letting the minimal `materials.dat` overwrite the main
+one (the F129-style mixed install).
+
+A strict-subset sibling now stays a complete alternative when its folder name
+carries an edition/version/variant/alternative marker; subsets named
+Bonus/Patch/Upscaled still classify as overlays. The readme's quoted
+`Main Files` source remains the default through the existing author-source
+filter, so the package has one default root and one selectable option. A unit
+test covers the reduced-edition family alongside the `.Bonus/Upscaled` overlay
+counterexample. Bullet Penetration was refreshed: `review` auto, profile kept,
+root `Main Files/common -> common`, `available_options: ["Minimal Edition"]`.
+
+Re-swept after the change: GTA V 33/33 and GTA IV 37/37 stored plans match
+(no regression), SA stays 24/66 and SR2 2/4. Tests 613 unit + 50 smoke;
+clippy 0; gate 397.

@@ -1365,6 +1365,12 @@ fn quoted_spans_in_text(text: &str) -> Vec<String>
 /// The package file a quoted file name refers to, preferring a file that
 /// already sits under the instruction's target (the same file name can exist
 /// in TBoGT/ and TLAD/), then the shallowest match.
+fn is_parenthesized_name(name: &str) -> bool
+{
+    let trimmed = name.trim();
+    return trimmed.starts_with('(') && trimmed.ends_with(')');
+}
+
 fn is_drive_segment(segment: &str) -> bool
 {
     let mut characters = segment.chars();

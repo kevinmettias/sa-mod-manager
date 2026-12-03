@@ -61,24 +61,20 @@
     #[test]
     fn folders_shipping_the_same_file_names_are_alternatives()
     {
-        let mut roots = BTreeMap::new();
-        let mut add = |key: &str, source: &str| {
-            roots.insert(
-                key.to_string(),
-                InstallCandidate {
-                    source_root: source.to_string(),
-                    target_strategy: "modloader/<mod>".to_string(),
-                    file_count: 1,
-                    total_bytes: 1,
-                    component_paths: BTreeSet::new(),
-                    notes: BTreeSet::new(),
-                    file_paths: vec![format!("{source}/handling.cfg")],
-                },
-            );
-        };
-        add("a", "Main Files/common");
-        add("b", "Minimal Edition/common");
-        add("c", "IV/common");
+        let roots = BTreeMap::from([
+            (
+                "a".to_string(),
+                shared_candidate("Main Files/common", &["handling.cfg"]),
+            ),
+            (
+                "b".to_string(),
+                shared_candidate("Minimal Edition/common", &["handling.cfg"]),
+            ),
+            (
+                "c".to_string(),
+                shared_candidate("IV/common", &["handling.cfg"]),
+            ),
+        ]);
 
         let mut state = EntryClassificationState::default();
         super::mark_shared_payload_options(&roots, &["iv"], &mut state);
@@ -99,42 +95,54 @@
         );
     }
 
-    #[test]
-    fn a_file_name_subset_is_an_overlay_not_an_alternative()
+    fn shared_candidate(source: &str, files: &[&str]) -> InstallCandidate
     {
-        let mut roots = BTreeMap::new();
-        let mut add = |key: &str, source: &str, files: &[&str]| {
-            roots.insert(
-                key.to_string(),
-                InstallCandidate {
-                    source_root: source.to_string(),
-                    target_strategy: "modloader/<mod>".to_string(),
-                    file_count: files.len(),
-                    total_bytes: 1,
-                    component_paths: BTreeSet::new(),
-                    notes: BTreeSet::new(),
-                    file_paths: files
-                        .iter()
-                        .map(|file| format!("{source}/{file}"))
-                        .collect(),
-                },
-            );
+        return InstallCandidate {
+            source_root: source.to_string(),
+            target_strategy: "modloader/<mod>".to_string(),
+            file_count: files.len(),
+            total_bytes: 1,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: files
+                .iter()
+                .map(|file| format!("{source}/{file}"))
+                .collect(),
         };
-        add(
-            "main",
-            "Storyline Improvement",
-            &["a.txd", "b.txd", "c.txd"],
-        );
-        add("bonus", ".Bonus/Upscaled", &["a.txd", "b.txd"]);
+    }
 
+    #[test]
+    fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
+    {
+        let overlay = BTreeMap::from([
+            (
+                "main".to_string(),
+                shared_candidate("Storyline Improvement", &["a.txd", "b.txd", "c.txd"]),
+            ),
+            (
+                "bonus".to_string(),
+                shared_candidate(".Bonus/Upscaled", &["a.txd", "b.txd"]),
+            ),
+        ]);
         let mut state = EntryClassificationState::default();
-        super::mark_shared_payload_options(&roots, &[], &mut state);
-
-        assert!(
-            !state.option_roots.contains("Storyline Improvement"),
-            "a bonus copy of the same files does not make the main payload a choice"
-        );
+        super::mark_shared_payload_options(&overlay, &[], &mut state);
         assert!(!state.option_roots.contains(".Bonus"));
+        let editions = BTreeMap::from([
+            (
+                "main".to_string(),
+                shared_candidate("Main Files/common", &["a.txd", "b.txd", "c.txd"]),
+            ),
+            (
+                "edition".to_string(),
+                shared_candidate("Minimal Edition/common", &["a.txd"]),
+            ),
+        ]);
+        let mut edition = EntryClassificationState::default();
+        super::mark_shared_payload_options(&editions, &[], &mut edition);
+        assert!(
+            edition.option_roots.contains("Minimal Edition"),
+            "a reduced edition is an alternative, not an overlay"
+        );
     }
 
     #[test]

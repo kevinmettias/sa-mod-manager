@@ -3672,3 +3672,11 @@ drops `Minimal Edition` (strict subset of `Main Files`) although the readme
 presents it as an alternative; a marker-gated subset exemption is recorded as
 the next unit, with counterexamples. Tests 613 unit + 50 smoke; clippy 0;
 gate 397.
+
+Fixed the editions bug the earlier analysis pinned: a strict-subset sibling is
+an alternative, not an overlay, when its name marks an edition/version/variant
+(Minimal Edition beside Main Files); Bonus/Patch/Upscaled subsets stay
+overlays. Bullet Penetration now plans only Main Files, with Minimal Edition a
+skipped selectable option, and was refreshed (review auto, profile kept,
+options ["Minimal Edition"]). Re-sweeps show GTA V 33/33 and GTA IV 37/37
+match. Tests 613 unit + 50 smoke; clippy 0; gate 397.
