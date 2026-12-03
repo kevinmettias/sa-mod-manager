@@ -5085,6 +5085,9 @@ Real evidence: Ford GT line 9 now reads `requires … https://fr.gta5-mods.com/�
 mod stores that dependency (review stayed `needs-review`) and its gate
 manual-step count dropped 5 → 4 (the external link is no longer treated as
 archive work). Unit and integration tests cover URL extraction, a bare-link
-continuation, and the copy→requirement switch.
+continuation, and the copy→requirement switch. A dry-run sweep of the other
+eight URL-bearing GTA V mods found all roots matching their stored configs; the
+INTER preset pack's "Get and install the RTGI Shader from
+https://www.patreon.com/mcflypg" is now correctly a requirement.
 
 Tests 704 unit + 69 smoke; clippy 0; gate 395.
