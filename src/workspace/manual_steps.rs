@@ -4,10 +4,27 @@ use crate::prelude::{
 };
 use super::mod_config::manual_payloads_not_planned;
 
+/// Whether `path` is `group` or lives below it.
+fn path_inside(path: &str, group: &str) -> bool
+{
+    return path == group || path.starts_with(&format!("{group}/"));
+}
+
+/// The parent folder of an option path, empty at the top level.
+fn parent_path(path: &str) -> &str
+{
+    return path
+        .rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .unwrap_or("");
+}
+
 /// A manual step inside an option folder the stored plan did not select: it
 /// belongs to the variant the owner declined, so it is not part of this
 /// package's requirements. A step covered by a selected option (that option or
-/// a parent of it) is kept.
+/// a parent of it) is kept, unless it sits in a sibling choice group below the
+/// parent that was not itself chosen — the parent selects the payload, not the
+/// choice between alternatives inside it.
 fn payload_in_unselected_option(
     report: &PackageReport,
     plan: &InstallPlan,
@@ -20,17 +37,55 @@ fn payload_in_unselected_option(
         .iter()
         .map(|option| normalize_path(option).to_ascii_lowercase())
         .collect();
+    let groups: Vec<String> = report
+        .option_groups
+        .iter()
+        .map(|option| normalize_path(option).to_ascii_lowercase())
+        .filter(|option| !option.is_empty())
+        .collect();
+    for include in &selected
+    {
+        for group in &groups
+        {
+            let nested = group.starts_with(&format!("{include}/")) && group != include;
+            if !nested
+            {
+                continue;
+            }
+            let parent = parent_path(group);
+            if parent == include
+            {
+                continue;
+            }
+            let siblings = groups
+                .iter()
+                .filter(|other| {
+                    parent_path(other) == parent && other.starts_with(&format!("{include}/"))
+                })
+                .count();
+            if siblings < 2
+            {
+                continue;
+            }
+            let chosen = selected.iter().any(|option| group == option);
+            if chosen
+            {
+                continue;
+            }
+            if path_inside(&path, group)
+            {
+                return true;
+            }
+        }
+    }
     let covered = selected
         .iter()
-        .any(|option| path == *option || path.starts_with(&format!("{option}/")));
+        .any(|option| path_inside(&path, option));
     if covered
     {
         return false;
     }
-    return report.option_groups.iter().any(|option| {
-        let option = normalize_path(option).to_ascii_lowercase();
-        !option.is_empty() && (path == option || path.starts_with(&format!("{option}/")))
-    });
+    return groups.iter().any(|group| path_inside(&path, group));
 }
 
 /// The manual steps this plan leaves for a person: everything the plan does

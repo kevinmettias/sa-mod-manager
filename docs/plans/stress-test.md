@@ -5737,11 +5737,26 @@ Re-importing the option-only packages with no selection produced:
 - SA: 48 → 53, because the fresh re-imports recorded non-option steps the old
   configs predated (HD Ten Green Bottles 2 → 8)
 
-Known limitation (proposed): selecting a parent option group still pulls in
-nested variant groups under it (NaturalVision's trash-density variants). The
-smoke tests pin both sides — 2 base steps before a choice, 6 after selecting
-the parent — until a sibling-alternative selection rule is designed. MixSets
+Known limitation: the plan's parent selection still includes nested variant
+groups (F252 removes their manual steps; the plan itself is unchanged). MixSets
 could not be re-imported (password-protected archive, no password supplied);
 it stores no steps, so nothing is stale.
+
+Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+### F252. A parent option's steps included both nested alternatives
+
+Selecting `Optional Add-Ons` on a NaturalVision-shaped package stored the
+manual steps for both trash-density variants, although their folders are
+alternatives under `12. Trash Modifier`. The plan's parent-selection rule still
+includes nested groups — language containers need it to bring their payload
+folders — so the correction lives in the manual-step filter: a step inside a
+sibling choice group below the selected parent is dropped unless that group is
+itself selected. Groups directly under the parent (a language's payload folder)
+still come with it.
+
+The smoke tests pin the whole picture: 2 base steps before any choice, 4 after
+selecting `Optional Add-Ons` (Darker Nights only), and the language-selection
+tests keep their payload folder while nested settings stay unchosen.
 
 Tests 726 unit + 72 smoke; clippy 0; gate 395.

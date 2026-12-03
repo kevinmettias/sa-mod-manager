@@ -4540,3 +4540,10 @@ filtered list (`final_manual_payloads`). Real re-imports: Gentlemen of the Row
 SA 48 → 53 reflects newly recorded non-option steps. Selecting a parent option
 still includes nested variant groups, recorded as a proposed limitation.
 Tests 726 unit + 72 smoke; clippy 0; gate 395.
+
+Manual-step filtering now understands nested alternatives: selecting a parent
+option brings its payload steps but not the steps of unchosen sibling variant
+groups below it (NaturalVision: 2 base → 4 after selecting Optional Add-Ons,
+not 6). Plan-level parent selection is unchanged; the language tests still
+install their payload and leave nested settings unchosen. Tests 726 unit + 72
+smoke; clippy 0; gate 395.

@@ -138,8 +138,8 @@ fn naturalvision_style_package_imports_as_manual_openiv_steps()
     let payloads = info["manual_payloads"].as_array().expect("manual payloads");
     assert_eq!(
         payloads.len(),
-        6,
-        "selecting the optional group contributes every variant's steps"
+        4,
+        "the optional group adds its payload but not the unchosen density alternatives"
     );
     assert!(payloads.iter().any(|payload| payload["path"]
         .as_str()
