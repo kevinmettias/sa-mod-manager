@@ -568,6 +568,70 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     }
 
     #[test]
+    fn a_multiplayer_platform_tree_is_a_choice()
+    {
+        // A story-mode tree beside a "(For SAMP)" multiplayer tree: the
+        // platform folder is a selectable option, not a second install.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-platform-choice-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game = root.join("game");
+        std::fs::create_dir_all(&game).expect("create fixture");
+        std::fs::write(game.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let source = root.join("pack");
+        std::fs::create_dir_all(source.join("modloader").join("Story")).expect("create fixture");
+        std::fs::write(source.join("modloader").join("Story").join("story.dat"), b"story")
+            .expect("write fixture");
+        std::fs::create_dir_all(source.join("(For SAMP)").join("modloader").join("SAMP"))
+            .expect("create fixture");
+        std::fs::write(
+            source.join("(For SAMP)").join("modloader").join("SAMP").join("samp.dat"),
+            b"samp",
+        )
+        .expect("write fixture");
+        let report = crate::prelude::analyze_package(&source, &game).expect("analyze fixture");
+        assert!(
+            report
+                .option_groups
+                .iter()
+                .any(|option| option.eq_ignore_ascii_case("(For SAMP)")),
+            "the SAMP tree is an install-mode choice: {:?}",
+            report.option_groups
+        );
+        let options = crate::prelude::CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: std::collections::BTreeSet::new(),
+            excludes: std::collections::BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = crate::prelude::build_install_plan(&report, &options);
+        assert!(
+            plan.operations
+                .iter()
+                .all(|operation| !operation.source_root.contains("(For SAMP)")),
+            "the multiplayer tree is not installed by default: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            plan.operations
+                .iter()
+                .any(|operation| operation.source_root.contains("Story")),
+            "the story-mode payload installs: {:?}",
+            plan.operations
+                .iter()
+                .map(|operation| &operation.source_root)
+                .collect::<Vec<_>>()
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_payload_with_inner_choices_installs_its_other_content()
     {
         // A payload folder that contains option folders must keep installing its

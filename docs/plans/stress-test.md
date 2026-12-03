@@ -3463,3 +3463,17 @@ not itself an option because platform words like SAMP/MTA are not install-mode
 markers yet. The correct default depends on whether the profile is story mode
 or multiplayer, so the plan and its new platform-mode rule are recorded for a
 later unit rather than guessed.
+
+### F142. A multiplayer platform tree is an install-mode choice
+
+RoSA Project Evolved ships a story-mode `modloader/RoSA Project Evolved` tree
+and a `(For SAMP)/modloader` tree whose children are `(new)`/`(old)` SA-MP
+options. The platform words were not install-mode markers, so `(For SAMP)` was
+not an option and the fresh plan installed both trees into the same loader
+folder. SA-MP and Multi Theft Auto (`samp`, `mta`) are now install-mode tokens
+like FiveM and multiplayer, so a parenthesized platform folder is a selectable
+option: the story-mode tree installs by default and the SAMP tree is listed as
+a skipped choice. The mod was refreshed to the story-mode plan (review `auto`,
+profiles preserved, dry run matches). A fixture asserts the platform folder is
+an option and does not install by default. Sweeps: V 33/33, IV 37/37, SR2 4/4,
+SA 47/66 (47 of 62 verifiable). Tests 624 unit + 50 smoke; clippy 0; gate 397.

@@ -1003,6 +1003,7 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
                 | "mp"
                 | "singleplayer"
                 | "multiplayer"
+                | "samp" | "mta"
                 // Loader delivery for DirectX hooking mods (ENB, ReShade,
                 // dgVoodoo): a wrapper DLL and an injector are one choice.
                 | "wrapper"

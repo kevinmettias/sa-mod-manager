@@ -3806,3 +3806,10 @@ plan had only two subfolders); review needs-review and the profile are kept.
 RoSA Evolved is deferred: its story-mode and `(For SAMP)` multiplayer trees
 would install together, and platform-mode markers (SAMP/MTA) are not yet
 recognized as an install-mode choice; recorded rather than guessed.
+
+SA-MP and Multi Theft Auto folders are install-mode choices alongside FiveM and
+multiplayer, so a parenthesized `(For SAMP)` platform tree is a selectable
+option rather than a second install. RoSA Project Evolved was refreshed to the
+story-mode plan (review auto, profiles kept, dry run matches). SA reaches
+47/66 (47/62 verifiable); other profiles unchanged. Tests 624 unit + 50 smoke;
+clippy 0; gate 397.
