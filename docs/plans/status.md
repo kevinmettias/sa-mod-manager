@@ -4515,3 +4515,8 @@ without writing the profile or its separators (real IV: 36 matched, 0
 unmatched, surrounding export unchanged). The real MO2 round trip is
 byte-identical; the LOOT round trip is empty because the ordering catalog is
 SA-scoped. Tests 726 unit + 70 smoke; clippy 0; gate 395.
+
+`profile-show` now prints the online policy (`online : unspecified|
+single-player|online`), so the field the gate asks the owner to declare is
+visible where the profile is inspected. Real IV reads `online : unspecified`.
+Tests 726 unit + 71 smoke; clippy 0; gate 395.

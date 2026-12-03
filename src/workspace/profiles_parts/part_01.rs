@@ -415,6 +415,8 @@ pub(crate) fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<
     {
         println!("launcher: {launcher}");
     }
+    let online = crate::prelude::profile_online_policy(game_root, profile_name)?;
+    println!("online : {}", online.policy_name());
     if let Some(ignored) = profile
         .extra
         .get("ignore_files")

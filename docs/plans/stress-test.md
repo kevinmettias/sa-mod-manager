@@ -5666,3 +5666,14 @@ were byte-identical before and after, and the copy was deleted afterwards. A
 unit test covers matching, activation and ordering under a dry run.
 
 Tests 726 unit + 70 smoke; clippy 0; gate 395.
+
+### F248. The profile view hid the online policy the gate asks you to declare
+
+With the gate now raising undeclared policies (F246), `profile-show` listed the
+mods, variant, launcher and ignore/skip patterns — but not the online policy,
+so the owner could not confirm the field the gate was talking about. It now
+prints `online : unspecified|single-player|online` for every profile. Real IV
+reads `online : unspecified`; a smoke test covers the unspecified → online
+transition after `profile-online`.
+
+Tests 726 unit + 71 smoke; clippy 0; gate 395.
