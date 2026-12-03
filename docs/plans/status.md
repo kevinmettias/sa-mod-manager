@@ -3869,3 +3869,9 @@ The completion gate now names the remedy for a missing runtime file:
 root, while the game executable keeps a plain line. Verified on the SA gate's
 missing `d3d9.dll` (ethmods preset). Tests 626 unit + 53 smoke; clippy 0;
 gate 397.
+
+The gate's counts are now actionable: the inventory names the review-pending
+packages and the requirements line names who carries the most manual steps and
+with which tools, largest first. Verified on the SA profile (five review ids,
+SA DirectX 20 steps, HD CJ 6, SA Essentials 4). Tests unchanged; clippy 0;
+gate 397.

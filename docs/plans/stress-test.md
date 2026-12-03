@@ -3605,6 +3605,18 @@ writing over the executable. Real evidence: the SA gate now reads `missing:
 d3d9.dll (...) — install with bootstrap-install ...`; the completion-gate unit
 test asserts the command appears for its missing bootstrap root.
 
+### F149. The gate counted manual steps and reviews without naming them
+
+The completion gate reported "11 awaiting review" and "46 manual step(s)" but
+named no packages, so neither line was actionable. The inventory now lists the
+review-pending ids (first five) and the requirements line lists the packages
+carrying the most manual steps with their external tools, largest first. Real
+evidence: the SA gate now shows the five awaiting-review ids and
+`1527714240_sa_directx_2.0-final: 20 step(s) (manual placement)`, `HD CJ: 6
+step(s) (game saves, manual placement)`, `SA Essentials: 4 step(s) (game
+executable, manual placement)`. The completion-gate test asserts both evidence
+lists.
+
 ### Proposed. A roots-only refresh for live-folder mods
 
 The safe half is implemented (F147): a live folder that already backs a mod

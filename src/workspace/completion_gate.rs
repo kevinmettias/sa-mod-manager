@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
+    AppError, BTreeSet, Path, SavePolicyOverrides, Serialize, collect_declared_requirements,
     collect_bootstrap_plan, collect_profile_conflicts, latest_deploy_evidence, read_deploy_history,
     read_mod_config_json,
     resolve_save_policy, state_directory, unix_now,
@@ -110,7 +110,9 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         .collect();
     let disabled = profile.mods.len().saturating_sub(enabled.len());
     let mut review_pending = 0usize;
+    let mut pending: Vec<String> = Vec::new();
     let mut manual_steps = 0usize;
+    let mut manual: Vec<(usize, String, BTreeSet<String>)> = Vec::new();
     for entry in &enabled
     {
         let Ok(config) = read_mod_config_json(&entry.config) else
@@ -120,9 +122,23 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
         if config.review.as_deref() == Some("needs-review")
         {
             review_pending += 1;
+            pending.push(config.id.clone());
         }
         manual_steps += config.manual_payloads.len();
+        if !config.manual_payloads.is_empty()
+        {
+            let tools = config
+                .manual_payloads
+                .iter()
+                .map(|payload| payload.tool.clone())
+                .collect();
+            manual.push((config.manual_payloads.len(), config.id.clone(), tools));
+        }
     }
+    pending.sort();
+    manual.sort_by(|left, right| {
+        return right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1));
+    });
     items.push(GateItem {
         id: "inventory".to_string(),
         title: "Mods inventoried and classified".to_string(),
@@ -138,7 +154,11 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             "{} enabled, {disabled} disabled; {review_pending} awaiting review",
             enabled.len()
         ),
-        evidence: Vec::new(),
+        evidence: pending
+            .iter()
+            .take(5)
+            .map(|id| format!("awaiting review: {id}"))
+            .collect(),
     });
     items.push(GateItem {
         id: "requirements".to_string(),
@@ -152,7 +172,16 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
             GateStatus::Ok
         },
         detail: format!("{manual_steps} manual step(s) carried by enabled packages"),
-        evidence: Vec::new(),
+        evidence: manual
+            .iter()
+            .take(5)
+            .map(|(count, id, tools)| {
+                return format!(
+                    "{id}: {count} step(s) ({})",
+                    tools.iter().cloned().collect::<Vec<_>>().join(", ")
+                );
+            })
+            .collect(),
     });
 }
 
@@ -573,7 +602,19 @@ mod tests
                 .expect("item")
         };
         assert_eq!(item("inventory").status, GateStatus::Attention);
+        assert!(item("inventory")
+            .evidence
+            .iter()
+            .any(|line| line.contains("awaiting review: m")));
         assert_eq!(item("requirements").status, GateStatus::Attention);
+        assert!(
+            item("requirements")
+                .evidence
+                .iter()
+                .any(|line| line == "m: 1 step(s) (OpenIV)"),
+            "the gate names who carries the manual steps: {:?}",
+            item("requirements").evidence
+        );
         assert_eq!(item("runtime").status, GateStatus::Attention);
         assert!(item("runtime").detail.contains("1 missing"));
         assert!(
