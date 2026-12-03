@@ -5,7 +5,7 @@ mod names;
 mod report;
 mod state;
 
-pub(crate) use atomic::write_text_atomic;
+pub(crate) use atomic::{write_bytes_atomic, write_text_atomic};
 pub(crate) use escape::{escape_value, json_escape, unescape_value, unix_now};
 pub(crate) use files::{has_extension_equal_to, find_seven_zip, list_matching};
 pub(crate) use names::{
@@ -19,5 +19,6 @@ pub(crate) use names::{
 };
 pub(crate) use report::{extract_to_staging, print_report};
 pub(crate) use state::{
-    MAX_CONTROL_FILE_BYTES, package_id, read_capped, safe_name, safe_profile_name, state_directory,
+    MAX_CONTROL_FILE_BYTES, package_id, read_capped, safe_name, safe_profile_name,
+    state_directory, strip_utf8_bom,
 };

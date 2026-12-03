@@ -9,6 +9,14 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// truncated control file (profile, mod config, import manifest).
 pub(crate) fn write_text_atomic(path: &Path, text: &str) -> Result<(), AppError>
 {
+    return write_bytes_atomic(path, text.as_bytes());
+}
+
+/// Byte-level form of [`write_text_atomic`] for content that is not UTF-8:
+/// legacy Windows code-page configs and presets written back in the encoding
+/// they were read in.
+pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), AppError>
+{
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -23,7 +31,7 @@ pub(crate) fn write_text_atomic(path: &Path, text: &str) -> Result<(), AppError>
     {
         let mut file = fs::File::create(&temp)
             .with_context(|| format!("create temp file {}", temp.display()))?;
-        file.write_all(text.as_bytes())?;
+        file.write_all(bytes)?;
         file.sync_all()?;
     }
     return match replace_file(&temp, path)
@@ -86,6 +94,23 @@ fn replace_file(temp: &Path, destination: &Path) -> io::Result<()>
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn writes_non_utf8_bytes_unchanged()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-atomic-bytes-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let path = root.join("enbseries.ini");
+        // 0xE7 is "ç" in Windows-1252 and invalid on its own as UTF-8.
+        let bytes = [b'[', b'a', b']', b'\r', b'\n', b'k', b'=', 0xE7_u8];
+        write_bytes_atomic(&path, &bytes).expect("write bytes");
+        assert_eq!(fs::read(&path).expect("read back"), bytes);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn writes_and_replaces_atomically()

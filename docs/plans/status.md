@@ -4026,3 +4026,11 @@ Patch application now preserves Windows line endings: a CRLF config stays CRLF
 (with or without a final newline) instead of being silently converted to LF.
 Verified on the real FusionFix ini (all 35 CRLF endings and value spacing
 kept). Tests 654 unit + 61 smoke; clippy 0; gate 397.
+
+Legacy-encoded presets now work end to end: `preset diff`, `inspect`, `mix`,
+`mix-plan` and `export-patches`, plus the profile-level mix/diff paths, read
+through `read_preset_document` (UTF-8, UTF-16 BOMs, Windows-1252 fallback) and
+the mix writers keep the base document's code page via `encode_text` and the
+new `write_bytes_atomic`. A cp1252 fixture (`Animacção`, bytes `0xE7 0xE3`)
+diffs, mixes and round-trips byte-for-byte with its CRLF endings. Tests 656
+unit + 62 smoke; clippy 0; gate 397.

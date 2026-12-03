@@ -1,11 +1,8 @@
 use crate::planning::{
     IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, build_content_index,
-    locate_source_for_target, parse_preset, selected_mix_patches,
+    locate_source_for_target, parse_preset, read_preset_document, selected_mix_patches,
 };
-use crate::prelude::{
-    AppError, AddProfilePatch, MAX_CONTROL_FILE_BYTES, add_profile_patch, normalize_path,
-    read_capped,
-};
+use crate::prelude::{AppError, AddProfilePatch, add_profile_patch, normalize_path};
 use crate::workspace::compose::profile_mods;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -74,8 +71,8 @@ pub(crate) fn mix_profile_preset(
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
     let overlay_source = source_for(&by_id, &overlay_id, &target)?;
-    let base_text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
-    let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+    let base_text = read_preset_document(&base_source)?.text;
+    let overlay_text = read_preset_document(&overlay_source)?.text;
     let overlay_entries = parse_preset(&overlay_text);
     let (patches, unmatched_selectors) = selected_mix_patches(&base_text, &overlay_entries, selectors);
     let outcome = apply_line_patches(&base_text, &patches);
@@ -238,14 +235,14 @@ pub(crate) fn mix_profile_preset_plan(
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
-    let mut text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
+    let mut text = read_preset_document(&base_source)?.text;
     let mut recipes = Vec::new();
     let mut recorded: Vec<LinePatch> = Vec::new();
     for pick in request.picks
     {
         let overlay_id = resolve_overlay_provider(&entry.providers, &target, Some(&pick.from))?;
         let overlay_source = source_for(&by_id, &overlay_id, &target)?;
-        let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+        let overlay_text = read_preset_document(&overlay_source)?.text;
         let overlay_entries = parse_preset(&overlay_text);
         let (patches, unmatched_selectors) =
             selected_mix_patches(&text, &overlay_entries, &pick.only);
@@ -378,8 +375,8 @@ pub(crate) fn diff_profile_preset(
         .collect();
     let base_source = source_for(&by_id, &base_mod, &target)?;
     let overlay_source = source_for(&by_id, &overlay_mod, &target)?;
-    let base_text = read_capped(&base_source, MAX_CONTROL_FILE_BYTES)?;
-    let overlay_text = read_capped(&overlay_source, MAX_CONTROL_FILE_BYTES)?;
+    let base_text = read_preset_document(&base_source)?.text;
+    let overlay_text = read_preset_document(&overlay_source)?.text;
     let overlay_entries = parse_preset(&overlay_text);
     return Ok(PresetProfileDifference {
         target,

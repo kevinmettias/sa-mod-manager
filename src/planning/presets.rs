@@ -1,7 +1,10 @@
 use crate::planning::patches::{
     LinePatch, PatchOperation, apply_line_patches, parse_profile_patches,
 };
-use crate::prelude::{AppError, MAX_CONTROL_FILE_BYTES, read_capped};
+use crate::prelude::{
+    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, TextEncoding,
+    decode_text_with_encoding, fs, read_capped, strip_utf8_bom,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -84,10 +87,42 @@ fn split_setting(line: &str) -> Option<(&str, &str)>
 }
 
 /// Read and parse a configuration file.
+/// A configuration document plus the encoding it was stored in, so a mix can
+/// be written back in the same code page instead of silently becoming UTF-8.
+pub(crate) struct PresetDocument
+{
+    pub(crate) text: String,
+    pub(crate) encoding: TextEncoding,
+}
+
+/// Read a preset/config document as text, decoding legacy Windows code pages
+/// (ENB/ReShade presets are commonly cp1252) and stripping a UTF-8 BOM.
+pub(crate) fn read_preset_document(path: &Path) -> Result<PresetDocument, AppError>
+{
+    use std::io::Read;
+    let file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.take(MAX_CONTROL_FILE_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("read {}", path.display()))?;
+    if bytes.len() as u64 > MAX_CONTROL_FILE_BYTES
+    {
+        return Err(AppError::Usage(format!(
+            "{} is larger than the {MAX_CONTROL_FILE_BYTES}-byte limit for a preset; refusing to read it",
+            path.display()
+        )));
+    }
+    let (text, encoding) = decode_text_with_encoding(&bytes);
+    return Ok(PresetDocument {
+        text: strip_utf8_bom(text),
+        encoding,
+    });
+}
+
 pub(crate) fn inspect_preset(path: &Path) -> Result<Vec<PresetEntry>, AppError>
 {
-    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
-    return Ok(parse_preset(&text));
+    let document = read_preset_document(path)?;
+    return Ok(parse_preset(&document.text));
 }
 
 /// A mix of two configuration documents: the base text with the selected
@@ -761,6 +796,36 @@ mod diff_tests
             document["picks"][1].get("only").is_none(),
             "empty only is omitted"
         );
+    }
+
+    #[test]
+    fn a_legacy_code_page_preset_reads_and_reencodes_unchanged()
+    {
+        use crate::prelude::fs;
+        use crate::prelude::encode_text;
+        let dir = std::env::temp_dir().join(format!(
+            "sa-mod-manager-preset-encoding-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).expect("create fixture");
+        let path = dir.join("enbseries.ini");
+        let mut bytes = b"[GENERAL]\r\nName=Animac".to_vec();
+        bytes.extend_from_slice(&[0xE7, 0xE3]);
+        bytes.extend_from_slice(b"o\r\nKey=1\r\n");
+        fs::write(&path, &bytes).expect("write fixture");
+        let document = read_preset_document(&path).expect("read legacy preset");
+        assert_eq!(document.encoding, TextEncoding::Windows1252);
+        assert!(document.text.contains("Animacção"), "{}", document.text);
+        assert!(
+            document.text.contains("\r\n"),
+            "line endings survive decoding"
+        );
+        assert_eq!(
+            encode_text(&document.text, document.encoding),
+            bytes,
+            "re-encoding reproduces the original bytes"
+        );
+        fs::remove_dir_all(&dir).expect("remove fixture");
     }
 
     #[test]

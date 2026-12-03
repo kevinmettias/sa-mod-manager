@@ -193,6 +193,65 @@ fn preset_mix_plan_takes_settings_from_several_presets()
 
 
 #[test]
+fn preset_mix_preserves_a_legacy_code_page_base()
+{
+    // ENB/ReShade presets are often saved in Windows-1252. Reading them as
+    // UTF-8 failed outright; mixing must both accept them and write the output
+    // back in the same code page rather than silently turning it into UTF-8.
+    let root = temp_root("preset-cp1252");
+    let base = root.join("enbseries.ini");
+    let mut base_bytes = b"[GENERAL]\r\nName=Animac".to_vec();
+    base_bytes.push(0xE7);
+    base_bytes.push(0xE3);
+    base_bytes.extend_from_slice(b"o\r\nKey=1\r\n");
+    fs::write(&base, &base_bytes).expect("write base fixture");
+    let overlay = root.join("overlay.ini");
+    fs::write(&overlay, "[GENERAL]\nKey=2\n").expect("write overlay fixture");
+
+    let difference = run(
+        &root,
+        &[
+            "preset",
+            "diff",
+            base.to_str().expect("base path"),
+            overlay.to_str().expect("overlay path"),
+        ],
+    );
+    assert!(
+        String::from_utf8_lossy(&difference.stdout).contains("Key"),
+        "a legacy code page diagnosis still diffs: {}",
+        String::from_utf8_lossy(&difference.stdout)
+    );
+
+    let output = run(
+        &root,
+        &[
+            "preset",
+            "mix",
+            base.to_str().expect("base path"),
+            overlay.to_str().expect("overlay path"),
+            "--output",
+            "mixed.ini",
+            "--only",
+            "GENERAL/Key",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("applied: 1"));
+    let mixed = fs::read(root.join("mixed.ini")).expect("read mixed bytes");
+    assert!(
+        mixed
+            .windows(2)
+            .any(|pair| pair == [0xE7, 0xE3]),
+        "the cp1252 bytes survive the mix: {mixed:02X?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&mixed).contains("Key=2"),
+        "the selected setting is applied"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn preset_mix_profile_records_chosen_overlay_values_as_patches()
 {
     let root = temp_root("preset-mix-profile");

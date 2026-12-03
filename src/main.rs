@@ -64,7 +64,7 @@ mod prelude
         read_mod_config_json,
         package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
         read_profile_json, read_text_any_encoding, read_text_keeping_lines,
-        decode_text_with_encoding, encode_text,
+        TextEncoding, decode_text_with_encoding, encode_text,
         write_package_manifest,
         config_lines_unique_to, lines_unique_to, pair_lines_by_key, ExtractBudget, LineAt, LinePair,
     };
@@ -90,7 +90,7 @@ mod prelude
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
         apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
-        mix_presets, preset_mix_plan_document, read_preset_mix_plan, PresetDifference,
+        mix_presets, preset_mix_plan_document, read_preset_document, read_preset_mix_plan, PresetDifference,
         PresetMixPlanPick, PresetValueAt, preset_patch_document,
         parse_profile_patches,
     };
@@ -104,8 +104,8 @@ mod prelude
         is_legal_document_name, is_uninstall_path,
         json_escape, list_matching, normalize_path, option_family_root, option_tree_lines,
         package_id, print_report, file_stem, name_words,
-        read_capped, safe_name, safe_profile_name,
-        state_directory, unescape_value, unix_now, write_text_atomic,
+        read_capped, safe_name, safe_profile_name, strip_utf8_bom,
+        state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,

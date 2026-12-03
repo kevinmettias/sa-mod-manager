@@ -4018,6 +4018,30 @@ CRLF with and without a final newline.
 
 Tests 654 unit + 61 smoke; clippy 0; gate 397.
 
+### F170. A legacy code-page preset could not be read or mixed
+
+`preset diff`, `inspect`, `mix`, `mix-plan` and `export-patches` read the base
+file with `read_capped`, which decodes as UTF-8 and refuses anything else.
+ENB/ReShade presets are commonly written in Windows-1252 (the same code page
+issue F162 fixed for readmes), so a real preset with an accented shader name
+failed with `is not valid UTF-8`; and even a lossy read would have written the
+mixed result back as UTF-8, silently changing the file's code page.
+
+`read_preset_document` now decodes with the shared `decode_text_with_encoding`
+fallback (UTF-8, UTF-16 BOMs, Windows-1252), strips a UTF-8 BOM and enforces the
+`MAX_CONTROL_FILE_BYTES` cap, returning the text together with its encoding.
+`preset mix` and `mix-plan` write the output with `encode_text` in the base
+document's encoding through the new `write_bytes_atomic`; `diff`,
+`export-patches` and the profile-level mix/diff paths read providers the same
+way. JSON outputs (patch documents, saved plans, reports) stay UTF-8 text.
+
+Verified on a cp1252 fixture (`Name=Animacção`, bytes `0xE7 0xE3`): diff
+succeeds, the mix applies the selected key and the output keeps the original
+bytes and CRLF endings. A unit test round-trips decode → `encode_text` to the
+exact source bytes; a smoke test drives the binary end to end.
+
+Tests 656 unit + 62 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a
