@@ -5257,3 +5257,23 @@ still match their stored configs, CityLights `review: needs-review` and SR2
 `review: approved` preserved.
 
 Tests 712 unit + 69 smoke; clippy 0; gate 395.
+
+### F228. An artifact named without an extension had no requirement target
+
+CityLights' last unknown-target requirement says "download the updated custom
+**gameconfig file** by it's respected author" — no extension, so the dotted
+file fallback could not name it and the insight stayed `unknown target`.
+Requirement targets now also take the noun before the word `file` (skipping
+adjectives such as `custom`/`updated`/`the`): the stored insight reads
+`dependency requirement: gameconfig file`.
+
+While refreshing the affected mods, a merge-behavior detail surfaced: a mod
+refreshed with a plain re-import keeps analysis notes recorded before the
+`generated_notes` snapshot existed (the merge protects possible hand edits), so
+the stale insights survived even though fresh analysis no longer produced
+them. Re-importing with `--refresh-roots` adopts the fresh set outright when
+the roots already match. Mobile Font, CityLights and the SR2 Gentlemen package
+were cleaned this way; their reviews (`auto`, `needs-review`, `approved`) and
+profile membership were preserved, and no roots changed.
+
+Tests 712 unit + 69 smoke; clippy 0; gate 395.

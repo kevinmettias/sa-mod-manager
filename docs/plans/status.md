@@ -4390,3 +4390,10 @@ installer menus are generic guidance, not copies: CityLights dropped 5 → 0 cop
 warnings and SR2 now keeps only its real tools root. Both were refreshed with
 roots matching and reviews preserved. Tests 712 unit + 69 smoke; clippy 0;
 gate 395.
+
+A requirement for an artifact without an extension now takes the noun before
+"file" (CityLights: `gameconfig file`, was unknown). Legacy notes from before
+`generated_notes` survive a plain re-import by design; `--refresh-roots` adopts
+the fresh analysis set when roots match, which cleaned Mobile Font, CityLights
+and SR2 Gentlemen with reviews and membership preserved. Tests 712 unit + 69
+smoke; clippy 0; gate 395.

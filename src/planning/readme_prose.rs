@@ -123,7 +123,9 @@ pub(crate) fn is_requirement_advice(line: &str) -> bool
 /// trailing state word ("installed") is not part of the name.
 pub(crate) fn requirement_target_from_raw(raw: &str) -> Option<String>
 {
-    return requirement_tool_from_raw(raw).or_else(|| file_name_in_requirement_line(raw));
+    return requirement_tool_from_raw(raw)
+        .or_else(|| file_name_in_requirement_line(raw))
+        .or_else(|| file_noun_in_requirement_line(raw));
 }
 
 fn requirement_tool_from_raw(raw: &str) -> Option<String>
@@ -236,6 +238,35 @@ fn is_trailing_requirement_noise(word: &str) -> bool
 const REQUIREMENT_FILE_EXTENSIONS: [&str; 12] = [
     "xml", "meta", "ini", "dat", "ide", "ipl", "dll", "asi", "rpf", "img", "cfg", "txt",
 ];
+
+/// A named artifact without an extension ("download the updated custom
+/// gameconfig file") still names what to obtain: the noun before `file`.
+fn file_noun_in_requirement_line(raw: &str) -> Option<String>
+{
+    const ADJECTIVES: [&str; 10] = [
+        "custom", "updated", "new", "old", "other", "this", "that", "the", "a", "an",
+    ];
+    let words: Vec<&str> = raw.split_whitespace().collect();
+    for pair in words.windows(2)
+    {
+        let next = pair[1]
+            .trim_matches(|character: char| !character.is_alphanumeric())
+            .to_ascii_lowercase();
+        if next != "file"
+        {
+            continue;
+        }
+        let candidate = pair[0].trim_matches(|character: char| {
+            !character.is_alphanumeric() && character != '-' && character != '_'
+        });
+        let lower = candidate.to_ascii_lowercase();
+        if candidate.len() >= 4 && !ADJECTIVES.contains(&lower.as_str())
+        {
+            return Some(format!("{candidate} file"));
+        }
+    }
+    return None;
+}
 
 fn file_name_in_requirement_line(raw: &str) -> Option<String>
 {
@@ -477,6 +508,14 @@ mod tests
             requirement_target_from_raw("languages that need ?, download the other on mixmods"),
             None,
             "a redirect verb is not a named requirement"
+        );
+        assert_eq!(
+            requirement_target_from_raw(
+                "you will need to either edit the new one or download the updated custom gameconfig file by its author"
+            )
+            .as_deref(),
+            Some("gameconfig file"),
+            "an artifact named without an extension is still the target"
         );
     }
 
