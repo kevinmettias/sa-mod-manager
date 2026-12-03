@@ -4,7 +4,8 @@ use crate::planning::{
 };
 use crate::prelude::{
     AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, read_capped,
-    read_mod_config_json, read_profile_json, state_directory, write_text_atomic,
+    read_mod_config_json, read_profile_json, read_text_any_encoding_capped, state_directory,
+    write_text_atomic,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -266,7 +267,13 @@ pub(crate) fn list_profile_configs(
         let Some(source) = locate_source_for_target(indexed, &entry.target) else {
             continue;
         };
-        let Ok(text) = read_capped(&source, MAX_CONTROL_FILE_BYTES) else {
+        // A legacy code-page config (ENB/ReShade presets are commonly cp1252)
+        // still has settings to remix; decoding it must not drop it from the
+        // list the way a UTF-8-only read did.
+        let Ok((text, _encoding)) =
+            read_text_any_encoding_capped(&source, MAX_CONTROL_FILE_BYTES)
+        else
+        {
             continue;
         };
         let settings = parse_preset(&text).len();

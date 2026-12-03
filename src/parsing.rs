@@ -39,5 +39,5 @@ pub(crate) use text_diff::{
 };
 pub(crate) use text_encoding::{
     TextEncoding, decode_text_with_encoding, encode_text, read_text_any_encoding,
-    read_text_keeping_lines,
+    read_text_any_encoding_capped, read_text_keeping_lines,
 };

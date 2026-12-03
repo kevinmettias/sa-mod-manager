@@ -190,6 +190,32 @@ pub(crate) fn read_text_any_encoding(path: &Path) -> String
     return decode_text(&bytes);
 }
 
+/// Read a text file with its detected encoding, refusing anything over `limit`
+/// bytes before it reaches memory, and stripping a UTF-8 BOM. The encoding is
+/// returned so an edit can be written back the way the file was stored; callers
+/// that only inspect the text can ignore it.
+pub(crate) fn read_text_any_encoding_capped(
+    path: &Path,
+    limit: u64,
+) -> Result<(String, TextEncoding), AppError>
+{
+    use std::io::Read;
+    let file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("read {}", path.display()))?;
+    if bytes.len() as u64 > limit
+    {
+        return Err(AppError::Usage(format!(
+            "{} is larger than the {limit}-byte limit for a text document; refusing to read it",
+            path.display()
+        )));
+    }
+    let (text, encoding) = decode_text_with_encoding(&bytes);
+    return Ok((strip_utf8_bom(text), encoding));
+}
+
 pub(crate) fn read_text_keeping_lines(path: &Path) -> String
 {
     let Ok(bytes) = fs::read(path) else {
@@ -206,6 +232,28 @@ mod tests
     fn utf16le_bom(text: &str) -> Vec<u8>
     {
         encode_text(text, TextEncoding::Utf16LeBom)
+    }
+
+    #[test]
+    fn a_capped_read_keeps_the_encoding_and_refuses_oversize_files()
+    {
+        let dir = std::env::temp_dir().join(format!(
+            "sa-mod-manager-encoding-read-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).expect("create fixture");
+        let path = dir.join("enbseries.ini");
+        let mut bytes = b"[GENERAL]\r\nName=Animac".to_vec();
+        bytes.extend_from_slice(&[0xE7, 0xE3]);
+        bytes.extend_from_slice(b"o\r\n");
+        fs::write(&path, &bytes).expect("write fixture");
+        let (text, encoding) =
+            read_text_any_encoding_capped(&path, 4096).expect("read capped text");
+        assert_eq!(encoding, TextEncoding::Windows1252);
+        assert!(text.contains("Animacção"), "{text}");
+        let error = read_text_any_encoding_capped(&path, 4).expect_err("over the cap");
+        assert!(format!("{error}").contains("refusing to read"), "{error}");
+        fs::remove_dir_all(&dir).expect("remove fixture");
     }
 
     #[test]

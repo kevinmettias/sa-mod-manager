@@ -4034,3 +4034,10 @@ the mix writers keep the base document's code page via `encode_text` and the
 new `write_bytes_atomic`. A cp1252 fixture (`Animacção`, bytes `0xE7 0xE3`)
 diffs, mixes and round-trips byte-for-byte with its CRLF endings. Tests 656
 unit + 62 smoke; clippy 0; gate 397.
+
+Legacy-encoded configs now appear in the composition list: a capped decode
+(`read_text_any_encoding_capped`) is the single encoding-aware read behind both
+preset documents and `configs`. On the real SA profile the list grew 123 → 128,
+recovering Atmosphere's `Enhance ParticleTXD.ini` (42 settings), the ethmods
+`enbeffectprepass.fx.ini` (2), Ladders (100) and `FirstPerson.cfg` (1) — all
+previously skipped as non-UTF-8. Tests 657 unit + 62 smoke; clippy 0; gate 397.

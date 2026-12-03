@@ -4043,6 +4043,27 @@ exact source bytes; a smoke test drives the binary end to end.
 
 Tests 656 unit + 62 smoke; clippy 0; gate 397.
 
+### F171. Five real configs were missing from the composition list
+
+`configs` (the list a compose/mix picks from) read each provider's copy with
+`read_capped`, which decodes as UTF-8 only. Any config saved in a legacy code
+page was silently skipped by `let Ok(text) = … else { continue }`. A sweep of
+the SA library found 90 non-UTF-8 text files, several of them live configs:
+`enbeffectprepass.fx.ini` (ethmods graphics preset), Atmosphere Interface's
+`Enhance ParticleTXD.ini`, `Ladders - Subir escadas`' ini and
+`FirstPerson.cfg`. The profile listed 123 configs and omitted all five.
+
+The capped decode now lives in one general helper,
+`read_text_any_encoding_capped(path, limit)`, which detects the encoding,
+strips a UTF-8 BOM and refuses an oversize file before it reaches memory.
+`read_preset_document` delegates to it (keeping the encoding for write-back,
+F170), and `list_profile_configs` uses it, so a legacy-encoded config lists
+with its setting count. Verified on the real SA profile: 123 → 128 configs,
+the five new entries reporting 42, 1, 2, 42 and 100 settings. A unit test
+covers decode + cap; the workbench smoke test now includes a cp1252 config.
+
+Tests 657 unit + 62 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

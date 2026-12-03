@@ -2,8 +2,8 @@ use crate::planning::patches::{
     LinePatch, PatchOperation, apply_line_patches, parse_profile_patches,
 };
 use crate::prelude::{
-    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, TextEncoding,
-    decode_text_with_encoding, fs, read_capped, strip_utf8_bom,
+    AppError, MAX_CONTROL_FILE_BYTES, TextEncoding, read_capped,
+    read_text_any_encoding_capped,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,7 +86,6 @@ fn split_setting(line: &str) -> Option<(&str, &str)>
     return Some((key, value.trim()));
 }
 
-/// Read and parse a configuration file.
 /// A configuration document plus the encoding it was stored in, so a mix can
 /// be written back in the same code page instead of silently becoming UTF-8.
 pub(crate) struct PresetDocument
@@ -99,24 +98,8 @@ pub(crate) struct PresetDocument
 /// (ENB/ReShade presets are commonly cp1252) and stripping a UTF-8 BOM.
 pub(crate) fn read_preset_document(path: &Path) -> Result<PresetDocument, AppError>
 {
-    use std::io::Read;
-    let file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
-    let mut bytes = Vec::new();
-    file.take(MAX_CONTROL_FILE_BYTES.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .with_context(|| format!("read {}", path.display()))?;
-    if bytes.len() as u64 > MAX_CONTROL_FILE_BYTES
-    {
-        return Err(AppError::Usage(format!(
-            "{} is larger than the {MAX_CONTROL_FILE_BYTES}-byte limit for a preset; refusing to read it",
-            path.display()
-        )));
-    }
-    let (text, encoding) = decode_text_with_encoding(&bytes);
-    return Ok(PresetDocument {
-        text: strip_utf8_bom(text),
-        encoding,
-    });
+    let (text, encoding) = read_text_any_encoding_capped(path, MAX_CONTROL_FILE_BYTES)?;
+    return Ok(PresetDocument { text, encoding });
 }
 
 pub(crate) fn inspect_preset(path: &Path) -> Result<Vec<PresetEntry>, AppError>
@@ -688,6 +671,7 @@ defaultcameraangleintlad=0
 mod diff_tests
 {
     use super::*;
+    use crate::prelude::fs;
 
     #[test]
     fn diff_lists_only_differing_settings_with_both_sides()
@@ -801,7 +785,6 @@ mod diff_tests
     #[test]
     fn a_legacy_code_page_preset_reads_and_reencodes_unchanged()
     {
-        use crate::prelude::fs;
         use crate::prelude::encode_text;
         let dir = std::env::temp_dir().join(format!(
             "sa-mod-manager-preset-encoding-{}",

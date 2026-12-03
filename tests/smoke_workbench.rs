@@ -156,6 +156,14 @@ fn configs_lists_key_value_configs_with_setting_counts()
         .expect("write config");
         configs.push(config_path);
     }
+    // A config saved in a legacy Windows code page (ENB/ReShade presets are
+    // commonly cp1252) still has settings to remix; a UTF-8-only read used to
+    // drop it from this list silently.
+    let legacy = root.join("sources").join("alpha").join("legacy.ini");
+    let mut legacy_bytes = b"[S]\r\nKey=pre".to_vec();
+    legacy_bytes.push(0xE7);
+    legacy_bytes.extend_from_slice(b"\r\nOther=1\r\n");
+    fs::write(&legacy, &legacy_bytes).expect("write legacy fixture");
     let profile = serde_json::json!({
         "version": 1,
         "name": "configs",
@@ -175,7 +183,7 @@ fn configs_lists_key_value_configs_with_setting_counts()
     let listed: serde_json::Value =
         serde_json::from_slice(&listed.stdout).expect("parse configs");
     let entries = listed.as_array().expect("configs list");
-    assert_eq!(entries.len(), 2);
+    assert_eq!(entries.len(), 3);
     let settings = entries
         .iter()
         .find(|entry| entry["target"] == "settings.ini")
@@ -193,6 +201,11 @@ fn configs_lists_key_value_configs_with_setting_counts()
         .find(|entry| entry["target"] == "extra.cfg")
         .expect("extra.cfg listed");
     assert_eq!(extra["settings"], 2);
+    let legacy = entries
+        .iter()
+        .find(|entry| entry["target"] == "legacy.ini")
+        .expect("a cp1252 config is still listed");
+    assert_eq!(legacy["settings"], 2);
 
     let alpha_only = run(
         &root,
@@ -202,7 +215,7 @@ fn configs_lists_key_value_configs_with_setting_counts()
     );
     let alpha_only: serde_json::Value =
         serde_json::from_slice(&alpha_only.stdout).expect("parse alpha configs");
-    assert_eq!(alpha_only.as_array().expect("alpha list").len(), 1);
+    assert_eq!(alpha_only.as_array().expect("alpha list").len(), 2);
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
