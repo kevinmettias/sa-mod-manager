@@ -207,7 +207,7 @@ pub(crate) fn encode_text_strict(
 pub(crate) fn decode_text(bytes: &[u8]) -> String
 {
     let (decoded, _) = decode_text_with_encoding(bytes);
-    return decoded
+    return strip_utf8_bom(decoded)
         .chars()
         .filter(|character| !character.is_control())
         .collect::<String>()
@@ -221,7 +221,7 @@ pub(crate) fn decode_text(bytes: &[u8]) -> String
 pub(crate) fn decode_text_keeping_lines(bytes: &[u8]) -> String
 {
     let (decoded, _) = decode_text_with_encoding(bytes);
-    let decoded = decoded.replace("\r\n", "\n");
+    let decoded = strip_utf8_bom(decoded).replace("\r\n", "\n");
     return decoded
         .chars()
         .filter(|character| *character == '\n' || *character == '\t' || !character.is_control())
@@ -278,6 +278,18 @@ mod tests
     fn utf16le_bom(text: &str) -> Vec<u8>
     {
         encode_text(text, TextEncoding::Utf16LeBom)
+    }
+
+    #[test]
+    fn a_utf8_bom_is_not_part_of_inspected_text_but_round_trips_on_write()
+    {
+        let bytes = b"\xef\xbb\xbf[SECTION]\nKey=1\n";
+        assert_eq!(decode_text_keeping_lines(bytes), "[SECTION]\nKey=1\n");
+        assert_eq!(decode_text(bytes), "[SECTION]Key=1", "control chars collapse");
+        // The raw decoder keeps the mark so a patch writer can put it back.
+        let (raw, encoding) = decode_text_with_encoding(bytes);
+        assert!(raw.starts_with('\u{feff}'));
+        assert_eq!(encode_text(&raw, encoding), bytes);
     }
 
     #[test]

@@ -530,3 +530,66 @@ fn conflicts_label_protected_targets_a_run_never_copies()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_utf8_bom_does_not_reach_the_conflict_diff()
+{
+    // Real Windows configs are sometimes saved with a UTF-8 BOM. The line
+    // comparison must not treat the mark as part of the first section or key.
+    let root = temp_root("conflict-bom");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source_a = root.join("sources").join("a");
+    let source_b = root.join("sources").join("b");
+    fs::create_dir_all(source_a.join("payload")).expect("create source");
+    fs::create_dir_all(source_b.join("payload")).expect("create source");
+    fs::write(
+        source_a.join("payload").join("settings.ini"),
+        b"\xef\xbb\xbf[GENERAL]\nQuality=1\n",
+    )
+    .expect("write payload");
+    fs::write(
+        source_b.join("payload").join("settings.ini"),
+        b"[GENERAL]\nQuality=2\n",
+    )
+    .expect("write payload");
+    write_mod_config(&root, "a", &source_a, "modloader/shared", "modloader");
+    write_mod_config(&root, "b", &source_b, "modloader/shared", "modloader");
+    let config_a = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("a")
+        .join("mod.json");
+    let config_b = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("b")
+        .join("mod.json");
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "bom",
+        "game_root": root.display().to_string(),
+        "mods": [
+            {"id": "a", "enabled": true, "load_order": 100, "config": config_a.display().to_string()},
+            {"id": "b", "enabled": true, "load_order": 200, "config": config_b.display().to_string()},
+        ]
+    });
+    fs::write(
+        root.join(".sa-mod-manager").join("profiles").join("bom.json"),
+        serde_json::to_string_pretty(&profile).expect("serialize profile"),
+    )
+    .expect("write profile");
+    let game = root.to_str().expect("fixture path");
+
+    let printed = run(&root, &["conflicts", "bom", "--game", game, "--diff"]);
+    let printed = String::from_utf8_lossy(&printed.stdout);
+    assert!(
+        printed.contains("override `GENERAL/Quality`"),
+        "the BOM must not break section/key pairing: {printed}"
+    );
+    assert!(
+        !printed.contains('\u{feff}'),
+        "the mark never reaches the report: {printed}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

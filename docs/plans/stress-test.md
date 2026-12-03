@@ -4374,6 +4374,24 @@ one.
 
 Tests 668 unit + 66 smoke; clippy 0; gate 397.
 
+### F187. A UTF-8 BOM corrupted the first line of an inspected config
+
+`decode_text_keeping_lines` (conflict diffs) and `decode_text` (readme text,
+doctor build ids) kept a UTF-8 BOM as a leading U+FEFF. A BOM'd config's first
+`[Section]` header then failed to parse, putting the first block in the previous
+(nonexistent) section, and a BOM'd first key did not pair with the same key in a
+provider whose copy lacked the mark. The corpus has five such configs (four
+SA_DirectX `modloader/.data/config.ini` option copies and GTA V
+`AddonSpawner/settings_general.ini`).
+
+The inspection helpers now strip a leading UTF-8 BOM; the raw decoder still
+keeps it, so the patch writer re-encodes a BOM'd file with its mark intact. A
+smoke fixture pairs a BOM'd `[GENERAL] Quality` line with an unmarked one and
+asserts one `GENERAL/Quality` override with no BOM in the report; a unit test
+covers decode stripping and byte-exact re-encoding.
+
+Tests 669 unit + 67 smoke; clippy 0; gate 397.
+
 ### SA audit. SA Essentials refreshed; Atmosphere config destination answered
 
 SA Essentials' fresh plan uses the same destinations as the stored plan with a

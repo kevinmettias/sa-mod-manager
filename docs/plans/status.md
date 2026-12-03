@@ -4148,3 +4148,8 @@ real GTA V root it reports the empty folder left by the failed encrypted
 import; kept libraries with `import.json` and the other game roots report
 nothing. It only reports; the owner decides whether to remove it. Tests 668 unit
 + 66 smoke; clippy 0; gate 397.
+
+A UTF-8 BOM no longer corrupts the first inspected line: conflict diffs and
+readme/build-id text strip the mark while the raw decoder keeps it so a patch
+writer re-encodes the file byte-identically. Five real configs in the corpus
+carry a BOM. Tests 669 unit + 67 smoke; clippy 0; gate 397.
