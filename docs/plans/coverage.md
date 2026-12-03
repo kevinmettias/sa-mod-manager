@@ -16,18 +16,19 @@ support bundle embeds the same report as `gate.json`. Status meanings: `ok`,
 | Game | Profile | ok | attention | blocked | manual | unknown | Notes |
 |---|---|---|---|---|---|---|---|
 | GTA San Andreas | stress-test | 3 | 4 | 1 | 3 | 0 | 65 enabled, 6 awaiting review, 44 manual steps, 6 bootstrap roots, 1 conflict; deploy+restore recorded |
-| GTA IV / EFLC | stress-test | 2 | 4 | 1 | 3 | 1 | review-gated img-packs block preflight; runtime layers by hand |
-| GTA V | stress-test | 3 | 3 | 1 | 3 | 1 | review-gated packages; OpenIV steps manual |
-| Saints Row 2 | stress-test | 5 | 2 | 0 | 3 | 1 | Juiced/runtime checks drive attention; no blockers |
-| Saints Row 3 (original) | stress-test | 6 | 1 | 0 | 3 | 1 | small profile; runtime/bootstrap layer is the attention item |
+| GTA IV / EFLC | stress-test | 3 | 4 | 1 | 3 | 0 | review-gated img-packs block preflight; runtime layers by hand; deploy+restore recorded |
+| GTA V | stress-test | 4 | 3 | 1 | 3 | 0 | review-gated packages; OpenIV steps manual; deploy+restore recorded |
+| Saints Row 2 | stress-test | 6 | 2 | 0 | 3 | 0 | Juiced/runtime checks drive attention; no blockers; deploy+restore recorded |
+| Saints Row 3 (original) | stress-test | 7 | 1 | 0 | 3 | 0 | small profile; runtime/bootstrap layer is the attention item; deploy+restore recorded |
 
-`unknown` is deploy/restore. Deploy history now records a `prepared` event on
-every materialization and a `rolled-back` event on every successful rollback
-(cleanup or launch rollback), so a paired transaction counts as evidence. SA
-was refreshed with a real prepare/cleanup after this landed; the other fixtures
-still show `unknown` because their earlier probes predate the history. The
-three `manual` items stay manual until the owner validates sessions, fixtures
-and the unsupported list — the manager must not fabricate those verdicts.
+Deploy/restore is now evidenced for all five installs: each was prepared and
+cleaned up live after the history landed, recording a paired
+`prepared`/`rolled-back` transaction, so the deploy item reads `ok` everywhere
+and `unknown` is zero. The probes restored the trees (GTA V root back to 51
+files, all executables present), and their journals and backup sets were
+removed. The three `manual` items stay manual until the owner validates
+sessions, fixtures and the unsupported list — the manager must not fabricate
+those verdicts.
 
 ## Gate contents
 

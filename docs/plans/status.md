@@ -3041,3 +3041,13 @@ evidence: prepare-run + cleanup-run recorded both events and the gate flipped
 deploy/restore to ok; the probe journal was removed and the install verified
 intact. Gate snapshot updated in `coverage.md`. Tests 554 unit + 50 smoke;
 clippy 0; gate 397.
+
+Live deploy/restore verification completed for the four remaining stress
+installs (GTA IV, GTA V, Saints Row 2, Saints Row 3): each was prepared with
+`--force --no-save-backup`, its journal cleaned up, and the paired deploy
+history recorded. All five gates now read deploy/restore `ok` with zero
+`unknown`; GTA V's root returned to 51 files and every executable is present.
+Probe journals and backup sets were removed. `coverage.md` refreshed: SA
+3/4/1/3/0, IV 3/4/1/3/0, V 4/3/1/3/0, SR2 6/2/0/3/0, SR3 7/1/0/3/0
+(ok/attention/blocked/manual/unknown). No code change; tests remain 554 unit +
+50 smoke; clippy 0; gate 397.
