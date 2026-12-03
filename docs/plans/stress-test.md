@@ -4023,9 +4023,10 @@ Tests 654 unit + 61 smoke; clippy 0; gate 397.
 `preset diff`, `inspect`, `mix`, `mix-plan` and `export-patches` read the base
 file with `read_capped`, which decodes as UTF-8 and refuses anything else.
 ENB/ReShade presets are commonly written in Windows-1252 (the same code page
-issue F162 fixed for readmes), so a real preset with an accented shader name
-failed with `is not valid UTF-8`; and even a lossy read would have written the
-mixed result back as UTF-8, silently changing the file's code page.
+issue F162 fixed for readmes), so a preset carrying an accented shader name
+(a cp1252 fixture reproduces it) failed with `is not valid UTF-8`; and even a
+lossy read would have written the mixed result back as UTF-8, silently
+changing the file's code page.
 
 `read_preset_document` now decodes with the shared `decode_text_with_encoding`
 fallback (UTF-8, UTF-16 BOMs, Windows-1252), strips a UTF-8 BOM and enforces the
