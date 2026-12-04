@@ -4625,3 +4625,8 @@ The save-protection rung now verifies the adapter's resolved save root instead
 of only reading the policy: SR3 has no resolved save root and is now attention
 (`set --save-root`); SA/IV/V/SR2 remain ok with their roots shown as evidence.
 Tests 732 unit + 77 smoke; clippy 0; gate 395.
+
+A 120-mod / 840-file content-index fixture now pins large-library behavior:
+every unique target is indexed once, a 120-provider shared target keeps the last
+mod as winner, and the case adds about a second to the suite. Tests 733 unit +
+77 smoke; clippy 0; gate 395.

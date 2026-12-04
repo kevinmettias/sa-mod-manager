@@ -6017,3 +6017,13 @@ resolved roots. The SR3 row is a genuine environment gap for the owner to set
 or discover, not a manager defect.
 
 Tests 732 unit + 77 smoke; clippy 0; gate 395.
+
+### F267. The content index had no large-library regression
+
+The corpus exercises 140 entries across five installs, but nothing pinned the
+content index's behavior at scale. A 120-mod fixture with six unique targets
+each plus one shared target (840 files) now asserts that every unique target is
+indexed exactly once, the shared target lists all 120 providers, and the last
+mod in load order is the winner. The test adds about a second to the suite.
+
+Tests 733 unit + 77 smoke; clippy 0; gate 395.

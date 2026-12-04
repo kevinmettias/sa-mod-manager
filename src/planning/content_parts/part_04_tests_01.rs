@@ -466,3 +466,50 @@ HD_Roads=30   ; inline comment
             providers: vec!["m".to_string()],
         };
     }
+
+    #[test]
+    fn a_large_library_indexes_every_target_and_keeps_the_last_provider()
+    {
+        const MOD_COUNT: usize = 120;
+        const FILES_PER_MOD: usize = 6;
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-content-large-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let mut mods = Vec::new();
+        for index in 0..MOD_COUNT
+        {
+            let source = base.join(format!("mod{index:03}"));
+            for file in 0..FILES_PER_MOD
+            {
+                write_file(
+                    &source.join("unique").join(format!("{index}-{file}.cfg")),
+                    "unique",
+                );
+            }
+            write_file(&source.join("data").join("shared.cfg"), "shared");
+            mods.push(IndexedMod {
+                id: format!("mod{index:03}"),
+                source_root: source,
+                roots: vec![install_root_fixture(TestInstallRoot {
+                    source: ".",
+                    target: ".",
+                    kind: "direct",
+                })],
+            });
+        }
+        let index = build_content_index(&mods);
+        assert_eq!(index.entries.len(), MOD_COUNT * FILES_PER_MOD + 1);
+        let shared = index
+            .entries
+            .iter()
+            .find(|entry| entry.target.ends_with("shared.cfg"))
+            .expect("the shared target is indexed");
+        assert_eq!(shared.providers.len(), MOD_COUNT);
+        assert_eq!(
+            shared.providers.last().expect("providers are listed").as_str(),
+            format!("mod{:03}", MOD_COUNT - 1)
+        );
+        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+    }
