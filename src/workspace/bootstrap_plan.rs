@@ -97,9 +97,17 @@ pub(crate) fn plan_bootstrap_files(
             // other install target) would install a file the game never loads.
             let (destination, reason) = if runtime_file
             {
+                let reason = if is_game_executable(file)
+                {
+                    "game executable — never installed automatically; applying it by hand replaces the game binary"
+                }
+                else
+                {
+                    "runtime-layer file (loads from the game root)"
+                };
                 (
                     game_root.join(file.file_name().unwrap_or_default()),
-                    "runtime-layer file (loads from the game root)".to_string(),
+                    reason.to_string(),
                 )
             }
             else
@@ -216,6 +224,7 @@ mod tests
         fs::create_dir_all(&source).expect("create fixture");
         fs::write(source.join("d3d9.dll"), b"proxy").expect("write fixture");
         fs::write(source.join("script.cs"), b"script").expect("write fixture");
+        fs::write(source.join("gta_sa.exe"), b"modified").expect("write fixture");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
         fs::write(root.join("d3d9.dll"), b"proxy").expect("write fixture");
         let state = crate::prelude::state_directory(&root);
@@ -243,7 +252,11 @@ mod tests
         crate::prelude::write_profile_json(&root, &profile).expect("write profile");
 
         let plan = collect_bootstrap_plan(&root, "p").expect("plan");
-        assert_eq!(plan.files.len(), 2, "the bootstrap root contributes both files");
+        assert_eq!(
+            plan.files.len(),
+            3,
+            "the bootstrap root contributes both files and the executable"
+        );
         let installed = plan
             .files
             .iter()
@@ -256,7 +269,21 @@ mod tests
             .find(|file| file.destination == "script.cs")
             .expect("script");
         assert!(!script.exists);
-        assert_eq!(plan.present, 1);
+        let executable = plan
+            .files
+            .iter()
+            .find(|file| file.destination == "gta_sa.exe")
+            .expect("executable");
+        assert!(
+            !executable.installable,
+            "bootstrap-install never replaces the game executable"
+        );
+        assert!(
+            executable.reason.contains("game executable"),
+            "the report says what the file is: {}",
+            executable.reason
+        );
+        assert_eq!(plan.present, 2);
         assert_eq!(plan.identical, 1);
         assert_eq!(plan.missing, 1);
         // Windows can report DirectoryNotEmpty while a just-written fixture or

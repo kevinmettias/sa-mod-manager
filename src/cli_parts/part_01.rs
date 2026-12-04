@@ -1466,8 +1466,16 @@ fn handle_bootstrap_plan_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "missing"
         };
+        let install_note = if file.installable
+        {
+            ""
+        }
+        else
+        {
+            " [not installed by bootstrap-install]"
+        };
         println!(
-            "  {}: {} [{state}] <- {} ({})",
+            "  {}: {} [{state}] <- {} ({}){install_note}",
             file.mod_id, file.destination, file.source, file.reason
         );
     }

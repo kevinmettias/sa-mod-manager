@@ -6168,3 +6168,26 @@ strategy owns (`plugins/`, `scripts/` for IV; `mods/`, `scripts/`, `lml/`,
 `scripts/  0 file(s)`.
 
 Tests 742 unit + 80 smoke; clippy 0; gate 395.
+
+### F274. A mod's replacement game executable looked like any other runtime file
+
+Two SA packages ship a full `gta_sa.exe` (SA_DirectX's "+ Optimiser" copy and
+RealVehiclesSounds' "to SA folder" copy). `bootstrap-plan` labelled both
+"runtime-layer file (loads from the game root)" — the same wording as a proxy
+DLL — even though applying one replaces the game binary. `bootstrap-install`
+already refuses executables, but neither the plan nor the command said so, so
+the most dangerous owner action in the profile was the least distinguished.
+
+Runtime files that are game executables now carry their own reason ("game
+executable — never installed automatically; applying it by hand replaces the
+game binary") and the CLI marks the line `[not installed by bootstrap-install]`.
+Proxy DLLs keep the runtime-layer wording. The bootstrap-plan test fixture now
+includes an executable and asserts both the reason and `installable = false`.
+
+Real SA output for both providers now reads:
+
+`… gta_sa.exe [present, differs] <- … (+ Optimiser\gta_sa.exe) (game
+executable — never installed automatically; applying it by hand replaces the
+game binary) [not installed by bootstrap-install]`
+
+Tests 742 unit + 80 smoke; clippy 0; gate 395.

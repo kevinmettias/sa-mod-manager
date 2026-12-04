@@ -4670,3 +4670,9 @@ Tests 742 unit + 79 smoke; clippy 0; gate 395.
 reports its real executable and `plugins/`/`scripts/` inventory instead of
 claiming every SA loader is missing. This removes a false readiness signal from
 the IV profile review. Tests 742 unit + 80 smoke; clippy 0; gate 395.
+
+`bootstrap-plan` now distinguishes a game executable from a loader proxy: the
+two SA packages shipping `gta_sa.exe` say plainly that applying one replaces the
+game binary and that `bootstrap-install` never does it. This makes the most
+consequential owner decision visible before a real run. Tests 742 unit + 80
+smoke; clippy 0; gate 395.
