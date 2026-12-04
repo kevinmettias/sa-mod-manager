@@ -4,6 +4,7 @@ mod build;
 mod content;
 mod copy_journal;
 mod deploy_history;
+mod graphics_overlay;
 mod hash_cache;
 mod install_lock;
 mod load_order;

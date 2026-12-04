@@ -5842,3 +5842,24 @@ pending reviews survived (`proper_fixes` and `iCEnhancer` still
 `needs-review`) and each package kept its roots.
 
 Tests 728 unit + 73 smoke; clippy 0; gate 395.
+
+### F257. Unique ENB engine files were manual steps instead of game-root copies
+
+Simple ENB 1.2 is a flat ENB payload: `enbseries.ini`, `enbbloom.fx`,
+`enbclouds.bmp`, … beside a `common`/`pc` tree. The planner routed the trees
+and the `d3d9.dll` bootstrap, but filed every ENB engine file as manual
+placement because no rule recognizes the engine's own file names — twelve
+steps for an ordinary copy onto the game root.
+
+Engine-named files (`enbseries.ini`, `enblocal.ini`, `enb*.fx/fxh/bmp/png/tga`,
+`ReShade.ini`) that appear exactly once in a package are now roots targeting
+`.` with the DirectManaged kind: the engine, not the game, owns that
+convention, so every adapter follows it. Duplicated copies stay manual because
+they are patch/variant sets whose choice belongs to the option system —
+iCEnhancer and Excellent ENB keep their variant files manual.
+
+Real Simple ENB re-imported with twelve file roots to `.` and zero manual
+steps; IV manual steps fall 190 → 178. The V ReShade/QuantV packs were
+re-imported too (QuantV 2 steps, preset pack 0).
+
+Tests 729 unit + 74 smoke; clippy 0; gate 395.

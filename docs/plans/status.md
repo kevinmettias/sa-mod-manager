@@ -4572,3 +4572,8 @@ before the filters: 18 packages, 201 stale steps removed, with reviews, roots
 and membership preserved. Manual-step totals now read SA 13, IV 190, V 33,
 SR2 5, SR3 3; a repeat scan finds zero stale steps. Tests 728 unit + 73 smoke;
 clippy 0; gate 395.
+
+Unique ENB/ReShade engine files now route to the game root as DirectManaged
+content instead of manual steps (Simple ENB: 12 roots, 0 steps; IV manual
+steps 190 → 178). Duplicated engine files in variant packs stay manual until
+their option sets are selected. Tests 729 unit + 74 smoke; clippy 0; gate 395.

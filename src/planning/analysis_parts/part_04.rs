@@ -563,6 +563,7 @@ fn classify_entries(report: &mut PackageReport)
         .unwrap_or(&[]);
     mark_edition_option_families(&report.entries, variant_tokens, &mut state);
     mark_shared_payload_options(&roots, variant_tokens, &mut state);
+    crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
 
     report.readmes = state.readmes;
     report.component_paths = state.component_paths;

@@ -808,3 +808,51 @@ fn steam_workshop_reads_the_library_the_install_lives_in()
     assert!(text.contains(library.to_str().expect("library path")), "{text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// ENB engine files named once in a package belong beside the game executable,
+/// not in a manual-steps list.
+#[test]
+fn unique_enb_engine_files_are_routed_to_the_game_root()
+{
+    let root = temp_root("enb-root");
+    let game = root.join("GTAIV");
+    fs::create_dir_all(&game).expect("create game dir");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+    let game_text = game.display().to_string();
+    run(&root, &["init", "--game", &game_text]);
+    let package = root.join("enb.zip");
+    write_zip(
+        &package,
+        &[
+            ("enbseries.ini", b"[GLOBAL]"),
+            ("enbbloom.fx", b"shader"),
+            ("enbclouds.bmp", b"texture"),
+        ],
+    );
+    run(
+        &root,
+        &["import", package.to_str().expect("path"), "--game", &game_text],
+    );
+    let info = run(
+        &root,
+        &["mod", "info", "enb", "--game", &game_text, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    let root_for = |source: &str| {
+        roots
+            .iter()
+            .find(|root| root["source"] == source)
+            .unwrap_or_else(|| panic!("root {source} listed: {info}"))
+    };
+    for source in ["enbseries.ini", "enbbloom.fx", "enbclouds.bmp"]
+    {
+        assert_eq!(root_for(source)["target"], ".");
+        assert_eq!(root_for(source)["kind"], "direct-managed");
+    }
+    assert!(info["manual_payloads"]
+        .as_array()
+        .expect("steps")
+        .is_empty());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
