@@ -571,13 +571,25 @@ fn format_dump_timestamp(name: &str) -> Option<String>
     return None;
 }
 
-/// Report the resolved save folder and how many saves it holds. Silent when no
-/// folder can be resolved (the game may never have been launched).
+/// Report the resolved save folder and how many saves it holds. A supported
+/// game with no resolvable folder is a warning: snapshots cannot be taken.
 fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let profile = read_active_profile(game_root);
     let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
-    let Some(root) = &policy.save_root else {
+    let Some(root) = &policy.save_root else
+    {
+        if crate::prelude::discover_install_at(game_root).is_some()
+        {
+            FindingDraft::new(
+                "saves",
+                "saves.unresolved",
+                Severity::Warning,
+                "Save folder could not be found",
+            )
+            .detail("The adapter could not locate this game's save directory, so save snapshots cannot be taken. Set `save_root` in the config or pass `--save-root`.")
+            .push(findings);
+        }
         return;
     };
     let Ok(saves) = scan_saves_for_adapter(root, policy.adapter) else {

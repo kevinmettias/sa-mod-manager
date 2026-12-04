@@ -6027,3 +6027,20 @@ indexed exactly once, the shared target lists all 120 providers, and the last
 mod in load order is the winner. The test adds about a second to the suite.
 
 Tests 733 unit + 77 smoke; clippy 0; gate 395.
+
+### F268. Doctor went silent when the save folder was missing
+
+The SR3 install has no resolvable save folder (F266 made the gate say so), but
+`doctor` printed nothing about saves at all: `collect_save_findings` returned
+silently when the adapter could not find the folder, so the support bundle
+carried no clue that snapshots could not be taken.
+
+Doctor now emits a warning (`saves.unresolved`) with the remedy (`save_root` /
+`--save-root`) when a supported game has no resolved save folder. The gate and
+doctor agree on the same gap; SA/IV/V/SR2 keep their existing save-folder info
+lines. Real SR3 doctor reads:
+
+`[warning] Save folder could not be found — … snapshots cannot be taken. Set
+save_root or pass --save-root.`
+
+Tests 733 unit + 77 smoke; clippy 0; gate 395.

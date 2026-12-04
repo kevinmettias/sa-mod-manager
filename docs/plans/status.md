@@ -4630,3 +4630,9 @@ A 120-mod / 840-file content-index fixture now pins large-library behavior:
 every unique target is indexed once, a 120-provider shared target keeps the last
 mod as winner, and the case adds about a second to the suite. Tests 733 unit +
 77 smoke; clippy 0; gate 395.
+
+Doctor now warns when a supported game's save folder cannot be resolved
+(`saves.unresolved`, with the `save_root`/`--save-root` remedy), matching the
+gate's new save-root verification; real SR3 shows the warning, the other games
+keep their save-folder info lines. Tests 733 unit + 77 smoke; clippy 0;
+gate 395.
