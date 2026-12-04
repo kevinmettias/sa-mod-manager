@@ -266,6 +266,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "deps" | "dependencies" => handle_deps_command(arguments),
         "fetch" => handle_fetch_command(arguments),
         "review" => handle_review_command(arguments),
+        "review-queue" => handle_review_queue_command(arguments),
         "oiv" => handle_oiv_command(arguments),
         "preflight" => handle_preflight_command(arguments),
         "gc" => handle_garbage_collection_command(arguments),

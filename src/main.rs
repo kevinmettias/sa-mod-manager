@@ -140,6 +140,7 @@ mod prelude
         collect_bootstrap_collisions,
         BootstrapCollision, collect_bootstrap_plan, install_bootstrap, uninstall_bootstrap,
         collect_bootstrap_installs,
+        collect_review_queue,
         collect_profile_conflicts, collect_profile_conflict_report,
         CrossKindCollision,
         collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy,

@@ -4676,3 +4676,9 @@ two SA packages shipping `gta_sa.exe` say plainly that applying one replaces the
 game binary and that `bootstrap-install` never does it. This makes the most
 consequential owner decision visible before a real run. Tests 742 unit + 80
 smoke; clippy 0; gate 395.
+
+`review-queue [profile] [--json]` gives the owner one read-only view of the
+review workload: id, shape, every root/target the approval deploys, manual-step
+count, runtime-layer annotations and the exact approve command. Real SA lists
+11 packages, IV 21; no state is changed by the command. Tests 743 unit + 80
+smoke; clippy 0; gate 395.

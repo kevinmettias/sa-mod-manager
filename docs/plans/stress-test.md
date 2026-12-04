@@ -6191,3 +6191,23 @@ executable — never installed automatically; applying it by hand replaces the
 game binary) [not installed by bootstrap-install]`
 
 Tests 742 unit + 80 smoke; clippy 0; gate 395.
+
+### F275. The review workload had no single view
+
+Both real profiles are ready to run except for owner review — 11 SA packages and
+21 IV packages — but the owner had to hop between `preflight` (ids only),
+`report gate` (id, shape, counts) and `mod info <id>` (roots) to decide each
+one. For a first real deployment that is the difference between reviewing and
+rubber-stamping.
+
+`review-queue [profile] [--json]` lists every enabled package still in
+`needs-review`, sorted by id, with the roots the approval would deploy
+(source -> target, kind) and the exact `review <id> approved` command. Roots
+that name a runtime-layer file are marked "a run never copies it", so approving
+RealVehiclesSounds is not mistaken for installing its `gta_sa.exe`. Read-only:
+the command never changes review state.
+
+Real SA reports 11 packages (first: `1499718013_hd_cj`, img-pack, 4 roots under
+`modloader/100_1499718013_hd_cj/`); real IV reports 21 (first:
+`1464389030_simple_enb1.2by_danvsw`, 15 roots, its `d3d9.dll` marked
+bootstrap/runtime). Tests 743 unit + 80 smoke; clippy 0; gate 395.

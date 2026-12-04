@@ -47,6 +47,7 @@ mod profile_bundle;
 mod profile_patch;
 mod profile_rules;
 mod profiles;
+mod review_queue;
 mod rules;
 mod run_plan;
 mod saves;
@@ -79,6 +80,7 @@ pub(crate) use load_order_export::export_loot_userlist;
 pub(crate) use baseline::{create_baseline, diff_baseline};
 pub(crate) use bootstrap::{BootstrapReport, collect_bootstrap_report, learn_bootstrap_baseline};
 pub(crate) use bootstrap_plan::collect_bootstrap_plan;
+pub(crate) use review_queue::collect_review_queue;
 pub(crate) use bootstrap_install::{
     collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
 };
