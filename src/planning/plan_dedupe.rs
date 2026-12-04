@@ -1,43 +1,64 @@
 use crate::prelude::{
-    BTreeSet, InstallOperation, PackageReport, TargetKind, file_name, normalize_path,
+    BTreeMap, BTreeSet, InstallOperation, PackageReport, TargetKind, file_name, normalize_path,
 };
 
-/// A plan can carry both a whole-folder operation and per-file operations for
-/// files inside it. ENB packages are the common case: the readme says to copy
-/// the `WrapperVersion` folder to the game root, while the engine-file routing
-/// also makes each `enb*.fx`/`d3d9.dll` beside the executable its own root.
-/// When the folder operation places a file at exactly the destination the
-/// per-file operation would use, the file operation is redundant work that
-/// repeats in the journal; keep the folder operation and drop the copy.
-pub(crate) fn collapse_covered_file_operations(
+/// A plan can carry both a whole-folder operation and narrower operations for
+/// content inside it. Two shapes produce this: ENB's readme sentence copies
+/// `WrapperVersion` to the game root while the engine-file routing also makes
+/// each `enb*.fx` its own root, and a readme that names both `update` and its
+/// `update/common` subfolder yields a folder root plus two redundant children.
+/// When a broader operation places every file the narrower one would place at
+/// exactly the same destination, the narrower operation is duplicate work that
+/// repeats in the journal; keep the broader one and drop the copy.
+///
+/// Only a strictly enclosing source can cover another operation, so two
+/// operations that happen to place the same files identically never drop each
+/// other. Bootstrap operations are journaled as blocked and never place a file.
+pub(crate) fn collapse_covered_operations(
     operations: &mut Vec<InstallOperation>,
     report: &PackageReport,
 )
 {
-    let files: BTreeSet<String> = report
-        .entries
+    let placements: Vec<Option<BTreeMap<String, String>>> = operations
         .iter()
-        .filter(|entry| !entry.is_dir)
-        .map(|entry| normalize_path(&entry.path).to_ascii_lowercase())
+        .map(|operation| {
+            if matches!(operation.target_kind, TargetKind::Bootstrap)
+            {
+                return None;
+            }
+            let placed = operation_placements(operation, report);
+            return if placed.is_empty() { None } else { Some(placed) };
+        })
         .collect();
-    // Bootstrap operations are journaled as blocked, so they never place a
-    // file and cannot cover anything.
-    let parents: Vec<(String, String)> = operations
-        .iter()
-        .filter(|operation| !matches!(operation.target_kind, TargetKind::Bootstrap))
-        .map(|operation| (operation_source_key(operation), operation_target_key(operation)))
-        .filter(|(source, _)| !files.contains(source))
-        .collect();
+    let sources: Vec<String> = operations.iter().map(operation_source_key).collect();
     let mut kept = Vec::with_capacity(operations.len());
-    for operation in operations.drain(..)
+    for (index, operation) in operations.drain(..).enumerate()
     {
-        let source = operation_source_key(&operation);
-        if files.contains(&source)
-            && parent_places_file_at(&parents, &source, &operation_target_key(&operation))
-        {
+        let Some(own) = &placements[index] else {
+            kept.push(operation);
             continue;
+        };
+        let covered = placements.iter().enumerate().any(|(other, candidate)| {
+            let Some(candidate) = candidate else {
+                return false;
+            };
+            let encloses = sources[other] != sources[index]
+                && (sources[other] == "."
+                    || sources[index].starts_with(&(sources[other].clone() + "/")));
+            if !encloses
+            {
+                return false;
+            }
+            return own.iter().all(|(file, destination)| {
+                candidate
+                    .get(file)
+                    .is_some_and(|placed| placed == destination)
+            });
+        });
+        if !covered
+        {
+            kept.push(operation);
         }
-        kept.push(operation);
     }
     *operations = kept;
 }
@@ -52,20 +73,40 @@ fn operation_target_key(operation: &InstallOperation) -> String
     return normalize_path(&operation.target_root.display().to_string()).to_ascii_lowercase();
 }
 
-/// Whether some folder operation copies `source` to the path this file
-/// operation targets. The folder's placement is its target joined with the
-/// file's path relative to the folder; the file operation's placement is its
-/// target joined with the file's own name.
-fn parent_places_file_at(parents: &[(String, String)], source: &str, target: &str) -> bool
+/// Every package file this operation copies, mapped to its final destination.
+/// A file source places its own name under the target; a folder source places
+/// each file at its path relative to the folder.
+fn operation_placements(
+    operation: &InstallOperation,
+    report: &PackageReport,
+) -> BTreeMap<String, String>
 {
-    let wanted = normalize_path(&format!("{target}/{}", file_name(source))).to_ascii_lowercase();
-    return parents.iter().any(|(parent_source, parent_target)| {
-        let Some(relative) = source.strip_prefix(&(parent_source.clone() + "/")) else {
-            return false;
+    let source = operation_source_key(operation);
+    let target = operation_target_key(operation);
+    let mut placements = BTreeMap::new();
+    for entry in report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let file = normalize_path(&entry.path).to_ascii_lowercase();
+        let relative = if source == "."
+        {
+            Some(file.clone())
+        }
+        else if file == source
+        {
+            Some(file_name(&file).to_string())
+        }
+        else
+        {
+            file.strip_prefix(&(source.clone() + "/"))
+                .map(str::to_string)
         };
-        let placed = normalize_path(&format!("{parent_target}/{relative}")).to_ascii_lowercase();
-        return placed == wanted;
-    });
+        let Some(relative) = relative else {
+            continue;
+        };
+        let destination = normalize_path(&format!("{target}/{relative}")).to_ascii_lowercase();
+        placements.insert(file, destination);
+    }
+    return placements;
 }
 
 /// Two selected options whose trees land on the same destination and ship the
@@ -213,6 +254,7 @@ fn shared_relative_paths(
 mod tests
 {
     use super::*;
+    use crate::prelude::{PathBuf, env, fs, unix_now};
 
     #[test]
     fn shared_relative_paths_are_the_overlap()
@@ -247,48 +289,113 @@ mod tests
     }
 
     #[test]
-    fn a_folder_covers_files_it_places_at_the_same_destination()
+    fn a_broader_folder_operation_drops_an_identically_placed_child()
     {
-        let parents = vec![(
-            "wrapperversion".to_string(),
-            "f:/game".to_string(),
-        )];
-        assert!(parent_places_file_at(
-            &parents,
-            "wrapperversion/enbbloom.fx",
-            "f:/game"
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-plan-dedupe-folders-{}-{}",
+            std::process::id(),
+            unix_now()
         ));
-        assert!(parent_places_file_at(
-            &parents,
-            "wrapperversion/enbseries.ini",
-            "f:/game"
-        ));
+        let game = root.join("game");
+        fs::create_dir_all(&game).expect("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        let package = root.join("pkg");
+        fs::create_dir_all(package.join("update").join("common").join("data"))
+            .expect("create package");
+        fs::write(package.join("update").join("common").join("data").join("x.dat"), b"x")
+            .expect("write payload");
+        fs::create_dir_all(package.join("update").join("pc").join("data"))
+            .expect("create package");
+        fs::write(package.join("update").join("pc").join("data").join("y.dat"), b"y")
+            .expect("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+
+        let mut operations = vec![
+            test_operation("update", game.join("update")),
+            test_operation("update/common", game.join("update").join("common")),
+            test_operation("update/pc", game.join("update").join("pc")),
+        ];
+        collapse_covered_operations(&mut operations, &report);
+        assert_eq!(
+            operations.len(),
+            1,
+            "the broader `update` root already places the children: {:?}",
+            operations.iter().map(|op| &op.source_root).collect::<Vec<_>>()
+        );
+        assert_eq!(operations[0].source_root, "update");
+
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
-    fn a_whole_package_root_keeps_its_folder_name_so_it_covers_nothing()
+    fn a_folder_operation_covers_file_operations_it_places_at_the_same_destination()
     {
-        // Copying `.` into the game root places the file at
-        // `wrapperversion/enbbloom.fx`, not at `enbbloom.fx`.
-        let parents = vec![(".".to_string(), "f:/game".to_string())];
-        assert!(!parent_places_file_at(
-            &parents,
-            "wrapperversion/enbbloom.fx",
-            "f:/game"
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-plan-dedupe-files-{}-{}",
+            std::process::id(),
+            unix_now()
         ));
+        let game = root.join("game");
+        fs::create_dir_all(&game).expect("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        let package = root.join("pkg");
+        fs::create_dir_all(package.join("WrapperVersion")).expect("create package");
+        fs::write(package.join("WrapperVersion").join("enbbloom.fx"), b"shader")
+            .expect("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+
+        let mut operations = vec![
+            test_operation("WrapperVersion", game.clone()),
+            test_operation("WrapperVersion/enbbloom.fx", game.clone()),
+        ];
+        collapse_covered_operations(&mut operations, &report);
+        assert_eq!(operations.len(), 1);
+        assert_eq!(operations[0].source_root, "WrapperVersion");
+
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
     fn a_different_destination_is_not_covered()
     {
-        let parents = vec![(
-            "wrapperversion".to_string(),
-            "f:/game/enbseries".to_string(),
-        )];
-        assert!(!parent_places_file_at(
-            &parents,
-            "wrapperversion/enbbloom.fx",
-            "f:/game"
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-plan-dedupe-target-{}-{}",
+            std::process::id(),
+            unix_now()
         ));
+        let game = root.join("game");
+        fs::create_dir_all(&game).expect("create game");
+        fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+        let package = root.join("pkg");
+        fs::create_dir_all(package.join("WrapperVersion")).expect("create package");
+        fs::write(package.join("WrapperVersion").join("enbbloom.fx"), b"shader")
+            .expect("write payload");
+        let report = crate::prelude::analyze_package(&package, &game).expect("analyze");
+
+        let mut operations = vec![
+            test_operation("WrapperVersion", game.clone()),
+            test_operation("WrapperVersion/enbbloom.fx", game.join("enbseries")),
+        ];
+        collapse_covered_operations(&mut operations, &report);
+        assert_eq!(
+            operations.len(),
+            2,
+            "the file lands somewhere the folder does not"
+        );
+
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn test_operation(source: &str, target: PathBuf) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: source.to_string(),
+            target_kind: TargetKind::DirectManaged,
+            target_root: target,
+            file_count: 1,
+            total_bytes: 1,
+            notes: Vec::new(),
+            optional: false,
+        };
     }
 }

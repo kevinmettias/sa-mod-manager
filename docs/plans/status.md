@@ -4682,3 +4682,10 @@ review workload: id, shape, every root/target the approval deploys, manual-step
 count, runtime-layer annotations and the exact approve command. Real SA lists
 11 packages, IV 21; no state is changed by the command. Tests 743 unit + 80
 smoke; clippy 0; gate 395.
+
+Plan coverage is now placement-based: a folder operation drops any narrower
+operation whose files it places at exactly the same destination, and operation
+totals come from the package entries rather than the component candidate that
+created them. Real `console.clothing` plans one `update` root with 10 files
+instead of three roots and a 1-file count. ENB's collapsed plan is unchanged.
+Tests 743 unit + 80 smoke; clippy 0; gate 395.

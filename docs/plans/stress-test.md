@@ -6211,3 +6211,30 @@ Real SA reports 11 packages (first: `1499718013_hd_cj`, img-pack, 4 roots under
 `modloader/100_1499718013_hd_cj/`); real IV reports 21 (first:
 `1464389030_simple_enb1.2by_danvsw`, 15 roots, its `d3d9.dll` marked
 bootstrap/runtime). Tests 743 unit + 80 smoke; clippy 0; gate 395.
+
+### F276. A folder root duplicated by its children, and plans that undercounted a folder
+
+Reading the IV review queue as the owner would exposed two plan defects in
+`console.clothing` (Console Clothing). The stored roots were `update`,
+`update/common` and `update/pc`; the first already places every file the other
+two place at the same destination, so the run was journaling each file three
+times. A dry run of the same package also reported the root as "1 file,
+314 KB" while the operation copies the whole `update` tree (10 files,
+16.9 MB): the candidate was created for the mission script component and its
+file count described only that component.
+
+`collapse_covered_operations` now compares final placements, not just file
+roots: if a strictly enclosing operation places every file a narrower one would
+place at exactly the same destination, the narrower operation is dropped. A
+readme that names both `update` and `update/common` now produces one root; ENB's
+folder-plus-engine-files case still collapses to one operation. Placements are
+built once from the package entries, so the check is not quadratic in file
+counts.
+
+Planned operations are now sized from the package entries for their source,
+never from the candidate that spawned them. Real `console.clothing` now plans
+`update -> update` with 10 files / 16.9 MB. Stored roots refresh on the next
+re-import (`--refresh-roots`), so the review queue still shows the old
+duplicate child roots until then.
+
+Tests 743 unit + 80 smoke; clippy 0; gate 395.

@@ -96,7 +96,11 @@ fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &
     return source;
 }
 
-fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildContext)
+fn push_plan_operation(
+    candidate: &InstallCandidate,
+    index: &SourceStatsIndex,
+    context: &mut PlanBuildContext,
+)
 {
     let source = wrapper_stripped_source(
         normalize_path(&candidate.source_root),
@@ -173,7 +177,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         }
         for child in roots
         {
-            let stats = SourceStatsIndex::new(context.report).stats(&child);
+            let stats = index.stats(&child);
             if stats.file_count == 0
             {
                 continue;
@@ -195,17 +199,11 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
         }
         return;
     }
-    let stats = if source == normalize_path(&candidate.source_root) {
-        SourceStats {
-            file_count: candidate.file_count,
-            total_bytes: candidate.total_bytes,
-        }
-    } else {
-        // The wrapper prefix changed the source, so recount from the report
-        // rather than trusting the candidate's totals for the old root.
-        let index = SourceStatsIndex::new(context.report);
-        index.stats(&source)
-    };
+    // The operation copies the whole source tree, so it is sized from the
+    // package entries, not the candidate's totals: a candidate created for one
+    // component (a mission script) can name a folder while counting only that
+    // component's files.
+    let stats = index.stats(&source);
     context.operations.push(InstallOperation {
         source_root: source,
         target_kind,

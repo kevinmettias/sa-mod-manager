@@ -3,7 +3,7 @@
 This file is the snapshot the project review asked for: which games have been
 inspected, how their completion gate currently stands, and where the package
 inventory and fixtures live. The package-level inventory (batches, real
-packages, findings F1–F275, fixtures) stays in `stress-test.md`; this page is
+packages, findings F1–F276, fixtures) stays in `stress-test.md`; this page is
 the current measured status, not a checklist someone ticked.
 
 Refresh with `report gate <profile>` (text or `--json`) on each install; the
@@ -24,7 +24,7 @@ their stored install roots.
 | Saints Row 3 (original) | stress-test | 2/2 | 6 | 3 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts; save root not resolved (set `--save-root`) |
 
 Re-measured with `report gate stress-test` after the encoding and data-integrity
-cycle (F143–F275). Runtime counts on SA now include the Mod Loader distribution's
+cycle (F143–F276). Runtime counts on SA now include the Mod Loader distribution's
 global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are
@@ -85,7 +85,7 @@ behalf; those are explicit owner actions.
   run; the gate keeps them visible instead of hiding them. The Mod Loader
   distribution itself is a bootstrap layer (`bootstrap-plan` /
   `bootstrap-install`).
-- Findings F143–F275 added CLEO config ownership, live-folder re-import guards
+- Findings F143–F276 added CLEO config ownership, live-folder re-import guards
   and in-place previews, encoding repair (mojibake paths, cp1252 readmes,
   UTF-8 7-Zip listings, legacy-encoded presets read and written back in their
   own code page, listed for composition, with writes refused rather than

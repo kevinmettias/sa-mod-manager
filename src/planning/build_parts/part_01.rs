@@ -915,6 +915,7 @@ fn add_candidate_operations(
         operations: collections.operations,
         warnings: collections.warnings,
     };
+    let index = SourceStatsIndex::new(report);
     // A source folder can produce more than one candidate when its files
     // belong in different places. Copying the whole folder to each of those
     // targets would duplicate files (and put them where they do not load), so
@@ -945,11 +946,11 @@ fn add_candidate_operations(
             .unwrap_or(false);
         if split && !candidate.file_paths.is_empty()
         {
-            push_split_operations(candidate, &source, &mut context);
+            push_split_operations(candidate, &source, &index, &mut context);
         }
         else
         {
-            push_plan_operation(candidate, &mut context);
+            push_plan_operation(candidate, &index, &mut context);
         }
     }
 }
@@ -957,6 +958,7 @@ fn add_candidate_operations(
 fn push_split_operations(
     candidate: &InstallCandidate,
     source: &str,
+    index: &SourceStatsIndex,
     context: &mut PlanBuildContext<'_>,
 )
 {
@@ -972,7 +974,6 @@ fn push_split_operations(
     let target_root = adapter_overlay_target(&context.options.game_root, source)
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
     let target_kind = honest_target_kind(target_kind, &target_root, &context.options.game_root);
-    let index = SourceStatsIndex::new(context.report);
     for file in &candidate.file_paths
     {
         let file = normalize_path(file);
@@ -1246,7 +1247,7 @@ fn make_install_plan(
         report,
         &options.game_root,
     ));
-    crate::planning::plan_dedupe::collapse_covered_file_operations(&mut operations, report);
+    crate::planning::plan_dedupe::collapse_covered_operations(&mut operations, report);
     dedupe_operations(&mut operations);
     retarget_option_overlays(&mut operations, report);
     warnings.extend(
