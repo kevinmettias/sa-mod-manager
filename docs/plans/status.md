@@ -4599,3 +4599,8 @@ A readme folder root that is partly covered by more specific roots now
 installs its remaining files at the sentence's target: NextGen's `alsoft.ini`
 lands at the game root beside the modloader subtree, with no manual step. SA
 manual steps 9 → 8. Tests 731 unit + 76 smoke; clippy 0; gate 395.
+
+C++ sources, build projects and helper scripts are package artifacts, not
+manual steps: enbseries' `enbhelper` folder no longer appears, and SA manual
+steps fall 8 → 7. SA DirectX's tool folder keeps its `enb.exe` step. Tests
+731 unit + 76 smoke; clippy 0; gate 395.

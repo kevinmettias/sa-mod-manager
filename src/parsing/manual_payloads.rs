@@ -259,19 +259,42 @@ fn is_non_installable_name(name: &str) -> bool
 {
     return is_documentation_name(name)
         || is_system_metadata_name(name)
-        || is_preview_or_debug_name(name);
+        || is_package_artifact_name(name);
 }
 
-/// Screenshots and debug symbols are artifacts of the package, not game
-/// content; they have no install destination and no manual placement value.
-fn is_preview_or_debug_name(name: &str) -> bool
+/// Screenshots, debug symbols, build projects and helper scripts are artifacts
+/// of the package, not game content; they have no install destination and no
+/// manual placement value.
+fn is_package_artifact_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
     let Some((_, extension)) = lower.rsplit_once('.') else
     {
         return false;
     };
-    return matches!(extension, "png" | "jpg" | "jpeg" | "gif" | "webp" | "pdb");
+    return matches!(
+        extension,
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "webp"
+            | "pdb"
+            | "c"
+            | "cc"
+            | "cpp"
+            | "h"
+            | "hpp"
+            | "hxx"
+            | "sln"
+            | "vcxproj"
+            | "vcproj"
+            | "def"
+            | "bat"
+            | "cmd"
+            | "ps1"
+            | "sh"
+    );
 }
 
 /// An ancestor that explicitly offers its contents as a choice: an `Optionals`
@@ -710,6 +733,9 @@ mod tests
             entry("Pack/vlcsnap-2016.png"),
             entry("Pack/gta_sa.pdb"),
             entry("Pack/notes.txt"),
+            entry("Pack/enbhelper.cpp"),
+            entry("Pack/enbhelper.sln"),
+            entry("Pack/run.bat"),
         ];
         let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
         assert!(

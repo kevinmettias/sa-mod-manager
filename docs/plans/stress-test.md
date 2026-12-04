@@ -5938,3 +5938,18 @@ with `To GTA Root Folder/alsoft.ini -> .` beside its modloader root and zero
 manual steps; SA manual steps fall 9 → 8. A smoke test covers the split.
 
 Tests 731 unit + 76 smoke; clippy 0; gate 395.
+
+### F262. A package's C++ helper sources were a manual install step
+
+enbseries ships an `enbhelper/` folder of C++ sources, a Visual Studio project
+and a `.def` exports file; the manual-payload synthesis named `enbhelper` as
+something to place by hand. SA DirectX similarly ships a
+`+ Fix Problems Win 10` folder of readme/batch/tool files.
+
+Source, build-project and helper-script extensions (`c`, `cpp`, `h`, `sln`,
+`vcxproj`, `def`, `bat`, `cmd`, `ps1`, `sh`, …) now count as package artifacts
+alongside previews and `.pdb`. enbseries re-imported with zero manual steps; SA
+manual steps fall 8 → 7. SA DirectX's tool folder still names `enb.exe` (an
+executable is not an artifact), which stays honest.
+
+Tests 731 unit + 76 smoke; clippy 0; gate 395.
