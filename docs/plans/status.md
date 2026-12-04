@@ -4689,3 +4689,11 @@ totals come from the package entries rather than the component candidate that
 created them. Real `console.clothing` plans one `update` root with 10 files
 instead of three roots and a 1-file count. ENB's collapsed plan is unchanged.
 Tests 743 unit + 80 smoke; clippy 0; gate 395.
+
+Fully shadowed packages are marked in the review queue. `review-queue` reads
+the profile conflict report and, when every copyable target a package provides
+is won by another enabled mod, prints `[fully shadowed by <winner>: approving
+installs nothing]` in the entry header (`shadowed_by` in `--json`). Real IV
+marks the two FusionFix packages that lose to `gtaiv.eflc.fusionfix-v5.1.2`;
+the SA queue has no fully shadowed package. Tests 744 unit + 80 smoke; clippy
+0; gate 395.

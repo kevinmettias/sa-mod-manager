@@ -142,6 +142,7 @@ mod prelude
         collect_bootstrap_installs,
         collect_review_queue,
         collect_profile_conflicts, collect_profile_conflict_report,
+        ShadowedMod,
         CrossKindCollision,
         collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy,
         losing_differences_for_mod,

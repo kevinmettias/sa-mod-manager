@@ -6238,3 +6238,12 @@ re-import (`--refresh-roots`), so the review queue still shows the old
 duplicate child roots until then.
 
 Tests 743 unit + 80 smoke; clippy 0; gate 395.
+
+**F277.** `review-queue` now names the winner when a package is fully
+shadowed. The entry carries `shadowed_by`, taken from the profile conflict
+report's shadowed list, and the header prints `[fully shadowed by <winner>:
+approving installs nothing]`. Real IV/EFLC marks
+`cm3nxsvk_gtaiv-eflc-fusionfix-512` and `gtaiv.eflc.fusionfix`, both losing
+every copyable target to `gtaiv.eflc.fusionfix-v5.1.2`; the owner can then
+decline or disable them instead of approving a no-op. Tests 744 unit + 80
+smoke; clippy 0; gate 395.

@@ -1,6 +1,6 @@
 use crate::prelude::{
-    AppError, Path, Serialize, effective_install_roots, is_runtime_layer_file,
-    load_profile_for_edit, read_mod_config_json,
+    AppError, Path, Serialize, ShadowedMod, collect_profile_conflict_report,
+    effective_install_roots, is_runtime_layer_file, load_profile_for_edit, read_mod_config_json,
 };
 
 /// One install root shown while the owner decides whether to approve a package.
@@ -24,6 +24,9 @@ pub(crate) struct ReviewQueueEntry
     pub(crate) shape: Option<String>,
     pub(crate) roots: Vec<ReviewQueueRoot>,
     pub(crate) manual_steps: usize,
+    /// When every copyable target this package provides is won by another
+    /// enabled mod, approving it changes nothing at deploy time.
+    pub(crate) shadowed_by: Option<String>,
     pub(crate) approve: String,
 }
 
@@ -43,6 +46,9 @@ pub(crate) fn collect_review_queue(
 ) -> Result<ReviewQueueReport, AppError>
 {
     let profile = load_profile_for_edit(game_root, profile_name)?;
+    let shadowed = collect_profile_conflict_report(game_root, profile_name)
+        .map(|report| report.shadowed)
+        .unwrap_or_default();
     let mut entries = Vec::new();
     for entry in profile.mods.iter().filter(|entry| entry.enabled)
     {
@@ -67,6 +73,7 @@ pub(crate) fn collect_review_queue(
             shape: config.shape.clone(),
             roots,
             manual_steps: config.manual_payloads.len(),
+            shadowed_by: shadowed_winner(&shadowed, &entry.id),
             approve: format!("review {} approved", entry.id),
         });
     }
@@ -75,6 +82,15 @@ pub(crate) fn collect_review_queue(
         profile: profile.name,
         entries,
     });
+}
+
+/// The winner that makes this package a no-op, when it is fully shadowed.
+fn shadowed_winner(shadowed: &[ShadowedMod], mod_id: &str) -> Option<String>
+{
+    return shadowed
+        .iter()
+        .find(|item| item.mod_id == mod_id)
+        .map(|item| item.winner.clone());
 }
 
 #[cfg(test)]
@@ -145,7 +161,35 @@ mod tests
             "approving does not install a runtime-layer file"
         );
         assert_eq!(entry.manual_steps, 1);
+        assert_eq!(
+            entry.shadowed_by, None,
+            "a package with no shared targets deploys something"
+        );
         assert_eq!(entry.approve, "review b approved");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_fully_shadowed_package_names_the_winner_that_hides_it()
+    {
+        let shadowed = vec![
+            ShadowedMod {
+                mod_id: "old_patch".to_string(),
+                provided: 3,
+                winner: "patch_v2".to_string(),
+                won_by_winner: 3,
+            },
+            ShadowedMod {
+                mod_id: "other".to_string(),
+                provided: 1,
+                winner: "winner".to_string(),
+                won_by_winner: 1,
+            },
+        ];
+        assert_eq!(
+            shadowed_winner(&shadowed, "old_patch").as_deref(),
+            Some("patch_v2")
+        );
+        assert_eq!(shadowed_winner(&shadowed, "not_shadowed"), None);
     }
 }

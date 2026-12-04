@@ -928,8 +928,16 @@ fn handle_review_queue_command(arguments: Vec<String>) -> Result<(), AppError>
     for entry in &report.entries
     {
         println!();
+        let shadow_note = match &entry.shadowed_by
+        {
+            Some(winner) =>
+            {
+                format!(" [fully shadowed by {winner}: approving installs nothing]")
+            }
+            None => String::new(),
+        };
         println!(
-            "{} ({}, {} root(s), {} step(s))",
+            "{} ({}, {} root(s), {} step(s)){shadow_note}",
             entry.id,
             entry.shape.as_deref().unwrap_or("unknown shape"),
             entry.roots.len(),
