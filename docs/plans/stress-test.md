@@ -6044,3 +6044,26 @@ lines. Real SR3 doctor reads:
 save_root or pass --save-root.`
 
 Tests 733 unit + 77 smoke; clippy 0; gate 395.
+
+### F269. Doctor did not name the other managed ModLoader profile
+
+The real SA install runs the manager profile `stress-test`, but
+`modloader/modloader.ini` activates `SAMM_save-july-2026` — a profile the
+manager owns for a different setup. The doctor header printed both names, yet
+no finding fired: the check only reported a mismatch when the manager's own
+`[Profiles.SAMM_stress-test.Priority]` section already existed, and that
+profile had never been materialized.
+
+The condition now also fires when the active profile is any manager-owned
+(`SAMM_*`) profile that differs from the manager's active one, whether or not
+the intended section exists. The finding says which profile is active, which
+one the manager expects, and — when the intended section is absent — that it
+has not been materialized yet; the fix remains `-modprof SAMM_<profile>` or
+`prepare-run --activate`. A unit test covers the absent-section case, and the
+real SA doctor now reads:
+
+[warning] Another managed ModLoader profile is active — modloader.ini activates
+`SAMM_save-july-2026`, while the manager profile is `SAMM_stress-test`. The
+managed profile has not been materialized yet.
+
+Tests 734 unit + 77 smoke; clippy 0; gate 395.

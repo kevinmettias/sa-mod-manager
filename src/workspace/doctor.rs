@@ -2575,16 +2575,38 @@ fn collect_modloader_ini_findings(
     let manager_profile = read_active_profile(game_root);
     let managed = modloader_managed_profile_name(&manager_profile);
     let has_managed_section = text.contains(&format!("[Profiles.{managed}.Priority]"));
-    if has_managed_section && !active.eq_ignore_ascii_case(&managed)
+    // Any profile this manager owns (`SAMM_*`) left active is a mismatch worth
+    // reporting, even when the intended profile was never materialized: the
+    // game would load a managed tree the manager is not driving.
+    let foreign_managed = active.starts_with("SAMM_");
+    let differs = !active.eq_ignore_ascii_case(&managed);
+    let manager_tree_involved = has_managed_section || foreign_managed;
+    if differs && manager_tree_involved
     {
+        let pending = if has_managed_section
+        {
+            ""
+        }
+        else
+        {
+            " The managed profile has not been materialized yet."
+        };
+        let title = if has_managed_section
+        {
+            "Managed ModLoader profile is present but not active"
+        }
+        else
+        {
+            "Another managed ModLoader profile is active"
+        };
         FindingDraft::new(
             "activation",
             "activation.managed_profile_inactive",
             Severity::Warning,
-            "Managed ModLoader profile is present but not active",
+            title,
         )
         .detail(format!(
-            "modloader.ini activates `{active}`, while the manager profile is `{managed}`."
+            "modloader.ini activates `{active}`, while the manager profile is `{managed}`.{pending}"
         ))
         .evidence(vec![ini_path.display().to_string()])
         .fix("Launch with `-modprof SAMM_<profile>` or run `prepare-run --activate`.")
@@ -3764,6 +3786,39 @@ mod tests
                 .suggested_fix
                 .as_deref()
                 .is_some_and(|fix| fix.contains("trash restore interrupted")),
+            "{finding:?}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_another_managed_modloader_profile_left_active()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-managed-profile-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(&state).expect("create fixture");
+        fs::create_dir_all(root.join("modloader")).expect("create fixture");
+        fs::write(state.join("active-profile"), b"stress-test").expect("write fixture");
+        fs::write(
+            root.join("modloader").join("modloader.ini"),
+            "[Folder.Config]\nProfile = SAMM_save-july-2026\n",
+        )
+        .expect("write fixture");
+
+        let mut findings = Vec::new();
+        super::collect_modloader_ini_findings(&root, &mut findings);
+        let finding = findings
+            .iter()
+            .find(|finding| finding.id == "activation.managed_profile_inactive")
+            .expect("another managed profile left active is reported");
+        assert!(
+            finding.detail.contains("SAMM_save-july-2026")
+                && finding.detail.contains("SAMM_stress-test")
+                && finding.detail.contains("not been materialized"),
             "{finding:?}"
         );
         fs::remove_dir_all(&root).expect("remove fixture");

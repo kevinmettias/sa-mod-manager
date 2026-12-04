@@ -4636,3 +4636,8 @@ Doctor now warns when a supported game's save folder cannot be resolved
 gate's new save-root verification; real SR3 shows the warning, the other games
 keep their save-folder info lines. Tests 733 unit + 77 smoke; clippy 0;
 gate 395.
+
+Doctor now also reports a mismatched active ModLoader profile when the active
+name is another manager-owned (`SAMM_*`) profile, even if the intended profile
+was never materialized; real SA names `SAMM_save-july-2026` against
+`SAMM_stress-test`. Tests 734 unit + 77 smoke; clippy 0; gate 395.
