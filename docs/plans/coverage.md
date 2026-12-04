@@ -17,9 +17,9 @@ their stored install roots.
 
 | Game | Profile | Plans reproduced | ok | attention | blocked | manual | unknown | Notes |
 |---|---|---|---|---|---|---|---|---|
-| GTA San Andreas | stress-test | 50/65 (11 live folders, 4 origins gone) | 5 | 3 | 1 | 3 | 0 | 65 enabled, 11 awaiting review, 6 manual steps, 1 conflict (`gta_sa.exe`, protected: never copied, so the conflict item is ok); 43 runtime files (24 identical, 18 differing, 1 missing `d3d9.dll` from the ethmods preset, bootstrap-listed); 9 retained journals (owner-gated cleanup) |
-| GTA IV / EFLC | stress-test | 36/36 | 4 | 4 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 178 manual steps, 165 conflict targets with line-level review; 6 runtime files present (4 identical, 2 differing) |
-| GTA V | stress-test | 33/33 | 3 | 5 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 30 manual steps, 2 conflicts (1 documentation-only); 120 undecided external-tool targets; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
+| GTA San Andreas | stress-test | 50/65 (11 live folders, 4 origins gone) | 4 | 4 | 1 | 3 | 0 | 65 enabled, 11 awaiting review, 6 manual steps, 1 functional conflict (`alsoft.ini`: earShot vs NextGen, NextGen wins) beside the protected `gta_sa.exe`; 13 preflight blockers, 21 warnings; 43 runtime files (24 identical, 18 differing, 1 missing `d3d9.dll` from the ethmods preset, bootstrap-listed); 9 retained journals (owner-gated cleanup) |
+| GTA IV / EFLC | stress-test | 36/36 | 4 | 4 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 178 manual steps, 165 conflict targets with line-level review, 2 fully shadowed packages, 4 copy/step collisions; 21 preflight blockers, 39 warnings; 6 runtime files present (4 identical, 2 differing) |
+| GTA V | stress-test | 33/33 | 3 | 5 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 30 manual steps, 2 conflicts (1 documentation-only), 4 copy/step collisions; 120 undecided external-tool targets; 9 preflight blockers, 24 warnings; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
 | Saints Row 2 | stress-test | 4/4 | 6 | 3 | 0 | 3 | 0 | 4 enabled, 5 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present |
 | Saints Row 3 (original) | stress-test | 2/2 | 7 | 2 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts |
 
@@ -29,11 +29,14 @@ global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are
 review states only; the manager must not approve packages on the owner's behalf.
-GTA V's manual-step count is now 184 (was 187): the readme-triage cycle
-re-classified external downloads, archive steps and root phrases, and the
-affected live mods (Ford GT, Pagani, V Remastered, Mercedes, Mobile Font,
-Enterable Hidden Interiors) were re-imported with reviews and profile
-membership preserved.
+Manual-step totals now follow what the selected options actually require:
+SA 6, IV 178, V 30, SR2 5, SR3 3. The option-step filters (F251/F252), the
+engine-file routing (F257/F258), artifact filtering (F260/F262) and the
+readme remainder rules (F261/F263) removed steps that were never obligations,
+and the affected packages were re-imported with reviews and profile membership
+preserved. A newly rescued `alsoft.ini` root makes SA's first real functional
+conflict visible (`earShot` vs NextGen), which is the conflict tooling working
+as intended rather than a regression.
 The new online-policy rung raises every online-capable profile with an undeclared policy to attention; SA stays ok because it has no online services. Declaring a policy is an owner decision (`profile-online`).
 The full owner-gated list (review approvals, bootstrap installs, live folders,
 missing origins, the real `save-july-2026` profile, run journals and gameplay
