@@ -317,13 +317,21 @@ pub(crate) fn target_with_named_folder(line: &str, source: Option<&str>, target:
     let lower_line = line.to_ascii_lowercase();
     let lower_name = name.to_ascii_lowercase();
     // "Copy the contents of the folder X" (or "everything from X") flattens X
-    // into the destination; the folder's own name is not kept.
+    // into the destination; the folder's own name is not kept. The same is true
+    // when the sentence says to take the *files* from X ("Extract files from
+    // folder WrapperVersion to your game folder"): the folder is a container,
+    // not part of the destination path.
     let flattens_folder = lower_line.contains("contents of")
         || lower_line.contains("content of")
         || lower_line.contains("everything from")
         || lower_line.contains("all files from")
         || lower_line.contains("all the files from")
-        || lower_line.contains("folders from");
+        || lower_line.contains("folders from")
+        || lower_line.contains("files from")
+        || lower_line.contains("file from")
+        || lower_line.contains("files in")
+        || lower_line.contains("files inside")
+        || lower_line.contains("files within");
     if flattens_folder
     {
         return target;

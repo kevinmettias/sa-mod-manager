@@ -1246,6 +1246,7 @@ fn make_install_plan(
         report,
         &options.game_root,
     ));
+    crate::planning::plan_dedupe::collapse_covered_file_operations(&mut operations, report);
     dedupe_operations(&mut operations);
     retarget_option_overlays(&mut operations, report);
     order_overlay_operations(&mut operations);

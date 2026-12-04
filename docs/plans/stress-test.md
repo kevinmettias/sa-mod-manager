@@ -6067,3 +6067,31 @@ real SA doctor now reads:
 managed profile has not been materialized yet.
 
 Tests 734 unit + 77 smoke; clippy 0; gate 395.
+
+### F270. "Extract files from folder X" kept the folder name and split ENB
+
+ENB 0.430's `INSTALL.txt` reads "Extract files from folder WrapperVersion or
+InjectorVersion to your game folder." The target resolver treated "folder
+WrapperVersion" as a named folder to keep, so the plan installed the whole
+`WrapperVersion` tree as `game root/WrapperVersion` — the ENB files land one
+directory too deep and the engine never loads. The same sentence also produced
+one extra DirectManaged root per `enb*.fx` file, all pointing at the game root,
+duplicating content the folder operation already placed.
+
+`target_with_named_folder` now treats "files from", "file from", "files in",
+"files inside" and "files within" as flattening the named folder: the folder is
+the container the sentence reads from, not part of the destination. A new
+`plan_dedupe::collapse_covered_file_operations` drops a per-file operation when
+a folder operation already places that file at the identical destination
+(bootstrap operations are excluded because they never copy). ENB's real plan is
+now the single root `WrapperVersion -> .`.
+
+Selecting `WrapperVersion` on the real SA stress profile (review auto kept,
+enabled kept) gives one install root and surfaces the ENB corpus the profile
+was missing: four conflict targets against the ethmods preset (`enbseries.ini`,
+`enblocal.ini`, `enbseries/enbhelper.dll` lose to ethmods under load order) with
+section/key/line evidence, and a second provider of the protected `d3d9.dll`
+runtime file. Both d3d9 providers are bootstrap-listed; which wrapper to install
+is an owner decision.
+
+Tests 737 unit + 78 smoke; clippy 0; gate 395.

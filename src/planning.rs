@@ -11,6 +11,7 @@ mod install_lock;
 mod load_order;
 mod manual_edit;
 mod patches;
+mod plan_dedupe;
 mod presets;
 mod readme_prose;
 mod print;

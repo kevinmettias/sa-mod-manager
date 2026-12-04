@@ -809,6 +809,61 @@ fn steam_workshop_reads_the_library_the_install_lives_in()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// A readme that says to extract the files from an ENB variant folder places
+/// that folder's contents at the game root. The engine-file routing must not
+/// add a second per-file operation for content the folder already installs.
+#[test]
+fn enb_folder_install_does_not_duplicate_engine_file_roots()
+{
+    let root = temp_root("enb-folder");
+    let game = root.join("GTAIV");
+    fs::create_dir_all(&game).expect("create game dir");
+    fs::write(game.join("GTAIV.exe"), b"exe").expect("write exe");
+    let game_text = game.display().to_string();
+    run(&root, &["init", "--game", &game_text]);
+    let package = root.join("wrapper.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "Readme.txt",
+                b"Extract files from folder WrapperVersion to your game folder.",
+            ),
+            ("WrapperVersion/d3d9.dll", b"proxy"),
+            ("WrapperVersion/enbseries.ini", b"[GLOBAL]"),
+            ("WrapperVersion/enbbloom.fx", b"shader"),
+        ],
+    );
+    run(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("path"),
+            "--game",
+            &game_text,
+            "--include",
+            "WrapperVersion",
+        ],
+    );
+    let info = run(
+        &root,
+        &["mod", "info", "wrapper", "--game", &game_text, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    assert_eq!(
+        roots.len(),
+        1,
+        "one folder root, not one per engine file: {info}"
+    );
+    assert_eq!(roots[0]["source"], "WrapperVersion");
+    assert_eq!(
+        roots[0]["target"], ".",
+        "the folder's files land beside the executable, not in a WrapperVersion subfolder"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// ENB engine files named once in a package belong beside the game executable,
 /// not in a manual-steps list.
 #[test]

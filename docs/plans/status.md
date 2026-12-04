@@ -4641,3 +4641,12 @@ Doctor now also reports a mismatched active ModLoader profile when the active
 name is another manager-owned (`SAMM_*`) profile, even if the intended profile
 was never materialized; real SA names `SAMM_save-july-2026` against
 `SAMM_stress-test`. Tests 734 unit + 77 smoke; clippy 0; gate 395.
+
+A readme that says "Extract files from folder X to your game folder" now
+flattens X's contents into the destination instead of keeping a `X` subfolder;
+the plan also drops per-file operations a folder operation already places at
+the same path. Real ENB 0.430 now plans one root (`WrapperVersion -> .`) with
+`WrapperVersion` selected on the SA stress profile, and the newly visible
+`enbseries.ini`/`enblocal.ini`/`enbseries/enbhelper.dll` conflicts are exposed
+at section/key/line granularity against the ethmods preset. Tests 737 unit +
+78 smoke; clippy 0; gate 395.
