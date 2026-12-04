@@ -1141,6 +1141,7 @@ fn collect_readme_instructions(report: &mut PackageReport)
         .filter(|instruction| instruction.action == ReadmeAction::ConditionalCopy)
         .filter_map(|instruction| instruction.source.clone()).collect::<BTreeSet<_>>()
         .into_iter().collect();
+    crate::planning::conditional_options::register_conditional_options(report);
 }
 
 /// Every instruction one readme document contributes. A line naming several

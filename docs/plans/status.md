@@ -4582,3 +4582,9 @@ ReShade shader distributions now route their root `Shaders`/`Textures` folders
 under `reshade-shaders/` instead of manual steps (real ReShade GI: 2 roots, 0
 steps; V manual steps 33 → 31). The rule applies to every game because the
 layout is ReShade's. Tests 729 unit + 74 smoke; clippy 0; gate 395.
+
+Conditional readme components are now options, not manual obligations:
+ScriptHookV's NativeTrainer.asi appears in `available_options`, its two DLL
+roots keep their bootstrap/direct kinds, and selecting the option adds the ASI
+root (clearing removes it). V manual steps 31 → 30. Tests 730 unit + 75 smoke;
+clippy 0; gate 395.

@@ -5880,3 +5880,25 @@ zero manual steps; V manual steps fall 33 → 31. The smoke test covers the
 implicit-folder case (a zip without directory entries).
 
 Tests 729 unit + 74 smoke; clippy 0; gate 395.
+
+### F259. A conditional readme component was an obligation, not an option
+
+ScriptHookV's readme says "if you need a trainer then copy NativeTrainer.asi
+as well." The analysis recorded a conditional instruction, but the file was
+stored as a manual-placement step: the owner was told to place it by hand and
+`option` could not select it. Including the file explicitly did not produce an
+operation either, because the conditional include named a file while the
+candidate root was the enclosing `bin` folder.
+
+Conditional sources that exist in the package are now registered as options
+(the trainer appears in `available_options`), and option decomposition keeps
+their children optional and separate from files with their own candidates:
+`bin/dinput8.dll` stays a bootstrap root, `bin/ScriptHookV.dll` stays
+direct-managed, and selecting `bin/NativeTrainer.asi` adds an ASI root at the
+game root (clearing it removes it again).
+
+Real ScriptHookV re-imported with `options: ["bin/NativeTrainer.asi"]`, the two
+DLL roots and zero manual steps; V manual steps fall 31 → 30. A declared test
+module covers the option registration and default-versus-selected plans.
+
+Tests 730 unit + 75 smoke; clippy 0; gate 395.

@@ -726,3 +726,6 @@ fn component_root(path: &str) -> &str
 
 #[cfg(test)]
 include!("detect_tests_01.rs");
+#[cfg(test)]
+#[path = "detect_conditional_tests.rs"]
+mod detect_conditional_tests;

@@ -180,6 +180,9 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
             }
             let (child_kind, child_target) =
                 decomposed_destination(&child, target_kind, &target_root, context);
+            let optional_child = context.report.conditional_sources.iter().any(|source| {
+                normalize_path(source).eq_ignore_ascii_case(&child)
+            });
             context.operations.push(InstallOperation {
                 source_root: child,
                 target_kind: child_kind,
@@ -187,7 +190,7 @@ fn push_plan_operation(candidate: &InstallCandidate, context: &mut PlanBuildCont
                 file_count: stats.file_count,
                 total_bytes: stats.total_bytes,
                 notes: candidate.notes.iter().cloned().collect(),
-                optional: false,
+                optional: optional_child,
             });
         }
         return;
@@ -306,7 +309,25 @@ fn decomposed_option_sources(
             .entries
             .iter()
             .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(&child));
-        if is_dir || listed_file
+        // A child that has its own candidate is planned from that candidate;
+        // folding it into the parent would override its kind (a loader proxy
+        // beside an ASI must stay a bootstrap file).
+        let separate_candidate = report
+            .install_candidates
+            .iter()
+            .any(|candidate| same_source_root(&candidate.source_root, &child));
+        let named_by_readme = report.readme_instructions.iter().any(|instruction| {
+            matches!(
+                instruction.action,
+                ReadmeAction::Copy | ReadmeAction::ConditionalCopy
+            ) && instruction
+                .source
+                .as_deref()
+                .is_some_and(|source| normalize_path(source).eq_ignore_ascii_case(&child))
+        });
+        let installable_child = is_dir || listed_file;
+        let unplanned_child = !separate_candidate && !named_by_readme;
+        if installable_child && unplanned_child
         {
             roots.push(child);
         }
@@ -325,6 +346,10 @@ fn decomposed_destination(
     context: &PlanBuildContext<'_>,
 ) -> (TargetKind, PathBuf)
 {
+    if is_runtime_layer_file(Path::new(child))
+    {
+        return (TargetKind::Bootstrap, context.options.game_root.clone());
+    }
     let parts: Vec<&str> = child.split('/').collect();
     let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
     {

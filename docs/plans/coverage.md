@@ -3,7 +3,7 @@
 This file is the snapshot the project review asked for: which games have been
 inspected, how their completion gate currently stands, and where the package
 inventory and fixtures live. The package-level inventory (batches, real
-packages, findings F1–F258, fixtures) stays in `stress-test.md`; this page is
+packages, findings F1–F259, fixtures) stays in `stress-test.md`; this page is
 the current measured status, not a checklist someone ticked.
 
 Refresh with `report gate <profile>` (text or `--json`) on each install; the
@@ -19,12 +19,12 @@ their stored install roots.
 |---|---|---|---|---|---|---|---|---|
 | GTA San Andreas | stress-test | 50/65 (11 live folders, 4 origins gone) | 5 | 3 | 1 | 3 | 0 | 65 enabled, 11 awaiting review, 13 manual steps, 1 conflict (`gta_sa.exe`, protected: never copied, so the conflict item is ok); 43 runtime files (24 identical, 18 differing, 1 missing `d3d9.dll` from the ethmods preset, bootstrap-listed); 9 retained journals (owner-gated cleanup) |
 | GTA IV / EFLC | stress-test | 36/36 | 4 | 4 | 1 | 3 | 0 | 36 enabled, 21 awaiting review, 178 manual steps, 165 conflict targets with line-level review; 6 runtime files present (4 identical, 2 differing) |
-| GTA V | stress-test | 33/33 | 3 | 5 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 31 manual steps, 2 conflicts (1 documentation-only); 120 undecided external-tool targets; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
+| GTA V | stress-test | 33/33 | 3 | 5 | 1 | 3 | 0 | 33 enabled, 9 awaiting review, 30 manual steps, 2 conflicts (1 documentation-only); 120 undecided external-tool targets; 1 runtime file missing (`dinput8.dll` from ScriptHookV, bootstrap-listed) |
 | Saints Row 2 | stress-test | 4/4 | 6 | 3 | 0 | 3 | 0 | 4 enabled, 5 manual steps; preflight clean; 3 conflicts (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`); 1 runtime file present |
 | Saints Row 3 (original) | stress-test | 2/2 | 7 | 2 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts |
 
 Re-measured with `report gate stress-test` after the encoding and data-integrity
-cycle (F143–F258). Runtime counts on SA now include the Mod Loader distribution's
+cycle (F143–F259). Runtime counts on SA now include the Mod Loader distribution's
 global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are
@@ -56,7 +56,7 @@ validation) is recorded in `stress-test.md` F165.
   run; the gate keeps them visible instead of hiding them. The Mod Loader
   distribution itself is a bootstrap layer (`bootstrap-plan` /
   `bootstrap-install`).
-- Findings F143–F258 added CLEO config ownership, live-folder re-import guards
+- Findings F143–F259 added CLEO config ownership, live-folder re-import guards
   and in-place previews, encoding repair (mojibake paths, cp1252 readmes,
   UTF-8 7-Zip listings, legacy-encoded presets read and written back in their
   own code page, listed for composition, with writes refused rather than
