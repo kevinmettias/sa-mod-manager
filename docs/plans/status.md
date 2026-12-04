@@ -4620,3 +4620,8 @@ The coverage snapshot was refreshed from all five gates and now records the
 current manual-step totals (SA 6, IV 178, V 30, SR2 5, SR3 3), the SA
 `alsoft.ini` conflict exposed by the F261 rescue, and the IV shadowed/copy-step
 counts. Tests 731 unit + 77 smoke; clippy 0; gate 395.
+
+The save-protection rung now verifies the adapter's resolved save root instead
+of only reading the policy: SR3 has no resolved save root and is now attention
+(`set --save-root`); SA/IV/V/SR2 remain ok with their roots shown as evidence.
+Tests 732 unit + 77 smoke; clippy 0; gate 395.

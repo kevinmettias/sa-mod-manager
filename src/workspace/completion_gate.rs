@@ -809,6 +809,32 @@ fn retained_journals(game_root: &Path) -> usize
         .count();
 }
 
+/// A policy alone does not protect anything: with a supported install the
+/// adapter must resolve the save folder the snapshots are taken from.
+fn save_policy_status(
+    mode: crate::prelude::SaveBackupMode,
+    adapter_present: bool,
+    has_save_root: bool,
+) -> (GateStatus, &'static str)
+{
+    if mode == crate::prelude::SaveBackupMode::Off
+    {
+        return (GateStatus::Attention, "; backups are disabled");
+    }
+    if !adapter_present
+    {
+        return (GateStatus::Ok, "");
+    }
+    if !has_save_root
+    {
+        return (
+            GateStatus::Attention,
+            "; no save root resolved, so snapshots cannot be taken (set --save-root)",
+        );
+    }
+    return (GateStatus::Ok, "");
+}
+
 fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let policy = resolve_save_policy(game_root, profile_name, &SavePolicyOverrides::default());
@@ -818,19 +844,23 @@ fn collect_save_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateI
         crate::prelude::SaveBackupMode::Snapshot => "snapshot",
         crate::prelude::SaveBackupMode::Prompt => "prompt",
     };
+    // A policy alone does not protect anything: the adapter must resolve the
+    // save folder the snapshots are taken from.
+    let adapter_present = crate::prelude::discover_install_at(game_root).is_some();
+    let save_root = policy.save_root.as_ref();
+    let (status, note) = save_policy_status(policy.mode, adapter_present, save_root.is_some());
+    let mut evidence = Vec::new();
+    if let Some(root) = save_root
+    {
+        evidence.push(format!("save root: {}", root.display()));
+    }
+    evidence.push(format!("backup dir: {}", policy.backup_dir.display()));
     items.push(GateItem {
         id: "saves".to_string(),
         title: "Save protection verified".to_string(),
-        status: if policy.mode == crate::prelude::SaveBackupMode::Off
-        {
-            GateStatus::Attention
-        }
-        else
-        {
-            GateStatus::Ok
-        },
-        detail: format!("save policy: {mode}, retention {}", policy.retention),
-        evidence: Vec::new(),
+        status,
+        detail: format!("save policy: {mode}, retention {}{note}", policy.retention),
+        evidence,
     });
 }
 
@@ -1221,6 +1251,28 @@ mod tests
         assert!(evidence[0].contains("enbseries.ini"), "{evidence:?}");
         assert!(evidence[0].contains("copied: presets"), "{evidence:?}");
         assert!(evidence[0].contains("step: quantv"), "{evidence:?}");
+    }
+
+    #[test]
+    fn save_protection_needs_a_resolved_save_root()
+    {
+        use crate::prelude::SaveBackupMode;
+        assert_eq!(
+            save_policy_status(SaveBackupMode::Snapshot, true, true).0,
+            GateStatus::Ok
+        );
+        let (status, note) = save_policy_status(SaveBackupMode::Snapshot, true, false);
+        assert_eq!(status, GateStatus::Attention);
+        assert!(note.contains("no save root"), "{note}");
+        assert_eq!(
+            save_policy_status(SaveBackupMode::Snapshot, false, false).0,
+            GateStatus::Ok,
+            "without a supported game there is no save folder to protect"
+        );
+        assert_eq!(
+            save_policy_status(SaveBackupMode::Off, true, true).0,
+            GateStatus::Attention
+        );
     }
 
     #[test]

@@ -6000,3 +6000,20 @@ counted apart.
 
 No code change: this is the conflict analysis doing its job on a real overlap
 that the previous plan hid by leaving the file manual.
+
+### F266. The save rung called a profile protected without knowing where its saves are
+
+SR3's `saves policy` prints `save root: (not found)`, yet the completion gate
+reported `[ok] Save protection verified — save policy: snapshot, retention 10`.
+Reading the policy is not verifying protection: with no resolved save folder,
+the snapshot cannot be taken for that profile.
+
+The rung now checks the adapter's resolved save root: backups off → attention;
+supported game with no save root → attention
+(`no save root resolved, so snapshots cannot be taken (set --save-root)`);
+otherwise ok, with the save root and backup directory as evidence. Real gates:
+SR3 becomes attention (no save root), while SA/IV/V/SR2 remain ok with their
+resolved roots. The SR3 row is a genuine environment gap for the owner to set
+or discover, not a manager defect.
+
+Tests 732 unit + 77 smoke; clippy 0; gate 395.
