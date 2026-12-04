@@ -4615,3 +4615,8 @@ Profile bundles now carry load-order separators: export includes them when
 present and import restores them under the imported name. The real IV bundle
 round trip reproduced 36 mods, order, activation and kept existing configs
 without duplicates. Tests 731 unit + 77 smoke; clippy 0; gate 395.
+
+The coverage snapshot was refreshed from all five gates and now records the
+current manual-step totals (SA 6, IV 178, V 30, SR2 5, SR3 3), the SA
+`alsoft.ini` conflict exposed by the F261 rescue, and the IV shadowed/copy-step
+counts. Tests 731 unit + 77 smoke; clippy 0; gate 395.

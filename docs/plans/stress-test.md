@@ -5988,3 +5988,15 @@ separator, exports, deletes the source profile and imports as a new name,
 asserting the separator survives.
 
 Tests 731 unit + 77 smoke; clippy 0; gate 395.
+
+### F265. Rescuing a readme folder root exposed a real OpenAL config conflict
+
+F261's residual rescue made NextGen's `alsoft.ini` an install root. The content
+index then showed `earShotMod` ships the same file, so the SA stress profile
+gained its first functional conflict: `alsoft.ini -> nextgen_weapon_sounds…`
+with earShot as the loser. The gate conflict rung moved SA from 5 ok / 3
+attention to 4 ok / 4 attention; the protected `gta_sa.exe` overlap remains
+counted apart.
+
+No code change: this is the conflict analysis doing its job on a real overlap
+that the previous plan hid by leaving the file manual.
