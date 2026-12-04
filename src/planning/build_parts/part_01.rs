@@ -545,6 +545,12 @@ fn should_push_readme_operation(
                 &refined,
                 &source,
             );
+            let remainders = remainder_game_directory_operations(
+                context,
+                collections.operations,
+                &refined,
+                &source,
+            );
             drop_refined_operations(
                 collections.operations,
                 collections.warnings,
@@ -552,6 +558,7 @@ fn should_push_readme_operation(
                 &format!("{source} -> {target}"),
             );
             collections.operations.extend(rescued);
+            collections.operations.extend(remainders);
         }
         else
         {

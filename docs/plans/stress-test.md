@@ -5953,3 +5953,23 @@ manual steps fall 8 → 7. SA DirectX's tool folder still names `enb.exe` (an
 executable is not an artifact), which stays honest.
 
 Tests 731 unit + 76 smoke; clippy 0; gate 395.
+
+### F263. A readme that named three folders left `text/` as a manual step
+
+HD CJ's readme says "Drag and drop models, anim, data folders"; the package
+also carries `text/american.gxt`. The readme refined the coarse package root
+into the three named folders and dropped it, so `text/` was left out and its
+`.gxt` became a manual step (the F260 limitation).
+
+When a refined coarse root is a ModLoader sandbox, the planner now mirrors the
+package's unmentioned top-level game directories (`data`, `models`, `text`,
+`anim`, `audio`, `movies`, `scripts`, `txd`) under the same sandbox target —
+`text -> modloader/100_…/text`. Loose-placement adapters are excluded because
+their unmentioned trees may be archive content for an external tool; the
+SupremacyArms navigation fixture keeps its model as a manual OpenIV step
+instead.
+
+HD CJ re-imported with four roots (models/data/anim/text) and only its two save
+steps; SA manual steps fall 7 → 6. A smoke test covers the remainder rule.
+
+Tests 731 unit + 77 smoke; clippy 0; gate 395.

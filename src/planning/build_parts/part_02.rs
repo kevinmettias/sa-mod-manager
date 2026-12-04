@@ -499,6 +499,118 @@ fn residual_readme_operations(
     return rescued;
 }
 
+fn is_game_directory_name(name: &str) -> bool
+{
+    const GAME_DIRECTORIES: [&str; 8] =
+        ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
+    return GAME_DIRECTORIES
+        .iter()
+        .any(|directory| directory.eq_ignore_ascii_case(name));
+}
+
+/// The game directories a package's coarse root carried but the readme did
+/// not name: when the readme refines a whole-package root into specific
+/// folders, the unmentioned `text/` (or `audio/`, …) still belongs in the game
+/// tree, mirrored under the same destination as the refined folders.
+fn remainder_game_directory_operations(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    dropped: &[usize],
+    readme_source: &str,
+) -> Vec<InstallOperation>
+{
+    let mut created = Vec::new();
+    for index in dropped
+    {
+        let coarse = &operations[*index];
+        // Only a loader sandbox mirrors unmentioned game directories; a
+        // loose-placement tree may be archive content that belongs to an
+        // external tool step.
+        if coarse.target_kind != TargetKind::ModLoader
+        {
+            continue;
+        }
+        let coarse_source = normalize_path(&coarse.source_root);
+        let mut tops: BTreeSet<String> = BTreeSet::new();
+        for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+        {
+            let path = normalize_path(&entry.path);
+            let under_coarse = coarse_source == "."
+                || path_is_under_folder(&path, &coarse_source);
+            if !under_coarse
+            {
+                continue;
+            }
+            let relative = if coarse_source == "."
+            {
+                path.clone()
+            }
+            else
+            {
+                path.strip_prefix(&(coarse_source.clone() + "/"))
+                    .unwrap_or(&path)
+                    .to_string()
+            };
+            let Some(top) = relative.split('/').next() else
+            {
+                continue;
+            };
+            let is_root_file = relative == top;
+            let is_game_directory = is_game_directory_name(top);
+            let named_by_readme = path_is_under_folder(&path, readme_source);
+            let keep_top = is_game_directory && !named_by_readme && !is_root_file;
+            if !keep_top
+            {
+                continue;
+            }
+            tops.insert(top.to_string());
+        }
+        for top in tops
+        {
+            let source = if coarse_source == "."
+            {
+                top.clone()
+            }
+            else
+            {
+                format!("{coarse_source}/{top}")
+            };
+            let covered = operations.iter().enumerate().any(|(other_index, operation)| {
+                if dropped.contains(&other_index)
+                {
+                    return false;
+                }
+                let root = normalize_path(&operation.source_root);
+                return root == source
+                    || root == "."
+                    || source.starts_with(&(root.clone() + "/"))
+                    || root.starts_with(&(source.clone() + "/"));
+            });
+            if covered
+            {
+                continue;
+            }
+            let stats = context.index.stats(&source);
+            if stats.file_count == 0
+            {
+                continue;
+            }
+            created.push(InstallOperation {
+                source_root: source,
+                target_kind: coarse.target_kind,
+                target_root: coarse.target_root.join(&top),
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes: vec![
+                    "game directory beside the readme's named folders".to_string(),
+                ],
+                optional: false,
+            });
+        }
+    }
+    return created;
+}
+
 #[cfg(test)]
 mod tests
 {

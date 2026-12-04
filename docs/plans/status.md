@@ -4604,3 +4604,9 @@ C++ sources, build projects and helper scripts are package artifacts, not
 manual steps: enbseries' `enbhelper` folder no longer appears, and SA manual
 steps fall 8 → 7. SA DirectX's tool folder keeps its `enb.exe` step. Tests
 731 unit + 76 smoke; clippy 0; gate 395.
+
+A readme that names only some game folders no longer leaves the others as
+manual steps inside a ModLoader sandbox: HD CJ re-imported with
+models/data/anim/text roots and only its two save steps, and SA manual steps
+fall 7 → 6. Loose-placement trees keep their manual/OpenIV steps because they
+may be archive content. Tests 731 unit + 77 smoke; clippy 0; gate 395.
