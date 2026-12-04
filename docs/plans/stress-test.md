@@ -5973,3 +5973,18 @@ HD CJ re-imported with four roots (models/data/anim/text) and only its two save
 steps; SA manual steps fall 7 → 6. A smoke test covers the remainder rule.
 
 Tests 731 unit + 77 smoke; clippy 0; gate 395.
+
+### F264. A profile bundle dropped its separators
+
+Exporting the real IV profile produced a 36-mod bundle, and importing it back
+as a copy reproduced ids, order and activation exactly (36 configs kept, 0
+duplicates). But separators live in their own per-profile file, and the bundle
+neither exported nor restored them, so a moved profile lost its visual
+load-order anchors.
+
+Bundles now carry a `separators` array when the profile has any, and import
+writes them to the imported profile name. The round-trip test writes a
+separator, exports, deletes the source profile and imports as a new name,
+asserting the separator survives.
+
+Tests 731 unit + 77 smoke; clippy 0; gate 395.

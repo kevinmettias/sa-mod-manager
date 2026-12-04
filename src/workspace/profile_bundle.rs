@@ -79,13 +79,21 @@ pub(crate) fn export_profile_bundle(
             "config": config,
         }));
     }
-    let bundle = serde_json::json!({
+    let mut bundle = serde_json::json!({
         "version": 1,
         "kind": "samm-profile",
         "exported_unix": unix_now(),
         "profile": profile,
         "mods": mods,
     });
+    // Separators live in their own per-profile file; a portable bundle must
+    // carry them too or the imported order loses its visual anchors.
+    let separators = read_separators(&state, &profile_name);
+    if !separators.is_empty()
+    {
+        bundle["separators"] = serde_json::to_value(&separators)
+            .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
+    }
     let text = serde_json::to_string_pretty(&bundle)
         .map_err(|err| AppError::Tool(format!("serialize profile bundle: {err}")))?;
     let output = output.map(Path::to_path_buf).unwrap_or_else(|| {
@@ -252,6 +260,20 @@ pub(crate) fn import_profile_bundle(
     profile.name = name.clone();
     profile.game_root_override = None;
     write_profile_json(game_root, &profile)?;
+    let separators: Vec<Separator> = bundle
+        .get("separators")
+        .and_then(serde_json::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| serde_json::from_value(item.clone()).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if !separators.is_empty()
+    {
+        write_separators(&state, &name, &separators)?;
+    }
     if activate
     {
         set_active_profile(game_root, &name)?;
@@ -315,6 +337,16 @@ mod tests
             serde_json::json!(["skip.cs"]),
         );
         write_profile_json(&root, &profile).expect("write profile");
+        write_separators(
+            &state,
+            "portable",
+            &[Separator {
+                id: "sep-1".to_string(),
+                name: "Visuals".to_string(),
+                position: 0,
+            }],
+        )
+        .expect("write separators");
 
         let export = export_profile_bundle(&root, "portable", None).expect("export");
         assert_eq!(export.mods, 1);
@@ -334,6 +366,9 @@ mod tests
         assert_eq!(import.imported_mods, 1);
         let read = load_profile_for_edit(&root, "restored").expect("read profile");
         assert_eq!(read.mods.len(), 1);
+        let separators = read_separators(&state, "restored");
+        assert_eq!(separators.len(), 1, "the separator travels with the bundle");
+        assert_eq!(separators[0].name, "Visuals");
         assert_eq!(
             read.extra
                 .get("skip_files")

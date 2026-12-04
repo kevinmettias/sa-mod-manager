@@ -4610,3 +4610,8 @@ manual steps inside a ModLoader sandbox: HD CJ re-imported with
 models/data/anim/text roots and only its two save steps, and SA manual steps
 fall 7 → 6. Loose-placement trees keep their manual/OpenIV steps because they
 may be archive content. Tests 731 unit + 77 smoke; clippy 0; gate 395.
+
+Profile bundles now carry load-order separators: export includes them when
+present and import restores them under the imported name. The real IV bundle
+round trip reproduced 36 mods, order, activation and kept existing configs
+without duplicates. Tests 731 unit + 77 smoke; clippy 0; gate 395.
