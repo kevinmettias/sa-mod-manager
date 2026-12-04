@@ -4665,3 +4665,8 @@ file ignore, `profile-disable` for a two-mod conflict). Real SA prepare-run
 shows both remaining blockers with ids and remedies. The two real profiles are
 otherwise ready except owner review approvals and runtime bootstrap choices.
 Tests 742 unit + 79 smoke; clippy 0; gate 395.
+
+`game` is adapter-aware: SA keeps its Mod Loader/CLEO checklist, while GTA IV
+reports its real executable and `plugins/`/`scripts/` inventory instead of
+claiming every SA loader is missing. This removes a false readiness signal from
+the IV profile review. Tests 742 unit + 80 smoke; clippy 0; gate 395.

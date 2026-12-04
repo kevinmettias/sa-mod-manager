@@ -6147,3 +6147,24 @@ storyline_improvement-2952-v1-1766614258) — fix: disable one of them with
 `profile-disable stress-test <id>`
 
 Tests 742 unit + 79 smoke; clippy 0; gate 395.
+
+### F273. `game` judged GTA IV by the SA checklist
+
+Readying IV for real play surfaced a diagnostic lie: `game --game
+<GTAIV root>` printed "Steam executable missing / Classic executable missing /
+Mod Loader ASI missing / CLEO ASI missing / cleo runtime not installed" on a
+healthy Complete Edition install. Those checks are the SA runtime's; the command
+applied them to every adapter, so IV looked broken while its own `GTAIV.exe`,
+`plugins/` ASI loader and FusionFix were present.
+
+`game` now asks the detected adapter what its runtime is. SA keeps the exact
+Mod Loader/CLEO checklist and executable-version probe. Another adapter prints
+its launch executable (resolved by the adapter's variant rules), the entries
+its bootstrap strategy names, and file counts for the content folders its adopt
+strategy owns (`plugins/`, `scripts/` for IV; `mods/`, `scripts/`, `lml/`,
+`plugins/` for V). Real IV now reads:
+
+`Game executable  F:/…/GTAIV/GTAIV.exe` followed by `plugins/  3 file(s)` and
+`scripts/  0 file(s)`.
+
+Tests 742 unit + 80 smoke; clippy 0; gate 395.

@@ -11,8 +11,22 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
     println!("exists: {}", game_root.exists());
     println!();
     print_interrupted_install_notice(game_root)?;
-    print_game_infrastructure(game_root);
-    return print_game_script_inventory(game_root);
+    let adapter = discover_install_at(game_root).map(|install| install.adapter);
+    print_game_infrastructure(game_root, adapter);
+    match adapter
+    {
+        // CLEO's script/module inventory describes the SA runtime only; another
+        // game's content lives in that adapter's own folders.
+        Some(adapter) if adapter != GameAdapterId::GtaSa =>
+        {
+            print_adapter_content_folders(game_root, adapter);
+        }
+        _ =>
+        {
+            return print_game_script_inventory(game_root);
+        }
+    }
+    return Ok(());
 }
 
 fn print_interrupted_install_notice(game_root: &Path) -> Result<(), AppError>
@@ -28,7 +42,20 @@ fn print_interrupted_install_notice(game_root: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
-fn print_game_infrastructure(game_root: &Path)
+fn print_game_infrastructure(game_root: &Path, adapter: Option<GameAdapterId>)
+{
+    match adapter
+    {
+        Some(adapter) if adapter != GameAdapterId::GtaSa =>
+        {
+            print_adapter_infrastructure(game_root, adapter);
+        }
+        _ => print_sa_infrastructure(game_root),
+    }
+}
+
+/// The SA checklist: Mod Loader/CLEO artefacts and the executable version.
+fn print_sa_infrastructure(game_root: &Path)
 {
     for item in crate::workspace::inspect_infrastructure(game_root)
     {
@@ -40,6 +67,49 @@ fn print_game_infrastructure(game_root: &Path)
     }
     println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));
     print_game_version(game_root);
+}
+
+/// Another adapter's runtime: the executable it actually launches plus the
+/// entries its own bootstrap strategy names. The SA Mod Loader/CLEO checklist
+/// would otherwise report a healthy GTA IV install as entirely missing.
+fn print_adapter_infrastructure(game_root: &Path, adapter: GameAdapterId)
+{
+    let executable = game_executable_path(game_root)
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| "missing".to_string());
+    println!("{:28} {}", "Game executable", executable);
+    for check in adapter.runtime_checks()
+    {
+        let present = game_root.join(check.relative).exists();
+        println!(
+            "{:28} {}",
+            check.label,
+            if present { "present" } else { "missing" }
+        );
+    }
+}
+
+/// The adapter's own content folders and how many files each holds.
+fn print_adapter_content_folders(game_root: &Path, adapter: GameAdapterId)
+{
+    let folders: &[&str] = match adapter.adopt_style()
+    {
+        crate::game::AdoptStyle::Loose(folders) => folders,
+        _ => &[],
+    };
+    if folders.is_empty()
+    {
+        return;
+    }
+    println!();
+    for folder in folders
+    {
+        let path = game_root.join(folder);
+        let count = collect_files_recursive(&path)
+            .map(|files| files.len())
+            .unwrap_or(0);
+        println!("{:28} {} file(s)", format!("{folder}/"), count);
+    }
 }
 
 /// Report the executable version CLEO would detect, and warn if it is one CLEO
