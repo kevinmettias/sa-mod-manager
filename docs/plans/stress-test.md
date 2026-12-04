@@ -6122,3 +6122,28 @@ With the remaining SA option-only packages resolved (Loadscreens 4K, MixSets
 `1080p +`, and ENB `WrapperVersion` from F270), no enabled SA package installs
 nothing and preflight drops from 21 to 17 warnings. Tests 741 unit + 79 smoke;
 clippy 0; gate 395.
+
+### F272. Semantic blockers did not say what to do
+
+Both real profiles are ready to run except for owner review and two SA
+compatibility rules, and those two blockers only stated the problem:
+"Immersive Weapons requires RoSA's weapon.dat to be ignored" and "Storyline
+Improvement and Proper Fixes both replace the mission script". Neither named
+the mods involved or the command that clears it, so the owner had to reverse the
+catalog to act.
+
+Compatibility findings now carry every enabled id matched by the rule's `when`
+and `target` tokens (e.g. `enabled: proper_fixes_for_rosa_evolved,
+storyline_improvement-2952-v1-1766614258`), and preflight formats each blocker
+with its remedy: `profile-ignore <profile> weapon.dat` (or `doctor --fix`) for a
+declared file-ignore rule, and `profile-disable <profile> <id>` for a
+conflict rule where the owner chooses a side. The finding also carries its rule
+kind so the message is rendered from semantics rather than guessed from text.
+
+Real SA `prepare-run stress-test` now reads:
+
+storyline-proper-fixes: … (…; enabled: proper_fixes_for_rosa_evolved,
+storyline_improvement-2952-v1-1766614258) — fix: disable one of them with
+`profile-disable stress-test <id>`
+
+Tests 742 unit + 79 smoke; clippy 0; gate 395.

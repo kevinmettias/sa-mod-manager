@@ -473,7 +473,7 @@ fn push_sa_catalog_hazards(
 {
     for finding in check_profile_compat(game_root, profile_name)?
     {
-        let line = format!("{}: {}", finding.rule, finding.message);
+        let line = compat_finding_line(&finding, profile_name);
         match finding.severity.as_str()
         {
             "error" => outcome.blockers.push(line),
@@ -482,6 +482,38 @@ fn push_sa_catalog_hazards(
         }
     }
     return Ok(());
+}
+
+/// A semantic blocker that only says what is wrong leaves the owner to guess
+/// the command. Carry the matched mod ids and, where the rule declares one, the
+/// profile fix that clears it.
+fn compat_finding_line(finding: &super::compat::CompatFinding, profile_name: &str) -> String
+{
+    let mut line = format!("{}: {}", finding.rule, finding.message);
+    if !finding.evidence.is_empty()
+    {
+        line.push_str(&format!(" ({})", finding.evidence.join("; ")));
+    }
+    match finding.kind.as_str()
+    {
+        "ignore_file" => {
+            if let Some(file) = finding.fix.as_ref().and_then(|fix| fix.file.as_deref())
+            {
+                line.push_str(&format!(
+                    " — fix: `profile-ignore {profile_name} {file}` (or `doctor --fix`)"
+                ));
+            }
+        }
+        // A conflict rule has no single safe automatic fix: the owner picks
+        // which side to keep, and the evidence above names both mod ids.
+        "conflict" => {
+            line.push_str(&format!(
+                " — fix: disable one of them with `profile-disable {profile_name} <id>`"
+            ));
+        }
+        _ => {}
+    }
+    return line;
 }
 
 /// GTA IV content hazards that need no compatibility catalog: replaced

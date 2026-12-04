@@ -13,6 +13,7 @@ pub(crate) struct CompatFix
 pub(crate) struct CompatFinding
 {
     pub(crate) rule: String,
+    pub(crate) kind: String,
     pub(crate) severity: String,
     pub(crate) message: String,
     pub(crate) evidence: Vec<String>,
@@ -126,8 +127,12 @@ pub(crate) fn check_profile_compat(
         }
         match rule.kind.as_str()
         {
-            "conflict" => findings.push(rule_finding(&rule, rule.evidence.clone())),
-            "warning" => findings.push(rule_finding(&rule, rule.evidence.clone())),
+            "conflict" => {
+                findings.push(rule_finding(&rule, rule_evidence(&rule, &ids)));
+            }
+            "warning" => {
+                findings.push(rule_finding(&rule, rule_evidence(&rule, &ids)));
+            }
             "ignore_file" => {
                 let Some(file) = rule.file.as_deref() else {
                     continue;
@@ -142,7 +147,7 @@ pub(crate) fn check_profile_compat(
                 });
                 if present && !profile_ignores_file(game_root, profile_name, file)
                 {
-                    let mut evidence = rule.evidence.clone();
+                    let mut evidence = rule_evidence(&rule, &ids);
                     evidence.push(format!("{} is not in IgnoreFiles for this profile", file));
                     findings.push(rule_finding(&rule, evidence));
                 }
@@ -2379,6 +2384,26 @@ fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
     });
 }
 
+/// Rule evidence plus the enabled mod ids the rule matched. A blocker that
+/// says "do not enable both" is only actionable when it names which two.
+fn rule_evidence(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> Vec<String>
+{
+    let mut evidence = rule.evidence.clone();
+    let matched: Vec<&String> = ids
+        .iter()
+        .filter(|id| {
+            rule.when.iter().any(|token| id_matches(id, token))
+                || rule.target.iter().any(|token| id_matches(id, token))
+        })
+        .collect();
+    if !matched.is_empty()
+    {
+        let matched: Vec<&str> = matched.iter().map(|id| id.as_str()).collect();
+        evidence.push(format!("enabled: {}", matched.join(", ")));
+    }
+    return evidence;
+}
+
 fn id_matches(id: &str, token: &str) -> bool
 {
     // A bare token is a family match (`rosa_evolved` finds
@@ -2395,6 +2420,7 @@ fn rule_finding(rule: &super::rules::CompatRule, evidence: Vec<String>) -> Compa
 {
     return CompatFinding {
         rule: rule.id.clone(),
+        kind: rule.kind.clone(),
         severity: rule.severity.clone(),
         message: rule.message.clone(),
         evidence,
@@ -3292,7 +3318,18 @@ mod tests
         .expect("write fixture");
 
         let findings = check_profile_compat(&root, "p").expect("check");
-        assert!(findings.iter().any(|finding| finding.rule == "immersive-weapons-rosa-weapon-dat"));
+        let finding = findings
+            .iter()
+            .find(|finding| finding.rule == "immersive-weapons-rosa-weapon-dat")
+            .expect("the file-ignore rule fires");
+        assert!(
+            finding
+                .evidence
+                .iter()
+                .any(|line| line == "enabled: immersive_weapons_pack-1, rosa_evolved_june"),
+            "the finding names the matched mods: {:?}",
+            finding.evidence
+        );
 
         let fixed = apply_compat_fixes(&root, "p").expect("fix");
         assert_eq!(fixed.len(), 1);

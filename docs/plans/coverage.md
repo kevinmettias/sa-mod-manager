@@ -3,7 +3,7 @@
 This file is the snapshot the project review asked for: which games have been
 inspected, how their completion gate currently stands, and where the package
 inventory and fixtures live. The package-level inventory (batches, real
-packages, findings F1–F271, fixtures) stays in `stress-test.md`; this page is
+packages, findings F1–F272, fixtures) stays in `stress-test.md`; this page is
 the current measured status, not a checklist someone ticked.
 
 Refresh with `report gate <profile>` (text or `--json`) on each install; the
@@ -24,7 +24,7 @@ their stored install roots.
 | Saints Row 3 (original) | stress-test | 2/2 | 6 | 3 | 0 | 3 | 0 | 2 enabled, 3 manual steps; 0 runtime files, 0 conflicts; save root not resolved (set `--save-root`) |
 
 Re-measured with `report gate stress-test` after the encoding and data-integrity
-cycle (F143–F271). Runtime counts on SA now include the Mod Loader distribution's
+cycle (F143–F272). Runtime counts on SA now include the Mod Loader distribution's
 global tree, which the manager models as a bootstrap layer (42 present, 18
 differing because the installed loader build differs from the archived
 distribution; bootstrap-install owns adopting it). The `blocked` entries are
@@ -43,6 +43,31 @@ The full owner-gated list (review approvals, bootstrap installs, live folders,
 missing origins, the real `save-july-2026` profile, run journals and gameplay
 validation) is recorded in `stress-test.md` F165.
 
+## Readiness: GTA San Andreas and GTA IV / EFLC
+
+Both profiles reproduce and plan a full run; `prepare-run` stops only on the
+following, so these are the remaining steps before real play:
+
+- **SA — 11 review approvals.** `preflight stress-test` lists the ids; check
+  each with `mod info <id>`, then `review <id> approved`.
+- **SA — two catalog blockers.** Ignore RoSA's `weapon.dat` with
+  `profile-ignore stress-test weapon.dat` (Immersive Weapons must win), and
+  disable one of `storyline_improvement-2952-v1-1766614258` /
+  `proper_fixes_for_rosa_evolved` (`profile-disable stress-test <id>`).
+- **SA — runtime layer.** Two `d3d9.dll` providers are bootstrap-only
+  (ethmods preset and ENB wrapper); choose one with
+  `bootstrap-install <mod-id>`.
+- **SA — ModLoader activation.** `modloader.ini` still activates
+  `SAMM_save-july-2026`; `prepare-run --activate` selects the stress profile,
+  and `doctor` warns until it does.
+- **IV / EFLC — 21 review approvals.** Same flow; the 178 manual steps are
+  OpenIV/installer work the gate keeps visible, not run blockers.
+- **Both — gameplay validation.** Only the owner can confirm the deployed
+  environment launches and plays.
+
+The manager does not approve packages or install bootstraps on the owner's
+behalf; those are explicit owner actions.
+
 
 ## Gate contents
 
@@ -60,7 +85,7 @@ validation) is recorded in `stress-test.md` F165.
   run; the gate keeps them visible instead of hiding them. The Mod Loader
   distribution itself is a bootstrap layer (`bootstrap-plan` /
   `bootstrap-install`).
-- Findings F143–F271 added CLEO config ownership, live-folder re-import guards
+- Findings F143–F272 added CLEO config ownership, live-folder re-import guards
   and in-place previews, encoding repair (mojibake paths, cp1252 readmes,
   UTF-8 7-Zip listings, legacy-encoded presets read and written back in their
   own code page, listed for composition, with writes refused rather than

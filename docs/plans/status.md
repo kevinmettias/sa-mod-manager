@@ -4658,3 +4658,10 @@ same destination file (Loadscreens 2K vs 4K) is refused with both option names
 and the shared file, while deliberate config overlays (MixSets settings ini)
 remain selectable. All previously empty SA option packages now install
 content. Tests 741 unit + 79 smoke; clippy 0; gate 395.
+
+Compatibility blockers are now actionable: each names the enabled mod ids the
+rule matched and the command that clears it (`profile-ignore` for a declared
+file ignore, `profile-disable` for a two-mod conflict). Real SA prepare-run
+shows both remaining blockers with ids and remedies. The two real profiles are
+otherwise ready except owner review approvals and runtime bootstrap choices.
+Tests 742 unit + 79 smoke; clippy 0; gate 395.
