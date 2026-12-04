@@ -5922,3 +5922,19 @@ would have carried `text/`, and the rescue path only handles runtime files. A
 refinement that keeps unmentioned top-level game directories is proposed.
 
 Tests 731 unit + 75 smoke; clippy 0; gate 395.
+
+### F261. A readme folder root dropped files its specific roots did not cover
+
+NextGen Weapon Sounds says "copy everything from the folder To GTA Root Folder
+into your GTA San Andreas directory." The loader subtree inside that folder had
+a more specific destination (`modloader/100_<id>`), so the sentence was skipped
+as "package layout is more specific" — and the folder's loose `alsoft.ini`
+became a manual step even though the readme says exactly where it goes.
+
+When a folder-root instruction is skipped because specific roots cover part of
+it, the planner now installs the remaining non-documentation files under that
+folder at the sentence's target as per-file roots. Real NextGen re-imported
+with `To GTA Root Folder/alsoft.ini -> .` beside its modloader root and zero
+manual steps; SA manual steps fall 9 → 8. A smoke test covers the split.
+
+Tests 731 unit + 76 smoke; clippy 0; gate 395.

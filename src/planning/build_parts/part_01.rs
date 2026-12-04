@@ -497,6 +497,30 @@ fn should_push_readme_operation(
         }
         if !contained.is_empty()
         {
+            // The author's folder root still owns files no specific operation
+            // covers (a loose config beside a loader subtree). Install those
+            // instead of dropping the sentence and leaving them manual.
+            let rescued = residual_readme_operations(
+                context,
+                collections.operations,
+                ResidualReadmeRequest {
+                    source: &source,
+                    target_kind,
+                    target_root: &target_root,
+                    notes: &notes,
+                    optional: conditional,
+                },
+            );
+            if !rescued.is_empty()
+            {
+                let count = rescued.len();
+                collections.operations.extend(rescued);
+                collections.warnings.push(format!(
+                    "readme instruction applies to {count} file(s) outside the specific roots: {}",
+                    instruction.text
+                ));
+                return true;
+            }
             collections.warnings.push(format!(
                 "readme instruction skipped: package layout is more specific than {source}: {}",
                 instruction.text

@@ -451,6 +451,54 @@ fn retarget_option_overlays(operations: &mut [InstallOperation], report: &Packag
     }
 }
 
+/// Files under the author's folder that no operation installs: the sentence
+/// still places them, while the specific roots keep their own destinations.
+struct ResidualReadmeRequest<'a>
+{
+    source: &'a str,
+    target_kind: TargetKind,
+    target_root: &'a Path,
+    notes: &'a [String],
+    optional: bool,
+}
+
+fn residual_readme_operations(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    request: ResidualReadmeRequest<'_>,
+) -> Vec<InstallOperation>
+{
+    let mut rescued = Vec::new();
+    for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        if !path_is_under_folder(&path, request.source)
+            || is_documentation_file_name(file_name(&path))
+        {
+            continue;
+        }
+        let covered = operations.iter().any(|operation| {
+            let root = normalize_path(&operation.source_root);
+            return root == "." || root == path || path.starts_with(&(root.clone() + "/"));
+        });
+        if covered
+        {
+            continue;
+        }
+        let stats = context.index.stats(&path);
+        rescued.push(InstallOperation {
+            source_root: path,
+            target_kind: request.target_kind,
+            target_root: request.target_root.to_path_buf(),
+            file_count: stats.file_count,
+            total_bytes: stats.total_bytes,
+            notes: request.notes.to_vec(),
+            optional: request.optional,
+        });
+    }
+    return rescued;
+}
+
 #[cfg(test)]
 mod tests
 {

@@ -4594,3 +4594,8 @@ extensions and `.pdb` are treated as package artifacts. HD CJ 6 → 3 steps, SA
 Essentials 3 → 2, SA total 13 → 9. HD CJ's unmentioned `text/american.gxt`
 remains manual (readme refinement drops the coarse root; keeping unmentioned
 game directories is proposed). Tests 731 unit + 75 smoke; clippy 0; gate 395.
+
+A readme folder root that is partly covered by more specific roots now
+installs its remaining files at the sentence's target: NextGen's `alsoft.ini`
+lands at the game root beside the modloader subtree, with no manual step. SA
+manual steps 9 → 8. Tests 731 unit + 76 smoke; clippy 0; gate 395.
