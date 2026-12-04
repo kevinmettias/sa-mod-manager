@@ -234,7 +234,7 @@ pub(crate) fn is_documentation_path(path: &str) -> bool
     let Some(name) = parts.last() else {
         return false;
     };
-    if is_documentation_name(name) || is_system_metadata_name(name)
+    if is_non_installable_name(name)
     {
         return true;
     }
@@ -253,6 +253,25 @@ pub(crate) fn is_documentation_path(path: &str) -> bool
         || ancestors
             .iter()
             .any(|folder| is_reference_folder_name(folder));
+}
+
+fn is_non_installable_name(name: &str) -> bool
+{
+    return is_documentation_name(name)
+        || is_system_metadata_name(name)
+        || is_preview_or_debug_name(name);
+}
+
+/// Screenshots and debug symbols are artifacts of the package, not game
+/// content; they have no install destination and no manual placement value.
+fn is_preview_or_debug_name(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    let Some((_, extension)) = lower.rsplit_once('.') else
+    {
+        return false;
+    };
+    return matches!(extension, "png" | "jpg" | "jpeg" | "gif" | "webp" | "pdb");
 }
 
 /// An ancestor that explicitly offers its contents as a choice: an `Optionals`
@@ -459,7 +478,7 @@ mod tests
         let entries = vec![
             entry("Shaders/RTGI.fx"),
             entry("Shaders/qUINT.fxh"),
-            entry("Textures/bluenoise.png"),
+            entry("Textures/bluenoise.bmp"),
             entry("license agreement.txt"),
             entry("README.md"),
         ];
@@ -682,6 +701,22 @@ mod tests
         let paths: Vec<&str> = payloads.iter().map(|payload| payload.path.as_str()).collect();
         assert_eq!(paths, vec!["SA DirectX/1 - High", "SA DirectX/2 - Medium"]);
         assert!(payloads.iter().all(|payload| payload.tool == "manual placement"));
+    }
+
+    #[test]
+    fn preview_images_and_debug_symbols_are_not_payloads()
+    {
+        let entries = vec![
+            entry("Pack/vlcsnap-2016.png"),
+            entry("Pack/gta_sa.pdb"),
+            entry("Pack/notes.txt"),
+        ];
+        let payloads = synthesize_unrecognized_payloads(&entries, &[], &[], &[]);
+        assert!(
+            payloads.is_empty(),
+            "previews and symbols are not payloads: {:?}",
+            payloads.iter().map(|payload| payload.path.as_str()).collect::<Vec<_>>()
+        );
     }
 
     #[test]

@@ -5902,3 +5902,23 @@ DLL roots and zero manual steps; V manual steps fall 31 → 30. A declared test
 module covers the option registration and default-versus-selected plans.
 
 Tests 730 unit + 75 smoke; clippy 0; gate 395.
+
+### F260. Screenshots and debug symbols were manual install steps
+
+HD CJ ships three `vlcsnap-*.png` screenshots, SA Essentials ships
+`gta_sa.pdb`, and the manual-payload synthesis named all four as things to
+place by hand. They are artifacts of the package, not game content: there is no
+destination for a screenshot and a PDB is a debug symbol.
+
+The documentation predicate now treats preview images (`png`, `jpg`, `jpeg`,
+`gif`, `webp`) and `.pdb` as non-installable artifacts. Re-importing the two
+packages removed those steps: HD CJ 6 → 3 (two saves plus its unmentioned
+`text/american.gxt`), SA Essentials 3 → 2 (game executable and `bass.dll`), and
+SA manual steps fall 13 → 9.
+
+Known limitation: HD CJ's `text/american.gxt` stays manual because the readme
+names only `models, anim, data`; readme refinement drops the coarse root that
+would have carried `text/`, and the rescue path only handles runtime files. A
+refinement that keeps unmentioned top-level game directories is proposed.
+
+Tests 731 unit + 75 smoke; clippy 0; gate 395.

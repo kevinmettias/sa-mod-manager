@@ -4588,3 +4588,9 @@ ScriptHookV's NativeTrainer.asi appears in `available_options`, its two DLL
 roots keep their bootstrap/direct kinds, and selecting the option adds the ASI
 root (clearing removes it). V manual steps 31 → 30. Tests 730 unit + 75 smoke;
 clippy 0; gate 395.
+
+Screenshots and debug symbols are no longer manual steps: preview image
+extensions and `.pdb` are treated as package artifacts. HD CJ 6 → 3 steps, SA
+Essentials 3 → 2, SA total 13 → 9. HD CJ's unmentioned `text/american.gxt`
+remains manual (readme refinement drops the coarse root; keeping unmentioned
+game directories is proposed). Tests 731 unit + 75 smoke; clippy 0; gate 395.
