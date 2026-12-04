@@ -1249,6 +1249,11 @@ fn make_install_plan(
     crate::planning::plan_dedupe::collapse_covered_file_operations(&mut operations, report);
     dedupe_operations(&mut operations);
     retarget_option_overlays(&mut operations, report);
+    warnings.extend(
+        crate::planning::plan_dedupe::selected_option_collisions(&operations, report)
+            .iter()
+            .map(crate::planning::plan_dedupe::option_collision_message),
+    );
     order_overlay_operations(&mut operations);
     return InstallPlan {
         package_id: parts.package_id,

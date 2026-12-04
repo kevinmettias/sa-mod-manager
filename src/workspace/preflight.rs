@@ -232,7 +232,11 @@ pub(crate) fn preflight_profile_verified(
         let mut deployable_roots = 0usize;
         for root in effective_install_roots(&config.install_roots, &entry.root_overrides)
         {
-            if !root.enabled || root.optional
+            // A root in the config is already the owner's selection: `optional`
+            // records where it came from (an option/language/settings folder),
+            // not whether a run copies it. Materialization deploys every
+            // enabled root, so preflight must count it too.
+            if !root.enabled
             {
                 continue;
             }
@@ -1430,67 +1434,8 @@ mod tests
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
-
-    #[test]
-    fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
-    {
-        let root = env::temp_dir().join(format!(
-            "sa-mod-manager-preflight-no-content-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let state = state_directory(&root);
-        let source = state.join("library").join("font").join("source");
-        fs::create_dir_all(&source).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
-        let config_path = state.join("mods").join("font").join("mod.json");
-        fs::create_dir_all(config_path.parent().expect("config parent"))
-            .expect("create fixture");
-        fs::write(
-            &config_path,
-            format!(
-                r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +","1440p","2160p"],"manual_payloads":[{{"path":"720p","tool":"manual placement","reason":"unrecognised option content"}}]}}"#,
-                source.display().to_string().replace('\\', "\\\\")
-            ),
-        )
-        .expect("write fixture");
-        let mut profile = ProfileJson {
-            name: "p".to_string(),
-            ..Default::default()
-        };
-        profile.mods.push(ProfileModEntry {
-            id: "font".to_string(),
-            enabled: true,
-            load_order: 100,
-            config: config_path,
-            root_overrides: std::collections::BTreeMap::new(),
-        });
-        write_profile_json(&root, &profile).expect("write profile");
-
-        let report = preflight_profile(&root, "p", false).expect("preflight");
-        assert!(
-            report.warnings.iter().any(|warning| {
-                warning.contains("installs nothing") && warning.contains("720p")
-            }),
-            "an option-only mod with no selection is called out: {:?}",
-            report.warnings
-        );
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|warning| warning.contains("option font <option> on")),
-            "the warning names the command that fixes it: {:?}",
-            report.warnings
-        );
-        assert!(
-            report
-                .warnings
-                .iter()
-                .any(|warning| warning.contains("… 1 more")),
-            "choices past the third are counted: {:?}",
-            report.warnings
-        );
-        fs::remove_dir_all(&root).expect("remove fixture");
-    }
 }
+
+#[cfg(test)]
+#[path = "preflight_tests_extra.rs"]
+mod tests_extra;

@@ -864,6 +864,81 @@ fn enb_folder_install_does_not_duplicate_engine_file_roots()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// Two selected variants that write the same destination file cannot both be
+/// active. Selecting the second names the first and the shared file instead of
+/// silently letting deploy order decide the winner.
+#[test]
+fn selecting_two_variants_that_write_the_same_file_is_refused()
+{
+    let root = temp_root("option-collision");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("loadscreens.zip");
+    write_zip(
+        &package,
+        &[
+            (
+                "Readme.txt",
+                b"Extract the folder Loadscreens 2K Definitive or Loadscreens 4K Definitive to your Modloader folder.",
+            ),
+            (
+                "Loadscreens 2K Definitive/models/txd/loadscs.txd",
+                b"low",
+            ),
+            (
+                "Loadscreens 4K Definitive/models/txd/loadscs.txd",
+                b"high",
+            ),
+        ],
+    );
+    run(
+        &root,
+        &[
+            "import",
+            package.to_str().expect("path"),
+            "--game",
+            &game,
+            "--include",
+            "Loadscreens 2K Definitive",
+        ],
+    );
+    let output = run_failing(
+        &root,
+        &[
+            "option",
+            "loadscreens",
+            "Loadscreens 4K Definitive",
+            "on",
+            "--game",
+            &game,
+        ],
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Loadscreens 2K Definitive"),
+        "the refusal names the other selection: {stderr}"
+    );
+    assert!(
+        stderr.contains("loadscs.txd"),
+        "the refusal names the shared file: {stderr}"
+    );
+    let config = fs::read_to_string(
+        root.join(".sa-mod-manager")
+            .join("mods")
+            .join("loadscreens")
+            .join("mod.json"),
+    )
+    .expect("read mod config");
+    let config: serde_json::Value = serde_json::from_str(&config).expect("parse mod config");
+    assert_eq!(
+        config["included_options"],
+        serde_json::json!(["Loadscreens 2K Definitive"]),
+        "the refused selection is not written"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// ENB engine files named once in a package belong beside the game executable,
 /// not in a manual-steps list.
 #[test]

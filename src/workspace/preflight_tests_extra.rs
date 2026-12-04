@@ -1,0 +1,125 @@
+use super::preflight_profile;
+use crate::prelude::{
+    ProfileJson, ProfileModEntry, env, fs, state_directory, unix_now, write_profile_json,
+};
+
+#[test]
+fn a_selected_option_root_deploys_even_when_marked_optional()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-optional-selected-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    let source = state.join("library").join("font").join("source");
+    fs::create_dir_all(source.join("1080p +").join("data")).expect("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    fs::write(source.join("1080p +").join("data").join("fonts.dat"), b"font")
+        .expect("write fixture");
+    let config_path = state.join("mods").join("font").join("mod.json");
+    fs::create_dir_all(config_path.parent().expect("config parent"))
+        .expect("create fixture");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","included_options":["1080p +"],"install_roots":[{{"source":"1080p +/data/fonts.dat","target":"modloader/100_font","kind":"modloader","enabled":true,"optional":true}}],"available_options":["720p","1080p +"]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let mut profile = ProfileJson {
+        name: "p".to_string(),
+        ..Default::default()
+    };
+    profile.mods.push(ProfileModEntry {
+        id: "font".to_string(),
+        enabled: true,
+        load_order: 100,
+        config: config_path,
+        root_overrides: std::collections::BTreeMap::new(),
+    });
+    write_profile_json(&root, &profile).expect("write profile");
+
+    let report = preflight_profile(&root, "p", false).expect("preflight");
+    assert!(
+        !report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("installs nothing")),
+        "a selected option root is deployable: {:?}",
+        report.warnings
+    );
+    assert!(
+        !report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("source is missing")),
+        "its source is checked like any other root: {:?}",
+        report.warnings
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-preflight-no-content-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    let source = state.join("library").join("font").join("source");
+    fs::create_dir_all(&source).expect("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let config_path = state.join("mods").join("font").join("mod.json");
+    fs::create_dir_all(config_path.parent().expect("config parent"))
+        .expect("create fixture");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"font","package":"x","source_root":"{}","enabled":true,"shape":"mixed","review":"auto","install_roots":[],"available_options":["720p","1080p +","1440p","2160p"],"manual_payloads":[{{"path":"720p","tool":"manual placement","reason":"unrecognised option content"}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    let mut profile = ProfileJson {
+        name: "p".to_string(),
+        ..Default::default()
+    };
+    profile.mods.push(ProfileModEntry {
+        id: "font".to_string(),
+        enabled: true,
+        load_order: 100,
+        config: config_path,
+        root_overrides: std::collections::BTreeMap::new(),
+    });
+    write_profile_json(&root, &profile).expect("write profile");
+
+    let report = preflight_profile(&root, "p", false).expect("preflight");
+    assert!(
+        report.warnings.iter().any(|warning| {
+            warning.contains("installs nothing") && warning.contains("720p")
+        }),
+        "an option-only mod with no selection is called out: {:?}",
+        report.warnings
+    );
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("option font <option> on")),
+        "the warning names the command that fixes it: {:?}",
+        report.warnings
+    );
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("… 1 more")),
+        "choices past the third are counted: {:?}",
+        report.warnings
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

@@ -48,6 +48,24 @@ pub fn run(root: &Path, args: &[&str]) -> Output
     return output;
 }
 
+/// Run a command that is expected to be refused, returning its output so the
+/// test can assert on the explanation. A command that unexpectedly succeeds is
+/// a test failure, not a silent pass.
+pub fn run_failing(root: &Path, args: &[&str]) -> Output
+{
+    let mut command = Command::new(binary());
+    command.current_dir(root);
+    command.args(args);
+    let output = command.output().expect("run sa-mod-manager");
+    assert!(
+        !output.status.success(),
+        "command {:?} unexpectedly succeeded\nstdout:\n{}",
+        args,
+        String::from_utf8_lossy(&output.stdout)
+    );
+    return output;
+}
+
 pub fn latest_journal(root: &Path) -> PathBuf
 {
     let journals = root.join(".sa-mod-manager").join("journals");

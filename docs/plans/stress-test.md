@@ -6095,3 +6095,30 @@ runtime file. Both d3d9 providers are bootstrap-listed; which wrapper to install
 is an owner decision.
 
 Tests 737 unit + 78 smoke; clippy 0; gate 395.
+
+### F271. A selected option still counted as "installs nothing", and two variants merged silently
+
+Finishing the SA option corpus exposed two option-system defects.
+
+First, `preflight` and `doctor` skipped every install root with `optional: true`
+when counting deployable content, but a run materializes every enabled root
+regardless. After selecting `1080p +` for Mobile Font Fixed, its three roots
+existed and would deploy, yet preflight kept saying the mod "installs nothing".
+The flag records that a root came from an option/language/settings folder, not
+whether it is active; both diagnostics now count and check every enabled root.
+
+Second, selecting two mutually exclusive variants whose trees write the same
+relative file to the same destination (Loadscreens 2K/4K both ship
+`models/txd/loadscs.txd`) produced two roots, and deploy order silently decided
+the winner. `option <mod> <choice> on` now refuses that selection: the error
+names both options, the shared file(s), and the destination, and tells the owner
+to turn one off or re-import with `--all-options` if both are intentional.
+Deliberate overlays are exempt — MixSets' settings ini over its payload ini
+shares `MixSets.ini` by design and stays selectable. The plan also carries the
+same collision as a warning for `dry-install`/`--include` previews.
+
+With the remaining SA option-only packages resolved (Loadscreens 4K, MixSets
+`EN` + `Fixes (DEFAULT)`, HD Ten Green Bottles `PC/HD Version`, Mobile Font
+`1080p +`, and ENB `WrapperVersion` from F270), no enabled SA package installs
+nothing and preflight drops from 21 to 17 warnings. Tests 741 unit + 79 smoke;
+clippy 0; gate 395.

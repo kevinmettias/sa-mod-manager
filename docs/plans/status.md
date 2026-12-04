@@ -4650,3 +4650,11 @@ the same path. Real ENB 0.430 now plans one root (`WrapperVersion -> .`) with
 `enbseries.ini`/`enblocal.ini`/`enbseries/enbhelper.dll` conflicts are exposed
 at section/key/line granularity against the ethmods preset. Tests 737 unit +
 78 smoke; clippy 0; gate 395.
+
+Selected option roots are no longer treated as inert: preflight and doctor count
+every enabled root (a run deploys them), so Mobile Font's `1080p +` selection
+stops reporting "installs nothing". Selecting a second variant that writes the
+same destination file (Loadscreens 2K vs 4K) is refused with both option names
+and the shared file, while deliberate config overlays (MixSets settings ini)
+remain selectable. All previously empty SA option packages now install
+content. Tests 741 unit + 79 smoke; clippy 0; gate 395.
