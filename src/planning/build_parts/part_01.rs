@@ -1211,6 +1211,10 @@ fn make_install_plan(
     let mut operations = parts.operations;
     let mut warnings = parts.warnings;
     drop_user_data_operations(report, options, &mut operations, &mut warnings);
+    operations.extend(crate::planning::graphics_overlay::reshade_shader_operations(
+        report,
+        &options.game_root,
+    ));
     dedupe_operations(&mut operations);
     retarget_option_overlays(&mut operations, report);
     order_overlay_operations(&mut operations);

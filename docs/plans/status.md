@@ -4577,3 +4577,8 @@ Unique ENB/ReShade engine files now route to the game root as DirectManaged
 content instead of manual steps (Simple ENB: 12 roots, 0 steps; IV manual
 steps 190 → 178). Duplicated engine files in variant packs stay manual until
 their option sets are selected. Tests 729 unit + 74 smoke; clippy 0; gate 395.
+
+ReShade shader distributions now route their root `Shaders`/`Textures` folders
+under `reshade-shaders/` instead of manual steps (real ReShade GI: 2 roots, 0
+steps; V manual steps 33 → 31). The rule applies to every game because the
+layout is ReShade's. Tests 729 unit + 74 smoke; clippy 0; gate 395.

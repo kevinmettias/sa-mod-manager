@@ -856,3 +856,47 @@ fn unique_enb_engine_files_are_routed_to_the_game_root()
         .is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A ReShade shader distribution's root `Shaders`/`Textures` folders belong
+/// under `reshade-shaders/`, not at the game root or in a manual-step list.
+#[test]
+fn reshade_shader_folders_are_routed_under_reshade_shaders()
+{
+    let root = temp_root("reshade-shaders");
+    fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("reshade.zip");
+    write_zip(
+        &package,
+        &[
+            ("Shaders/rtgi.fx", b"shader"),
+            ("Shaders/RTGI/common.fxh", b"include"),
+            ("Textures/noise.png", b"texture"),
+        ],
+    );
+    run(
+        &root,
+        &["import", package.to_str().expect("path"), "--game", &game],
+    );
+    let info = run(
+        &root,
+        &["mod", "info", "reshade", "--game", &game, "--json"],
+    );
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout).expect("parse mod info");
+    let roots = info["roots"].as_array().expect("roots");
+    let root_for = |source: &str| {
+        roots
+            .iter()
+            .find(|root| root["source"] == source)
+            .unwrap_or_else(|| panic!("root {source} listed: {info}"))
+    };
+    assert_eq!(root_for("Shaders")["target"], "reshade-shaders/Shaders");
+    assert_eq!(root_for("Shaders")["kind"], "direct-managed");
+    assert_eq!(root_for("Textures")["target"], "reshade-shaders/Textures");
+    assert!(info["manual_payloads"]
+        .as_array()
+        .expect("steps")
+        .is_empty());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

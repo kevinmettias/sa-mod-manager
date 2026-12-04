@@ -5863,3 +5863,20 @@ steps; IV manual steps fall 190 → 178. The V ReShade/QuantV packs were
 re-imported too (QuantV 2 steps, preset pack 0).
 
 Tests 729 unit + 74 smoke; clippy 0; gate 395.
+
+### F258. A ReShade shader distribution was two manual folders
+
+ReShade GI Beta ships root-level `Shaders/` and `Textures/` folders. ReShade
+loads them under `reshade-shaders/`, but no rule recognized the distribution,
+so both folders were manual-placement steps and selecting the mod would deploy
+no shader at all.
+
+The planner now emits operations for root-level `Shaders`/`Textures` folders
+when the package contains shader files (`.fx`/`.fxh`): each targets
+`reshade-shaders/<folder>` as DirectManaged content. This is ReShade's own
+layout, so it applies to every game. Real ReShade GI re-imported with
+`Shaders -> reshade-shaders/Shaders` and `Textures -> reshade-shaders/Textures`,
+zero manual steps; V manual steps fall 33 → 31. The smoke test covers the
+implicit-folder case (a zip without directory entries).
+
+Tests 729 unit + 74 smoke; clippy 0; gate 395.

@@ -1,4 +1,7 @@
-use crate::prelude::{BTreeMap, BTreeSet, InstallCandidate, PackageEntry, normalize_path};
+use crate::prelude::{
+    BTreeMap, BTreeSet, InstallCandidate, InstallOperation, PackageEntry, PackageReport, Path,
+    TargetKind, normalize_path,
+};
 
 /// ENB engine files that live beside the game executable. The engine names
 /// them, not the game, so every adapter routes them the same way.
@@ -77,6 +80,78 @@ pub(crate) fn mark_graphics_overlay_root_files(
             },
         );
     }
+}
+
+/// A shader file anywhere in the package, or a root-level `Shaders`/`Textures`
+/// pair, marks a ReShade shader distribution.
+fn is_shader_file(path: &str) -> bool
+{
+    let lower = path.to_ascii_lowercase();
+    return lower.ends_with(".fx") || lower.ends_with(".fxh");
+}
+
+/// ReShade looks for shaders under `reshade-shaders/Shaders` and
+/// `reshade-shaders/Textures`; a distribution's root-level folders belong
+/// there rather than at the game root or in a manual-step list.
+pub(crate) fn reshade_shader_operations(
+    report: &PackageReport,
+    game_root: &Path,
+) -> Vec<InstallOperation>
+{
+    let has_shader = report
+        .entries
+        .iter()
+        .any(|entry| !entry.is_dir && is_shader_file(&entry.path));
+    if !has_shader
+    {
+        return Vec::new();
+    }
+    // Folder entries may be implicit in a zip listing; derive them from the
+    // first path segment of the files instead.
+    let mut sources: BTreeSet<String> = BTreeSet::new();
+    for file in report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&file.path);
+        let mut parts = path.split('/');
+        let Some(first) = parts.next() else
+        {
+            continue;
+        };
+        if parts.next().is_none()
+        {
+            continue;
+        }
+        let lower = first.to_ascii_lowercase();
+        if lower == "shaders" || lower == "textures"
+        {
+            sources.insert(first.to_string());
+        }
+    }
+    let mut operations = Vec::new();
+    for source in sources
+    {
+        let mut file_count = 0usize;
+        let mut total_bytes = 0u64;
+        for file in report.entries.iter().filter(|entry| !entry.is_dir)
+        {
+            let path = normalize_path(&file.path);
+            if path.starts_with(&(source.clone() + "/"))
+            {
+                file_count += 1;
+                total_bytes += file.size;
+            }
+        }
+        operations.push(InstallOperation {
+            source_root: source.clone(),
+            target_kind: TargetKind::DirectManaged,
+            target_root: game_root.join("reshade-shaders").join(&source),
+            file_count,
+            total_bytes,
+            notes: vec!["ReShade shader distribution: kept under reshade-shaders/".to_string()],
+            optional: false,
+        });
+    }
+    return operations;
 }
 
 #[cfg(test)]
