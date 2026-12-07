@@ -278,6 +278,831 @@ impl SanAndreasModUi
         });
     }
 
+    /// Run the configured on-start/interval check. Both default to off, so this
+    /// is inert unless the config opts in.
+    pub(super) fn maybe_auto_check_updates(&mut self, ctx: &egui::Context)
+    {
+        if !self.auto_update_check_started
+        {
+            self.auto_update_check_started = true;
+            self.last_update_check = Some(Instant::now());
+            if crate::settings::update_check_on_start()
+            {
+                self.check_updates_now(ctx);
+            }
+            return;
+        }
+        if self.is_busy()
+        {
+            return;
+        }
+        let Some(interval) = crate::settings::update_check_interval() else {
+            return;
+        };
+        let due = self
+            .last_update_check
+            .map(|last| last.elapsed() >= interval)
+            .unwrap_or(true);
+        if due
+        {
+            self.last_update_check = Some(Instant::now());
+            self.check_updates_now(ctx);
+        }
+    }
+
+    /// Check confirmed update sources off the UI thread, honoring the configured
+    /// library/profile scope. Badges refresh from the cache when it finishes.
+    pub(super) fn check_updates_now(&mut self, ctx: &egui::Context)
+    {
+        if self.is_busy()
+        {
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let profile_scope = crate::settings::update_check_scope() == "profile";
+        self.spawn_task(ctx, "checking for updates", move || {
+            TaskResult::UpdateCheck(if profile_scope
+            {
+                check_updates_in_profile(&game_root, &profile)
+            }
+            else
+            {
+                check_updates(&game_root)
+            })
+        });
+    }
+
+    pub(super) fn apply_update_check(
+        &mut self,
+        result: Result<UpdateCheckReport, AppError>,
+    )
+    {
+        match result
+        {
+            Ok(report) =>
+            {
+                let updates = report
+                    .items
+                    .iter()
+                    .filter(|item| item.status == "update-available")
+                    .count();
+                self.status = format!(
+                    "update check: {updates} update(s), {} skipped, {} error(s)",
+                    report.skipped.len(),
+                    report.errors.len()
+                );
+                self.last_error = if report.errors.is_empty()
+                {
+                    None
+                }
+                else
+                {
+                    Some(report.errors.join("; "))
+                };
+                self.refresh_update_status();
+                self.refresh_update_badges();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Scan one mod's readme/notes and store any Nexus/GitHub candidate
+    /// unconfirmed. The user confirms it before a check queries it.
+    pub(super) fn detect_update_source_now(&mut self, mod_id: &str)
+    {
+        let game_root = self.game_root();
+        match detect_update_sources(&game_root, Some(mod_id), true)
+        {
+            Ok(report) if report.candidates.is_empty() =>
+            {
+                self.status = report
+                    .skipped
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| format!("no update source found for {mod_id}"));
+            }
+            Ok(report) =>
+            {
+                let candidate = &report.candidates[0];
+                self.status = format!(
+                    "detected {} source for {mod_id} from {} (unconfirmed); confirm it before checking",
+                    candidate.source.kind, candidate.evidence
+                );
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn detect_mod_compat(&mut self, mod_id: &str)
+    {
+        let game_root = self.game_root();
+        let config_path = state_directory(&game_root)
+            .join("mods")
+            .join(safe_name(mod_id))
+            .join("mod.json");
+        let config = match read_mod_config_json(&config_path)
+        {
+            Ok(config) => config,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let Some(source_root) = config.source_root.clone().filter(|path| path.is_dir()) else {
+            self.status = format!("{mod_id} has no extracted source to scan");
+            return;
+        };
+        match apply_readme_compat_heuristic(&game_root, mod_id, &source_root)
+        {
+            Ok(()) =>
+            {
+                let stored = read_mod_config_json(&config_path)
+                    .map(|config| config.game_compatibility.is_some())
+                    .unwrap_or(false);
+                self.status = if stored
+                {
+                    format!(
+                        "readme compatibility heuristic stored for {mod_id} (unconfirmed, warn-only)"
+                    )
+                }
+                else
+                {
+                    format!("no game-version statement found in {mod_id}'s readmes")
+                };
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn clear_mod_compat(&mut self, mod_id: &str)
+    {
+        match set_mod_game_compatibility(&self.game_root(), mod_id, None)
+        {
+            Ok(_) =>
+            {
+                self.status = format!("cleared compatibility metadata for {mod_id}");
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn confirm_source_for_mod(&mut self, mod_id: &str)
+    {
+        match confirm_mod_update_source(&self.game_root(), mod_id)
+        {
+            Ok(Some(source)) =>
+            {
+                self.status = format!(
+                    "confirmed {} update source for {mod_id}; run Check updates",
+                    source.kind
+                );
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Ok(None) =>
+            {
+                self.status = format!("{mod_id} has no stored update source to confirm");
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn detect_all_update_sources_now(&mut self)
+    {
+        let game_root = self.game_root();
+        match detect_update_sources(&game_root, None, true)
+        {
+            Ok(report) =>
+            {
+                self.status = format!(
+                    "detected {} unconfirmed update source(s); {} mod(s) had none",
+                    report.written.len(),
+                    report.skipped.len()
+                );
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_detect_all_update_sources(&mut self)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Detect update sources".to_string(),
+            message: "Scan every imported mod's readmes and notes for Nexus/GitHub links and \
+                      store the candidates unconfirmed? No source is queried until you confirm it."
+                .to_string(),
+            confirm_label: "Detect".to_string(),
+            action: ConfirmAction::DetectUpdateSources,
+        });
+    }
+
+    pub(super) fn refresh_update_status(&mut self)
+    {
+        self.update_status = Some(read_update_cache(&self.game_root()));
+        self.update_batches = list_update_batches(&self.game_root()).unwrap_or_default();
+        self.last_update_batch = self.update_batches.first().cloned();
+    }
+
+    pub(super) fn request_rollback_update_batch(&mut self)
+    {
+        let Some(batch) = self.last_update_batch.as_ref() else {
+            self.status = "no update batch to roll back".to_string();
+            return;
+        };
+        let batch_id = batch.batch_id.clone();
+        self.request_rollback_batch_id(&batch_id);
+    }
+
+    pub(super) fn request_rollback_batch_id(&mut self, batch_id: &str)
+    {
+        let Some(batch) = self
+            .update_batches
+            .iter()
+            .find(|batch| batch.batch_id == batch_id)
+            .or_else(|| {
+                self.last_update_batch
+                    .as_ref()
+                    .filter(|batch| batch.batch_id == batch_id)
+            })
+        else
+        {
+            self.status = format!("batch {batch_id} is not loaded");
+            return;
+        };
+        let applied: Vec<String> = batch
+            .items
+            .iter()
+            .filter(|item| item.status.starts_with("applied"))
+            .map(|item| item.mod_id.clone())
+            .collect();
+        if applied.is_empty()
+        {
+            self.status = format!("batch {batch_id} has no applied mods");
+            return;
+        }
+        self.request_confirm(PendingConfirm {
+            title: "Roll back update batch".to_string(),
+            message: format!(
+                "Restore {} mod(s) from batch `{batch_id}` to their captured versions? The \
+                 active profile's environment is rebuilt when it contains them.",
+                applied.len()
+            ),
+            confirm_label: "Roll back".to_string(),
+            action: ConfirmAction::RollbackUpdateBatch(batch_id.to_string()),
+        });
+    }
+
+    pub(super) fn rollback_update_batch_now(&mut self, batch_id: &str)
+    {
+        let game_root = self.game_root();
+        match rollback_update_batch(&game_root, batch_id, true)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = format!("rolled back update batch {}", report.batch.batch_id);
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                self.rescan_content();
+                self.refresh_update_status();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Rebuild only the update badges from the last `update check` cache.
+    pub(super) fn refresh_update_badges(&mut self)
+    {
+        let entries =
+            super::widgets::selected_profile_entries(&self.state, &self.selected_profile);
+        let cache = read_update_cache(&self.game_root());
+        let mut badges = BTreeMap::new();
+        for entry in entries.iter().filter(|entry| entry.enabled)
+        {
+            let Some(item) = self
+                .state
+                .mods
+                .iter()
+                .find(|item| item.config.id == entry.id)
+            else
+            {
+                continue;
+            };
+            let own = cache
+                .get(&entry.id)
+                .filter(|item| item.status == "update-available");
+            let dependencies: Vec<String> = required_dependency_ids(&item.config)
+                .into_iter()
+                .filter(|dependency| {
+                    cache
+                        .get(dependency)
+                        .map(|item| item.status == "update-available")
+                        .unwrap_or(false)
+                })
+                .collect();
+            if own.is_some() || !dependencies.is_empty()
+            {
+                badges.insert(
+                    entry.id.clone(),
+                    UiUpdateBadge {
+                        own: own.is_some(),
+                        latest: own.map(|item| item.latest_version.clone()),
+                        dependencies,
+                    },
+                );
+            }
+        }
+        self.content.updates = Some(badges);
+    }
+
+    /// Build a reviewable, profile-scoped update plan from the last check. The
+    /// review modal decides whether to apply it; nothing is downloaded here.
+    pub(super) fn plan_update_all(&mut self)
+    {
+        if self.is_busy()
+        {
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match build_update_plan(&game_root, &profile, None, true, false)
+        {
+            Ok(plan) if plan.items.is_empty() =>
+            {
+                self.pending_update_plan = None;
+                self.status =
+                    "no updates available for this profile; run Check updates first".to_string();
+            }
+            Ok(plan) =>
+            {
+                self.status = format!("update plan: {} mod(s) ready for review", plan.items.len());
+                self.pending_update_title = "Update all".to_string();
+                self.pending_update_plan = Some(plan);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Build a reviewable plan for one mod (and its out-of-date dependencies).
+    pub(super) fn plan_update_mod(&mut self, mod_id: &str)
+    {
+        if self.is_busy()
+        {
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match build_update_plan(&game_root, &profile, Some(mod_id), true, false)
+        {
+            Ok(plan) if plan.items.is_empty() =>
+            {
+                self.pending_update_plan = None;
+                self.status = format!(
+                    "no update is available for {mod_id}; run Check updates first"
+                );
+            }
+            Ok(plan) =>
+            {
+                self.status = format!("update plan: {} mod(s) ready for review", plan.items.len());
+                self.pending_update_title = format!("Update {mod_id}");
+                self.pending_update_plan = Some(plan);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn apply_pending_update_plan(&mut self, ctx: &egui::Context)
+    {
+        let Some(plan) = self.pending_update_plan.take() else {
+            return;
+        };
+        if self.is_busy()
+        {
+            self.pending_update_plan = Some(plan);
+            return;
+        }
+        let game_root = self.game_root();
+        let plan_id = plan.plan_id.clone();
+        self.spawn_task(ctx, "applying updates", move || {
+            TaskResult::UpdateApply(apply_update_plan(
+                &game_root,
+                &plan_id,
+                &BTreeMap::new(),
+                true,
+            ))
+        });
+    }
+
+    pub(super) fn apply_update_apply(
+        &mut self,
+        result: Result<UpdateApplyReport, AppError>,
+    )
+    {
+        match result
+        {
+            Ok(report) =>
+            {
+                let applied = report
+                    .batch
+                    .items
+                    .iter()
+                    .filter(|item| item.status == "applied")
+                    .count();
+                let mut status = format!(
+                    "update batch {}: {applied}/{} applied",
+                    report.batch.batch_id,
+                    report.batch.items.len()
+                );
+                if let Some(environment) = &report.environment_rebuilt
+                {
+                    status.push_str(&format!("; environment rebuilt: {environment}"));
+                }
+                self.last_error = report
+                    .batch
+                    .items
+                    .iter()
+                    .find_map(|item| item.error.clone());
+                self.last_update_batch = Some(report.batch.clone());
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                self.rescan_content();
+                self.refresh_update_status();
+                self.status = status;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Load one mod's captured rollback versions for the Versions tab.
+    pub(super) fn load_mod_versions(&mut self, mod_id: &str)
+    {
+        let versions = list_mod_versions(&self.game_root(), mod_id).ok();
+        if let Some(details) = self.mod_info.as_mut()
+            && details.id == mod_id
+        {
+            details.versions = versions;
+        }
+    }
+
+    pub(super) fn request_rollback_mod(&mut self, mod_id: &str, key: &str)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Roll back mod version".to_string(),
+            message: format!(
+                "Restore imported mod {mod_id} from captured version {key}? The current version is captured first, so this is reversible; an active profile environment is rebuilt."
+            ),
+            confirm_label: "Roll back".to_string(),
+            action: ConfirmAction::RollbackMod {
+                mod_id: mod_id.to_string(),
+                key: key.to_string(),
+            },
+        });
+    }
+
+    /// Read the selected profile's copy-on-write environment status. The
+    /// manifest can be large, so this is cached and refreshed on tab entry.
+    pub(super) fn refresh_environment(&mut self)
+    {
+        let profile = self.selected_profile.clone();
+        match environment_status(&self.game_root(), &profile)
+        {
+            Ok(status) => self.environment = Some((profile, status)),
+            Err(err) =>
+            {
+                self.environment = None;
+                self.last_error = Some(err.to_string());
+            }
+        }
+    }
+
+    pub(super) fn build_environment_now(&mut self, ctx: &egui::Context)
+    {
+        if self.is_busy()
+        {
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let built = self
+            .environment
+            .as_ref()
+            .map(|(name, status)| name == &profile && status.built)
+            .unwrap_or(false);
+        let label = if built
+        {
+            "rebuilding environment"
+        }
+        else
+        {
+            "building environment"
+        };
+        self.env_verify_summary = None;
+        self.spawn_task(ctx, label, move || {
+            let result = if built
+            {
+                rebuild_environment(&game_root, &profile)
+            }
+            else
+            {
+                build_environment(&game_root, &profile)
+            };
+            TaskResult::EnvironmentBuilt(result)
+        });
+    }
+
+    pub(super) fn apply_environment_built(
+        &mut self,
+        result: Result<CowBuildReport, AppError>,
+    )
+    {
+        match result
+        {
+            Ok(report) =>
+            {
+                self.status = format!(
+                    "environment {}: {} base files ({} linked, {} copied), {} overlay files, {}",
+                    report.profile,
+                    report.stats.base_files,
+                    report.stats.linked_base_files,
+                    report.stats.copied_base_files,
+                    report.stats.overlay_files,
+                    human_bytes(report.stats.copied_bytes)
+                );
+                self.last_error = None;
+                self.refresh_environment();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn verify_environment_now(&mut self, ctx: &egui::Context)
+    {
+        if self.is_busy()
+        {
+            return;
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        self.spawn_task(ctx, "verifying environment", move || {
+            TaskResult::EnvironmentVerified(verify_environment(&game_root, &profile))
+        });
+    }
+
+    pub(super) fn apply_environment_verified(
+        &mut self,
+        result: Result<CowVerifyReport, AppError>,
+    )
+    {
+        match result
+        {
+            Ok(report) =>
+            {
+                let summary = if report.ok
+                {
+                    "verified: every environment file matches the manifest".to_string()
+                }
+                else
+                {
+                    format!(
+                        "verify failed: {} missing, {} changed",
+                        report.missing.len(),
+                        report.changed.len()
+                    )
+                };
+                self.status = summary.clone();
+                self.env_verify_summary = Some(summary);
+                self.last_error = if report.ok
+                {
+                    None
+                }
+                else
+                {
+                    Some("the environment does not match its manifest; rebuild it".to_string())
+                };
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// How the selected profile is launched: the journaled native run (the
+    /// default) or its isolated copy-on-write environment.
+    pub(super) fn deployment_mode(&self) -> DeploymentMode
+    {
+        return self
+            .state
+            .selected_profile
+            .as_ref()
+            .map(profile_deployment)
+            .unwrap_or(DeploymentMode::Native);
+    }
+
+    pub(super) fn set_deployment_mode(&mut self, mode: DeploymentMode)
+    {
+        let game_root = self.game_root();
+        let profile_name = self.selected_profile.clone();
+        match set_profile_deployment(&game_root, &profile_name, mode)
+        {
+            Ok(()) =>
+            {
+                self.status = format!(
+                    "{profile_name}: deployment mode {}",
+                    mode.as_key()
+                );
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn apply_environment_launched(
+        &mut self,
+        result: Result<CowLaunchReport, AppError>,
+    )
+    {
+        match result
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "launched isolated environment for {} (pid {})",
+                    report.profile, report.pid
+                );
+                self.refresh_environment();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn launch_environment_now(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        match launch_environment(&game_root, &profile, false)
+        {
+            Ok(report) =>
+            {
+                self.last_error = None;
+                self.status =
+                    format!("launched isolated environment (pid {})", report.pid);
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn request_delete_environment(&mut self)
+    {
+        let profile = self.selected_profile.clone();
+        let built = self
+            .environment
+            .as_ref()
+            .map(|(name, status)| name == &profile && status.built)
+            .unwrap_or(false);
+        if !built
+        {
+            self.status = "no environment to delete".to_string();
+            return;
+        }
+        self.request_confirm(PendingConfirm {
+            title: "Delete isolated environment".to_string(),
+            message: format!(
+                "Move the copy-on-write environment for `{profile}` to the manager trash? \
+                 The base install is untouched, and the environment can be rebuilt."
+            ),
+            confirm_label: "Delete".to_string(),
+            action: ConfirmAction::DeleteEnvironment(profile),
+        });
+    }
+
+    pub(super) fn delete_environment_now(&mut self, profile: &str)
+    {
+        match delete_environment(&self.game_root(), profile)
+        {
+            Ok(true) =>
+            {
+                self.status = format!("environment for {profile} moved to trash");
+                self.refresh_environment();
+            }
+            Ok(false) => self.status = format!("no environment for {profile}"),
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    /// Prune captured versions and old update records into restorable trash.
+    pub(super) fn prune_updates(&mut self, dry_run: bool)
+    {
+        match prune_update_state(
+            &self.game_root(),
+            self.update_keep_versions,
+            50,
+            dry_run,
+        )
+        {
+            Ok(report) =>
+            {
+                self.status = format!(
+                    "update prune{}: {} version(s), {} plan(s), {} batch(es), {}",
+                    if dry_run { " (dry run)" } else { "" },
+                    report.versions_removed,
+                    report.plans_removed,
+                    report.batches_removed,
+                    human_bytes(report.bytes_freed)
+                );
+                self.last_error = None;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn rollback_mod_now(&mut self, mod_id: &str, key: &str)
+    {
+        let game_root = self.game_root();
+        match restore_mod_version(&game_root, mod_id, key)
+        {
+            Ok(report) =>
+            {
+                let mut status = format!(
+                    "rolled back {} to {}",
+                    report.mod_id, report.restored_key
+                );
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                if let Some(details) = self.mod_info.as_mut()
+                    && details.id == mod_id
+                {
+                    details.versions = list_mod_versions(&game_root, mod_id).ok();
+                }
+                // A built environment for the active profile would still hold
+                // the old files; rebuild it so the next launch is correct.
+                let active = read_active_profile(&game_root);
+                if !active.is_empty()
+                {
+                    let profile_path = state_directory(&game_root)
+                        .join("profiles")
+                        .join(format!("{}.json", safe_name(&active)));
+                    let member = read_profile_json(&profile_path)
+                        .map(|profile| {
+                            profile.mods.iter().any(|entry| entry.id == mod_id)
+                        })
+                        .unwrap_or(false);
+                    if member
+                        && environment_status(&game_root, &active)
+                            .map(|status| status.built)
+                            .unwrap_or(false)
+                    {
+                        match rebuild_environment(&game_root, &active)
+                        {
+                            Ok(report) => status.push_str(&format!(
+                                "; environment rebuilt ({} overlay files)",
+                                report.stats.overlay_files
+                            )),
+                            Err(err) => {
+                                status.push_str(&format!("; environment not rebuilt: {err}"))
+                            }
+                        }
+                    }
+                }
+                self.last_error = None;
+                self.status = status;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn restore_trash_batch(&mut self, batch_name: &str)
     {
         let game_root = self.game_root();

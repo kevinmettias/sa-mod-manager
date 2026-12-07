@@ -1,0 +1,140 @@
+use crate::prelude::*;
+
+/// How a profile is materialized and launched.
+///
+/// - `Native` is the journaled run: files are copied into the game root and a
+///   journal/backups make the run reversible.
+/// - `Environment` is the copy-on-write root: the base install is never written
+///   and the environment is manifest-verified before launch.
+///
+/// A virtual-filesystem engine can be added as another variant without changing
+/// callers; nothing here links or bundles an external provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DeploymentMode
+{
+    Native,
+    Environment,
+}
+
+impl DeploymentMode
+{
+    /// The value stored in `profile.extra["deployment"]`.
+    pub(crate) fn as_key(self) -> &'static str
+    {
+        return match self
+        {
+            DeploymentMode::Native => "native",
+            DeploymentMode::Environment => "environment",
+        };
+    }
+
+    pub(crate) fn label(self) -> &'static str
+    {
+        return match self
+        {
+            DeploymentMode::Native => "Native (journaled run)",
+            DeploymentMode::Environment => "Isolated environment",
+        };
+    }
+
+    /// Accept the canonical keys and the historical aliases (`isolated`, `cow`).
+    pub(crate) fn from_key(value: &str) -> Option<Self>
+    {
+        return match value.trim().to_ascii_lowercase().as_str()
+        {
+            "native" => Some(DeploymentMode::Native),
+            "environment" | "isolated" | "cow" => Some(DeploymentMode::Environment),
+            _ => None,
+        };
+    }
+}
+
+/// The profile's deployment mode; an absent or unknown value is `Native`, the
+/// conservative engine that journals every write.
+pub(crate) fn profile_deployment(profile: &ProfileJson) -> DeploymentMode
+{
+    return profile
+        .extra
+        .get("deployment")
+        .and_then(serde_json::Value::as_str)
+        .and_then(DeploymentMode::from_key)
+        .unwrap_or(DeploymentMode::Native);
+}
+
+/// Persist the profile's deployment mode, preserving every other field.
+pub(crate) fn set_profile_deployment(
+    game_root: &Path,
+    profile_name: &str,
+    mode: DeploymentMode,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    profile.extra.insert(
+        "deployment".to_string(),
+        serde_json::Value::String(mode.as_key().to_string()),
+    );
+    return write_profile_json(game_root, &profile);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn keys_round_trip_and_aliases_are_accepted()
+    {
+        assert_eq!(
+            DeploymentMode::from_key("native"),
+            Some(DeploymentMode::Native)
+        );
+        assert_eq!(
+            DeploymentMode::from_key("Environment"),
+            Some(DeploymentMode::Environment)
+        );
+        assert_eq!(
+            DeploymentMode::from_key("isolated"),
+            Some(DeploymentMode::Environment)
+        );
+        assert_eq!(
+            DeploymentMode::from_key("cow"),
+            Some(DeploymentMode::Environment)
+        );
+        assert_eq!(DeploymentMode::from_key("nonsense"), None);
+        assert_eq!(DeploymentMode::Native.as_key(), "native");
+        assert_eq!(DeploymentMode::Environment.as_key(), "environment");
+    }
+
+    #[test]
+    fn profile_mode_defaults_and_persists()
+    {
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-deployment-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::write(
+            profiles.join("p.json"),
+            r#"{"version":1,"name":"p","mods":[]}"#,
+        )
+        .expect("write profile");
+
+        let profile = read_profile_json(&profiles.join("p.json")).expect("read");
+        assert_eq!(profile_deployment(&profile), DeploymentMode::Native);
+
+        set_profile_deployment(&root, "p", DeploymentMode::Environment).expect("set");
+        let profile = read_profile_json(&profiles.join("p.json")).expect("read");
+        assert_eq!(
+            profile_deployment(&profile),
+            DeploymentMode::Environment
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

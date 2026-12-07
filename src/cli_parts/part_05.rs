@@ -468,6 +468,10 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         "list" => return handle_mod_list_command(iter.collect()),
         "info" => return handle_mod_info_command(iter.collect()),
+        "version" => return handle_mod_version_command(iter.collect()),
+        "versions" => return handle_mod_versions_command(iter.collect()),
+        "rollback" => return handle_mod_rollback_command(iter.collect()),
+        "compat" => return handle_mod_compat_command(iter.collect()),
         "repair-package" => return handle_mod_repair_package_command(iter.collect()),
         "remove" => {}
         other => {

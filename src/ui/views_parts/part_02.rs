@@ -112,6 +112,34 @@ impl SanAndreasModUi
         {
             self.rescan_content();
         }
+        ui.horizontal(|ui| {
+            if ui
+                .button("Check updates")
+                .on_hover_text("Query each mod's confirmed update source and refresh the badges")
+                .clicked()
+            {
+                self.check_updates_now(ui.ctx());
+            }
+            let updates_ready = self
+                .content
+                .updates
+                .as_ref()
+                .map(|badges| !badges.is_empty())
+                .unwrap_or(false);
+            if ui
+                .add_enabled(
+                    updates_ready && !self.is_busy(),
+                    egui::Button::new("Update all"),
+                )
+                .on_hover_text("Review a plan for every available update, then apply it")
+                .on_disabled_hover_text(
+                    "Run Check updates first; a background task is running",
+                )
+                .clicked()
+            {
+                self.plan_update_all();
+            }
+        });
         match &self.content.index
         {
             Some(index) => {
@@ -485,9 +513,22 @@ impl SanAndreasModUi
         {
             self.refresh_doctor();
         }
+        if self.tab == UiTab::Health && self.update_status.is_none()
+        {
+            self.refresh_update_status();
+        }
         if self.tab == UiTab::Saves && self.save_policy.is_none()
         {
             self.refresh_saves();
+        }
+        if self.tab == UiTab::Run
+            && self
+                .environment
+                .as_ref()
+                .map(|(profile, _)| profile != &self.selected_profile)
+                .unwrap_or(true)
+        {
+            self.refresh_environment();
         }
         ui.add_space(UI_TINY_GAP);
         let adapter = discover_install_at(&self.game_root()).map(|install| install.adapter);
@@ -697,6 +738,128 @@ impl SanAndreasModUi
             }
             Some(false) => self.pending_confirm = None,
             None => {}
+        }
+    }
+
+    /// Review modal for updates: every planned mod can be included or left out
+    /// before any download or import happens. The chosen flags are written back
+    /// to the plan file because applying re-reads it.
+    pub(super) fn update_plan_modal(&mut self, ctx: &egui::Context)
+    {
+        let Some(mut plan) = self.pending_update_plan.take() else {
+            return;
+        };
+        let skipped = plan.skipped.clone();
+        let title = if self.pending_update_title.trim().is_empty()
+        {
+            "Update".to_string()
+        }
+        else
+        {
+            self.pending_update_title.clone()
+        };
+        let count = plan.items.iter().filter(|item| item.include).count();
+        let mut decided: Option<bool> = None;
+        let modal = egui::Modal::new(egui::Id::new("update_plan_modal")).show(ctx, |ui| {
+            ui.set_max_width(CONFIRM_MODAL_MAX_WIDTH);
+            ui.heading(title);
+            ui.label(format!(
+                "{count} update(s) selected. Each is downloaded and re-imported under its \
+                 existing id; the current version and the profile are captured first, so \
+                 the batch can be rolled back."
+            ));
+            ui.add_space(DETAIL_ROW_GAP);
+            egui::ScrollArea::vertical()
+                .max_height(CONFIRM_MODAL_MAX_WIDTH)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for item in plan.items.iter_mut()
+                    {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut item.include, "");
+                            ui.monospace(item.mod_id.as_str());
+                            match &item.from_version
+                            {
+                                Some(from) => {
+                                    ui.label(format!("{from} → {}", item.to_version));
+                                }
+                                None => {
+                                    ui.label(format!("→ {}", item.to_version));
+                                }
+                            }
+                            if item.is_dependency
+                            {
+                                ui.weak("dependency");
+                            }
+                            ui.weak(format!("[{}]", item.source_kind));
+                            if let Some(url) = item.page_url.clone()
+                            {
+                                if ui
+                                    .small_button("page")
+                                    .on_hover_text(url.as_str())
+                                    .clicked()
+                                {
+                                    ui.ctx()
+                                        .open_url(egui::OpenUrl::new_tab(url));
+                                }
+                            }
+                        });
+                    }
+                });
+            if !skipped.is_empty()
+            {
+                egui::CollapsingHeader::new(format!("Skipped ({})", skipped.len()))
+                    .id_salt("update_plan_skipped")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        for line in &skipped
+                        {
+                            ui.weak(line);
+                        }
+                    });
+            }
+            ui.add_space(DETAIL_ROW_GAP);
+            ui.horizontal(|ui| {
+                let any = plan.items.iter().any(|item| item.include);
+                if ui
+                    .add_enabled(any, egui::Button::new("Apply updates"))
+                    .clicked()
+                {
+                    decided = Some(true);
+                }
+                if ui.button("Cancel").clicked()
+                {
+                    decided = Some(false);
+                }
+            });
+        });
+        if modal.should_close()
+        {
+            decided = Some(false);
+        }
+        match decided
+        {
+            Some(true) =>
+            {
+                match write_update_plan(&self.game_root(), &plan)
+                {
+                    Ok(_) =>
+                    {
+                        self.pending_update_plan = Some(plan);
+                        self.apply_pending_update_plan(ctx);
+                    }
+                    Err(err) =>
+                    {
+                        self.pending_update_plan = Some(plan);
+                        self.record_error(err);
+                    }
+                }
+            }
+            Some(false) => {}
+            None =>
+            {
+                self.pending_update_plan = Some(plan);
+            }
         }
     }
 }

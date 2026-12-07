@@ -86,6 +86,194 @@ impl SanAndreasModUi
                 ));
             }
         });
+        ui.collapsing("Update status (library)", |ui| {
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Read cache")
+                    .on_hover_text("Reload the last `update check` results")
+                    .clicked()
+                {
+                    self.refresh_update_status();
+                }
+                if ui
+                    .button("Check now")
+                    .on_hover_text("Query every confirmed update source")
+                    .clicked()
+                {
+                    self.check_updates_now(ui.ctx());
+                }
+                if ui
+                    .button("Detect sources")
+                    .on_hover_text(
+                        "Scan readmes and notes for Nexus/GitHub links; stored unconfirmed",
+                    )
+                    .clicked()
+                {
+                    self.request_detect_all_update_sources();
+                }
+                let has_batch = self
+                    .last_update_batch
+                    .as_ref()
+                    .map(|batch| batch.items.iter().any(|item| item.status.starts_with("applied")))
+                    .unwrap_or(false);
+                if ui
+                    .add_enabled(has_batch, egui::Button::new("Roll back last batch"))
+                    .on_hover_text(
+                        "Restore every mod applied by the newest update batch",
+                    )
+                    .clicked()
+                {
+                    self.request_rollback_update_batch();
+                }
+            });
+            if crate::settings::update_check_scope() == "profile"
+            {
+                ui.weak(format!(
+                    "Scope: active profile ({})",
+                    self.selected_profile
+                ));
+            }
+            else
+            {
+                ui.weak("Scope: whole imported library");
+            }
+            let (_nexus_key, nexus_source) = nexus_api_key();
+            match nexus_source
+            {
+                "none" =>
+                {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        "Nexus API key not configured; `update auth set` enables Nexus checks.",
+                    );
+                }
+                "environment" =>
+                {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        "Nexus API key comes from the environment; prefer `update auth set` \
+                         so it lives in Windows Credential Manager.",
+                    );
+                }
+                _ =>
+                {
+                    ui.weak("Nexus API key: configured in Windows Credential Manager");
+                }
+            }
+            if crate::settings::update_check_on_start()
+            {
+                ui.weak("Checks run on start.");
+            }
+            if let Some(interval) = crate::settings::update_check_interval()
+            {
+                ui.weak(format!(
+                    "Automatic check every {} minute(s).",
+                    interval.as_secs() / 60
+                ));
+            }
+            if !self.update_batches.is_empty()
+            {
+                egui::CollapsingHeader::new(format!(
+                    "Recent batches ({})",
+                    self.update_batches.len()
+                ))
+                .id_salt("update_batches")
+                .default_open(false)
+                .show(ui, |ui| {
+                    let mut rollback: Option<String> = None;
+                    for batch in self.update_batches.iter().take(20)
+                    {
+                        ui.horizontal(|ui| {
+                            ui.monospace(batch.batch_id.as_str());
+                            ui.label(batch.status.as_str());
+                            let applied = batch
+                                .items
+                                .iter()
+                                .filter(|item| item.status.starts_with("applied"))
+                                .count();
+                            ui.weak(format!(
+                                "{applied}/{} applied",
+                                batch.items.len()
+                            ));
+                            if applied > 0
+                                && ui
+                                    .small_button("Roll back")
+                                    .on_hover_text(
+                                        "Restore this batch's applied mods to their captured versions",
+                                    )
+                                    .clicked()
+                            {
+                                rollback = Some(batch.batch_id.clone());
+                            }
+                        });
+                    }
+                    if let Some(batch_id) = rollback
+                    {
+                        self.request_rollback_batch_id(&batch_id);
+                    }
+                });
+            }
+            let Some(cache) = self.update_status.as_ref() else {
+                ui.weak("No update check has run yet.");
+                return;
+            };
+            if cache.is_empty()
+            {
+                ui.weak("No update cache entries. Run Check now.");
+                return;
+            }
+            let mut rows: Vec<&UpdateCheckItem> = cache.values().collect();
+            rows.sort_by(|left, right| left.mod_id.cmp(&right.mod_id));
+            let warn = ui.visuals().warn_fg_color;
+            for item in rows
+            {
+                ui.horizontal(|ui| {
+                    ui.monospace(item.mod_id.as_str());
+                    let color = if item.status == "update-available"
+                    {
+                        warn
+                    }
+                    else
+                    {
+                        ui.visuals().text_color()
+                    };
+                    ui.colored_label(color, item.status.as_str());
+                    let current = item.current_version.as_deref().unwrap_or("(unknown)");
+                    ui.label(format!("{current} → {}", item.latest_version));
+                    ui.weak(format!("[{}]", item.source_kind));
+                });
+                if let Some(evidence) = item.evidence.as_deref()
+                {
+                    ui.weak(evidence);
+                }
+            }
+        });
+        ui.collapsing("Update retention", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Keep versions per mod");
+                ui.add(egui::DragValue::new(&mut self.update_keep_versions).range(0..=50));
+                if ui
+                    .button("Check")
+                    .on_hover_text("Report what would be pruned; writes nothing")
+                    .clicked()
+                {
+                    self.prune_updates(true);
+                }
+                if ui
+                    .button("Prune to trash")
+                    .on_hover_text(
+                        "Move older captured versions and update plans/batches to the manager trash",
+                    )
+                    .clicked()
+                {
+                    self.prune_updates(false);
+                }
+            });
+            ui.weak(
+                "Pruning is reversible with `trash restore`; the current version of each mod is \
+                 always kept.",
+            );
+        });
         if let Some(report) = &self.bootstrap_report
         {
             ui.collapsing("Bootstrap components", |ui| {

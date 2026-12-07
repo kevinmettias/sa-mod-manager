@@ -1,0 +1,962 @@
+use crate::prelude::*;
+
+/// One file in a copy-on-write environment.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct CowEntry
+{
+    /// Path relative to the environment root, using forward slashes.
+    pub(crate) path: String,
+    /// `link` for a hardlink to the base install, `copy` for a real copy.
+    pub(crate) kind: String,
+    pub(crate) bytes: u64,
+    pub(crate) modified_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) nlink: Option<u64>,
+    /// Present for overlay files, absent for base files (sized/dated instead).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mod_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct CowStats
+{
+    pub(crate) base_files: usize,
+    pub(crate) linked_base_files: usize,
+    pub(crate) copied_base_files: usize,
+    pub(crate) overlay_files: usize,
+    pub(crate) copied_bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct CowManifest
+{
+    pub(crate) version: u32,
+    pub(crate) profile: String,
+    pub(crate) install_root: String,
+    pub(crate) environment_root: String,
+    pub(crate) created_unix: u64,
+    /// `profile_manifest_hash` at build time; absent in older manifests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) profile_hash: Option<String>,
+    pub(crate) base: Vec<CowEntry>,
+    pub(crate) overlay: Vec<CowEntry>,
+    pub(crate) stats: CowStats,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CowBuildReport
+{
+    pub(crate) profile: String,
+    pub(crate) environment_root: String,
+    pub(crate) manifest_path: String,
+    pub(crate) stats: CowStats,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CowVerifyReport
+{
+    pub(crate) profile: String,
+    pub(crate) environment_root: String,
+    pub(crate) ok: bool,
+    pub(crate) missing: Vec<String>,
+    pub(crate) changed: Vec<String>,
+    pub(crate) notes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CowLaunchReport
+{
+    pub(crate) profile: String,
+    pub(crate) environment_root: String,
+    pub(crate) pid: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) exit_code: Option<i32>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct CowStatus
+{
+    pub(crate) profile: String,
+    pub(crate) built: bool,
+    /// The profile changed since the environment was built.
+    pub(crate) stale: bool,
+    pub(crate) environment_root: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) manifest: Option<CowManifest>,
+}
+
+fn deployment_directory(game_root: &Path, profile: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("deployments")
+        .join(safe_name(profile));
+}
+
+pub(crate) fn environment_root(game_root: &Path, profile: &str) -> PathBuf
+{
+    return deployment_directory(game_root, profile).join("root");
+}
+
+fn manifest_path(game_root: &Path, profile: &str) -> PathBuf
+{
+    return deployment_directory(game_root, profile).join("environment.json");
+}
+
+fn relative_string(relative: &Path) -> String
+{
+    return relative
+        .to_string_lossy()
+        .replace('\\', "/");
+}
+
+fn modified_unix(metadata: &fs::Metadata) -> u64
+{
+    return metadata
+        .modified()
+        .ok()
+        .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct ByHandleFileInformation
+{
+    file_attributes: u32,
+    creation_time_low: u32,
+    creation_time_high: u32,
+    last_access_time_low: u32,
+    last_access_time_high: u32,
+    last_write_time_low: u32,
+    last_write_time_high: u32,
+    volume_serial_number: u32,
+    file_size_high: u32,
+    file_size_low: u32,
+    number_of_links: u32,
+    file_index_high: u32,
+    file_index_low: u32,
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system"
+{
+    fn GetFileInformationByHandle(
+        file: *mut std::ffi::c_void,
+        information: *mut ByHandleFileInformation,
+    ) -> i32;
+}
+
+/// Link count via `GetFileInformationByHandle`; the stable Rust metadata API
+/// does not expose it. `None` when the handle cannot be opened.
+#[cfg(windows)]
+fn link_count(path: &Path) -> Option<u64>
+{
+    use std::os::windows::io::AsRawHandle;
+    let file = fs::File::open(path).ok()?;
+    let mut information: ByHandleFileInformation = unsafe { std::mem::zeroed() };
+    let ok = unsafe {
+        GetFileInformationByHandle(file.as_raw_handle(), &mut information)
+    };
+    if ok == 0
+    {
+        return None;
+    }
+    return Some(information.number_of_links as u64);
+}
+
+#[cfg(not(windows))]
+fn link_count(_path: &Path) -> Option<u64>
+{
+    return None;
+}
+
+/// Only large, immutable game assets are hardlinked. Anything the game or the
+/// manager may rewrite (executables, loaders, configs, data tables, logs) is a
+/// real copy, so an in-place write cannot reach the base install.
+fn should_link(relative: &Path, bytes: u64) -> bool
+{
+    let extension = relative
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    // Anything the game or a tool commonly rewrites stays a copy, even when
+    // large (data tables, configs, executables, loaders, scripts).
+    if matches!(
+        extension.as_str(),
+        "ini" | "cfg" | "dat" | "log" | "txt" | "json" | "xml" | "set" | "exe" | "dll" | "asi"
+            | "cs" | "lua" | "b" | "md"
+    )
+    {
+        return false;
+    }
+    if bytes >= 1_048_576
+    {
+        return true;
+    }
+    return matches!(
+        extension.as_str(),
+        "img" | "txd" | "dff" | "ipl" | "ide" | "col" | "ifp" | "gxt" | "wav" | "mp3" | "ogg"
+            | "rpf" | "vpp_pc" | "bnk" | "awc" | "wad" | "bsa"
+    );
+}
+
+fn place_base_file(source: &Path, destination: &Path, relative: &Path) -> Result<(&'static str, u64), AppError>
+{
+    if let Some(parent) = destination.parent()
+    {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("create directory {}", parent.display()))?;
+    }
+    let metadata = fs::metadata(source)
+        .with_context(|| format!("read metadata {}", source.display()))?;
+    let bytes = metadata.len();
+    if should_link(relative, bytes)
+    {
+        match fs::hard_link(source, destination)
+        {
+            Ok(()) => return Ok(("link", bytes)),
+            Err(err) => {
+                log_debug!(
+                    "hardlink failed for {} ({err}); copying instead",
+                    source.display()
+                );
+            }
+        }
+    }
+    copy_file_atomic(source, destination)?;
+    return Ok(("copy", bytes));
+}
+
+/// Base ModLoader folders not requested by the profile are left out of the
+/// environment; the profile's overlay supplies its own folders. `.data`,
+/// `.profiles` and files directly under `modloader` (the ini) are kept.
+fn skip_base_modloader(relative: &Path) -> bool
+{
+    let mut parts = relative.components();
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    if first.as_os_str() != "modloader"
+    {
+        return false;
+    }
+    let Some(second) = parts.next() else {
+        return false;
+    };
+    let name = second.as_os_str().to_string_lossy();
+    if name == ".data" || name == ".profiles"
+    {
+        return false;
+    }
+    return parts.next().is_some();
+}
+
+fn force_default_profile(text: &str) -> String
+{
+    let mut lines: Vec<String> = Vec::new();
+    let mut replaced = false;
+    for line in text.lines()
+    {
+        let trimmed = line.trim();
+        if !replaced
+            && trimmed
+                .split('=')
+                .next()
+                .map(|key| key.trim().eq_ignore_ascii_case("profile"))
+                .unwrap_or(false)
+        {
+            lines.push("Profile = Default".to_string());
+            replaced = true;
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    let mut result = lines.join("\n");
+    if !replaced
+    {
+        result.push_str("\n\n[Folder.Config]\nProfile = Default");
+    }
+    result.push('\n');
+    return result;
+}
+
+/// Render the profile as a native ModLoader profile inside the environment and
+/// activate it, so per-folder priorities and load order apply exactly as in a
+/// base-install run. Falls back to `Default` if the profile is unreadable.
+fn activate_environment_modloader(
+    root: &Path,
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<CowEntry>, AppError>
+{
+    let ini = root.join("modloader").join("modloader.ini");
+    if !ini.is_file()
+    {
+        return Ok(None);
+    }
+    let text = read_capped(&ini, MAX_CONTROL_FILE_BYTES)?;
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let rendered = match read_profile_json(&profile_path)
+    {
+        Ok(profile) => {
+            let ignore_files: Vec<String> = profile
+                .extra
+                .get("ignore_files")
+                .and_then(serde_json::Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            render_profile_modloader_ini(
+                &text,
+                profile_name,
+                &profile.mods,
+                &ignore_files,
+            )?
+        }
+        Err(_) => None,
+    };
+    let result = match rendered
+    {
+        Some(rendered) => rendered,
+        None => force_default_profile(&text),
+    };
+    write_text_atomic(&ini, &result)?;
+    let metadata = fs::metadata(&ini)
+        .with_context(|| format!("read metadata {}", ini.display()))?;
+    return Ok(Some(CowEntry {
+        path: "modloader/modloader.ini".to_string(),
+        kind: "overlay".to_string(),
+        bytes: metadata.len(),
+        modified_unix: modified_unix(&metadata),
+        nlink: None,
+        sha256: Some(sha256_file(&ini)?),
+        mod_id: None,
+    }));
+}
+
+fn base_entry(
+    relative: &Path,
+    kind: &str,
+    bytes: u64,
+    metadata: &fs::Metadata,
+    nlink: Option<u64>,
+) -> CowEntry
+{
+    return CowEntry {
+        path: relative_string(relative),
+        kind: kind.to_string(),
+        bytes,
+        modified_unix: modified_unix(metadata),
+        nlink,
+        sha256: None,
+        mod_id: None,
+    };
+}
+
+/// Build a copy-on-write environment for one profile: a separate game root made
+/// from hardlinked/copied base files plus the profile's placement plan. The base
+/// install is never written to. The build is staged and renamed into place.
+pub(crate) fn build_environment(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowBuildReport, AppError>
+{
+    ensure_state(game_root)?;
+    let root = environment_root(game_root, profile_name);
+    let manifest_path = manifest_path(game_root, profile_name);
+    if root.exists() || manifest_path.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{}` already exists at {}; remove the deployment directory to rebuild",
+            profile_name,
+            root.display()
+        )));
+    }
+    let deployments = deployment_directory(game_root, profile_name);
+    fs::create_dir_all(&deployments)?;
+    let staging = deployments.join(format!(
+        ".building-{}-{}",
+        safe_name(profile_name),
+        unix_now()
+    ));
+    fs::create_dir_all(&staging)?;
+    let plan = collect_run_plan(game_root, profile_name)?;
+    let state = state_directory(game_root);
+    let mut manifest = CowManifest {
+        version: 1,
+        profile: profile_name.to_string(),
+        install_root: game_root.display().to_string(),
+        environment_root: root.display().to_string(),
+        created_unix: unix_now(),
+        profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
+        base: Vec::new(),
+        overlay: Vec::new(),
+        stats: CowStats::default(),
+    };
+    let base_files = collect_files_recursive(game_root)?;
+    for source in base_files
+    {
+        if source.starts_with(&state)
+        {
+            continue;
+        }
+        let Ok(relative) = source.strip_prefix(game_root) else {
+            continue;
+        };
+        if skip_base_modloader(relative)
+        {
+            continue;
+        }
+        let destination = staging.join(relative);
+        let (kind, bytes) = place_base_file(&source, &destination, relative)?;
+        // Record the environment file's own metadata: a copy gets a fresh
+        // mtime, a link shares the base inode.
+        let metadata = fs::metadata(&destination)
+            .with_context(|| format!("read metadata {}", destination.display()))?;
+        let nlink = if kind == "link"
+        {
+            link_count(&destination)
+        }
+        else
+        {
+            None
+        };
+        manifest
+            .base
+            .push(base_entry(relative, kind, bytes, &metadata, nlink));
+        manifest.stats.base_files += 1;
+        if kind == "link"
+        {
+            manifest.stats.linked_base_files += 1;
+        }
+        else
+        {
+            manifest.stats.copied_base_files += 1;
+            manifest.stats.copied_bytes += bytes;
+        }
+    }
+    let mut overlay_paths: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
+    for placement in &plan.placements
+    {
+        let Ok(relative) = placement.destination.strip_prefix(game_root) else {
+            manifest.overlay.push(CowEntry {
+                path: placement.destination.display().to_string(),
+                kind: "skip".to_string(),
+                bytes: 0,
+                modified_unix: 0,
+                nlink: None,
+                sha256: None,
+                mod_id: Some(placement.mod_id.clone()),
+            });
+            continue;
+        };
+        let destination = staging.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)
+                .with_context(|| format!("create directory {}", parent.display()))?;
+        }
+        if !placement.source.exists()
+        {
+            manifest.overlay.push(CowEntry {
+                path: relative_string(relative),
+                kind: "missing".to_string(),
+                bytes: 0,
+                modified_unix: 0,
+                nlink: None,
+                sha256: None,
+                mod_id: Some(placement.mod_id.clone()),
+            });
+            continue;
+        }
+        copy_file_atomic(&placement.source, &destination)?;
+        let metadata = fs::metadata(&destination)
+            .with_context(|| format!("read metadata {}", destination.display()))?;
+        let bytes = metadata.len();
+        manifest.overlay.push(CowEntry {
+            path: relative_string(relative),
+            kind: "overlay".to_string(),
+            bytes,
+            modified_unix: modified_unix(&metadata),
+            nlink: None,
+            sha256: Some(sha256_file(&destination)?),
+            mod_id: Some(placement.mod_id.clone()),
+        });
+        overlay_paths.insert(relative_string(relative));
+    }
+    if let Some(entry) =
+        activate_environment_modloader(&staging, game_root, profile_name)?
+    {
+        overlay_paths.insert(entry.path.clone());
+        manifest.overlay.push(entry);
+    }
+    // An overlay replaces its base file; the base entry would otherwise claim a
+    // link that the copy intentionally broke. The overlay entry owns the path.
+    manifest
+        .base
+        .retain(|entry| !overlay_paths.contains(&entry.path));
+    finalize_stats(&mut manifest);
+    let text = serde_json::to_string_pretty(&manifest)
+        .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
+    write_text_atomic(&manifest_path, &format!("{text}\n"))?;
+    fs::rename(&staging, &root)
+        .with_context(|| format!("move environment into {}", root.display()))?;
+    return Ok(CowBuildReport {
+        profile: profile_name.to_string(),
+        environment_root: root.display().to_string(),
+        manifest_path: manifest_path.display().to_string(),
+        stats: manifest.stats,
+    });
+}
+
+fn finalize_stats(manifest: &mut CowManifest)
+{
+    let linked_base_files = manifest
+        .base
+        .iter()
+        .filter(|entry| entry.kind == "link")
+        .count();
+    let copied_base_files = manifest
+        .base
+        .iter()
+        .filter(|entry| entry.kind == "copy")
+        .count();
+    let base_bytes: u64 = manifest
+        .base
+        .iter()
+        .filter(|entry| entry.kind == "copy")
+        .map(|entry| entry.bytes)
+        .sum();
+    let overlay_files = manifest
+        .overlay
+        .iter()
+        .filter(|entry| entry.kind == "overlay")
+        .count();
+    let overlay_bytes: u64 = manifest
+        .overlay
+        .iter()
+        .filter(|entry| entry.kind == "overlay")
+        .map(|entry| entry.bytes)
+        .sum();
+    manifest.stats = CowStats {
+        base_files: manifest.base.len(),
+        linked_base_files,
+        copied_base_files,
+        overlay_files,
+        copied_bytes: base_bytes + overlay_bytes,
+    };
+}
+
+/// Rebuild an environment, keeping the previous one in the manager trash so it
+/// remains restorable. Used after a mod rollback or a profile change.
+pub(crate) fn rebuild_environment(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowBuildReport, AppError>
+{
+    let deployments = deployment_directory(game_root, profile_name);
+    if deployments.exists()
+    {
+        super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
+    }
+    return build_environment(game_root, profile_name);
+}
+
+/// Remove an environment into the manager trash. Returns whether one existed.
+pub(crate) fn delete_environment(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<bool, AppError>
+{
+    let deployments = deployment_directory(game_root, profile_name);
+    if !deployments.exists()
+    {
+        return Ok(false);
+    }
+    super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
+    return Ok(true);
+}
+
+fn read_manifest(game_root: &Path, profile: &str) -> Result<Option<CowManifest>, AppError>
+{
+    let path = manifest_path(game_root, profile);
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read environment manifest {}", path.display()))?;
+    let manifest = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid environment manifest {}: {err}", path.display())))?;
+    return Ok(Some(manifest));
+}
+
+/// Compare the environment against its manifest. Base links must still be
+/// present, unchanged, and still linked; overlay files must match their hash.
+pub(crate) fn verify_environment(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowVerifyReport, AppError>
+{
+    let root = environment_root(game_root, profile_name);
+    let mut report = CowVerifyReport {
+        profile: profile_name.to_string(),
+        environment_root: root.display().to_string(),
+        ok: true,
+        missing: Vec::new(),
+        changed: Vec::new(),
+        notes: Vec::new(),
+    };
+    let Some(manifest) = read_manifest(game_root, profile_name)? else {
+        report.ok = false;
+        report.notes.push("environment manifest is missing".to_string());
+        return Ok(report);
+    };
+    for entry in &manifest.base
+    {
+        if entry.kind != "link" && entry.kind != "copy"
+        {
+            continue;
+        }
+        let path = root.join(entry.path.replace('/', "\\"));
+        if !path.exists()
+        {
+            report.missing.push(entry.path.clone());
+            continue;
+        }
+        let metadata = match fs::metadata(&path)
+        {
+            Ok(metadata) => metadata,
+            Err(_) => {
+                report.missing.push(entry.path.clone());
+                continue;
+            }
+        };
+        if metadata.len() != entry.bytes || modified_unix(&metadata) != entry.modified_unix
+        {
+            report.changed.push(entry.path.clone());
+            continue;
+        }
+        if entry.kind == "link"
+        {
+            let current = link_count(&path).unwrap_or(0);
+            let expected = entry.nlink.unwrap_or(1);
+            if current < expected
+            {
+                report.changed.push(entry.path.clone());
+            }
+        }
+    }
+    for entry in &manifest.overlay
+    {
+        if entry.kind != "overlay"
+        {
+            continue;
+        }
+        let path = root.join(entry.path.replace('/', "\\"));
+        if !path.exists()
+        {
+            report.missing.push(entry.path.clone());
+            continue;
+        }
+        match (entry.sha256.as_deref(), sha256_file(&path))
+        {
+            (Some(expected), Ok(actual)) if expected != actual => {
+                report.changed.push(entry.path.clone());
+            }
+            (Some(_), Err(_)) => report.changed.push(entry.path.clone()),
+            _ => {}
+        }
+    }
+    report.ok = report.missing.is_empty() && report.changed.is_empty();
+    return Ok(report);
+}
+
+/// Launch the environment's own executable. The environment must verify first,
+/// so a tampered tree is never started. `wait` holds the manager until the game
+/// exits (the usual play session); otherwise it reports the pid and returns.
+pub(crate) fn launch_environment(
+    game_root: &Path,
+    profile_name: &str,
+    wait: bool,
+) -> Result<CowLaunchReport, AppError>
+{
+    let status = environment_status(game_root, profile_name)?;
+    if status.stale
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{}` is stale: the profile changed since it was built; rebuild it before launching",
+            profile_name
+        )));
+    }
+    let verify = verify_environment(game_root, profile_name)?;
+    if !verify.ok
+    {
+        return Err(AppError::Usage(format!(
+            "environment for `{}` does not verify ({} missing, {} changed); rebuild it before launching",
+            profile_name,
+            verify.missing.len(),
+            verify.changed.len()
+        )));
+    }
+    let root = environment_root(game_root, profile_name);
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&profile_path)?;
+    let mut child = launch_game_executable_with_launcher(
+        &root,
+        profile.variant.as_deref(),
+        profile.launch_executable.as_deref(),
+        &profile.launch_args,
+        &profile.launch_env,
+    )?;
+    let pid = child.id();
+    let exit_code = if wait
+    {
+        let status = child
+            .wait()
+            .with_context(|| format!("wait for game process {pid}"))?;
+        status.code()
+    }
+    else
+    {
+        None
+    };
+    return Ok(CowLaunchReport {
+        profile: profile_name.to_string(),
+        environment_root: root.display().to_string(),
+        pid,
+        exit_code,
+    });
+}
+
+pub(crate) fn environment_status(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<CowStatus, AppError>
+{
+    let manifest = read_manifest(game_root, profile_name)?;
+    // A manifest written before profile hashes were recorded cannot prove the
+    // profile still matches, so it is stale until rebuilt once.
+    let stale = manifest
+        .as_ref()
+        .map(|manifest| match manifest.profile_hash.as_deref()
+        {
+            Some(expected) => profile_manifest_hash(game_root, profile_name)
+                .map(|current| current != expected)
+                .unwrap_or(false),
+            None => true,
+        })
+        .unwrap_or(false);
+    return Ok(CowStatus {
+        profile: profile_name.to_string(),
+        built: manifest.is_some(),
+        stale,
+        environment_root: environment_root(game_root, profile_name)
+            .display()
+            .to_string(),
+        manifest,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+        std::sync::atomic::AtomicU64::new(0);
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-cow-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        fs::create_dir_all(root.join("models")).expect("create models");
+        fs::create_dir_all(root.join("data")).expect("create data");
+        fs::create_dir_all(root.join("modloader")).expect("create modloader");
+        fs::write(
+            root.join("modloader").join("modloader.ini"),
+            "[Folder.Config]\nProfile = Default\n",
+        )
+        .expect("write modloader ini");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::write(root.join("models").join("bar.img"), vec![7u8; 4096])
+            .expect("write img");
+        fs::write(root.join("data").join("base.dat"), b"base").expect("write base");
+        let source = state_directory(&root).join("library").join("m").join("source");
+        fs::create_dir_all(source.join("payload")).expect("create payload");
+        fs::write(source.join("payload").join("mod.dat"), b"modded").expect("write mod");
+        fs::write(source.join("payload").join("new.dat"), b"new").expect("write new");
+        let config_path = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config parent")).expect("create mod dir");
+        fs::write(
+            &config_path,
+            format!(
+                r#"{{"version":1,"id":"m","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"data","kind":"modloader","enabled":true,"optional":false}}]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write config");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+        return root;
+    }
+
+    #[test]
+    fn builds_a_separate_root_and_leaves_the_base_alone()
+    {
+        let root = fixture();
+        let base_before = sha256_file(&root.join("data").join("base.dat")).expect("hash base");
+        let report = build_environment(&root, "p").expect("build");
+        // Two payload files plus the activated modloader.ini.
+        assert_eq!(report.stats.overlay_files, 3);
+        let env = environment_root(&root, "p");
+        assert_eq!(
+            fs::read_to_string(env.join("data").join("mod.dat")).expect("read overlay"),
+            "modded"
+        );
+        assert_eq!(
+            fs::read_to_string(env.join("data").join("new.dat")).expect("read overlay"),
+            "new"
+        );
+        assert_eq!(
+            fs::read_to_string(env.join("data").join("base.dat")).expect("read base"),
+            "base"
+        );
+        assert_eq!(
+            sha256_file(&root.join("data").join("base.dat")).expect("hash base"),
+            base_before
+        );
+        let ini = fs::read_to_string(env.join("modloader").join("modloader.ini"))
+            .expect("read environment ini");
+        assert!(ini.contains("Profile = SAMM_p"), "{ini}");
+        assert!(ini.contains("[Profiles.SAMM_p.Config]"), "{ini}");
+        #[cfg(windows)]
+        {
+            let links = link_count(&env.join("models").join("bar.img")).unwrap_or(0);
+            assert!(links >= 2);
+        }
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(verify.ok, "{verify:?}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn status_detects_a_profile_changed_since_the_build()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        assert!(!environment_status(&root, "p").expect("status").stale);
+        let path = state_directory(&root).join("profiles").join("p.json");
+        let mut profile = read_profile_json(&path).expect("read profile");
+        profile.mods[0].load_order = 200; // literal: allow test fixture value is the specimen under judgment
+        write_profile_json(&root, &profile).expect("write profile");
+        let status = environment_status(&root, "p").expect("status");
+        assert!(status.stale);
+        let error = launch_environment(&root, "p", false).expect_err("stale launch");
+        assert!(format!("{error}").contains("stale"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn verify_reports_an_edited_overlay()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        fs::write(environment_root(&root, "p").join("data").join("mod.dat"), b"tampered")
+            .expect("tamper");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(!verify.ok);
+        assert!(verify.changed.contains(&"data/mod.dat".to_string()));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn building_twice_is_refused_without_touching_the_first()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let error = build_environment(&root, "p").expect_err("second build");
+        assert!(format!("{error}").contains("already exists"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn rebuild_keeps_the_old_environment_in_trash()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let report = rebuild_environment(&root, "p").expect("rebuild");
+        assert!(report.stats.overlay_files >= 2);
+        assert!(verify_environment(&root, "p").expect("verify").ok);
+        let trash = state_directory(&root).join("trash");
+        assert!(trash.is_dir());
+        assert!(fs::read_dir(&trash)
+            .expect("read trash")
+            .next()
+            .is_some());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn launch_refuses_a_tampered_environment()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        fs::write(environment_root(&root, "p").join("data").join("mod.dat"), b"tampered")
+            .expect("tamper");
+        let error = launch_environment(&root, "p", false).expect_err("tampered launch");
+        assert!(format!("{error}").contains("does not verify"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn launches_a_verified_environment()
+    {
+        let root = fixture();
+        let command = std::env::var_os("COMSPEC")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\cmd.exe"));
+        fs::copy(&command, root.join("gta_sa.exe")).expect("copy cmd.exe fixture");
+        let profile_path = state_directory(&root).join("profiles").join("p.json");
+        let mut profile = read_profile_json(&profile_path).expect("read profile");
+        profile.launch_executable = Some("gta_sa.exe".to_string());
+        profile.launch_args = vec!["/c".to_string(), "exit 0".to_string()];
+        write_profile_json(&root, &profile).expect("rewrite profile");
+        build_environment(&root, "p").expect("build");
+        let report = launch_environment(&root, "p", true).expect("launch");
+        assert_eq!(report.exit_code, Some(0));
+        assert!(report.pid > 0);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

@@ -12,7 +12,22 @@ pub(crate) fn ensure_state(game_root: &Path) -> Result<(), AppError>
 {
     let root = state_directory(game_root);
     let state_children = [
-        "profiles", "packages", "plans", "journals", "backups", "staging", "logs",
+        "profiles",
+        "packages",
+        "plans",
+        "journals",
+        "backups",
+        "staging",
+        "logs",
+        "game",
+        "profiles/snapshots",
+        "update",
+        "update/cache",
+        "update/detections",
+        "update/checks",
+        "update/plans",
+        "update/batches",
+        "update/compat",
     ];
     for child in state_children
     {

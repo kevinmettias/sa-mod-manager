@@ -32,6 +32,13 @@ pub(crate) struct Settings
     save_backup_mode: SaveBackupMode,
     save_backup_dir: Option<PathBuf>,
     save_retention: usize,
+    /// `library` checks every imported mod; `profile` checks the active profile's
+    /// members only.
+    update_check_scope: String,
+    /// Whether the manager checks confirmed update sources when it starts.
+    update_check_on_start: bool,
+    /// Minutes between automatic checks; 0 means checks are on demand only.
+    update_check_interval_minutes: u64,
     /// Optional user dependency catalog that supplements the built-in detection
     /// rules and supplies source URLs/hashes for explicit fetches.
     dependency_catalog: Option<PathBuf>,
@@ -166,6 +173,28 @@ pub(crate) fn readme_review_confidence() -> f32
 pub(crate) fn pending_run_watch_interval() -> Duration
 {
     return Duration::from_secs(settings().pending_run_watch_secs);
+}
+
+/// `library` (default) or `profile`: which mods an update check queries.
+pub(crate) fn update_check_scope() -> &'static str
+{
+    return settings().update_check_scope.as_str();
+}
+
+pub(crate) fn update_check_on_start() -> bool
+{
+    return settings().update_check_on_start;
+}
+
+/// The automatic check interval; `None` means checks are on demand only.
+pub(crate) fn update_check_interval() -> Option<Duration>
+{
+    let minutes = settings().update_check_interval_minutes;
+    if minutes == 0
+    {
+        return None;
+    }
+    return Some(Duration::from_secs(minutes.saturating_mul(60)));
 }
 
 /// The pair of readme-confidence thresholds, resolved together so plan-building
@@ -342,6 +371,9 @@ pub(crate) fn config_summary() -> serde_json::Value
         "readme_review_confidence": settings.readme_review_confidence,
         "pending_run_watch_secs": settings.pending_run_watch_secs,
         "modloader_order_prefix": settings.modloader_order_prefix,
+        "update_check_scope": settings.update_check_scope,
+        "update_check_on_start": settings.update_check_on_start,
+        "update_check_interval_minutes": settings.update_check_interval_minutes,
         "save_policy": {
             "mode": settings.save_backup_mode.label(),
             "save_root": settings.save_root.as_ref().map(|path| path.display().to_string()),
@@ -459,6 +491,9 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         dependency_catalog: None,
         compatibility_rules: None,
         launcher: None,
+        update_check_scope: Some("library".to_string()),
+        update_check_on_start: Some(false),
+        update_check_interval_minutes: Some(0),
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -617,6 +652,12 @@ struct SettingsFile
     compatibility_rules: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     launcher: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    update_check_scope: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    update_check_on_start: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    update_check_interval_minutes: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize)]

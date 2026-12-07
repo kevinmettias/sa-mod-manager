@@ -1,0 +1,228 @@
+use crate::prelude::*;
+
+/// Update only the metadata fields the update checker owns, preserving every
+/// other key (including hand edits and planner-generated data).
+fn write_mod_json_fields(
+    game_root: &Path,
+    mod_id: &str,
+    fields: &[(&str, Option<serde_json::Value>)],
+) -> Result<PathBuf, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read mod config {}", path.display()))?;
+    let mut value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+    let Some(object) = value.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "mod json {} is not an object",
+            path.display()
+        )));
+    };
+    for (key, field) in fields
+    {
+        match field
+        {
+            Some(field) => {
+                object.insert(key.to_string(), field.clone());
+            }
+            None => {
+                object.remove(*key);
+            }
+        }
+    }
+    let formatted = serde_json::to_string_pretty(&value)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;
+    write_text_atomic(&path, &format!("{formatted}\n"))?;
+    return Ok(path);
+}
+
+fn optional_string(value: Option<&str>) -> Option<serde_json::Value>
+{
+    return value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| serde_json::Value::String(value.to_string()));
+}
+
+/// Normalize a user-supplied scheme label; `None` means the label is not one the
+/// compiler or the update checker understands.
+pub(crate) fn normalize_scheme_label(label: &str) -> Option<String>
+{
+    let normalized = label.trim().to_ascii_lowercase();
+    return match normalized.as_str()
+    {
+        "numeric" | "number" => Some("numeric".to_string()),
+        "semver" => Some("semver".to_string()),
+        "calver" | "calendar" | "date" => Some("calver".to_string()),
+        "build" | "build-id" | "buildid" => Some("build-id".to_string()),
+        "manual" => Some("manual".to_string()),
+        "unknown" => Some("unknown".to_string()),
+        _ => None,
+    };
+}
+
+pub(crate) fn set_mod_release_version(
+    game_root: &Path,
+    mod_id: &str,
+    version: Option<&str>,
+    scheme: Option<&str>,
+) -> Result<PathBuf, AppError>
+{
+    let mut fields: Vec<(&str, Option<serde_json::Value>)> = Vec::new();
+    fields.push(("release_version", optional_string(version)));
+    if let Some(scheme) = scheme
+    {
+        let normalized = normalize_scheme_label(scheme).ok_or_else(|| {
+            AppError::Usage(format!(
+                "unknown version scheme `{scheme}`; expected numeric, semver, calver, build-id, manual or unknown"
+            ))
+        })?;
+        fields.push((
+            "version_scheme",
+            Some(serde_json::Value::String(normalized)),
+        ));
+    }
+    return write_mod_json_fields(game_root, mod_id, &fields);
+}
+
+pub(crate) fn set_mod_update_source(
+    game_root: &Path,
+    mod_id: &str,
+    source: Option<&ModUpdateSource>,
+) -> Result<PathBuf, AppError>
+{
+    let value = source
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|err| AppError::Tool(format!("serialize update source: {err}")))?;
+    return write_mod_json_fields(game_root, mod_id, &[("update_source", value)]);
+}
+
+/// Confirm a detected source so update checks may query it. Returns `None` when
+/// the mod has no stored source to confirm.
+pub(crate) fn confirm_mod_update_source(
+    game_root: &Path,
+    mod_id: &str,
+) -> Result<Option<ModUpdateSource>, AppError>
+{
+    let path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let config = read_mod_config_json(&path)?;
+    let Some(mut source) = config.update_source else {
+        return Ok(None);
+    };
+    source.confirmed = true;
+    set_mod_update_source(game_root, mod_id, Some(&source))?;
+    return Ok(Some(source));
+}
+
+pub(crate) fn set_mod_update_policy(
+    game_root: &Path,
+    mod_id: &str,
+    policy: Option<&ModUpdatePolicy>,
+) -> Result<PathBuf, AppError>
+{
+    let value = policy
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|err| AppError::Tool(format!("serialize update policy: {err}")))?;
+    return write_mod_json_fields(game_root, mod_id, &[("update_policy", value)]);
+}
+
+pub(crate) fn set_mod_game_compatibility(
+    game_root: &Path,
+    mod_id: &str,
+    compatibility: Option<&ModGameCompatibility>,
+) -> Result<PathBuf, AppError>
+{
+    let value = compatibility
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|err| AppError::Tool(format!("serialize game compatibility: {err}")))?;
+    return write_mod_json_fields(
+        game_root,
+        mod_id,
+        &[("game_compatibility", value)],
+    );
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-config-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let dir = state_directory(&root).join("mods").join("m");
+        std::fs::create_dir_all(&dir).expect("create fixture");
+        std::fs::write(
+            dir.join("mod.json"),
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[]}"#,
+        )
+        .expect("write fixture");
+        return root;
+    }
+
+    #[test]
+    fn release_version_and_scheme_round_trip()
+    {
+        let root = fixture();
+        set_mod_release_version(&root, "m", Some("v1.2.3"), Some("semver"))
+            .expect("set version");
+        let config = read_mod_config_json(
+            &state_directory(&root).join("mods").join("m").join("mod.json"),
+        )
+        .expect("read");
+        assert_eq!(config.release_version.as_deref(), Some("v1.2.3"));
+        assert_eq!(config.version_scheme.as_deref(), Some("semver"));
+        assert_eq!(config.id, "m");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn unknown_scheme_is_rejected()
+    {
+        let root = fixture();
+        let error = set_mod_release_version(&root, "m", Some("1.0"), Some("nonsense"))
+            .expect_err("unknown scheme");
+        assert!(format!("{error}").contains("unknown version scheme"));
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn update_source_round_trips()
+    {
+        let root = fixture();
+        let source = ModUpdateSource {
+            kind: "manual".to_string(),
+            manual_latest_version: Some("1.3".to_string()),
+            confirmed: true,
+            ..Default::default()
+        };
+        set_mod_update_source(&root, "m", Some(&source)).expect("set source");
+        let config = read_mod_config_json(
+            &state_directory(&root).join("mods").join("m").join("mod.json"),
+        )
+        .expect("read");
+        let stored = config.update_source.expect("source");
+        assert_eq!(stored.kind, "manual");
+        assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3"));
+        assert!(stored.confirmed);
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

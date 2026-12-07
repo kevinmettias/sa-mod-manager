@@ -86,7 +86,7 @@ pub(crate) fn write_mod_config_json_with_source_mode(
             let (merged, notes) = merge_mod_config(&existing, generated, refresh_roots);
             for note in &notes
             {
-                println!("preserved: {note}");
+                crate::progressln!("preserved: {note}");
             }
             serde_json::to_string_pretty(&merged)
                 .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?
@@ -95,14 +95,14 @@ pub(crate) fn write_mod_config_json_with_source_mode(
     };
     write_text_atomic(&config_path, &format!("{final_text}\n"))?;
 
-    println!("mod json: {}", config_path.display());
+    crate::progressln!("mod json: {}", config_path.display());
     return Ok(());
 }
 
 /// Fields a human owns after import: re-importing a newer package must not
 /// silently reset them. Unknown keys are also preserved so hand-added metadata
 /// (requires/conflicts/source_url) survives.
-const USER_OWNED_MOD_KEYS: [&str; 10] = [
+const USER_OWNED_MOD_KEYS: [&str; 13] = [
     "enabled",
     "default_load_order",
     "review",
@@ -113,6 +113,9 @@ const USER_OWNED_MOD_KEYS: [&str; 10] = [
     "removals",
     "package_id",
     "version",
+    "update_source",
+    "update_policy",
+    "game_compatibility",
 ];
 
 /// Merge one field of one install root. Routing fields (`target`, `kind`) are

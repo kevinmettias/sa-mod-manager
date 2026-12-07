@@ -1073,6 +1073,19 @@ mod tests
             config: config_path,
             root_overrides: BTreeMap::new(),
         });
+        // The gate's save-protection rung resolves the adapter's save root. Give
+        // the fixture its own root so this test does not depend on whether the
+        // machine running it has a GTA SA save folder.
+        let save_root = root.join("save-fixture");
+        fs::create_dir_all(&save_root).expect("create save root");
+        profile.extra.insert(
+            "save_policy".to_string(),
+            serde_json::json!({
+                "mode": "snapshot",
+                "retention": 10,
+                "save_root": save_root.display().to_string()
+            }),
+        );
         write_profile_json(&root, &profile).expect("write profile");
 
         let report = collect_completion_gate(&root, "p").expect("gate");

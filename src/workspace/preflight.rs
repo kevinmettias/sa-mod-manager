@@ -61,6 +61,22 @@ pub(crate) fn preflight_profile_verified(
 ) -> Result<PreflightOutcome, AppError>
 {
     let mut outcome = PreflightOutcome::default();
+    // Detect the installed version once and evaluate every enabled mod against
+    // its declared compatibility. A game update is surfaced even when no mod
+    // declares a range, because older mods often break silently.
+    let game_version = super::game_compat::refresh_game_version(game_root).ok();
+    if let Some(refresh) = &game_version
+        && refresh.changed
+    {
+        outcome.warnings.push(format!(
+            "game updated from {} to {}; re-check mod compatibility",
+            refresh
+                .previous_display
+                .clone()
+                .unwrap_or_else(|| "(unknown)".to_string()),
+            refresh.info.display
+        ));
+    }
     let path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
@@ -134,6 +150,27 @@ pub(crate) fn preflight_profile_verified(
             ));
             continue;
         };
+        if let Some(refresh) = &game_version
+        {
+            let evaluation =
+                super::game_compat::evaluate_mod_game_compat(&config, &refresh.info);
+            if evaluation.status
+                == super::game_compat::GameCompatStatus::ExplicitIncompatible
+            {
+                let line = format!(
+                    "{} is outside the installed game version {}: {}",
+                    config.id, refresh.info.display, evaluation.reason
+                );
+                if evaluation.policy.eq_ignore_ascii_case("block") && evaluation.explicit
+                {
+                    outcome.blockers.push(line);
+                }
+                else
+                {
+                    outcome.warnings.push(line);
+                }
+            }
+        }
         let mut review_blocked = false;
         if let Some(shape) = config.shape.as_deref()
             && shape_requires_review(shape)

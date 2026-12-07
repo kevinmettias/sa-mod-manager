@@ -27,7 +27,7 @@ pub(crate) fn preview_import(
     );
     if live
     {
-        println!(
+        crate::progressln!(
             "note: this is a live folder; the fresh analysis below is not applied automatically"
         );
     }
@@ -40,12 +40,12 @@ pub(crate) fn preview_import(
     print_recovered_manual_steps(&prepared.report, &prepared.plan);
     if live
     {
-        println!(
+        crate::progressln!(
             "dry run: nothing extracted or written; this is a live folder, so a run deploys it in place and import never copies it"
         );
         return Ok(());
     }
-    println!(
+    crate::progressln!(
         "dry run: nothing extracted or written; run `import \"{}\" --refresh-roots` to adopt these roots",
         package.display()
     );
@@ -59,6 +59,16 @@ fn prepare_import(
     package: &Path,
     options: &CommandOptions,
     include_all_options: bool,
+) -> Result<PreparedImport, AppError>
+{
+    return prepare_import_with_id(package, options, include_all_options, None);
+}
+
+fn prepare_import_with_id(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+    id_override: Option<&str>,
 ) -> Result<PreparedImport, AppError>
 {
     ensure_gta_install(&options.game_root)?;
@@ -120,12 +130,12 @@ fn prepare_import(
         effective_options.includes.extend(options_detected);
         if count > 0
         {
-            println!("included {count} detected option group(s)");
+            crate::progressln!("included {count} detected option group(s)");
         }
     }
     // With no explicit selection, reproduce the option choice stored on the mod.
     super::mod_config::apply_stored_includes(&mut effective_options.includes, &options.game_root, package);
-    let plan = build_install_plan(&report, &effective_options);
+    let plan = build_install_plan_with_id(&report, &effective_options, id_override);
     return Ok(PreparedImport { report, plan });
 }
 
@@ -138,8 +148,27 @@ pub(crate) fn import_package_with_options(
     refresh_roots: bool,
 ) -> Result<(), AppError>
 {
+    return import_package_with_options_as(
+        package,
+        options,
+        include_all_options,
+        refresh_roots,
+        None,
+    );
+}
+
+/// Import with an explicit mod id: an update of an existing mod reuses its id
+/// even when the new release archive has a different name.
+pub(crate) fn import_package_with_options_as(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+    refresh_roots: bool,
+    as_id: Option<&str>,
+) -> Result<(), AppError>
+{
     ensure_state(&options.game_root)?;
-    let prepared = prepare_import(package, options, include_all_options)?;
+    let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
     let report = prepared.report;
     let plan = prepared.plan;
     let package_id = plan.package_id.clone();
@@ -154,6 +183,16 @@ pub(crate) fn import_package_with_options(
     if matches!(report.kind, PackageKind::Wrap)
     {
         super::wrap::strip_wrap_manifest(&staged_source)?;
+    }
+    // Keep the version being replaced as a rollback point before the source
+    // swap makes it unrecoverable.
+    if source_root.is_dir()
+    {
+        super::update_history::capture_current_version(
+            &options.game_root,
+            &package_id,
+            "pre-import",
+        )?;
     }
     replace_import_source(&source_root, &staged_source, &package_id)?;
 
@@ -172,7 +211,8 @@ pub(crate) fn import_package_with_options(
         refreshed.package = report.package.clone();
         let mut refreshed_options = options.clone();
         refreshed_options.includes = plan.included_options.iter().cloned().collect();
-        let refreshed_plan = build_install_plan(&refreshed, &refreshed_options);
+        let refreshed_plan =
+            build_install_plan_with_id(&refreshed, &refreshed_options, as_id);
         (refreshed, refreshed_plan)
     }
     else
@@ -182,12 +222,17 @@ pub(crate) fn import_package_with_options(
 
     write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
     write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
-    println!("imported: {package_id}");
-    println!("source : {}", source_root.display());
+    if let Err(err) =
+        super::game_compat::apply_readme_compat_heuristic(&options.game_root, &package_id, &source_root)
+    {
+        log_warn!("readme compatibility heuristic not saved for {package_id}: {err}");
+    }
+    crate::progressln!("imported: {package_id}");
+    crate::progressln!("source : {}", source_root.display());
     let manual_steps = super::manual_steps::final_manual_payloads(&report, &plan).len();
     if manual_steps > 0
     {
-        println!(
+        crate::progressln!(
             "manual steps: {manual_steps} file(s) need an external tool; see `mod info {package_id}`"
         );
     }
@@ -306,7 +351,7 @@ fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf
     return library_root.join(format!("{base}-fallback"));
 }
 
-fn replace_import_source(
+pub(crate) fn replace_import_source(
     source_root: &Path,
     staged_source: &Path,
     package_id: &str,

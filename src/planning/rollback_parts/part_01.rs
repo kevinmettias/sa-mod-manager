@@ -342,16 +342,15 @@ fn preflight_backups(
                 backup.backup.display()
             )));
         }
-        ensure_current_hash_matches(&backup.dest, backup.copied_hash.as_deref())?;
-        // The destination may already hold the original bytes even though an
-        // earlier root overwrote them (Improved Streaming applies a settings
-        // preset, then the base folder restores the default). In that case the
-        // restore is a no-op; requiring the intermediate backup hash would
-        // abort a safe rollback, as happened with the 0a/default pair.
+        // The destination may already hold the original bytes even though the
+        // run copied over them (or a later process restored them). In that case
+        // the restore is a no-op, so the recorded post-copy hash must not abort
+        // the rollback; check the original first, then the post-copy hash.
         if destination_already_matches_backup(&backup.dest, backup.backup_hash.as_deref())?
         {
             continue;
         }
+        ensure_current_hash_matches(&backup.dest, backup.copied_hash.as_deref())?;
         ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
     }
     return Ok(());

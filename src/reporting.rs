@@ -2,6 +2,7 @@
 mod escape;
 mod files;
 mod names;
+mod quiet;
 mod report;
 mod state;
 
@@ -17,6 +18,7 @@ pub(crate) use names::{
     compact_name,
     path_is_under_folder,
 };
+pub(crate) use quiet::{is_quiet, set_quiet};
 pub(crate) use report::{extract_to_staging, print_report};
 pub(crate) use state::{
     MAX_CONTROL_FILE_BYTES, package_id, read_capped, safe_name, safe_profile_name,

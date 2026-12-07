@@ -308,6 +308,203 @@ fn compare_versions(left: &[u64], right: &[u64]) -> Ordering
     return Ordering::Equal;
 }
 
+/// How a release version is compared. `Unknown` never claims one release is
+/// newer than another; the caller must ask the user or fall back to a page's
+/// publish date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VersionScheme
+{
+    Numeric,
+    Semver,
+    Calver,
+    BuildId,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VersionRelation
+{
+    Newer,
+    Same,
+    Older,
+    Unknown,
+}
+
+/// Normalize a release label: trim, drop a leading `v`, and strip range
+/// brackets so `[1.2.3]` compares like `1.2.3`.
+fn normalize_release(text: &str) -> &str
+{
+    let trimmed = text.trim();
+    let trimmed = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    return trimmed
+        .trim_matches(|character| matches!(character, '[' | ']' | '(' | ')'))
+        .trim();
+}
+
+pub(crate) fn compare_versions_text(left: &str, right: &str) -> Option<Ordering>
+{
+    let left = parse_version(normalize_release(left))?;
+    let right = parse_version(normalize_release(right))?;
+    return Some(compare_versions(&left, &right));
+}
+
+fn split_main_prerelease(text: &str) -> (&str, Option<&str>)
+{
+    if let Some((main, prerelease)) = text.split_once('-')
+    {
+        return (main, Some(prerelease));
+    }
+    if let Some((main, _build)) = text.split_once('+')
+    {
+        return (main, None);
+    }
+    return (text, None);
+}
+
+/// Known prerelease words rank below a release; an unrecognized suffix is
+/// unknown rather than silently older or newer.
+fn prerelease_rank(prerelease: Option<&str>) -> Option<u64>
+{
+    let Some(prerelease) = prerelease else {
+        return Some(4);
+    };
+    let lower = prerelease.to_ascii_lowercase();
+    for (prefix, rank) in [
+        ("dev", 0),
+        ("alpha", 1),
+        ("beta", 2),
+        ("pre", 3),
+        ("rc", 3),
+    ]
+    {
+        if lower.starts_with(prefix)
+        {
+            return Some(rank);
+        }
+    }
+    if lower
+        .chars()
+        .all(|character| character.is_ascii_digit() || character == '.')
+    {
+        return Some(0);
+    }
+    return None;
+}
+
+fn compare_semver(left: &str, right: &str) -> Option<Ordering>
+{
+    let (left_main, left_pre) = split_main_prerelease(normalize_release(left));
+    let (right_main, right_pre) = split_main_prerelease(normalize_release(right));
+    let left_main = parse_version(left_main)?;
+    let right_main = parse_version(right_main)?;
+    let main = compare_versions(&left_main, &right_main);
+    if main != Ordering::Equal
+    {
+        return Some(main);
+    }
+    return Some(prerelease_rank(left_pre)?.cmp(&prerelease_rank(right_pre)?));
+}
+
+fn parse_build_id(text: &str) -> Option<u64>
+{
+    let digits: String = normalize_release(text)
+        .chars()
+        .filter(|character| character.is_ascii_digit())
+        .collect();
+    if digits.is_empty()
+    {
+        return None;
+    }
+    return digits.parse::<u64>().ok();
+}
+
+/// Compare two release labels under a declared scheme. `None` means the pair
+/// cannot be ordered, so no update badge may be derived from it.
+pub(crate) fn compare_release_versions(
+    scheme: VersionScheme,
+    left: &str,
+    right: &str,
+) -> Option<Ordering>
+{
+    return match scheme
+    {
+        VersionScheme::Numeric | VersionScheme::Calver => compare_versions_text(left, right),
+        VersionScheme::Semver => compare_semver(left, right),
+        VersionScheme::BuildId => Some(parse_build_id(left)?.cmp(&parse_build_id(right)?)),
+        VersionScheme::Unknown => {
+            if normalize_release(left).eq_ignore_ascii_case(normalize_release(right))
+            {
+                Some(Ordering::Equal)
+            }
+            else
+            {
+                None
+            }
+        }
+    };
+}
+
+pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
+{
+    let left = normalize_release(left);
+    let right = normalize_release(right);
+    if (left.contains('-') || right.contains('-')) && compare_semver(left, right).is_some()
+    {
+        return VersionScheme::Semver;
+    }
+    if let (Some(left_parts), Some(right_parts)) = (parse_version(left), parse_version(right))
+    {
+        let calendar = left_parts.first().copied().unwrap_or(0) >= 2000
+            && right_parts.first().copied().unwrap_or(0) >= 2000
+            && left_parts.len() >= 3
+            && right_parts.len() >= 3;
+        return if calendar
+        {
+            VersionScheme::Calver
+        }
+        else
+        {
+            VersionScheme::Numeric
+        };
+    }
+    if parse_build_id(left).is_some() && parse_build_id(right).is_some()
+    {
+        return VersionScheme::BuildId;
+    }
+    return VersionScheme::Unknown;
+}
+
+pub(crate) fn version_scheme_from_label(label: &str) -> VersionScheme
+{
+    return match label.trim().to_ascii_lowercase().as_str()
+    {
+        "numeric" | "number" => VersionScheme::Numeric,
+        "semver" => VersionScheme::Semver,
+        "calver" | "calendar" | "date" => VersionScheme::Calver,
+        "build" | "build-id" | "buildid" => VersionScheme::BuildId,
+        _ => VersionScheme::Unknown,
+    };
+}
+
+/// `latest` relative to `current`. Unknown comparison is never an update.
+pub(crate) fn relation(
+    scheme: VersionScheme,
+    current: &str,
+    latest: &str,
+) -> VersionRelation
+{
+    return match compare_release_versions(scheme, current, latest)
+    {
+        Some(Ordering::Less) => VersionRelation::Newer,
+        Some(Ordering::Equal) => VersionRelation::Same,
+        Some(Ordering::Greater) => VersionRelation::Older,
+        None => VersionRelation::Unknown,
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -372,5 +569,87 @@ mod tests
         assert_eq!(version_satisfies(">=1.0-beta", "1.2"), None);
         assert_eq!(version_satisfies("", "1.0"), Some(true));
         assert_eq!(version_satisfies("[1.20,1.21)", "unreleased"), None);
+    }
+
+    #[test]
+    fn release_versions_compare_by_scheme()
+    {
+        assert_eq!(compare_versions_text("1.10", "1.9"), Some(Ordering::Greater));
+        assert_eq!(
+            compare_release_versions(VersionScheme::Numeric, "v1.2.0", "[1.2]"),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.3-beta", "1.2.3"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.3-alpha", "1.2.3-beta"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.4", "1.2.3"),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::BuildId, "build 1234", "1235"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Unknown, "June", "July"),
+            None
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Unknown, "June", "june"),
+            Some(Ordering::Equal)
+        );
+    }
+
+    #[test]
+    fn release_relations_never_guess()
+    {
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.2", "1.3"),
+            VersionRelation::Newer
+        );
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.3", "1.2"),
+            VersionRelation::Older
+        );
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.2", "1.2.0"),
+            VersionRelation::Same
+        );
+        assert_eq!(
+            relation(VersionScheme::Unknown, "June", "July"),
+            VersionRelation::Unknown
+        );
+    }
+
+    #[test]
+    fn schemes_are_inferred_and_parsed()
+    {
+        assert_eq!(
+            infer_version_scheme("1.2.3", "1.2.4"),
+            VersionScheme::Numeric
+        );
+        assert_eq!(
+            infer_version_scheme("v1.2.3", "1.2.4"),
+            VersionScheme::Numeric
+        );
+        assert_eq!(
+            infer_version_scheme("1.2.3-beta", "1.2.3"),
+            VersionScheme::Semver
+        );
+        assert_eq!(
+            infer_version_scheme("2025.01.02", "2025.02.03"),
+            VersionScheme::Calver
+        );
+        assert_eq!(version_scheme_from_label("semver"), VersionScheme::Semver);
+        assert_eq!(
+            version_scheme_from_label("build-id"),
+            VersionScheme::BuildId
+        );
+        assert_eq!(version_scheme_from_label("nonsense"), VersionScheme::Unknown);
     }
 }

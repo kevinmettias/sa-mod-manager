@@ -36,6 +36,16 @@ pub(crate) struct ModConfigJson
     /// preflight can warn when a named mod is enabled next to this one.
     pub(crate) readme_conflicts: Vec<ReadmeConflictEntry>,
     pub(crate) install_roots: Vec<ModInstallRootJson>,
+    /// The mod's own release version (not the schema `version`).
+    pub(crate) release_version: Option<String>,
+    /// How `release_version` compares: numeric, semver, calver, build-id.
+    pub(crate) version_scheme: Option<String>,
+    /// Where the manager checks for a newer release.
+    pub(crate) update_source: Option<ModUpdateSource>,
+    /// Whether updates are automatic, notified, pinned or manual.
+    pub(crate) update_policy: Option<ModUpdatePolicy>,
+    /// Which installed game versions this mod supports.
+    pub(crate) game_compatibility: Option<ModGameCompatibility>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

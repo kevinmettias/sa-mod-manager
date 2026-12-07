@@ -1,0 +1,666 @@
+use crate::prelude::*;
+
+/// One mod's update-check result. `relation` is the raw version comparison;
+/// `status` is the user-facing classification.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct UpdateCheckItem
+{
+    pub(crate) mod_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) current_version: Option<String>,
+    pub(crate) latest_version: String,
+    pub(crate) scheme: String,
+    pub(crate) relation: String,
+    pub(crate) status: String,
+    pub(crate) source_kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) page_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) download_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) download_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) download_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) download_size: Option<u64>,
+    /// Why the provider believes this is the version (release, file, or page
+    /// scan evidence).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) evidence: Option<String>,
+    /// 1.0 for an explicit provider response, lower for a page scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) confidence: Option<f32>,
+    pub(crate) checked_unix: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct UpdateCheckReport
+{
+    pub(crate) version: u32,
+    pub(crate) checked_unix: u64,
+    pub(crate) items: Vec<UpdateCheckItem>,
+    /// Mods not queried, with the reason (no source, unconfirmed, unsupported
+    /// provider, pinned, ignored).
+    pub(crate) skipped: Vec<String>,
+    pub(crate) errors: Vec<String>,
+}
+
+fn scheme_label(config: &ModConfigJson, current: &str, latest: &str) -> String
+{
+    if let Some(scheme) = &config.version_scheme
+    {
+        return scheme.clone();
+    }
+    return match infer_version_scheme(current, latest)
+    {
+        VersionScheme::Numeric => "numeric".to_string(),
+        VersionScheme::Semver => "semver".to_string(),
+        VersionScheme::Calver => "calver".to_string(),
+        VersionScheme::BuildId => "build-id".to_string(),
+        VersionScheme::Unknown => "unknown".to_string(),
+    };
+}
+
+/// Nexus game-domain mapping used when a mod does not name one explicitly.
+/// The user can override with `update source --nexus-game`.
+pub(crate) fn default_nexus_domain(game_root: &Path) -> Option<&'static str>
+{
+    let install = discover_install_at(game_root)?;
+    return Some(match install.adapter
+    {
+        GameAdapterId::GtaSa => "gtasanandreas",
+        GameAdapterId::GtaIv => "gta4",
+        GameAdapterId::GtaV => "gta5",
+        GameAdapterId::SaintsRow2 => "saintsrow2",
+        GameAdapterId::SaintsRow3 => "saintsrowthethird",
+        GameAdapterId::SaintsRow3Remastered => "saintsrowthethirdremastered",
+    });
+}
+
+fn parse_scheme(label: &str) -> VersionScheme
+{
+    return match label
+    {
+        "manual" | "unknown" => VersionScheme::Unknown,
+        other => version_scheme_from_label(other),
+    };
+}
+
+fn relation_label(relation: VersionRelation) -> &'static str
+{
+    return match relation
+    {
+        VersionRelation::Newer => "newer",
+        VersionRelation::Same => "same",
+        VersionRelation::Older => "older",
+        VersionRelation::Unknown => "unknown",
+    };
+}
+
+fn status_label(current: Option<&str>, relation: VersionRelation) -> &'static str
+{
+    if current.is_none()
+    {
+        return "needs-version";
+    }
+    return match relation
+    {
+        VersionRelation::Newer => "update-available",
+        VersionRelation::Same => "up-to-date",
+        VersionRelation::Older => "installed-newer",
+        VersionRelation::Unknown => "unknown",
+    };
+}
+
+fn write_cache(game_root: &Path, item: &UpdateCheckItem)
+{
+    let dir = state_directory(game_root).join("update").join("cache");
+    if let Err(err) = fs::create_dir_all(&dir)
+    {
+        log_warn!("could not create update cache directory: {err}");
+        return;
+    }
+    let path = dir.join(format!("{}.json", safe_name(&item.mod_id)));
+    let body = serde_json::json!({
+        "version": 1,
+        "checked_unix": item.checked_unix,
+        "item": item,
+    });
+    let Ok(text) = serde_json::to_string_pretty(&body) else {
+        return;
+    };
+    if let Err(err) = write_text_atomic(&path, &format!("{text}\n"))
+    {
+        log_warn!("could not write update cache {}: {err}", path.display());
+    }
+}
+
+/// Check every imported mod that declares a confirmed manual update source.
+/// Providers that need the network are added separately; this function is the
+/// offline core and the shared result shape.
+pub(crate) fn check_updates(game_root: &Path) -> Result<UpdateCheckReport, AppError>
+{
+    return check_updates_internal(game_root, None, None);
+}
+
+/// Check every mod, or only `only` when given. A filtered check still caches
+/// its result the same way, so the UI badge for that mod updates.
+pub(crate) fn check_updates_matching(
+    game_root: &Path,
+    only: Option<&str>,
+) -> Result<UpdateCheckReport, AppError>
+{
+    return check_updates_internal(game_root, only, None);
+}
+
+/// Check only the members of one profile (`update_check_scope = "profile"`).
+pub(crate) fn check_updates_in_profile(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<UpdateCheckReport, AppError>
+{
+    ensure_state(game_root)?;
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&path).map_err(|err| {
+        AppError::Usage(format!(
+            "profile `{profile_name}` is not readable: {err}"
+        ))
+    })?;
+    let members: BTreeSet<String> = profile
+        .mods
+        .iter()
+        .map(|entry| entry.id.clone())
+        .collect();
+    return check_updates_internal(game_root, None, Some(&members));
+}
+
+fn check_updates_internal(
+    game_root: &Path,
+    only: Option<&str>,
+    members: Option<&BTreeSet<String>>,
+) -> Result<UpdateCheckReport, AppError>
+{
+    ensure_state(game_root)?;
+    let checked_unix = unix_now();
+    let mods_root = state_directory(game_root).join("mods");
+    let mut configs: Vec<(String, PathBuf)> = Vec::new();
+    if let Ok(entries) = fs::read_dir(&mods_root)
+    {
+        for entry in entries.flatten()
+        {
+            let path = entry.path().join("mod.json");
+            if path.is_file()
+            {
+                configs.push((entry.file_name().to_string_lossy().to_string(), path));
+            }
+        }
+    }
+    configs.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut report = UpdateCheckReport {
+        version: 1,
+        checked_unix,
+        items: Vec::new(),
+        skipped: Vec::new(),
+        errors: Vec::new(),
+    };
+    let mut found_requested = only.is_none();
+    for (dir_id, path) in configs
+    {
+        let config = match read_mod_config_json(&path)
+        {
+            Ok(config) => config,
+            Err(err) => {
+                report.errors.push(format!("{dir_id}: {err}"));
+                continue;
+            }
+        };
+        if let Some(only) = only
+            && config.id != only
+            && dir_id != only
+        {
+            continue;
+        }
+        if let Some(members) = members
+            && !members.contains(&config.id)
+        {
+            continue;
+        }
+        found_requested = true;
+        if let Some(policy) = config.update_policy.as_ref()
+        {
+            if !policy.include_dependencies
+            {
+                log_debug!(
+                    "update checks for {} exclude dependencies by policy",
+                    config.id
+                );
+            }
+            if policy.allow_prerelease
+            {
+                log_debug!(
+                    "update checks for {} allow prereleases by policy",
+                    config.id
+                );
+            }
+            if policy.mode.eq_ignore_ascii_case("pinned") || policy.mode.eq_ignore_ascii_case("ignored")
+            {
+                report
+                    .skipped
+                    .push(format!("{}: updates are pinned/ignored", config.id));
+                continue;
+            }
+        }
+        let Some(source) = config.update_source.as_ref() else {
+            report
+                .skipped
+                .push(format!("{}: no update source", config.id));
+            continue;
+        };
+        if !source.confirmed
+        {
+            report
+                .skipped
+                .push(format!("{}: update source not confirmed", config.id));
+            continue;
+        }
+        let mut evidence = source.evidence.clone();
+        let mut confidence = source.confidence;
+        let (latest, page_url, download_url, download_name, download_sha256, download_size) =
+            match source.kind.to_ascii_lowercase().as_str()
+            {
+                "manual" => {
+                    let Some(latest) = source
+                        .manual_latest_version
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|latest| !latest.is_empty())
+                    else {
+                        report.skipped.push(format!(
+                            "{}: manual source has no latest version",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    (
+                        latest.to_string(),
+                        source.page_url.clone(),
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                }
+                "github" => {
+                    let owner = source
+                        .github_owner
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|owner| !owner.is_empty());
+                    let repo = source
+                        .github_repo
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|repo| !repo.is_empty());
+                    let (Some(owner), Some(repo)) = (owner, repo) else {
+                        report.skipped.push(format!(
+                            "{}: GitHub source needs owner/repo",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    let allow_prerelease = config
+                        .update_policy
+                        .as_ref()
+                        .map(|policy| policy.allow_prerelease)
+                        .unwrap_or(false);
+                    let release = match super::update_provider::fetch_github_release_matching(
+                        owner,
+                        repo,
+                        source.tag_pattern.as_deref(),
+                        allow_prerelease,
+                    ) {
+                        Ok(release) => release,
+                        Err(err) => {
+                            report.errors.push(format!("{}: {err}", config.id));
+                            continue;
+                        }
+                    };
+                    let asset = super::update_provider::select_github_asset(
+                        &release,
+                        source.asset_pattern.as_deref(),
+                    );
+                    (
+                        release.tag.clone(),
+                        release.page_url.clone().or_else(|| source.page_url.clone()),
+                        asset.map(|asset| asset.url.clone()),
+                        asset.map(|asset| asset.name.clone()),
+                        asset.and_then(|asset| asset.sha256.clone()),
+                        asset.and_then(|asset| asset.size),
+                    )
+                }
+                "nexus" => {
+                    let Some(mod_id) = source.nexus_mod_id else {
+                        report.skipped.push(format!(
+                            "{}: Nexus source needs --nexus-id",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    let domain = source
+                        .nexus_game
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|domain| !domain.is_empty())
+                        .map(str::to_string)
+                        .or_else(|| {
+                            default_nexus_domain(game_root).map(str::to_string)
+                        });
+                    let Some(domain) = domain else {
+                        report.skipped.push(format!(
+                            "{}: Nexus game domain unknown; set --nexus-game",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    let (key, _key_source) = super::credentials::nexus_api_key();
+                    let Some(key) = key else {
+                        report.skipped.push(format!(
+                            "{}: Nexus API key not configured; run `update auth set`",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    let release = match super::update_provider::fetch_nexus_release(
+                        &domain, mod_id, &key,
+                    ) {
+                        Ok(release) => release,
+                        Err(err) => {
+                            report.errors.push(format!("{}: {err}", config.id));
+                            continue;
+                        }
+                    };
+                    log_debug!(
+                        "Nexus release {} ({}) for {}; file {}; manual={}",
+                        release.version,
+                        release.name.as_deref().unwrap_or(""),
+                        config.id,
+                        release
+                            .file
+                            .as_ref()
+                            .and_then(|file| file.version.as_deref())
+                            .unwrap_or(""),
+                        release.manual
+                    );
+                    (
+                        release.version.clone(),
+                        Some(release.page_url.clone()),
+                        release.download_url.clone(),
+                        release.file.as_ref().map(|file| file.name.clone()),
+                        None,
+                        release.file.as_ref().and_then(|file| file.size),
+                    )
+                }
+                "page" => {
+                    let Some(url) = source
+                        .page_url
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|url| !url.is_empty())
+                    else {
+                        report.skipped.push(format!(
+                            "{}: page source needs --url",
+                            config.id
+                        ));
+                        continue;
+                    };
+                    let cached = super::update_provider::read_page_cache(
+                        game_root,
+                        url,
+                        source.version_pattern.as_deref(),
+                    );
+                    let page = match super::update_provider::fetch_page_version(
+                        url,
+                        source.version_pattern.as_deref(),
+                        cached.as_ref(),
+                    ) {
+                        Ok(page) => page,
+                        Err(err) => {
+                            report.errors.push(format!("{}: {err}", config.id));
+                            continue;
+                        }
+                    };
+                    if let Err(err) = super::update_provider::write_page_cache(
+                        game_root,
+                        url,
+                        source.version_pattern.as_deref(),
+                        &page,
+                    ) {
+                        log_warn!("could not cache page source for {}: {err}", config.id);
+                    }
+                    log_debug!(
+                        "page source {} reports {} ({})",
+                        config.id,
+                        page.version,
+                        page.evidence
+                    );
+                    evidence = Some(page.evidence.clone());
+                    confidence = Some(0.4);
+                    (
+                        page.version,
+                        Some(url.to_string()),
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                }
+                other => {
+                    report.skipped.push(format!(
+                        "{}: provider `{other}` is not enabled yet",
+                        config.id
+                    ));
+                    continue;
+                }
+            };
+        let latest = latest.as_str();
+        let current = config
+            .release_version
+            .as_deref()
+            .map(str::trim)
+            .filter(|current| !current.is_empty());
+        let scheme = current
+            .map(|current| scheme_label(&config, current, latest))
+            .unwrap_or_else(|| "unknown".to_string());
+        let relation = current
+            .map(|current| version_relation(parse_scheme(&scheme), current, latest))
+            .unwrap_or(VersionRelation::Unknown);
+        let item = UpdateCheckItem {
+            mod_id: config.id.clone(),
+            current_version: current.map(str::to_string),
+            latest_version: latest.to_string(),
+            scheme: scheme.clone(),
+            relation: relation_label(relation).to_string(),
+            status: status_label(current, relation).to_string(),
+            source_kind: source.kind.clone(),
+            page_url,
+            download_url,
+            download_name,
+            download_sha256,
+            download_size,
+            evidence,
+            confidence,
+            checked_unix,
+        };
+        write_cache(game_root, &item);
+        report.items.push(item);
+    }
+    if let Some(only) = only
+        && !found_requested
+    {
+        return Err(AppError::Usage(format!("no imported mod `{only}`")));
+    }
+    return Ok(report);
+}
+
+#[derive(Deserialize)]
+struct UpdateCacheFile
+{
+    item: UpdateCheckItem,
+}
+
+/// Read the last `update check` results for every mod. A missing or malformed
+/// cache file is skipped; the UI simply shows no badge for that mod.
+pub(crate) fn read_update_cache(
+    game_root: &Path,
+) -> BTreeMap<String, UpdateCheckItem>
+{
+    let directory = state_directory(game_root)
+        .join("update")
+        .join("cache");
+    let mut cache = BTreeMap::new();
+    let Ok(entries) = fs::read_dir(&directory) else {
+        return cache;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json")
+        {
+            continue;
+        }
+        let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
+            continue;
+        };
+        let Ok(file) = serde_json::from_str::<UpdateCacheFile>(&text) else {
+            continue;
+        };
+        cache.insert(file.item.mod_id.clone(), file.item);
+    }
+    return cache;
+}
+
+/// Installed providers this mod declares it requires, from its own `requires`
+/// list and package metadata. Used for the dependency-update badge.
+pub(crate) fn required_dependency_ids(
+    config: &ModConfigJson,
+) -> std::collections::BTreeSet<String>
+{
+    let mut ids = std::collections::BTreeSet::new();
+    for id in &config.requires
+    {
+        ids.insert(id.clone());
+    }
+    for metadata in &config.package_metadata
+    {
+        for dependency in &metadata.dependencies
+        {
+            if dependency.kind.eq_ignore_ascii_case("requires")
+            {
+                ids.insert(dependency.id.clone());
+            }
+        }
+    }
+    return ids;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture(config: &str) -> PathBuf
+    {
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-check-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let dir = state_directory(&root).join("mods").join("m");
+        std::fs::create_dir_all(&dir).expect("create fixture");
+        std::fs::write(dir.join("mod.json"), config).expect("write config");
+        return root;
+    }
+
+    #[test]
+    fn a_confirmed_manual_source_reports_an_update()
+    {
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        );
+        let report = check_updates(&root).expect("check");
+        assert_eq!(report.items.len(), 1);
+        assert_eq!(report.items[0].status, "update-available");
+        assert_eq!(report.items[0].relation, "newer");
+        assert_eq!(report.items[0].scheme, "numeric");
+        assert!(state_directory(&root)
+            .join("update")
+            .join("cache")
+            .join("m.json")
+            .is_file());
+        let cache = read_update_cache(&root);
+        assert_eq!(
+            cache.get("m").map(|item| item.status.as_str()),
+            Some("update-available")
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn versionless_mods_are_needs_version_not_an_update()
+    {
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        );
+        let report = check_updates(&root).expect("check");
+        assert_eq!(report.items[0].status, "needs-version");
+        assert_eq!(report.items[0].relation, "unknown");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_mod_filter_checks_only_that_mod()
+    {
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.2","update_source":{"kind":"manual","manual_latest_version":"1.3","confirmed":true}}"#,
+        );
+        let other = state_directory(&root).join("mods").join("n");
+        std::fs::create_dir_all(&other).expect("create other");
+        std::fs::write(
+            other.join("mod.json"),
+            r#"{"version":1,"id":"n","package":"y","enabled":true,"install_roots":[],"release_version":"2.0","update_source":{"kind":"manual","manual_latest_version":"2.1","confirmed":true}}"#,
+        )
+        .expect("write other");
+        let report = check_updates_matching(&root, Some("n")).expect("check");
+        assert_eq!(report.items.len(), 1);
+        assert_eq!(report.items[0].mod_id, "n");
+        assert!(report.skipped.is_empty());
+        assert!(check_updates_matching(&root, Some("missing")).is_err());
+
+        // Profile scope keeps only the profile's members.
+        let members: BTreeSet<String> = ["m".to_string()].into_iter().collect();
+        let scoped = check_updates_internal(&root, None, Some(&members)).expect("scoped");
+        assert_eq!(scoped.items.len(), 1);
+        assert_eq!(scoped.items[0].mod_id, "m");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn unconfirmed_and_missing_sources_are_skipped()
+    {
+        let root = fixture(
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"update_source":{"kind":"manual","manual_latest_version":"1.3"}}"#,
+        );
+        let report = check_updates(&root).expect("check");
+        assert!(report.items.is_empty());
+        assert_eq!(report.skipped.len(), 1);
+        assert!(report.skipped[0].contains("not confirmed"));
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

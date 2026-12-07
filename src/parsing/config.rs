@@ -228,6 +228,17 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
         readme_order: raw.readme_order,
         readme_conflicts: raw.readme_conflicts,
         install_roots,
+        release_version: raw
+            .release_version
+            .map(|version| version.trim().to_string())
+            .filter(|version| !version.is_empty()),
+        version_scheme: raw
+            .version_scheme
+            .map(|scheme| scheme.trim().to_ascii_lowercase())
+            .filter(|scheme| !scheme.is_empty()),
+        update_source: raw.update_source,
+        update_policy: raw.update_policy,
+        game_compatibility: raw.game_compatibility,
     });
 }
 
@@ -264,6 +275,11 @@ struct ModConfigJsonFile
     readme_conflicts: Vec<ReadmeConflictEntry>,
     #[serde(default)]
     install_roots: Vec<ModInstallRootJsonFile>,
+    release_version: Option<String>,
+    version_scheme: Option<String>,
+    update_source: Option<ModUpdateSource>,
+    update_policy: Option<ModUpdatePolicy>,
+    game_compatibility: Option<ModGameCompatibility>,
 }
 
 #[derive(Deserialize)]

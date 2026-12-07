@@ -1,5 +1,6 @@
 ﻿use crate::planning::{readme_copy_install_root, ReadmeCopyInstallRoot};
 use crate::prelude::*;
+use crate::ui::san_andreas_mod_ui::UiUpdateBadge;
 const MILLISECONDS_PER_SECOND: u64 = 1000;
 const README_ACCEPT_MAX_BYTES: u64 = 64 * 1024;
 const RUN_OUTCOME_JOURNAL_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -241,6 +242,7 @@ impl SanAndreasModUi
         self.mod_info = Some(ModDetailsView {
             id: mod_id.to_string(),
             tab: ModDetailsTab::Files,
+            versions: None,
             files,
             readmes,
             source_root,
@@ -467,6 +469,23 @@ impl SanAndreasModUi
             .map(|entry| entry.target.clone())
             .collect();
         self.overwrite_files = collect_overwrite_files(&self.game_root(), &owned);
+        self.content.overwrite =
+            collect_overwrite_states(&self.game_root(), &self.selected_profile).ok();
+        self.content.game_compat = refresh_game_version(&self.game_root()).ok().map(|refresh| {
+            let mut states = BTreeMap::new();
+            for entry in entries.iter().filter(|entry| entry.enabled)
+            {
+                let Some(item) = mods_by_id.get(entry.id.as_str()) else {
+                    continue;
+                };
+                states.insert(
+                    entry.id.clone(),
+                    evaluate_mod_game_compat(&item.config, &refresh.info),
+                );
+            }
+            states
+        });
+        self.refresh_update_badges();
         self.content.index = Some(index);
         // ModLoader's own priority config governs load order within modloader/;
         // read it alongside the scan so the ModLoader viewer can surface it.

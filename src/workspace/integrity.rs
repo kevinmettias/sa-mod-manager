@@ -207,6 +207,11 @@ mod tests
             readme_order: Vec::new(),
             readme_conflicts: Vec::new(),
             install_roots: Vec::new(),
+            release_version: None,
+            version_scheme: None,
+            update_source: None,
+            update_policy: None,
+            game_compatibility: None,
         };
 
         let clean = verify_library(&root, &config, true)

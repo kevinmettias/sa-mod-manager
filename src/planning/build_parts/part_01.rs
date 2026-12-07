@@ -30,19 +30,49 @@ use crate::settings::ReadmeThresholds;
 
 pub(crate) fn build_install_plan(report: &PackageReport, options: &CommandOptions) -> InstallPlan
 {
-    return build_install_plan_with(report, options, ReadmeThresholds::from_settings());
+    return build_install_plan_with_id(report, options, None);
+}
+
+/// Build a plan under an explicit mod id. An update of an already-imported mod
+/// uses its existing id even when the release archive has a different name, so
+/// the library path, config and ModLoader target stay stable.
+pub(crate) fn build_install_plan_with_id(
+    report: &PackageReport,
+    options: &CommandOptions,
+    id_override: Option<&str>,
+) -> InstallPlan
+{
+    return build_install_plan_with_thresholds(
+        report,
+        options,
+        ReadmeThresholds::from_settings(),
+        id_override,
+    );
 }
 
 /// Build a plan with explicit readme thresholds instead of the process-global
 /// config. Production calls [`build_install_plan`]; tests pass fixed thresholds so
 /// their assertions do not depend on the developer's local config file.
+#[cfg(test)]
 pub(crate) fn build_install_plan_with(
     report: &PackageReport,
     options: &CommandOptions,
     thresholds: ReadmeThresholds,
 ) -> InstallPlan
 {
-    let package_id = package_id(&report.package);
+    return build_install_plan_with_thresholds(report, options, thresholds, None);
+}
+
+fn build_install_plan_with_thresholds(
+    report: &PackageReport,
+    options: &CommandOptions,
+    thresholds: ReadmeThresholds,
+    id_override: Option<&str>,
+) -> InstallPlan
+{
+    let package_id = id_override
+        .map(safe_name)
+        .unwrap_or_else(|| package_id(&report.package));
     let mut operations = Vec::new();
     let mut warnings = build_plan_warnings(report);
     let mut collections = PlanBuildCollections {

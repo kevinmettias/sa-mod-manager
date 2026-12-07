@@ -265,6 +265,9 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "sk" => handle_special_k_command(arguments),
         "deps" | "dependencies" => handle_deps_command(arguments),
         "fetch" => handle_fetch_command(arguments),
+        "update" | "updates" => handle_update_command(arguments),
+        "environment" | "env" => handle_environment_command(arguments),
+        "vfs" => handle_vfs_command(arguments),
         "review" => handle_review_command(arguments),
         "review-queue" => handle_review_queue_command(arguments),
         "oiv" => handle_oiv_command(arguments),
@@ -280,6 +283,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "compat" => handle_compat_command(arguments),
         "explain" => handle_explain_command(arguments),
         "conflicts" => handle_conflicts_command(arguments),
+        "overwrites" => handle_overwrites_command(arguments),
         "conflict-prefer" => handle_conflict_prefer_command(arguments),
         "preset" => handle_preset_command(arguments),
         "compose" => handle_compose_command(arguments),
@@ -471,6 +475,23 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     arguments.retain(|arg| arg != "--refresh-roots");
     let dry_run = arguments.iter().any(|arg| arg == "--dry-run");
     arguments.retain(|arg| arg != "--dry-run");
+    let mut as_id: Option<String> = None;
+    let mut filtered: Vec<String> = Vec::new();
+    let mut argument_iter = arguments.into_iter();
+    while let Some(argument) = argument_iter.next()
+    {
+        if argument == "--as-id"
+        {
+            as_id = argument_iter.next();
+            if as_id.is_none()
+            {
+                return Err(usage_error("--as-id needs a mod id"));
+            }
+            continue;
+        }
+        filtered.push(argument);
+    }
+    arguments = filtered;
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
@@ -481,11 +502,12 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     // Serialize imports with runs/cleanup so library and game state cannot race.
     let _run_lock = acquire_run_lock(&options.game_root)?;
-    return import_package_with_options(
+    return import_package_with_options_as(
         &package_path,
         &options,
         include_all_options,
         refresh_roots,
+        as_id.as_deref(),
     );
 }
 

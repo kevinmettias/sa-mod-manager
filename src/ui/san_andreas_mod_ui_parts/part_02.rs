@@ -75,11 +75,24 @@ impl SanAndreasModUi
             },
             last_error: None,
             pending_confirm: None,
+            pending_update_plan: None,
+            pending_update_title: String::new(),
+            environment: None,
+            env_verify_summary: None,
+            update_keep_versions: 3,
+            update_status: None,
+            last_update_batch: None,
+            update_batches: Vec::new(),
+            last_update_check: None,
+            auto_update_check_started: false,
             task: None,
             dark_mode: preferences.dark_mode,
             profile_root_target_edits: BTreeMap::new(),
             content: UiContentView {
                 index: None,
+                overwrite: None,
+                game_compat: None,
+                updates: None,
                 category: None,
                 search: String::new(),
                 conflicts_only: false,
@@ -179,10 +192,16 @@ impl SanAndreasModUi
         // can change what materializes, so drop the cached content index; the
         // viewer re-scans on demand.
         self.content.index = None;
+        self.content.overwrite = None;
+        self.content.game_compat = None;
+        self.content.updates = None;
         self.modloader_priorities = None;
         self.overwrite_files = Vec::new();
         self.modloader_log = None;
         self.cleo_diagnostics = None;
+        // The environment's staleness depends on the profile; re-read it on the
+        // next Play-tab visit rather than trusting a pre-edit status.
+        self.environment = None;
         self.executables = read_executables(&state_directory(&self.game_root()));
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
         self.separators =
@@ -305,6 +324,15 @@ impl SanAndreasModUi
             ),
             TaskResult::Analyze(result) => self.apply_analysis(result.map(|report| *report)),
             TaskResult::Play(result) => self.apply_play(result),
+            TaskResult::UpdateCheck(result) => self.apply_update_check(result),
+            TaskResult::UpdateApply(result) => self.apply_update_apply(result),
+            TaskResult::EnvironmentBuilt(result) => self.apply_environment_built(result),
+            TaskResult::EnvironmentVerified(result) => {
+                self.apply_environment_verified(result)
+            }
+            TaskResult::EnvironmentLaunched(result) => {
+                self.apply_environment_launched(result)
+            }
         }
     }
 
@@ -339,6 +367,16 @@ impl SanAndreasModUi
             ConfirmAction::RestoreTrash(name) => self.restore_trash_batch(&name),
             ConfirmAction::EmptyTrash => self.empty_trash_now(),
             ConfirmAction::RecoverInstall => self.recover_install_now(),
+            ConfirmAction::RollbackMod { mod_id, key } => {
+                self.rollback_mod_now(&mod_id, &key)
+            }
+            ConfirmAction::DeleteEnvironment(profile) => {
+                self.delete_environment_now(&profile)
+            }
+            ConfirmAction::RollbackUpdateBatch(batch_id) => {
+                self.rollback_update_batch_now(&batch_id)
+            }
+            ConfirmAction::DetectUpdateSources => self.detect_all_update_sources_now(),
         }
     }
 }
@@ -445,6 +483,7 @@ impl eframe::App for SanAndreasModUi
         self.apply_theme(context);
         self.handle_shortcuts(context);
         self.poll_task();
+        self.maybe_auto_check_updates(context);
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
@@ -467,6 +506,7 @@ impl eframe::App for SanAndreasModUi
         egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
         self.mod_details_window(context);
         self.confirm_modal(context);
+        self.update_plan_modal(context);
         self.persist_preferences_if_changed(context);
     }
 

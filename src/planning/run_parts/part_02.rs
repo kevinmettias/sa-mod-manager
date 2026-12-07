@@ -126,6 +126,41 @@ fn modloader_folder_priorities(
     return Ok(folder_priorities);
 }
 
+/// Render a profile's native ModLoader section into an existing `modloader.ini`
+/// and activate it. Used by deployment engines that run from their own tree
+/// (copy-on-write) instead of materializing into the base install.
+pub(crate) fn render_profile_modloader_ini(
+    existing: &str,
+    profile_name: &str,
+    entries: &[ProfileModEntry],
+    ignore_files: &[String],
+) -> Result<Option<String>, AppError>
+{
+    let mut ordered: Vec<ProfileModEntry> = entries.to_vec();
+    ordered.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let limit = super::content::modloader_priority_limit(existing);
+    let folder_priorities = modloader_folder_priorities(&ordered, limit)?;
+    let managed = super::content::modloader_managed_profile_name(profile_name);
+    let rendered = super::content::render_modloader_managed_profile(
+        super::content::ModLoaderManagedProfileRender {
+            existing: Some(existing),
+            profile: &managed,
+            parent: "Default",
+            limit,
+            folder_priorities: &folder_priorities,
+            ignore_folders: &[],
+            ignore_files,
+        },
+    );
+    return Ok(rendered.map(|text| {
+        super::content::set_folder_config_profile(&text, &managed)
+    }));
+}
+
 /// A named ordering rule between ModLoader folders. `above` must load after
 /// `below` (higher priority number) for the rule to hold.
 struct PriorityConstraint

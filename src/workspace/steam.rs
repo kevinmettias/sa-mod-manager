@@ -23,6 +23,9 @@ pub(crate) struct SteamGameStatus
     pub(crate) common_folder: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) state_flags: Option<u64>,
+    /// The app manifest's `buildid`; changes when Steam updates the game.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) build_id: Option<u64>,
     /// Installed workshop items from Steam's content folder for this app.
     pub(crate) workshop_items: usize,
 }
@@ -50,6 +53,7 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
                 name: None,
                 common_folder: None,
                 state_flags: None,
+                build_id: None,
                 workshop_items: 0,
             });
             continue;
@@ -72,6 +76,7 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
             state_flags: fields
                 .get("stateflags")
                 .and_then(|value| value.parse::<u64>().ok()),
+            build_id: fields.get("buildid").and_then(|value| value.parse::<u64>().ok()),
             workshop_items,
         });
     }

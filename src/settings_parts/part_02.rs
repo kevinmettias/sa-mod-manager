@@ -133,6 +133,26 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .compatibility_rules
         .or_else(|| file.compatibility_rules.as_deref().map(PathBuf::from));
     let launcher = env.launcher.or(file.launcher);
+    let update_check_scope = if file
+        .update_check_scope
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+        == Some("profile")
+    {
+        "profile".to_string()
+    }
+    else
+    {
+        "library".to_string()
+    };
+    let update_check_on_start = file.update_check_on_start.unwrap_or(false);
+    // A week is the practical ceiling; zero disables automatic checks.
+    let update_check_interval_minutes = file
+        .update_check_interval_minutes
+        .unwrap_or(0)
+        .min(7 * 24 * 60);
 
     return Settings {
         game_root,
@@ -163,6 +183,9 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         save_backup_mode,
         save_backup_dir,
         save_retention,
+        update_check_scope,
+        update_check_on_start,
+        update_check_interval_minutes,
         dependency_catalog,
         compatibility_rules,
         launcher,
@@ -353,6 +376,35 @@ mod tests
     }
 
     #[test]
+    fn update_check_settings_default_and_normalize()
+    {
+        let s = resolve_settings(SettingsFile::default(), empty_environment());
+        assert_eq!(s.update_check_scope, "library");
+        assert!(!s.update_check_on_start);
+        assert_eq!(s.update_check_interval_minutes, 0);
+
+        let file = SettingsFile {
+            update_check_scope: Some("PROFILE".to_string()),
+            update_check_on_start: Some(true),
+            update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
+            ..Default::default()
+        };
+        let s = resolve_settings(file, empty_environment());
+        assert_eq!(s.update_check_scope, "profile");
+        assert!(s.update_check_on_start);
+        assert_eq!(s.update_check_interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
+
+        let file = SettingsFile {
+            update_check_scope: Some("nonsense".to_string()),
+            update_check_interval_minutes: Some(999_999), // literal: allow test fixture value is the specimen under judgment
+            ..Default::default()
+        };
+        let s = resolve_settings(file, empty_environment());
+        assert_eq!(s.update_check_scope, "library");
+        assert_eq!(s.update_check_interval_minutes, 7 * 24 * 60);
+    }
+
+    #[test]
     fn unknown_component_key_is_dropped()
     {
         let file = SettingsFile {
@@ -401,6 +453,9 @@ mod tests
             dependency_catalog: Some("D".to_string()),
             compatibility_rules: None,
             launcher: Some("PlayGTAIV.exe".to_string()),
+            update_check_scope: Some("profile".to_string()),
+            update_check_on_start: Some(true),
+            update_check_interval_minutes: Some(120),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
         let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");

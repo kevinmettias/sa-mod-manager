@@ -49,6 +49,7 @@ mod prelude
         ReadmeConflictEntry, ReadmeOrderEntry,
         ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
         SavePolicy, TargetKind,
+        GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
     };
     pub(crate) use crate::parsing::{
         backup_relative_for_destination, classify_component, classify_context, classify_risk,
@@ -72,6 +73,8 @@ mod prelude
         write_package_manifest,
         config_lines_unique_to, lines_unique_to, pair_lines_by_key, section_header_name,
         comparable_setting_value,
+        VersionRelation, VersionScheme, infer_version_scheme, version_relation,
+        version_scheme_from_label,
         ExtractBudget, LineAt, LinePair,
     };
     pub(crate) use crate::planning::{
@@ -80,6 +83,7 @@ mod prelude
         RunOutcome, AnalyzeOptions, analyze_package, analyze_package_with_options,
         detected_option_sources,
         apply_install_plan_with_overrides, asi_view, build_content_index, build_install_plan,
+        build_install_plan_with_id,
         cleo_view, effective_install_roots, group_entries, interrupted_install,
         cached_content_hash, flush_hash_cache,
         locate_source_for_target, modloader_active_profile, modloader_conflicts,
@@ -99,7 +103,7 @@ mod prelude
         apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
         mix_presets, preset_mix_plan_document, read_preset_document, read_preset_mix_plan, PresetDifference,
         PresetMixPlanPick, PresetValueAt, preset_patch_document,
-        parse_profile_patches,
+        parse_profile_patches, render_profile_modloader_ini,
     };
     pub(crate) use crate::reporting::{
         MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
@@ -115,6 +119,21 @@ mod prelude
         read_capped, safe_name, safe_profile_name, strip_utf8_bom,
         state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
         copy_file_atomic,
+    };
+    pub(crate) use crate::workspace::{
+        CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DeploymentMode,
+        ModOverwriteState,
+        ModVersionEntry, UpdateApplyReport, UpdateBatch, UpdateCheckItem, UpdateCheckReport,
+        UpdatePlan, apply_update_plan,
+        build_environment, build_update_plan, check_updates, check_updates_in_profile,
+        check_updates_matching, clear_nexus_api_key, collect_overwrite_states,
+        confirm_mod_update_source, delete_environment,
+        detect_update_sources, environment_status, launch_environment, list_mod_versions,
+        list_update_batches, nexus_api_key, profile_deployment, set_profile_deployment,
+        prune_update_state, read_update_cache, rebuild_environment, required_dependency_ids,
+        restore_mod_version, rollback_update_batch, set_mod_game_compatibility,
+        set_mod_release_version, set_mod_update_policy, set_mod_update_source,
+        set_nexus_api_key, verify_environment, vfs_provider_status, write_update_plan,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,
@@ -174,8 +193,11 @@ mod prelude
         collect_run_plan, collect_run_plan_with_identity,
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,
         plan_mod_removal, remove_mod, export_wrap,
-        detect_cleo_runtime, detect_game_version, ensure_state, hash_tree,
-        import_package_with_options, preview_import,
+        GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
+        detect_cleo_runtime,
+        detect_game_version, ensure_state, evaluate_mod_game_compat, hash_tree,
+        refresh_game_version,
+        import_package_with_options, import_package_with_options_as, preview_import,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
         discovery_roots,
         mark_instance_used,

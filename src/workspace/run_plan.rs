@@ -13,6 +13,16 @@ pub(crate) struct RunPlanRoot
     pub(crate) source_exists: bool,
 }
 
+/// One file a run would place, for deployment engines that build their own
+/// root (copy-on-write) or link files instead of copying them.
+#[derive(Clone, Debug)]
+pub(crate) struct RunPlanPlacement
+{
+    pub(crate) mod_id: String,
+    pub(crate) source: PathBuf,
+    pub(crate) destination: PathBuf,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct RunPlan
 {
@@ -47,6 +57,10 @@ pub(crate) struct RunPlan
     /// distributions). Their content is included only when chosen at import;
     /// the preview names them so excluded payloads are not a mystery.
     pub(crate) option_choices: BTreeMap<String, Vec<String>>,
+    /// Per-file placements used by the deployment engines; skipped from the
+    /// preview JSON so the summary stays small.
+    #[serde(skip)]
+    pub(crate) placements: Vec<RunPlanPlacement>,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -117,6 +131,7 @@ pub(crate) fn collect_run_plan_with_identity(
         save_files: 0,
         review_blocked_files: 0,
         option_choices: BTreeMap::new(),
+        placements: Vec::new(),
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
     for entry in profile.mods
@@ -251,6 +266,11 @@ pub(crate) fn collect_run_plan_with_identity(
                 {
                     let destination =
                         install_root_destination(file, &source, &target_root, single_file);
+                    plan.placements.push(RunPlanPlacement {
+                        mod_id: entry.id.clone(),
+                        source: file.clone(),
+                        destination: destination.clone(),
+                    });
                     let key = destination
                         .to_string_lossy()
                         .replace('\\', "/")

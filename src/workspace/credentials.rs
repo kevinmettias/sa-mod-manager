@@ -1,0 +1,223 @@
+use crate::prelude::*;
+
+pub(crate) const NEXUS_CREDENTIAL_TARGET: &str = "sa-mod-manager:nexus-api-key";
+pub(crate) const NEXUS_API_KEY_ENV: &str = "SA_MOD_MANAGER_NEXUS_API_KEY";
+
+#[cfg(windows)]
+mod wincred
+{
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr;
+
+    const CRED_TYPE_GENERIC: u32 = 1;
+    const CRED_PERSIST_LOCAL_MACHINE: u32 = 2;
+
+    #[repr(C)]
+    struct FileTime
+    {
+        low: u32,
+        high: u32,
+    }
+
+    #[repr(C)]
+    struct CredentialAttribute
+    {
+        keyword: *mut u16,
+        flags: u32,
+        value_size: u32,
+        value: *mut u8,
+    }
+
+    #[repr(C)]
+    struct Credential
+    {
+        flags: u32,
+        credential_type: u32,
+        target_name: *mut u16,
+        comment: *mut u16,
+        last_written: FileTime,
+        credential_blob_size: u32,
+        credential_blob: *mut u8,
+        persist: u32,
+        attribute_count: u32,
+        attributes: *mut CredentialAttribute,
+        target_alias: *mut u16,
+        user_name: *mut u16,
+    }
+
+    #[link(name = "advapi32")]
+    unsafe extern "system"
+    {
+        fn CredReadW(
+            target: *const u16,
+            credential_type: u32,
+            flags: u32,
+            out: *mut *mut Credential,
+        ) -> i32;
+        fn CredWriteW(credential: *const Credential, flags: u32) -> i32;
+        fn CredDeleteW(target: *const u16, credential_type: u32, flags: u32) -> i32;
+        fn CredFree(buffer: *mut c_void);
+    }
+
+    fn wide(value: &str) -> Vec<u16>
+    {
+        return std::ffi::OsStr::new(value)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+    }
+
+    pub(super) fn read(target: &str) -> Option<String>
+    {
+        let target = wide(target);
+        let mut pointer: *mut Credential = ptr::null_mut();
+        let ok = unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut pointer) };
+        if ok == 0 || pointer.is_null()
+        {
+            return None;
+        }
+        let credential = unsafe { &*pointer };
+        let blob = unsafe {
+            std::slice::from_raw_parts(
+                credential.credential_blob,
+                credential.credential_blob_size as usize,
+            )
+        };
+        let secret = String::from_utf8_lossy(blob).to_string();
+        unsafe { CredFree(pointer as *mut c_void) };
+        return Some(secret);
+    }
+
+    pub(super) fn write(target: &str, secret: &str) -> Result<(), String>
+    {
+        let mut target = wide(target);
+        let mut user_name = wide("sa-mod-manager");
+        let mut blob = secret.as_bytes().to_vec();
+        let credential = Credential {
+            flags: 0,
+            credential_type: CRED_TYPE_GENERIC,
+            target_name: target.as_mut_ptr(),
+            comment: ptr::null_mut(),
+            last_written: FileTime { low: 0, high: 0 },
+            credential_blob_size: blob.len() as u32,
+            credential_blob: blob.as_mut_ptr(),
+            persist: CRED_PERSIST_LOCAL_MACHINE,
+            attribute_count: 0,
+            attributes: ptr::null_mut(),
+            target_alias: ptr::null_mut(),
+            user_name: user_name.as_mut_ptr(),
+        };
+        let ok = unsafe { CredWriteW(&credential, 0) };
+        blob.iter_mut().for_each(|byte| *byte = 0);
+        if ok == 0
+        {
+            return Err(format!(
+                "CredWriteW failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        return Ok(());
+    }
+
+    pub(super) fn delete(target: &str) -> Result<(), String>
+    {
+        let target = wide(target);
+        let ok = unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
+        if ok == 0
+        {
+            // Not found is not an error: the credential is already absent.
+            return Ok(());
+        }
+        return Ok(());
+    }
+}
+
+#[cfg(windows)]
+fn read_credential(target: &str) -> Option<String>
+{
+    return wincred::read(target);
+}
+
+#[cfg(not(windows))]
+fn read_credential(_target: &str) -> Option<String>
+{
+    return None;
+}
+
+#[cfg(windows)]
+fn write_credential(target: &str, secret: &str) -> Result<(), AppError>
+{
+    return wincred::write(target, secret)
+        .map_err(|err| AppError::Tool(format!("Windows Credential Manager: {err}")));
+}
+
+#[cfg(not(windows))]
+fn write_credential(_target: &str, _secret: &str) -> Result<(), AppError>
+{
+    return Err(AppError::Usage(
+        "Windows Credential Manager is not available; set SA_MOD_MANAGER_NEXUS_API_KEY instead"
+            .to_string(),
+    ));
+}
+
+#[cfg(windows)]
+fn delete_credential(target: &str) -> Result<(), AppError>
+{
+    return wincred::delete(target)
+        .map_err(|err| AppError::Tool(format!("Windows Credential Manager: {err}")));
+}
+
+#[cfg(not(windows))]
+fn delete_credential(_target: &str) -> Result<(), AppError>
+{
+    return Ok(());
+}
+
+/// The Nexus API key and where it came from. The value is never printed by the
+/// manager; only the source is reported.
+pub(crate) fn nexus_api_key() -> (Option<String>, &'static str)
+{
+    if let Some(key) = read_credential(NEXUS_CREDENTIAL_TARGET)
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty())
+    {
+        return (Some(key), "credential-manager");
+    }
+    if let Ok(key) = std::env::var(NEXUS_API_KEY_ENV)
+    {
+        let key = key.trim().to_string();
+        if !key.is_empty()
+        {
+            return (Some(key), "environment");
+        }
+    }
+    return (None, "none");
+}
+
+pub(crate) fn set_nexus_api_key(secret: &str) -> Result<(), AppError>
+{
+    let secret = secret.trim();
+    if secret.is_empty()
+    {
+        return Err(AppError::Usage("the Nexus API key is empty".to_string()));
+    }
+    return write_credential(NEXUS_CREDENTIAL_TARGET, secret);
+}
+
+pub(crate) fn clear_nexus_api_key() -> Result<(), AppError>
+{
+    return delete_credential(NEXUS_CREDENTIAL_TARGET);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn an_empty_key_is_rejected_before_writing()
+    {
+        assert!(set_nexus_api_key("  ").is_err());
+    }
+}

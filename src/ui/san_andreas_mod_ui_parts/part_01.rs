@@ -69,6 +69,8 @@ pub(super) enum ModDetailsTab
     Files,
     Conflicts,
     Roots,
+    /// Captured rollback versions of this mod's library source.
+    Versions,
     /// External-tool steps: files the manager will not copy (OpenIV and
     /// friends), with their choice group and readme evidence.
     Steps,
@@ -104,6 +106,8 @@ pub(super) struct ModDetailsView
     /// Game file targets this mod's external steps declare they write (with
     /// any other mods writing the same), loaded on request from the Steps tab.
     pub(super) step_targets: Option<Vec<ManualStepTarget>>,
+    /// Captured rollback versions, loaded when the Versions tab is first shown.
+    pub(super) versions: Option<Vec<ModVersionEntry>>,
 }
 
 pub(super) struct UiInputs
@@ -167,10 +171,26 @@ pub(super) struct UiInputs
 pub(super) struct UiContentView
 {
     pub(super) index: Option<ContentIndex>,
+    /// Effective overwrite state per mod (profile winners applied); absent until
+    /// the content scan runs.
+    pub(super) overwrite: Option<BTreeMap<String, ModOverwriteState>>,
+    /// Effective game-version compatibility per mod, computed with the content
+    /// scan from the currently installed version.
+    pub(super) game_compat: Option<BTreeMap<String, GameCompatEvaluation>>,
+    /// Own and dependency update badges, read from the last `update check`.
+    pub(super) updates: Option<BTreeMap<String, UiUpdateBadge>>,
     pub(super) category: Option<ContentCategory>,
     pub(super) search: String,
     pub(super) conflicts_only: bool,
 }
+#[derive(Clone, Debug, Default)]
+pub(super) struct UiUpdateBadge
+{
+    pub(super) own: bool,
+    pub(super) latest: Option<String>,
+    pub(super) dependencies: Vec<String>,
+}
+
 pub(super) struct UiFilters
 {
     pub(super) telemetry_kind: String,
@@ -201,6 +221,24 @@ pub(super) struct SanAndreasModUi
     pub(super) telemetry_search: String,
     pub(super) last_error: Option<String>,
     pub(super) pending_confirm: Option<PendingConfirm>,
+    /// A built update plan awaiting the review modal's Apply.
+    pub(super) pending_update_plan: Option<UpdatePlan>,
+    pub(super) pending_update_title: String,
+    /// The selected profile's copy-on-write environment status, cached by
+    /// profile name so it is read on tab entry and after each build.
+    pub(super) environment: Option<(String, CowStatus)>,
+    pub(super) env_verify_summary: Option<String>,
+    /// Captured versions to keep per mod when pruning update state.
+    pub(super) update_keep_versions: usize,
+    /// The last check result per mod, for the Health tab's library-wide view.
+    pub(super) update_status: Option<BTreeMap<String, UpdateCheckItem>>,
+    /// The newest update batch, offered as a one-click rollback.
+    pub(super) last_update_batch: Option<UpdateBatch>,
+    /// Recent batches, newest first, for per-batch rollback.
+    pub(super) update_batches: Vec<UpdateBatch>,
+    /// When the last update check was started, for the configured interval.
+    pub(super) last_update_check: Option<Instant>,
+    pub(super) auto_update_check_started: bool,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,
     /// Text inputs for the profile lifecycle actions (copy/rename destinations)
@@ -320,6 +358,10 @@ pub(super) enum ConfirmAction
     RestoreTrash(String),
     EmptyTrash,
     RecoverInstall,
+    RollbackMod { mod_id: String, key: String },
+    RollbackUpdateBatch(String),
+    DetectUpdateSources,
+    DeleteEnvironment(String),
 }
 
 /// A long-running operation executing off the UI thread. The UI polls
@@ -335,6 +377,11 @@ pub(super) enum TaskResult
     Import(Result<(), AppError>),
     Analyze(Result<Box<PackageReport>, AppError>),
     Play(Result<(ActiveRun, std::process::Child), AppError>),
+    UpdateCheck(Result<UpdateCheckReport, AppError>),
+    UpdateApply(Result<UpdateApplyReport, AppError>),
+    EnvironmentBuilt(Result<CowBuildReport, AppError>),
+    EnvironmentVerified(Result<CowVerifyReport, AppError>),
+    EnvironmentLaunched(Result<CowLaunchReport, AppError>),
 }
 
 /// The in-memory context of the run currently launched by this manager session.

@@ -1,0 +1,429 @@
+use crate::prelude::*;
+use super::import::replace_import_source;
+
+/// One captured version of a mod's library source plus the config/import
+/// metadata that belonged to it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ModVersionEntry
+{
+    pub(crate) key: String,
+    pub(crate) captured_unix: u64,
+    pub(crate) reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) release_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) source_tree_sha256: Option<String>,
+    pub(crate) files: usize,
+    pub(crate) bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ModVersionIndex
+{
+    pub(crate) version: u32,
+    pub(crate) mod_id: String,
+    pub(crate) entries: Vec<ModVersionEntry>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ModRollbackReport
+{
+    pub(crate) mod_id: String,
+    pub(crate) restored_key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) captured_current: Option<String>,
+    pub(crate) files: usize,
+    pub(crate) bytes: u64,
+}
+
+static NEXT_VERSION: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+fn library_root(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("library")
+        .join(safe_name(mod_id));
+}
+
+fn versions_root(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return library_root(game_root, mod_id).join("versions");
+}
+
+fn index_path(game_root: &Path, mod_id: &str) -> PathBuf
+{
+    return versions_root(game_root, mod_id).join("index.json");
+}
+
+fn read_index(game_root: &Path, mod_id: &str) -> Result<ModVersionIndex, AppError>
+{
+    let path = index_path(game_root, mod_id);
+    if !path.is_file()
+    {
+        return Ok(ModVersionIndex {
+            version: 1,
+            mod_id: mod_id.to_string(),
+            entries: Vec::new(),
+        });
+    }
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read version index {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid version index {}: {err}", path.display())));
+}
+
+fn write_index(game_root: &Path, index: &ModVersionIndex) -> Result<(), AppError>
+{
+    let path = index_path(game_root, &index.mod_id);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(index)
+        .map_err(|err| AppError::Tool(format!("serialize version index: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(());
+}
+
+/// Clone a directory tree using hardlinks where possible. The library source is
+/// replaced atomically by re-imports, so a hardlink snapshot stays immutable;
+/// unsupported links fall back to a real copy.
+fn clone_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
+{
+    fs::create_dir_all(target)?;
+    let files = collect_files_recursive(source)?;
+    let mut count = 0usize;
+    let mut bytes = 0u64;
+    for file in files
+    {
+        let Ok(relative) = file.strip_prefix(source) else {
+            continue;
+        };
+        let destination = target.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let length = fs::metadata(&file)
+            .with_context(|| format!("read metadata {}", file.display()))?
+            .len();
+        // Small files are copied so an in-place edit of the live source cannot
+        // change the snapshot through a shared inode; large assets are linked
+        // because imports replace the source tree atomically.
+        let linked = length >= 1_048_576 && fs::hard_link(&file, &destination).is_ok();
+        if !linked
+        {
+            copy_file_atomic(&file, &destination)?;
+        }
+        count += 1;
+        bytes += length;
+    }
+    return Ok((count, bytes));
+}
+
+fn next_key(versions: &Path) -> String
+{
+    loop
+    {
+        let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let key = format!("{}-{}", unix_now(), sequence);
+        if !versions.join(&key).exists()
+        {
+            return key;
+        }
+    }
+}
+
+/// Snapshot the current library source and its config as a rollback point.
+/// Returns `None` when the mod has no library source yet (a first import).
+pub(crate) fn capture_current_version(
+    game_root: &Path,
+    mod_id: &str,
+    reason: &str,
+) -> Result<Option<ModVersionEntry>, AppError>
+{
+    let library = library_root(game_root, mod_id);
+    let source = library.join("source");
+    if !source.is_dir()
+    {
+        return Ok(None);
+    }
+    let versions = versions_root(game_root, mod_id);
+    fs::create_dir_all(&versions)?;
+    let key = next_key(&versions);
+    let destination = versions.join(&key);
+    fs::create_dir_all(&destination)?;
+    let (files, bytes) = clone_tree(&source, &destination.join("source"))?;
+    let import_json = library.join("import.json");
+    if import_json.is_file()
+    {
+        copy_file_atomic(&import_json, &destination.join("import.json"))?;
+    }
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let mut release_version = None;
+    if config_path.is_file()
+    {
+        copy_file_atomic(&config_path, &destination.join("mod.json"))?;
+        release_version = read_mod_config_json(&config_path)
+            .ok()
+            .and_then(|config| config.release_version);
+    }
+    let source_tree_sha256 = read_import_manifest(&import_json)
+        .ok()
+        .and_then(|manifest| manifest.source_tree_sha256);
+    let entry = ModVersionEntry {
+        key,
+        captured_unix: unix_now(),
+        reason: reason.to_string(),
+        release_version,
+        source_tree_sha256,
+        files,
+        bytes,
+    };
+    let record = serde_json::to_string_pretty(&entry)
+        .map_err(|err| AppError::Tool(format!("serialize version record: {err}")))?;
+    write_text_atomic(&destination.join("record.json"), &format!("{record}\n"))?;
+    let mut index = read_index(game_root, mod_id)?;
+    index.entries.push(entry.clone());
+    write_index(game_root, &index)?;
+    return Ok(Some(entry));
+}
+
+pub(crate) fn list_mod_versions(
+    game_root: &Path,
+    mod_id: &str,
+) -> Result<Vec<ModVersionEntry>, AppError>
+{
+    return Ok(read_index(game_root, mod_id)?.entries);
+}
+
+/// Restore one captured version. The current source is captured first as a
+/// `pre-rollback` entry, so a rollback is itself reversible.
+pub(crate) fn restore_mod_version(
+    game_root: &Path,
+    mod_id: &str,
+    key: &str,
+) -> Result<ModRollbackReport, AppError>
+{
+    let index = read_index(game_root, mod_id)?;
+    let entry = index
+        .entries
+        .iter()
+        .find(|entry| entry.key == key)
+        .cloned()
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "mod `{mod_id}` has no captured version `{key}`; run `mod versions {mod_id}`"
+            ))
+        })?;
+    let library = library_root(game_root, mod_id);
+    let source = library.join("source");
+    let version_source = versions_root(game_root, mod_id)
+        .join(&entry.key)
+        .join("source");
+    if !version_source.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "captured version `{key}` is missing its source at {}",
+            version_source.display()
+        )));
+    }
+    let captured_current = capture_current_version(game_root, mod_id, "pre-rollback")?;
+    let staged = library.join(format!(
+        ".pending-version-{}-{}",
+        safe_name(mod_id),
+        unix_now()
+    ));
+    let (files, bytes) = clone_tree(&version_source, &staged)?;
+    replace_import_source(&source, &staged, mod_id)?;
+    let version_dir = versions_root(game_root, mod_id).join(&entry.key);
+    let version_import = version_dir.join("import.json");
+    if version_import.is_file()
+    {
+        copy_file_atomic(&version_import, &library.join("import.json"))?;
+    }
+    let version_config = version_dir.join("mod.json");
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    if version_config.is_file()
+    {
+        let bytes = fs::read(&version_config)
+            .with_context(|| format!("read captured config {}", version_config.display()))?;
+        write_bytes_atomic(&config_path, &bytes)?;
+    }
+    return Ok(ModRollbackReport {
+        mod_id: mod_id.to_string(),
+        restored_key: entry.key,
+        captured_current: captured_current.map(|entry| entry.key),
+        files,
+        bytes,
+    });
+}
+
+fn directory_bytes(path: &Path) -> u64
+{
+    return collect_files_recursive(path)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|file| fs::metadata(file).ok())
+        .map(|metadata| metadata.len())
+        .sum();
+}
+
+/// Keep the newest `keep` captured versions per mod; older version directories
+/// go to the manager trash (never deleted outright). `dry_run` reports only.
+pub(crate) fn prune_versions(
+    game_root: &Path,
+    keep: usize,
+    dry_run: bool,
+) -> Result<(usize, u64), AppError>
+{
+    let library = state_directory(game_root).join("library");
+    let Ok(entries) = fs::read_dir(&library) else {
+        return Ok((0, 0));
+    };
+    let mut removed = 0usize;
+    let mut bytes = 0u64;
+    for entry in entries.flatten()
+    {
+        let index_path = entry.path().join("versions").join("index.json");
+        if !index_path.is_file()
+        {
+            continue;
+        }
+        let mod_id = entry.file_name().to_string_lossy().to_string();
+        let mut index = read_index(game_root, &mod_id)?;
+        if index.entries.len() <= keep
+        {
+            continue;
+        }
+        index.entries.sort_by_key(|entry| entry.captured_unix);
+        let remove_count = index.entries.len() - keep;
+        if dry_run
+        {
+            for entry in index.entries.iter().take(remove_count)
+            {
+                let directory = versions_root(game_root, &mod_id).join(&entry.key);
+                if directory.exists()
+                {
+                    bytes += directory_bytes(&directory);
+                }
+                removed += 1;
+            }
+            continue;
+        }
+        let removed_entries: Vec<ModVersionEntry> =
+            index.entries.drain(0..remove_count).collect();
+        for entry in &removed_entries
+        {
+            let directory = versions_root(game_root, &mod_id).join(&entry.key);
+            if directory.exists()
+            {
+                bytes += directory_bytes(&directory);
+                super::trash::move_paths_to_trash(
+                    game_root,
+                    "update-version",
+                    &[directory],
+                )?;
+            }
+            removed += 1;
+        }
+        write_index(game_root, &index)?;
+    }
+    return Ok((removed, bytes));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
+        std::sync::atomic::AtomicU64::new(0);
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-history-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let library = library_root(&root, "m");
+        fs::create_dir_all(library.join("source").join("data")).expect("create source");
+        fs::write(library.join("source").join("data").join("a.dat"), b"one")
+            .expect("write source");
+        fs::write(
+            library.join("import.json"),
+            r#"{"version":1,"id":"m","package":"x","file_count":1,"total_bytes":3,"source_tree_sha256":"sha256:aaa"}"#,
+        )
+        .expect("write import");
+        let config = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().expect("config parent")).expect("create config dir");
+        fs::write(
+            &config,
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"install_roots":[],"release_version":"1.0"}"#,
+        )
+        .expect("write config");
+        return root;
+    }
+
+    #[test]
+    fn captures_and_restores_a_version()
+    {
+        let root = fixture();
+        let captured = capture_current_version(&root, "m", "pre-import")
+            .expect("capture")
+            .expect("entry");
+        assert_eq!(captured.release_version.as_deref(), Some("1.0"));
+        assert_eq!(captured.files, 1);
+        fs::write(
+            library_root(&root, "m").join("source").join("data").join("a.dat"),
+            b"two",
+        )
+        .expect("edit current");
+        let report = restore_mod_version(&root, "m", &captured.key).expect("restore");
+        assert_eq!(report.restored_key, captured.key);
+        assert!(report.captured_current.is_some());
+        assert_eq!(
+            fs::read_to_string(
+                library_root(&root, "m")
+                    .join("source")
+                    .join("data")
+                    .join("a.dat")
+            )
+            .expect("read restored"),
+            "one"
+        );
+        let config = read_mod_config_json(
+            &state_directory(&root).join("mods").join("m").join("mod.json"),
+        )
+        .expect("read config");
+        assert_eq!(config.release_version.as_deref(), Some("1.0"));
+        let versions = list_mod_versions(&root, "m").expect("list");
+        assert!(versions.len() >= 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_first_import_has_nothing_to_capture()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-history-empty-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        assert!(capture_current_version(&root, "missing", "pre-import")
+            .expect("capture")
+            .is_none());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

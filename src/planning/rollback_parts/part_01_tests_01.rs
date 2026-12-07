@@ -371,6 +371,58 @@
     }
 
     #[test]
+    fn rollback_allows_a_single_backup_already_in_place()
+    {
+        // The run copied over the original, then something restored the
+        // original bytes before cleanup. There is one backup entry whose hash
+        // matches the destination, while the recorded post-copy hash does not.
+        // The rollback is a safe no-op and must not abort on the copy hash.
+        let game_root = test_root("rollback_single_backup_in_place");
+        let dest = game_root
+            .join("modloader")
+            .join("MixSets")
+            .join("MixSets.ini");
+        let backup = game_root
+            .join(".sa-mod-manager")
+            .join("backups")
+            .join("tx")
+            .join("modloader")
+            .join("MixSets")
+            .join("MixSets.ini");
+        let source = game_root.join("source").join("MixSets.ini");
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx.journal");
+        write_file(&dest, "original");
+        write_file(&backup, "original");
+        write_file(&source, "updated");
+        let original_hash =
+            file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+        write_journal(
+            &journal,
+            &[
+                format!(
+                    "backup={}|{}|{}",
+                    escape_value(&dest.display().to_string()),
+                    escape_value(&backup.display().to_string()),
+                    original_hash
+                ),
+                copy_line(&source, &dest),
+            ],
+        );
+
+        rollback_journal(&journal, &game_root)
+            .expect("the original is already in place, so rollback must succeed");
+
+        assert_eq!(
+            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            "original"
+        );
+        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn keep_ini_leaves_a_rewritten_modloader_ini_in_place()
     {
         let game_root = test_root("rollback_keep_ini");

@@ -12,6 +12,9 @@
         // Per-mod content flags come from the last content scan (if any). Cheap
         // to derive from the cached index; absent until the user analyzes.
         let flags_map = self.content.index.as_ref().map(per_mod_flags);
+        let overwrite_map = self.content.overwrite.as_ref();
+        let game_compat_map = self.content.game_compat.as_ref();
+        let updates_map = self.content.updates.as_ref();
         let overwrite_color = egui::Color32::from_rgb(
             RUNNING_STATUS_RED,
             RUNNING_STATUS_GREEN,
@@ -354,16 +357,99 @@
                             // then compact category chips (capped). Only present
                             // once the profile's content has been analyzed.
                             table_cell(ui, FLAGS_W, |ui| {
+                                let state =
+                                    overwrite_map.and_then(|map| map.get(&entry.id));
+                                if let Some(state) = state
+                                {
+                                    let extent = if state.full
+                                    {
+                                        "all provided files"
+                                    }
+                                    else if state.partial
+                                    {
+                                        "some files"
+                                    }
+                                    else
+                                    {
+                                        "no conflicts"
+                                    };
+                                    if state.both
+                                    {
+                                        ui.colored_label(overwrite_color, "⇅").on_hover_text(
+                                            format!(
+                                                "Overrides {} file(s) and is overridden in {}; {}",
+                                                state.wins, state.losses, extent
+                                            ),
+                                        );
+                                    }
+                                    else
+                                    {
+                                        if state.overwrites_others
+                                        {
+                                            ui.colored_label(overwrite_color, "⬆")
+                                                .on_hover_text(format!(
+                                                    "Overrides {} file(s) from lower-priority mods",
+                                                    state.wins
+                                                ));
+                                        }
+                                        if state.overwritten
+                                        {
+                                            ui.colored_label(overwritten_color, "⬇")
+                                                .on_hover_text(format!(
+                                                    "{} file(s) overwritten by higher-priority mods ({})",
+                                                    state.losses, extent
+                                                ));
+                                        }
+                                    }
+                                }
+                                if let Some(evaluation) =
+                                    game_compat_map.and_then(|map| map.get(&entry.id))
+                                    && evaluation.status
+                                        == GameCompatStatus::ExplicitIncompatible
+                                {
+                                    ui.colored_label(overwritten_color, "⚠").on_hover_text(
+                                        format!(
+                                            "Incompatible with the installed game: {}",
+                                            evaluation.reason
+                                        ),
+                                    );
+                                }
+                                if let Some(badge) =
+                                    updates_map.and_then(|map| map.get(&entry.id))
+                                {
+                                    if badge.own
+                                    {
+                                        ui.colored_label(overwrite_color, "↻").on_hover_text(
+                                            format!(
+                                                "Update available{}",
+                                                badge
+                                                    .latest
+                                                    .as_ref()
+                                                    .map(|latest| format!(": {latest}"))
+                                                    .unwrap_or_default()
+                                            ),
+                                        );
+                                    }
+                                    if !badge.dependencies.is_empty()
+                                    {
+                                        ui.colored_label(overwritten_color, "⇢").on_hover_text(
+                                            format!(
+                                                "Dependency update available: {}",
+                                                badge.dependencies.join(", ")
+                                            ),
+                                        );
+                                    }
+                                }
                                 if let Some(flags) =
                                     flags_map.as_ref().and_then(|map| map.get(&entry.id))
                                 {
-                                    if flags.overwrites_others
+                                    if state.is_none() && flags.overwrites_others
                                     {
                                         ui.colored_label(overwrite_color, "⬆").on_hover_text(
                                             "Overwrites files from lower-priority mods",
                                         );
                                     }
-                                    if flags.overwritten
+                                    if state.is_none() && flags.overwritten
                                     {
                                         ui.colored_label(overwritten_color, "⬇").on_hover_text(
                                             "Some files are overwritten by higher-priority mods",

@@ -228,6 +228,43 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.to_owned();
+        if self.deployment_mode() == DeploymentMode::Environment
+        {
+            let (built, stale) = self
+                .environment
+                .as_ref()
+                .filter(|(name, _)| name == &profile)
+                .map(|(_, status)| (status.built, status.stale))
+                .unwrap_or((false, false));
+            if built && !stale
+            {
+                self.launch_environment_now();
+                return;
+            }
+            let rebuild = built;
+            let build_root = game_root.clone();
+            let build_profile = profile.clone();
+            self.spawn_task(ctx, "building and launching environment", move || {
+                let built = if rebuild
+                {
+                    rebuild_environment(&build_root, &build_profile)
+                }
+                else
+                {
+                    build_environment(&build_root, &build_profile)
+                };
+                match built
+                {
+                    Ok(_) => TaskResult::EnvironmentLaunched(launch_environment(
+                        &build_root,
+                        &build_profile,
+                        false,
+                    )),
+                    Err(err) => TaskResult::EnvironmentBuilt(Err(err)),
+                }
+            });
+            return;
+        }
         let activate = self.activate_profile;
         let force = self.force_preflight;
         let variant = self.inputs.variant.trim().to_string();

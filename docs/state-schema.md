@@ -24,7 +24,14 @@ replace), so a crash leaves the old file or the new one, never a truncated one.
 | `provenance/` | Append-only `runs.jsonl`, `saves.jsonl`, `fetch.jsonl`, `fixes.jsonl`. |
 | `save-backups/<id>/` | Timestamped save snapshots (unless configured elsewhere). |
 | `local-packages/<id>/` | Manifests for adopted in-place folders (no copies). |
-| `downloads/` | `.part` files and verified results from explicit `fetch`. |
+| `downloads/` | `.part` files and verified results from explicit `fetch`; update archives go to `downloads/updates/<id>/`. |
+| `library/<id>/versions/` | Captured rollback versions (`index.json` plus one directory per version). |
+| `update/cache/` | The last update check per mod. |
+| `update/page-cache/` | Conditional-GET state (ETag/Last-Modified and the scanned version) for page sources. |
+| `update/plans/`, `update/batches/` | Reviewable update plans and applied batch records. |
+| `update/snapshots/` | Profile bundles captured before an update batch (`<batch-id>.json`). |
+| `deployments/<profile>/` | Copy-on-write game root and its manifest for an isolated environment. |
+| `game/version.json` | The canonical detected game version/build record. |
 | `trash/<batch>/` | Restorable batches (`manifest.json` + moved/copied items). |
 | `cache/hashes.json` | Size+mtime keyed SHA-256 cache; flushed on root switch. |
 | `exports/`, `oiv/` | Default destinations for `.wrap`, profile bundles and OpenIV scaffolds. |
@@ -63,6 +70,7 @@ manager uses these keys:
 | `save_policy` | `{ "mode": "off\|snapshot\|prompt", "save_root": ..., "backup_dir": ..., "retention": N }`; falls back to settings, then the built-in default. |
 | `root_overrides` | `{"<install-root source>": {"enabled": bool?, "target": "..."?}}`; per-profile overrides of one of a mod's install roots. `adopt --merge --apply` writes one for a matched live `modloader/<folder>` whose mod roots target elsewhere, so the profile models that folder as an identity root without changing the mod config; `doctor` treats such an override as ownership of the folder. |
 | `patches` | `{"<game-relative target>": [line operations]}` applied after every mod copy of a run. Operations: `{"op":"replace-line","match":"substr","line":"..."}`, `remove-line` (`match`), `insert-after` (`match`, `line`), `append-line` (`line`). Each applies to every matching line; an unmatched match is journaled (`patch_unmatched`) and reported, not fatal. Encoding is preserved (UTF-16 stays UTF-16) and the write is journaled like a copy, so `cleanup-run` restores the pre-run bytes. Targets may not be absolute or contain `..`. Managed with `profile-patch`, `profile-patches`, `profile-unpatch`. |
+| `deployment` | `native` (default) or `environment`; how Play launches this profile. `native` is the journaled run into the game root; `environment` uses the profile's copy-on-write root under `deployments/`. Aliases `isolated`/`cow` are accepted. |
 | `step_choices` | `{"<archive>::<destination>": "<mod-id>"}`; which mod's external-tool package the user applies for a game file several enabled mods' `.oiv` packages declare they write. Advisory only (the manager never applies external steps): `conflicts` and preflight count targets without a choice as undecided, and the choice is shown in the text/JSON reports and the mod-details Steps tab. Managed with `step-choice` / `step-unchoice`; clearing the last choice removes the key entirely. |
 
 `separators/<profile>.json` holds a profile's load-order group dividers (UI/list
@@ -172,6 +180,11 @@ the profile's fields > the settings file > the install's default.
   keeps hand-added ones; `import --refresh-roots` is the explicit opt-in for
   adopting the fresh detection outright. `mod info` prints the options and
   recorded `notes`, and `plan-run` lists which mods offer choices.
+- `release_version`, `version_scheme`, `update_source`, `update_policy` and
+  `game_compatibility` are the release-tracking metadata; see
+  [updates-and-environments.md](updates-and-environments.md). They are
+  user-owned and preserved across re-imports. A source is inert until
+  `update_source.confirmed` is true.
 - `shape` is a `PackageShape` id; `direct-game-tree`, `img-pack` and
   `installer-payload` also require `review: "approved"` before a run.
 - `requires` / `conflicts` are matched against enabled mod ids and the dependency

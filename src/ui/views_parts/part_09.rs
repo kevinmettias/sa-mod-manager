@@ -239,6 +239,118 @@ impl SanAndreasModUi
             "The run target (play the profile or a tool) lives in the top toolbar. This tab \
              configures tools and cleans up the temporary files left after a run.",
         );
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label("Deployment");
+            let mut mode = self.deployment_mode();
+            let previous = mode;
+            egui::ComboBox::from_id_salt("deployment_mode")
+                .selected_text(mode.label())
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut mode,
+                        DeploymentMode::Native,
+                        DeploymentMode::Native.label(),
+                    );
+                    ui.selectable_value(
+                        &mut mode,
+                        DeploymentMode::Environment,
+                        DeploymentMode::Environment.label(),
+                    );
+                });
+            if mode != previous
+            {
+                self.set_deployment_mode(mode);
+            }
+            ui.weak(
+                "Isolated launches build the environment first when it is missing",
+            );
+        });
+        ui.collapsing("Isolated environment (base install untouched)", |ui| {
+            let profile = self.selected_profile.clone();
+            let status = self
+                .environment
+                .as_ref()
+                .filter(|(name, _)| name == &profile)
+                .map(|(_, status)| status.clone());
+            let built = status.as_ref().map(|status| status.built).unwrap_or(false);
+            match status.as_ref().filter(|status| status.built)
+            {
+                Some(status) =>
+                {
+                    ui.label(format!("Built at {}", status.environment_root));
+                    if let Some(manifest) = &status.manifest
+                    {
+                        ui.weak(format!(
+                            "{} base files ({} linked, {} copied), {} overlay files, {}",
+                            manifest.stats.base_files,
+                            manifest.stats.linked_base_files,
+                            manifest.stats.copied_base_files,
+                            manifest.stats.overlay_files,
+                            human_bytes(manifest.stats.copied_bytes)
+                        ));
+                    }
+                    if status.stale
+                    {
+                        ui.colored_label(
+                            ui.visuals().warn_fg_color,
+                            "The profile changed since this environment was built; rebuild \
+                             before launching.",
+                        );
+                    }
+                    ui.weak(
+                        "Launch verifies every file first; a tampered tree is refused so the \
+                         base install cannot be written accidentally.",
+                    );
+                }
+                None =>
+                {
+                    ui.weak(
+                        "No environment built for this profile. Build one to play without \
+                         writing to the Steam folder.",
+                    );
+                }
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .button(if built { "Rebuild" } else { "Build" })
+                    .on_hover_text(
+                        "Copy-on-write game root: hardlinks to the base install plus this \
+                         profile's files",
+                    )
+                    .clicked()
+                {
+                    self.build_environment_now(ui.ctx());
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Verify"))
+                    .on_hover_text("Check the environment against its manifest")
+                    .clicked()
+                {
+                    self.verify_environment_now(ui.ctx());
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Launch isolated"))
+                    .on_hover_text(
+                        "Run the environment's own executable; the Steam copy is not modified",
+                    )
+                    .clicked()
+                {
+                    self.launch_environment_now();
+                }
+                if ui
+                    .add_enabled(built, egui::Button::new("Delete"))
+                    .on_hover_text("Move the environment to the manager trash")
+                    .clicked()
+                {
+                    self.request_delete_environment();
+                }
+            });
+            if let Some(summary) = &self.env_verify_summary
+            {
+                ui.monospace(summary);
+            }
+        });
         ui.checkbox(
             &mut self.activate_profile,
             "Activate managed ModLoader profile for this launch",

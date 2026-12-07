@@ -47,4 +47,7 @@ pub(crate) use text_encoding::{
     TextEncoding, decode_text_with_encoding, encode_text_strict,
     read_text_any_encoding, read_text_any_encoding_capped, read_text_keeping_lines,
 };
-pub(crate) use version::version_satisfies;
+pub(crate) use version::{
+    VersionRelation, VersionScheme, infer_version_scheme, relation as version_relation,
+    version_satisfies, version_scheme_from_label,
+};

@@ -14,6 +14,7 @@ mod patches;
 mod plan_dedupe;
 mod presets;
 mod readme_prose;
+pub(crate) use readme_prose::external_download_url;
 mod print;
 mod rollback;
 mod run;
@@ -25,7 +26,8 @@ pub(crate) use analysis::{
 };
 pub(crate) use apply::apply_install_plan_with_overrides;
 pub(crate) use build::{
-    ReadmeCopyInstallRoot, build_install_plan, readme_copy_install_root, sort_operations_for_apply,
+    ReadmeCopyInstallRoot, build_install_plan, build_install_plan_with_id,
+    readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
     ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
@@ -58,8 +60,8 @@ pub(crate) use print::{print_install_plan, print_recovered_manual_steps};
 pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_with_options};
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
-    materialize_profile_for_run_preflighted_with_force, prepare_run, PrepareRunOptions,
-    PrepareRunReport,
+    materialize_profile_for_run_preflighted_with_force, prepare_run,
+    render_profile_modloader_ini, PrepareRunOptions, PrepareRunReport,
 };
 pub(crate) use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,

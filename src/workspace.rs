@@ -9,6 +9,9 @@ mod completion_gate;
 mod compose;
 mod cleo_diagnostics;
 mod content_identity;
+mod cow;
+mod credentials;
+mod deployment;
 mod declared_dependencies;
 mod declared_preflight;
 mod dependencies;
@@ -19,6 +22,7 @@ mod preset_profile;
 mod executables;
 mod external_order;
 mod game;
+mod game_compat;
 mod game_version;
 mod gta_iv_logs;
 mod gc;
@@ -41,12 +45,22 @@ mod oiv;
 mod online_policy;
 mod option_select;
 mod overwrite;
+mod overwrite_state;
 mod package_repair;
+mod update_apply;
+mod update_check;
+mod update_config;
+mod update_detect;
+mod update_gc;
+mod update_history;
+mod update_provider;
+mod vfs_provider;
 mod preflight;
 mod profile_bundle;
 mod profile_patch;
 mod profile_rules;
 mod profiles;
+mod readme_scan;
 mod review_queue;
 mod rules;
 mod run_plan;
@@ -134,12 +148,17 @@ pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
     CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
 };
-pub(crate) use game_version::detect_game_version;
+pub(crate) use game_compat::{
+    GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,
+    evaluate_mod_game_compat, refresh_game_version,
+};
+pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
-    import_package_with_options, preview_import, read_import_manifest, target_template,
+    import_package_with_options, import_package_with_options_as, preview_import,
+    read_import_manifest, target_template,
 };
 pub(crate) use instances::{
     discovery_roots, last_used_instance_root, load_instances, mark_instance_used,
@@ -165,7 +184,37 @@ pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
 };
 pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
+pub(crate) use cow::{
+    CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, build_environment,
+    delete_environment, environment_status, launch_environment, rebuild_environment,
+    verify_environment,
+};
+pub(crate) use credentials::{
+    clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
+};
+pub(crate) use deployment::{
+    DeploymentMode, profile_deployment, set_profile_deployment,
+};
 pub(crate) use overwrite::collect_overwrite_files;
+pub(crate) use vfs_provider::vfs_provider_status;
+pub(crate) use overwrite_state::{ModOverwriteState, collect_overwrite_states};
+pub(crate) use update_apply::{
+    UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan, build_update_plan,
+    list_update_batches, rollback_update_batch, write_update_plan,
+};
+pub(crate) use update_check::{
+    UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,
+    check_updates_matching, read_update_cache, required_dependency_ids,
+};
+pub(crate) use update_config::{
+    confirm_mod_update_source, set_mod_game_compatibility, set_mod_release_version,
+    set_mod_update_policy, set_mod_update_source,
+};
+pub(crate) use update_detect::detect_update_sources;
+pub(crate) use update_gc::prune_update_state;
+pub(crate) use update_history::{
+    ModVersionEntry, list_mod_versions, restore_mod_version,
+};
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{

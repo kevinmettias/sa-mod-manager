@@ -5,6 +5,7 @@ mod package;
 mod profile;
 mod rules;
 mod save;
+mod update;
 
 pub(crate) use app_error::{AppError, AppErrorKind, ErrorContext};
 pub(crate) use config::{
@@ -29,3 +30,6 @@ pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,
 };
 pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy};
+pub(crate) use update::{
+    GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
+};

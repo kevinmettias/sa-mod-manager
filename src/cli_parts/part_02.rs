@@ -709,7 +709,13 @@ fn handle_profile_all_on_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 fn handle_game_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let game_root = optional_game_root_from_raw_arguments(arguments);
+    let mut iter = arguments.into_iter();
+    let first = iter.next();
+    if first.as_deref() == Some("version")
+    {
+        return handle_game_version_command(iter.collect());
+    }
+    let game_root = optional_game_root_from_raw_arguments(iter.collect());
     return inspect_game(&game_root);
 }
 

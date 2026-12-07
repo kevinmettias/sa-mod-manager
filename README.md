@@ -241,6 +241,37 @@ cargo run -- rollback ".sa-mod-manager\journals\<transaction>.journal"
 
 Bootstrap operations such as Mod Loader runtime files, executable replacements, and other root-level essentials are detected but blocked from automatic install for now. They need a dedicated bootstrap flow with stronger prompts.
 
+## Updates, rollback, compatibility, and isolated environments
+
+Mods can declare where their releases live (Nexus, GitHub, a page scan, or a
+manual version), be checked and updated from the manager, and be rolled back to
+a captured version. The installed game version is tracked and compared against
+each mod's supported range. Profiles can run in a copy-on-write environment
+whose base files are hardlinks to the Steam install, so playing a profile never
+writes to the Steam folder; the environment is manifest-verified before launch
+and rebuildable/restorable.
+
+```powershell
+sa-mod-manager update detect --all
+sa-mod-manager update confirm <mod-id>
+sa-mod-manager update check
+sa-mod-manager update all --yes             # review plan, then apply
+sa-mod-manager mod versions <mod-id>
+sa-mod-manager mod rollback <mod-id> --to <key> --yes
+
+sa-mod-manager game version --refresh
+sa-mod-manager overwrites vanilla-fixes --json
+
+sa-mod-manager environment build vanilla-fixes
+sa-mod-manager environment verify vanilla-fixes
+sa-mod-manager environment launch vanilla-fixes
+sa-mod-manager vfs status                    # optional USVFS provider (separate GPL repo)
+```
+
+The Nexus API key lives in Windows Credential Manager (`sa-mod-manager update
+auth set` reads it from stdin). Full details, provider behaviour and the state
+layout are in [docs/updates-and-environments.md](docs/updates-and-environments.md).
+
 ## Workbench: conflicts, presets, assets, interop, development
 
 Per-game behaviour (placement, overlays, saves, adoption, bootstrap, runtime
