@@ -272,7 +272,11 @@ The provider is resolved from `SA_MOD_MANAGER_VFS_PROVIDER` or, by default,
 shows the ordered directory mounts a provider would receive (the mods' enabled
 install roots, load order and root overrides) plus any file-level overlays,
 without mounting or launching anything. No implicit DLL search
-path is used and nothing is loaded from the game directory. `vfs status` checks
+path is used and nothing is loaded from the game directory. For a stronger
+supply-chain check, set `vfs_provider_sha256` in the user config to the DLL's
+SHA-256 (`vfs status` prints it). The manager hashes the file and refuses to
+load a mismatch before `LoadLibraryW` runs; with no configured hash the provider
+is unpinned. `vfs status` checks
 the file exists, loads it, verifies the exported ABI version (2) and reads the
 provider's capability mask. Discovery, loading and ABI negotiation are reported
 separately from `mount_supported` and `launch_supported`; the current provider

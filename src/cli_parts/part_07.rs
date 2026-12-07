@@ -1903,6 +1903,10 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
                 status.expected_abi
             );
             println!(
+                "sha256: {}",
+                status.sha256.as_deref().unwrap_or("(unknown)")
+            );
+            println!(
                 "capabilities: mount={} launch={}",
                 status.mount_supported, status.launch_supported
             );

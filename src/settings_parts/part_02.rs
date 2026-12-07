@@ -154,6 +154,18 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .unwrap_or(0)
         .min(7 * 24 * 60);
     let save_auto_recover = file.save_auto_recover.unwrap_or(false);
+    let vfs_provider_sha256 = file
+        .vfs_provider_sha256
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            let hex = value
+                .strip_prefix("sha256:")
+                .unwrap_or(value)
+                .to_ascii_lowercase();
+            format!("sha256:{hex}")
+        });
 
     return Settings {
         game_root,
@@ -188,6 +200,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         update_check_on_start,
         update_check_interval_minutes,
         save_auto_recover,
+        vfs_provider_sha256,
         dependency_catalog,
         compatibility_rules,
         launcher,
@@ -391,6 +404,7 @@ mod tests
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
             save_auto_recover: Some(true),
+            vfs_provider_sha256: Some("ABC123".to_string()),
             ..Default::default()
         };
         let s = resolve_settings(file, empty_environment());
@@ -398,6 +412,10 @@ mod tests
         assert!(s.update_check_on_start);
         assert_eq!(s.update_check_interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
         assert!(s.save_auto_recover);
+        assert_eq!(
+            s.vfs_provider_sha256.as_deref(),
+            Some("sha256:abc123")
+        );
 
         let file = SettingsFile {
             update_check_scope: Some("nonsense".to_string()),
@@ -462,6 +480,7 @@ mod tests
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(120),
             save_auto_recover: Some(true),
+            vfs_provider_sha256: Some("ABC123".to_string()),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
         let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");

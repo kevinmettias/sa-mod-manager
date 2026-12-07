@@ -18,6 +18,9 @@ pub(crate) struct VfsProviderStatus
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) abi_version: Option<u32>,
     pub(crate) expected_abi: u32,
+    /// SHA-256 of the provider file, for pinning before a load.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sha256: Option<String>,
     /// The provider reports that it can mount overlays.
     pub(crate) mount_supported: bool,
     /// The provider reports that it can launch an isolated game process.
@@ -45,6 +48,26 @@ pub(crate) fn provider_path() -> Option<PathBuf>
     let env_value = env::var(VFS_PROVIDER_ENV).ok();
     let config_dir = crate::settings::manager_config_directory();
     return resolve_provider_path(env_value.as_deref(), config_dir.as_deref());
+}
+
+/// Enforce an optional pinned hash. No expected hash means the user has not
+/// pinned one; a set hash must match before LoadLibraryW runs.
+fn hash_gate(expected: Option<&str>, actual: Option<&str>) -> Result<(), String>
+{
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    match actual
+    {
+        Some(actual) if actual == expected => Ok(()),
+        Some(actual) => Err(format!(
+            "provider hash {actual} does not match the configured vfs_provider_sha256 {expected}; refusing to load"
+        )),
+        None => Err(
+            "the provider could not be hashed; refusing to load because vfs_provider_sha256 is set"
+                .to_string(),
+        ),
+    }
 }
 
 #[cfg(windows)]
@@ -122,6 +145,7 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: String::new(),
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            sha256: None,
             mount_supported: false,
             launch_supported: false,
             reason: Some("no provider path could be resolved".to_string()),
@@ -135,11 +159,26 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: display,
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            sha256: None,
             mount_supported: false,
             launch_supported: false,
             reason: Some(format!(
                 "provider DLL not installed (expected {VFS_PROVIDER_DLL})"
             )),
+        };
+    }
+    let sha256 = sha256_file(&path).ok();
+    if let Err(reason) = hash_gate(crate::settings::vfs_provider_sha256(), sha256.as_deref())
+    {
+        return VfsProviderStatus {
+            available: false,
+            path: display,
+            abi_version: None,
+            expected_abi: VFS_ABI_VERSION,
+            sha256,
+            mount_supported: false,
+            launch_supported: false,
+            reason: Some(reason),
         };
     }
     #[cfg(windows)]
@@ -152,6 +191,7 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: display,
             abi_version: version,
             expected_abi: VFS_ABI_VERSION,
+            sha256,
             mount_supported: capabilities & VFS_CAP_MOUNT != 0,
             launch_supported: capabilities & VFS_CAP_LAUNCH != 0,
             reason: error.or_else(|| {
@@ -172,6 +212,7 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: display,
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            sha256,
             mount_supported: false,
             launch_supported: false,
             reason: Some("the VFS provider is Windows-only".to_string()),
@@ -197,6 +238,15 @@ mod tests
             Some(config.join("providers").join(VFS_PROVIDER_DLL))
         );
         assert_eq!(resolve_provider_path(None, None), None);
+    }
+
+    #[test]
+    fn a_pinned_hash_must_match_before_loading()
+    {
+        assert!(hash_gate(None, Some("sha256:aa")).is_ok());
+        assert!(hash_gate(Some("sha256:aa"), Some("sha256:aa")).is_ok());
+        assert!(hash_gate(Some("sha256:aa"), Some("sha256:bb")).is_err());
+        assert!(hash_gate(Some("sha256:aa"), None).is_err());
     }
 
     #[test]

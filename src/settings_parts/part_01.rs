@@ -42,6 +42,9 @@ pub(crate) struct Settings
     /// Recover an interrupted managed save session when the UI starts. Off by
     /// default because it rewrites live saves (after capturing progress).
     save_auto_recover: bool,
+    /// Expected SHA-256 of the optional VFS provider DLL. When set, the manager
+    /// refuses to load a provider whose hash differs.
+    vfs_provider_sha256: Option<String>,
     /// Optional user dependency catalog that supplements the built-in detection
     /// rules and supplies source URLs/hashes for explicit fetches.
     dependency_catalog: Option<PathBuf>,
@@ -193,6 +196,12 @@ pub(crate) fn update_check_on_start() -> bool
 pub(crate) fn save_auto_recover() -> bool
 {
     return settings().save_auto_recover;
+}
+
+/// The pinned SHA-256 of the VFS provider DLL, normalized as `sha256:<hex>`.
+pub(crate) fn vfs_provider_sha256() -> Option<&'static str>
+{
+    return settings().vfs_provider_sha256.as_deref();
 }
 
 /// The automatic check interval; `None` means checks are on demand only.
@@ -384,6 +393,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "update_check_on_start": settings.update_check_on_start,
         "update_check_interval_minutes": settings.update_check_interval_minutes,
         "save_auto_recover": settings.save_auto_recover,
+        "vfs_provider_sha256": settings.vfs_provider_sha256,
         "save_policy": {
             "mode": settings.save_backup_mode.label(),
             "save_root": settings.save_root.as_ref().map(|path| path.display().to_string()),
@@ -505,6 +515,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         update_check_on_start: Some(false),
         update_check_interval_minutes: Some(0),
         save_auto_recover: Some(false),
+        vfs_provider_sha256: None,
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -671,6 +682,8 @@ struct SettingsFile
     update_check_interval_minutes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     save_auto_recover: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vfs_provider_sha256: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
