@@ -272,9 +272,11 @@ The provider is resolved from `SA_MOD_MANAGER_VFS_PROVIDER` or, by default,
 shows the ordered directory mounts a provider would receive (the mods' enabled
 install roots, load order and root overrides) plus any file-level overlays,
 without mounting or launching anything. `vfs probe` performs an end-to-end
-check against a disposable directory: it mounts a virtual file and launches a
-hooked `cmd.exe` to read it, then checks that a new file was redirected to the
-overwrite directory. It does not start the game. `vfs launch <profile>` mounts
+check against a disposable directory: it mounts virtual files and launches both
+a 64-bit and a 32-bit hooked `cmd.exe` to read them, then checks that a new file
+was redirected to the overwrite directory. The 32-bit check requires the x86
+USVFS DLL and proxy beside the provider; GTA SA, IV and SR2 are 32-bit. It does
+not start the game. `vfs launch <profile>` mounts
 the profile's overlay plan, stages file-level overlays, mounts a per-profile
 overwrite directory at the root with create-target, launches the profile
 executable through the provider and waits for it; a bound save set runs inside a
@@ -283,7 +285,13 @@ source against its import manifest and any file overlay against a pre-launch
 hash, reporting drift (`--no-verify` skips that). Because the provider does not advertise write isolation,
 in-place writes to existing base or mod-source files can still reach the real
 files, so `vfs launch` is not yet approved for the live install — use the COW
-environment for play until that is closed. No implicit DLL search
+environment for play until that is closed.
+
+First real-game validation: GTA San Andreas (32-bit) was launched through the
+provider against a disposable copy. It stayed running, ModLoader initialized
+(its window appeared), and new CLEO directories were redirected to the
+per-profile overwrite directory. Independent confirmation that ModLoader saw the
+virtual probe folder was not obtained in that run. No implicit DLL search
 path is used and nothing is loaded from the game directory. For a stronger
 supply-chain check, set `vfs_provider_sha256` in the user config to the DLL's
 SHA-256 (`vfs status` prints it). The manager hashes the file and refuses to

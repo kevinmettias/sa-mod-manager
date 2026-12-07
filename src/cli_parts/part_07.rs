@@ -1952,6 +1952,7 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
                 report.directory_mounts, report.file_overlays
             );
             println!("overwrite: {}", report.overwrite_root);
+            println!("provider log: {}", report.provider_log);
             println!(
                 "write isolation: {}",
                 report.write_isolation_supported
@@ -1991,7 +1992,9 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
                 println!("pid: {}", report.launch_pid);
                 println!("exit code: {}", report.exit_code);
                 println!("virtual read: {}", report.virtual_read_ok);
+                println!("virtual read (32-bit): {}", report.virtual_read_32bit);
                 println!("write isolation: {}", report.write_isolation_ok);
+                println!("provider log: {}", report.provider_log);
                 if let Some(detail) = &report.detail
                 {
                     println!("detail: {detail}");

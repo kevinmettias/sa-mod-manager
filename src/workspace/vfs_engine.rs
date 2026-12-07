@@ -8,7 +8,11 @@ pub(crate) struct VfsProbeReport
     pub(crate) launch_pid: u32,
     pub(crate) exit_code: u32,
     pub(crate) virtual_read_ok: bool,
+    /// A 32-bit child sees the same virtual mount (needs the x86 USVFS
+    /// components for 32-bit games).
+    pub(crate) virtual_read_32bit: bool,
     pub(crate) write_isolation_ok: bool,
+    pub(crate) provider_log: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) detail: Option<String>,
 }
@@ -87,6 +91,13 @@ pub(crate) fn probe_vfs_provider(
         ));
     }
     let unique = format!("vfs-probe-{}-{}", std::process::id(), unix_now());
+    let log_path = state_directory(game_root)
+        .join("logs")
+        .join(format!("vfs-probe-{}-{}.log", std::process::id(), unix_now()));
+    if let Some(parent) = log_path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
     let root = state_directory(game_root).join("tmp").join(unique);
     let fake_game = root.join("game");
     let source = root.join("source");
@@ -95,8 +106,9 @@ pub(crate) fn probe_vfs_provider(
     fs::create_dir_all(&source)?;
     fs::create_dir_all(&overwrite)?;
     fs::write(source.join("virtual.txt"), b"virtual-content\n")?;
+    fs::write(source.join("virtual32.txt"), b"virtual-content-32\n")?;
 
-    let handle = match api.create(&fake_game)
+    let handle = match api.create(&fake_game, Some(&log_path))
     {
         Ok(handle) => handle,
         Err(err) =>
@@ -135,6 +147,60 @@ pub(crate) fn probe_vfs_provider(
             .or_else(|_| fs::read_to_string(&base_result))
             .unwrap_or_default();
         let virtual_read_ok = output.contains("virtual-content");
+        // 32-bit games need the x86 USVFS components; a 32-bit child is the
+        // quickest way to tell whether they are installed.
+        let mut virtual_read_32bit = false;
+        let mut x86_detail = None;
+        let wow = PathBuf::from("C:\\Windows\\SysWOW64\\cmd.exe");
+        if wow.is_file()
+        {
+            match api.launch(
+                handle,
+                &wow,
+                Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
+                &fake_game,
+            )
+            {
+                Ok(pid) => match wait_for_process(pid, 60_000)
+                {
+                    Ok(code) =>
+                    {
+                        let overwrite_output =
+                            overwrite.join("probe-result-32.txt");
+                        let base_output = fake_game.join("probe-result-32.txt");
+                        let output = fs::read_to_string(&overwrite_output)
+                            .or_else(|_| fs::read_to_string(&base_output))
+                            .unwrap_or_default();
+                        virtual_read_32bit = output.contains("virtual-content-32");
+                        if !virtual_read_32bit
+                        {
+                            x86_detail = Some(format!(
+                                "the 32-bit child did not see the virtual mount (exit {code}); \
+                                 overwrite output exists={}, base output exists={}, content={:?}",
+                                overwrite_output.is_file(),
+                                base_output.is_file(),
+                                output.trim()
+                            ));
+                        }
+                    }
+                    Err(err) =>
+                    {
+                        x86_detail =
+                            Some(format!("the 32-bit child did not exit: {err}"));
+                    }
+                },
+                Err(err) =>
+                {
+                    x86_detail =
+                        Some(format!("the 32-bit child could not launch: {err}"));
+                }
+            }
+        }
+        else
+        {
+            x86_detail =
+                Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string());
+        }
         let source_after = fs::read_to_string(source.join("virtual.txt"))
             .unwrap_or_default();
         let redirected =
@@ -166,13 +232,33 @@ pub(crate) fn probe_vfs_provider(
                 redirected.trim()
             ));
         }
+        if let Some(detail) = x86_detail
+        {
+            details.push(detail);
+        }
+        if !virtual_read_32bit
+        {
+            if let Ok(text) = fs::read_to_string(&log_path)
+            {
+                let tail: String = text
+                    .chars()
+                    .skip(text.chars().count().saturating_sub(1500))
+                    .collect();
+                if !tail.trim().is_empty()
+                {
+                    details.push(format!("provider log tail: {}", tail.trim()));
+                }
+            }
+        }
         return Ok(VfsProbeReport {
             provider: api.path.clone(),
             mount_ok: true,
             launch_pid: pid,
             exit_code,
             virtual_read_ok,
+            virtual_read_32bit,
             write_isolation_ok,
+            provider_log: log_path.display().to_string(),
             detail: if details.is_empty()
             {
                 None
@@ -200,6 +286,7 @@ pub(crate) struct VfsLaunchReport
     pub(crate) file_overlays: usize,
     pub(crate) overwrite_root: String,
     pub(crate) write_isolation_supported: bool,
+    pub(crate) provider_log: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) managed_save_revision: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -433,7 +520,14 @@ pub(crate) fn launch_profile_via_vfs(
         Vec::new()
     };
 
-    let handle = match api.create(game_root)
+    let log_path = state_directory(game_root)
+        .join("logs")
+        .join(format!("vfs-launch-{}-{}.log", std::process::id(), unix_now()));
+    if let Some(parent) = log_path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let handle = match api.create(game_root, Some(&log_path))
     {
         Ok(handle) => handle,
         Err(err) =>
@@ -570,6 +664,7 @@ pub(crate) fn launch_profile_via_vfs(
         file_overlays: plan.files.len(),
         overwrite_root: overwrite.display().to_string(),
         write_isolation_supported,
+        provider_log: log_path.display().to_string(),
         managed_save_revision: core.managed_save_revision,
         live_restored: core.live_restored,
         drift,

@@ -436,14 +436,21 @@ pub(crate) mod api
 
     impl VfsProviderApi
     {
-        pub(crate) fn create(&self, game_root: &Path) -> Result<*mut c_void, AppError>
+        pub(crate) fn create(
+            &self,
+            game_root: &Path,
+            log_path: Option<&Path>,
+        ) -> Result<*mut c_void, AppError>
         {
             let root = wide(game_root.as_os_str());
+            let log = log_path.map(|path| wide(path.as_os_str()));
             let mut error = [0u16; 512];
             let handle = unsafe {
                 (self.create_fn)(
                     root.as_ptr(),
-                    std::ptr::null(),
+                    log.as_ref()
+                        .map(|value| value.as_ptr())
+                        .unwrap_or(std::ptr::null()),
                     error.as_mut_ptr(),
                     error.len(),
                 )
