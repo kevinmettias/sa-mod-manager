@@ -122,6 +122,8 @@ mod prelude
     };
     pub(crate) use crate::workspace::{
         CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DeploymentMode,
+        SaveSession, SaveSessionEnd, SaveSetSummary, preflight_save_session,
+        run_managed_save_session,
         ModOverwriteState,
         ModVersionEntry, UpdateApplyReport, UpdateBatch, UpdateCheckItem, UpdateCheckReport,
         UpdatePlan, apply_update_plan,
@@ -131,9 +133,16 @@ mod prelude
         detect_update_sources, environment_status, launch_environment, list_mod_versions,
         list_update_batches, nexus_api_key, profile_deployment, set_profile_deployment,
         prune_update_state, read_update_cache, rebuild_environment, required_dependency_ids,
-        restore_mod_version, rollback_update_batch, set_mod_game_compatibility,
+        restore_mod_version, rollback_update_batch, active_session, begin_save_session,
+        end_save_session, list_sessions, recover_save_sessions, list_save_sets,
+        create_save_set, capture_save_set, branch_save_set, ImportSaveRevision,
+        import_save_revision, label_save_revision, prune_save_objects, profile_save_set,
+        set_profile_save_set, NewSaveSetSource, SaveRootSource, BeginSaveSession,
+        read_save_set_index, save_set_exists,
+        set_mod_game_compatibility,
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
-        set_nexus_api_key, verify_environment, vfs_provider_status, write_update_plan,
+        set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
+        vfs_provider_status, write_update_plan,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,

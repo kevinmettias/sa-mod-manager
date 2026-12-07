@@ -185,10 +185,37 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     collect_bootstrap_install_findings(game_root, &mut report.findings);
     collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);
+    collect_save_session_findings(game_root, &mut report.findings);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
     report.summary = summarize_findings(&report.findings);
     return Ok(report);
+}
+
+/// An interrupted managed save session is never left silent: recovery captures
+/// the progress made in the game before restoring the pre-session live set.
+fn collect_save_session_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let Some(session) = super::save_session::active_session(game_root) else {
+        return;
+    };
+    findings.push(Finding {
+        id: "saves.interrupted".to_string(),
+        severity: Severity::Warning,
+        category: "saves".to_string(),
+        title: "An interrupted managed save session was found".to_string(),
+        detail: format!(
+            "session {} (set {}, state {}) did not finish; run `saves session recover` to capture the progress made in the game and restore the previous live saves",
+            session.session_id, session.save_set, session.state
+        ),
+        evidence: session
+            .roots
+            .iter()
+            .map(|root| root.path.clone())
+            .collect(),
+        suppressed: false,
+        suggested_fix: Some("saves session recover".to_string()),
+    });
 }
 
 /// The installed game version and any enabled mod that explicitly declares it

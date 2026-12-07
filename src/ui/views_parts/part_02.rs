@@ -517,6 +517,10 @@ impl SanAndreasModUi
         {
             self.refresh_update_status();
         }
+        if self.tab == UiTab::Health && !self.save_sessions_checked
+        {
+            self.refresh_save_sessions();
+        }
         if self.tab == UiTab::Saves && self.save_policy.is_none()
         {
             self.refresh_saves();
@@ -737,6 +741,64 @@ impl SanAndreasModUi
                 }
             }
             Some(false) => self.pending_confirm = None,
+            None => {}
+        }
+    }
+
+    /// Confirmation for a managed environment launch when the live saves changed
+    /// outside the manager. Accepting preserves them as an external revision.
+    pub(super) fn managed_launch_modal(&mut self, ctx: &egui::Context)
+    {
+        let Some(request) = self.pending_managed_launch.as_ref() else {
+            return;
+        };
+        let changes = request.external_changes.clone();
+        let save_set = request.save_set.clone();
+        let mut decided: Option<bool> = None;
+        let modal = egui::Modal::new(egui::Id::new("managed_launch_modal")).show(ctx, |ui| {
+            ui.set_max_width(CONFIRM_MODAL_MAX_WIDTH);
+            ui.heading("Live saves changed outside the manager");
+            ui.label(format!(
+                "Save set `{save_set}` last left a different live save state. Continuing \
+                 preserves the current live saves as an external revision, then materializes \
+                 the set and restores the live state after the game exits."
+            ));
+            egui::ScrollArea::vertical()
+                .max_height(CONFIRM_MODAL_MAX_WIDTH)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for line in &changes
+                    {
+                        ui.monospace(line);
+                    }
+                });
+            ui.add_space(DETAIL_ROW_GAP);
+            ui.horizontal(|ui| {
+                if ui.button("Preserve and launch").clicked()
+                {
+                    decided = Some(true);
+                }
+                if ui.button("Cancel").clicked()
+                {
+                    decided = Some(false);
+                }
+            });
+        });
+        if modal.should_close()
+        {
+            decided = Some(false);
+        }
+        match decided
+        {
+            Some(true) =>
+            {
+                if let Some(mut request) = self.pending_managed_launch.take()
+                {
+                    request.accept_external = true;
+                    self.start_managed_launch(ctx, request);
+                }
+            }
+            Some(false) => self.pending_managed_launch = None,
             None => {}
         }
     }

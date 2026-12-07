@@ -1,0 +1,1425 @@
+use crate::prelude::*;
+
+/// A save set is an independently managed save progression. It is deliberately
+/// not tied to a mod profile: several profiles may bind the same set, and one
+/// profile may switch between sets.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SaveSetMeta
+{
+    pub(crate) version: u32,
+    pub(crate) name: String,
+    pub(crate) created_unix: u64,
+    pub(crate) updated_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) description: Option<String>,
+    pub(crate) origin: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SaveFileManifest
+{
+    /// Forward-slash path relative to the save root.
+    pub(crate) path: String,
+    pub(crate) sha256: String,
+    pub(crate) bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct SaveRootManifest
+{
+    pub(crate) label: String,
+    pub(crate) files: Vec<SaveFileManifest>,
+    pub(crate) total_bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SaveSetRevision
+{
+    pub(crate) id: String,
+    pub(crate) captured_unix: u64,
+    pub(crate) reason: String,
+    /// `live`, `empty`, `branch`, `external`, `session` or `recovered`.
+    pub(crate) source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) parent: Option<String>,
+    /// A user milestone, for example "Before Mission 12".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) label: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) tags: Vec<String>,
+    pub(crate) roots: Vec<SaveRootManifest>,
+    pub(crate) file_count: usize,
+    pub(crate) total_bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct SaveSetIndex
+{
+    pub(crate) version: u32,
+    pub(crate) name: String,
+    pub(crate) revisions: Vec<SaveSetRevision>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) active: Option<String>,
+    /// The live save roots as this manager left them after the last managed
+    /// session; used to detect changes made outside the manager.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) last_live: Option<Vec<SaveRootManifest>>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveSetSummary
+{
+    pub(crate) name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) description: Option<String>,
+    pub(crate) revisions: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) active: Option<String>,
+    pub(crate) updated_unix: u64,
+}
+
+/// One root passed by the caller, with the label stored in the set.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SaveRootSource<'a>
+{
+    pub(crate) label: &'a str,
+    pub(crate) path: &'a Path,
+}
+
+static NEXT_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn save_sets_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("save-sets");
+}
+
+pub(crate) fn save_set_directory(game_root: &Path, name: &str) -> PathBuf
+{
+    return save_sets_root(game_root).join(safe_name(name));
+}
+
+/// Shared content-addressed object store for every save set.
+pub(crate) fn save_objects_root(game_root: &Path) -> PathBuf
+{
+    return save_sets_root(game_root).join("objects");
+}
+
+fn save_object_path(game_root: &Path, sha256: &str) -> PathBuf
+{
+    return save_objects_root(game_root).join(safe_name(sha256));
+}
+
+/// Store a file once by its SHA-256. The caller already knows the hash from the
+/// manifest; it is verified again after the copy so a changing source cannot
+/// poison the object store.
+fn ensure_save_object(
+    game_root: &Path,
+    source: &Path,
+    sha256: &str,
+) -> Result<(), AppError>
+{
+    let object = save_object_path(game_root, sha256);
+    if object.is_file()
+    {
+        return Ok(());
+    }
+    if !source.is_file()
+    {
+        return Err(AppError::Usage(format!(
+            "save source is missing: {}",
+            source.display()
+        )));
+    }
+    fs::create_dir_all(save_objects_root(game_root))?;
+    copy_file_atomic(source, &object)?;
+    let actual = sha256_file(&object)?;
+    if actual != sha256
+    {
+        let _ = fs::remove_file(&object);
+        return Err(AppError::Tool(format!(
+            "save object hash mismatch for {} (expected {sha256}, found {actual})",
+            source.display()
+        )));
+    }
+    return Ok(());
+}
+
+fn ensure_objects_from_manifest(
+    game_root: &Path,
+    manifest: &SaveRootManifest,
+    source_root: &Path,
+) -> Result<(), AppError>
+{
+    for file in &manifest.files
+    {
+        if !manifest_path_is_safe(&file.path)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe save path in manifest: {}",
+                file.path
+            )));
+        }
+        ensure_save_object(game_root, &source_root.join(&file.path), &file.sha256)?;
+    }
+    return Ok(());
+}
+
+pub(crate) fn revision_directory(game_root: &Path, set: &str, revision: &str) -> PathBuf
+{
+    return save_set_directory(game_root, set)
+        .join("revisions")
+        .join(safe_name(revision));
+}
+
+fn index_path(game_root: &Path, name: &str) -> PathBuf
+{
+    return save_set_directory(game_root, name).join("index.json");
+}
+
+fn meta_path(game_root: &Path, name: &str) -> PathBuf
+{
+    return save_set_directory(game_root, name).join("set.json");
+}
+
+pub(crate) fn read_save_set_index(
+    game_root: &Path,
+    name: &str,
+) -> Result<SaveSetIndex, AppError>
+{
+    let path = index_path(game_root, name);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read save-set index {}", path.display()))?;
+    return serde_json::from_str(&text).map_err(|err| {
+        AppError::Usage(format!("invalid save-set index {}: {err}", path.display()))
+    });
+}
+
+pub(crate) fn write_save_set_index(
+    game_root: &Path,
+    index: &SaveSetIndex,
+) -> Result<(), AppError>
+{
+    let path = index_path(game_root, &index.name);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(index)
+        .map_err(|err| AppError::Tool(format!("serialize save-set index: {err}")))?;
+    return write_text_atomic(&path, &format!("{text}\n"));
+}
+
+fn read_meta(game_root: &Path, name: &str) -> Result<SaveSetMeta, AppError>
+{
+    let path = meta_path(game_root, name);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read save-set metadata {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid save-set metadata: {err}")));
+}
+
+fn write_meta(game_root: &Path, meta: &SaveSetMeta) -> Result<(), AppError>
+{
+    let path = meta_path(game_root, &meta.name);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(meta)
+        .map_err(|err| AppError::Tool(format!("serialize save-set metadata: {err}")))?;
+    return write_text_atomic(&path, &format!("{text}\n"));
+}
+
+pub(crate) fn save_set_exists(game_root: &Path, name: &str) -> bool
+{
+    return index_path(game_root, name).is_file();
+}
+
+pub(crate) fn list_save_sets(
+    game_root: &Path,
+) -> Result<Vec<SaveSetSummary>, AppError>
+{
+    let root = save_sets_root(game_root);
+    let Ok(entries) = fs::read_dir(&root) else {
+        return Ok(Vec::new());
+    };
+    let mut sets = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_dir()
+        {
+            continue;
+        }
+        let index_path = path.join("index.json");
+        let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES) else {
+            continue;
+        };
+        let Ok(index) = serde_json::from_str::<SaveSetIndex>(&text) else {
+            continue;
+        };
+        let meta = read_meta(game_root, &index.name).ok();
+        sets.push(SaveSetSummary {
+            name: index.name.clone(),
+            description: meta.and_then(|meta| meta.description),
+            revisions: index.revisions.len(),
+            active: index.active.clone(),
+            updated_unix: index
+                .revisions
+                .last()
+                .map(|revision| revision.captured_unix)
+                .unwrap_or(0),
+        });
+    }
+    sets.sort_by(|left, right| left.name.cmp(&right.name));
+    return Ok(sets);
+}
+
+pub(crate) fn find_revision<'a>(
+    index: &'a SaveSetIndex,
+    revision: Option<&str>,
+) -> Option<&'a SaveSetRevision>
+{
+    let id = match revision
+    {
+        Some(id) => id,
+        None => index.active.as_deref()?,
+    };
+    return index.revisions.iter().find(|entry| entry.id == id);
+}
+
+fn unique_suffix() -> String
+{
+    let sequence = NEXT_REVISION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.subsec_nanos())
+        .unwrap_or(0);
+    return format!("{}-{}-{}", std::process::id(), nanos, sequence);
+}
+
+fn revision_id() -> String
+{
+    return format!("rev-{}-{}", unix_now(), unique_suffix());
+}
+
+/// Build a manifest of every file under `root`. Missing roots yield an empty
+/// manifest so a set can still be created before the game has written saves.
+pub(crate) fn manifest_for_root(
+    root: &Path,
+    label: &str,
+) -> Result<SaveRootManifest, AppError>
+{
+    let mut files = Vec::new();
+    let mut total_bytes = 0u64;
+    if root.is_dir()
+    {
+        for file in collect_files_recursive(root)?
+        {
+            let Ok(relative) = file.strip_prefix(root) else {
+                continue;
+            };
+            let path = normalize_path(&relative.to_string_lossy());
+            if path.is_empty()
+            {
+                continue;
+            }
+            let bytes = fs::metadata(&file)
+                .with_context(|| format!("read metadata {}", file.display()))?
+                .len();
+            let sha256 = sha256_file(&file)?;
+            total_bytes += bytes;
+            files.push(SaveFileManifest {
+                path,
+                sha256,
+                bytes,
+            });
+        }
+    }
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    return Ok(SaveRootManifest {
+        label: label.to_string(),
+        files,
+        total_bytes,
+    });
+}
+
+pub(crate) fn manifest_for_roots(
+    roots: &[SaveRootSource<'_>],
+) -> Result<Vec<SaveRootManifest>, AppError>
+{
+    let mut manifests = Vec::new();
+    for root in roots
+    {
+        manifests.push(manifest_for_root(root.path, root.label)?);
+    }
+    return Ok(manifests);
+}
+
+fn manifest_path_is_safe(path: &str) -> bool
+{
+    if path.trim().is_empty()
+    {
+        return false;
+    }
+    let candidate = Path::new(path);
+    if candidate.is_absolute()
+    {
+        return false;
+    }
+    return !candidate
+        .components()
+        .any(|component| matches!(component, std::path::Component::ParentDir));
+}
+
+/// Copy the files a manifest names from `root` into `target`. Used for capture
+/// and session snapshots; never writes to `root`.
+pub(crate) fn copy_manifest_files(
+    root: &Path,
+    manifest: &SaveRootManifest,
+    target: &Path,
+) -> Result<(), AppError>
+{
+    for file in &manifest.files
+    {
+        if !manifest_path_is_safe(&file.path)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe save path in manifest: {}",
+                file.path
+            )));
+        }
+        let source = root.join(&file.path);
+        let destination = target.join(&file.path);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        copy_file_atomic(&source, &destination)?;
+    }
+    return Ok(());
+}
+
+/// Make `root` match the manifest: remove files the manifest does not name,
+/// then copy every named file from `source_for` and verify its hash. Only files
+/// are touched; unrelated directories are left in place and empty ones are not
+/// removed.
+pub(crate) fn replace_root_from_sources(
+    root: &Path,
+    manifest: &SaveRootManifest,
+    source_for: impl Fn(&SaveFileManifest) -> PathBuf,
+) -> Result<usize, AppError>
+{
+    let keep: BTreeSet<&str> = manifest.files.iter().map(|file| file.path.as_str()).collect();
+    if root.is_dir()
+    {
+        for file in collect_files_recursive(root)?
+        {
+            let Ok(relative) = file.strip_prefix(root) else {
+                continue;
+            };
+            let path = normalize_path(&relative.to_string_lossy());
+            if keep.contains(path.as_str())
+            {
+                continue;
+            }
+            fs::remove_file(&file)
+                .with_context(|| format!("remove {}", file.display()))?;
+        }
+    }
+    else
+    {
+        fs::create_dir_all(root)?;
+    }
+    let mut restored = 0usize;
+    for file in &manifest.files
+    {
+        if !manifest_path_is_safe(&file.path)
+        {
+            return Err(AppError::Usage(format!(
+                "unsafe save path in manifest: {}",
+                file.path
+            )));
+        }
+        let source = source_for(file);
+        let destination = root.join(&file.path);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        copy_file_atomic(&source, &destination)?;
+        let actual = sha256_file(&destination)?;
+        if actual != file.sha256
+        {
+            return Err(AppError::Tool(format!(
+                "restored save {} does not match its manifest hash",
+                destination.display()
+            )));
+        }
+        restored += 1;
+    }
+    return Ok(restored);
+}
+
+/// Restore a root from a snapshot directory (session pre-images).
+pub(crate) fn replace_root_from_manifest(
+    root: &Path,
+    snapshot_dir: &Path,
+    manifest: &SaveRootManifest,
+) -> Result<usize, AppError>
+{
+    return replace_root_from_sources(root, manifest, |file| {
+        snapshot_dir.join(&file.path)
+    });
+}
+
+/// Human-readable differences between the expected and current manifests.
+pub(crate) fn manifest_differences(
+    expected: &[SaveRootManifest],
+    actual: &[SaveRootManifest],
+) -> Vec<String>
+{
+    let mut differences = Vec::new();
+    for (index, expected_root) in expected.iter().enumerate()
+    {
+        let Some(actual_root) = actual.get(index) else {
+            differences.push(format!(
+                "root {} ({}) is missing",
+                index, expected_root.label
+            ));
+            continue;
+        };
+        let expected_files: BTreeMap<&str, &str> = expected_root
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file.sha256.as_str()))
+            .collect();
+        let actual_files: BTreeMap<&str, &str> = actual_root
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file.sha256.as_str()))
+            .collect();
+        for path in expected_files.keys()
+        {
+            match actual_files.get(path)
+            {
+                None => differences.push(format!(
+                    "{}: removed outside the manager",
+                    path
+                )),
+                Some(sha256) if *sha256 != expected_files[path] => differences.push(format!(
+                    "{}: changed outside the manager",
+                    path
+                )),
+                _ => {}
+            }
+        }
+        for path in actual_files.keys()
+        {
+            if !expected_files.contains_key(path)
+            {
+                differences.push(format!(
+                    "{}: added outside the manager",
+                    path
+                ));
+            }
+        }
+    }
+    for (index, actual_root) in actual.iter().enumerate().skip(expected.len())
+    {
+        differences.push(format!(
+            "root {} ({}) was not part of the set",
+            index, actual_root.label
+        ));
+    }
+    return differences;
+}
+
+pub(crate) fn revision_exists(game_root: &Path, set: &str, revision: &str) -> bool
+{
+    return revision_directory(game_root, set, revision)
+        .join("revision.json")
+        .is_file();
+}
+
+/// Store manifests and copied files as a revision directory.
+fn store_revision(
+    game_root: &Path,
+    set: &str,
+    revision: &SaveSetRevision,
+    manifests: &[SaveRootManifest],
+    sources: Option<&[SaveRootSource<'_>]>,
+    copy_from: Option<&Path>,
+) -> Result<(), AppError>
+{
+    let directory = revision_directory(game_root, set, &revision.id);
+    if directory.exists()
+    {
+        return Err(AppError::Tool(format!(
+            "save revision directory already exists: {}",
+            directory.display()
+        )));
+    }
+    fs::create_dir_all(&directory)?;
+    if let Some(copy_from) = copy_from
+    {
+        // Branches share the object store. Legacy revisions keep their files
+        // under roots/; fold them into objects while branching.
+        for (index, manifest) in manifests.iter().enumerate()
+        {
+            ensure_objects_from_manifest(
+                game_root,
+                manifest,
+                &copy_from.join("roots").join(index.to_string()),
+            )?;
+        }
+    }
+    else if let Some(sources) = sources
+    {
+        for (index, manifest) in manifests.iter().enumerate()
+        {
+            let Some(source) = sources.get(index) else {
+                continue;
+            };
+            ensure_objects_from_manifest(game_root, manifest, source.path)?;
+        }
+    }
+    let text = serde_json::to_string_pretty(revision)
+        .map_err(|err| AppError::Tool(format!("serialize save-set revision: {err}")))?;
+    write_text_atomic(&directory.join("revision.json"), &format!("{text}\n"))?;
+    return Ok(());
+}
+
+fn revision_from_roots(
+    roots: &[SaveRootManifest],
+    reason: &str,
+    source: &str,
+    parent: Option<String>,
+) -> SaveSetRevision
+{
+    let file_count = roots.iter().map(|root| root.files.len()).sum();
+    let total_bytes = roots.iter().map(|root| root.total_bytes).sum();
+    return SaveSetRevision {
+        id: revision_id(),
+        captured_unix: unix_now(),
+        reason: reason.to_string(),
+        source: source.to_string(),
+        parent,
+        label: None,
+        tags: Vec::new(),
+        roots: roots.to_vec(),
+        file_count,
+        total_bytes,
+    };
+}
+
+pub(crate) enum NewSaveSetSource<'a>
+{
+    Live(&'a [SaveRootSource<'a>]),
+    Empty(&'a [SaveRootSource<'a>]),
+    FromSet { set: &'a str, revision: Option<&'a str> },
+}
+
+pub(crate) fn create_save_set(
+    game_root: &Path,
+    name: &str,
+    description: Option<&str>,
+    source: NewSaveSetSource<'_>,
+) -> Result<SaveSetSummary, AppError>
+{
+    let name = safe_name(name);
+    if name.is_empty()
+    {
+        return Err(AppError::Usage("save-set name is empty".to_string()));
+    }
+    if name.eq_ignore_ascii_case("objects")
+    {
+        return Err(AppError::Usage(
+            "`objects` is reserved for the shared save object store".to_string(),
+        ));
+    }
+    if save_set_exists(game_root, &name)
+    {
+        return Err(AppError::Usage(format!(
+            "save set `{name}` already exists"
+        )));
+    }
+    ensure_state(game_root)?;
+    let mut index = SaveSetIndex {
+        version: 1,
+        name: name.clone(),
+        revisions: Vec::new(),
+        active: None,
+        last_live: None,
+    };
+    let origin;
+    match source
+    {
+        NewSaveSetSource::Live(roots) =>
+        {
+            origin = "live";
+            let manifests = manifest_for_roots(roots)?;
+            let revision = revision_from_roots(
+                &manifests,
+                "created from live saves",
+                "live",
+                None,
+            );
+            store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
+            index.active = Some(revision.id.clone());
+            index.revisions.push(revision);
+            index.last_live = Some(manifests);
+        }
+        NewSaveSetSource::Empty(roots) =>
+        {
+            origin = "empty";
+            let manifests = roots
+                .iter()
+                .map(|root| SaveRootManifest {
+                    label: root.label.to_string(),
+                    files: Vec::new(),
+                    total_bytes: 0,
+                })
+                .collect::<Vec<_>>();
+            let revision = revision_from_roots(
+                &manifests,
+                "created empty",
+                "empty",
+                None,
+            );
+            store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
+            index.active = Some(revision.id.clone());
+            index.revisions.push(revision);
+            index.last_live = Some(manifests);
+        }
+        NewSaveSetSource::FromSet { set, revision } =>
+        {
+            origin = "branch";
+            let source_index = read_save_set_index(game_root, set)?;
+            let Some(source_revision) = find_revision(&source_index, revision) else {
+                return Err(AppError::Usage(format!(
+                    "save set `{set}` has no revision `{}`",
+                    revision.unwrap_or("(active)")
+                )));
+            };
+            let source_directory = revision_directory(game_root, set, &source_revision.id);
+            let mut branched = source_revision.clone();
+            branched.id = revision_id();
+            branched.captured_unix = unix_now();
+            branched.reason = format!("branched from {set}/{}", source_revision.id);
+            branched.source = "branch".to_string();
+            branched.parent = Some(source_revision.id.clone());
+            branched.label = None;
+            branched.tags.clear();
+            store_revision(
+                game_root,
+                &name,
+                &branched,
+                &branched.roots,
+                None,
+                Some(&source_directory),
+            )?;
+            index.active = Some(branched.id.clone());
+            index.revisions.push(branched);
+        }
+    }
+    index.version = 1;
+    write_save_set_index(game_root, &index)?;
+    let now = unix_now();
+    write_meta(
+        game_root,
+        &SaveSetMeta {
+            version: 1,
+            name: name.clone(),
+            created_unix: now,
+            updated_unix: now,
+            description: description.map(str::to_string),
+            origin: origin.to_string(),
+        },
+    )?;
+    return read_summary(game_root, &name);
+}
+
+fn read_summary(game_root: &Path, name: &str) -> Result<SaveSetSummary, AppError>
+{
+    let index = read_save_set_index(game_root, name)?;
+    let meta = read_meta(game_root, name)?;
+    return Ok(SaveSetSummary {
+        name: index.name,
+        description: meta.description,
+        revisions: index.revisions.len(),
+        active: index.active,
+        updated_unix: meta.updated_unix,
+    });
+}
+
+pub(crate) fn capture_save_set(
+    game_root: &Path,
+    name: &str,
+    roots: &[SaveRootSource<'_>],
+    reason: &str,
+    source: &str,
+    make_active: bool,
+) -> Result<SaveSetRevision, AppError>
+{
+    let mut index = read_save_set_index(game_root, name)?;
+    let manifests = manifest_for_roots(roots)?;
+    let parent = index.active.clone();
+    let revision = revision_from_roots(&manifests, reason, source, parent);
+    store_revision(game_root, name, &revision, &manifests, Some(roots), None)?;
+    if make_active
+    {
+        index.active = Some(revision.id.clone());
+    }
+    index.revisions.push(revision.clone());
+    write_save_set_index(game_root, &index)?;
+    let mut meta = read_meta(game_root, name)?;
+    meta.updated_unix = unix_now();
+    write_meta(game_root, &meta)?;
+    return Ok(revision);
+}
+
+/// Import a directory (for example a snapshot produced by a runtime hook, an
+/// emulator save state or a manual export) as a revision of a set. The source
+/// label is recorded so later tooling can tell provenance apart.
+pub(crate) struct ImportSaveRevision<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) save_set: &'a str,
+    pub(crate) source_root: &'a Path,
+    pub(crate) reason: &'a str,
+    pub(crate) source_label: &'a str,
+    pub(crate) label: Option<&'a str>,
+    pub(crate) tags: &'a [String],
+    pub(crate) make_active: bool,
+}
+
+pub(crate) fn import_save_revision(
+    request: ImportSaveRevision<'_>,
+) -> Result<SaveSetRevision, AppError>
+{
+    if !request.source_root.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "save import source is not a directory: {}",
+            request.source_root.display()
+        )));
+    }
+    let roots = [SaveRootSource {
+        label: "imported",
+        path: request.source_root,
+    }];
+    let mut index = read_save_set_index(request.game_root, request.save_set)?;
+    let manifests = manifest_for_roots(&roots)?;
+    let parent = index.active.clone();
+    let mut revision = revision_from_roots(
+        &manifests,
+        request.reason,
+        request.source_label,
+        parent,
+    );
+    if let Some(label) = request
+        .label
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+    {
+        revision.label = Some(label.to_string());
+    }
+    for tag in request
+        .tags
+        .iter()
+        .map(|tag| tag.trim())
+        .filter(|tag| !tag.is_empty())
+    {
+        if !revision.tags.iter().any(|existing| existing == tag)
+        {
+            revision.tags.push(tag.to_string());
+        }
+    }
+    store_revision(
+        request.game_root,
+        request.save_set,
+        &revision,
+        &manifests,
+        Some(&roots),
+        None,
+    )?;
+    if request.make_active
+    {
+        index.active = Some(revision.id.clone());
+    }
+    index.revisions.push(revision.clone());
+    write_save_set_index(request.game_root, &index)?;
+    let mut meta = read_meta(request.game_root, request.save_set)?;
+    meta.updated_unix = unix_now();
+    write_meta(request.game_root, &meta)?;
+    return Ok(revision);
+}
+
+/// Annotate a revision with a manual milestone label and/or tags. This is the
+/// foundation for mission-attempt history: labels are user-authored metadata,
+/// not inferred semantics.
+pub(crate) fn label_save_revision(
+    game_root: &Path,
+    set: &str,
+    revision_id: &str,
+    label: Option<&str>,
+    tags: &[String],
+    clear: bool,
+) -> Result<SaveSetRevision, AppError>
+{
+    let mut index = read_save_set_index(game_root, set)?;
+    let Some(revision) = index
+        .revisions
+        .iter_mut()
+        .find(|revision| revision.id == revision_id)
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "save set `{set}` has no revision `{revision_id}`"
+        )));
+    };
+    if clear
+    {
+        revision.label = None;
+        revision.tags.clear();
+    }
+    else
+    {
+        if let Some(label) = label.map(str::trim).filter(|label| !label.is_empty())
+        {
+            revision.label = Some(label.to_string());
+        }
+        for tag in tags.iter().map(|tag| tag.trim()).filter(|tag| !tag.is_empty())
+        {
+            if !revision.tags.iter().any(|existing| existing == tag)
+            {
+                revision.tags.push(tag.to_string());
+            }
+        }
+    }
+    let updated = revision.clone();
+    write_save_set_index(game_root, &index)?;
+    // Keep the per-revision copy in sync; the index remains the authority.
+    let revision_path = revision_directory(game_root, set, revision_id).join("revision.json");
+    if revision_path.is_file()
+    {
+        let text = serde_json::to_string_pretty(&updated)
+            .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
+        write_text_atomic(&revision_path, &format!("{text}\n"))?;
+    }
+    return Ok(updated);
+}
+
+/// Materialize one revision into the live roots. The caller owns the
+/// pre-session snapshot and restoration.
+pub(crate) fn materialize_revision(
+    game_root: &Path,
+    name: &str,
+    revision_id: &str,
+    roots: &[SaveRootSource<'_>],
+) -> Result<usize, AppError>
+{
+    let index = read_save_set_index(game_root, name)?;
+    let Some(revision) = index.revisions.iter().find(|entry| entry.id == revision_id) else {
+        return Err(AppError::Usage(format!(
+            "save set `{name}` has no revision `{revision_id}`"
+        )));
+    };
+    if revision.roots.len() != roots.len()
+    {
+        return Err(AppError::Usage(format!(
+            "revision `{revision_id}` has {} root(s) but {} were provided",
+            revision.roots.len(),
+            roots.len()
+        )));
+    }
+    let directory = revision_directory(game_root, name, revision_id);
+    let mut restored = 0usize;
+    for (index, root) in roots.iter().enumerate()
+    {
+        let manifest = &revision.roots[index];
+        let legacy = directory.join("roots").join(index.to_string());
+        restored += replace_root_from_sources(root.path, manifest, |file| {
+            let object = save_object_path(game_root, &file.sha256);
+            if object.is_file()
+            {
+                return object;
+            }
+            // A revision written before the object store keeps its files under
+            // roots/.
+            return legacy.join(&file.path);
+        })?;
+    }
+    return Ok(restored);
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveObjectGcReport
+{
+    pub(crate) objects: usize,
+    pub(crate) bytes: u64,
+    pub(crate) removed: usize,
+    pub(crate) dry_run: bool,
+}
+
+/// Remove objects no revision references, moving them to the manager trash.
+pub(crate) fn prune_save_objects(
+    game_root: &Path,
+    dry_run: bool,
+) -> Result<SaveObjectGcReport, AppError>
+{
+    let mut used = BTreeSet::new();
+    if let Ok(entries) = fs::read_dir(save_sets_root(game_root))
+    {
+        for entry in entries.flatten()
+        {
+            let path = entry.path();
+            if !path.is_dir()
+                || path.file_name().and_then(OsStr::to_str) == Some("objects")
+            {
+                continue;
+            }
+            let index_path = path.join("index.json");
+            let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES) else {
+                continue;
+            };
+            let Ok(index) = serde_json::from_str::<SaveSetIndex>(&text) else {
+                continue;
+            };
+            for revision in index.revisions
+            {
+                for manifest in revision.roots
+                {
+                    for file in manifest.files
+                    {
+                        // Object file names are `safe_name(sha256)`.
+                        used.insert(safe_name(&file.sha256));
+                    }
+                }
+            }
+        }
+    }
+    let objects_root = save_objects_root(game_root);
+    let mut objects = 0usize;
+    let mut bytes = 0u64;
+    let mut unused = Vec::new();
+    if let Ok(entries) = fs::read_dir(&objects_root)
+    {
+        for entry in entries.flatten()
+        {
+            let path = entry.path();
+            if !path.is_file()
+            {
+                continue;
+            }
+            objects += 1;
+            let name = path
+                .file_name()
+                .and_then(OsStr::to_str)
+                .unwrap_or("")
+                .to_string();
+            if used.contains(&name)
+            {
+                continue;
+            }
+            bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+            unused.push(path);
+        }
+    }
+    let removed = if dry_run || unused.is_empty()
+    {
+        0
+    }
+    else
+    {
+        super::trash::move_paths_to_trash(game_root, "save-objects", &unused)?;
+        unused.len()
+    };
+    return Ok(SaveObjectGcReport {
+        objects,
+        bytes,
+        removed,
+        dry_run,
+    });
+}
+
+pub(crate) fn profile_save_set(profile: &ProfileJson) -> Option<String>
+{
+    return profile
+        .extra
+        .get("save_set")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .filter(|name| !name.trim().is_empty());
+}
+
+pub(crate) fn set_profile_save_set(
+    game_root: &Path,
+    profile_name: &str,
+    set: Option<&str>,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    match set
+    {
+        Some(set) =>
+        {
+            profile.extra.insert(
+                "save_set".to_string(),
+                serde_json::Value::String(safe_name(set)),
+            );
+        }
+        None =>
+        {
+            profile.extra.remove("save_set");
+        }
+    }
+    return write_profile_json(game_root, &profile);
+}
+
+pub(crate) fn branch_save_set(
+    game_root: &Path,
+    from: &str,
+    revision: &str,
+    new_name: &str,
+    description: Option<&str>,
+) -> Result<SaveSetSummary, AppError>
+{
+    return create_save_set(
+        game_root,
+        new_name,
+        description,
+        NewSaveSetSource::FromSet {
+            set: from,
+            revision: Some(revision),
+        },
+    );
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    fn fixture() -> PathBuf
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-save-sets-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+
+    fn write_save(root: &Path, name: &str, body: &[u8])
+    {
+        fs::create_dir_all(root).expect("create save root");
+        fs::write(root.join(name), body).expect("write save");
+    }
+
+    #[test]
+    fn creates_captures_and_materializes_a_set()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        write_save(&live, "GTASAsf2.b", b"two");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let created = create_save_set(
+            &root,
+            "main",
+            Some("main campaign"),
+            NewSaveSetSource::Live(&roots),
+        )
+        .expect("create");
+        assert_eq!(created.revisions, 1);
+
+        // A capture reflects a deletion but the old revision keeps the file.
+        fs::remove_file(live.join("GTASAsf2.b")).expect("delete save");
+        write_save(&live, "GTASAsf1.b", b"one-updated");
+        let captured = capture_save_set(&root, "main", &roots, "after a session", "session", true)
+            .expect("capture");
+        assert_eq!(captured.file_count, 1);
+        let index = read_save_set_index(&root, "main").expect("index");
+        let first = &index.revisions[0];
+        assert_eq!(first.file_count, 2);
+        // Content lives in the shared object store, not per-revision copies.
+        assert!(save_objects_root(&root).is_dir());
+        assert!(!revision_directory(&root, "main", &first.id)
+            .join("roots")
+            .exists());
+
+        // Materialize the first revision into a different root.
+        let target = root.join("target");
+        let target_roots = [SaveRootSource {
+            label: "saves",
+            path: &target,
+        }];
+        materialize_revision(&root, "main", &first.id, &target_roots).expect("materialize");
+        assert_eq!(fs::read(target.join("GTASAsf2.b")).expect("read"), b"two");
+        assert_eq!(fs::read(target.join("GTASAsf1.b")).expect("read"), b"one");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn supports_multiple_roots()
+    {
+        let root = fixture();
+        let first = root.join("first");
+        let second = root.join("second");
+        write_save(&first, "a.save", b"one");
+        write_save(&second, "b.save", b"two");
+        let roots = [
+            SaveRootSource {
+                label: "first",
+                path: &first,
+            },
+            SaveRootSource {
+                label: "second",
+                path: &second,
+            },
+        ];
+        create_save_set(&root, "pair", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "pair").expect("index");
+        let active = find_revision(&index, None).expect("active");
+        assert_eq!(active.roots.len(), 2);
+        assert_eq!(active.roots[0].label, "first");
+        assert_eq!(active.roots[1].label, "second");
+
+        let target_first = root.join("target-first");
+        let target_second = root.join("target-second");
+        let targets = [
+            SaveRootSource {
+                label: "first",
+                path: &target_first,
+            },
+            SaveRootSource {
+                label: "second",
+                path: &target_second,
+            },
+        ];
+        materialize_revision(&root, "pair", &active.id, &targets).expect("materialize");
+        assert_eq!(fs::read(target_first.join("a.save")).expect("read"), b"one");
+        assert_eq!(fs::read(target_second.join("b.save")).expect("read"), b"two");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn identical_files_share_an_object_and_gc_keeps_referenced_objects()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "a.save", b"same");
+        write_save(&live, "b.save", b"same");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let object_count = fs::read_dir(save_objects_root(&root))
+            .expect("objects")
+            .count();
+        assert_eq!(object_count, 1);
+
+        // An unreferenced object is reported and removed; the used one stays.
+        let orphan = save_object_path(&root, "deadbeef");
+        fs::write(&orphan, b"orphan").expect("orphan");
+        let dry = prune_save_objects(&root, true).expect("dry run");
+        assert_eq!(dry.removed, 0);
+        assert_eq!(dry.objects, 2);
+        let pruned = prune_save_objects(&root, false).expect("prune");
+        assert_eq!(pruned.removed, 1);
+        assert!(!orphan.exists());
+        let remaining = fs::read_dir(save_objects_root(&root))
+            .expect("objects")
+            .count();
+        assert_eq!(remaining, 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn imports_a_runtime_snapshot_as_a_labelled_revision()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"live");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let snapshot = root.join("runtime-snapshot");
+        fs::create_dir_all(&snapshot).expect("snapshot");
+        fs::write(snapshot.join("GTASAsf1.b"), b"checkpoint").expect("file");
+        let imported = import_save_revision(ImportSaveRevision {
+            game_root: &root,
+            save_set: "main",
+            source_root: &snapshot,
+            reason: "runtime checkpoint",
+            source_label: "runtime",
+            label: Some("Before Mission 12"),
+            tags: &["checkpoint".to_string()],
+            make_active: true,
+        })
+        .expect("import");
+        assert_eq!(imported.source, "runtime");
+        assert_eq!(imported.label.as_deref(), Some("Before Mission 12"));
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(index.active.as_deref(), Some(imported.id.as_str()));
+
+        let target = root.join("target");
+        let targets = [SaveRootSource {
+            label: "saves",
+            path: &target,
+        }];
+        materialize_revision(&root, "main", &imported.id, &targets).expect("materialize");
+        assert_eq!(fs::read(target.join("GTASAsf1.b")).expect("read"), b"checkpoint");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn materializes_a_legacy_revision_that_predates_the_object_store()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"legacy");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "main").expect("index");
+        let revision = index.revisions[0].clone();
+        // Simulate an older revision: files under roots/, no object.
+        let object = save_object_path(&root, &revision.roots[0].files[0].sha256);
+        fs::remove_file(&object).expect("remove object");
+        let legacy = revision_directory(&root, "main", &revision.id)
+            .join("roots")
+            .join("0");
+        fs::create_dir_all(&legacy).expect("legacy dir");
+        fs::write(legacy.join("GTASAsf1.b"), b"legacy").expect("legacy file");
+        let target = root.join("target");
+        let targets = [SaveRootSource {
+            label: "saves",
+            path: &target,
+        }];
+        materialize_revision(&root, "main", &revision.id, &targets).expect("materialize");
+        assert_eq!(
+            fs::read(target.join("GTASAsf1.b")).expect("read"),
+            b"legacy"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn revision_labels_are_user_metadata_and_do_not_follow_branches()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "main").expect("index");
+        let revision = index.active.clone().expect("active");
+        let labelled = label_save_revision(
+            &root,
+            "main",
+            &revision,
+            Some("Before Mission 12"),
+            &["mission".to_string(), "checkpoint".to_string()],
+            false,
+        )
+        .expect("label");
+        assert_eq!(labelled.label.as_deref(), Some("Before Mission 12"));
+        assert_eq!(labelled.tags, vec!["mission", "checkpoint"]);
+        branch_save_set(&root, "main", &revision, "branch", None).expect("branch");
+        let branch = read_save_set_index(&root, "branch").expect("branch index");
+        assert!(branch.revisions[0].label.is_none());
+        assert!(branch.revisions[0].tags.is_empty());
+        let cleared = label_save_revision(&root, "main", &revision, None, &[], true)
+            .expect("clear");
+        assert!(cleared.label.is_none());
+        assert!(cleared.tags.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn profiles_share_a_set_and_can_bind_another()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("main");
+        create_save_set(&root, "alt", None, NewSaveSetSource::Live(&roots)).expect("alt");
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        for name in ["p1", "p2"]
+        {
+            fs::write(
+                profiles.join(format!("{name}.json")),
+                format!(r#"{{"version":1,"name":"{name}","mods":[]}}"#),
+            )
+            .expect("write profile");
+        }
+        set_profile_save_set(&root, "p1", Some("main")).expect("bind p1");
+        set_profile_save_set(&root, "p2", Some("main")).expect("bind p2");
+        let p1 = read_profile_json(&profiles.join("p1.json")).expect("read p1");
+        let p2 = read_profile_json(&profiles.join("p2.json")).expect("read p2");
+        assert_eq!(profile_save_set(&p1).as_deref(), Some("main"));
+        assert_eq!(profile_save_set(&p2).as_deref(), Some("main"));
+        // One profile can switch sets without affecting the other.
+        set_profile_save_set(&root, "p1", Some("alt")).expect("rebind");
+        let p1 = read_profile_json(&profiles.join("p1.json")).expect("read p1");
+        let p2 = read_profile_json(&profiles.join("p2.json")).expect("read p2");
+        assert_eq!(profile_save_set(&p1).as_deref(), Some("alt"));
+        assert_eq!(profile_save_set(&p2).as_deref(), Some("main"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn branches_a_revision_and_reports_external_differences()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "main").expect("index");
+        let revision = index.active.clone().expect("active");
+        branch_save_set(&root, "main", &revision, "branch", None).expect("branch");
+        let branch = read_save_set_index(&root, "branch").expect("branch index");
+        assert_eq!(branch.revisions.len(), 1);
+        assert_eq!(branch.revisions[0].source, "branch");
+        assert_eq!(branch.revisions[0].parent.as_deref(), Some(revision.as_str()));
+
+        write_save(&live, "GTASAsf1.b", b"changed-outside");
+        write_save(&live, "GTASAsf9.b", b"new-outside");
+        let expected = index.last_live.expect("last live");
+        let actual = manifest_for_roots(&roots).expect("actual");
+        let differences = manifest_differences(&expected, &actual);
+        assert!(differences.iter().any(|line| line.contains("changed outside")));
+        assert!(differences.iter().any(|line| line.contains("added outside")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

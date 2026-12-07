@@ -268,11 +268,17 @@ sa-mod-manager vfs status [--json]
 ```
 
 The provider is resolved from `SA_MOD_MANAGER_VFS_PROVIDER` or, by default,
-`%APPDATA%\sa-mod-manager\providers\samm-vfs-usvfs.dll`. No implicit DLL search
+`%APPDATA%\sa-mod-manager\providers\samm-vfs-usvfs.dll`. `vfs plan [profile]`
+shows the ordered directory mounts a provider would receive (the mods' enabled
+install roots, load order and root overrides) plus any file-level overlays,
+without mounting or launching anything. No implicit DLL search
 path is used and nothing is loaded from the game directory. `vfs status` checks
-the file exists, loads it, and verifies the exported ABI version; a mismatch or
-a missing export is reported. The provider scaffold and ABI are in
-`F:\repos\samm-vfs-usvfs`; mount/launch integration is the remaining step.
+the file exists, loads it, verifies the exported ABI version (2) and reads the
+provider's capability mask. Discovery, loading and ABI negotiation are reported
+separately from `mount_supported` and `launch_supported`; the current provider
+scaffold reports both false, so a successful status is not VFS isolation. The
+provider and ABI are in `F:\repos\samm-vfs-usvfs`; the capability contract is
+implementation-independent so another VFS provider can implement it.
 
 ## Security notes
 

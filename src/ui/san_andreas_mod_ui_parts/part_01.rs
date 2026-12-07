@@ -141,6 +141,8 @@ pub(super) struct UiInputs
     pub(super) save_root_input: String,
     pub(super) save_backup_dir_input: String,
     pub(super) save_retention_input: String,
+    /// Name for a new save set created from the current live saves.
+    pub(super) new_save_set: String,
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
     /// Profile-patch editor: target path, operation and its arguments.
@@ -183,6 +185,25 @@ pub(super) struct UiContentView
     pub(super) search: String,
     pub(super) conflicts_only: bool,
 }
+/// A managed isolated launch waiting on the user's decision about live saves
+/// changed outside the manager.
+pub(super) struct ManagedLaunchRequest
+{
+    pub(super) profile: String,
+    pub(super) save_set: String,
+    pub(super) adapter: Option<String>,
+    pub(super) roots: Vec<(String, PathBuf)>,
+    pub(super) accept_external: bool,
+    pub(super) allow_cloud: bool,
+    pub(super) external_changes: Vec<String>,
+}
+
+pub(super) struct ManagedLaunchReport
+{
+    pub(super) launch: Result<CowLaunchReport, AppError>,
+    pub(super) ended: Result<SaveSessionEnd, AppError>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct UiUpdateBadge
 {
@@ -239,6 +260,17 @@ pub(super) struct SanAndreasModUi
     /// When the last update check was started, for the configured interval.
     pub(super) last_update_check: Option<Instant>,
     pub(super) auto_update_check_started: bool,
+    /// A managed environment launch awaiting confirmation.
+    pub(super) pending_managed_launch: Option<ManagedLaunchRequest>,
+    /// A managed environment launch running off the UI thread.
+    pub(super) managed_launch:
+        Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
+    /// The most recent managed-launch outcome, for the status bar.
+    pub(super) last_managed_launch: Option<String>,
+    /// Recent save sessions and sets for the Health tab.
+    pub(super) save_sessions: Vec<SaveSession>,
+    pub(super) save_sets: Vec<SaveSetSummary>,
+    pub(super) save_sessions_checked: bool,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,
     /// Text inputs for the profile lifecycle actions (copy/rename destinations)
@@ -361,6 +393,7 @@ pub(super) enum ConfirmAction
     RollbackMod { mod_id: String, key: String },
     RollbackUpdateBatch(String),
     DetectUpdateSources,
+    RecoverSaveSessions,
     DeleteEnvironment(String),
 }
 

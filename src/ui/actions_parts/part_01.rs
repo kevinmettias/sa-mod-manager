@@ -17,8 +17,9 @@ use crate::workspace::{ProfileCopyRequest, ProfileModSelection, ProfileRenameReq
 use eframe::egui;
 
 use super::san_andreas_mod_ui::{
-    ActiveRun, ConfirmAction, ModDetailsTab, ModDetailsView, PendingConfirm, PendingRunRecord, PendingRunStatus,
-    ReadmeProposal, ReadmeProposalState, SanAndreasModUi, TaskResult, export_telemetry_summary,
+    ActiveRun, ConfirmAction, ManagedLaunchReport, ManagedLaunchRequest, ModDetailsTab,
+    ModDetailsView, PendingConfirm, PendingRunRecord, PendingRunStatus, ReadmeProposal,
+    ReadmeProposalState, SanAndreasModUi, TaskResult, export_telemetry_summary,
 };
 
 pub(super) enum ContentFocus

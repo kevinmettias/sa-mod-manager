@@ -39,6 +39,9 @@ pub(crate) struct Settings
     update_check_on_start: bool,
     /// Minutes between automatic checks; 0 means checks are on demand only.
     update_check_interval_minutes: u64,
+    /// Recover an interrupted managed save session when the UI starts. Off by
+    /// default because it rewrites live saves (after capturing progress).
+    save_auto_recover: bool,
     /// Optional user dependency catalog that supplements the built-in detection
     /// rules and supplies source URLs/hashes for explicit fetches.
     dependency_catalog: Option<PathBuf>,
@@ -184,6 +187,12 @@ pub(crate) fn update_check_scope() -> &'static str
 pub(crate) fn update_check_on_start() -> bool
 {
     return settings().update_check_on_start;
+}
+
+/// Whether the UI recovers an interrupted managed save session on startup.
+pub(crate) fn save_auto_recover() -> bool
+{
+    return settings().save_auto_recover;
 }
 
 /// The automatic check interval; `None` means checks are on demand only.
@@ -374,6 +383,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "update_check_scope": settings.update_check_scope,
         "update_check_on_start": settings.update_check_on_start,
         "update_check_interval_minutes": settings.update_check_interval_minutes,
+        "save_auto_recover": settings.save_auto_recover,
         "save_policy": {
             "mode": settings.save_backup_mode.label(),
             "save_root": settings.save_root.as_ref().map(|path| path.display().to_string()),
@@ -494,6 +504,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         update_check_scope: Some("library".to_string()),
         update_check_on_start: Some(false),
         update_check_interval_minutes: Some(0),
+        save_auto_recover: Some(false),
     };
     let text = serde_json::to_string_pretty(&example)
         .map_err(|err| AppError::Tool(format!("failed to serialize config: {err}")))?;
@@ -658,6 +669,8 @@ struct SettingsFile
     update_check_on_start: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     update_check_interval_minutes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    save_auto_recover: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]

@@ -230,6 +230,11 @@ impl SanAndreasModUi
         let profile = self.selected_profile.to_owned();
         if self.deployment_mode() == DeploymentMode::Environment
         {
+            if self.selected_profile_save_set().is_some()
+            {
+                self.request_managed_environment_launch(ctx);
+                return;
+            }
             let (built, stale) = self
                 .environment
                 .as_ref()

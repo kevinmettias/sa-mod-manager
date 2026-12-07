@@ -153,6 +153,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .update_check_interval_minutes
         .unwrap_or(0)
         .min(7 * 24 * 60);
+    let save_auto_recover = file.save_auto_recover.unwrap_or(false);
 
     return Settings {
         game_root,
@@ -186,6 +187,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         update_check_scope,
         update_check_on_start,
         update_check_interval_minutes,
+        save_auto_recover,
         dependency_catalog,
         compatibility_rules,
         launcher,
@@ -383,16 +385,19 @@ mod tests
         assert!(!s.update_check_on_start);
         assert_eq!(s.update_check_interval_minutes, 0);
 
+        assert!(!s.save_auto_recover);
         let file = SettingsFile {
             update_check_scope: Some("PROFILE".to_string()),
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
+            save_auto_recover: Some(true),
             ..Default::default()
         };
         let s = resolve_settings(file, empty_environment());
         assert_eq!(s.update_check_scope, "profile");
         assert!(s.update_check_on_start);
         assert_eq!(s.update_check_interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
+        assert!(s.save_auto_recover);
 
         let file = SettingsFile {
             update_check_scope: Some("nonsense".to_string()),
@@ -456,6 +461,7 @@ mod tests
             update_check_scope: Some("profile".to_string()),
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(120),
+            save_auto_recover: Some(true),
         };
         let text = serde_json::to_string_pretty(&example).expect("the test fixture is created before this assertion reads it");
         let parsed: SettingsFile = serde_json::from_str(&text).expect("the test fixture is created before this assertion reads it");

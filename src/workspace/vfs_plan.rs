@@ -1,0 +1,267 @@
+use crate::prelude::*;
+
+/// One directory a VFS provider would overlay: an absolute source directory and
+/// the game-relative directory it must appear at.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct VfsMount
+{
+    pub(crate) mod_id: String,
+    pub(crate) load_order: i32,
+    pub(crate) source: String,
+    pub(crate) target: String,
+    pub(crate) kind: String,
+}
+
+/// A single-file overlay. Directory-only providers (USVFS) need the manager to
+/// stage these, so they are listed separately from directory mounts.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct VfsFile
+{
+    pub(crate) mod_id: String,
+    pub(crate) load_order: i32,
+    pub(crate) source: String,
+    pub(crate) target: String,
+    pub(crate) kind: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct VfsMountPlan
+{
+    pub(crate) profile: String,
+    pub(crate) game_root: String,
+    /// Directory mounts in application order: later mounts win.
+    pub(crate) mounts: Vec<VfsMount>,
+    /// File-level overlays (for example a single `.asi` at the root).
+    pub(crate) files: Vec<VfsFile>,
+    pub(crate) notes: Vec<String>,
+}
+
+/// Compute the overlay plan for a profile independently of any provider. This
+/// is the data a virtual-filesystem engine would hand to a mount API; it does
+/// not mount or launch anything and does not claim isolation.
+pub(crate) fn collect_vfs_mount_plan(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<VfsMountPlan, AppError>
+{
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&profile_path).map_err(|err| {
+        AppError::Usage(format!(
+            "profile `{profile_name}` is not readable: {err}"
+        ))
+    })?;
+    let mut entries: Vec<&ProfileModEntry> = profile
+        .mods
+        .iter()
+        .filter(|entry| entry.enabled)
+        .collect();
+    entries.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    let mut mounts = Vec::new();
+    let mut files = Vec::new();
+    let mut notes = Vec::new();
+    for entry in entries
+    {
+        let config = match read_mod_config_json(&entry.config)
+        {
+            Ok(config) => config,
+            Err(err) =>
+            {
+                notes.push(format!("{}: mod config unreadable ({err})", entry.id));
+                continue;
+            }
+        };
+        let source_base = config
+            .source_root
+            .clone()
+            .filter(|path| path.is_dir())
+            .or_else(|| {
+                config
+                    .package
+                    .is_dir()
+                    .then(|| config.package.clone())
+            });
+        let Some(source_base) = source_base else {
+            if !config.install_roots.is_empty()
+            {
+                notes.push(format!(
+                    "{}: no extracted source tree to mount",
+                    entry.id
+                ));
+            }
+            continue;
+        };
+        let roots = effective_install_roots(&config.install_roots, &entry.root_overrides);
+        if roots.is_empty()
+        {
+            notes.push(format!("{}: no enabled install roots", entry.id));
+            continue;
+        }
+        for root in roots
+        {
+            let source = if root.source.trim().is_empty()
+                || root.source.trim() == "."
+            {
+                source_base.clone()
+            }
+            else
+            {
+                source_base.join(&root.source)
+            };
+            if source.is_file()
+            {
+                let file_name = source
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("");
+                let target = normalize_path(&root.target);
+                // A file root's target is a directory or empty; resolve it to
+                // the actual destination file name.
+                let target = if target.is_empty() || target == "."
+                {
+                    file_name.to_string()
+                }
+                else if target
+                    .to_ascii_lowercase()
+                    .ends_with(&file_name.to_ascii_lowercase())
+                {
+                    target
+                }
+                else
+                {
+                    format!("{target}/{file_name}")
+                };
+                files.push(VfsFile {
+                    mod_id: entry.id.clone(),
+                    load_order: entry.load_order,
+                    source: source.display().to_string(),
+                    target,
+                    kind: root.kind,
+                });
+                continue;
+            }
+            if !source.is_dir()
+            {
+                notes.push(format!(
+                    "{}: source {} does not exist",
+                    entry.id,
+                    source.display()
+                ));
+                continue;
+            }
+            mounts.push(VfsMount {
+                mod_id: entry.id.clone(),
+                load_order: entry.load_order,
+                source: source.display().to_string(),
+                target: normalize_path(&root.target),
+                kind: root.kind,
+            });
+        }
+    }
+    if mounts.is_empty() && files.is_empty()
+    {
+        notes.push("no mountable install roots in this profile".to_string());
+    }
+    return Ok(VfsMountPlan {
+        profile: profile_name.to_string(),
+        game_root: game_root.display().to_string(),
+        mounts,
+        files,
+        notes,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    #[test]
+    fn plans_mounts_in_load_order_and_applies_root_overrides()
+    {
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        let mods = state.join("mods");
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        let mut config_paths = Vec::new();
+        for (id, load_order, target) in [
+            ("first", 10, "data"),
+            ("second", 20, "models"),
+        ]
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("payload")).expect("source");
+            fs::write(source.join("payload").join(format!("{id}.dat")), b"x")
+                .expect("file");
+            if id == "second"
+            {
+                fs::write(source.join("second.asi"), b"asi").expect("file root");
+            }
+            let config_dir = mods.join(id);
+            fs::create_dir_all(&config_dir).expect("config dir");
+            let config_path = config_dir.join("mod.json");
+            fs::write(
+                &config_path,
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","enabled":true,"source_root":{},"install_roots":[{{"source":"payload","target":"{target}","kind":"modloader","enabled":true,"optional":false}}{}]}}"#,
+                    serde_json::to_string(&source).expect("path"),
+                    if id == "second"
+                    {
+                        r#",{"source":"second.asi","target":"second.asi","kind":"asi","enabled":true,"optional":false}"#
+                    }
+                    else
+                    {
+                        ""
+                    }
+                ),
+            )
+            .expect("config");
+            config_paths.push((id, load_order, config_path));
+        }
+        let entries = config_paths
+            .iter()
+            .map(|(id, load_order, config)| {
+                serde_json::json!({
+                    "id": id,
+                    "enabled": true,
+                    "load_order": load_order,
+                    "config": config,
+                })
+            })
+            .collect::<Vec<_>>();
+        fs::write(
+            profiles.join("p.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": entries,
+            }))
+            .expect("profile"),
+        )
+        .expect("write profile");
+        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+        assert_eq!(plan.mounts.len(), 2);
+        assert_eq!(plan.mounts[0].mod_id, "first");
+        assert_eq!(plan.mounts[0].target, "data");
+        assert_eq!(plan.mounts[1].mod_id, "second");
+        assert_eq!(plan.mounts[1].target, "models");
+        assert!(plan.mounts[0].load_order < plan.mounts[1].load_order);
+        assert_eq!(plan.files.len(), 1);
+        assert_eq!(plan.files[0].target, "second.asi");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

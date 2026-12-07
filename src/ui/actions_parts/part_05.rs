@@ -1,3 +1,4 @@
+type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
 
 impl SanAndreasModUi
 {
@@ -786,6 +787,446 @@ impl SanAndreasModUi
                 key: key.to_string(),
             },
         });
+    }
+
+    pub(super) fn refresh_save_sessions(&mut self)
+    {
+        self.save_sessions = list_sessions(&self.game_root());
+        self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
+        self.save_sessions_checked = true;
+    }
+
+    pub(super) fn request_recover_save_sessions(&mut self)
+    {
+        let active = self
+            .save_sessions
+            .iter()
+            .filter(|session| session.state != "finalized")
+            .count();
+        if active == 0
+        {
+            self.status = "no interrupted save session".to_string();
+            return;
+        }
+        self.request_confirm(PendingConfirm {
+            title: "Recover interrupted save session".to_string(),
+            message: format!(
+                "Recover {active} interrupted save session(s)? Progress made in the game is \
+                 captured as a recovered revision, then the pre-session live saves are restored."
+            ),
+            confirm_label: "Recover".to_string(),
+            action: ConfirmAction::RecoverSaveSessions,
+        });
+    }
+
+    pub(super) fn recover_save_sessions_now(&mut self)
+    {
+        match recover_save_sessions(&self.game_root())
+        {
+            Ok(reports) =>
+            {
+                self.status =
+                    format!("recovered {} save session(s)", reports.len());
+                self.last_error = None;
+                self.save_sessions_checked = false;
+                self.refresh_save_sessions();
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn create_save_set_from_live(&mut self)
+    {
+        let name = self.inputs.new_save_set.trim().to_string();
+        if name.is_empty()
+        {
+            self.status = "enter a name for the new save set".to_string();
+            return;
+        }
+        let profile = self.selected_profile.clone();
+        let (roots, _adapter) = match self.resolve_save_roots_for_ui(&profile)
+        {
+            Ok(resolved) => resolved,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let sources: Vec<SaveRootSource<'_>> = roots
+            .iter()
+            .map(|(label, path)| SaveRootSource {
+                label: label.as_str(),
+                path: path.as_path(),
+            })
+            .collect();
+        match create_save_set(
+            &self.game_root(),
+            &name,
+            None,
+            NewSaveSetSource::Live(&sources),
+        )
+        {
+            Ok(created) =>
+            {
+                self.inputs.new_save_set.clear();
+                self.status = format!(
+                    "created save set {} ({} revision(s))",
+                    created.name, created.revisions
+                );
+                self.last_error = None;
+                self.save_sessions_checked = false;
+                self.refresh_save_sessions();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn bind_save_set(&mut self, set: &str)
+    {
+        let profile = self.selected_profile.clone();
+        match set_profile_save_set(&self.game_root(), &profile, Some(set))
+        {
+            Ok(()) =>
+            {
+                self.status = format!("{profile} is bound to save set {set}");
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                self.save_sessions_checked = false;
+                self.refresh_save_sessions();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn unbind_save_set(&mut self)
+    {
+        let profile = self.selected_profile.clone();
+        match set_profile_save_set(&self.game_root(), &profile, None)
+        {
+            Ok(()) =>
+            {
+                self.status = format!("{profile} no longer binds a save set");
+                self.last_error = None;
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn capture_bound_save_set(&mut self)
+    {
+        let Some(set) = self.selected_profile_save_set() else {
+            self.status = "the selected profile does not bind a save set".to_string();
+            return;
+        };
+        let profile = self.selected_profile.clone();
+        let (roots, _adapter) = match self.resolve_save_roots_for_ui(&profile)
+        {
+            Ok(resolved) => resolved,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let sources: Vec<SaveRootSource<'_>> = roots
+            .iter()
+            .map(|(label, path)| SaveRootSource {
+                label: label.as_str(),
+                path: path.as_path(),
+            })
+            .collect();
+        match capture_save_set(
+            &self.game_root(),
+            &set,
+            &sources,
+            "manual capture from the UI",
+            "live",
+            true,
+        )
+        {
+            Ok(captured) =>
+            {
+                self.status = format!(
+                    "captured {} into save set {set}",
+                    captured.id
+                );
+                self.last_error = None;
+                self.save_sessions_checked = false;
+                self.refresh_save_sessions();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn selected_profile_save_set(&self) -> Option<String>
+    {
+        return self
+            .state
+            .selected_profile
+            .as_ref()
+            .and_then(profile_save_set);
+    }
+
+    fn resolve_save_roots_for_ui(
+        &self,
+        profile: &str,
+    ) -> Result<UiSaveRoots, AppError>
+    {
+        let policy = resolve_save_policy(
+            &self.game_root(),
+            profile,
+            &SavePolicyOverrides::default(),
+        );
+        let root = policy
+            .save_root
+            .clone()
+            .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
+            .ok_or_else(|| {
+                AppError::Usage(
+                    "no save root resolved; configure the profile's save policy or use the CLI"
+                        .to_string(),
+                )
+            })?;
+        let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
+        return Ok((vec![("saves".to_string(), root)], adapter));
+    }
+
+    /// Launch the isolated environment with a managed save session when the
+    /// profile binds a save set. External changes are confirmed first; cloud
+    /// paths are refused in the UI (the CLI has an explicit override).
+    pub(super) fn request_managed_environment_launch(&mut self, ctx: &egui::Context)
+    {
+        if self.managed_launch.is_some()
+        {
+            self.status = "a managed environment launch is already running".to_string();
+            return;
+        }
+        let Some(save_set) = self.selected_profile_save_set() else {
+            self.launch_environment_now();
+            return;
+        };
+        let profile = self.selected_profile.clone();
+        let (roots, adapter) = match self.resolve_save_roots_for_ui(&profile)
+        {
+            Ok(resolved) => resolved,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        let sources: Vec<SaveRootSource<'_>> = roots
+            .iter()
+            .map(|(label, path)| SaveRootSource {
+                label: label.as_str(),
+                path: path.as_path(),
+            })
+            .collect();
+        let preflight = preflight_save_session(
+            &self.game_root(),
+            &save_set,
+            None,
+            &sources,
+        );
+        drop(sources);
+        let preflight = match preflight
+        {
+            Ok(preflight) => preflight,
+            Err(err) =>
+            {
+                self.record_error(err);
+                return;
+            }
+        };
+        if preflight.cloud_sync
+        {
+            self.status = "the save root is cloud-synced; managed UI launches are disabled. \
+                           Use `environment launch --allow-cloud` if that is intended."
+                .to_string();
+            return;
+        }
+        let request = ManagedLaunchRequest {
+            profile,
+            save_set,
+            adapter,
+            roots,
+            accept_external: false,
+            allow_cloud: false,
+            external_changes: preflight.external_changes,
+        };
+        if request.external_changes.is_empty()
+        {
+            self.start_managed_launch(ctx, request);
+        }
+        else
+        {
+            self.pending_managed_launch = Some(request);
+        }
+    }
+
+    pub(super) fn start_managed_launch(
+        &mut self,
+        ctx: &egui::Context,
+        request: ManagedLaunchRequest,
+    )
+    {
+        let game_root = self.game_root();
+        let profile = request.profile;
+        let profile_name = profile.clone();
+        let save_set = request.save_set;
+        let adapter = request.adapter;
+        let roots = request.roots;
+        let accept_external = request.accept_external;
+        let allow_cloud = request.allow_cloud;
+        let (built, stale) = self
+            .environment
+            .as_ref()
+            .filter(|(name, _)| name == &profile)
+            .map(|(_, status)| (status.built, status.stale))
+            .unwrap_or((false, false));
+        let build_mode = if !built
+        {
+            Some(false)
+        }
+        else if stale
+        {
+            Some(true)
+        }
+        else
+        {
+            None
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = (|| -> Result<ManagedLaunchReport, AppError> {
+                match build_mode
+                {
+                    Some(true) => {
+                        rebuild_environment(&game_root, &profile)?;
+                    }
+                    Some(false) => {
+                        build_environment(&game_root, &profile)?;
+                    }
+                    None => {}
+                }
+                let sources: Vec<SaveRootSource<'_>> = roots
+                    .iter()
+                    .map(|(label, path)| SaveRootSource {
+                        label: label.as_str(),
+                        path: path.as_path(),
+                    })
+                    .collect();
+                let outcome = run_managed_save_session(
+                    BeginSaveSession {
+                        game_root: &game_root,
+                        save_set: &save_set,
+                        revision: None,
+                        profile: &profile,
+                        adapter: adapter.as_deref(),
+                        backend: "environment",
+                        roots: &sources,
+                        accept_external,
+                        allow_cloud,
+                    },
+                    || launch_environment(&game_root, &profile, true),
+                )?;
+                Ok(ManagedLaunchReport {
+                    launch: outcome.run,
+                    ended: outcome.ended,
+                })
+            })();
+            let _ = sender.send(result);
+            ctx.request_repaint();
+        });
+        self.managed_launch = Some(receiver);
+        self.status = format!(
+            "launching the isolated environment for {profile_name} with managed saves…"
+        );
+    }
+
+    pub(super) fn poll_managed_launch(&mut self)
+    {
+        let Some(receiver) = self.managed_launch.take() else {
+            return;
+        };
+        match receiver.try_recv()
+        {
+            Ok(Ok(report)) =>
+            {
+                let mut status = match &report.launch
+                {
+                    Ok(launch) => {
+                        format!("isolated environment exited (pid {})", launch.pid)
+                    }
+                    Err(err) => format!("isolated launch failed: {err}"),
+                };
+                match &report.ended
+                {
+                    Ok(ended) =>
+                    {
+                        status.push_str(&format!(
+                            "; save set {} captured {}{}",
+                            ended.save_set,
+                            ended.captured_revision,
+                            if ended.live_restored
+                            {
+                                " and the previous live saves were restored"
+                            }
+                            else
+                            {
+                                ""
+                            }
+                        ));
+                    }
+                    Err(err) =>
+                    {
+                        status.push_str(&format!(
+                            "; the save session could not be finalized: {err}"
+                        ));
+                    }
+                }
+                let failed = report.launch.is_err() || report.ended.is_err();
+                self.last_managed_launch = Some(status.clone());
+                if failed
+                {
+                    self.record_error(AppError::Tool(status));
+                }
+                else
+                {
+                    self.status = status;
+                    self.last_error = None;
+                }
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+                self.refresh_environment();
+            }
+            Ok(Err(err)) => self.record_error(err),
+            Err(std::sync::mpsc::TryRecvError::Empty) =>
+            {
+                self.managed_launch = Some(receiver);
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) =>
+            {
+                self.record_error(AppError::Tool(
+                    "the managed environment launch ended unexpectedly".to_string(),
+                ));
+            }
+        }
     }
 
     /// Read the selected profile's copy-on-write environment status. The

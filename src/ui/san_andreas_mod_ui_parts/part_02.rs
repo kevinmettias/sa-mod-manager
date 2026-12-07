@@ -32,6 +32,7 @@ impl SanAndreasModUi
                 save_root_input: String::new(),
                 save_backup_dir_input: String::new(),
                 save_retention_input: String::new(),
+                new_save_set: String::new(),
                 winner_pattern: String::new(),
                 winner_mod: String::new(),
                 patch_target: String::new(),
@@ -85,6 +86,12 @@ impl SanAndreasModUi
             update_batches: Vec::new(),
             last_update_check: None,
             auto_update_check_started: false,
+            pending_managed_launch: None,
+            managed_launch: None,
+            last_managed_launch: None,
+            save_sessions: Vec::new(),
+            save_sets: Vec::new(),
+            save_sessions_checked: false,
             task: None,
             dark_mode: preferences.dark_mode,
             profile_root_target_edits: BTreeMap::new(),
@@ -140,6 +147,33 @@ impl SanAndreasModUi
             prefs_signature: String::new(),
         };
         ui.refresh();
+        if crate::settings::save_auto_recover()
+        {
+            match recover_save_sessions(&ui.game_root())
+            {
+                Ok(reports) if !reports.is_empty() =>
+                {
+                    ui.status = format!(
+                        "recovered {} interrupted save session(s)",
+                        reports.len()
+                    );
+                }
+                Ok(_) => {}
+                Err(err) =>
+                {
+                    ui.last_error = Some(format!(
+                        "automatic save-session recovery failed: {err}"
+                    ));
+                }
+            }
+        }
+        if let Some(session) = active_session(&ui.game_root())
+        {
+            ui.status = format!(
+                "interrupted save session {} is pending; run `saves session recover`",
+                session.session_id
+            );
+        }
         // Baseline the signature against the state that survived `refresh` (which
         // may have replaced a stale saved profile), so the first frame does not
         // rewrite an unchanged file.
@@ -377,6 +411,7 @@ impl SanAndreasModUi
                 self.rollback_update_batch_now(&batch_id)
             }
             ConfirmAction::DetectUpdateSources => self.detect_all_update_sources_now(),
+            ConfirmAction::RecoverSaveSessions => self.recover_save_sessions_now(),
         }
     }
 }
@@ -483,6 +518,7 @@ impl eframe::App for SanAndreasModUi
         self.apply_theme(context);
         self.handle_shortcuts(context);
         self.poll_task();
+        self.poll_managed_launch();
         self.maybe_auto_check_updates(context);
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
@@ -507,6 +543,7 @@ impl eframe::App for SanAndreasModUi
         self.mod_details_window(context);
         self.confirm_modal(context);
         self.update_plan_modal(context);
+        self.managed_launch_modal(context);
         self.persist_preferences_if_changed(context);
     }
 

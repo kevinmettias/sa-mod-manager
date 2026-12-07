@@ -54,6 +54,7 @@ mod update_detect;
 mod update_gc;
 mod update_history;
 mod update_provider;
+mod vfs_plan;
 mod vfs_provider;
 mod preflight;
 mod profile_bundle;
@@ -64,6 +65,8 @@ mod readme_scan;
 mod review_queue;
 mod rules;
 mod run_plan;
+mod save_session;
+mod save_sets;
 mod saves;
 mod saves_reconstruction;
 mod scan;
@@ -196,6 +199,7 @@ pub(crate) use deployment::{
     DeploymentMode, profile_deployment, set_profile_deployment,
 };
 pub(crate) use overwrite::collect_overwrite_files;
+pub(crate) use vfs_plan::collect_vfs_mount_plan;
 pub(crate) use vfs_provider::vfs_provider_status;
 pub(crate) use overwrite_state::{ModOverwriteState, collect_overwrite_states};
 pub(crate) use update_apply::{
@@ -242,6 +246,18 @@ pub(crate) use profiles::{
     set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
     set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
+};
+pub(crate) use save_session::{
+    BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
+    begin_save_session, end_save_session, list_sessions, preflight_save_session,
+    recover_save_sessions, run_managed_save_session,
+};
+pub(crate) use save_sets::{
+    NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set, capture_save_set,
+    create_save_set, import_save_revision, ImportSaveRevision, label_save_revision,
+    list_save_sets,
+    profile_save_set, prune_save_objects, read_save_set_index, save_set_exists,
+    set_profile_save_set,
 };
 pub(crate) use saves::{
     SaveFile, SavePolicyOverrides, discover_save_root_for_adapter,

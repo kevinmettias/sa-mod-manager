@@ -1230,6 +1230,19 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    // Save sets and managed sessions have their own flag grammar; dispatch them
+    // before the legacy save-policy parser so new flags are not rejected.
+    if let Some(first) = arguments.first()
+    {
+        if first == "set"
+        {
+            return handle_save_set_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "session"
+        {
+            return handle_save_session_command(arguments.into_iter().skip(1).collect());
+        }
+    }
     let mut subcommand = "history".to_string();
     let mut game_root = None;
     let mut profile = None;
@@ -1360,6 +1373,645 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
             )));
         }
     }
+}
+
+/// Resolve the live save roots for a profile or an explicit root. Save sets are
+/// single-root for now, but the manifest format already carries a root list.
+type ResolvedSaveRoots = (Vec<(String, PathBuf)>, Option<String>, String);
+
+fn save_roots_for_command(
+    game_root: &Path,
+    profile: Option<&str>,
+    save_roots: &[PathBuf],
+) -> Result<ResolvedSaveRoots, AppError>
+{
+    let profile_name = profile
+        .map(safe_name)
+        .unwrap_or_else(|| read_active_profile(game_root));
+    let policy = resolve_save_policy(game_root, &profile_name, &SavePolicyOverrides::default());
+    let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
+    if !save_roots.is_empty()
+    {
+        // Roots are positional; labels are stable and only used for evidence.
+        let roots = save_roots
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                (
+                    if index == 0
+                    {
+                        "saves".to_string()
+                    }
+                    else
+                    {
+                        format!("saves-{}", index + 1)
+                    },
+                    path.clone(),
+                )
+            })
+            .collect();
+        return Ok((roots, adapter, profile_name));
+    }
+    let root = policy
+        .save_root
+        .clone()
+        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())
+        .ok_or_else(|| {
+            usage_error(
+                "no save root resolved; pass --save-root or configure the save policy",
+            )
+        })?;
+    return Ok((vec![("saves".to_string(), root)], adapter, profile_name));
+}
+
+fn save_root_sources(roots: &[(String, PathBuf)]) -> Vec<SaveRootSource<'_>>
+{
+    return roots
+        .iter()
+        .map(|(label, path)| SaveRootSource {
+            label: label.as_str(),
+            path: path.as_path(),
+        })
+        .collect();
+}
+
+fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("saves set needs a subcommand"))?;
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    let mut profile: Option<String> = None;
+    let mut save_roots: Vec<PathBuf> = Vec::new();
+    let mut description: Option<String> = None;
+    let mut reason = "manual capture".to_string();
+    let mut label_text: Option<String> = None;
+    let mut tags: Vec<String> = Vec::new();
+    let mut from_set: Option<String> = None;
+    let mut revision: Option<String> = None;
+    let mut from_live = false;
+    let mut empty = false;
+    let mut clear = false;
+    let mut dry_run = false;
+    let mut positional: Vec<String> = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--from-live" => from_live = true,
+            "--empty" => empty = true,
+            "--clear" => clear = true,
+            "--dry-run" => dry_run = true,
+            "--description" => {
+                description = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--description needs text"))?,
+                );
+            }
+            "--reason" => {
+                reason = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--reason needs text"))?;
+            }
+            "--label" => {
+                label_text = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--label needs text"))?,
+                );
+            }
+            "--tag" => {
+                tags.push(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--tag needs text"))?,
+                );
+            }
+            "--from-set" => {
+                from_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from-set needs a save-set name"))?,
+                );
+            }
+            "--revision" => {
+                revision = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--revision needs an id"))?,
+                );
+            }
+            "--save-root" => {
+                save_roots.push(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--save-root needs a path"))?,
+                ));
+            }
+            GAME_FLAG => {
+                game_root = PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            PROFILE_FLAG => {
+                profile = Some(safe_name(
+                    &iter
+                        .next()
+                        .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?,
+                ));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "list" => {
+            let sets = list_save_sets(&game_root)?;
+            if json
+            {
+                print_json_report(&sets)?;
+                return Ok(());
+            }
+            if sets.is_empty()
+            {
+                println!("(no save sets)");
+            }
+            for set in sets
+            {
+                println!(
+                    "{}: {} revision(s), active {}{}",
+                    set.name,
+                    set.revisions,
+                    set.active.as_deref().unwrap_or("(none)"),
+                    set.description
+                        .as_deref()
+                        .map(|description| format!(" — {description}"))
+                        .unwrap_or_default()
+                );
+            }
+            Ok(())
+        }
+        "create" => {
+            let name = positional
+                .first()
+                .ok_or_else(|| usage_error("saves set create needs a name"))?;
+            if positional.len() > 1
+            {
+                return Err(usage_error("saves set create takes one name"));
+            }
+            if from_live && (from_set.is_some() || empty)
+            {
+                return Err(usage_error(
+                    "--from-live cannot be combined with --from-set or --empty",
+                ));
+            }
+            let (roots, _adapter, _profile_name) =
+                save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
+            let sources = save_root_sources(&roots);
+            let source = if let Some(set) = from_set.as_deref()
+            {
+                NewSaveSetSource::FromSet {
+                    set,
+                    revision: revision.as_deref(),
+                }
+            }
+            else if empty
+            {
+                NewSaveSetSource::Empty(&sources)
+            }
+            else
+            {
+                NewSaveSetSource::Live(&sources)
+            };
+            let created =
+                create_save_set(&game_root, name, description.as_deref(), source)?;
+            if json
+            {
+                print_json_report(&created)?;
+                return Ok(());
+            }
+            println!(
+                "created save set {} ({} revision(s))",
+                created.name, created.revisions
+            );
+            Ok(())
+        }
+        "show" => {
+            let name = positional
+                .first()
+                .ok_or_else(|| usage_error("saves set show needs a name"))?;
+            let index = read_save_set_index(&game_root, name)?;
+            if json
+            {
+                print_json_report(&index)?;
+                return Ok(());
+            }
+            println!("save set: {}", index.name);
+            println!("active: {}", index.active.as_deref().unwrap_or("(none)"));
+            for revision in &index.revisions
+            {
+                println!(
+                    "  {} {} [{}] {} file(s) {}{}{}",
+                    revision.id,
+                    revision.reason,
+                    revision.source,
+                    revision.file_count,
+                    human_bytes(revision.total_bytes),
+                    revision
+                        .label
+                        .as_deref()
+                        .map(|label| format!(" — {label}"))
+                        .unwrap_or_default(),
+                    if revision.tags.is_empty()
+                    {
+                        String::new()
+                    }
+                    else
+                    {
+                        format!(" [{}]", revision.tags.join(", "))
+                    }
+                );
+            }
+            Ok(())
+        }
+        "import" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error(
+                    "saves set import needs <set> <snapshot-directory>",
+                ));
+            }
+            let source = std::path::PathBuf::from(&positional[1]);
+            let imported = import_save_revision(ImportSaveRevision {
+                game_root: &game_root,
+                save_set: &positional[0],
+                source_root: &source,
+                reason: &reason,
+                source_label: "import",
+                label: label_text.as_deref(),
+                tags: &tags,
+                make_active: !clear,
+            })?;
+            if json
+            {
+                print_json_report(&imported)?;
+                return Ok(());
+            }
+            println!(
+                "imported {} into {} ({} file(s)){}{}",
+                imported.id,
+                positional[0],
+                imported.file_count,
+                imported
+                    .label
+                    .as_deref()
+                    .map(|label| format!(" — {label}"))
+                    .unwrap_or_default(),
+                if imported.tags.is_empty()
+                {
+                    String::new()
+                }
+                else
+                {
+                    format!(" [{}]", imported.tags.join(", "))
+                }
+            );
+            Ok(())
+        }
+        "gc" => {
+            if !positional.is_empty()
+            {
+                return Err(usage_error("saves set gc takes no arguments"));
+            }
+            let report = prune_save_objects(&game_root, dry_run)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "save objects: {} total, {} byte(s) unreferenced, {} removed{}",
+                report.objects,
+                report.bytes,
+                report.removed,
+                if report.dry_run { " (dry run)" } else { "" }
+            );
+            Ok(())
+        }
+        "label" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error(
+                    "saves set label needs <set> <revision>",
+                ));
+            }
+            let updated = label_save_revision(
+                &game_root,
+                &positional[0],
+                &positional[1],
+                label_text.as_deref(),
+                &tags,
+                clear,
+            )?;
+            if json
+            {
+                print_json_report(&updated)?;
+                return Ok(());
+            }
+            println!(
+                "{}: label {}{}",
+                updated.id,
+                updated.label.as_deref().unwrap_or("(none)"),
+                if updated.tags.is_empty()
+                {
+                    String::new()
+                }
+                else
+                {
+                    format!(" [{}]", updated.tags.join(", "))
+                }
+            );
+            Ok(())
+        }
+        "capture" => {
+            let name = positional
+                .first()
+                .ok_or_else(|| usage_error("saves set capture needs a name"))?;
+            let (roots, _adapter, _profile_name) =
+                save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
+            let sources = save_root_sources(&roots);
+            let captured = capture_save_set(
+                &game_root,
+                name,
+                &sources,
+                &reason,
+                "live",
+                true,
+            )?;
+            if json
+            {
+                print_json_report(&captured)?;
+                return Ok(());
+            }
+            println!(
+                "captured {} ({} file(s))",
+                captured.id, captured.file_count
+            );
+            Ok(())
+        }
+        "branch" => {
+            if positional.len() != 3
+            {
+                return Err(usage_error(
+                    "saves set branch needs <set> <revision> <new-name>",
+                ));
+            }
+            let branched = branch_save_set(
+                &game_root,
+                &positional[0],
+                &positional[1],
+                &positional[2],
+                description.as_deref(),
+            )?;
+            if json
+            {
+                print_json_report(&branched)?;
+                return Ok(());
+            }
+            println!("branched into save set {}", branched.name);
+            Ok(())
+        }
+        "bind" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error("saves set bind needs <profile> <set>"));
+            }
+            if !save_set_exists(&game_root, &positional[1])
+            {
+                return Err(usage_error(&format!(
+                    "save set `{}` does not exist",
+                    positional[1]
+                )));
+            }
+            set_profile_save_set(
+                &game_root,
+                &safe_name(&positional[0]),
+                Some(&positional[1]),
+            )?;
+            println!(
+                "{} now uses save set {}",
+                positional[0], positional[1]
+            );
+            Ok(())
+        }
+        "unbind" => {
+            let name = positional
+                .first()
+                .ok_or_else(|| usage_error("saves set unbind needs a profile"))?;
+            if clear || positional.len() == 1
+            {
+                set_profile_save_set(&game_root, &safe_name(name), None)?;
+                println!("{name} no longer binds a save set");
+                return Ok(());
+            }
+            Err(usage_error("saves set unbind takes one profile"))
+        }
+        other => Err(usage_error(&format!(
+            "unknown saves set subcommand `{other}`; expected list, create, show, capture, import, branch, label, bind, unbind, or gc"
+        ))),
+    };
+}
+
+fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("saves session needs a subcommand"))?;
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    let mut save_set: Option<String> = None;
+    let mut revision: Option<String> = None;
+    let mut profile: Option<String> = None;
+    let mut backend = "environment".to_string();
+    let mut session_id: Option<String> = None;
+    let mut save_roots: Vec<PathBuf> = Vec::new();
+    let mut accept_live = false;
+    let mut allow_cloud = false;
+    let mut keep_live = false;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--accept-live" => accept_live = true,
+            "--allow-cloud" => allow_cloud = true,
+            "--keep-live" => keep_live = true,
+            "--set" => {
+                save_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--set needs a save-set name"))?,
+                );
+            }
+            "--revision" => {
+                revision = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--revision needs an id"))?,
+                );
+            }
+            "--session" => {
+                session_id = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--session needs an id"))?,
+                );
+            }
+            "--backend" => {
+                backend = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--backend needs a name"))?;
+            }
+            "--save-root" => {
+                save_roots.push(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--save-root needs a path"))?,
+                ));
+            }
+            GAME_FLAG => {
+                game_root = PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            PROFILE_FLAG => {
+                profile = Some(safe_name(
+                    &iter
+                        .next()
+                        .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?,
+                ));
+            }
+            other => {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    return match subcommand.as_str()
+    {
+        "begin" => {
+            let set = save_set
+                .as_deref()
+                .ok_or_else(|| usage_error("saves session begin needs --set <name>"))?;
+            let (roots, adapter, profile_name) =
+                save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
+            let sources = save_root_sources(&roots);
+            let session = begin_save_session(BeginSaveSession {
+                game_root: &game_root,
+                save_set: set,
+                revision: revision.as_deref(),
+                profile: &profile_name,
+                adapter: adapter.as_deref(),
+                backend: &backend,
+                roots: &sources,
+                accept_external: accept_live,
+                allow_cloud,
+            })?;
+            if json
+            {
+                print_json_report(&session)?;
+                return Ok(());
+            }
+            println!("session: {}", session.session_id);
+            println!("save set: {}", session.save_set);
+            println!("revision: {}", session.revision);
+            println!("state: {}", session.state);
+            for note in &session.notes
+            {
+                println!("note: {note}");
+            }
+            Ok(())
+        }
+        "end" => {
+            let ended = end_save_session(&game_root, session_id.as_deref(), keep_live)?;
+            if json
+            {
+                print_json_report(&ended)?;
+                return Ok(());
+            }
+            println!("session: {}", ended.session_id);
+            println!("captured revision: {}", ended.captured_revision);
+            if ended.live_restored
+            {
+                println!("restored {} live file(s)", ended.restored_files);
+            }
+            else
+            {
+                println!("left the save set materialized");
+            }
+            Ok(())
+        }
+        "recover" => {
+            let reports = recover_save_sessions(&game_root)?;
+            if json
+            {
+                print_json_report(&reports)?;
+                return Ok(());
+            }
+            if reports.is_empty()
+            {
+                println!("no interrupted save session");
+            }
+            for report in reports
+            {
+                println!(
+                    "{}: restored={} recovered={}{}",
+                    report.session_id,
+                    report.live_restored,
+                    report.recovered_revision.as_deref().unwrap_or("(none)"),
+                    if report.notes.is_empty()
+                    {
+                        String::new()
+                    }
+                    else
+                    {
+                        format!(" ({})", report.notes.join("; "))
+                    }
+                );
+            }
+            Ok(())
+        }
+        "list" => {
+            let sessions = list_sessions(&game_root);
+            if json
+            {
+                print_json_report(&sessions)?;
+                return Ok(());
+            }
+            if sessions.is_empty()
+            {
+                println!("(no save sessions)");
+            }
+            for session in sessions
+            {
+                println!(
+                    "{} {} set={} revision={} state={}",
+                    session.session_id,
+                    session.backend,
+                    session.save_set,
+                    session.revision,
+                    session.state
+                );
+            }
+            Ok(())
+        }
+        other => Err(usage_error(&format!(
+            "unknown saves session subcommand `{other}`; expected begin, end, recover, or list"
+        ))),
+    };
 }
 
 fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Result<(), AppError>

@@ -6,7 +6,9 @@ use crate::prelude::*;
 pub(crate) const VFS_PROVIDER_ENV: &str = "SA_MOD_MANAGER_VFS_PROVIDER";
 pub(crate) const VFS_PROVIDER_DLL: &str = "samm-vfs-usvfs.dll";
 /// Kept in sync with `include/samm_vfs_usvfs.h` in the provider repository.
-pub(crate) const VFS_ABI_VERSION: u32 = 1;
+pub(crate) const VFS_ABI_VERSION: u32 = 2;
+const VFS_CAP_MOUNT: u32 = 1 << 0;
+const VFS_CAP_LAUNCH: u32 = 1 << 1;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct VfsProviderStatus
@@ -16,6 +18,10 @@ pub(crate) struct VfsProviderStatus
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) abi_version: Option<u32>,
     pub(crate) expected_abi: u32,
+    /// The provider reports that it can mount overlays.
+    pub(crate) mount_supported: bool,
+    /// The provider reports that it can launch an isolated game process.
+    pub(crate) launch_supported: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) reason: Option<String>,
 }
@@ -42,7 +48,7 @@ pub(crate) fn provider_path() -> Option<PathBuf>
 }
 
 #[cfg(windows)]
-fn load_abi_version(path: &Path) -> (Option<u32>, Option<String>)
+fn load_abi_version(path: &Path) -> (Option<u32>, Option<u32>, Option<String>)
 {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
@@ -61,12 +67,14 @@ fn load_abi_version(path: &Path) -> (Option<u32>, Option<String>)
         .chain(std::iter::once(0))
         .collect();
     let export = b"samm_vfs_abi_version\0";
+    let capabilities_export = b"samm_vfs_capabilities\0";
     unsafe
     {
         let module = LoadLibraryW(wide.as_ptr());
         if module.is_null()
         {
             return (
+                None,
                 None,
                 Some(format!(
                     "the provider could not be loaded: {}",
@@ -80,14 +88,26 @@ fn load_abi_version(path: &Path) -> (Option<u32>, Option<String>)
             FreeLibrary(module);
             return (
                 None,
+                None,
                 Some("the provider does not export samm_vfs_abi_version".to_string()),
             );
         }
         let abi_version: unsafe extern "system" fn() -> u32 =
             std::mem::transmute(procedure);
         let version = abi_version();
+        let capabilities_procedure = GetProcAddress(module, capabilities_export.as_ptr());
+        let capabilities = if capabilities_procedure.is_null()
+        {
+            0
+        }
+        else
+        {
+            let capabilities: unsafe extern "system" fn() -> u32 =
+                std::mem::transmute(capabilities_procedure);
+            capabilities()
+        };
         FreeLibrary(module);
-        return (Some(version), None);
+        return (Some(version), Some(capabilities), None);
     }
 }
 
@@ -102,6 +122,8 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: String::new(),
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            mount_supported: false,
+            launch_supported: false,
             reason: Some("no provider path could be resolved".to_string()),
         };
     };
@@ -113,6 +135,8 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: display,
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            mount_supported: false,
+            launch_supported: false,
             reason: Some(format!(
                 "provider DLL not installed (expected {VFS_PROVIDER_DLL})"
             )),
@@ -120,13 +144,16 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
     }
     #[cfg(windows)]
     {
-        let (version, error) = load_abi_version(&path);
+        let (version, capabilities, error) = load_abi_version(&path);
+        let capabilities = capabilities.unwrap_or(0);
         let available = version == Some(VFS_ABI_VERSION);
         return VfsProviderStatus {
             available,
             path: display,
             abi_version: version,
             expected_abi: VFS_ABI_VERSION,
+            mount_supported: capabilities & VFS_CAP_MOUNT != 0,
+            launch_supported: capabilities & VFS_CAP_LAUNCH != 0,
             reason: error.or_else(|| {
                 version.and_then(|version| {
                     (version != VFS_ABI_VERSION).then(|| {
@@ -145,6 +172,8 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
             path: display,
             abi_version: None,
             expected_abi: VFS_ABI_VERSION,
+            mount_supported: false,
+            launch_supported: false,
             reason: Some("the VFS provider is Windows-only".to_string()),
         };
     }

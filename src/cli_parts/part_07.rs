@@ -1570,6 +1570,8 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut json = false;
     let mut wait = true;
     let mut yes = false;
+    let mut accept_live = false;
+    let mut allow_cloud = false;
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
     {
@@ -1578,6 +1580,8 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--json" => json = true,
             "--no-wait" => wait = false,
             "--yes" => yes = true,
+            "--accept-live" => accept_live = true,
+            "--allow-cloud" => allow_cloud = true,
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -1662,6 +1666,81 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "launch" => {
+            let profile_path = state_directory(&game_root)
+                .join("profiles")
+                .join(format!("{profile}.json"));
+            let profile_json = read_profile_json(&profile_path)?;
+            if let Some(set) = profile_save_set(&profile_json)
+            {
+                if !wait
+                {
+                    return Err(usage_error(
+                        "managed save sessions need to observe the game exit; re-run without --no-wait",
+                    ));
+                }
+                let (roots, adapter, profile_name) =
+                    save_roots_for_command(&game_root, Some(&profile), &[])?;
+                let sources = save_root_sources(&roots);
+                let outcome = run_managed_save_session(
+                    BeginSaveSession {
+                        game_root: &game_root,
+                        save_set: &set,
+                        revision: None,
+                        profile: &profile_name,
+                        adapter: adapter.as_deref(),
+                        backend: "environment",
+                        roots: &sources,
+                        accept_external: accept_live,
+                        allow_cloud,
+                    },
+                    || launch_environment(&game_root, &profile, true),
+                )?;
+                let (report, ended) = match (outcome.run, outcome.ended)
+                {
+                    (Ok(report), Ok(ended)) => (report, ended),
+                    (Ok(_), Err(err)) => {
+                        return Err(AppError::Tool(format!(
+                            "the game exited but the save session could not be finalized: {err}"
+                        )));
+                    }
+                    (Err(err), Ok(ended)) => {
+                        return Err(AppError::Tool(format!(
+                            "launch failed: {err}; the save session was captured as {} and the previous live saves restored",
+                            ended.captured_revision
+                        )));
+                    }
+                    (Err(err), Err(end_err)) => {
+                        return Err(AppError::Tool(format!(
+                            "launch failed: {err}; the save session also failed to finalize: {end_err}"
+                        )));
+                    }
+                };
+                if json
+                {
+                    let value = serde_json::json!({
+                        "launch": report,
+                        "save_set": ended.save_set,
+                        "captured_revision": ended.captured_revision,
+                        "live_restored": ended.live_restored,
+                        "restored_files": ended.restored_files,
+                    });
+                    print_json_report(&value)?;
+                    return Ok(());
+                }
+                println!("environment: {}", report.environment_root);
+                println!("pid: {}", report.pid);
+                if let Some(code) = report.exit_code
+                {
+                    println!("exit code: {code}");
+                }
+                println!("save set: {}", ended.save_set);
+                println!("captured revision: {}", ended.captured_revision);
+                println!(
+                    "live saves: {}",
+                    if ended.live_restored { "restored" } else { "left materialized" }
+                );
+                return Ok(());
+            }
             let report = launch_environment(&game_root, &profile, wait)?;
             if json
             {
@@ -1769,49 +1848,118 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
         .next()
         .ok_or_else(|| usage_error("vfs needs a subcommand; try `vfs status`"))?;
     let mut json = false;
-    for argument in iter
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
-            other =>
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
                     "unexpected argument `{other}`"
                 )));
             }
+            other =>
+            {
+                if profile.is_some()
+                {
+                    return Err(usage_error("vfs takes at most one profile"));
+                }
+                profile = Some(safe_name(other));
+            }
         }
     }
-    if subcommand != "status"
+    return match subcommand.as_str()
     {
-        return Err(usage_error(&format!(
-            "unknown vfs subcommand `{subcommand}`; expected status"
-        )));
-    }
-    let status = vfs_provider_status();
-    if json
-    {
-        print_json_report(&status)?;
-        return Ok(());
-    }
-    println!("provider: {}", status.path);
-    println!("available: {}", status.available);
-    println!(
-        "abi: {} (expected {})",
-        status
-            .abi_version
-            .map(|version| version.to_string())
-            .unwrap_or_else(|| "unknown".to_string()),
-        status.expected_abi
-    );
-    if let Some(reason) = &status.reason
-    {
-        println!("reason: {reason}");
-    }
-    println!(
-        "the provider is optional; native and copy-on-write deployments remain available"
-    );
-    return Ok(());
+        "status" =>
+        {
+            if profile.is_some()
+            {
+                return Err(usage_error("vfs status takes no profile"));
+            }
+            let status = vfs_provider_status();
+            if json
+            {
+                print_json_report(&status)?;
+                return Ok(());
+            }
+            println!("provider: {}", status.path);
+            println!("available: {}", status.available);
+            println!(
+                "abi: {} (expected {})",
+                status
+                    .abi_version
+                    .map(|version| version.to_string())
+                    .unwrap_or_else(|| "unknown".to_string()),
+                status.expected_abi
+            );
+            println!(
+                "capabilities: mount={} launch={}",
+                status.mount_supported, status.launch_supported
+            );
+            if let Some(reason) = &status.reason
+            {
+                println!("reason: {reason}");
+            }
+            println!(
+                "the provider is optional; native and copy-on-write deployments remain available"
+            );
+            Ok(())
+        }
+        "plan" =>
+        {
+            let profile_name = profile.unwrap_or_else(|| read_active_profile(&game_root));
+            let plan = collect_vfs_mount_plan(&game_root, &profile_name)?;
+            if json
+            {
+                print_json_report(&plan)?;
+                return Ok(());
+            }
+            println!("profile: {}", plan.profile);
+            println!(
+                "mounts: {} directory, {} file",
+                plan.mounts.len(),
+                plan.files.len()
+            );
+            for mount in &plan.mounts
+            {
+                println!(
+                    "  {} [{}]: {} -> {}",
+                    mount.mod_id, mount.kind, mount.source, mount.target
+                );
+            }
+            for file in &plan.files
+            {
+                println!(
+                    "  {} [{} file]: {} -> {}",
+                    file.mod_id, file.kind, file.source, file.target
+                );
+            }
+            for note in &plan.notes
+            {
+                println!("note: {note}");
+            }
+            println!(
+                "this is the overlay plan only; no provider mounted or launched anything"
+            );
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown vfs subcommand `{other}`; expected status or plan"
+            )))
+        }
+    };
 }
 
 fn handle_update_check_command(arguments: Vec<String>) -> Result<(), AppError>

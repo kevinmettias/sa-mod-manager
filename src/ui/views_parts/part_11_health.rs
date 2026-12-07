@@ -86,6 +86,151 @@ impl SanAndreasModUi
                 ));
             }
         });
+        ui.collapsing("Save sets and sessions", |ui| {
+            let sets = self.save_sets.clone();
+            let sessions = self.save_sessions.clone();
+            let bound_set = self.selected_profile_save_set();
+            let selected_profile = self.selected_profile.clone();
+            let mut refresh = false;
+            let mut recover = false;
+            let mut create = false;
+            let mut capture = false;
+            let mut unbind = false;
+            let mut bind: Option<String> = None;
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Refresh")
+                    .on_hover_text("Reload save sets, revisions and session history")
+                    .clicked()
+                {
+                    refresh = true;
+                }
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.inputs.new_save_set)
+                        .hint_text("new save set")
+                        .desired_width(160.0), // literal: allow UI tuning threshold is local to this control
+                );
+                if ui
+                    .button("Create from live")
+                    .on_hover_text("Snapshot the current live saves into a new save set")
+                    .clicked()
+                {
+                    create = true;
+                }
+            });
+            match &bound_set
+            {
+                Some(set) =>
+                {
+                    ui.weak(format!("{selected_profile} binds {set}"));
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button("Capture live into bound set")
+                            .on_hover_text(
+                                "Add the current live saves as a new revision of the bound set",
+                            )
+                            .clicked()
+                        {
+                            capture = true;
+                        }
+                        if ui.button("Unbind").clicked()
+                        {
+                            unbind = true;
+                        }
+                    });
+                }
+                None =>
+                {
+                    ui.weak(format!(
+                        "{selected_profile} does not bind a save set"
+                    ));
+                }
+            }
+            if sets.is_empty()
+            {
+                ui.weak("No save sets.");
+            }
+            for set in &sets
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{}: {} revision(s), active {}",
+                        set.name,
+                        set.revisions,
+                        set.active.as_deref().unwrap_or("(none)")
+                    ));
+                    if ui
+                        .small_button("Bind")
+                        .on_hover_text("Bind this set to the selected profile")
+                        .clicked()
+                    {
+                        bind = Some(set.name.clone());
+                    }
+                });
+            }
+            let active: Vec<&SaveSession> = sessions
+                .iter()
+                .filter(|session| session.state != "finalized")
+                .collect();
+            if active.is_empty()
+            {
+                ui.weak("No interrupted save session.");
+            }
+            else
+            {
+                let warn = ui.visuals().warn_fg_color;
+                for session in &active
+                {
+                    ui.colored_label(
+                        warn,
+                        format!(
+                            "Interrupted: {} (set {}, state {})",
+                            session.session_id, session.save_set, session.state
+                        ),
+                    );
+                }
+                if ui
+                    .button("Recover interrupted session")
+                    .on_hover_text(
+                        "Capture the progress made in the game, then restore the pre-session live saves",
+                    )
+                    .clicked()
+                {
+                    recover = true;
+                }
+            }
+            for session in sessions.iter().take(8)
+            {
+                ui.weak(format!(
+                    "{}  set={}  state={}",
+                    session.session_id, session.save_set, session.state
+                ));
+            }
+            if refresh
+            {
+                self.refresh_save_sessions();
+            }
+            if create
+            {
+                self.create_save_set_from_live();
+            }
+            if let Some(set) = bind
+            {
+                self.bind_save_set(&set);
+            }
+            if capture
+            {
+                self.capture_bound_save_set();
+            }
+            if unbind
+            {
+                self.unbind_save_set();
+            }
+            if recover
+            {
+                self.request_recover_save_sessions();
+            }
+        });
         ui.collapsing("Update status (library)", |ui| {
             ui.horizontal(|ui| {
                 if ui

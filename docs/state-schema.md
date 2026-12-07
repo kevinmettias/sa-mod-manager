@@ -23,6 +23,10 @@ replace), so a crash leaves the old file or the new one, never a truncated one.
 | `staging/`, `tmp/` | Extraction and scratch space. |
 | `provenance/` | Append-only `runs.jsonl`, `saves.jsonl`, `fetch.jsonl`, `fixes.jsonl`. |
 | `save-backups/<id>/` | Timestamped save snapshots (unless configured elsewhere). |
+| `save-sets/<name>/` | Independent save sets: revisions with per-root file manifests. |
+| `save-sets/objects/` | Shared content-addressed save file store (SHA-256); unreferenced objects go to trash. |
+| `sessions/<id>.json` | Managed save-session journal; `sessions/<id>/pre/` holds pre-session snapshots. |
+| `save.lock` | Exclusive lock for managed save sessions. |
 | `local-packages/<id>/` | Manifests for adopted in-place folders (no copies). |
 | `downloads/` | `.part` files and verified results from explicit `fetch`; update archives go to `downloads/updates/<id>/`. |
 | `library/<id>/versions/` | Captured rollback versions (`index.json` plus one directory per version). |

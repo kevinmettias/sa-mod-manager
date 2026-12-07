@@ -336,7 +336,14 @@ impl SanAndreasModUi
                     )
                     .clicked()
                 {
-                    self.launch_environment_now();
+                    if self.selected_profile_save_set().is_some()
+                    {
+                        self.request_managed_environment_launch(ui.ctx());
+                    }
+                    else
+                    {
+                        self.launch_environment_now();
+                    }
                 }
                 if ui
                     .add_enabled(built, egui::Button::new("Delete"))
