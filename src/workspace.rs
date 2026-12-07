@@ -54,6 +54,7 @@ mod update_detect;
 mod update_gc;
 mod update_history;
 mod update_provider;
+mod vfs_engine;
 mod vfs_plan;
 mod vfs_provider;
 mod preflight;
@@ -199,6 +200,7 @@ pub(crate) use deployment::{
     DeploymentMode, profile_deployment, set_profile_deployment,
 };
 pub(crate) use overwrite::collect_overwrite_files;
+pub(crate) use vfs_engine::{launch_profile_via_vfs, probe_vfs_provider};
 pub(crate) use vfs_plan::collect_vfs_mount_plan;
 pub(crate) use vfs_provider::vfs_provider_status;
 pub(crate) use overwrite_state::{ModOverwriteState, collect_overwrite_states};

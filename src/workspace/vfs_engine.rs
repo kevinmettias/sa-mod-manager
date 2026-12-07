@@ -1,0 +1,646 @@
+use crate::prelude::*;
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct VfsProbeReport
+{
+    pub(crate) provider: String,
+    pub(crate) mount_ok: bool,
+    pub(crate) launch_pid: u32,
+    pub(crate) exit_code: u32,
+    pub(crate) virtual_read_ok: bool,
+    pub(crate) write_isolation_ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) detail: Option<String>,
+}
+
+#[cfg(windows)]
+fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
+{
+    use std::ffi::c_void;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn WaitForSingleObject(handle: *mut c_void, millis: u32) -> u32;
+        fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
+    let handle = unsafe {
+        OpenProcess(
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        )
+    };
+    if handle.is_null()
+    {
+        return Err(AppError::Tool(format!(
+            "could not open the launched process {pid}: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    let waited = unsafe { WaitForSingleObject(handle, timeout_ms) };
+    if waited != 0
+    {
+        unsafe
+        {
+            CloseHandle(handle);
+        }
+        return Err(AppError::Tool(format!(
+            "the launched process {pid} did not exit (wait result {waited})"
+        )));
+    }
+    let mut exit_code = 0u32;
+    let read = unsafe { GetExitCodeProcess(handle, &mut exit_code) };
+    unsafe
+    {
+        CloseHandle(handle);
+    }
+    if read == 0
+    {
+        return Err(AppError::Tool(
+            "could not read the launched process exit code".to_string(),
+        ));
+    }
+    return Ok(exit_code);
+}
+
+/// End-to-end proof that a provider actually mounts and injects: a harmless
+/// `cmd.exe` reads a file that exists only in a virtual directory. The real
+/// game is not started and the game root is a disposable directory.
+#[cfg(windows)]
+pub(crate) fn probe_vfs_provider(
+    game_root: &Path,
+) -> Result<VfsProbeReport, AppError>
+{
+    let api = super::vfs_provider::api::open()?;
+    const CAP_MOUNT: u32 = 1 << 0;
+    const CAP_LAUNCH: u32 = 1 << 1;
+    if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
+    {
+        return Err(AppError::Usage(
+            "the VFS provider does not report mount and launch capabilities".to_string(),
+        ));
+    }
+    let unique = format!("vfs-probe-{}-{}", std::process::id(), unix_now());
+    let root = state_directory(game_root).join("tmp").join(unique);
+    let fake_game = root.join("game");
+    let source = root.join("source");
+    let overwrite = root.join("overwrite");
+    fs::create_dir_all(&fake_game)?;
+    fs::create_dir_all(&source)?;
+    fs::create_dir_all(&overwrite)?;
+    fs::write(source.join("virtual.txt"), b"virtual-content\n")?;
+
+    let handle = match api.create(&fake_game)
+    {
+        Ok(handle) => handle,
+        Err(err) =>
+        {
+            let _ = fs::remove_dir_all(&root);
+            return Err(err);
+        }
+    };
+    let result = (|| -> Result<VfsProbeReport, AppError> {
+        api.mount(handle, &source, "mods", 0)?;
+        // The overwrite mount is last and redirects writes under the game root
+        // to a manager-controlled directory.
+        api.mount(
+            handle,
+            &overwrite,
+            "",
+            super::vfs_provider::VFS_MOUNT_CREATE_TARGET,
+        )?;
+        let comspec = env::var_os("COMSPEC")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("C:\\Windows\\System32\\cmd.exe"));
+        let pid = api.launch(
+            handle,
+            &comspec,
+            Some(
+                "/c type mods\\virtual.txt > probe-result.txt & echo changed > mods\\virtual.txt",
+            ),
+            &fake_game,
+        )?;
+        let exit_code = wait_for_process(pid, 60_000)?;
+        // New files are redirected by the create-target mount, so the output
+        // may be in the overwrite directory rather than the game root.
+        let overwrite_result = overwrite.join("probe-result.txt");
+        let base_result = fake_game.join("probe-result.txt");
+        let output = fs::read_to_string(&overwrite_result)
+            .or_else(|_| fs::read_to_string(&base_result))
+            .unwrap_or_default();
+        let virtual_read_ok = output.contains("virtual-content");
+        let source_after = fs::read_to_string(source.join("virtual.txt"))
+            .unwrap_or_default();
+        let redirected =
+            fs::read_to_string(overwrite.join("mods").join("virtual.txt"))
+                .unwrap_or_default();
+        let write_isolation_ok =
+            source_after.contains("virtual-content") && redirected.contains("changed");
+        let mut details = Vec::new();
+        if !virtual_read_ok
+        {
+            details.push(format!(
+                "the virtual file was not visible (cmd exit {exit_code}); checked {} and {}",
+                overwrite_result.display(),
+                base_result.display()
+            ));
+        }
+        else if overwrite_result.is_file()
+        {
+            details.push(format!(
+                "new output file was redirected to {}",
+                overwrite_result.display()
+            ));
+        }
+        if !write_isolation_ok
+        {
+            details.push(format!(
+                "existing mod-source writes are not isolated: source now '{}', overwrite copy '{}'",
+                source_after.trim(),
+                redirected.trim()
+            ));
+        }
+        return Ok(VfsProbeReport {
+            provider: api.path.clone(),
+            mount_ok: true,
+            launch_pid: pid,
+            exit_code,
+            virtual_read_ok,
+            write_isolation_ok,
+            detail: if details.is_empty()
+            {
+                None
+            }
+            else
+            {
+                Some(details.join("; "))
+            },
+        });
+    })();
+    api.destroy(handle);
+    let _ = fs::remove_dir_all(&root);
+    return result;
+}
+
+#[cfg(windows)]
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct VfsLaunchReport
+{
+    pub(crate) provider: String,
+    pub(crate) profile: String,
+    pub(crate) pid: u32,
+    pub(crate) exit_code: u32,
+    pub(crate) directory_mounts: usize,
+    pub(crate) file_overlays: usize,
+    pub(crate) overwrite_root: String,
+    pub(crate) write_isolation_supported: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) managed_save_revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) live_restored: Option<bool>,
+    /// Library sources or file overlays that changed during the session.
+    pub(crate) drift: Vec<String>,
+    pub(crate) notes: Vec<String>,
+}
+
+#[cfg(windows)]
+struct VfsLaunchCore
+{
+    pid: u32,
+    exit_code: u32,
+    managed_save_revision: Option<String>,
+    live_restored: Option<bool>,
+}
+
+#[cfg(windows)]
+fn safe_relative(target: &str) -> bool
+{
+    let path = Path::new(target);
+    return !path.is_absolute()
+        && !path
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir));
+}
+
+#[cfg(windows)]
+fn save_roots_for_profile(
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<Vec<(String, PathBuf)>>
+{
+    let policy = resolve_save_policy(
+        game_root,
+        profile_name,
+        &SavePolicyOverrides::default(),
+    );
+    let root = policy
+        .save_root
+        .clone()
+        .or_else(|| discover_save_root_for_adapter(policy.adapter, None).ok())?;
+    return Some(vec![("saves".to_string(), root)]);
+}
+
+/// Library sources that were mounted are checked against the import manifest
+/// captured when they were imported; file overlays are checked against the
+/// hashes taken before the launch.
+#[cfg(windows)]
+fn verify_vfs_drift(
+    game_root: &Path,
+    plan: &super::vfs_plan::VfsMountPlan,
+    overlay_hashes: &[(String, String)],
+) -> Vec<String>
+{
+    let mut drift = Vec::new();
+    let mut expected = BTreeMap::new();
+    for mount in &plan.mounts
+    {
+        if expected.contains_key(&mount.mod_id)
+        {
+            continue;
+        }
+        let manifest_path = state_directory(game_root)
+            .join("library")
+            .join(safe_name(&mount.mod_id))
+            .join("import.json");
+        if let Ok(manifest) = read_import_manifest(&manifest_path)
+            && let Some(sha256) = manifest.source_tree_sha256
+        {
+            expected.insert(mount.mod_id.clone(), sha256);
+        }
+    }
+    for (mod_id, expected_hash) in expected
+    {
+        let source = state_directory(game_root)
+            .join("library")
+            .join(safe_name(&mod_id))
+            .join("source");
+        match hash_tree(&source)
+        {
+            Ok(tree) if tree.tree_sha256 != expected_hash =>
+            {
+                drift.push(format!(
+                    "mod {mod_id}: the library source changed during the session"
+                ));
+            }
+            Ok(_) => {}
+            Err(err) =>
+            {
+                drift.push(format!(
+                    "mod {mod_id}: could not be verified after the session: {err}"
+                ));
+            }
+        }
+    }
+    for (target, expected_hash) in overlay_hashes
+    {
+        let Some(file) = plan.files.iter().find(|file| &file.target == target) else {
+            continue;
+        };
+        match sha256_file(Path::new(&file.source))
+        {
+            Ok(actual) if &actual != expected_hash =>
+            {
+                drift.push(format!(
+                    "file overlay {target}: the source file changed during the session"
+                ));
+            }
+            Ok(_) => {}
+            Err(err) =>
+            {
+                drift.push(format!(
+                    "file overlay {target}: could not be verified: {err}"
+                ));
+            }
+        }
+    }
+    return drift;
+}
+
+/// Launch a profile through the VFS provider: mount the overlay plan, add a
+/// per-profile overwrite mount for new files, and start the game. Waits for the
+/// game process. When the profile binds a save set, the launch runs inside a
+/// managed save session.
+#[cfg(windows)]
+pub(crate) fn launch_profile_via_vfs(
+    game_root: &Path,
+    profile_name: &str,
+    accept_live: bool,
+    allow_cloud: bool,
+    verify: bool,
+) -> Result<VfsLaunchReport, AppError>
+{
+    let api = super::vfs_provider::api::open()?;
+    const CAP_MOUNT: u32 = 1 << 0;
+    const CAP_LAUNCH: u32 = 1 << 1;
+    const CAP_WRITE_ISOLATION: u32 = 1 << 2;
+    if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
+    {
+        return Err(AppError::Usage(
+            "the VFS provider does not report mount and launch capabilities".to_string(),
+        ));
+    }
+    let write_isolation_supported = api.capabilities & CAP_WRITE_ISOLATION != 0;
+    let plan = super::vfs_plan::collect_vfs_mount_plan(game_root, profile_name)?;
+
+    let unique = format!("vfs-launch-{}-{}", std::process::id(), unix_now());
+    let staging = state_directory(game_root).join("tmp").join(unique);
+    let overwrite = state_directory(game_root)
+        .join("vfs-overwrite")
+        .join(safe_name(profile_name));
+    fs::create_dir_all(&staging)?;
+    fs::create_dir_all(&overwrite)?;
+
+    // File-level overlays are staged into one tree and mounted at the game
+    // root after directory mounts; later mounts win.
+    for file in &plan.files
+    {
+        if !safe_relative(&file.target)
+        {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(AppError::Usage(format!(
+                "unsafe VFS file target: {}",
+                file.target
+            )));
+        }
+        let destination = staging.join(&file.target);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        copy_file_atomic(Path::new(&file.source), &destination)?;
+    }
+
+    let variant = profile_variant(game_root, profile_name).ok().flatten();
+    let launcher = profile_launch_executable(game_root, profile_name)
+        .ok()
+        .flatten();
+    let executable =
+        game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "no launch executable was found for `{profile_name}`"
+                ))
+            })?;
+    let (arguments, environment) = profile_launch_settings(game_root, profile_name)?;
+    let arguments = if arguments.is_empty()
+    {
+        None
+    }
+    else
+    {
+        Some(arguments.join(" "))
+    };
+    let mut notes = Vec::new();
+    if !environment.is_empty()
+    {
+        notes.push(
+            "the profile's launch environment is not applied by the VFS engine yet"
+                .to_string(),
+        );
+    }
+    if !write_isolation_supported
+    {
+        notes.push(
+            "the provider does not advertise write isolation: new files go to the \
+             overwrite mount, but in-place writes to existing mod-source files reach \
+             the library source (the Steam install is untouched)"
+                .to_string(),
+        );
+    }
+
+    // Hash file overlays before launching so changes during the game are
+    // detectable even though the provider cannot prevent in-place writes.
+    let overlay_hashes: Vec<(String, String)> = if verify
+    {
+        let mut hashes = Vec::new();
+        for file in &plan.files
+        {
+            let Ok(sha256) = sha256_file(Path::new(&file.source)) else {
+                continue;
+            };
+            hashes.push((file.target.clone(), sha256));
+        }
+        hashes
+    }
+    else
+    {
+        Vec::new()
+    };
+
+    let handle = match api.create(game_root)
+    {
+        Ok(handle) => handle,
+        Err(err) =>
+        {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(err);
+        }
+    };
+    let result = (|| -> Result<VfsLaunchCore, AppError> {
+        for mount in &plan.mounts
+        {
+            api.mount(handle, Path::new(&mount.source), &mount.target, 0)?;
+        }
+        if !plan.files.is_empty()
+        {
+            api.mount(handle, &staging, "", 0)?;
+        }
+        api.mount(
+            handle,
+            &overwrite,
+            "",
+            super::vfs_provider::VFS_MOUNT_CREATE_TARGET,
+        )?;
+
+        let profile_path = state_directory(game_root)
+            .join("profiles")
+            .join(format!("{}.json", safe_name(profile_name)));
+        let save_set = read_profile_json(&profile_path)
+            .ok()
+            .and_then(|profile| profile_save_set(&profile));
+        let launch = |handle: *mut std::ffi::c_void| -> Result<(u32, u32), AppError> {
+            let pid = api.launch(
+                handle,
+                &executable,
+                arguments.as_deref(),
+                game_root,
+            )?;
+            let exit_code = wait_for_process(pid, u32::MAX)?;
+            return Ok((pid, exit_code));
+        };
+
+        let mut managed_save_revision = None;
+        let mut live_restored = None;
+        let (pid, exit_code) = if let Some(set) = save_set
+        {
+            let Some(roots) = save_roots_for_profile(game_root, profile_name) else {
+                return Err(AppError::Usage(
+                    "the profile binds a save set but no save root resolved".to_string(),
+                ));
+            };
+            let sources: Vec<SaveRootSource<'_>> = roots
+                .iter()
+                .map(|(label, path)| SaveRootSource {
+                    label: label.as_str(),
+                    path: path.as_path(),
+                })
+                .collect();
+            let adapter = discover_install_at(game_root)
+                .map(|install| install.adapter.as_str().to_string());
+            let outcome = run_managed_save_session(
+                BeginSaveSession {
+                    game_root,
+                    save_set: &set,
+                    revision: None,
+                    profile: profile_name,
+                    adapter: adapter.as_deref(),
+                    backend: "vfs",
+                    roots: &sources,
+                    accept_external: accept_live,
+                    allow_cloud,
+                },
+                || launch(handle),
+            )?;
+            let run = outcome.run;
+            let ended = outcome.ended;
+            let (pid, exit_code) = match run
+            {
+                Ok(result) => result,
+                Err(err) =>
+                {
+                    if let Err(end_err) = &ended
+                    {
+                        return Err(AppError::Tool(format!(
+                            "launch failed: {err}; the save session also failed to finalize: {end_err}"
+                        )));
+                    }
+                    return Err(err);
+                }
+            };
+            let ended = ended?;
+            managed_save_revision = Some(ended.captured_revision.clone());
+            live_restored = Some(ended.live_restored);
+            (pid, exit_code)
+        }
+        else
+        {
+            launch(handle)?
+        };
+
+        return Ok(VfsLaunchCore {
+            pid,
+            exit_code,
+            managed_save_revision,
+            live_restored,
+        });
+    })();
+    api.destroy(handle);
+    let _ = fs::remove_dir_all(&staging);
+    let core = result?;
+
+    let drift = if verify
+    {
+        verify_vfs_drift(game_root, &plan, &overlay_hashes)
+    }
+    else
+    {
+        Vec::new()
+    };
+    if !drift.is_empty()
+    {
+        notes.push(
+            "drift was detected after the session; re-import the affected mods or \
+             restore them before using them again"
+                .to_string(),
+        );
+    }
+
+    return Ok(VfsLaunchReport {
+        provider: api.path.clone(),
+        profile: profile_name.to_string(),
+        pid: core.pid,
+        exit_code: core.exit_code,
+        directory_mounts: plan.mounts.len(),
+        file_overlays: plan.files.len(),
+        overwrite_root: overwrite.display().to_string(),
+        write_isolation_supported,
+        managed_save_revision: core.managed_save_revision,
+        live_restored: core.live_restored,
+        drift,
+        notes,
+    });
+}
+
+#[cfg(all(test, windows))]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn verifies_mounted_library_sources_and_reports_drift()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-drift-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let source = state_directory(&root)
+            .join("library")
+            .join("m")
+            .join("source");
+        fs::create_dir_all(&source).expect("source");
+        fs::write(source.join("overlay.txt"), b"original").expect("file");
+        let tree = hash_tree(&source).expect("hash");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "id": "m",
+            "package": "x",
+            "file_count": tree.files.len(),
+            "total_bytes": tree.total_bytes,
+            "source_tree_sha256": tree.tree_sha256,
+        });
+        fs::write(
+            state_directory(&root)
+                .join("library")
+                .join("m")
+                .join("import.json"),
+            serde_json::to_string(&manifest).expect("manifest"),
+        )
+        .expect("write");
+        let plan = super::super::vfs_plan::VfsMountPlan {
+            profile: "p".to_string(),
+            game_root: root.display().to_string(),
+            mounts: vec![super::super::vfs_plan::VfsMount {
+                mod_id: "m".to_string(),
+                load_order: 0,
+                source: source.display().to_string(),
+                target: "".to_string(),
+                kind: "direct".to_string(),
+            }],
+            files: Vec::new(),
+            notes: Vec::new(),
+        };
+        assert!(verify_vfs_drift(&root, &plan, &[]).is_empty());
+        fs::write(source.join("overlay.txt"), b"changed").expect("change");
+        let drift = verify_vfs_drift(&root, &plan, &[]);
+        assert_eq!(drift.len(), 1);
+        assert!(drift[0].contains("changed during the session"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn probe_vfs_provider(
+    _game_root: &Path,
+) -> Result<VfsProbeReport, AppError>
+{
+    return Err(AppError::Usage(
+        "the VFS provider is Windows-only".to_string(),
+    ));
+}

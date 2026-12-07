@@ -40,6 +40,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  environment mode <profile> [native|environment] [--json]   Show or set how the profile launches",
     "  vfs status [--json]              Report whether the optional USVFS provider is installed, ABI-compatible and capable of mounting/launching",
     "  vfs plan [profile] [--json] [--game]   Show the overlay mount plan a VFS provider would receive (no mounting)",
+    "  vfs probe [--json] [--game]      End-to-end check: mount a disposable directory and have cmd.exe read a virtual file",
+    "  vfs launch <profile> [--accept-live] [--allow-cloud] [--no-verify] [--json] [--game]   Launch the profile through the VFS provider (waits; verifies library drift; managed save session when bound)",
     "  mod compat <id>|--all [--supported v1,v2] [--unsupported v1,v2] [--build-range MIN..MAX] [--mode warn|block] [--detect] [--clear] [--check] [--json]   Show or set game-version compatibility; --detect fills unconfirmed ranges from readme prose",
     "  mod remove <id> [--yes] [--keep-library] [--dry-run]   Remove an imported mod and its profile entries
   mod repair-package <id>          Repair a double-encoded mod package path when the real file exists",

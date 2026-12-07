@@ -123,8 +123,9 @@ fails, recovery refuses to restore rather than risk losing progress.
 
 ## Cloud-synced saves
 
-A save root under OneDrive, Dropbox or Google Drive is detected and refused
-unless `--allow-cloud` is passed. Managed isolation cannot guarantee correctness
+A save root under OneDrive, Dropbox or Google Drive is detected, and cloud
+placeholder reparse points anywhere under a save root are also treated as
+cloud-synced; managed sessions are refused unless `--allow-cloud` is passed. Managed isolation cannot guarantee correctness
 while an external sync client writes the same files; the session record notes
 that the path was cloud-synced.
 
@@ -133,7 +134,7 @@ that the path was cloud-synced.
 Each session records the game root, profile and its manifest hash, a
 configuration hash over the profile file and every member's `mod.json` (options,
 patches, roots, review), adapter, backend, selected set and revision, the
-recorded executable fingerprint/Steam build (when `game/version.json` exists),
-external-change decisions and the result revision. Future fields will add a configuration fingerprint,
+recorded executable fingerprint/Steam build and canonical game variant (when
+`game/version.json` exists), external-change decisions and the result revision. Future fields will add a configuration fingerprint,
 mission-attempt identity and runtime checkpoints. Exact state restoration is only claimed for the files a
 revision captures.

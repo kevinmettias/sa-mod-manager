@@ -36,6 +36,9 @@ pub(crate) struct SaveSession
     /// The recorded executable fingerprint/build at session start, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) executable_revision: Option<String>,
+    /// The canonical game variant (for example `sa-1.0-us`), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_variant: Option<String>,
     /// A hash of the profile file and every member's mod config (options,
     /// patches, review and install roots), not just membership.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -384,9 +387,19 @@ pub(crate) fn preflight_save_session(
             active.session_id
         )));
     }
-    let cloud_sync = roots
+    // Cloud-sync clients materialize placeholders as reparse points even when
+    // the path itself has no cloud-specific name, so inspect the trees too.
+    let mut cloud_sync = roots
         .iter()
         .any(|root| cloud_path(&root.path.to_string_lossy()));
+    if !cloud_sync
+    {
+        cloud_sync = roots.iter().any(|root| {
+            find_reparse_points(root.path)
+                .map(|points| !points.is_empty())
+                .unwrap_or(false)
+        });
+    }
     let actual_manifests = manifest_for_roots(roots)?;
     let external_changes = index
         .last_live
@@ -450,14 +463,15 @@ pub(crate) fn begin_save_session(
             pre_bytes: manifest.total_bytes,
         });
     }
-    let executable_revision = super::game_compat::read_game_version_info(game_root)
+    let version_info = super::game_compat::read_game_version_info(game_root)
         .ok()
-        .flatten()
-        .and_then(|info| {
-            info.exe_fingerprint
-                .clone()
-                .or_else(|| info.build_id.map(|build| format!("steam build {build}")))
-        });
+        .flatten();
+    let executable_revision = version_info.as_ref().and_then(|info| {
+        info.exe_fingerprint
+            .clone()
+            .or_else(|| info.build_id.map(|build| format!("steam build {build}")))
+    });
+    let game_variant = version_info.as_ref().map(|info| info.variant.clone());
     let profile_revision = profile_manifest_hash(game_root, request.profile).ok();
     let now = unix_now();
     let mut session = SaveSession {
@@ -470,6 +484,7 @@ pub(crate) fn begin_save_session(
         game_root: game_root.display().to_string(),
         profile_revision,
         executable_revision,
+        game_variant,
         configuration_revision: profile_configuration_hash(game_root, request.profile),
         adapter: request.adapter.map(str::to_string),
         backend: request.backend.to_string(),

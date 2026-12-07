@@ -1848,6 +1848,9 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
         .next()
         .ok_or_else(|| usage_error("vfs needs a subcommand; try `vfs status`"))?;
     let mut json = false;
+    let mut accept_live = false;
+    let mut allow_cloud = false;
+    let mut verify = true;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     while let Some(argument) = iter.next()
@@ -1855,6 +1858,9 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--accept-live" => accept_live = true,
+            "--allow-cloud" => allow_cloud = true,
+            "--no-verify" => verify = false,
             GAME_FLAG =>
             {
                 game_root = PathBuf::from(
@@ -1907,8 +1913,10 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
                 status.sha256.as_deref().unwrap_or("(unknown)")
             );
             println!(
-                "capabilities: mount={} launch={}",
-                status.mount_supported, status.launch_supported
+                "capabilities: mount={} launch={} write_isolation={}",
+                status.mount_supported,
+                status.launch_supported,
+                status.write_isolation_supported
             );
             if let Some(reason) = &status.reason
             {
@@ -1917,6 +1925,86 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
             println!(
                 "the provider is optional; native and copy-on-write deployments remain available"
             );
+            Ok(())
+        }
+        "launch" =>
+        {
+            let profile_name = profile
+                .ok_or_else(|| usage_error("vfs launch needs a profile"))?;
+            let report = launch_profile_via_vfs(
+                &game_root,
+                &profile_name,
+                accept_live,
+                allow_cloud,
+                verify,
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!("provider: {}", report.provider);
+            println!("profile: {}", report.profile);
+            println!("pid: {}", report.pid);
+            println!("exit code: {}", report.exit_code);
+            println!(
+                "mounts: {} directory, {} file overlay(s)",
+                report.directory_mounts, report.file_overlays
+            );
+            println!("overwrite: {}", report.overwrite_root);
+            println!(
+                "write isolation: {}",
+                report.write_isolation_supported
+            );
+            if let Some(revision) = &report.managed_save_revision
+            {
+                println!(
+                    "save session: captured {revision}; live restored: {}",
+                    report.live_restored.unwrap_or(false)
+                );
+            }
+            for line in &report.drift
+            {
+                println!("drift: {line}");
+            }
+            for note in &report.notes
+            {
+                println!("note: {note}");
+            }
+            Ok(())
+        }
+        "probe" =>
+        {
+            if profile.is_some()
+            {
+                return Err(usage_error("vfs probe takes no profile"));
+            }
+            let report = probe_vfs_provider(&game_root)?;
+            if json
+            {
+                print_json_report(&report)?;
+            }
+            else
+            {
+                println!("provider: {}", report.provider);
+                println!("mount: {}", report.mount_ok);
+                println!("pid: {}", report.launch_pid);
+                println!("exit code: {}", report.exit_code);
+                println!("virtual read: {}", report.virtual_read_ok);
+                println!("write isolation: {}", report.write_isolation_ok);
+                if let Some(detail) = &report.detail
+                {
+                    println!("detail: {detail}");
+                }
+            }
+            if !report.virtual_read_ok
+            {
+                return Err(AppError::Tool(
+                    report
+                        .detail
+                        .unwrap_or_else(|| "the virtual file was not visible".to_string()),
+                ));
+            }
             Ok(())
         }
         "plan" =>
@@ -1960,7 +2048,7 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
         other =>
         {
             Err(usage_error(&format!(
-                "unknown vfs subcommand `{other}`; expected status or plan"
+                "unknown vfs subcommand `{other}`; expected status, plan, probe or launch"
             )))
         }
     };

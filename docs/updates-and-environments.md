@@ -271,16 +271,32 @@ The provider is resolved from `SA_MOD_MANAGER_VFS_PROVIDER` or, by default,
 `%APPDATA%\sa-mod-manager\providers\samm-vfs-usvfs.dll`. `vfs plan [profile]`
 shows the ordered directory mounts a provider would receive (the mods' enabled
 install roots, load order and root overrides) plus any file-level overlays,
-without mounting or launching anything. No implicit DLL search
+without mounting or launching anything. `vfs probe` performs an end-to-end
+check against a disposable directory: it mounts a virtual file and launches a
+hooked `cmd.exe` to read it, then checks that a new file was redirected to the
+overwrite directory. It does not start the game. `vfs launch <profile>` mounts
+the profile's overlay plan, stages file-level overlays, mounts a per-profile
+overwrite directory at the root with create-target, launches the profile
+executable through the provider and waits for it; a bound save set runs inside a
+managed save session. After the game exits it verifies every mounted library
+source against its import manifest and any file overlay against a pre-launch
+hash, reporting drift (`--no-verify` skips that). Because the provider does not advertise write isolation,
+in-place writes to existing base or mod-source files can still reach the real
+files, so `vfs launch` is not yet approved for the live install — use the COW
+environment for play until that is closed. No implicit DLL search
 path is used and nothing is loaded from the game directory. For a stronger
 supply-chain check, set `vfs_provider_sha256` in the user config to the DLL's
 SHA-256 (`vfs status` prints it). The manager hashes the file and refuses to
 load a mismatch before `LoadLibraryW` runs; with no configured hash the provider
 is unpinned. `vfs status` checks
-the file exists, loads it, verifies the exported ABI version (2) and reads the
+the file exists, loads it, verifies the exported ABI version (4) and reads the
 provider's capability mask. Discovery, loading and ABI negotiation are reported
-separately from `mount_supported` and `launch_supported`; the current provider
-scaffold reports both false, so a successful status is not VFS isolation. The
+separately from `mount_supported`, `launch_supported` and
+`write_isolation_supported`. The USVFS build reports mount and launch true and
+write isolation false: new files are redirected to the overwrite mount, but a
+write to an existing mod-source file is applied to that source (the real Steam
+install is not touched); library verification catches that drift. A successful
+status is therefore not full VFS isolation. The
 provider and ABI are in `F:\repos\samm-vfs-usvfs`; the capability contract is
 implementation-independent so another VFS provider can implement it.
 

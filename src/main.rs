@@ -142,7 +142,8 @@ mod prelude
         set_mod_game_compatibility,
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
         set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
-        vfs_provider_status, write_update_plan,
+        launch_profile_via_vfs, probe_vfs_provider, vfs_provider_status,
+        write_update_plan,
     };
     pub(crate) use crate::settings::{
         component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,
