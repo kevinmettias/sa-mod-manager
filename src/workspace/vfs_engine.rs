@@ -736,6 +736,11 @@ pub(crate) fn launch_profile_via_vfs(
                     )?;
                     record_session_game_pid(game_root, session_id, pid);
                     let exit_code = wait_for_process(pid, u32::MAX)?;
+                    record_session_game_exit(
+                        game_root,
+                        session_id,
+                        Some(i64::from(exit_code)),
+                    );
                     Ok((pid, exit_code))
                 },
             )?;

@@ -2033,6 +2033,11 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                     |session_id| {
                         let report = launch_environment(&game_root, &profile, true)?;
                         record_session_game_pid(&game_root, session_id, report.pid);
+                        record_session_game_exit(
+                            &game_root,
+                            session_id,
+                            report.exit_code.map(i64::from),
+                        );
                         Ok(report)
                     },
                 )?;

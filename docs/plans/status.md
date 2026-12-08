@@ -4807,6 +4807,11 @@ identity with the local library's `import.json` and reports
 packages are not the environment it reproduces; older bundles without identity
 stay unchecked. Tested for match and mismatch.
 
+Managed sessions record the launched game's exit code (`game_exit_code`) on
+native, environment and VFS backends; `saves session list` and the Health
+history show it alongside the save diff. Together they are checkable gameplay
+evidence per session. Tested.
+
 Managed-session end now reports a `save_diff` (added/changed/removed/unchanged
 files) between the launched revision and the captured progress, in the CLI,
 JSON environment-launch output and the UI launch status. The diff is persisted

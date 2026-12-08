@@ -2227,12 +2227,16 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
             for session in sessions
             {
                 println!(
-                    "{} {} set={} revision={} state={}{}",
+                    "{} {} set={} revision={} state={}{}{}",
                     session.session_id,
                     session.backend,
                     session.save_set,
                     session.revision,
                     session.state,
+                    session
+                        .game_exit_code
+                        .map(|code| format!(" exit={code}"))
+                        .unwrap_or_default(),
                     session
                         .result_diff
                         .as_ref()

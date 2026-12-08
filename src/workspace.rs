@@ -279,7 +279,8 @@ pub(crate) use profiles::{
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     begin_save_session, end_save_session, list_sessions, preflight_save_session,
-    recover_save_sessions, record_session_game_pid, run_managed_save_session,
+    recover_save_sessions, record_session_game_exit, record_session_game_pid,
+    run_managed_save_session,
 };
 pub(crate) use save_sets::{
     NewSaveSetSource, SaveRootSource, SaveSetDiff, SaveSetIndex,

@@ -66,6 +66,9 @@ pub(crate) struct SaveSession
     /// refuses to touch saves while this process is still running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) game_pid: Option<u32>,
+    /// The launched game's exit code, recorded when the process is waited on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_exit_code: Option<i64>,
     pub(crate) roots: Vec<SaveSessionRoot>,
     pub(crate) started_unix: u64,
     pub(crate) updated_unix: u64,
@@ -946,6 +949,7 @@ pub(crate) fn begin_save_session(
         adapter: request.adapter.map(str::to_string),
         backend: request.backend.to_string(),
         game_pid: None,
+        game_exit_code: None,
         roots: session_roots,
         started_unix: now,
         updated_unix: now,
@@ -1053,6 +1057,29 @@ pub(crate) fn record_session_game_pid(game_root: &Path, session_id: &str, pid: u
     if let Err(err) = write_session(game_root, &session)
     {
         log_warn!("could not record the game process in the save session: {err}");
+    }
+}
+
+/// Record the launched game's exit code on the session journal. This is
+/// gameplay evidence: a clean exit (0) along with the captured save diff makes
+/// a representative play checkable after the fact.
+pub(crate) fn record_session_game_exit(
+    game_root: &Path,
+    session_id: &str,
+    exit_code: Option<i64>,
+)
+{
+    let Some(exit_code) = exit_code else {
+        return;
+    };
+    let Ok(mut session) = read_session(game_root, session_id) else {
+        return;
+    };
+    session.game_exit_code = Some(exit_code);
+    session.updated_unix = unix_now();
+    if let Err(err) = write_session(game_root, &session)
+    {
+        log_warn!("could not record the game exit code in the save session: {err}");
     }
 }
 
@@ -1523,6 +1550,7 @@ mod tests
         assert_eq!(session.state, "materialized");
         assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"vault");
         fs::write(live.join("GTASAsf1.b"), b"progress").expect("game progress");
+        record_session_game_exit(&root, &session.session_id, Some(0));
 
         let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
         assert!(ended.live_restored);
@@ -1535,6 +1563,11 @@ mod tests
         assert!(
             stored.result_diff.is_some(),
             "the progress summary is part of the session history"
+        );
+        assert_eq!(
+            stored.game_exit_code,
+            Some(0),
+            "the game exit code is gameplay evidence"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1646,6 +1679,7 @@ mod tests
             adapter: None,
             backend: "test".to_string(),
             game_pid: None,
+            game_exit_code: None,
             roots: vec![SaveSessionRoot {
                 label: "saves".to_string(),
                 path: live.display().to_string(),

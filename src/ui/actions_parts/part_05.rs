@@ -1743,6 +1743,11 @@ impl SanAndreasModUi
                                 let report =
                                     launch_environment(&game_root, &profile, true)?;
                                 record_session_game_pid(&game_root, session_id, report.pid);
+                                record_session_game_exit(
+                                    &game_root,
+                                    session_id,
+                                    report.exit_code.map(i64::from),
+                                );
                                 Ok(report)
                             },
                         )?;
@@ -1780,6 +1785,11 @@ impl SanAndreasModUi
                                 let status = child.wait().with_context(|| {
                                     format!("wait for game process {pid}")
                                 })?;
+                                record_session_game_exit(
+                                    &game_root,
+                                    session_id,
+                                    status.code().map(i64::from),
+                                );
                                 record_native_run_outcome(&game_root, &active, &status);
                                 let cleanup = cleanup_journal_for_game_root(
                                     &game_root,

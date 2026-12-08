@@ -370,10 +370,14 @@ impl SanAndreasModUi
             for session in sessions.iter().take(8)
             {
                 ui.weak(format!(
-                    "{}  set={}  state={}{}",
+                    "{}  set={}  state={}{}{}",
                     session.session_id,
                     session.save_set,
                     session.state,
+                    session
+                        .game_exit_code
+                        .map(|code| format!("  exit={code}"))
+                        .unwrap_or_default(),
                     session
                         .result_diff
                         .as_ref()

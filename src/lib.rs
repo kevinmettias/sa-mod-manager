@@ -124,7 +124,7 @@ mod prelude
     pub(crate) use crate::workspace::{
         CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DeploymentMode,
         SaveSession, SaveSessionEnd, SaveSetSummary, preflight_save_session,
-        record_session_game_pid, run_managed_save_session,
+        record_session_game_exit, record_session_game_pid, run_managed_save_session,
         BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
         store_badge_cache,
         capture_provider_descriptors, export_experiment, verify_experiment,
