@@ -65,7 +65,18 @@ pub(crate) struct OperationPhase
 pub(crate) struct OperationSubject
 {
     pub(crate) profile: String,
+    /// The update plan id for an update operation, or the batch id for a
+    /// rollback operation.
     pub(crate) plan_id: String,
+    /// `update-plan` or `update-batch`; records written before this field
+    /// existed are update-plan operations.
+    #[serde(default = "default_target")]
+    pub(crate) target: String,
+}
+
+fn default_target() -> String
+{
+    return "update-plan".to_string();
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -187,19 +198,46 @@ pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
 
 fn authorization_digest(
     kind: &str,
+    target: &str,
     profile: &str,
-    plan_id: &str,
-    plan_digest: &str,
+    target_id: &str,
+    target_digest: &str,
 ) -> Result<String, AppError>
 {
     let canonical = serde_json::json!({
         "kind": kind,
+        "target": target,
         "profile": profile,
-        "plan_id": plan_id,
-        "plan_digest": plan_digest,
+        "target_id": target_id,
+        "target_digest": target_digest,
     });
     let canonical = serde_json::to_string(&canonical)
         .map_err(|err| AppError::Tool(format!("serialize authorization digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+/// Digest of an update batch's rollback-relevant state.
+pub(crate) fn update_batch_digest(batch: &UpdateBatch) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "batch_id": batch.batch_id,
+        "plan_id": batch.plan_id,
+        "profile": batch.profile,
+        "profile_revision": batch.profile_revision,
+        "status": batch.status,
+        "snapshot": batch.snapshot,
+        "environment_root": batch.environment_root,
+        "items": batch.items.iter().map(|item| serde_json::json!({
+            "mod_id": item.mod_id,
+            "from_version": item.from_version,
+            "to_version": item.to_version,
+            "captured_key": item.captured_key,
+            "archive_sha256": item.archive_sha256,
+            "status": item.status,
+        })).collect::<Vec<_>>(),
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize update batch digest: {err}")))?;
     return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
@@ -259,8 +297,13 @@ pub(crate) fn propose_update_operation(
         })
         .map(|item| item.mod_id.clone())
         .collect::<Vec<_>>();
-    let authorization_digest =
-        authorization_digest("propose-update", &plan.profile, plan_id, &plan_digest)?;
+    let authorization_digest = authorization_digest(
+        "propose-update",
+        "update-plan",
+        &plan.profile,
+        plan_id,
+        &plan_digest,
+    )?;
     let proposal = OperationProposal {
         plan_digest: plan_digest.clone(),
         authorization_digest: authorization_digest.clone(),
@@ -284,6 +327,7 @@ pub(crate) fn propose_update_operation(
         subject: OperationSubject {
             profile: plan.profile.clone(),
             plan_id: plan_id.to_string(),
+            target: "update-plan".to_string(),
         },
         proposal: Some(proposal),
         phases: Vec::new(),
@@ -365,6 +409,205 @@ pub(crate) fn propose_update_operation(
     return Ok(OperationReport { operation, path });
 }
 
+/// Propose rolling back one update batch. Only items whose pre-mutation version
+/// was recorded are restorable; the rest are named as unavailable.
+pub(crate) fn propose_rollback_operation(
+    game_root: &Path,
+    batch_id: &str,
+) -> Result<OperationReport, AppError>
+{
+    let batch = list_update_batches(game_root)?
+        .into_iter()
+        .find(|batch| batch.batch_id == batch_id)
+        .ok_or_else(|| {
+            AppError::Usage(format!("update batch `{batch_id}` does not exist"))
+        })?;
+    if batch.status == "rolled-back"
+    {
+        return Err(AppError::Usage(format!(
+            "update batch `{batch_id}` is already rolled back"
+        )));
+    }
+    let mutated = |status: &str| {
+        matches!(
+            status,
+            "applying"
+                | "applied"
+                | "applied-version-write-failed"
+                | "failed"
+                | "rollback-failed"
+                | "rollback-unavailable"
+        )
+    };
+    let mut items = Vec::new();
+    let mut unavailable = Vec::new();
+    for item in &batch.items
+    {
+        if !mutated(&item.status)
+        {
+            continue;
+        }
+        if item.captured_key.is_none()
+        {
+            unavailable.push(item.mod_id.clone());
+            continue;
+        }
+        items.push(OperationProposalItem {
+            mod_id: item.mod_id.clone(),
+            from_version: Some(item.to_version.clone()),
+            to_version: item
+                .from_version
+                .clone()
+                .unwrap_or_else(|| "recorded pre-update version".to_string()),
+            source_kind: "rollback".to_string(),
+            include: true,
+            dependency_of: Vec::new(),
+            download_sha256: None,
+            compatibility: None,
+        });
+    }
+    if items.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "update batch `{batch_id}` has no restorable item with a recorded pre-update version"
+        )));
+    }
+    let batch_digest = update_batch_digest(&batch)?;
+    let authorization = authorization_digest(
+        "propose-rollback",
+        "update-batch",
+        &batch.profile,
+        batch_id,
+        &batch_digest,
+    )?;
+    let proposal = OperationProposal {
+        plan_digest: batch_digest.clone(),
+        authorization_digest: authorization.clone(),
+        items: items.clone(),
+        skipped: unavailable
+            .iter()
+            .map(|id| format!("{id}: no recorded pre-mutation version"))
+            .collect(),
+        items_requiring_archive: Vec::new(),
+    };
+    let now = unix_now();
+    let id = format!("rollback-{}-{}", safe_name(batch_id), now);
+    let mut operation = PackageOperation {
+        version: 1,
+        id: id.clone(),
+        kind: "propose-rollback".to_string(),
+        state: OperationState::PendingAuthorization,
+        created_unix: now,
+        updated_unix: now,
+        subject: OperationSubject {
+            profile: batch.profile.clone(),
+            plan_id: batch_id.to_string(),
+            target: "update-batch".to_string(),
+        },
+        proposal: Some(proposal),
+        phases: Vec::new(),
+    };
+    operation.phases.push(phase(
+        OperationPhaseKind::Inspection,
+        OperationOutcome::Ok,
+        format!("read update batch `{batch_id}` for profile `{}`", batch.profile),
+        vec![
+            format!("batch status {}", batch.status),
+            format!("batch digest {batch_digest}"),
+            format!("{} item(s) in the batch", batch.items.len()),
+        ],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Proposal,
+        OperationOutcome::Ok,
+        format!("proposed rolling back {} item(s)", items.len()),
+        items
+            .iter()
+            .map(|item| {
+                format!(
+                    "{} {} -> {}",
+                    item.mod_id,
+                    item.from_version.as_deref().unwrap_or("?"),
+                    item.to_version
+                )
+            })
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Preview,
+        OperationOutcome::Ok,
+        "rollback restores each recorded version, then the profile snapshot",
+        vec![
+            format!("snapshot: {}", batch.snapshot.as_deref().unwrap_or("(none)")),
+            format!(
+                "environment root: {}",
+                batch.environment_root.as_deref().unwrap_or("(none)")
+            ),
+        ],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Validation,
+        OperationOutcome::Ok,
+        if unavailable.is_empty()
+        {
+            "every mutated item has a recorded restorable version".to_string()
+        }
+        else
+        {
+            format!(
+                "{} mutated item(s) cannot be restored and will be reported incomplete",
+                unavailable.len()
+            )
+        },
+        unavailable
+            .iter()
+            .map(|id| format!("unavailable: {id}"))
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Pending,
+        format!("authorize with digest {authorization}"),
+        Vec::new(),
+    ));
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+fn current_target_digest(
+    game_root: &Path,
+    subject: &OperationSubject,
+) -> Result<String, AppError>
+{
+    return match subject.target.as_str()
+    {
+        "update-plan" =>
+        {
+            let plan = read_update_plan(game_root, &subject.plan_id)?;
+            update_plan_digest(&plan)
+        }
+        "update-batch" =>
+        {
+            let batch = list_update_batches(game_root)?
+                .into_iter()
+                .find(|batch| batch.batch_id == subject.plan_id)
+                .ok_or_else(|| {
+                    AppError::Usage(format!(
+                        "update batch `{}` no longer exists",
+                        subject.plan_id
+                    ))
+                })?;
+            update_batch_digest(&batch)
+        }
+        other =>
+        {
+            Err(AppError::Usage(format!(
+                "operation target `{other}` is not supported"
+            )))
+        }
+    };
+}
+
 /// Authorize the exact proposal digest. Any plan change after the proposal makes
 /// this fail rather than authorizing different bytes.
 pub(crate) fn authorize_operation(
@@ -398,8 +641,7 @@ pub(crate) fn authorize_operation(
             operation.state
         )));
     }
-    let current = read_update_plan(game_root, &operation.subject.plan_id)?;
-    let current_digest = update_plan_digest(&current)?;
+    let current_digest = current_target_digest(game_root, &operation.subject)?;
     if current_digest != proposal.plan_digest
     {
         operation.state = OperationState::Failed;
@@ -407,15 +649,15 @@ pub(crate) fn authorize_operation(
         operation.phases.push(phase(
             OperationPhaseKind::Authorization,
             OperationOutcome::Refused,
-            "plan changed after the proposal; authorization refused",
+            "target changed after the proposal; authorization refused",
             vec![
-                format!("proposed plan digest {}", proposal.plan_digest),
-                format!("current plan digest {current_digest}"),
+                format!("proposed digest {}", proposal.plan_digest),
+                format!("current digest {current_digest}"),
             ],
         ));
         write_operation(game_root, &operation)?;
         return Err(AppError::Usage(format!(
-            "update plan `{}` changed after operation `{id}` was proposed; propose again",
+            "operation target `{}` changed after operation `{id}` was proposed; propose again",
             operation.subject.plan_id
         )));
     }
@@ -451,20 +693,19 @@ fn normalized_digest(digest: &str) -> String
         .to_ascii_lowercase();
 }
 
-/// Check that an operation authorizes this exact plan. Used by `update apply`
-/// before it mutates anything.
-pub(crate) fn require_authorized_update(
+fn require_authorized_target(
     game_root: &Path,
     operation_id: &str,
-    plan_id: &str,
+    target: &str,
+    target_id: &str,
 ) -> Result<PackageOperation, AppError>
 {
     let operation = read_operation(game_root, operation_id)?;
-    if operation.subject.plan_id != plan_id
+    if operation.subject.target != target || operation.subject.plan_id != target_id
     {
         return Err(AppError::Usage(format!(
-            "operation `{operation_id}` authorizes plan `{}`, not `{plan_id}`",
-            operation.subject.plan_id
+            "operation `{operation_id}` authorizes {} `{}`, not `{target_id}`",
+            operation.subject.target, operation.subject.plan_id
         )));
     }
     if operation.state != OperationState::Authorized
@@ -477,15 +718,46 @@ pub(crate) fn require_authorized_update(
     let proposal = operation.proposal.as_ref().ok_or_else(|| {
         AppError::Usage(format!("operation `{operation_id}` has no proposal"))
     })?;
-    let plan = read_update_plan(game_root, plan_id)?;
-    let current = update_plan_digest(&plan)?;
+    let current = current_target_digest(game_root, &operation.subject)?;
     if current != proposal.plan_digest
     {
         return Err(AppError::Usage(format!(
-            "update plan `{plan_id}` no longer matches the authorized proposal; refusing execution"
+            "{} `{target_id}` no longer matches the authorized proposal; refusing execution",
+            operation.subject.target
         )));
     }
     return Ok(operation);
+}
+
+/// Check that an operation authorizes this exact update plan. Used by
+/// `update apply` before it mutates anything.
+pub(crate) fn require_authorized_update(
+    game_root: &Path,
+    operation_id: &str,
+    plan_id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    return require_authorized_target(
+        game_root,
+        operation_id,
+        "update-plan",
+        plan_id,
+    );
+}
+
+/// Check that an operation authorizes this exact update batch rollback.
+pub(crate) fn require_authorized_rollback(
+    game_root: &Path,
+    operation_id: &str,
+    batch_id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    return require_authorized_target(
+        game_root,
+        operation_id,
+        "update-batch",
+        batch_id,
+    );
 }
 
 pub(crate) fn begin_operation_execution(
@@ -644,6 +916,54 @@ mod tests
         };
         write_update_plan(&root, &plan).expect("write plan");
         return root;
+    }
+
+    fn write_batch_fixture(root: &Path, batch_id: &str)
+    {
+        let path = state_directory(root)
+            .join("update")
+            .join("batches")
+            .join(format!("{batch_id}.json"));
+        fs::create_dir_all(path.parent().expect("batch dir")).expect("batches");
+        fs::write(
+            &path,
+            format!(
+                r#"{{"version":1,"batch_id":"{batch_id}","plan_id":"plan-1","created_unix":1,"profile":"p","items":[{{"mod_id":"alpha","from_version":"1","to_version":"2","captured_key":"version-key","status":"applied"}}],"status":"applied","notes":[]}}"#
+            ),
+        )
+        .expect("batch");
+    }
+
+    #[test]
+    fn proposes_and_authorizes_a_batch_rollback()
+    {
+        let root = fixture();
+        write_batch_fixture(&root, "batch-1");
+        let report = propose_rollback_operation(&root, "batch-1").expect("propose");
+        assert_eq!(report.operation.state, OperationState::PendingAuthorization);
+        assert_eq!(report.operation.subject.target, "update-batch");
+        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        assert_eq!(proposal.items.len(), 1);
+        assert_eq!(proposal.items[0].source_kind, "rollback");
+        let digest = proposal.authorization_digest.clone();
+        let error = require_authorized_update(&root, &report.operation.id, "batch-1")
+            .expect_err("an update permission does not authorize a rollback");
+        assert!(format!("{error}").contains("update-batch"), "{error}");
+        authorize_operation(&root, &report.operation.id, &digest).expect("authorize");
+        require_authorized_rollback(&root, &report.operation.id, "batch-1")
+            .expect("authorized rollback");
+        // A batch changed after authorization invalidates the permission.
+        write_batch_fixture(&root, "batch-1");
+        let path = state_directory(&root)
+            .join("update")
+            .join("batches")
+            .join("batch-1.json");
+        let text = fs::read_to_string(&path).expect("batch");
+        fs::write(&path, text.replace("\"applied\"", "\"failed\"")).expect("tamper");
+        let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
+            .expect_err("changed batch");
+        assert!(format!("{error}").contains("no longer matches"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

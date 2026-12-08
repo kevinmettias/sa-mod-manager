@@ -181,7 +181,9 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
     let subcommand = iter.next().ok_or_else(|| {
-        usage_error("operation needs a subcommand: propose-update, authorize or show")
+        usage_error(
+            "operation needs a subcommand: propose-update, propose-rollback, authorize or show",
+        )
     })?;
     let mut game_root = default_game_root_path();
     let mut json = false;
@@ -215,6 +217,47 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     match subcommand.as_str()
     {
+        "propose-rollback" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error(
+                    "operation propose-rollback needs one update batch id",
+                ));
+            }
+            let report = propose_rollback_operation(&game_root, &positional[0])?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            let operation = &report.operation;
+            println!("operation: {}", operation.id);
+            println!("state: {:?}", operation.state);
+            println!("record: {}", report.path);
+            if let Some(proposal) = &operation.proposal
+            {
+                println!("authorization digest: {}", proposal.authorization_digest);
+                println!("batch digest: {}", proposal.plan_digest);
+                for item in &proposal.items
+                {
+                    println!(
+                        "  {} {} -> {}",
+                        item.mod_id,
+                        item.from_version.as_deref().unwrap_or("?"),
+                        item.to_version
+                    );
+                }
+                for skip in &proposal.skipped
+                {
+                    println!("  skipped: {skip}");
+                }
+            }
+            println!(
+                "authorize with: operation authorize {} --digest <authorization digest>",
+                operation.id
+            );
+            Ok(())
+        }
         "propose-update" => {
             if positional.len() != 1
             {
@@ -309,7 +352,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
         other =>
         {
             Err(usage_error(&format!(
-                "unknown operation subcommand `{other}`; expected propose-update, authorize or show"
+                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, authorize or show"
             )))
         }
     }
@@ -1809,6 +1852,7 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut batch_id: Option<String> = None;
+    let mut operation_id: Option<String> = None;
     let mut yes = false;
     let mut redeploy = true;
     let mut json = false;
@@ -1819,6 +1863,12 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
         match argument.as_str()
         {
             "--yes" => yes = true,
+            "--operation" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--operation requires an operation id"));
+                };
+                operation_id = Some(value);
+            }
             "--no-redeploy" => redeploy = false,
             "--json" => json = true,
             GAME_FLAG => {
@@ -1849,7 +1899,102 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
         ));
     }
     crate::reporting::set_quiet(json);
-    let report = rollback_update_batch(&game_root, &batch_id, redeploy)?;
+    if let Some(operation_id) = &operation_id
+    {
+        require_authorized_rollback(&game_root, operation_id, &batch_id)?;
+        begin_operation_execution(&game_root, operation_id)?;
+    }
+    let result = rollback_update_batch(&game_root, &batch_id, redeploy);
+    let report = match result
+    {
+        Ok(report) => report,
+        Err(err) =>
+        {
+            if let Some(operation_id) = &operation_id
+            {
+                let _ = finish_operation_execution(
+                    &game_root,
+                    operation_id,
+                    true,
+                    format!("rollback failed: {err}"),
+                    vec![format!("{err}")],
+                );
+                let _ = record_operation_verification(
+                    &game_root,
+                    operation_id,
+                    false,
+                    "rollback did not complete, so no postcondition could be verified"
+                        .to_string(),
+                    vec![format!("{err}")],
+                );
+            }
+            return Err(err);
+        }
+    };
+    if let Some(operation_id) = &operation_id
+    {
+        let failed = report.batch.status != "rolled-back";
+        let evidence = report
+            .batch
+            .items
+            .iter()
+            .map(|item| format!("{}: {}", item.mod_id, item.status))
+            .collect::<Vec<_>>();
+        if let Err(err) = finish_operation_execution(
+            &game_root,
+            operation_id,
+            failed,
+            format!(
+                "batch {} completed with status {}",
+                report.batch.batch_id, report.batch.status
+            ),
+            evidence,
+        )
+        {
+            log_warn!("could not record operation execution: {err}");
+        }
+        let reread = list_update_batches(&game_root)
+            .ok()
+            .and_then(|batches| {
+                batches
+                    .into_iter()
+                    .find(|batch| batch.batch_id == report.batch.batch_id)
+            });
+        let (verified, summary, evidence) = match reread
+        {
+            Some(batch) =>
+            {
+                let verified = batch.status == "rolled-back";
+                (
+                    verified,
+                    format!("re-read batch status {}", batch.status),
+                    batch
+                        .items
+                        .iter()
+                        .map(|item| format!("{}: {}", item.mod_id, item.status))
+                        .collect(),
+                )
+            }
+            None =>
+            {
+                (
+                    false,
+                    "batch could not be re-read after rollback".to_string(),
+                    Vec::new(),
+                )
+            }
+        };
+        if let Err(err) = record_operation_verification(
+            &game_root,
+            operation_id,
+            verified,
+            summary,
+            evidence,
+        )
+        {
+            log_warn!("could not record operation verification: {err}");
+        }
+    }
     if json
     {
         print_json_report(&report)?;

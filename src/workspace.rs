@@ -248,8 +248,8 @@ pub(crate) use update_apply::{
 };
 pub(crate) use operation::{
     authorize_operation, begin_operation_execution, finish_operation_execution,
-    propose_update_operation, read_operation, record_operation_verification,
-    require_authorized_update,
+    propose_rollback_operation, propose_update_operation, read_operation,
+    record_operation_verification, require_authorized_rollback, require_authorized_update,
 };
 pub(crate) use update_check::{
     UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,

@@ -100,11 +100,12 @@ repository.
 Specific open items:
 
 - Storefront browsing across network providers (the local library/update index
-  now browses) and broader AI operation coverage; the typed
+  now browses) and broader AI operation coverage. The typed
   inspection/proposal/preview/validation/authorization/execution/verification
-  lifecycle now exists for update plans (`operation propose-update`,
-  `operation authorize`, `update apply --operation`), and remains to be extended
-  to installation/rollback/storefront actions.
+  lifecycle now covers update apply and batch rollback (`operation
+  propose-update`, `operation propose-rollback`, `operation authorize`,
+  `update apply --operation`, `update rollback-batch --operation`), and remains
+  to be extended to installation and storefront actions.
 - Input Lab/XVPE-native runtime integration needs those projects to expose a
   stable import surface (the manager now validates the canonical InputTrace wire
   shape); the manager-side game runtime bridge now exists for a hook to use.
@@ -127,8 +128,10 @@ sa-mod-manager asset replace <gta3.img> <entry> --payload <file> --output <deriv
 sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
 sa-mod-manager operation propose-update <plan-id> --json
+sa-mod-manager operation propose-rollback <batch-id> --json
 sa-mod-manager operation authorize <op-id> --digest <digest>
 sa-mod-manager update apply <plan-id> --yes --operation <op-id>
+sa-mod-manager update rollback-batch <batch-id> --yes --operation <op-id>
 sa-mod-manager operation show <op-id>
 sa-mod-manager saves runtime status --json
 ```
