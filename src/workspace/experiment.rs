@@ -158,6 +158,30 @@ pub(crate) struct ExperimentSpecificationReport
     pub(crate) specification: ExperimentSpecification,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum ExperimentOutcome
+{
+    Confirmed,
+    Refuted,
+    Inconclusive,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+#[serde(default)]
+pub(crate) struct ExperimentResults
+{
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) observations: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) outcome: Option<ExperimentOutcome>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) conclusion: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) evidence: Vec<String>,
+    pub(crate) recorded_unix: u64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSet
 {
@@ -216,6 +240,10 @@ pub(crate) struct ExperimentRecord
     pub(crate) specification: Option<ExperimentSpecification>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) execution: Option<ExperimentExecution>,
+    /// Operator-recorded observations and conclusions. Evidence, not identity:
+    /// excluded from the environment digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) results: Option<ExperimentResults>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) save_set: Option<ExperimentSaveSet>,
     pub(crate) mods: Vec<ExperimentMod>,
@@ -292,6 +320,51 @@ fn save_revision_content_sha256(
     let canonical = serde_json::to_string(&canonical)
         .map_err(|err| AppError::Tool(format!("serialize save content identity: {err}")))?;
     return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+fn experiment_results_path(game_root: &Path, profile_name: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("experiments")
+        .join(format!("{}-results.json", safe_name(profile_name)));
+}
+
+pub(crate) fn read_experiment_results(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<ExperimentResults>, AppError>
+{
+    let path = experiment_results_path(game_root, profile_name);
+    let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        return Ok(None);
+    };
+    return serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|err| AppError::Usage(format!("invalid experiment results {}: {err}", path.display())));
+}
+
+pub(crate) fn write_experiment_results(
+    game_root: &Path,
+    profile_name: &str,
+    results: &ExperimentResults,
+) -> Result<PathBuf, AppError>
+{
+    let path = experiment_results_path(game_root, profile_name);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let mut results = results.clone();
+    if results.recorded_unix == 0
+    {
+        results.recorded_unix = unix_now();
+    }
+    let text = serde_json::to_string_pretty(&results)
+        .map_err(|err| AppError::Tool(format!("serialize experiment results: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(path);
 }
 
 /// Build the record and its digest without writing anything.
@@ -410,6 +483,7 @@ pub(crate) fn collect_experiment_record(
         },
         specification: None,
         execution: collect_experiment_execution(game_root, profile_name),
+        results: read_experiment_results(game_root, profile_name)?,
         save_set,
         mods,
         digest: String::new(),
@@ -641,6 +715,10 @@ fn compare_records(
         && expected.digest != actual.digest
     {
         notes.push("experiment specification differs".to_string());
+    }
+    if expected.results != actual.results
+    {
+        notes.push("experiment results or evidence differ".to_string());
     }
     if expected.environment.game_version != actual.environment.game_version
     {
@@ -907,6 +985,7 @@ pub(crate) fn export_experiment_bundle(
             .save_set
             .as_ref()
             .and_then(|set| set.content_sha256.clone()),
+        "results": record.record.results,
         "linked_artifacts": record
             .record
             .save_set
@@ -1089,6 +1168,26 @@ mod tests
                 .digest,
             specification.digest,
             "the design is part of the experiment specification identity"
+        );
+        let results = ExperimentResults {
+            observations: vec!["money unchanged".to_string()],
+            outcome: Some(ExperimentOutcome::Confirmed),
+            conclusion: Some("the mod did not alter money".to_string()),
+            evidence: vec!["save money delta was zero".to_string()],
+            recorded_unix: 0,
+        };
+        write_experiment_results(&root, "p", &results).expect("results");
+        let with_results = collect_experiment_record(&root, "p").expect("record");
+        assert_eq!(
+            with_results
+                .results
+                .as_ref()
+                .and_then(|results| results.outcome),
+            Some(ExperimentOutcome::Confirmed)
+        );
+        assert_eq!(
+            with_results.digest, with_design.digest,
+            "results are evidence, not environment identity"
         );
         let spec_export =
             export_experiment_specification(&root, "p", Some(&root.join("spec.json")))

@@ -132,6 +132,7 @@ sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
 sa-mod-manager experiment design --file <design.json>
 sa-mod-manager experiment bundle --output <directory>
+sa-mod-manager experiment results --file <results.json>
 sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation list --json
 sa-mod-manager operation propose-import <package> --json

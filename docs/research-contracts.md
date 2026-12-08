@@ -20,6 +20,23 @@ execution. `experiment bundle` writes the specification, record and a
 verification manifest together under one directory, rehashing linked artifacts
 and recording the outcome, so a result can be retained and rechecked.
 
+`experiment results` records the evidence side separately:
+
+```json
+{
+  "observations": ["money unchanged"],
+  "outcome": "confirmed",
+  "conclusion": "the mod did not alter money",
+  "evidence": ["save money delta was zero"],
+  "recorded_unix": 0
+}
+```
+
+`outcome` is `confirmed`, `refuted` or `inconclusive`. Results are deliberately
+excluded from the environment/record digest: changing a conclusion does not
+change what was executed, and verification reports a results difference as a
+note rather than rewriting identity.
+
 ## Experiment specification (`ExperimentSpecification`)
 
 ```json
