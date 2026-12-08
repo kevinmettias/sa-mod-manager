@@ -4785,7 +4785,13 @@ a failed materialize without inventing progress.
 
 Update apply and batch rollback now acquire the manager run lock (the same
 lock deployments and imports use), refusing a second writer; a test holds the
-lock and asserts both are refused. Profile bundles now carry each mod's imported source-tree identity
+lock and asserts both are refused. Mod development environment: dev links now have a lifecycle exit.
+`dev-unlink <id> [--profile <name>]` removes the package from one profile
+(keeping the package and config usable elsewhere) or from every profile and
+moves the local package record plus mod config to the manager trash. The
+developer's source folder is never touched. Tested for both scopes.
+
+Profile bundles now carry each mod's imported source-tree identity
 (`source_tree_sha256`, archive hash, file/byte counts). Import compares that
 identity with the local library's `import.json` and reports
 `content_mismatches` (CLI warning, UI status), so a bundle says when the local

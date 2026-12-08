@@ -3,6 +3,7 @@ use crate::prelude::{
     normalize_path, read_profile_json, safe_name, state_directory, unix_now, write_text_atomic,
 };
 use crate::workspace::compose::relative_target_path;
+use super::profiles::{load_profile_for_edit, write_profile_json};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -447,11 +448,222 @@ pub(crate) fn refresh_local_package(game_root: &Path, package_id: &str) -> Resul
     return Ok(());
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct DevUnlinkReport
+{
+    pub(crate) id: String,
+    /// Profiles the package was removed from.
+    pub(crate) profiles: Vec<String>,
+    /// The local package record and its mod config were moved to trash.
+    pub(crate) package_removed: bool,
+}
+
+/// Stop using a dev folder. With `profile`, only that profile's membership is
+/// removed (the package and its config stay usable elsewhere). Without it, the
+/// package is removed from every profile and its record/config move to the
+/// manager trash. The developer's source folder is never touched.
+pub(crate) fn unlink_dev_package(
+    game_root: &Path,
+    package_id: &str,
+    profile: Option<&str>,
+) -> Result<DevUnlinkReport, AppError>
+{
+    let id = safe_name(package_id);
+    let state = state_directory(game_root);
+    let package_dir = state.join("local-packages").join(&id);
+    let config_dir = state.join("mods").join(&id);
+    let mut profiles = Vec::new();
+    if let Some(name) = profile
+    {
+        let name = safe_name(name);
+        let mut loaded = load_profile_for_edit(game_root, &name)?;
+        let before = loaded.mods.len();
+        loaded.mods.retain(|entry| entry.id != id);
+        if loaded.mods.len() != before
+        {
+            write_profile_json(game_root, &loaded)?;
+            profiles.push(name);
+        }
+    }
+    else
+    {
+        let Ok(entries) = fs::read_dir(state.join("profiles"))
+        else
+        {
+            return Err(AppError::Usage(format!(
+                "local package `{id}` is not linked and no profiles exist"
+            )));
+        };
+        for entry in entries.flatten()
+        {
+            let path = entry.path();
+            if path.extension().and_then(|extension| extension.to_str()) != Some("json")
+            {
+                continue;
+            }
+            let Ok(mut loaded) = read_profile_json(&path) else {
+                continue;
+            };
+            let before = loaded.mods.len();
+            loaded.mods.retain(|entry| entry.id != id);
+            if loaded.mods.len() != before
+            {
+                write_profile_json(game_root, &loaded)?;
+                profiles.push(loaded.name);
+            }
+        }
+    }
+    let mut package_removed = false;
+    if profile.is_none()
+    {
+        let mut targets = Vec::new();
+        if package_dir.is_dir()
+        {
+            targets.push(package_dir);
+        }
+        if config_dir.is_dir()
+        {
+            targets.push(config_dir);
+        }
+        if !targets.is_empty()
+        {
+            super::trash::move_paths_to_trash(game_root, "dev-unlink", &targets)?;
+            package_removed = true;
+        }
+    }
+    if profiles.is_empty() && !package_removed
+    {
+        return Err(AppError::Usage(format!(
+            "local package `{id}` is not linked{}",
+            profile
+                .map(|name| format!(" to profile `{}`", safe_name(name)))
+                .unwrap_or_default()
+        )));
+    }
+    return Ok(DevUnlinkReport {
+        id,
+        profiles,
+        package_removed,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
     use std::env;
+    use std::path::PathBuf;
+
+    fn unlink_fixture(name: &str) -> (PathBuf, PathBuf)
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-dev-unlink-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("clear fixture");
+        }
+        let state = state_directory(&root);
+        let source = root.join("DevSource");
+        fs::create_dir_all(&source).expect("create source");
+        fs::write(source.join("a.cfg"), b"dev").expect("write source");
+        fs::create_dir_all(state.join("local-packages").join("dev1")).expect("package dir");
+        fs::write(
+            state.join("local-packages").join("dev1").join("manifest.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "dev1",
+                "name": "DevSource",
+                "source": source.display().to_string(),
+                "target": "modloader/DevSource",
+            })
+            .to_string(),
+        )
+        .expect("write manifest");
+        fs::create_dir_all(state.join("mods").join("dev1")).expect("config dir");
+        fs::write(
+            state.join("mods").join("dev1").join("mod.json"),
+            serde_json::json!({
+                "version": 1,
+                "id": "dev1",
+                "package": "x",
+                "enabled": true,
+                "install_roots": [{
+                    "source": ".",
+                    "target": "modloader/DevSource",
+                    "kind": "modloader",
+                    "enabled": true,
+                    "optional": false,
+                }],
+            })
+            .to_string(),
+        )
+        .expect("write config");
+        for profile in ["p1", "p2"]
+        {
+            fs::create_dir_all(state.join("profiles")).expect("profiles");
+            fs::write(
+                state.join("profiles").join(format!("{profile}.json")),
+                serde_json::json!({
+                    "version": 1,
+                    "name": profile,
+                    "mods": [{"id": "dev1", "enabled": true, "load_order": 0, "config": "dev1"}],
+                })
+                .to_string(),
+            )
+            .expect("write profile");
+        }
+        return (root, source);
+    }
+
+    #[test]
+    fn unlink_removes_the_package_config_and_every_profile_membership()
+    {
+        let (root, source) = unlink_fixture("full");
+        let state = state_directory(&root);
+        let report = unlink_dev_package(&root, "dev1", None).expect("unlink");
+        assert!(report.package_removed);
+        assert_eq!(report.profiles, vec!["p1".to_string(), "p2".to_string()]);
+        assert!(!state.join("local-packages").join("dev1").exists());
+        assert!(!state.join("mods").join("dev1").exists());
+        assert!(source.is_dir(), "the developer's folder is never touched");
+        assert!(
+            load_profile_for_edit(&root, "p1")
+                .expect("read profile")
+                .mods
+                .is_empty()
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn profile_scoped_unlink_keeps_the_package_for_other_profiles()
+    {
+        let (root, _source) = unlink_fixture("scoped");
+        let state = state_directory(&root);
+        let report = unlink_dev_package(&root, "dev1", Some("p1")).expect("unlink");
+        assert!(!report.package_removed);
+        assert_eq!(report.profiles, vec!["p1".to_string()]);
+        assert!(state.join("local-packages").join("dev1").is_dir());
+        assert!(state.join("mods").join("dev1").is_dir());
+        assert!(
+            load_profile_for_edit(&root, "p1")
+                .expect("read p1")
+                .mods
+                .is_empty()
+        );
+        assert_eq!(
+            load_profile_for_edit(&root, "p2")
+                .expect("read p2")
+                .mods
+                .len(),
+            1,
+            "the other profile keeps its membership"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn local_package_status_reports_drift_profile_state_and_missing_sources()

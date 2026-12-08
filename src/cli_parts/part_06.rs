@@ -553,6 +553,75 @@ fn handle_configs_command(arguments: Vec<String>) -> Result<(), AppError>
 /// How many assets the text listing shows before summarizing.
 const ASSETS_SAMPLE: usize = 50;
 
+fn handle_dev_unlink_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut id: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--profile" =>
+            {
+                profile = Some(safe_name(
+                    &iter
+                        .next()
+                        .ok_or_else(|| usage_error("--profile needs a name"))?,
+                ));
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if id.is_some()
+                {
+                    return Err(usage_error("dev-unlink takes one package id"));
+                }
+                id = Some(safe_name(other));
+            }
+        }
+    }
+    let id = id.ok_or_else(|| usage_error("dev-unlink needs a package id"))?;
+    let report = unlink_dev_package(&game_root, &id, profile.as_deref())?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "unlinked {}{}",
+        report.id,
+        if report.profiles.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            format!(" from profile(s): {}", report.profiles.join(", "))
+        }
+    );
+    if report.package_removed
+    {
+        println!("the local package record and mod config were moved to trash");
+    }
+    return Ok(());
+}
+
 fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut game_root = default_game_root_path();

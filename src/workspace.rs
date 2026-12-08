@@ -107,7 +107,8 @@ pub(crate) use bootstrap_install::{
     collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
 };
 pub(crate) use dev_link::{
-    DevLinkRequest, collect_local_packages, link_dev_folder, refresh_local_package,
+    DevLinkRequest, collect_local_packages, link_dev_folder,
+    refresh_local_package, unlink_dev_package,
 };
 pub(crate) use foreign::{
     ForeignActivationReport, ForeignStateDiff, activate_profile_from_foreign, diff_foreign_state,
