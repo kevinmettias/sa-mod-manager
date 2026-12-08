@@ -15,6 +15,7 @@ mod deployment;
 mod declared_dependencies;
 mod declared_preflight;
 mod dependencies;
+mod badge_cache;
 mod dev_link;
 mod doctor;
 mod foreign;
@@ -154,7 +155,8 @@ pub(crate) use game::{
 };
 pub(crate) use game_compat::{
     GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,
-    evaluate_mod_game_compat, refresh_game_version,
+    evaluate_all_game_compat, evaluate_mod_game_compat, read_game_version_info,
+    refresh_game_version,
 };
 pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
@@ -200,12 +202,18 @@ pub(crate) use deployment::{
     DeploymentMode, profile_deployment, set_profile_deployment,
 };
 pub(crate) use overwrite::collect_overwrite_files;
-pub(crate) use vfs_engine::{launch_profile_via_vfs, probe_vfs_provider};
+pub(crate) use vfs_engine::{
+    VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs, probe_vfs_provider,
+};
 pub(crate) use vfs_plan::collect_vfs_mount_plan;
 pub(crate) use vfs_provider::vfs_provider_status;
 pub(crate) use overwrite_state::{ModOverwriteState, collect_overwrite_states};
+pub(crate) use badge_cache::{
+    BadgeCacheFile, badge_revision, load_badge_cache, store_badge_cache,
+};
 pub(crate) use update_apply::{
-    UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan, build_update_plan,
+    UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
+    build_update_plan,
     list_update_batches, rollback_update_batch, write_update_plan,
 };
 pub(crate) use update_check::{
@@ -256,7 +264,8 @@ pub(crate) use save_session::{
 };
 pub(crate) use save_sets::{
     NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set, capture_save_set,
-    create_save_set, import_save_revision, ImportSaveRevision, label_save_revision,
+    create_save_set, default_vault_name, ensure_environment_vault,
+    import_save_revision, ImportSaveRevision, label_save_revision,
     list_save_sets,
     profile_save_set, prune_save_objects, read_save_set_index, save_set_exists,
     set_profile_save_set,

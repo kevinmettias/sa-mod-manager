@@ -47,7 +47,6 @@ pub(crate) fn sha256_file(path: &Path) -> Result<String, AppError>
 }
 
 /// SHA-256 of an in-memory value, formatted like [`sha256_file`].
-#[cfg(test)]
 pub(crate) fn sha256_bytes(bytes: &[u8]) -> String
 {
     let mut hasher = Sha256::new();

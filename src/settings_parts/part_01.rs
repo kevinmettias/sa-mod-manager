@@ -39,6 +39,9 @@ pub(crate) struct Settings
     update_check_on_start: bool,
     /// Minutes between automatic checks; 0 means checks are on demand only.
     update_check_interval_minutes: u64,
+    /// Whether `update all` stops at the first failed mod instead of trying the
+    /// rest. A CLI `--stop-on-error`/`--continue-on-error` overrides this.
+    update_stop_on_error: bool,
     /// Recover an interrupted managed save session when the UI starts. Off by
     /// default because it rewrites live saves (after capturing progress).
     save_auto_recover: bool,
@@ -190,6 +193,11 @@ pub(crate) fn update_check_scope() -> &'static str
 pub(crate) fn update_check_on_start() -> bool
 {
     return settings().update_check_on_start;
+}
+
+pub(crate) fn update_stop_on_error() -> bool
+{
+    return settings().update_stop_on_error;
 }
 
 /// Whether the UI recovers an interrupted managed save session on startup.
@@ -392,6 +400,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "update_check_scope": settings.update_check_scope,
         "update_check_on_start": settings.update_check_on_start,
         "update_check_interval_minutes": settings.update_check_interval_minutes,
+        "update_stop_on_error": settings.update_stop_on_error,
         "save_auto_recover": settings.save_auto_recover,
         "vfs_provider_sha256": settings.vfs_provider_sha256,
         "save_policy": {
@@ -468,6 +477,61 @@ pub(crate) fn config_file_path() -> Option<PathBuf>
     return Some(base.join("sa-mod-manager").join("config.json"));
 }
 
+/// Merge top-level keys into the user config file, preserving keys this build
+/// does not model. Settings resolve once per process, so schedule/scope changes
+/// take effect on the next start.
+pub(crate) fn update_user_config(
+    updates: serde_json::Value,
+) -> Result<PathBuf, AppError>
+{
+    let path = config_file_path().ok_or_else(|| {
+        AppError::Usage("no user config path is available".to_string())
+    })?;
+    let mut root = if path.is_file()
+    {
+        let text = fs::read_to_string(&path)
+            .with_context(|| format!("read config {}", path.display()))?;
+        serde_json::from_str::<serde_json::Value>(&text).map_err(|err| {
+            AppError::Usage(format!("invalid config {}: {err}", path.display()))
+        })?
+    }
+    else
+    {
+        serde_json::json!({})
+    };
+    let Some(object) = root.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "config {} is not a JSON object",
+            path.display()
+        )));
+    };
+    merge_config_object(object, &updates);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(&root)
+        .map_err(|err| AppError::Tool(format!("serialize config: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(path);
+}
+
+/// Merge known top-level keys into a parsed config object, leaving keys this
+/// build does not model untouched.
+fn merge_config_object(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    updates: &serde_json::Value,
+)
+{
+    if let Some(values) = updates.as_object()
+    {
+        for (key, value) in values
+        {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+}
+
 /// Write a documented example config to the resolved path, via serde so the file
 /// round-trips exactly with the reader. Returns the path written.
 pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
@@ -514,6 +578,7 @@ pub(crate) fn write_example_config() -> Result<PathBuf, AppError>
         update_check_scope: Some("library".to_string()),
         update_check_on_start: Some(false),
         update_check_interval_minutes: Some(0),
+        update_stop_on_error: Some(false),
         save_auto_recover: Some(false),
         vfs_provider_sha256: None,
     };
@@ -680,6 +745,8 @@ struct SettingsFile
     update_check_on_start: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     update_check_interval_minutes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    update_stop_on_error: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     save_auto_recover: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

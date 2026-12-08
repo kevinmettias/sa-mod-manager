@@ -81,13 +81,25 @@ impl SanAndreasModUi
             environment: None,
             env_verify_summary: None,
             update_keep_versions: 3,
+            update_scope_choice: crate::settings::update_check_scope().to_string(),
+            update_on_start_choice: crate::settings::update_check_on_start(),
+            update_interval_choice: crate::settings::update_check_interval()
+                .map(|interval| interval.as_secs() / 60)
+                .unwrap_or(0),
+            update_stop_on_error_choice: crate::settings::update_stop_on_error(),
+            nexus_key_input: String::new(),
+            update_progress: None,
             update_status: None,
             last_update_batch: None,
             update_batches: Vec::new(),
             last_update_check: None,
             auto_update_check_started: false,
             pending_managed_launch: None,
+            pending_vault_choice: None,
+            launch_save_set: LaunchSaveSet::default(),
             managed_launch: None,
+            vfs_launch: None,
+            vfs_accept_writes: false,
             last_managed_launch: None,
             save_sessions: Vec::new(),
             save_sets: Vec::new(),
@@ -147,6 +159,34 @@ impl SanAndreasModUi
             prefs_signature: String::new(),
         };
         ui.refresh();
+        // A changed game version re-evaluates every mod's compatibility now,
+        // instead of waiting for the next manual content scan.
+        if let Ok(refresh) = refresh_game_version(&ui.game_root())
+            && refresh.changed
+        {
+            let evaluated = evaluate_all_game_compat(&ui.game_root(), &refresh.info);
+            let count = evaluated.len();
+            if count > 0
+            {
+                ui.content.game_compat = Some(evaluated.into_iter().collect());
+            }
+            ui.status = match refresh.previous_display
+            {
+                Some(previous) => format!(
+                    "game updated from {previous} to {}; compatibility re-evaluated for \
+                     {count} mod(s)",
+                    refresh.info.display
+                ),
+                None =>
+                {
+                    format!(
+                        "game version {} recorded; compatibility evaluated for {count} mod(s)",
+                        refresh.info.display
+                    )
+                }
+            };
+            ui.persist_badge_cache();
+        }
         if crate::settings::save_auto_recover()
         {
             match recover_save_sessions(&ui.game_root())
@@ -226,9 +266,10 @@ impl SanAndreasModUi
         // can change what materializes, so drop the cached content index; the
         // viewer re-scans on demand.
         self.content.index = None;
-        self.content.overwrite = None;
-        self.content.game_compat = None;
         self.content.updates = None;
+        // Overwrite/compat badges come from the per-profile revision cache (or a
+        // cheap recompute), so they never wait for a manual content scan.
+        self.refresh_badge_caches();
         self.modloader_priorities = None;
         self.overwrite_files = Vec::new();
         self.modloader_log = None;
@@ -237,6 +278,9 @@ impl SanAndreasModUi
         // next Play-tab visit rather than trusting a pre-edit status.
         self.environment = None;
         self.executables = read_executables(&state_directory(&self.game_root()));
+        // Save-set names feed the per-launch picker; re-read with the rest of
+        // the profile state so an external create/branch shows up.
+        self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
         self.separators =
             read_separators(&state_directory(&self.game_root()), &self.selected_profile);
@@ -519,6 +563,7 @@ impl eframe::App for SanAndreasModUi
         self.handle_shortcuts(context);
         self.poll_task();
         self.poll_managed_launch();
+        self.poll_vfs_launch();
         self.maybe_auto_check_updates(context);
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
@@ -544,6 +589,7 @@ impl eframe::App for SanAndreasModUi
         self.confirm_modal(context);
         self.update_plan_modal(context);
         self.managed_launch_modal(context);
+        self.vault_choice_modal(context);
         self.persist_preferences_if_changed(context);
     }
 

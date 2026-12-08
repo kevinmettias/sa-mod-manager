@@ -315,6 +315,49 @@ fn safe_relative(target: &str) -> bool
             .any(|component| matches!(component, std::path::Component::ParentDir));
 }
 
+/// Per-run save-set precedence: an unmanaged launch has none, an explicit
+/// selection wins, otherwise the profile binding applies (and the caller may
+/// then create the default vault).
+#[cfg(windows)]
+fn pick_save_set(
+    manage_saves: bool,
+    requested: Option<&str>,
+    bound: Option<String>,
+) -> Option<String>
+{
+    if !manage_saves
+    {
+        return None;
+    }
+    if let Some(name) = requested
+    {
+        return Some(name.to_string());
+    }
+    return bound;
+}
+
+/// The per-profile create-target (overwrite) root. It must live outside the
+/// game root: a create-target mount whose source sits under a virtualized
+/// directory is itself virtualized again, so new files redirect into their own
+/// subtree instead of reaching disk (observed with ModLoader's log file). The
+/// overwrite is manager cache, not game data, so it belongs beside the manager
+/// configuration.
+#[cfg(windows)]
+fn vfs_overwrite_root(game_root: &Path, profile_name: &str) -> PathBuf
+{
+    let canonical = normalize_path(&game_root.display().to_string());
+    let fingerprint =
+        super::content_identity::sha256_bytes(canonical.to_ascii_lowercase().as_bytes());
+    // `sha256_bytes` returns `sha256:<hex>`; the prefix cannot be a path segment.
+    let fingerprint = fingerprint.strip_prefix("sha256:").unwrap_or(&fingerprint);
+    let base = crate::settings::manager_config_directory()
+        .unwrap_or_else(std::env::temp_dir);
+    return base
+        .join("vfs-overwrite")
+        .join(&fingerprint[..16])
+        .join(safe_name(profile_name));
+}
+
 #[cfg(windows)]
 fn save_roots_for_profile(
     game_root: &Path,
@@ -409,6 +452,27 @@ fn verify_vfs_drift(
     return drift;
 }
 
+/// Consent and verification options for a VFS launch. The provider API
+/// separates mounting from write isolation; when a provider does not isolate
+/// writes, the caller must explicitly accept that existing files stay writable.
+#[cfg(windows)]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct VfsLaunchOptions
+{
+    pub(crate) accept_live: bool,
+    pub(crate) allow_cloud: bool,
+    pub(crate) verify: bool,
+    /// Acknowledge that in-place writes to existing base and mod-source files
+    /// are not redirected by a provider without write isolation.
+    pub(crate) allow_existing_writes: bool,
+    /// Run the launch inside a managed save session. False launches with the
+    /// live saves unmanaged.
+    pub(crate) manage_saves: bool,
+    /// Use this save set for this launch only (an explicit per-run selection)
+    /// instead of the profile's binding or its default vault.
+    pub(crate) save_set: Option<String>,
+}
+
 /// Launch a profile through the VFS provider: mount the overlay plan, add a
 /// per-profile overwrite mount for new files, and start the game. Waits for the
 /// game process. When the profile binds a save set, the launch runs inside a
@@ -417,9 +481,7 @@ fn verify_vfs_drift(
 pub(crate) fn launch_profile_via_vfs(
     game_root: &Path,
     profile_name: &str,
-    accept_live: bool,
-    allow_cloud: bool,
-    verify: bool,
+    options: VfsLaunchOptions,
 ) -> Result<VfsLaunchReport, AppError>
 {
     let api = super::vfs_provider::api::open()?;
@@ -433,13 +495,21 @@ pub(crate) fn launch_profile_via_vfs(
         ));
     }
     let write_isolation_supported = api.capabilities & CAP_WRITE_ISOLATION != 0;
+    if !write_isolation_supported && !options.allow_existing_writes
+    {
+        return Err(AppError::Usage(
+            "the VFS provider does not isolate writes to existing files, so the game \
+             could modify the base install or a library source in place; pass \
+             --allow-existing-writes to launch anyway, or use an environment when \
+             write isolation is required"
+                .to_string(),
+        ));
+    }
     let plan = super::vfs_plan::collect_vfs_mount_plan(game_root, profile_name)?;
 
     let unique = format!("vfs-launch-{}-{}", std::process::id(), unix_now());
     let staging = state_directory(game_root).join("tmp").join(unique);
-    let overwrite = state_directory(game_root)
-        .join("vfs-overwrite")
-        .join(safe_name(profile_name));
+    let overwrite = vfs_overwrite_root(game_root, profile_name);
     fs::create_dir_all(&staging)?;
     fs::create_dir_all(&overwrite)?;
 
@@ -495,15 +565,77 @@ pub(crate) fn launch_profile_via_vfs(
     {
         notes.push(
             "the provider does not advertise write isolation: new files go to the \
-             overwrite mount, but in-place writes to existing mod-source files reach \
-             the library source (the Steam install is untouched)"
+             overwrite mount, but in-place writes to existing base or mod-source \
+             files are not redirected; mounted library sources are verified after \
+             the session and reported as drift"
                 .to_string(),
         );
     }
 
+    // Like environment launches, a VFS launch is vaulted by default: a bound
+    // set wins; otherwise the first-use default vault is created from the live
+    // saves once and bound. Without a resolvable save root the launch stays
+    // unmanaged.
+    let save_roots = save_roots_for_profile(game_root, profile_name);
+    let mut vault_note: Option<String> = None;
+    let bound = if options.manage_saves && options.save_set.is_none()
+    {
+        read_profile_json(
+            &state_directory(game_root)
+                .join("profiles")
+                .join(format!("{}.json", safe_name(profile_name))),
+        )
+        .ok()
+        .and_then(|profile| profile_save_set(&profile))
+    }
+    else
+    {
+        None
+    };
+    let mut save_set =
+        pick_save_set(options.manage_saves, options.save_set.as_deref(), bound);
+    if let Some(name) = save_set.as_deref()
+        && !save_set_exists(game_root, name)
+    {
+        return Err(AppError::Usage(format!(
+            "save set `{name}` does not exist"
+        )));
+    }
+    if options.manage_saves
+        && save_set.is_none()
+        && let Some(roots) = &save_roots
+    {
+        let sources: Vec<SaveRootSource<'_>> = roots
+            .iter()
+            .map(|(label, path)| SaveRootSource {
+                label: label.as_str(),
+                path: path.as_path(),
+            })
+            .collect();
+        match super::save_sets::ensure_environment_vault(game_root, profile_name, &sources)
+        {
+            Ok((set, created)) =>
+            {
+                if created
+                {
+                    vault_note = Some(format!(
+                        "created and bound default save vault {set} from the live saves"
+                    ));
+                }
+                save_set = Some(set);
+            }
+            Err(err) =>
+            {
+                notes.push(format!(
+                    "could not create the default save vault, so this launch is unmanaged: {err}"
+                ));
+            }
+        }
+    }
+
     // Hash file overlays before launching so changes during the game are
     // detectable even though the provider cannot prevent in-place writes.
-    let overlay_hashes: Vec<(String, String)> = if verify
+    let overlay_hashes: Vec<(String, String)> = if options.verify
     {
         let mut hashes = Vec::new();
         for file in &plan.files
@@ -552,12 +684,6 @@ pub(crate) fn launch_profile_via_vfs(
             super::vfs_provider::VFS_MOUNT_CREATE_TARGET,
         )?;
 
-        let profile_path = state_directory(game_root)
-            .join("profiles")
-            .join(format!("{}.json", safe_name(profile_name)));
-        let save_set = read_profile_json(&profile_path)
-            .ok()
-            .and_then(|profile| profile_save_set(&profile));
         let launch = |handle: *mut std::ffi::c_void| -> Result<(u32, u32), AppError> {
             let pid = api.launch(
                 handle,
@@ -571,9 +697,9 @@ pub(crate) fn launch_profile_via_vfs(
 
         let mut managed_save_revision = None;
         let mut live_restored = None;
-        let (pid, exit_code) = if let Some(set) = save_set
+        let (pid, exit_code) = if let Some(set) = save_set.as_deref()
         {
-            let Some(roots) = save_roots_for_profile(game_root, profile_name) else {
+            let Some(roots) = save_roots.as_ref() else {
                 return Err(AppError::Usage(
                     "the profile binds a save set but no save root resolved".to_string(),
                 ));
@@ -590,14 +716,14 @@ pub(crate) fn launch_profile_via_vfs(
             let outcome = run_managed_save_session(
                 BeginSaveSession {
                     game_root,
-                    save_set: &set,
+                    save_set: set,
                     revision: None,
                     profile: profile_name,
                     adapter: adapter.as_deref(),
                     backend: "vfs",
                     roots: &sources,
-                    accept_external: accept_live,
-                    allow_cloud,
+                    accept_external: options.accept_live,
+                    allow_cloud: options.allow_cloud,
                 },
                 || launch(handle),
             )?;
@@ -637,8 +763,12 @@ pub(crate) fn launch_profile_via_vfs(
     api.destroy(handle);
     let _ = fs::remove_dir_all(&staging);
     let core = result?;
+    if let Some(note) = vault_note
+    {
+        notes.insert(0, note);
+    }
 
-    let drift = if verify
+    let drift = if options.verify
     {
         verify_vfs_drift(game_root, &plan, &overlay_hashes)
     }
@@ -676,6 +806,43 @@ pub(crate) fn launch_profile_via_vfs(
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn save_set_precedence_is_shared_then_explicit_then_bound()
+    {
+        assert_eq!(pick_save_set(false, Some("explicit"), Some("bound".to_string())), None);
+        assert_eq!(
+            pick_save_set(true, Some("explicit"), Some("bound".to_string())).as_deref(),
+            Some("explicit")
+        );
+        assert_eq!(
+            pick_save_set(true, None, Some("bound".to_string())).as_deref(),
+            Some("bound")
+        );
+        assert_eq!(pick_save_set(true, None, None), None);
+    }
+
+    #[test]
+    fn overwrite_root_is_outside_the_game_root_and_profile_scoped()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-overwrite-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let first = vfs_overwrite_root(&root, "one");
+        let second = vfs_overwrite_root(&root, "two");
+        assert!(!first.starts_with(&root), "overwrite root must not live under the game root");
+        assert_ne!(first, second);
+        assert_eq!(first, vfs_overwrite_root(&root, "one"));
+        let segment = first
+            .parent()
+            .and_then(|parent| parent.file_name())
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        assert_eq!(segment.len(), 16);
+        assert!(segment.chars().all(|c| c.is_ascii_hexdigit()));
+    }
 
     #[test]
     fn verifies_mounted_library_sources_and_reports_drift()

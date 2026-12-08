@@ -262,6 +262,182 @@ impl Drop for SaveSessionLock
     }
 }
 
+const ROOT_LOCK_DIRECTORY: &str = "save-root-locks";
+
+/// Per-root locks shared by every game root. Two installs can point at the same
+/// save directory, so the per-game-root session lock alone cannot prevent
+/// overlapping roots; these locks live beside the manager configuration and are
+/// named by the canonical root path.
+fn root_lock_directory(game_root: &Path) -> PathBuf
+{
+    // Tests keep the locks inside the fixture so nothing is written outside
+    // it; the cross-root behavior is covered directly with an explicit
+    // directory.
+    #[cfg(test)]
+    return state_directory(game_root).join(ROOT_LOCK_DIRECTORY);
+    #[cfg(not(test))]
+    return crate::settings::manager_config_directory()
+        .map(|dir| dir.join(ROOT_LOCK_DIRECTORY))
+        .unwrap_or_else(|| state_directory(game_root).join(ROOT_LOCK_DIRECTORY));
+}
+
+fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
+{
+    let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let key = canonical
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    let hash = super::content_identity::sha256_bytes(key.as_bytes());
+    let hash = hash.strip_prefix("sha256:").unwrap_or(&hash);
+    return lock_dir.join(format!("{}.lock", &hash[..16]));
+}
+
+/// A lock left by a crashed manager is stale once its session is finalized or
+/// its journal is missing; the next attempt clears it.
+fn root_lock_is_stale(text: &str) -> bool
+{
+    let mut lines = text.lines();
+    let Some(session_id) = lines
+        .next()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else
+    {
+        return true;
+    };
+    let Some(other_root) = lines
+        .next()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else
+    {
+        return true;
+    };
+    return read_session(Path::new(other_root), session_id)
+        .map(|session| session.state == "finalized")
+        .unwrap_or(true);
+}
+
+#[derive(Debug)]
+pub(crate) struct SaveRootLocks
+{
+    paths: Vec<PathBuf>,
+    keep: bool,
+}
+
+impl SaveRootLocks
+{
+    pub(crate) fn acquire(
+        lock_dir: &Path,
+        game_root: &Path,
+        session_id: &str,
+        roots: &[SaveRootSource<'_>],
+    ) -> Result<Self, AppError>
+    {
+        fs::create_dir_all(lock_dir)?;
+        let mut locks = SaveRootLocks {
+            paths: Vec::new(),
+            keep: false,
+        };
+        for root in roots
+        {
+            let path = root_lock_path(lock_dir, root.path);
+            if locks.paths.contains(&path)
+            {
+                continue;
+            }
+            let mut acquired = false;
+            for attempt in 0..2
+            {
+                match fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&path)
+                {
+                    Ok(mut file) =>
+                    {
+                        use std::io::Write;
+                        writeln!(file, "{session_id}")?;
+                        writeln!(file, "{}", game_root.display())?;
+                        file.sync_all()?;
+                        acquired = true;
+                        break;
+                    }
+                    Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists =>
+                    {
+                        let existing = fs::read_to_string(&path).unwrap_or_default();
+                        if root_lock_is_stale(&existing) && attempt == 0
+                        {
+                            fs::remove_file(&path)?;
+                            continue;
+                        }
+                        let summary = existing.lines().next().unwrap_or("").trim();
+                        return Err(AppError::Usage(format!(
+                            "save root `{}` is in use by managed session `{summary}`; finish \
+                             or recover it first",
+                            root.path.display()
+                        )));
+                    }
+                    Err(err) =>
+                    {
+                        return Err(AppError::Tool(format!(
+                            "could not lock save root `{}`: {err}",
+                            root.path.display()
+                        )));
+                    }
+                }
+            }
+            if !acquired
+            {
+                return Err(AppError::Tool(format!(
+                    "could not lock save root `{}`",
+                    root.path.display()
+                )));
+            }
+            locks.paths.push(path);
+        }
+        return Ok(locks);
+    }
+
+    /// Keep the locks for the session's lifetime; `end_save_session` or
+    /// recovery removes them when the session is finalized.
+    pub(crate) fn keep(mut self)
+    {
+        self.keep = true;
+    }
+}
+
+impl Drop for SaveRootLocks
+{
+    fn drop(&mut self)
+    {
+        if !self.keep
+        {
+            for path in &self.paths
+            {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
+/// Remove the per-root locks a finalized session owns.
+fn release_root_locks(game_root: &Path, session: &SaveSession)
+{
+    let lock_dir = root_lock_directory(game_root);
+    for root in &session.roots
+    {
+        let path = root_lock_path(&lock_dir, Path::new(&root.path));
+        let existing = fs::read_to_string(&path).unwrap_or_default();
+        if existing.lines().next().map(str::trim) == Some(session.session_id.as_str())
+        {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
 fn manifests_for_session_roots(session: &SaveSession) -> Vec<SaveRootManifest>
 {
     return session
@@ -354,6 +530,9 @@ pub(crate) struct SaveSessionPreflight
     pub(crate) revision: String,
     pub(crate) cloud_sync: bool,
     pub(crate) external_changes: Vec<String>,
+    /// Non-blocking compatibility warnings: the set was last used with a
+    /// different game variant or executable revision.
+    pub(crate) warnings: Vec<String>,
 }
 
 /// Read-only checks before a managed session or a UI confirmation prompt:
@@ -364,6 +543,7 @@ pub(crate) fn preflight_save_session(
     save_set: &str,
     revision: Option<&str>,
     roots: &[SaveRootSource<'_>],
+    profile: Option<&str>,
 ) -> Result<SaveSessionPreflight, AppError>
 {
     let index = read_save_set_index(game_root, save_set)?;
@@ -406,11 +586,113 @@ pub(crate) fn preflight_save_session(
         .as_ref()
         .map(|expected| manifest_differences(expected, &actual_manifests))
         .unwrap_or_default();
+    let mut warnings = game_version_warnings(game_root, save_set);
+    warnings.extend(mod_configuration_warnings(game_root, save_set, profile));
     return Ok(SaveSessionPreflight {
         revision: revision.id.clone(),
         cloud_sync,
         external_changes,
+        warnings,
     });
+}
+
+/// Warn when the same profile changed its mod configuration since the set was
+/// last used there. Sharing a set across profiles is expected, so only the same
+/// profile's configuration is compared.
+fn mod_configuration_warnings(
+    game_root: &Path,
+    save_set: &str,
+    profile: Option<&str>,
+) -> Vec<String>
+{
+    let Some(profile) = profile else {
+        return Vec::new();
+    };
+    let Some(previous) = list_sessions(game_root)
+        .into_iter()
+        .filter(|session| session.save_set == save_set && session.profile == profile)
+        .max_by_key(|session| session.updated_unix)
+    else
+    {
+        return Vec::new();
+    };
+    let Some(previous_configuration) = previous.configuration_revision.as_deref() else {
+        return Vec::new();
+    };
+    let Some(current_configuration) = profile_configuration_hash(game_root, profile) else {
+        return Vec::new();
+    };
+    if previous_configuration == current_configuration
+    {
+        return Vec::new();
+    }
+    return vec![format!(
+        "save set `{save_set}` was last used with a different mod configuration for profile \
+         `{profile}`; mod-dependent saves may not load as expected"
+    )];
+}
+
+/// Warn when a set's most recent session ran a different game variant or
+/// executable revision. Save layouts can differ between shipped versions, so
+/// this is recorded and shown, but it does not block: the user may know the
+/// saves are compatible.
+fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<String>
+{
+    let Some(current) = super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()
+    else
+    {
+        return Vec::new();
+    };
+    let Some(previous) = list_sessions(game_root)
+        .into_iter()
+        .filter(|session| session.save_set == save_set)
+        .max_by_key(|session| session.updated_unix)
+    else
+    {
+        return Vec::new();
+    };
+    let mut warnings = Vec::new();
+    if let Some(previous_variant) = previous.game_variant.as_deref()
+        && previous_variant != current.variant
+    {
+        warnings.push(format!(
+            "save set `{save_set}` was last used with game variant `{previous_variant}`; \
+             this launch uses `{}`",
+            current.variant
+        ));
+    }
+    let current_revision = current
+        .exe_fingerprint
+        .clone()
+        .or_else(|| current.build_id.map(|build| format!("steam build {build}")));
+    if let (Some(previous_executable), Some(current_executable)) =
+        (previous.executable_revision.as_deref(), current_revision.as_deref())
+        && previous_executable != current_executable
+    {
+        warnings.push(format!(
+            "save set `{save_set}` was last used with executable `{previous_executable}`; \
+             this launch uses `{current_executable}`"
+        ));
+    }
+    return warnings;
+}
+
+/// Whether a configured launcher is the same executable the game variant would
+/// launch directly. A managed session waits on the process it starts, so a
+/// launcher that spawns the game and exits would end the session too early.
+fn launcher_is_direct_game(launcher: &str, direct: Option<&Path>) -> bool
+{
+    let launcher_name = Path::new(launcher)
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("");
+    let direct_name = direct
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str)
+        .unwrap_or("");
+    return !direct_name.is_empty() && launcher_name.eq_ignore_ascii_case(direct_name);
 }
 
 pub(crate) fn begin_save_session(
@@ -418,11 +700,44 @@ pub(crate) fn begin_save_session(
 ) -> Result<SaveSession, AppError>
 {
     let game_root = request.game_root;
+    // A native launch uses the global launcher when one is configured, so a
+    // manually wrapped native session must apply the same "observe the game,
+    // not the launcher" rule; environment and VFS launches ignore the global
+    // launcher.
+    let launcher = if request.backend == "native"
+    {
+        crate::settings::selected_launcher()
+            .map(str::to_string)
+            .or_else(|| profile_launch_executable(game_root, request.profile).ok().flatten())
+    }
+    else
+    {
+        profile_launch_executable(game_root, request.profile)
+            .ok()
+            .flatten()
+    };
+    if let Some(launcher) = launcher
+    {
+        let variant = profile_variant(game_root, request.profile).ok().flatten();
+        let direct = game_executable_path_for_variant(game_root, variant.as_deref())
+            .ok()
+            .flatten();
+        if !launcher_is_direct_game(&launcher, direct.as_deref())
+        {
+            return Err(AppError::Usage(format!(
+                "profile `{}` launches through `{launcher}`, which can exit before the game; a \
+                 managed save session must observe the game process itself. Clear the profile \
+                 launcher or launch without a managed save session.",
+                request.profile
+            )));
+        }
+    }
     let preflight = preflight_save_session(
         game_root,
         request.save_set,
         request.revision,
         request.roots,
+        Some(request.profile),
     )?;
     let cloud_sync = preflight.cloud_sync;
     if cloud_sync && !request.allow_cloud
@@ -442,10 +757,17 @@ pub(crate) fn begin_save_session(
             external_changes.join("\n  ")
         )));
     }
+    let warnings = preflight.warnings.clone();
     let revision_id = preflight.revision;
 
     let session_id = new_session_id();
     let lock = SaveSessionLock::acquire(game_root, &session_id)?;
+    let root_locks = SaveRootLocks::acquire(
+        &root_lock_directory(game_root),
+        game_root,
+        &session_id,
+        request.roots,
+    )?;
     let directory = session_directory(game_root, &session_id);
     fs::create_dir_all(&directory)?;
 
@@ -494,7 +816,7 @@ pub(crate) fn begin_save_session(
         cloud_sync,
         external_changes: external_changes.clone(),
         result_revision: None,
-        notes: Vec::new(),
+        notes: warnings,
     };
     if !external_changes.is_empty()
     {
@@ -518,6 +840,7 @@ pub(crate) fn begin_save_session(
             Err(err) =>
             {
                 lock.keep();
+                root_locks.keep();
                 session.state = "restore-failed".to_string();
                 session
                     .notes
@@ -550,11 +873,13 @@ pub(crate) fn begin_save_session(
                 .push(format!("materialized {} file(s)", files));
             write_session(game_root, &session)?;
             drop(lock);
+            root_locks.keep();
             return Ok(session);
         }
         Err(err) =>
         {
             lock.keep();
+            root_locks.keep();
             session
                 .notes
                 .push(format!("materialize failed: {err}"));
@@ -705,6 +1030,7 @@ pub(crate) fn end_save_session(
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
     let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
+    release_root_locks(game_root, &session);
     return Ok(SaveSessionEnd {
         session_id,
         save_set: session.save_set,
@@ -749,6 +1075,7 @@ pub(crate) fn recover_save_sessions(
                 .notes
                 .push("recovery found no pre-session snapshot".to_string());
             write_session(game_root, &session)?;
+            release_root_locks(game_root, &session);
             report
                 .notes
                 .push("no pre-session snapshot; nothing to restore".to_string());
@@ -829,6 +1156,7 @@ pub(crate) fn recover_save_sessions(
         ));
         write_session(game_root, &session)?;
         let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
+        release_root_locks(game_root, &session);
         report.live_restored = true;
         reports.push(report);
     }
@@ -987,6 +1315,267 @@ mod tests
         let recovered = read_session(&root, &session.session_id).expect("session");
         assert_eq!(recovered.state, "finalized");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn session_record(
+        game_root: &Path,
+        session_id: &str,
+        live: &Path,
+        state: &str,
+    ) -> SaveSession
+    {
+        return SaveSession {
+            version: 1,
+            session_id: session_id.to_string(),
+            state: state.to_string(),
+            save_set: "main".to_string(),
+            revision: "r".to_string(),
+            profile: "p".to_string(),
+            game_root: game_root.display().to_string(),
+            profile_revision: None,
+            executable_revision: None,
+            game_variant: None,
+            configuration_revision: None,
+            adapter: None,
+            backend: "test".to_string(),
+            roots: vec![SaveSessionRoot {
+                label: "saves".to_string(),
+                path: live.display().to_string(),
+                pre_files: Vec::new(),
+                pre_bytes: 0,
+            }],
+            started_unix: unix_now(),
+            updated_unix: unix_now(),
+            cloud_sync: false,
+            external_changes: Vec::new(),
+            result_revision: None,
+            notes: Vec::new(),
+        };
+    }
+
+    #[test]
+    fn warns_when_the_same_profile_changed_its_mod_configuration()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        let write_profile = |body: &str| {
+            fs::write(profiles.join("p.json"), body).expect("profile");
+        };
+        write_profile(r#"{"version":1,"name":"p","mods":[]}"#);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        end_save_session(&root, Some(&session.session_id), false).expect("end");
+
+        let unchanged = preflight_save_session(&root, "main", None, &roots, Some("p"))
+            .expect("preflight");
+        assert!(
+            unchanged
+                .warnings
+                .iter()
+                .all(|warning| !warning.contains("mod configuration"))
+        );
+
+        write_profile(r#"{"version":1,"name":"p","mods":[],"launch_args":["-x"]}"#);
+        let changed = preflight_save_session(&root, "main", None, &roots, Some("p"))
+            .expect("preflight");
+        assert!(
+            changed
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("mod configuration")),
+            "a changed profile configuration is reported"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_session_coordinates_multiple_save_roots()
+    {
+        let (root, live) = fixture();
+        let episodes = root.join("episodes");
+        fs::create_dir_all(&episodes).expect("episodes");
+        fs::write(episodes.join("SLOT1.b"), b"episode-pre").expect("episode save");
+        let roots = [
+            SaveRootSource {
+                label: "saves",
+                path: &live,
+            },
+            SaveRootSource {
+                label: "episodes",
+                path: &episodes,
+            },
+        ];
+        create_save_set(&root, "both", None, NewSaveSetSource::Live(&roots))
+            .expect("create");
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "both",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-iv"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        // The game progresses in both roots.
+        fs::write(live.join("GTASAsf1.b"), b"main-progress").expect("main");
+        fs::write(episodes.join("SLOT1.b"), b"episode-progress").expect("episode");
+        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        assert!(ended.live_restored);
+        // Both roots are restored to the pre-session state.
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+        assert_eq!(
+            fs::read(episodes.join("SLOT1.b")).expect("read"),
+            b"episode-pre"
+        );
+        // Both roots' progress is in the captured revision.
+        let index = read_save_set_index(&root, "both").expect("index");
+        let active = index.active.expect("active");
+        let revision = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == active)
+            .expect("revision");
+        assert_eq!(revision.roots.len(), 2);
+        let contents = revision
+            .roots
+            .iter()
+            .flat_map(|root| root.files.iter().map(|file| file.path.as_str()))
+            .collect::<Vec<_>>();
+        assert!(contents.contains(&"GTASAsf1.b"));
+        assert!(contents.contains(&"SLOT1.b"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_game_crash_still_captures_and_restores()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let outcome = run_managed_save_session(
+            BeginSaveSession {
+                game_root: &root,
+                save_set: "main",
+                revision: None,
+                profile: "p",
+                adapter: Some("gta-sa"),
+                backend: "native",
+                roots: &roots,
+                accept_external: false,
+                allow_cloud: true,
+            },
+            || -> Result<(), AppError> {
+                fs::write(live.join("GTASAsf1.b"), b"crash-progress").expect("write");
+                Err(AppError::Tool("the game crashed".to_string()))
+            },
+        )
+        .expect("the session still finalizes");
+        assert!(outcome.run.is_err());
+        let ended = outcome.ended.expect("ended");
+        assert!(ended.live_restored);
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert!(
+            index.revisions.iter().any(|revision| {
+                revision.source == "session"
+                    && revision
+                        .roots
+                        .iter()
+                        .any(|root| root.files.iter().any(|file| file.path == "GTASAsf1.b"))
+            }),
+            "progress written before the crash is captured"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn ending_a_session_releases_its_root_locks()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        let lock_path = root_lock_path(&root_lock_directory(&root), &live);
+        assert!(lock_path.is_file(), "begin holds the root lock");
+        end_save_session(&root, Some(&session.session_id), false).expect("end");
+        assert!(!lock_path.is_file(), "end releases the root lock");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn root_locks_block_overlapping_roots_across_game_roots()
+    {
+        let base = std::env::temp_dir().join(format!(
+            "sa-mod-manager-root-locks-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let live = base.join("live");
+        fs::create_dir_all(&live).expect("live");
+        fs::write(live.join("GTASAsf1.b"), b"pre").expect("save");
+        let root_a = base.join("a");
+        let root_b = base.join("b");
+        fs::create_dir_all(&root_a).expect("a");
+        fs::create_dir_all(&root_b).expect("b");
+        let lock_dir = base.join("locks");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        // A live session in game root A owns the root.
+        write_session(&root_a, &session_record(&root_a, "s1", &live, "prepared"))
+            .expect("journal");
+        let locks_a = SaveRootLocks::acquire(&lock_dir, &root_a, "s1", &roots)
+            .expect("lock a");
+        locks_a.keep();
+        let error = SaveRootLocks::acquire(&lock_dir, &root_b, "s2", &roots)
+            .expect_err("overlap must be refused");
+        assert!(format!("{error}").contains("in use"));
+        assert!(format!("{error}").contains("s1"));
+
+        // Finalizing A's session makes the lock stale; B may then proceed.
+        write_session(&root_a, &session_record(&root_a, "s1", &live, "finalized"))
+            .expect("finalize");
+        let locks_b = SaveRootLocks::acquire(&lock_dir, &root_b, "s2", &roots)
+            .expect("stale lock cleared");
+        locks_b.keep();
+        fs::remove_dir_all(&base).expect("remove fixture");
     }
 
     #[test]
@@ -1174,5 +1763,196 @@ mod tests
         .expect_err("cloud");
         assert!(format!("{error}").contains("cloud-synced"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn in_game_deletions_are_mirrored_in_the_active_set_and_kept_in_history()
+    {
+        let (root, live) = fixture();
+        fs::write(live.join("GTASAsf2.b"), b"keep").expect("write");
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        // The game deletes one save and writes a new one during the session.
+        fs::remove_file(live.join("GTASAsf1.b")).expect("delete");
+        fs::write(live.join("GTASAsf3.b"), b"new").expect("new");
+        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        assert!(ended.live_restored);
+
+        let index = read_save_set_index(&root, "main").expect("index");
+        let active = index.active.clone().expect("active");
+        let revision = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == active)
+            .expect("active revision");
+        let paths = revision
+            .roots
+            .iter()
+            .flat_map(|root| root.files.iter().map(|file| file.path.as_str()))
+            .collect::<Vec<_>>();
+        assert!(paths.contains(&"GTASAsf2.b"));
+        assert!(paths.contains(&"GTASAsf3.b"));
+        assert!(!paths.contains(&"GTASAsf1.b"), "the active set mirrors the deletion");
+        assert!(
+            index.revisions.iter().any(|revision| {
+                revision.id != active
+                    && revision
+                        .roots
+                        .iter()
+                        .any(|root| root.files.iter().any(|file| file.path == "GTASAsf1.b"))
+            }),
+            "history keeps the deleted save"
+        );
+        // The pre-session live set is restored, so the in-game deletion does
+        // not leak back into the live directory.
+        assert!(live.join("GTASAsf1.b").is_file());
+        assert!(!live.join("GTASAsf3.b").exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_configured_launcher_is_refused_for_a_managed_session()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        fs::write(
+            profiles.join("p.json"),
+            r#"{"version":1,"name":"p","mods":[],"launch_executable":"PlayGTAIV.exe"}"#,
+        )
+        .expect("profile");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let error = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect_err("launcher must be refused");
+        assert!(format!("{error}").contains("launcher"));
+        // No session journal or lock was left behind.
+        assert!(active_session(&root).is_none());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn warns_when_a_set_was_last_used_with_another_game_version()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let version_dir = state_directory(&root).join("game");
+        fs::create_dir_all(&version_dir).expect("version dir");
+        let write_version = |variant: &str, executable: &str| {
+            fs::write(
+                version_dir.join("version.json"),
+                format!(
+                    r#"{{"version":1,"adapter":"gta-sa","variant":"{variant}","display":"{variant}","exe_fingerprint":"{executable}","detected_unix":1,"generation":1,"evidence":[]}}"#
+                ),
+            )
+            .expect("write version");
+        };
+        write_version("gta-sa-us-1.0", "aaa");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        end_save_session(&root, Some(&session.session_id), false).expect("end");
+
+        let same =
+            preflight_save_session(&root, "main", None, &roots, None).expect("preflight");
+        assert!(same.warnings.is_empty());
+
+        write_version("gta-sa-steam-3.0", "bbb");
+        let changed =
+            preflight_save_session(&root, "main", None, &roots, None).expect("preflight");
+        assert!(changed.warnings.iter().any(|warning| warning.contains("game variant")));
+        assert!(changed.warnings.iter().any(|warning| warning.contains("executable")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "vfs",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        // The game writes progress, then the manager (or the machine) dies
+        // before the session can be ended.
+        fs::write(live.join("GTASAsf1.b"), b"progress").expect("write");
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert_eq!(reports.len(), 1);
+        assert!(reports[0].live_restored);
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert!(
+            index.revisions.iter().any(|revision| revision.source == "recovered"),
+            "recovery captures the progress the game wrote"
+        );
+        assert_eq!(
+            fs::read(live.join("GTASAsf1.b")).expect("read"),
+            b"pre",
+            "recovery restores the pre-session live set"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn only_a_launcher_that_is_the_game_executable_is_accepted()
+    {
+        let direct = PathBuf::from("C:/games/gta_sa.exe");
+        assert!(launcher_is_direct_game("gta_sa.exe", Some(&direct)));
+        assert!(launcher_is_direct_game("GTA_SA.EXE", Some(&direct)));
+        assert!(!launcher_is_direct_game("PlayGTAIV.exe", Some(&direct)));
+        assert!(!launcher_is_direct_game("gta_sa.exe", None));
     }
 }

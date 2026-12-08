@@ -597,6 +597,29 @@ impl SanAndreasModUi
             {
                 ui.add(egui::Spinner::new());
                 ui.strong(format!("{label}…"));
+                if let Some(slot) = &self.update_progress
+                    && let Ok(guard) = slot.lock()
+                    && let Some(progress) = guard.as_ref()
+                {
+                    ui.label(&progress.stage);
+                    if let Some(total) = progress.total.filter(|total| *total > 0)
+                    {
+                        ui.add(
+                            egui::ProgressBar::new(
+                                (progress.received as f32 / total as f32).clamp(0.0, 1.0),
+                            )
+                            .desired_width(120.0) // literal: allow UI tuning threshold is local to this control
+                            .show_percentage(),
+                        );
+                    }
+                    if progress.total_items > 0
+                    {
+                        ui.weak(format!(
+                            "{}/{}",
+                            progress.completed, progress.total_items
+                        ));
+                    }
+                }
                 ui.separator();
             }
             ui.strong(readiness_label(self));
@@ -803,6 +826,59 @@ impl SanAndreasModUi
         }
     }
 
+    /// First-use choice for a profile without a save set: inherit the live
+    /// saves once or start an empty vault.
+    pub(super) fn vault_choice_modal(&mut self, ctx: &egui::Context)
+    {
+        let Some(choice) = self.pending_vault_choice.as_ref() else {
+            return;
+        };
+        let save_set = choice.save_set.clone();
+        let profile = choice.profile.clone();
+        let mut decision: Option<bool> = None;
+        let mut cancel = false;
+        let modal = egui::Modal::new(egui::Id::new("vault_choice_modal")).show(ctx, |ui| {
+            ui.set_max_width(CONFIRM_MODAL_MAX_WIDTH);
+            ui.heading("First managed launch");
+            ui.label(format!(
+                "Profile `{profile}` has no save set. Create `{save_set}` as its default \
+                 vault now?"
+            ));
+            ui.label(
+                "Inheriting the live saves keeps your current progress. Starting empty begins \
+                 a new progression; an existing snapshot can still be selected by binding \
+                 another set in Health → Save sets and sessions.",
+            );
+            ui.add_space(DETAIL_ROW_GAP);
+            ui.horizontal(|ui| {
+                if ui.button("Inherit live saves").clicked()
+                {
+                    decision = Some(true);
+                }
+                if ui.button("Start empty").clicked()
+                {
+                    decision = Some(false);
+                }
+                if ui.button("Cancel").clicked()
+                {
+                    cancel = true;
+                }
+            });
+        });
+        if modal.should_close()
+        {
+            cancel = true;
+        }
+        if cancel
+        {
+            self.pending_vault_choice = None;
+        }
+        else if let Some(inherit) = decision
+        {
+            self.resolve_vault_choice(ctx, inherit);
+        }
+    }
+
     /// Review modal for updates: every planned mod can be included or left out
     /// before any download or import happens. The chosen flags are written back
     /// to the plan file because applying re-reads it.
@@ -852,6 +928,14 @@ impl SanAndreasModUi
                             if item.is_dependency
                             {
                                 ui.weak("dependency");
+                            }
+                            if let Some(size) = item.download_size
+                            {
+                                ui.weak(human_bytes(size));
+                            }
+                            if let Some(compatibility) = &item.compatibility
+                            {
+                                ui.weak(compatibility.as_str());
                             }
                             ui.weak(format!("[{}]", item.source_kind));
                             if let Some(url) = item.page_url.clone()

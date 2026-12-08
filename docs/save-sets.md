@@ -10,10 +10,11 @@ This is the initial implementation. It covers save-set storage, revisioning,
 branching, transactional materialize/capture/restore, external-change detection,
 cloud-path consent and crash recovery. It does not yet cover mission-attempt
 history, runtime instrumentation, semantic editing, deterministic replay,
-emulator save states, or content-addressed deduplication. Isolated launches from
-the UI now run a managed session in a background worker, so the interface stays
-responsive while the game runs and the session is captured and restored when it
-exits.
+emulator save states, or content-addressed deduplication. Native launches are
+shared by default; selecting a set for the next launch runs the native launch
+inside a managed session. Managed launches from the UI run in a background
+worker, so the interface stays responsive while the game runs and the session is
+captured and restored when it exits.
 
 ## State layout
 
@@ -34,7 +35,12 @@ revisions and sets are deduplicated; a revision written by an older build keeps
 its `roots/` copies and is still materialized. `saves set gc [--dry-run]` moves
 unreferenced objects to the manager trash. Labels are user-authored metadata for
 future mission-attempt history, not inferred semantics, and they do not follow a
-branch.
+branch. A mission attempt is representable today as a revision with a label and
+tag (for example `label "Attempt 1"`, `tag mission`) plus `source=import` when it
+comes from an external checkpoint or emulator state; a session's
+`result_revision` links the progress it captured back to the session and its
+provenance. Inferred attempt identity, runtime instrumentation, deterministic
+replay and semantic editing are not implemented.
 
 ## Commands
 
@@ -66,11 +72,50 @@ sa-mod-manager saves session recover
 sa-mod-manager saves session list
 ```
 
-`environment launch` runs a managed session automatically when the profile binds
-a save set. It requires waiting for the game to exit (the default); detached
-launches are refused for managed sessions. `--save-root` is repeatable when a
-game keeps several save roots (for example episodes); roots are positional and
-labeled `saves`, `saves-2`, … in evidence.
+`environment launch` is vaulted by default. A profile's bound set wins;
+otherwise the manager creates the profile's default vault (`vault-<profile>`)
+from the current live saves exactly once and binds it, so later launches reuse
+the vault instead of re-inheriting whatever happens to be live. The choices
+mirror first use:
+
+- `--save-set <name>` runs one launch in an existing set without changing the
+  binding.
+- `--new-save-set <name>` creates and binds a set: from live saves by default,
+  `--from-empty` for an empty progression, or `--from-set <set> [--revision <id>]`
+  to start from a historical snapshot.
+- `--shared` launches without a managed save session (saves stay as they are).
+- `vfs launch` accepts the same `--save-set`/`--shared` choice; it also defaults
+  to the first-use vault when a save root resolves.
+
+In the UI's Play tab, the **Saves** picker chooses the set for the next
+environment, VFS or native launch: **Default vault**, **Shared (no managed
+saves)**, or any existing set. It never rewrites the profile binding. Native
+Play is shared unless a set is selected; environment launches use the bound set
+or the first-use vault.
+
+Managed sessions require waiting for the game to exit (the default); detached
+launches are refused. A configured profile launcher is refused for a managed
+session unless it names the same executable the game variant launches directly,
+because a launcher can exit before the game and the session would capture too
+early. `--save-root` is repeatable when a game keeps several save roots (for
+example episodes); roots are positional and labeled `saves`, `saves-2`, … in
+evidence.
+
+Native Play is shared by default. Selecting a set in the Play tab's **Saves**
+picker runs the next native launch inside a managed session: the profile is
+materialized, the game runs, the journal is cleaned up when it exits, and the
+save session captures progress and restores the pre-session live saves. The same
+selection can be made explicitly from the CLI by wrapping the launch:
+
+```powershell
+sa-mod-manager saves session begin --set main-campaign --save-root "C:\...\saves"
+sa-mod-manager ui        # launch the profile natively; the session is active
+sa-mod-manager saves session end
+```
+
+An interrupted native session is recovered the same way as an environment or VFS
+session (`saves session recover`), which captures progress before restoring the
+pre-session live set.
 
 An unfinished session is surfaced at manager start, as a `doctor` warning
 (`saves.interrupted`), and in the Health tab's **Save sets and sessions**
@@ -88,10 +133,15 @@ path future runtime integrations use; no game-specific event source is built in.
 
 In the UI, Health → **Save sets and sessions** can create a set from the current
 live saves, bind a set to the selected profile, capture live saves into the
-bound set, and unbind. An isolated launch for a profile that binds a save set
-runs in a background worker: it builds or rebuilds the environment when needed, begins the
-session, waits for the game process, then captures and restores. If live saves
-changed outside the manager, a modal lists the differences and offers
+bound set, and unbind. An isolated launch runs in a background worker: a bound
+set is used; otherwise the first launch presents a **First managed launch**
+dialog offering **Inherit live saves** (the default vault is created from the
+current live saves once and bound) or **Start empty** (a new progression), with
+Cancel. Choosing another existing set — for example one branched from a
+historical snapshot — is done by binding it in Health (or with
+`saves set bind`) before launching. The worker builds or rebuilds the environment when needed,
+begins the session, waits for the game process, then captures and restores. If
+live saves changed outside the manager, a modal lists the differences and offers
 **Preserve and launch** (the current live saves are kept as an external
 revision) or Cancel. Cloud-synced roots are refused in the UI; the explicit
 override is `environment launch --allow-cloud`.
@@ -99,6 +149,10 @@ override is `environment launch --allow-cloud`.
 ## Session lifecycle
 
 1. **Acquire** — refuse if another managed session is active; create `save.lock`.
+   Per-root locks under `%APPDATA%\sa-mod-manager\save-root-locks\` (keyed by the
+   canonical save-root path) also block a session in a *different* game root
+   from using an overlapping save directory. A lock left by a crash is cleared
+   once its session is finalized or its journal is gone.
 2. **Inspect** — compare the live roots to the set's `last_live` manifest.
    Changes made outside the manager are listed and refused unless
    `--accept-live` is passed; when accepted they are preserved as an `external`
@@ -135,6 +189,21 @@ Each session records the game root, profile and its manifest hash, a
 configuration hash over the profile file and every member's `mod.json` (options,
 patches, roots, review), adapter, backend, selected set and revision, the
 recorded executable fingerprint/Steam build and canonical game variant (when
-`game/version.json` exists), external-change decisions and the result revision. Future fields will add a configuration fingerprint,
+`game/version.json` exists), external-change decisions and the result revision.
+Preflight compares the set's most recent session with the current
+`game/version.json` and warns (without blocking) when the game variant or
+executable revision changed, since save layouts can differ between shipped
+versions. It also warns when the same profile's mod configuration (profile file
+or member `mod.json` bytes) changed since the set was last used there, because
+mod-dependent saves may not load as expected. Sharing a set across profiles is
+not warned about; both warnings are also written into the new session's notes.
+
+Configuration is captured only as far as it lives in a managed save root. For
+GTA San Andreas the user-files folder holds both the `GTASAsf*.b` saves and
+`gta_sa.set` (plus `stream.ini`, `adjustable.cfg`), so those settings are part
+of each revision manifest; a game whose settings live outside the save root is
+not captured. The session's configuration hash identifies the mod
+configuration that produced a result, which makes mod-dependent saves visible
+in the session history even though save files themselves do not embed it. Future fields will add a configuration fingerprint,
 mission-attempt identity and runtime checkpoints. Exact state restoration is only claimed for the files a
 revision captures.

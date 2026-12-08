@@ -228,11 +228,15 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.to_owned();
+        if self.deployment_mode() == DeploymentMode::Vfs
+        {
+            self.start_vfs_launch(ctx);
+            return;
+        }
         if self.deployment_mode() == DeploymentMode::Environment
         {
-            if self.selected_profile_save_set().is_some()
+            if self.request_managed_environment_launch(ctx)
             {
-                self.request_managed_environment_launch(ctx);
                 return;
             }
             let (built, stale) = self
@@ -268,6 +272,13 @@ impl SanAndreasModUi
                     Err(err) => TaskResult::EnvironmentBuilt(Err(err)),
                 }
             });
+            return;
+        }
+        // Native launches are shared by default; choosing a set in the Saves
+        // picker opts this launch into a managed session.
+        if let LaunchSaveSet::Named(save_set) = self.launch_save_set.clone()
+        {
+            self.request_native_managed_launch(ctx, save_set);
             return;
         }
         let activate = self.activate_profile;

@@ -15,6 +15,9 @@ pub(crate) enum DeploymentMode
 {
     Native,
     Environment,
+    /// Read-only overlay through the optional VFS provider. Writes are not
+    /// fully isolated, so this remains experimental.
+    Vfs,
 }
 
 impl DeploymentMode
@@ -26,6 +29,7 @@ impl DeploymentMode
         {
             DeploymentMode::Native => "native",
             DeploymentMode::Environment => "environment",
+            DeploymentMode::Vfs => "vfs",
         };
     }
 
@@ -35,6 +39,7 @@ impl DeploymentMode
         {
             DeploymentMode::Native => "Native (journaled run)",
             DeploymentMode::Environment => "Isolated environment",
+            DeploymentMode::Vfs => "Virtual filesystem (VFS)",
         };
     }
 
@@ -45,6 +50,7 @@ impl DeploymentMode
         {
             "native" => Some(DeploymentMode::Native),
             "environment" | "isolated" | "cow" => Some(DeploymentMode::Environment),
+            "vfs" | "usvfs" | "virtual" => Some(DeploymentMode::Vfs),
             _ => None,
         };
     }
@@ -100,6 +106,11 @@ mod tests
         assert_eq!(
             DeploymentMode::from_key("cow"),
             Some(DeploymentMode::Environment)
+        );
+        assert_eq!(DeploymentMode::from_key("vfs"), Some(DeploymentMode::Vfs));
+        assert_eq!(
+            DeploymentMode::from_key("usvfs"),
+            Some(DeploymentMode::Vfs)
         );
         assert_eq!(DeploymentMode::from_key("nonsense"), None);
         assert_eq!(DeploymentMode::Native.as_key(), "native");

@@ -4697,3 +4697,54 @@ installs nothing]` in the entry header (`shadowed_by` in `--json`). Real IV
 marks the two FusionFix packages that lose to `gtaiv.eflc.fusionfix-v5.1.2`;
 the SA queue has no fully shadowed package. Tests 744 unit + 80 smoke; clippy
 0; gate 395.
+
+### 2026-12-07 — save-management review and update/rollback plan complete
+
+Save management (review model B): save sets are independent of mod profiles
+(content-addressed object store, per-root revisions, labels/tags, branching,
+import of external checkpoints); profiles carry an optional default binding;
+environment/VFS/native launches can run managed sessions. First use prompts
+inherit-live vs start-empty on the environment path and auto-inherits once on
+the VFS CLI path. Managed sessions journal before touching saves, snapshot the
+pre-session live set, refuse external changes without consent, restore the
+pre-session set by default, mirror in-game deletions into the active revision
+while history keeps them, refuse a launcher that is not the game executable,
+and coordinate multiple roots. Per-root locks under
+`%APPDATA%\sa-mod-manager\save-root-locks\` block overlapping save directories
+across different game roots; recovery releases them. Crash/failed-launch/
+deletion/external-change/shared-binding/branching/restore-failure regressions
+are covered. Native Play is shared by default; selecting a set in the Saves
+picker runs the next native launch inside a managed session.
+
+VFS provider (`F:\repos\samm-vfs-usvfs`, ABI 4, GPL-3.0-or-later): explicit
+path + SHA-256 pin, x64/x86 USVFS, real mount/launch/32-bit child, ModLoader
+independently proved to scan a virtual-only `modloader\100_probe_mod` (its log,
+itself redirected, shows the scan/install lines; no physical folder exists).
+The create-target overwrite root moved outside the game root because an in-root
+source is itself virtualized and redirected writes recursed. Write isolation
+for existing files is not provided by USVFS: capability is reported false,
+launch requires explicit consent, mounted sources are drift-verified, and the
+COW environment remains the isolation path.
+
+Update/rollback plan: all phases are implemented (Nexus/GitHub/page/manual
+providers with Credential Manager key and bounded 429/`X-RL-*` retry/backoff,
+conditional GET, source detection/confirm, update cache plus `update/index.json`,
+review plans with dependencies and per-item confidence/size/compatibility,
+version history with identity-bearing keys, per-mod and batch rollback with the
+pre-update profile bundle restored, GC/retention, compatibility metadata/
+heuristics/badges and overrides, conflict/overwrite badges and details, and
+environment redeploy that refuses over unmanaged drift). The review-plan items
+stopped at stop-on-error, UI check settings, per-download progress, automatic
+all-mod re-evaluation on game-version change and persisted per-profile-revision
+badge caching are implemented, with a failed dependency skipping its dependent
+and `update all` honored via config + `--stop-on-error`/`--continue-on-error`.
+Steam `LastUpdated` is captured and treated as an update signal; batches record
+the profile revision and rebuilt environment root.
+
+Tests 834 unit + 80 smoke; clippy 11 pre-existing warnings (deprecated
+`fetch_update`, `chunks_exact`, `sort_by`). The whole session's changes are
+uncommitted in the working tree at HEAD `2844595`; commit them on `dev` before
+treating this entry as landed. Remaining are constraints: VFS existing-file
+write isolation (provider limitation), mission-attempt inference/runtime
+checkpoints/replay/semantic editing/emulator states (long-term; representation
+prepared), and the USVFS licensing review (external).

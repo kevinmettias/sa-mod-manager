@@ -153,6 +153,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .update_check_interval_minutes
         .unwrap_or(0)
         .min(7 * 24 * 60);
+    let update_stop_on_error = file.update_stop_on_error.unwrap_or(false);
     let save_auto_recover = file.save_auto_recover.unwrap_or(false);
     let vfs_provider_sha256 = file
         .vfs_provider_sha256
@@ -199,6 +200,7 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         update_check_scope,
         update_check_on_start,
         update_check_interval_minutes,
+        update_stop_on_error,
         save_auto_recover,
         vfs_provider_sha256,
         dependency_catalog,
@@ -397,12 +399,14 @@ mod tests
         assert_eq!(s.update_check_scope, "library");
         assert!(!s.update_check_on_start);
         assert_eq!(s.update_check_interval_minutes, 0);
+        assert!(!s.update_stop_on_error);
 
         assert!(!s.save_auto_recover);
         let file = SettingsFile {
             update_check_scope: Some("PROFILE".to_string()),
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
+            update_stop_on_error: Some(true),
             save_auto_recover: Some(true),
             vfs_provider_sha256: Some("ABC123".to_string()),
             ..Default::default()
@@ -411,6 +415,7 @@ mod tests
         assert_eq!(s.update_check_scope, "profile");
         assert!(s.update_check_on_start);
         assert_eq!(s.update_check_interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
+        assert!(s.update_stop_on_error);
         assert!(s.save_auto_recover);
         assert_eq!(
             s.vfs_provider_sha256.as_deref(),
@@ -441,6 +446,27 @@ mod tests
         };
         let s = resolve_settings(file, empty_environment());
         assert_eq!(s.component_rules.len(), builtin_component_rules().len());
+    }
+
+    #[test]
+    fn config_merge_preserves_unmodeled_keys()
+    {
+        let mut root = serde_json::json!({
+            "game_root": "G",
+            "custom_extension": {"keep": true},
+        });
+        let object = root.as_object_mut().expect("object");
+        merge_config_object(
+            object,
+            &serde_json::json!({
+                "update_check_scope": "profile",
+                "update_stop_on_error": true,
+            }),
+        );
+        assert_eq!(root["update_check_scope"], "profile");
+        assert_eq!(root["update_stop_on_error"], true);
+        assert_eq!(root["game_root"], "G");
+        assert_eq!(root["custom_extension"]["keep"], true);
     }
 
     #[test]
@@ -479,6 +505,7 @@ mod tests
             update_check_scope: Some("profile".to_string()),
             update_check_on_start: Some(true),
             update_check_interval_minutes: Some(120),
+            update_stop_on_error: Some(true),
             save_auto_recover: Some(true),
             vfs_provider_sha256: Some("ABC123".to_string()),
         };
@@ -513,6 +540,7 @@ mod tests
         // Log level and default profile round-trip and normalize.
         assert_eq!(resolved.log_level, crate::logging::Level::Debug);
         assert_eq!(resolved.default_profile, "racing");
+        assert!(resolved.update_stop_on_error);
     }
 
     #[test]

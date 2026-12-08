@@ -25,9 +25,30 @@ fn handle_game_version_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let refresh = refresh_game_version(&game_root)?;
+    let evaluated = if refresh.changed
+    {
+        evaluate_all_game_compat(&game_root, &refresh.info)
+    }
+    else
+    {
+        Vec::new()
+    };
+    let incompatible = evaluated
+        .iter()
+        .filter(|(_, evaluation)| {
+            evaluation.status == GameCompatStatus::ExplicitIncompatible
+        })
+        .count();
     if json
     {
-        print_json_report(&refresh)?;
+        let mut value = serde_json::to_value(&refresh)
+            .map_err(|err| AppError::Tool(format!("serialize game version: {err}")))?;
+        if refresh.changed
+        {
+            value["compatibility_rechecked"] = serde_json::json!(evaluated.len());
+            value["explicitly_incompatible"] = serde_json::json!(incompatible);
+        }
+        print_json_report(&value)?;
         return Ok(());
     }
     println!("game version: {}", refresh.info.display);
@@ -50,6 +71,18 @@ fn handle_game_version_command(arguments: Vec<String>) -> Result<(), AppError>
                 .previous_display
                 .clone()
                 .unwrap_or_else(|| "(unknown)".to_string())
+        );
+        println!(
+            "compatibility re-evaluated for {} mod(s){}",
+            evaluated.len(),
+            if incompatible > 0
+            {
+                format!("; {incompatible} explicitly incompatible")
+            }
+            else
+            {
+                String::new()
+            }
         );
     }
     return Ok(());
@@ -1203,6 +1236,14 @@ fn print_update_plan_text(plan: &UpdatePlan)
         {
             println!("    page: {page}");
         }
+        if let Some(size) = item.download_size
+        {
+            println!("    size: {}", human_bytes(size));
+        }
+        if let Some(compatibility) = &item.compatibility
+        {
+            println!("    compatibility: {compatibility}");
+        }
     }
     for skipped in &plan.skipped
     {
@@ -1221,6 +1262,7 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut archive_values: Vec<String> = Vec::new();
     let mut yes = false;
     let mut dry_run = false;
+    let mut stop_on_error = crate::settings::update_stop_on_error();
     let mut json = false;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
@@ -1233,6 +1275,8 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
                     .next()
                     .ok_or_else(|| usage_error("--scope needs imported or profile"))?
             }
+            "--stop-on-error" => stop_on_error = true,
+            "--continue-on-error" => stop_on_error = false,
             "--archive" => {
                 if let Some(value) = iter.next()
                 {
@@ -1292,7 +1336,15 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let archives = parse_archives(&archive_values)?;
     crate::reporting::set_quiet(json);
-    let report = apply_update_plan(&game_root, &plan.plan_id, &archives, true)?;
+    let printer = update_progress_printer(json);
+    let report = apply_update_plan(
+        &game_root,
+        &plan.plan_id,
+        &archives,
+        true,
+        stop_on_error,
+        Some(&printer),
+    )?;
     if json
     {
         print_json_report(&report)?;
@@ -1342,12 +1394,47 @@ fn parse_archives(values: &[String]) -> Result<BTreeMap<String, PathBuf>, AppErr
     return Ok(archives);
 }
 
+/// A text progress printer: one line per stage change and per 10% of a
+/// download. JSON output stays clean.
+fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress) + 'static
+{
+    let last_decile = std::cell::Cell::new(u64::MAX);
+    let last_stage = std::cell::RefCell::new(String::new());
+    return move |progress: UpdateApplyProgress| {
+        if json
+        {
+            return;
+        }
+        if let Some(total) = progress.total
+        {
+            let percent = progress
+                .received
+                .saturating_mul(100)
+                .checked_div(total)
+                .unwrap_or(100);
+            if percent / 10 != last_decile.get() / 10
+            {
+                last_decile.set(percent);
+                last_stage.borrow_mut().clone_from(&progress.stage);
+                println!("progress: {} ({}%)", progress.stage, percent);
+            }
+        }
+        else if *last_stage.borrow() != progress.stage
+        {
+            last_stage.borrow_mut().clone_from(&progress.stage);
+            last_decile.set(u64::MAX);
+            println!("progress: {}", progress.stage);
+        }
+    };
+}
+
 fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut plan_id: Option<String> = None;
     let mut archive_values: Vec<String> = Vec::new();
     let mut yes = false;
     let mut redeploy = true;
+    let mut stop_on_error = crate::settings::update_stop_on_error();
     let mut json = false;
     let mut game_root = default_game_root_path();
     let mut iter = arguments.into_iter();
@@ -1363,6 +1450,8 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             "--yes" => yes = true,
             "--no-redeploy" => redeploy = false,
+            "--stop-on-error" => stop_on_error = true,
+            "--continue-on-error" => stop_on_error = false,
             "--json" => json = true,
             GAME_FLAG => {
                 let value = iter
@@ -1393,7 +1482,15 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let archives = parse_archives(&archive_values)?;
     crate::reporting::set_quiet(json);
-    let report = apply_update_plan(&game_root, &plan_id, &archives, redeploy)?;
+    let printer = update_progress_printer(json);
+    let report = apply_update_plan(
+        &game_root,
+        &plan_id,
+        &archives,
+        redeploy,
+        stop_on_error,
+        Some(&printer),
+    )?;
     if json
     {
         print_json_report(&report)?;
@@ -1572,6 +1669,14 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut yes = false;
     let mut accept_live = false;
     let mut allow_cloud = false;
+    let mut explicit_save_set: Option<String> = None;
+    let mut new_save_set: Option<String> = None;
+    let mut from_live = false;
+    let mut from_empty = false;
+    let mut from_set: Option<String> = None;
+    let mut save_revision: Option<String> = None;
+    let mut shared = false;
+    let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
     {
@@ -1582,6 +1687,44 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--yes" => yes = true,
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
+            "--save-set" =>
+            {
+                explicit_save_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--save-set requires a name"))?,
+                );
+            }
+            "--new-save-set" =>
+            {
+                new_save_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--new-save-set requires a name"))?,
+                );
+            }
+            "--from-live" => from_live = true,
+            "--from-empty" => from_empty = true,
+            "--from-set" =>
+            {
+                from_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--from-set requires a set name"))?,
+                );
+            }
+            "--revision" =>
+            {
+                save_revision = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--revision requires an id"))?,
+                );
+            }
+            "--shared" => shared = true,
+            "--save-root" =>
+            {
+                save_roots.push(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--save-root requires a path"))?,
+                ));
+            }
             GAME_FLAG => {
                 let value = iter
                     .next()
@@ -1598,7 +1741,9 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 {
                     if mode_value.is_some()
                     {
-                        return Err(usage_error("environment mode takes native or environment"));
+                        return Err(usage_error(
+                            "environment mode takes native, environment or vfs",
+                        ));
                     }
                     mode_value = Some(other.to_string());
                 }
@@ -1625,7 +1770,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             if let Some(requested) = mode_value
             {
                 mode = DeploymentMode::from_key(&requested).ok_or_else(|| {
-                    usage_error("environment mode must be native or environment")
+                    usage_error("environment mode must be native, environment or vfs")
                 })?;
                 set_profile_deployment(&game_root, &profile, mode)?;
             }
@@ -1666,21 +1811,158 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "launch" => {
+            if shared && (explicit_save_set.is_some() || new_save_set.is_some())
+            {
+                return Err(usage_error(
+                    "--shared cannot be combined with --save-set or --new-save-set",
+                ));
+            }
+            if explicit_save_set.is_some() && new_save_set.is_some()
+            {
+                return Err(usage_error(
+                    "--save-set and --new-save-set are mutually exclusive",
+                ));
+            }
+            if (from_live || from_empty || from_set.is_some()) && new_save_set.is_none()
+            {
+                return Err(usage_error(
+                    "--from-live, --from-empty and --from-set require --new-save-set",
+                ));
+            }
+            if from_live && (from_empty || from_set.is_some())
+            {
+                return Err(usage_error(
+                    "--from-live cannot be combined with --from-empty or --from-set",
+                ));
+            }
+            if from_empty && from_set.is_some()
+            {
+                return Err(usage_error(
+                    "--from-empty and --from-set are mutually exclusive",
+                ));
+            }
+            if save_revision.is_some() && from_set.is_none()
+            {
+                return Err(usage_error("--revision requires --from-set"));
+            }
             let profile_path = state_directory(&game_root)
                 .join("profiles")
                 .join(format!("{profile}.json"));
             let profile_json = read_profile_json(&profile_path)?;
-            if let Some(set) = profile_save_set(&profile_json)
+            let bound = profile_save_set(&profile_json);
+            let default_vault = !shared
+                && new_save_set.is_none()
+                && explicit_save_set.is_none()
+                && bound.is_none();
+            if !shared && !wait
             {
-                if !wait
+                let roots_resolve = default_vault
+                    && save_roots_for_command(&game_root, Some(&profile), &save_roots).is_ok();
+                if new_save_set.is_some()
+                    || explicit_save_set.is_some()
+                    || bound.is_some()
+                    || roots_resolve
                 {
                     return Err(usage_error(
-                        "managed save sessions need to observe the game exit; re-run without --no-wait",
+                        "managed save sessions need to observe the game exit; re-run without \
+                         --no-wait, or pass --shared for an unmanaged launch",
                     ));
                 }
-                let (roots, adapter, profile_name) =
-                    save_roots_for_command(&game_root, Some(&profile), &[])?;
+            }
+            let mut created_vault: Option<String> = None;
+            let mut unmanaged_note: Option<String> = None;
+            let selected_set: Option<String> = if shared
+            {
+                None
+            }
+            else if let Some(name) = new_save_set
+            {
+                if let Some(set) = from_set.as_deref()
+                {
+                    create_save_set(
+                        &game_root,
+                        &name,
+                        None,
+                        NewSaveSetSource::FromSet {
+                            set,
+                            revision: save_revision.as_deref(),
+                        },
+                    )?;
+                }
+                else
+                {
+                    let (roots, _adapter, _profile_name) =
+                        save_roots_for_command(&game_root, Some(&profile), &save_roots)?;
+                    let sources = save_root_sources(&roots);
+                    let source = if from_empty
+                    {
+                        NewSaveSetSource::Empty(&sources)
+                    }
+                    else
+                    {
+                        NewSaveSetSource::Live(&sources)
+                    };
+                    create_save_set(&game_root, &name, None, source)?;
+                }
+                set_profile_save_set(&game_root, &profile, Some(&name))?;
+                Some(name)
+            }
+            else if let Some(name) = explicit_save_set
+            {
+                if !save_set_exists(&game_root, &name)
+                {
+                    return Err(usage_error(&format!(
+                        "save set `{name}` does not exist; create it with `saves set create` or pass --new-save-set"
+                    )));
+                }
+                Some(name)
+            }
+            else if let Some(bound) = bound
+            {
+                Some(bound)
+            }
+            else if let Ok((roots, _adapter, _profile_name)) =
+                save_roots_for_command(&game_root, Some(&profile), &save_roots)
+            {
                 let sources = save_root_sources(&roots);
+                let (name, created) =
+                    ensure_environment_vault(&game_root, &profile, &sources)?;
+                if created
+                {
+                    created_vault = Some(name.clone());
+                }
+                Some(name)
+            }
+            else
+            {
+                unmanaged_note = Some(
+                    "no save root resolved, so this launch runs without a managed save session"
+                        .to_string(),
+                );
+                None
+            };
+            if let Some(set) = selected_set
+            {
+                let (roots, adapter, profile_name) =
+                    save_roots_for_command(&game_root, Some(&profile), &save_roots)?;
+                let sources = save_root_sources(&roots);
+                if let Some(name) = &created_vault
+                    && !json
+                {
+                    println!("created and bound default save vault {name} from the live saves");
+                }
+                // Compatibility warnings are recorded in the session too; show
+                // them before the game starts.
+                let warnings = preflight_save_session(&game_root, &set, None, &sources, Some(&profile))
+                    .map(|preflight| preflight.warnings)
+                    .unwrap_or_default();
+                if !json
+                {
+                    for warning in &warnings
+                    {
+                        println!("warning: {warning}");
+                    }
+                }
                 let outcome = run_managed_save_session(
                     BeginSaveSession {
                         game_root: &game_root,
@@ -1723,6 +2005,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                         "captured_revision": ended.captured_revision,
                         "live_restored": ended.live_restored,
                         "restored_files": ended.restored_files,
+                        "warnings": warnings,
                     });
                     print_json_report(&value)?;
                     return Ok(());
@@ -1740,6 +2023,11 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                     if ended.live_restored { "restored" } else { "left materialized" }
                 );
                 return Ok(());
+            }
+            if let Some(note) = unmanaged_note
+                && !json
+            {
+                println!("note: {note}");
             }
             let report = launch_environment(&game_root, &profile, wait)?;
             if json
@@ -1851,6 +2139,9 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut accept_live = false;
     let mut allow_cloud = false;
     let mut verify = true;
+    let mut allow_existing_writes = false;
+    let mut shared = false;
+    let mut vfs_save_set: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
     while let Some(argument) = iter.next()
@@ -1861,6 +2152,15 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
             "--no-verify" => verify = false,
+            "--allow-existing-writes" => allow_existing_writes = true,
+            "--shared" => shared = true,
+            "--save-set" =>
+            {
+                vfs_save_set = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--save-set requires a name"))?,
+                );
+            }
             GAME_FLAG =>
             {
                 game_root = PathBuf::from(
@@ -1931,12 +2231,23 @@ fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             let profile_name = profile
                 .ok_or_else(|| usage_error("vfs launch needs a profile"))?;
+            if shared && vfs_save_set.is_some()
+            {
+                return Err(usage_error(
+                    "--shared cannot be combined with --save-set",
+                ));
+            }
             let report = launch_profile_via_vfs(
                 &game_root,
                 &profile_name,
-                accept_live,
-                allow_cloud,
-                verify,
+                VfsLaunchOptions {
+                    accept_live,
+                    allow_cloud,
+                    verify,
+                    allow_existing_writes,
+                    manage_saves: !shared,
+                    save_set: vfs_save_set,
+                },
             )?;
             if json
             {

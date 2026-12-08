@@ -1080,6 +1080,48 @@ pub(crate) fn set_profile_save_set(
     return write_profile_json(game_root, &profile);
 }
 
+/// The implicit vault an environment launch uses before the user binds a set.
+/// It is a normal save set: it can be unbound, shared or branched like any
+/// other, and nothing else keys off the name.
+pub(crate) fn default_vault_name(profile_name: &str) -> String
+{
+    return format!("vault-{}", safe_name(profile_name));
+}
+
+/// Resolve the save set an environment launch should run in. A profile's bound
+/// set wins. Otherwise the default vault is created from the current live saves
+/// exactly once and bound; later launches reuse it instead of re-inheriting
+/// whatever happens to be live.
+pub(crate) fn ensure_environment_vault(
+    game_root: &Path,
+    profile_name: &str,
+    roots: &[SaveRootSource<'_>],
+) -> Result<(String, bool), AppError>
+{
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(profile_name)));
+    let profile = read_profile_json(&profile_path)?;
+    if let Some(set) = profile_save_set(&profile)
+    {
+        return Ok((set, false));
+    }
+    let name = default_vault_name(profile_name);
+    if save_set_exists(game_root, &name)
+    {
+        set_profile_save_set(game_root, profile_name, Some(&name))?;
+        return Ok((name, false));
+    }
+    create_save_set(
+        game_root,
+        &name,
+        Some("Default vault for environment launches"),
+        NewSaveSetSource::Live(roots),
+    )?;
+    set_profile_save_set(game_root, profile_name, Some(&name))?;
+    return Ok((name, true));
+}
+
 pub(crate) fn branch_save_set(
     game_root: &Path,
     from: &str,
@@ -1420,6 +1462,72 @@ mod tests
         let differences = manifest_differences(&expected, &actual);
         assert!(differences.iter().any(|line| line.contains("changed outside")));
         assert!(differences.iter().any(|line| line.contains("added outside")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn write_profile(root: &Path, name: &str)
+    {
+        let profiles = state_directory(root).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        fs::write(
+            profiles.join(format!("{name}.json")),
+            format!(r#"{{"version":1,"name":"{name}","mods":[]}}"#),
+        )
+        .expect("profile");
+    }
+
+    #[test]
+    fn first_environment_launch_inherits_live_once_then_reuses_the_vault()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"pre");
+        write_profile(&root, "p");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let (name, created) =
+            ensure_environment_vault(&root, "p", &roots).expect("vault");
+        assert_eq!(name, default_vault_name("p"));
+        assert!(created);
+        let index = read_save_set_index(&root, &name).expect("index");
+        assert_eq!(index.revisions.len(), 1);
+        assert_eq!(index.revisions[0].file_count, 1);
+        let profile = read_profile_json(&state_directory(&root).join("profiles").join("p.json"))
+            .expect("profile");
+        assert_eq!(profile_save_set(&profile).as_deref(), Some(name.as_str()));
+
+        // The second launch must not inherit the changed live saves again.
+        write_save(&live, "GTASAsf1.b", b"changed");
+        write_save(&live, "GTASAsf2.b", b"new");
+        let (again, created_again) =
+            ensure_environment_vault(&root, "p", &roots).expect("reuse");
+        assert_eq!(again, name);
+        assert!(!created_again);
+        let index = read_save_set_index(&root, &name).expect("index");
+        assert_eq!(index.revisions.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_bound_set_wins_over_the_default_vault()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"bound");
+        write_profile(&root, "p");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        set_profile_save_set(&root, "p", Some("main")).expect("bind");
+        let (name, created) =
+            ensure_environment_vault(&root, "p", &roots).expect("bound");
+        assert_eq!(name, "main");
+        assert!(!created);
+        assert!(!save_set_exists(&root, &default_vault_name("p")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

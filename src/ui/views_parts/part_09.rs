@@ -257,6 +257,11 @@ impl SanAndreasModUi
                         DeploymentMode::Environment,
                         DeploymentMode::Environment.label(),
                     );
+                    ui.selectable_value(
+                        &mut mode,
+                        DeploymentMode::Vfs,
+                        DeploymentMode::Vfs.label(),
+                    );
                 });
             if mode != previous
             {
@@ -265,6 +270,100 @@ impl SanAndreasModUi
             ui.weak(
                 "Isolated launches build the environment first when it is missing",
             );
+        });
+        ui.horizontal(|ui| {
+            ui.label("Saves");
+            let names: Vec<String> =
+                self.save_sets.iter().map(|set| set.name.clone()).collect();
+            let current = match &self.launch_save_set
+            {
+                LaunchSaveSet::Default => "Default vault".to_string(),
+                LaunchSaveSet::Shared => "Shared (unmanaged)".to_string(),
+                LaunchSaveSet::Named(name) => name.clone(),
+            };
+            egui::ComboBox::from_id_salt("launch_save_set")
+                .selected_text(current)
+                .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(
+                            matches!(&self.launch_save_set, LaunchSaveSet::Default),
+                            "Default vault (first use prompts)",
+                        )
+                        .clicked()
+                    {
+                        self.launch_save_set = LaunchSaveSet::Default;
+                    }
+                    if ui
+                        .selectable_label(
+                            matches!(&self.launch_save_set, LaunchSaveSet::Shared),
+                            "Shared (no managed saves)",
+                        )
+                        .clicked()
+                    {
+                        self.launch_save_set = LaunchSaveSet::Shared;
+                    }
+                    for name in names
+                    {
+                        let selected = matches!(
+                            &self.launch_save_set,
+                            LaunchSaveSet::Named(current) if current == &name
+                        );
+                        if ui.selectable_label(selected, &name).clicked()
+                        {
+                            self.launch_save_set = LaunchSaveSet::Named(name.clone());
+                        }
+                    }
+                });
+            ui.weak(
+                "For the next environment, VFS or native launch; native Play is shared \
+                 unless a set is selected",
+            );
+        });
+        let provider = vfs_provider_status();
+        ui.collapsing("Virtual filesystem (USVFS provider)", |ui| {
+            ui.weak(format!(
+                "provider: available={} mount={} launch={} write_isolation={}",
+                provider.available,
+                provider.mount_supported,
+                provider.launch_supported,
+                provider.write_isolation_supported
+            ));
+            if let Some(reason) = &provider.reason
+            {
+                ui.weak(reason);
+            }
+            let isolation = provider.write_isolation_supported;
+            if !isolation
+            {
+                ui.checkbox(
+                    &mut self.vfs_accept_writes,
+                    "I understand existing base and mod-source files can be written",
+                );
+                ui.weak(
+                    "The provider redirects new files to a manager-owned overwrite \
+                     directory, but in-place writes to existing files are not isolated. \
+                     Mounted library sources are verified and reported as drift after the \
+                     run; use an isolated environment when write isolation is required.",
+                );
+            }
+            let writable = isolation || self.vfs_accept_writes;
+            if ui
+                .add_enabled(
+                    provider.available
+                        && provider.mount_supported
+                        && provider.launch_supported
+                        && writable,
+                    egui::Button::new("Launch through VFS"),
+                )
+                .on_hover_text(
+                    "Mount the profile's overlay plan and launch the game through the \
+                     provider; waits for the game to exit",
+                )
+                .clicked()
+            {
+                self.start_vfs_launch(ui.ctx());
+            }
+            ui.weak("Experimental; verify the game and logs before relying on it.");
         });
         ui.collapsing("Isolated environment (base install untouched)", |ui| {
             let profile = self.selected_profile.clone();
@@ -336,11 +435,7 @@ impl SanAndreasModUi
                     )
                     .clicked()
                 {
-                    if self.selected_profile_save_set().is_some()
-                    {
-                        self.request_managed_environment_launch(ui.ctx());
-                    }
-                    else
+                    if !self.request_managed_environment_launch(ui.ctx()) && built
                     {
                         self.launch_environment_now();
                     }

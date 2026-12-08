@@ -502,6 +502,7 @@ fn check_updates_internal(
     {
         return Err(AppError::Usage(format!("no imported mod `{only}`")));
     }
+    write_cache_index(game_root);
     return Ok(report);
 }
 
@@ -511,9 +512,67 @@ struct UpdateCacheFile
     item: UpdateCheckItem,
 }
 
+#[derive(Deserialize)]
+struct UpdateIndexFile
+{
+    #[serde(default)]
+    version: u32,
+    #[serde(default)]
+    items: BTreeMap<String, UpdateCheckItem>,
+}
+
+fn cache_index_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("update")
+        .join("index.json");
+}
+
+/// Summarize the last complete check in one file so the UI can load all badges
+/// with a single read. The per-mod cache files remain authoritative and are
+/// still written for incremental checks.
+fn write_cache_index(game_root: &Path)
+{
+    let cache = read_update_cache_from_files(game_root);
+    let body = serde_json::json!({
+        "version": 1,
+        "generated_unix": unix_now(),
+        "items": cache,
+    });
+    let Ok(text) = serde_json::to_string_pretty(&body) else {
+        return;
+    };
+    let path = cache_index_path(game_root);
+    if let Some(parent) = path.parent()
+        && let Err(err) = fs::create_dir_all(parent)
+    {
+        log_warn!("could not create the update index directory: {err}");
+        return;
+    }
+    if let Err(err) = write_text_atomic(&path, &format!("{text}\n"))
+    {
+        log_warn!("could not write the update index: {err}");
+    }
+}
+
 /// Read the last `update check` results for every mod. A missing or malformed
 /// cache file is skipped; the UI simply shows no badge for that mod.
 pub(crate) fn read_update_cache(
+    game_root: &Path,
+) -> BTreeMap<String, UpdateCheckItem>
+{
+    // The index written at the end of the last check is the fast path; the
+    // per-mod files are the fallback (and what incremental checks update).
+    if let Ok(text) = read_capped(&cache_index_path(game_root), MAX_CONTROL_FILE_BYTES)
+        && let Ok(index) = serde_json::from_str::<UpdateIndexFile>(&text)
+        && index.version == 1
+    {
+        return index.items;
+    }
+    return read_update_cache_from_files(game_root);
+}
+
+fn read_update_cache_from_files(
     game_root: &Path,
 ) -> BTreeMap<String, UpdateCheckItem>
 {
@@ -662,5 +721,49 @@ mod tests
         assert_eq!(report.skipped.len(), 1);
         assert!(report.skipped[0].contains("not confirmed"));
         std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_index_is_the_fast_path_for_reading_the_cache()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-index-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = cache_index_path(&root);
+        fs::create_dir_all(path.parent().expect("index parent")).expect("index dir");
+        let body = serde_json::json!({
+            "version": 1,
+            "generated_unix": 1,
+            "items": {
+                "m": {
+                    "mod_id": "m",
+                    "current_version": "1.0",
+                    "latest_version": "2.0",
+                    "scheme": "numeric",
+                    "relation": "newer",
+                    "status": "update-available",
+                    "source_kind": "manual",
+                    "page_url": null,
+                    "download_url": null,
+                    "download_name": null,
+                    "download_sha256": null,
+                    "download_size": null,
+                    "evidence": null,
+                    "confidence": null,
+                    "checked_unix": 5
+                }
+            }
+        });
+        fs::write(&path, serde_json::to_string(&body).expect("index")).expect("write index");
+        let cache = read_update_cache(&root);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache["m"].latest_version, "2.0");
+
+        // A malformed index falls back to the per-mod files (none here).
+        fs::write(&path, "{not json").expect("break index");
+        assert!(read_update_cache(&root).is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

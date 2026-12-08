@@ -361,35 +361,117 @@ pub(crate) fn parse_nexus_download_link(value: &serde_json::Value) -> Option<Str
     return Some(uri.to_string());
 }
 
+const NEXUS_MAX_ATTEMPTS: u32 = 3;
+/// Never sleep longer than this during a check; a longer rate-limit window is
+/// reported instead so the user can retry later.
+const NEXUS_MAX_BACKOFF_SECS: u64 = 30;
+
+/// The wait before retrying a rate-limited request: `Retry-After` wins, then
+/// `X-RL-Reset` (seconds), then exponential 1/2/4s, capped.
+fn throttle_backoff_seconds(
+    retry_after: Option<&str>,
+    rate_limit_reset: Option<&str>,
+    attempt: u32,
+) -> u64
+{
+    let parse = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .and_then(|value| value.parse::<u64>().ok())
+    };
+    return parse(retry_after)
+        .or_else(|| parse(rate_limit_reset))
+        .unwrap_or(1u64 << attempt.min(4))
+        .min(NEXUS_MAX_BACKOFF_SECS); // literal: allow backoff cap is a local tuning constant
+}
+
+/// Run an HTTP call, retrying a 429 up to `NEXUS_MAX_ATTEMPTS` with the
+/// rate-limit backoff. Other errors are returned unchanged.
+fn retry_rate_limited<T>(
+    mut call: impl FnMut() -> Result<T, Box<ureq::Error>>,
+) -> Result<T, Box<ureq::Error>>
+{
+    let mut attempt = 0;
+    loop
+    {
+        match call()
+        {
+            Ok(value) => return Ok(value),
+            Err(err) =>
+            {
+                match *err
+                {
+                    ureq::Error::Status(429, limited)
+                        if attempt + 1 < NEXUS_MAX_ATTEMPTS =>
+                    {
+                        let delay = throttle_backoff_seconds(
+                            limited.header("Retry-After"),
+                            limited.header("X-RL-Reset"),
+                            attempt,
+                        );
+                        std::thread::sleep(std::time::Duration::from_secs(delay));
+                        attempt += 1;
+                    }
+                    other => return Err(Box::new(other)),
+                }
+            }
+        }
+    }
+}
+
 fn nexus_get_json(
     agent: &ureq::Agent,
     url: &str,
     api_key: &str,
 ) -> Result<serde_json::Value, AppError>
 {
-    let response = agent
-        .get(url)
-        .set("apikey", api_key)
-        .set("Application-Name", "sa-mod-manager")
-        .set("Application-Version", "0.1.0")
-        .set("Accept", "application/json")
-        .call()
-        .map_err(|err| match err {
-            ureq::Error::Status(code, response) => {
-                let retry = response
-                    .header("Retry-After")
-                    .map(|retry| format!(" (retry after {retry}s)"))
-                    .unwrap_or_default();
-                AppError::Usage(format!("Nexus API returned {code}{retry}"))
-            }
-            ureq::Error::Transport(transport) => {
-                AppError::Tool(format!("Nexus request failed: {transport}"))
-            }
-        })?;
+    let response = retry_rate_limited(|| {
+        agent
+            .get(url)
+            .set("apikey", api_key)
+            .set("Application-Name", "sa-mod-manager")
+            .set("Application-Version", "0.1.0")
+            .set("Accept", "application/json")
+            .call()
+            .map_err(Box::new)
+    })
+    .map_err(|err| match *err {
+        ureq::Error::Status(code, failed) =>
+        {
+            let retry = failed
+                .header("Retry-After")
+                .map(|retry| format!(" (retry after {retry}s)"))
+                .unwrap_or_default();
+            let remaining = failed
+                .header("X-RL-Remaining")
+                .map(|remaining| format!("; {remaining} requests remaining in the window"))
+                .unwrap_or_default();
+            AppError::Usage(format!(
+                "Nexus API returned {code}{retry}{remaining}"
+            ))
+        }
+        ureq::Error::Transport(transport) =>
+        {
+            AppError::Tool(format!("Nexus request failed: {transport}"))
+        }
+    })?;
     if !response.get_url().starts_with("https://")
     {
         return Err(AppError::Usage(
             "Nexus response redirected away from HTTPS".to_string(),
+        ));
+    }
+    // Throttle the next request when this one exhausted the rate-limit window.
+    if response
+        .header("X-RL-Remaining")
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        == Some(0)
+        && let Some(reset) = response
+            .header("X-RL-Reset")
+            .and_then(|value| value.trim().parse::<u64>().ok())
+    {
+        std::thread::sleep(std::time::Duration::from_secs(
+            reset.min(NEXUS_MAX_BACKOFF_SECS),
         ));
     }
     let text = response
@@ -710,27 +792,32 @@ pub(crate) fn fetch_page_version(
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
-    let mut request = agent.get(url);
-    if let Some(cached) = cached
-    {
-        if let Some(etag) = cached.etag.as_deref()
+    let response = retry_rate_limited(|| {
+        let mut request = agent.get(url);
+        if let Some(cached) = cached
         {
-            request = request.set("If-None-Match", etag);
+            if let Some(etag) = cached.etag.as_deref()
+            {
+                request = request.set("If-None-Match", etag);
+            }
+            if let Some(last_modified) = cached.last_modified.as_deref()
+            {
+                request = request.set("If-Modified-Since", last_modified);
+            }
         }
-        if let Some(last_modified) = cached.last_modified.as_deref()
+        request.call().map_err(Box::new)
+    })
+    .map_err(|err| match *err {
+        ureq::Error::Status(code, response) =>
         {
-            request = request.set("If-Modified-Since", last_modified);
-        }
-    }
-    let response = request.call().map_err(|err| match err {
-        ureq::Error::Status(code, response) => {
             let retry = response
                 .header("Retry-After")
                 .map(|retry| format!(" (retry after {retry}s)"))
                 .unwrap_or_default();
             AppError::Usage(format!("page update source returned {code}{retry}"))
         }
-        ureq::Error::Transport(transport) => {
+        ureq::Error::Transport(transport) =>
+        {
             AppError::Tool(format!("page update request failed: {transport}"))
         }
     })?;
@@ -783,11 +870,37 @@ pub(crate) fn fetch_page_version(
 /// Download an update asset: HTTPS only, bounded, streamed to a `.part` file
 /// and atomically renamed. When the provider published a SHA-256, a mismatch
 /// removes the partial file instead of importing unknown bytes.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct DownloadProgress
+{
+    pub(crate) received: u64,
+    pub(crate) total: Option<u64>,
+}
+
 pub(crate) fn download_asset(
     url: &str,
     destination: &Path,
     expected_sha256: Option<&str>,
     max_bytes: u64,
+) -> Result<(), AppError>
+{
+    return download_asset_with_progress(
+        url,
+        destination,
+        expected_sha256,
+        max_bytes,
+        &mut |_| {},
+    );
+}
+
+/// Download with a byte-progress callback. Updates are throttled to 256 KiB so
+/// a slow callback cannot dominate a large download.
+pub(crate) fn download_asset_with_progress(
+    url: &str,
+    destination: &Path,
+    expected_sha256: Option<&str>,
+    max_bytes: u64,
+    progress: &mut dyn FnMut(DownloadProgress),
 ) -> Result<(), AppError>
 {
     if !url.starts_with("https://")
@@ -814,11 +927,18 @@ pub(crate) fn download_asset(
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
-    let response = agent.get(url).call().map_err(|err| match err {
-        ureq::Error::Status(code, _) => {
-            AppError::Usage(format!("update download returned {code}"))
+    let response =
+        retry_rate_limited(|| agent.get(url).call().map_err(Box::new)).map_err(|err| match *err {
+        ureq::Error::Status(code, failed) =>
+        {
+            let retry = failed
+                .header("Retry-After")
+                .map(|retry| format!(" (retry after {retry}s)"))
+                .unwrap_or_default();
+            AppError::Usage(format!("update download returned {code}{retry}"))
         }
-        ureq::Error::Transport(transport) => {
+        ureq::Error::Transport(transport) =>
+        {
             AppError::Tool(format!("update download failed: {transport}"))
         }
     })?;
@@ -828,9 +948,10 @@ pub(crate) fn download_asset(
             "update download redirected away from HTTPS".to_string(),
         ));
     }
-    if let Some(length) = response
+    let content_length = response
         .header("Content-Length")
-        .and_then(|value| value.parse::<u64>().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    if let Some(length) = content_length
         && length > max_bytes
     {
         return Err(AppError::Usage(format!(
@@ -842,6 +963,7 @@ pub(crate) fn download_asset(
         .with_context(|| format!("create {}", partial.display()))?;
     let mut hasher = Sha256::new();
     let mut total = 0u64;
+    let mut last_reported = 0u64;
     let mut buffer = [0u8; 64 * 1024];
     loop
     {
@@ -863,7 +985,19 @@ pub(crate) fn download_asset(
         hasher.update(&buffer[..read]);
         file.write_all(&buffer[..read])
             .with_context(|| format!("write {}", partial.display()))?;
+        if total - last_reported >= 256 * 1024 // literal: allow progress cadence is a local tuning constant
+        {
+            last_reported = total;
+            progress(DownloadProgress {
+                received: total,
+                total: content_length,
+            });
+        }
     }
+    progress(DownloadProgress {
+        received: total,
+        total: content_length,
+    });
     file.sync_all()?;
     drop(file);
     let actual: String = hasher
@@ -937,6 +1071,21 @@ mod tests
         let main = select_nexus_main_file(&files).expect("main");
         assert_eq!(main.name, "main.zip");
         assert_eq!(main.size, Some(20 * 1024));
+    }
+
+    #[test]
+    fn throttle_backoff_prefers_headers_and_caps()
+    {
+        assert_eq!(throttle_backoff_seconds(Some("5"), Some("9"), 0), 5);
+        assert_eq!(throttle_backoff_seconds(None, Some("7"), 0), 7);
+        assert_eq!(throttle_backoff_seconds(None, None, 0), 1);
+        assert_eq!(throttle_backoff_seconds(None, None, 1), 2);
+        assert_eq!(throttle_backoff_seconds(None, None, 3), 8);
+        assert_eq!(
+            throttle_backoff_seconds(Some("3600"), None, 0),
+            NEXUS_MAX_BACKOFF_SECS
+        );
+        assert_eq!(throttle_backoff_seconds(Some("nonsense"), Some("3"), 0), 3);
     }
 
     #[test]

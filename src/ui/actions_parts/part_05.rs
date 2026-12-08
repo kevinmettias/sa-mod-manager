@@ -1,5 +1,50 @@
 type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
 
+/// Which managed launch a request describes.
+struct ManagedLaunchTarget
+{
+    backend: ManagedBackend,
+    native: Option<NativeLaunchSettings>,
+}
+
+/// Record the outcome of a managed native run. A blocking managed launch does
+/// not populate `game_child`, so the worker writes the outcome before cleanup.
+fn record_native_run_outcome(
+    game_root: &Path,
+    active: &ActiveRun,
+    status: &std::process::ExitStatus,
+)
+{
+    let finished_unix = unix_now();
+    let (result, exit_code) = if status.success()
+    {
+        (RUN_RESULT_SUCCESS, status.code())
+    }
+    else
+    {
+        (RUN_RESULT_GAME_ERROR, status.code())
+    };
+    let outcome = RunOutcome {
+        version: 1,
+        txid: active.txid.clone(),
+        profile: active.profile.clone(),
+        result: result.to_string(),
+        exit_code,
+        duration_ms: Some(
+            finished_unix
+                .saturating_sub(active.started_unix)
+                .saturating_mul(MILLISECONDS_PER_SECOND),
+        ),
+        launch_args: active.launch_args.clone(),
+        started_unix: active.started_unix,
+        finished_unix,
+    };
+    if let Err(err) = write_run_outcome(&state_directory(game_root), &outcome)
+    {
+        log_warn!("could not record native run outcome: {err}");
+    }
+}
+
 impl SanAndreasModUi
 {
     /// Solve the profile's ordering constraints (catalog + per-mod
@@ -711,12 +756,25 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let plan_id = plan.plan_id.clone();
+        let progress = std::sync::Arc::new(std::sync::Mutex::new(
+            None::<UpdateApplyProgress>,
+        ));
+        let worker_progress = progress.clone();
+        self.update_progress = Some(progress);
         self.spawn_task(ctx, "applying updates", move || {
+            let callback = |update: UpdateApplyProgress| {
+                if let Ok(mut slot) = worker_progress.lock()
+                {
+                    *slot = Some(update);
+                }
+            };
             TaskResult::UpdateApply(apply_update_plan(
                 &game_root,
                 &plan_id,
                 &BTreeMap::new(),
                 true,
+                crate::settings::update_stop_on_error(),
+                Some(&callback),
             ))
         });
     }
@@ -726,6 +784,7 @@ impl SanAndreasModUi
         result: Result<UpdateApplyReport, AppError>,
     )
     {
+        self.update_progress = None;
         match result
         {
             Ok(report) =>
@@ -787,6 +846,67 @@ impl SanAndreasModUi
                 key: key.to_string(),
             },
         });
+    }
+
+    /// Persist the Health tab's update-check settings to the user config.
+    /// Settings resolve once per process, so schedule and scope changes apply on
+    /// the next manager start; the status says so.
+    pub(super) fn save_update_check_settings(&mut self)
+    {
+        let updates = serde_json::json!({
+            "update_check_scope": self.update_scope_choice,
+            "update_check_on_start": self.update_on_start_choice,
+            "update_check_interval_minutes": self.update_interval_choice,
+            "update_stop_on_error": self.update_stop_on_error_choice,
+        });
+        match update_user_config(updates)
+        {
+            Ok(path) =>
+            {
+                self.last_error = None;
+                self.status = format!(
+                    "saved update-check settings to {}; restart the manager to apply \
+                     schedule and scope",
+                    path.display()
+                );
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn save_nexus_key_from_ui(&mut self)
+    {
+        let key = self.nexus_key_input.trim().to_string();
+        if key.is_empty()
+        {
+            self.status = "enter a Nexus API key first".to_string();
+            return;
+        }
+        match set_nexus_api_key(&key)
+        {
+            Ok(()) =>
+            {
+                self.nexus_key_input.clear();
+                self.last_error = None;
+                self.status =
+                    "Nexus API key saved to Windows Credential Manager".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn clear_nexus_key_from_ui(&mut self)
+    {
+        match clear_nexus_api_key()
+        {
+            Ok(()) =>
+            {
+                self.last_error = None;
+                self.status =
+                    "Nexus API key cleared from Windows Credential Manager".to_string();
+            }
+            Err(err) => self.record_error(err),
+        }
     }
 
     pub(super) fn refresh_save_sessions(&mut self)
@@ -1003,20 +1123,113 @@ impl SanAndreasModUi
         return Ok((vec![("saves".to_string(), root)], adapter));
     }
 
-    /// Launch the isolated environment with a managed save session when the
-    /// profile binds a save set. External changes are confirmed first; cloud
-    /// paths are refused in the UI (the CLI has an explicit override).
-    pub(super) fn request_managed_environment_launch(&mut self, ctx: &egui::Context)
+    /// Launch the isolated environment with a managed save session. The
+    /// profile's bound set wins; otherwise the first-use default vault is
+    /// created from the live saves once and bound, so environment launches are
+    /// vaulted by default. Returns false when no save root resolves and there is
+    /// no binding, so the caller can fall back to an unmanaged launch.
+    /// External changes are confirmed first; cloud paths are refused in the UI
+    /// (the CLI has an explicit override).
+    pub(super) fn request_managed_environment_launch(
+        &mut self,
+        ctx: &egui::Context,
+    ) -> bool
     {
         if self.managed_launch.is_some()
         {
             self.status = "a managed environment launch is already running".to_string();
-            return;
+            return true;
         }
-        let Some(save_set) = self.selected_profile_save_set() else {
-            self.launch_environment_now();
-            return;
+        let profile = self.selected_profile.clone();
+        let (roots, adapter) = match self.resolve_save_roots_for_ui(&profile)
+        {
+            Ok(resolved) => resolved,
+            Err(err) =>
+            {
+                if self.selected_profile_save_set().is_some()
+                {
+                    self.record_error(err);
+                    return true;
+                }
+                self.status = format!(
+                    "no save root to manage ({err}); launching the environment without a \
+                     managed save session"
+                );
+                return false;
+            }
         };
+        match self.launch_save_set.clone()
+        {
+            LaunchSaveSet::Shared =>
+            {
+                self.status =
+                    "launching the environment with the live saves unmanaged".to_string();
+                return false;
+            }
+            LaunchSaveSet::Named(save_set) =>
+            {
+                if !save_set_exists(&self.game_root(), &save_set)
+                {
+                    self.record_error(AppError::Usage(format!(
+                        "save set `{save_set}` no longer exists"
+                    )));
+                    return true;
+                }
+                return self.continue_managed_launch(
+                    ctx, profile, save_set, adapter, roots,
+                );
+            }
+            LaunchSaveSet::Default => {}
+        }
+        if let Some(save_set) = self.selected_profile_save_set()
+        {
+            return self.continue_managed_launch(ctx, profile, save_set, adapter, roots);
+        }
+        // First use of the default vault: honor it only if it already exists;
+        // otherwise ask whether to inherit the live saves once or start empty.
+        let vault = default_vault_name(&profile);
+        if save_set_exists(&self.game_root(), &vault)
+        {
+            if let Err(err) =
+                set_profile_save_set(&self.game_root(), &profile, Some(&vault))
+            {
+                self.record_error(err);
+                return true;
+            }
+            return self.continue_managed_launch(ctx, profile, vault, adapter, roots);
+        }
+        self.pending_vault_choice = Some(PendingVaultChoice {
+            profile,
+            save_set: vault,
+            adapter,
+            roots,
+            backend: VaultBackend::Environment,
+        });
+        self.status = "choose how to initialize this profile's save vault".to_string();
+        return true;
+    }
+
+    /// Launch the profile natively (journaled materialize + run) inside a
+    /// managed save session. The Saves picker selects the set; native stays
+    /// shared when no set is selected.
+    pub(super) fn request_native_managed_launch(
+        &mut self,
+        ctx: &egui::Context,
+        save_set: String,
+    ) -> bool
+    {
+        if self.managed_launch.is_some()
+        {
+            self.status = "a managed launch is already running".to_string();
+            return true;
+        }
+        if !save_set_exists(&self.game_root(), &save_set)
+        {
+            self.record_error(AppError::Usage(format!(
+                "save set `{save_set}` no longer exists"
+            )));
+            return true;
+        }
         let profile = self.selected_profile.clone();
         let (roots, adapter) = match self.resolve_save_roots_for_ui(&profile)
         {
@@ -1024,9 +1237,141 @@ impl SanAndreasModUi
             Err(err) =>
             {
                 self.record_error(err);
-                return;
+                return true;
             }
         };
+        let variant = self.inputs.variant.trim();
+        let variant = if variant.is_empty()
+        {
+            None
+        }
+        else
+        {
+            Some(variant.to_string())
+        };
+        let native = NativeLaunchSettings {
+            activate: self.activate_profile,
+            force: self.force_preflight,
+            variant,
+        };
+        return self.queue_managed_launch(
+            ctx,
+            profile,
+            save_set,
+            adapter,
+            roots,
+            ManagedLaunchTarget {
+                backend: ManagedBackend::Native,
+                native: Some(native),
+            },
+        );
+    }
+
+    /// Resolve a first-use vault choice and start the managed launch.
+    /// `inherit_live` captures the current live saves as revision 1; otherwise
+    /// the vault starts empty.
+    pub(super) fn resolve_vault_choice(
+        &mut self,
+        ctx: &egui::Context,
+        inherit_live: bool,
+    )
+    {
+        let Some(choice) = self.pending_vault_choice.take() else {
+            return;
+        };
+        let game_root = self.game_root();
+        let created = {
+            let sources: Vec<SaveRootSource<'_>> = choice
+                .roots
+                .iter()
+                .map(|(label, path)| SaveRootSource {
+                    label: label.as_str(),
+                    path: path.as_path(),
+                })
+                .collect();
+            let source = if inherit_live
+            {
+                NewSaveSetSource::Live(&sources)
+            }
+            else
+            {
+                NewSaveSetSource::Empty(&sources)
+            };
+            create_save_set(
+                &game_root,
+                &choice.save_set,
+                Some("Default vault for environment launches"),
+                source,
+            )
+        };
+        if let Err(err) = created
+        {
+            self.record_error(err);
+            return;
+        }
+        if let Err(err) =
+            set_profile_save_set(&game_root, &choice.profile, Some(&choice.save_set))
+        {
+            self.record_error(err);
+            return;
+        }
+        self.status = format!(
+            "created and bound save vault {} ({})",
+            choice.save_set,
+            if inherit_live { "inherited the live saves" } else { "started empty" }
+        );
+        match choice.backend
+        {
+            VaultBackend::Environment =>
+            {
+                self.continue_managed_launch(
+                    ctx,
+                    choice.profile,
+                    choice.save_set,
+                    choice.adapter,
+                    choice.roots,
+                );
+            }
+            VaultBackend::Vfs => self.start_vfs_launch(ctx),
+        }
+    }
+
+    /// Run preflight for a resolved set and start the environment managed
+    /// launch, or queue the external-change confirmation first.
+    fn continue_managed_launch(
+        &mut self,
+        ctx: &egui::Context,
+        profile: String,
+        save_set: String,
+        adapter: Option<String>,
+        roots: Vec<(String, PathBuf)>,
+    ) -> bool
+    {
+        return self.queue_managed_launch(
+            ctx,
+            profile,
+            save_set,
+            adapter,
+            roots,
+            ManagedLaunchTarget {
+                backend: ManagedBackend::Environment,
+                native: None,
+            },
+        );
+    }
+
+    /// Run preflight for a resolved set and start the managed launch, or queue
+    /// the external-change confirmation first.
+    fn queue_managed_launch(
+        &mut self,
+        ctx: &egui::Context,
+        profile: String,
+        save_set: String,
+        adapter: Option<String>,
+        roots: Vec<(String, PathBuf)>,
+        target: ManagedLaunchTarget,
+    ) -> bool
+    {
         let sources: Vec<SaveRootSource<'_>> = roots
             .iter()
             .map(|(label, path)| SaveRootSource {
@@ -1039,6 +1384,7 @@ impl SanAndreasModUi
             &save_set,
             None,
             &sources,
+            Some(&profile),
         );
         drop(sources);
         let preflight = match preflight
@@ -1047,7 +1393,7 @@ impl SanAndreasModUi
             Err(err) =>
             {
                 self.record_error(err);
-                return;
+                return true;
             }
         };
         if preflight.cloud_sync
@@ -1055,9 +1401,11 @@ impl SanAndreasModUi
             self.status = "the save root is cloud-synced; managed UI launches are disabled. \
                            Use `environment launch --allow-cloud` if that is intended."
                 .to_string();
-            return;
+            return true;
         }
         let request = ManagedLaunchRequest {
+            backend: target.backend,
+            native: target.native,
             profile,
             save_set,
             adapter,
@@ -1065,6 +1413,7 @@ impl SanAndreasModUi
             accept_external: false,
             allow_cloud: false,
             external_changes: preflight.external_changes,
+            warnings: preflight.warnings,
         };
         if request.external_changes.is_empty()
         {
@@ -1074,6 +1423,7 @@ impl SanAndreasModUi
         {
             self.pending_managed_launch = Some(request);
         }
+        return true;
     }
 
     pub(super) fn start_managed_launch(
@@ -1086,10 +1436,23 @@ impl SanAndreasModUi
         let profile = request.profile;
         let profile_name = profile.clone();
         let save_set = request.save_set;
+        let save_set_label = save_set.clone();
         let adapter = request.adapter;
         let roots = request.roots;
         let accept_external = request.accept_external;
         let allow_cloud = request.allow_cloud;
+        let warnings = request.warnings;
+        let status_warnings = warnings.clone();
+        let backend = request.backend;
+        let native = request.native;
+        let status_subject = match backend
+        {
+            ManagedBackend::Environment =>
+            {
+                format!("the isolated environment for {profile_name}")
+            }
+            ManagedBackend::Native => format!("{profile_name} natively"),
+        };
         let (built, stale) = self
             .environment
             .as_ref()
@@ -1112,16 +1475,6 @@ impl SanAndreasModUi
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let result = (|| -> Result<ManagedLaunchReport, AppError> {
-                match build_mode
-                {
-                    Some(true) => {
-                        rebuild_environment(&game_root, &profile)?;
-                    }
-                    Some(false) => {
-                        build_environment(&game_root, &profile)?;
-                    }
-                    None => {}
-                }
                 let sources: Vec<SaveRootSource<'_>> = roots
                     .iter()
                     .map(|(label, path)| SaveRootSource {
@@ -1129,32 +1482,256 @@ impl SanAndreasModUi
                         path: path.as_path(),
                     })
                     .collect();
-                let outcome = run_managed_save_session(
-                    BeginSaveSession {
-                        game_root: &game_root,
-                        save_set: &save_set,
-                        revision: None,
-                        profile: &profile,
-                        adapter: adapter.as_deref(),
-                        backend: "environment",
-                        roots: &sources,
-                        accept_external,
-                        allow_cloud,
-                    },
-                    || launch_environment(&game_root, &profile, true),
-                )?;
-                Ok(ManagedLaunchReport {
-                    launch: outcome.run,
-                    ended: outcome.ended,
-                })
+                match backend
+                {
+                    ManagedBackend::Environment =>
+                    {
+                        match build_mode
+                        {
+                            Some(true) => {
+                                rebuild_environment(&game_root, &profile)?;
+                            }
+                            Some(false) => {
+                                build_environment(&game_root, &profile)?;
+                            }
+                            None => {}
+                        }
+                        let outcome = run_managed_save_session(
+                            BeginSaveSession {
+                                game_root: &game_root,
+                                save_set: &save_set,
+                                revision: None,
+                                profile: &profile,
+                                adapter: adapter.as_deref(),
+                                backend: "environment",
+                                roots: &sources,
+                                accept_external,
+                                allow_cloud,
+                            },
+                            || launch_environment(&game_root, &profile, true),
+                        )?;
+                        Ok(ManagedLaunchReport {
+                            launch: outcome.run.map(ManagedLaunchOutcome::Environment),
+                            ended: outcome.ended,
+                            warnings,
+                        })
+                    }
+                    ManagedBackend::Native =>
+                    {
+                        let native = native.unwrap_or_default();
+                        let outcome = run_managed_save_session(
+                            BeginSaveSession {
+                                game_root: &game_root,
+                                save_set: &save_set,
+                                revision: None,
+                                profile: &profile,
+                                adapter: adapter.as_deref(),
+                                backend: "native",
+                                roots: &sources,
+                                accept_external,
+                                allow_cloud,
+                            },
+                            || {
+                                let (active, mut child) = materialize_and_launch_profile(
+                                    &game_root,
+                                    &profile,
+                                    native.activate,
+                                    native.variant.as_deref(),
+                                    native.force,
+                                )?;
+                                let pid = child.id();
+                                let status = child.wait().with_context(|| {
+                                    format!("wait for game process {pid}")
+                                })?;
+                                record_native_run_outcome(&game_root, &active, &status);
+                                let cleanup = cleanup_journal_for_game_root(
+                                    &game_root,
+                                    &active.journal,
+                                );
+                                drop(active);
+                                cleanup?;
+                                return Ok((pid, status.code()));
+                            },
+                        )?;
+                        Ok(ManagedLaunchReport {
+                            launch: outcome.run.map(|(pid, exit_code)| {
+                                ManagedLaunchOutcome::Native {
+                                    pid,
+                                    exit_code,
+                                }
+                            }),
+                            ended: outcome.ended,
+                            warnings,
+                        })
+                    }
+                }
             })();
             let _ = sender.send(result);
             ctx.request_repaint();
         });
         self.managed_launch = Some(receiver);
-        self.status = format!(
-            "launching the isolated environment for {profile_name} with managed saves…"
+        let mut status = format!(
+            "launching {status_subject} with managed saves ({save_set_label})…"
         );
+        if !status_warnings.is_empty()
+        {
+            status.push_str(&format!(" warning: {}", status_warnings.join("; ")));
+        }
+        self.status = status;
+    }
+
+    /// Launch the selected profile through the optional VFS provider in a
+    /// worker thread; the provider blocks until the game exits.
+    pub(super) fn start_vfs_launch(&mut self, ctx: &egui::Context)
+    {
+        if self.vfs_launch.is_some()
+        {
+            self.status = "a VFS launch is already running".to_string();
+            return;
+        }
+        let provider = vfs_provider_status();
+        if !provider.available
+        {
+            self.record_error(AppError::Usage(
+                provider
+                    .reason
+                    .unwrap_or_else(|| "the VFS provider is not available".to_string()),
+            ));
+            return;
+        }
+        if !provider.mount_supported || !provider.launch_supported
+        {
+            self.record_error(AppError::Usage(
+                "the VFS provider does not report mount and launch capabilities".to_string(),
+            ));
+            return;
+        }
+        if !provider.write_isolation_supported && !self.vfs_accept_writes
+        {
+            self.record_error(AppError::Usage(
+                "the VFS provider cannot isolate writes to existing files; acknowledge the \
+                 write warning before launching, or use an environment for write isolation"
+                    .to_string(),
+            ));
+            return;
+        }
+        // First use of the default vault: ask before creating it, matching the
+        // environment launch path. A bound set or an existing vault proceeds.
+        if self.launch_save_set == LaunchSaveSet::Default
+            && self.selected_profile_save_set().is_none()
+            && !save_set_exists(
+                &self.game_root(),
+                &default_vault_name(&self.selected_profile),
+            )
+        {
+            match self.resolve_save_roots_for_ui(&self.selected_profile)
+            {
+                Ok((roots, adapter)) =>
+                {
+                    self.pending_vault_choice = Some(PendingVaultChoice {
+                        profile: self.selected_profile.clone(),
+                        save_set: default_vault_name(&self.selected_profile),
+                        adapter,
+                        roots,
+                        backend: VaultBackend::Vfs,
+                    });
+                    self.status =
+                        "choose how to initialize this profile's save vault".to_string();
+                    return;
+                }
+                Err(err) =>
+                {
+                    self.status = format!(
+                        "no save root to manage ({err}); launching with the live saves \
+                         unmanaged"
+                    );
+                }
+            }
+        }
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let launch_profile = profile.clone();
+        let (manage_saves, vfs_save_set) = match self.launch_save_set.clone()
+        {
+            LaunchSaveSet::Default => (true, None),
+            LaunchSaveSet::Shared => (false, None),
+            LaunchSaveSet::Named(name) => (true, Some(name)),
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = launch_profile_via_vfs(
+                &game_root,
+                &launch_profile,
+                VfsLaunchOptions {
+                    accept_live: false,
+                    allow_cloud: false,
+                    verify: true,
+                    allow_existing_writes: true,
+                    manage_saves,
+                    save_set: vfs_save_set,
+                },
+            );
+            let _ = sender.send(result);
+            ctx.request_repaint();
+        });
+        self.vfs_launch = Some(receiver);
+        self.status = format!("launching {profile} through the VFS provider…");
+    }
+
+    pub(super) fn poll_vfs_launch(&mut self)
+    {
+        let Some(receiver) = self.vfs_launch.take() else {
+            return;
+        };
+        match receiver.try_recv()
+        {
+            Ok(Ok(report)) =>
+            {
+                let mut status = format!(
+                    "VFS launch exited (pid {}, exit {}) with {} directory mount(s)",
+                    report.pid, report.exit_code, report.directory_mounts
+                );
+                if !report.write_isolation_supported
+                {
+                    status.push_str(
+                        "; write isolation is not supported, so existing-file writes are \
+                         not protected",
+                    );
+                }
+                if !report.drift.is_empty()
+                {
+                    status.push_str(&format!(
+                        "; {} library source(s) drifted",
+                        report.drift.len()
+                    ));
+                }
+                self.status = status.clone();
+                self.last_error = if report.drift.is_empty()
+                {
+                    None
+                }
+                else
+                {
+                    Some(format!("VFS drift detected: {}", report.drift.join("; ")))
+                };
+                if let Err(err) = self.reload_state()
+                {
+                    self.record_error(err);
+                }
+            }
+            Ok(Err(err)) => self.record_error(err),
+            Err(std::sync::mpsc::TryRecvError::Empty) =>
+            {
+                self.vfs_launch = Some(receiver);
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) =>
+            {
+                self.record_error(AppError::Tool(
+                    "the VFS launch ended unexpectedly".to_string(),
+                ));
+            }
+        }
     }
 
     pub(super) fn poll_managed_launch(&mut self)
@@ -1168,10 +1745,16 @@ impl SanAndreasModUi
             {
                 let mut status = match &report.launch
                 {
-                    Ok(launch) => {
+                    Ok(ManagedLaunchOutcome::Environment(launch)) => {
                         format!("isolated environment exited (pid {})", launch.pid)
                     }
-                    Err(err) => format!("isolated launch failed: {err}"),
+                    Ok(ManagedLaunchOutcome::Native { pid, exit_code }) => format!(
+                        "native run exited (pid {pid}{})",
+                        exit_code
+                            .map(|code| format!(", exit {code}"))
+                            .unwrap_or_default()
+                    ),
+                    Err(err) => format!("managed launch failed: {err}"),
                 };
                 match &report.ended
                 {
@@ -1197,6 +1780,10 @@ impl SanAndreasModUi
                             "; the save session could not be finalized: {err}"
                         ));
                     }
+                }
+                for warning in &report.warnings
+                {
+                    status.push_str(&format!("; warning: {warning}"));
                 }
                 let failed = report.launch.is_err() || report.ended.is_err();
                 self.last_managed_launch = Some(status.clone());

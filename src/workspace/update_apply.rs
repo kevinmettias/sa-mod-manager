@@ -15,6 +15,15 @@ pub(crate) struct UpdatePlanItem
     pub(crate) include: bool,
     pub(crate) is_dependency: bool,
     pub(crate) dependency_of: Vec<String>,
+    /// Source confidence of the update check that produced this item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) confidence: Option<f32>,
+    /// Provider download size, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) download_size: Option<u64>,
+    /// Evaluation of the current mod against the installed game version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) compatibility: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,8 +60,18 @@ pub(crate) struct UpdateBatch
     pub(crate) plan_id: String,
     pub(crate) created_unix: u64,
     pub(crate) profile: String,
+    /// The profile's manifest hash captured when the batch started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) profile_revision: Option<String>,
     pub(crate) items: Vec<UpdateBatchItem>,
     pub(crate) status: String,
+    /// The pre-update profile bundle snapshot, restored by a batch rollback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) snapshot: Option<String>,
+    /// The environment root rebuilt by the active deployment engine, when one
+    /// was built for the active profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) environment_root: Option<String>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -133,7 +152,22 @@ fn item_from_check(item: &UpdateCheckItem, is_dependency: bool) -> UpdatePlanIte
         include: true,
         is_dependency,
         dependency_of: Vec::new(),
+        confidence: item.confidence,
+        download_size: item.download_size,
+        compatibility: None,
     };
+}
+
+fn compatibility_label(status: GameCompatStatus) -> String
+{
+    return match status
+    {
+        GameCompatStatus::Compatible => "compatible",
+        GameCompatStatus::ExplicitIncompatible => "explicit-incompatible",
+        GameCompatStatus::Unknown => "unknown",
+        GameCompatStatus::NotDeclared => "not-declared",
+    }
+    .to_string();
 }
 
 /// Build a reviewable update plan from confirmed manual sources. A single-mod
@@ -225,6 +259,51 @@ pub(crate) fn build_update_plan(
             .cmp(&left.is_dependency)
             .then_with(|| left.mod_id.cmp(&right.mod_id))
     });
+    // Review-plan context: each mod's compatibility with the installed game and
+    // the known download footprint.
+    if let Some(info) = read_game_version_info(game_root).ok().flatten()
+    {
+        let mut incompatible = Vec::new();
+        for item in items.iter_mut()
+        {
+            let config_path = state_directory(game_root)
+                .join("mods")
+                .join(safe_name(&item.mod_id))
+                .join("mod.json");
+            let Ok(config) = read_mod_config_json(&config_path) else {
+                continue;
+            };
+            let evaluation = evaluate_mod_game_compat(&config, &info);
+            if evaluation.status == GameCompatStatus::ExplicitIncompatible
+            {
+                incompatible.push(item.mod_id.clone());
+            }
+            item.compatibility = Some(compatibility_label(evaluation.status));
+        }
+        if !incompatible.is_empty()
+        {
+            notes.push(format!(
+                "explicitly incompatible with the installed game: {}",
+                incompatible.join(", ")
+            ));
+        }
+    }
+    let download_bytes: u64 = items.iter().filter_map(|item| item.download_size).sum();
+    if download_bytes > 0
+    {
+        notes.push(format!("provider downloads: {}", human_bytes(download_bytes)));
+    }
+    let manual_downloads = items
+        .iter()
+        .filter(|item| item.download_size.is_none())
+        .count();
+    if manual_downloads > 0
+    {
+        notes.push(format!(
+            "{manual_downloads} update(s) have no known download size; some may need a manual \
+             download or a local archive"
+        ));
+    }
     if items.is_empty()
     {
         notes.push("no confirmed updates are available".to_string());
@@ -341,6 +420,43 @@ fn redeploy_active_environment(
         Ok(status) if status.built => {}
         _ => return None,
     }
+    // Do not force a rebuild over an environment that no longer matches its
+    // manifest: that would destroy unmanaged changes. Report instead.
+    match verify_environment(game_root, &active)
+    {
+        Ok(verify) if verify.ok => {}
+        Ok(verify) =>
+        {
+            let mut paths = verify.missing.iter().chain(verify.changed.iter());
+            let sample = paths
+                .by_ref()
+                .take(5)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            notes.push(format!(
+                "environment not rebuilt: it does not verify ({} missing, {} changed; {}{}); \
+                 rebuild it explicitly to replace the drifted files",
+                verify.missing.len(),
+                verify.changed.len(),
+                sample,
+                if verify.missing.len() + verify.changed.len() > 5
+                {
+                    ", …"
+                }
+                else
+                {
+                    ""
+                }
+            ));
+            return None;
+        }
+        Err(err) =>
+        {
+            notes.push(format!("environment not rebuilt: verification failed: {err}"));
+            return None;
+        }
+    }
     match rebuild_environment(game_root, &active)
     {
         Ok(report) => return Some(report.environment_root),
@@ -358,6 +474,7 @@ fn cached_download(
     game_root: &Path,
     cache: &BTreeMap<String, super::update_check::UpdateCheckItem>,
     mod_id: &str,
+    progress: Option<&dyn Fn(u64, Option<u64>)>,
 ) -> Result<Option<PathBuf>, AppError>
 {
     let Some(item) = cache.get(mod_id) else {
@@ -384,23 +501,54 @@ fn cached_download(
         .join(safe_name(mod_id));
     fs::create_dir_all(&directory)?;
     let destination = directory.join(name);
-    super::update_provider::download_asset(
-        url,
-        &destination,
-        item.download_sha256.as_deref(),
-        4 * 1024 * 1024 * 1024,
-    )?;
+    match progress
+    {
+        Some(callback) =>
+        {
+            let mut on_bytes = |update: super::update_provider::DownloadProgress| {
+                callback(update.received, update.total);
+            };
+            super::update_provider::download_asset_with_progress(
+                url,
+                &destination,
+                item.download_sha256.as_deref(),
+                4 * 1024 * 1024 * 1024,
+                &mut on_bytes,
+            )?;
+        }
+        None =>
+        {
+            super::update_provider::download_asset(
+                url,
+                &destination,
+                item.download_sha256.as_deref(),
+                4 * 1024 * 1024 * 1024,
+            )?;
+        }
+    }
     return Ok(Some(destination));
 }
 
 /// Apply a plan using local archives (`mod-id=path`) or a provider download
 /// recorded by the last check. Mods with neither are skipped and reported; the
 /// batch records each result and the captured rollback key.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct UpdateApplyProgress
+{
+    pub(crate) stage: String,
+    pub(crate) received: u64,
+    pub(crate) total: Option<u64>,
+    pub(crate) completed: usize,
+    pub(crate) total_items: usize,
+}
+
 pub(crate) fn apply_update_plan(
     game_root: &Path,
     plan_id: &str,
     archives: &BTreeMap<String, PathBuf>,
     redeploy: bool,
+    stop_on_error: bool,
+    progress: Option<&dyn Fn(UpdateApplyProgress)>,
 ) -> Result<UpdateApplyReport, AppError>
 {
     let plan = read_plan(game_root, plan_id)?;
@@ -410,8 +558,11 @@ pub(crate) fn apply_update_plan(
         plan_id: plan.plan_id.clone(),
         created_unix: unix_now(),
         profile: plan.profile.clone(),
+        profile_revision: profile_manifest_hash(game_root, &plan.profile).ok(),
         items: Vec::new(),
         status: "running".to_string(),
+        snapshot: None,
+        environment_root: None,
         notes: Vec::new(),
     };
     // Snapshot the profile and its mod configs before changing any imported
@@ -430,6 +581,7 @@ pub(crate) fn apply_update_plan(
         )
         {
             Ok(export) => {
+                batch.snapshot = Some(export.path.clone());
                 batch
                     .notes
                     .push(format!("profile snapshot: {}", export.path));
@@ -450,15 +602,108 @@ pub(crate) fn apply_update_plan(
     };
     let cache = super::update_check::read_update_cache(game_root);
     let mut applied = std::collections::BTreeSet::new();
-    for item in plan.items.iter().filter(|item| item.include)
+    let included: Vec<_> = plan.items.iter().filter(|item| item.include).collect();
+    /// The dependency item(s) of `mod_id` whose update did not succeed.
+    fn failed_dependencies<'a>(
+        included: &[&'a UpdatePlanItem],
+        unavailable: &std::collections::BTreeSet<String>,
+        mod_id: &str,
+    ) -> Vec<&'a str>
     {
+        return included
+            .iter()
+            .filter(|item| item.is_dependency)
+            .filter(|item| item.dependency_of.iter().any(|dependent| dependent == mod_id))
+            .map(|item| item.mod_id.as_str())
+            .filter(|id| unavailable.contains(*id))
+            .collect();
+    }
+    let mut unavailable: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
+    let mut stopped_after = 0usize;
+    let report = |stage: String, received: u64, total: Option<u64>, completed: usize| {
+        if let Some(callback) = progress
+        {
+            callback(UpdateApplyProgress {
+                stage,
+                received,
+                total,
+                completed,
+                total_items: included.len(),
+            });
+        }
+    };
+    let skip_remaining = |batch: &mut UpdateBatch, from: usize| {
+        for remaining in included.iter().skip(from)
+        {
+            batch.items.push(UpdateBatchItem {
+                mod_id: remaining.mod_id.clone(),
+                from_version: remaining.from_version.clone(),
+                to_version: remaining.to_version.clone(),
+                captured_key: None,
+                status: "skipped-after-error".to_string(),
+                error: None,
+            });
+        }
+        return included.len() - from;
+    };
+    for (index, item) in included.iter().enumerate()
+    {
+        // A dependent must not be updated with a dependency that failed; the
+        // original dependency remains installed, so skipping is safer than a
+        // half-updated combination.
+        let failed_dependencies =
+            failed_dependencies(&included, &unavailable, &item.mod_id);
+        if !failed_dependencies.is_empty()
+        {
+            batch.items.push(UpdateBatchItem {
+                mod_id: item.mod_id.clone(),
+                from_version: item.from_version.clone(),
+                to_version: item.to_version.clone(),
+                captured_key: None,
+                status: "skipped-dependency-failed".to_string(),
+                error: Some(format!(
+                    "required dependency update failed: {}",
+                    failed_dependencies.join(", ")
+                )),
+            });
+            unavailable.insert(item.mod_id.clone());
+            report(
+                format!("skipped {} (dependency failed)", item.mod_id),
+                0,
+                None,
+                index + 1,
+            );
+            continue;
+        }
+        report(
+            if archives.contains_key(&item.mod_id)
+            {
+                format!("applying {}", item.mod_id)
+            }
+            else
+            {
+                format!("downloading {}", item.mod_id)
+            },
+            0,
+            None,
+            index,
+        );
         let archive_path = if let Some(path) = archives.get(&item.mod_id)
         {
             Some(path.clone())
         }
         else
         {
-            match cached_download(game_root, &cache, &item.mod_id)
+            let download_progress = |received: u64, total: Option<u64>| {
+                report(
+                    format!("downloading {}", item.mod_id),
+                    received,
+                    total,
+                    index,
+                );
+            };
+            match cached_download(game_root, &cache, &item.mod_id, Some(&download_progress))
             {
                 Ok(path) => path,
                 Err(err) => {
@@ -470,6 +715,12 @@ pub(crate) fn apply_update_plan(
                         status: "download-failed".to_string(),
                         error: Some(format!("{err}")),
                     });
+                    unavailable.insert(item.mod_id.clone());
+                    if stop_on_error
+                    {
+                        stopped_after = skip_remaining(&mut batch, index + 1);
+                        break;
+                    }
                     continue;
                 }
             }
@@ -483,6 +734,9 @@ pub(crate) fn apply_update_plan(
                 status: "skipped-manual-download".to_string(),
                 error: None,
             });
+            // Not updated, so anything depending on it must not be updated
+            // either.
+            unavailable.insert(item.mod_id.clone());
             continue;
         };
         let before: std::collections::BTreeSet<String> = list_mod_versions(game_root, &item.mod_id)
@@ -533,8 +787,27 @@ pub(crate) fn apply_update_plan(
                     status: "failed".to_string(),
                     error: Some(format!("{err}")),
                 });
+                unavailable.insert(item.mod_id.clone());
+                if stop_on_error
+                {
+                    stopped_after = skip_remaining(&mut batch, index + 1);
+                    break;
+                }
             }
         }
+    }
+    let attempted = batch
+        .items
+        .iter()
+        .filter(|item| item.status != "skipped-after-error")
+        .count();
+    report("finished".to_string(), 0, None, attempted);
+    if stopped_after > 0
+    {
+        batch.notes.push(format!(
+            "stopped after the first failure; {stopped_after} remaining update(s) were not \
+             attempted"
+        ));
     }
     let failed = batch.items.iter().any(|item| item.status == "failed");
     let applied_count = batch
@@ -566,6 +839,7 @@ pub(crate) fn apply_update_plan(
     {
         None
     };
+    batch.environment_root = environment_rebuilt.clone();
     write_batch(game_root, &batch)?;
     return Ok(UpdateApplyReport {
         batch,
@@ -604,6 +878,41 @@ pub(crate) fn rollback_update_batch(
         }
     }
     batch.status = "rolled-back".to_string();
+    // The per-mod versions restore sources/configs; the profile bundle restores
+    // membership, order, options and any hand edits the batch may have changed.
+    if let Some(snapshot) = batch.snapshot.clone()
+    {
+        if Path::new(&snapshot).is_file()
+        {
+            match super::profile_bundle::import_profile_bundle(
+                game_root,
+                Path::new(&snapshot),
+                Some(&batch.profile),
+                true,
+                false,
+            )
+            {
+                Ok(imported) => batch.notes.push(format!(
+                    "restored the pre-update profile snapshot ({} mod(s))",
+                    imported.imported_mods
+                )),
+                Err(err) =>
+                {
+                    batch.status = "rollback-incomplete".to_string();
+                    batch
+                        .notes
+                        .push(format!("could not restore the profile snapshot: {err}"));
+                }
+            }
+        }
+        else
+        {
+            batch.status = "rollback-incomplete".to_string();
+            batch
+                .notes
+                .push(format!("profile snapshot {snapshot} is missing"));
+        }
+    }
     let environment_rebuilt = if redeploy
     {
         redeploy_active_environment(game_root, &restored, &mut batch.notes)
@@ -612,6 +921,10 @@ pub(crate) fn rollback_update_batch(
     {
         None
     };
+    if environment_rebuilt.is_some()
+    {
+        batch.environment_root = environment_rebuilt.clone();
+    }
     write_batch(game_root, &batch)?;
     return Ok(UpdateRollbackReport {
         batch,
@@ -740,6 +1053,223 @@ mod tests
         return (root, v1, v2);
     }
 
+    /// Two imported mods, each with a confirmed manual update to 2.0 and no
+    /// local archive, so applying must fail on the download.
+    fn two_mods_with_pending_updates() -> (PathBuf, PathBuf)
+    {
+        let (root, v1, _v2) = fixture();
+        let game = root.join("game");
+        let options = CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        for id in ["a", "b"]
+        {
+            import_package_with_options_as(&v1, &options, false, false, Some(id))
+                .expect("import");
+            set_mod_release_version(&game, id, Some("1.0"), Some("numeric"))
+                .expect("release version");
+            let source = ModUpdateSource {
+                kind: "manual".to_string(),
+                manual_latest_version: Some("2.0".to_string()),
+                confirmed: true,
+                ..Default::default()
+            };
+            set_mod_update_source(&game, id, Some(&source)).expect("source");
+        }
+        let profiles = state_directory(&game).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        fs::write(
+            profiles.join("default.json"),
+            r#"{"version":1,"name":"default","mods":[]}"#,
+        )
+        .expect("profile");
+        return (root, game);
+    }
+
+    #[test]
+    fn a_failed_dependency_skips_its_dependent()
+    {
+        let (root, v1, v2) = fixture();
+        let game = root.join("game");
+        let options = CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        for id in ["dep", "m"]
+        {
+            import_package_with_options_as(&v1, &options, false, false, Some(id))
+                .expect("import");
+        }
+        let profiles = state_directory(&game).join("profiles");
+        fs::create_dir_all(&profiles).expect("profiles");
+        fs::write(
+            profiles.join("default.json"),
+            r#"{"version":1,"name":"default","mods":[]}"#,
+        )
+        .expect("profile");
+        let plan_id = "plan-deps";
+        let plan = serde_json::json!({
+            "version": 1,
+            "plan_id": plan_id,
+            "created_unix": 1,
+            "profile": "default",
+            "items": [
+                {
+                    "mod_id": "dep",
+                    "to_version": "2.0",
+                    "source_kind": "manual",
+                    "include": true,
+                    "is_dependency": true,
+                    "dependency_of": ["m"]
+                },
+                {
+                    "mod_id": "m",
+                    "to_version": "2.0",
+                    "source_kind": "manual",
+                    "include": true,
+                    "is_dependency": false,
+                    "dependency_of": []
+                }
+            ],
+            "skipped": [],
+            "notes": []
+        });
+        let plans = state_directory(&game).join("update").join("plans");
+        fs::create_dir_all(&plans).expect("plans");
+        fs::write(
+            plans.join(format!("{plan_id}.json")),
+            serde_json::to_string(&plan).expect("plan"),
+        )
+        .expect("write plan");
+        let mut archives = BTreeMap::new();
+        archives.insert("dep".to_string(), root.join("missing-dep.zip"));
+        archives.insert("m".to_string(), v2.clone());
+        let applied =
+            apply_update_plan(&game, plan_id, &archives, false, false, None).expect("apply");
+        let statuses: BTreeMap<&str, &str> = applied
+            .batch
+            .items
+            .iter()
+            .map(|item| (item.mod_id.as_str(), item.status.as_str()))
+            .collect();
+        assert_eq!(statuses["dep"], "failed");
+        assert_eq!(statuses["m"], "skipped-dependency-failed");
+        // The dependent was not imported despite its valid archive.
+        assert_eq!(
+            fs::read_to_string(
+                game.join(".sa-mod-manager")
+                    .join("library")
+                    .join("m")
+                    .join("source")
+                    .join("Mod.asi")
+            )
+            .expect("read source"),
+            "one"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn apply_reports_progress_stages()
+    {
+        let (root, game) = two_mods_with_pending_updates();
+        let plan =
+            build_update_plan(&game, "default", None, true, false).expect("plan");
+        let mut archives = BTreeMap::new();
+        archives.insert("a".to_string(), root.join("missing-a.zip"));
+        archives.insert("b".to_string(), root.join("missing-b.zip"));
+        let events = std::cell::RefCell::new(Vec::new());
+        let callback = |progress: UpdateApplyProgress| {
+            events.borrow_mut().push(progress);
+        };
+        let _ = apply_update_plan(
+            &game,
+            &plan.plan_id,
+            &archives,
+            false,
+            false,
+            Some(&callback),
+        )
+        .expect("apply");
+        let events = events.into_inner();
+        assert!(events
+            .iter()
+            .any(|progress| progress.stage == "applying a"));
+        assert!(events
+            .iter()
+            .any(|progress| progress.stage == "applying b"));
+        assert_eq!(events.last().expect("finished").stage, "finished");
+        assert!(events.iter().all(|progress| progress.total_items == 2));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn stop_on_error_skips_the_remaining_updates()
+    {
+        let (root, game) = two_mods_with_pending_updates();
+        let plan =
+            build_update_plan(&game, "default", None, true, false).expect("plan");
+        assert_eq!(plan.items.len(), 2);
+        let mut archives = BTreeMap::new();
+        archives.insert("a".to_string(), root.join("missing-a.zip"));
+        archives.insert("b".to_string(), root.join("missing-b.zip"));
+        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, true, None)
+            .expect("apply");
+        let failed = applied
+            .batch
+            .items
+            .iter()
+            .filter(|item| item.status == "failed")
+            .count();
+        let skipped = applied
+            .batch
+            .items
+            .iter()
+            .filter(|item| item.status == "skipped-after-error")
+            .count();
+        assert_eq!(failed, 1);
+        assert_eq!(skipped, 1);
+        assert!(applied
+            .batch
+            .notes
+            .iter()
+            .any(|note| note.contains("stopped after the first failure")));
+        assert_eq!(applied.batch.status, "failed");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn continue_on_error_tries_the_remaining_updates()
+    {
+        let (root, game) = two_mods_with_pending_updates();
+        let plan =
+            build_update_plan(&game, "default", None, true, false).expect("plan");
+        let mut archives = BTreeMap::new();
+        archives.insert("a".to_string(), root.join("missing-a.zip"));
+        archives.insert("b".to_string(), root.join("missing-b.zip"));
+        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+            .expect("apply");
+        assert_eq!(applied.batch.items.len(), 2);
+        assert!(applied
+            .batch
+            .items
+            .iter()
+            .all(|item| item.status == "failed"));
+        assert!(applied
+            .batch
+            .notes
+            .iter()
+            .all(|note| !note.contains("stopped after the first failure")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
     #[test]
     fn plans_applies_and_rolls_back_a_manual_update()
     {
@@ -768,23 +1298,57 @@ mod tests
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
         .expect("write profile");
+        let version_dir = state_directory(&game).join("game");
+        fs::create_dir_all(&version_dir).expect("version dir");
+        fs::write(
+            version_dir.join("version.json"),
+            r#"{"version":1,"adapter":"gta-sa","variant":"sa-1.0-us","display":"1.0 US","detected_unix":1,"generation":1,"evidence":[]}"#,
+        )
+        .expect("version record");
         let plan = build_update_plan(&game, "default", Some("m"), false, false).expect("plan");
         assert_eq!(plan.items.len(), 1);
         assert_eq!(plan.items[0].mod_id, "m");
+        assert_eq!(
+            plan.items[0].compatibility.as_deref(),
+            Some("not-declared"),
+            "the review plan evaluates compatibility against the installed version"
+        );
+        assert!(
+            plan.notes
+                .iter()
+                .any(|note| note.contains("manual download")),
+            "a source without a known download size is called out"
+        );
         let mut archives = BTreeMap::new();
         archives.insert("m".to_string(), v2.clone());
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false).expect("apply");
+        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+            .expect("apply");
         assert_eq!(applied.batch.status, "applied");
+        assert!(
+            applied.batch.profile_revision.is_some(),
+            "the batch records the profile revision it started from"
+        );
         let snapshot = state_directory(&game)
             .join("update")
             .join("snapshots")
             .join(format!("{}.json", applied.batch.batch_id));
         assert!(snapshot.is_file(), "the profile is snapshotted before applying");
+        assert_eq!(
+            applied.batch.snapshot.as_deref(),
+            Some(snapshot.display().to_string().as_str())
+        );
         assert!(applied
             .batch
             .notes
             .iter()
             .any(|note| note.contains("profile snapshot")));
+        // A later edit changes the profile; a batch rollback must restore the
+        // pre-update bundle, not just the mod sources.
+        fs::write(
+            profiles.join("default.json"),
+            r#"{"version":1,"name":"default","mods":[],"launch_args":["-changed"]}"#,
+        )
+        .expect("edit profile after apply");
         let batches = list_update_batches(&game).expect("list batches");
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].batch_id, applied.batch.batch_id);
@@ -801,6 +1365,19 @@ mod tests
         );
         let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
+        assert!(
+            rolled
+                .batch
+                .notes
+                .iter()
+                .any(|note| note.contains("restored the pre-update profile snapshot"))
+        );
+        let restored_profile =
+            read_profile_json(&profiles.join("default.json")).expect("restored profile");
+        assert!(
+            restored_profile.launch_args.is_empty(),
+            "the batch rollback restores the pre-update profile"
+        );
         assert_eq!(
             fs::read_to_string(
                 game.join(".sa-mod-manager")

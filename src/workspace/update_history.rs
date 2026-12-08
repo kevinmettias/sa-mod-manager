@@ -122,12 +122,27 @@ fn clone_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
     return Ok((count, bytes));
 }
 
-fn next_key(versions: &Path) -> String
+/// A captured-version key that identifies the release and source tree, e.g.
+/// `1.2.0-a1b2c3d4-1766000000-0`, so history is readable and two captures of
+/// different trees never share a key.
+fn next_key(
+    versions: &Path,
+    release_version: Option<&str>,
+    tree_sha256: Option<&str>,
+) -> String
 {
+    let version = release_version
+        .map(safe_name)
+        .filter(|version| !version.is_empty())
+        .unwrap_or_else(|| "unversioned".to_string());
+    let hash = tree_sha256
+        .and_then(|hash| hash.strip_prefix("sha256:"))
+        .and_then(|hash| hash.get(..8))
+        .unwrap_or("nohash");
     loop
     {
         let sequence = NEXT_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let key = format!("{}-{}", unix_now(), sequence);
+        let key = format!("{version}-{hash}-{}-{sequence}", unix_now());
         if !versions.join(&key).exists()
         {
             return key;
@@ -151,30 +166,40 @@ pub(crate) fn capture_current_version(
     }
     let versions = versions_root(game_root, mod_id);
     fs::create_dir_all(&versions)?;
-    let key = next_key(&versions);
-    let destination = versions.join(&key);
-    fs::create_dir_all(&destination)?;
-    let (files, bytes) = clone_tree(&source, &destination.join("source"))?;
     let import_json = library.join("import.json");
-    if import_json.is_file()
-    {
-        copy_file_atomic(&import_json, &destination.join("import.json"))?;
-    }
     let config_path = state_directory(game_root)
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    let mut release_version = None;
-    if config_path.is_file()
-    {
-        copy_file_atomic(&config_path, &destination.join("mod.json"))?;
-        release_version = read_mod_config_json(&config_path)
-            .ok()
-            .and_then(|config| config.release_version);
-    }
+    // Read the identifying metadata before naming the capture so the key can
+    // carry the release version and source-tree hash.
+    let release_version = config_path
+        .is_file()
+        .then(|| {
+            read_mod_config_json(&config_path)
+                .ok()
+                .and_then(|config| config.release_version)
+        })
+        .flatten();
     let source_tree_sha256 = read_import_manifest(&import_json)
         .ok()
         .and_then(|manifest| manifest.source_tree_sha256);
+    let key = next_key(
+        &versions,
+        release_version.as_deref(),
+        source_tree_sha256.as_deref(),
+    );
+    let destination = versions.join(&key);
+    fs::create_dir_all(&destination)?;
+    let (files, bytes) = clone_tree(&source, &destination.join("source"))?;
+    if import_json.is_file()
+    {
+        copy_file_atomic(&import_json, &destination.join("import.json"))?;
+    }
+    if config_path.is_file()
+    {
+        copy_file_atomic(&config_path, &destination.join("mod.json"))?;
+    }
     let entry = ModVersionEntry {
         key,
         captured_unix: unix_now(),
@@ -409,6 +434,40 @@ mod tests
         assert_eq!(config.release_version.as_deref(), Some("1.0"));
         let versions = list_mod_versions(&root, "m").expect("list");
         assert!(versions.len() >= 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn captured_version_keys_include_release_and_tree_hash()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-history-key-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let library = library_root(&root, "m");
+        fs::create_dir_all(library.join("source")).expect("source");
+        fs::write(library.join("source").join("file.asi"), b"x").expect("file");
+        fs::write(
+            library.join("import.json"),
+            r#"{"version":1,"id":"m","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:abcdef0123456789"}"#,
+        )
+        .expect("manifest");
+        let config = state_directory(&root).join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().expect("config parent")).expect("mods");
+        fs::write(
+            &config,
+            r#"{"version":1,"id":"m","package":"x","enabled":true,"release_version":"1.2.0"}"#,
+        )
+        .expect("config");
+        let entry = capture_current_version(&root, "m", "test")
+            .expect("capture")
+            .expect("entry");
+        assert!(
+            entry.key.starts_with("1.2.0-abcdef01-"),
+            "key was {}",
+            entry.key
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

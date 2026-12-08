@@ -42,6 +42,11 @@ All of these are user-owned keys: re-importing a package preserves them.
 A source is never queried until `confirmed` is true. Detection writes candidates
 unconfirmed so the owner reviews them first.
 
+Each check caches a result per mod and rewrites `update/index.json`, a one-file
+summary of the last complete check. Badge loads read the index first; the
+per-mod files remain authoritative and are the fallback if the index is missing
+or malformed.
+
 ## Commands
 
 ```powershell
@@ -60,6 +65,7 @@ sa-mod-manager update plan --all
 sa-mod-manager update plan --all --exclude <mod-id>   # leave one out of the plan
 sa-mod-manager update apply <plan-id> --yes
 sa-mod-manager update all --yes          # check, plan and apply every available update
+sa-mod-manager update all --yes --stop-on-error   # stop at the first failed mod
 sa-mod-manager update rollback-batch <batch-id> --yes
 
 # Per-mod rollback and retention
@@ -80,10 +86,14 @@ sa-mod-manager update gc --keep 3
   A Premium account yields a direct download link; a free account reports the
   update and opens the page for a manual import. When `nexus_game` is absent,
   the adapter's Nexus domain is used (`gtasanandreas`, `gta4`, `gta5`, ...).
+  Rate limits are honored: a 429 is retried up to 3 times using `Retry-After`
+  (then `X-RL-Reset`, then 1/2/4s backoff, capped at 30s), and a response that
+  exhausts `X-RL-Remaining` throttles the next request or reports how long to
+  wait rather than looping.
   Manage the key with `update auth status|set|clear`; `set` reads the key from
   stdin and never echoes or logs it.
 - **page** — HTTPS GET with ETag/Last-Modified conditional requests and a 4 MiB
-  cap. With `version_pattern`, the first version token after the literal marker
+  cap. A 429 uses the same bounded retry/backoff as the Nexus provider. With `version_pattern`, the first version token after the literal marker
   wins; without one, the first `version` label is used and confidence is marked
   low. SVG `version="1.1"` drawing attributes are ignored. When no version is
   found the check reports an error instead of guessing.
@@ -97,7 +107,8 @@ and whether the manager checks automatically:
 {
   "update_check_scope": "library",
   "update_check_on_start": false,
-  "update_check_interval_minutes": 0
+  "update_check_interval_minutes": 0,
+  "update_stop_on_error": false
 }
 ```
 
@@ -106,10 +117,26 @@ and whether the manager checks automatically:
 - `update_check_on_start`: run one check when the manager starts (default off).
 - `update_check_interval_minutes`: minutes between automatic checks; `0`
   (default) means on-demand only. Capped at one week.
-- `config show` reports the resolved values; the Health tab shows the active
-  scope and schedule.
+- `update_stop_on_error`: `update all`/`update apply` stop at the first failed
+  mod and mark the remaining included mods `skipped-after-error` (default off:
+  every included mod is attempted). `--stop-on-error`/`--continue-on-error`
+  override it per run, and the batch note records how many were skipped.
+- `config show` reports the resolved values. The Health tab edits scope,
+  on-start, interval and stop-on-error, writing them to the user config
+  (preserving keys this build does not model); schedule and scope changes apply
+  on the next manager start. The same tab stores or clears the Nexus API key in
+  Windows Credential Manager; the key is never displayed.
 
 ### Version comparison
+
+### Download progress
+
+`update all` and `update apply` report progress through a callback: the stage
+(`downloading <mod>`, `applying <mod>`, `finished`), bytes received/total and the
+completed item count. Downloads also retry a rate-limited (429) response with
+the same bounded backoff before failing. The UI shows it in the status bar with a percentage bar;
+text-mode CLI output prints a line per stage and per 10% of a download, while
+`--json` keeps stdout clean. Byte updates are throttled to 256 KiB.
 
 `version_scheme` selects numeric, semver, calver or build-id comparison. A mod
 without `release_version` reports `needs-version`; versions the comparator
@@ -131,7 +158,11 @@ analysis notes for HTTPS links:
 ## Update plans, version history, and rollback
 
 `update plan` reads the last check cache only — it does not download. Each
-planned item records the from/to version, provider and page URL. A single-mod
+planned item records the from/to version, provider, page URL, source
+confidence, known download size, and the mod's compatibility with the installed
+game version. Plan notes summarize the total provider download footprint,
+updates without a known size (manual download or local archive), and any mods
+explicitly incompatible with the installed game. A single-mod
 plan includes its out-of-date dependencies (unless `--no-dependencies`);
 dependencies are applied before dependents, and a failed dependency skips its
 dependent. Every item can be toggled in the UI review modal or left out with
@@ -145,20 +176,29 @@ Applying a plan:
    restorable in addition to the per-mod history.
 1. Snapshots the current library source and config into
    `library/<id>/versions/index.json` (small files copied, large assets
-   hardlinked because imports replace the tree atomically).
+   hardlinked because imports replace the tree atomically). Each capture key
+   names the release and source tree, e.g. `1.2.0-a1b2c3d4-<timestamp>-<n>`, so
+   history is readable and two different trees never share a key.
 2. Uses a local archive (`--archive id=path`) or the provider download recorded
    by the check. Downloads are HTTPS-only, bounded, streamed to `.part`, hash
    verified when the provider published a SHA-256, then atomically renamed.
 3. Re-imports under the existing mod id (`--as-id`) so a renamed release does
    not create a duplicate mod. Options, roots, review state and hand edits are
    preserved.
-4. Records `update/batches/<id>.json` with each mod's result and captured key,
-   then redeploys the active profile's environment if one is built.
+4. Records `update/batches/<id>.json` with the profile revision it started
+   from, each mod's result and captured key, and then redeploys the active
+   profile's environment if one is built, recording the rebuilt environment
+   root on the batch. The
+   redeploy verifies the environment against its manifest first: if it does not
+   match (unmanaged drift), it is **not** rebuilt and the report lists the
+   drifted paths, rather than silently discarding them.
 
 `mod rollback` restores one captured version and captures the current one first,
 so a rollback is itself reversible. `update rollback-batch` restores every mod in
-a batch. Both rebuild a built environment for the active profile so the next
-launch uses the restored files.
+a batch and the pre-update profile bundle (membership, order, options and hand
+edits); both behave like apply for environment redeploy, refusing over drift.
+A batch whose plan included dependencies skips a dependent when its dependency
+failed or needed a manual download (`skipped-dependency-failed`).
 
 `update gc --keep N` keeps the newest N captured versions per mod and prunes
 older update plans/batches into the manager trash.
@@ -166,9 +206,16 @@ older update plans/batches into the manager trash.
 ## Game-version compatibility
 
 `.sa-mod-manager/game/version.json` persists the canonical record
-(`adapter`, `variant`, display name, version key, build, exe hash, detection
-time). A later detection that disagrees raises a "game updated — verify mods"
-warning. Each mod's `game_compatibility` is evaluated against that record:
+(`adapter`, `variant`, display name, version key, build, Steam `LastUpdated`
+timestamp, exe hash, detection time). A change in any of these — including a
+Steam revalidation that changes `LastUpdated` without changing the build id —
+counts as a game update. A later detection that disagrees raises a "game updated — verify mods"
+warning and immediately re-evaluates **every imported mod** against the new
+record: the UI does this on startup and refreshes its compatibility badges with
+a status notice, and `game version --refresh` reports how many mods were
+re-evaluated and how many are explicitly incompatible (`--json` adds
+`compatibility_rechecked` and `explicitly_incompatible`). Each mod's
+`game_compatibility` is evaluated against that record:
 
 - explicit supported/unsupported ranges, or
 - a per-mod/per-profile override, or
@@ -211,6 +258,14 @@ with `winners` overrides and ModLoader priority applied:
 The per-mod details window explains full vs partial coverage and the
 conflicting targets; `overwrites [profile] --json` emits the same data.
 
+Badges are derived from the effective conflict report and the recorded game
+version, and cached in `.sa-mod-manager/badge-cache/<profile>.json` against a
+revision that covers the profile file, every member `mod.json`, the profile's
+ModLoader priority overrides and `game/version.json`. The mod list loads them
+with the profile state (no "Analyze content" click); a changed revision
+recomputes and replaces the cache, and the full file index remains an explicit
+scan.
+
 ## Isolated environments (copy-on-write)
 
 The default Steam folder is never modified by a profile launch when you use an
@@ -238,6 +293,11 @@ sa-mod-manager environment delete vanilla-fixes --yes
   refuses a tampered tree rather than starting it. `rebuild` keeps the previous
   environment in the manager trash; `delete` moves it there too, so both are
   restorable with `trash restore`.
+- Environment launches are vaulted by default: a profile's bound save set wins,
+  otherwise `vault-<profile>` is created from the live saves once and bound.
+  `--save-set`, `--new-save-set` (with `--from-live`, `--from-empty` or
+  `--from-set`), `--save-root` and `--shared` control the choice; see
+  [save-sets.md](save-sets.md).
 - The manifest records the profile's hash (`enabled mods`, load order, configs,
   imported tree hashes) at build time. If the profile changes afterwards the
   environment is reported `stale`, Play rebuilds it automatically in
@@ -246,10 +306,11 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - In the UI, the Play tab's **Isolated environment** section builds, verifies,
   launches and deletes the environment for the selected profile.
 - The per-profile mode is stored as `deployment` in the profile's extra fields
-  (`native` or `environment`). `environment mode <profile> [native|environment]`
-  shows or sets it; Play follows it, building the environment first when it is
-  missing. The mode is parsed through one `DeploymentMode` type, so a future VFS
-  engine can be added without changing profile or launch code.
+  (`native`, `environment` or `vfs`). `environment mode <profile>
+  [native|environment|vfs]` shows or sets it; Play follows it, building the
+  environment first when it is missing and routing `vfs` to the provider launch.
+  The mode is parsed through one `DeploymentMode` type, so the three engines
+  share profile and launch code.
 
 Native runs through the existing journaled run path remain available. A virtual
 filesystem engine is planned as an optional, separately licensed provider; the
@@ -280,18 +341,42 @@ not start the game. `vfs launch <profile>` mounts
 the profile's overlay plan, stages file-level overlays, mounts a per-profile
 overwrite directory at the root with create-target, launches the profile
 executable through the provider and waits for it; a bound save set runs inside a
-managed save session. After the game exits it verifies every mounted library
-source against its import manifest and any file overlay against a pre-launch
-hash, reporting drift (`--no-verify` skips that). Because the provider does not advertise write isolation,
-in-place writes to existing base or mod-source files can still reach the real
-files, so `vfs launch` is not yet approved for the live install — use the COW
-environment for play until that is closed.
+managed save session. Like environment launches, a VFS launch is vaulted by
+default: a bound save set wins, otherwise the first-use vault is created from
+the live saves once and bound (no save root resolved means an unmanaged launch).
+`--save-set <set>` selects a set for this launch only and `--shared` launches
+with the live saves unmanaged; the UI's **Saves** picker on the Play tab applies
+the same choice to environment and VFS launches. A VFS first use from the UI
+shows the same inherit/empty dialog as an environment launch; the CLI
+`vfs launch` inherits the live saves once automatically.
+After the game exits it verifies every mounted library source against its import
+manifest and any file overlay against a pre-launch hash, reporting drift
+(`--no-verify` skips that). The save-session journal is written before the game
+starts, so an interrupted VFS session is recovered on the next start like an
+environment session (progress captured, pre-session live saves restored).
+Because the provider does not
+advertise write isolation, in-place writes to existing base or mod-source files
+can still reach the real files, so the launch refuses unless
+`--allow-existing-writes` is passed; the UI requires an explicit checkbox. Use
+the COW environment when write isolation is required.
+
+The overwrite root lives outside the game root, under
+`%APPDATA%\sa-mod-manager\vfs-overwrite\<game-root-hash>\<profile>`. A
+create-target mount whose source sits under the game root is itself virtualized,
+so redirecting new files into it re-enters its own subtree instead of reaching
+disk. This was observed with ModLoader's log file: with an in-root overwrite the
+log never appeared; with the out-of-root location it did.
 
 First real-game validation: GTA San Andreas (32-bit) was launched through the
 provider against a disposable copy. It stayed running, ModLoader initialized
 (its window appeared), and new CLEO directories were redirected to the
-per-profile overwrite directory. Independent confirmation that ModLoader saw the
-virtual probe folder was not obtained in that run. No implicit DLL search
+per-profile overwrite directory. Independent confirmation that ModLoader sees
+virtual mod folders was then obtained: a physical control folder was scanned and
+logged, the physical folder was removed, the same folder was supplied only as a
+virtual directory mount, and ModLoader's redirected log recorded
+`Scanning files at "modloader\100_probe_mod\"` and
+`Installing file "modloader\100_probe_mod\probe_marker.txt"` while no such
+folder existed on disk. No implicit DLL search
 path is used and nothing is loaded from the game directory. For a stronger
 supply-chain check, set `vfs_provider_sha256` in the user config to the DLL's
 SHA-256 (`vfs status` prints it). The manager hashes the file and refuses to
@@ -302,9 +387,11 @@ provider's capability mask. Discovery, loading and ABI negotiation are reported
 separately from `mount_supported`, `launch_supported` and
 `write_isolation_supported`. The USVFS build reports mount and launch true and
 write isolation false: new files are redirected to the overwrite mount, but a
-write to an existing mod-source file is applied to that source (the real Steam
-install is not touched); library verification catches that drift. A successful
-status is therefore not full VFS isolation. The
+write to an existing file — a base install file or a mounted library source —
+is applied in place. The base install is therefore not guaranteed untouched
+while the game runs, and library verification reports source drift afterwards;
+only the COW environment gives true write isolation. A successful status is
+therefore not full VFS isolation. The
 provider and ABI are in `F:\repos\samm-vfs-usvfs`; the capability contract is
 implementation-independent so another VFS provider can implement it.
 

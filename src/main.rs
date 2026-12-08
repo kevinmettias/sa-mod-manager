@@ -30,6 +30,7 @@ mod prelude
     };
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_launch,
+        game_executable_path_for_variant,
         launch_external_tool_from_arguments, launch_game_executable_with_launcher,
     };
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
@@ -124,8 +125,10 @@ mod prelude
         CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DeploymentMode,
         SaveSession, SaveSessionEnd, SaveSetSummary, preflight_save_session,
         run_managed_save_session,
-        ModOverwriteState,
-        ModVersionEntry, UpdateApplyReport, UpdateBatch, UpdateCheckItem, UpdateCheckReport,
+        BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
+        store_badge_cache,
+        ModVersionEntry, UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdateCheckItem,
+        UpdateCheckReport,
         UpdatePlan, apply_update_plan,
         build_environment, build_update_plan, check_updates, check_updates_in_profile,
         check_updates_matching, clear_nexus_api_key, collect_overwrite_states,
@@ -136,17 +139,19 @@ mod prelude
         restore_mod_version, rollback_update_batch, active_session, begin_save_session,
         end_save_session, list_sessions, recover_save_sessions, list_save_sets,
         create_save_set, capture_save_set, branch_save_set, ImportSaveRevision,
+        default_vault_name, ensure_environment_vault,
         import_save_revision, label_save_revision, prune_save_objects, profile_save_set,
         set_profile_save_set, NewSaveSetSource, SaveRootSource, BeginSaveSession,
         read_save_set_index, save_set_exists,
         set_mod_game_compatibility,
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
         set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
-        launch_profile_via_vfs, probe_vfs_provider, vfs_provider_status,
-        write_update_plan,
+        VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs, probe_vfs_provider,
+        vfs_provider_status, write_update_plan,
     };
     pub(crate) use crate::settings::{
-        component_rules, configured_seven_zip, config_summary, context_rules, write_example_config,
+        component_rules, configured_seven_zip, config_summary, context_rules, update_user_config,
+        write_example_config,
     };
     pub(crate) use crate::workspace::{
         CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
@@ -205,7 +210,8 @@ mod prelude
         plan_mod_removal, remove_mod, export_wrap,
         GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
         detect_cleo_runtime,
-        detect_game_version, ensure_state, evaluate_mod_game_compat, hash_tree,
+        detect_game_version, ensure_state, evaluate_all_game_compat,
+        evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
         import_package_with_options, import_package_with_options_as, preview_import,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,

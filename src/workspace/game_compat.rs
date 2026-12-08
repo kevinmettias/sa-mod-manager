@@ -15,6 +15,10 @@ pub(crate) struct GameVersionInfo
     pub(crate) numeric_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) build_id: Option<u64>,
+    /// The Steam app manifest's `LastUpdated` timestamp, when the install is
+    /// Steam-managed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) steam_last_updated: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) steam_app_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -37,7 +41,7 @@ pub(crate) struct GameVersionRefresh
     pub(crate) previous_display: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum GameCompatStatus
 {
@@ -47,14 +51,14 @@ pub(crate) enum GameCompatStatus
     NotDeclared,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct GameCompatEvaluation
 {
     pub(crate) status: GameCompatStatus,
     pub(crate) policy: String,
     pub(crate) explicit: bool,
     pub(crate) reason: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) evidence: Option<String>,
 }
 
@@ -165,6 +169,7 @@ pub(crate) fn detect_game_version_info(
             .unwrap_or_else(|| install.display_name.clone()),
         numeric_version: None,
         build_id: steam.as_ref().and_then(|status| status.build_id),
+        steam_last_updated: steam.as_ref().and_then(|status| status.last_updated),
         steam_app_id: steam.as_ref().and_then(|status| status.app_id.clone()),
         exe_name: exe_name.clone(),
         exe_fingerprint: exe_path.as_deref().and_then(exe_fingerprint),
@@ -188,6 +193,35 @@ pub(crate) fn detect_game_version_info(
     return Ok(info);
 }
 
+/// Evaluate every imported mod against a detected game version. Used when the
+/// version changes, so compatibility state and badges do not have to wait for a
+/// manual content scan or `mod compat --all --check`.
+pub(crate) fn evaluate_all_game_compat(
+    game_root: &Path,
+    info: &GameVersionInfo,
+) -> Vec<(String, GameCompatEvaluation)>
+{
+    let mods_root = state_directory(game_root).join("mods");
+    let Ok(entries) = fs::read_dir(&mods_root) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("mod.json"))
+        .filter(|path| path.is_file())
+        .collect();
+    paths.sort();
+    let mut evaluated = Vec::new();
+    for path in paths
+    {
+        let Ok(config) = read_mod_config_json(&path) else {
+            continue;
+        };
+        evaluated.push((config.id.clone(), evaluate_mod_game_compat(&config, info)));
+    }
+    return evaluated;
+}
+
 /// Detect and persist the installed version. A changed adapter, variant, build
 /// id or executable fingerprint increments the generation and records when.
 pub(crate) fn refresh_game_version(
@@ -203,6 +237,7 @@ pub(crate) fn refresh_game_version(
             old.adapter != info.adapter
                 || old.variant != info.variant
                 || old.build_id != info.build_id
+                || old.steam_last_updated != info.steam_last_updated
                 || old.exe_fingerprint != info.exe_fingerprint
         })
         .unwrap_or(false);
@@ -802,6 +837,60 @@ mod tests
         assert!(second.changed);
         assert_eq!(second.info.generation, 2);
         assert_eq!(second.previous_display.as_deref(), Some("unreadable"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn evaluates_every_imported_mod_against_a_version()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-game-compat-all-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let mods = state_directory(&root).join("mods");
+        for (id, compatibility) in [
+            (
+                "m1",
+                r#","game_compatibility":{"unsupported":[{"variants":["sa-1.0-eu"]}],"mode":"block","origin":"manual","confidence":1.0,"confirmed":true}"#,
+            ),
+            ("m2", ""),
+        ]
+        {
+            let directory = mods.join(id);
+            fs::create_dir_all(&directory).expect("mod dir");
+            fs::write(
+                directory.join("mod.json"),
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","enabled":true{compatibility}}}"#
+                ),
+            )
+            .expect("mod config");
+        }
+        let info = GameVersionInfo {
+            version: 1,
+            adapter: "gta-sa".to_string(),
+            variant: "sa-1.0-eu".to_string(),
+            display: "1.0 EU".to_string(),
+            detected_unix: 1,
+            generation: 1,
+            ..Default::default()
+        };
+        let evaluated = evaluate_all_game_compat(&root, &info);
+        assert_eq!(evaluated.len(), 2);
+        let incompatible = evaluated
+            .iter()
+            .find(|(id, _)| id == "m1")
+            .expect("m1");
+        assert_eq!(
+            incompatible.1.status,
+            GameCompatStatus::ExplicitIncompatible
+        );
+        let undeclared = evaluated
+            .iter()
+            .find(|(id, _)| id == "m2")
+            .expect("m2");
+        assert_eq!(undeclared.1.status, GameCompatStatus::NotDeclared);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

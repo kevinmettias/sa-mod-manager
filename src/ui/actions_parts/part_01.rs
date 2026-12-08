@@ -17,9 +17,11 @@ use crate::workspace::{ProfileCopyRequest, ProfileModSelection, ProfileRenameReq
 use eframe::egui;
 
 use super::san_andreas_mod_ui::{
-    ActiveRun, ConfirmAction, ManagedLaunchReport, ManagedLaunchRequest, ModDetailsTab,
-    ModDetailsView, PendingConfirm, PendingRunRecord, PendingRunStatus, ReadmeProposal,
-    ReadmeProposalState, SanAndreasModUi, TaskResult, export_telemetry_summary,
+    ActiveRun, ConfirmAction, LaunchSaveSet, ManagedBackend, ManagedLaunchOutcome,
+    ManagedLaunchReport, ManagedLaunchRequest, ModDetailsTab, ModDetailsView,
+    NativeLaunchSettings, PendingConfirm, PendingRunRecord, PendingRunStatus,
+    PendingVaultChoice, ReadmeProposal, ReadmeProposalState, SanAndreasModUi, TaskResult,
+    VaultBackend, export_telemetry_summary,
 };
 
 pub(super) enum ContentFocus
@@ -408,6 +410,80 @@ impl SanAndreasModUi
         self.tab = crate::ui::state::UiTab::Content;
     }
 
+    /// Load overwrite/compat badges from the per-profile revision cache, or
+    /// recompute them, so the mod list shows badges without a manual content
+    /// scan. The full file index stays a separate, explicit scan.
+    pub(super) fn refresh_badge_caches(&mut self)
+    {
+        let game_root = self.game_root();
+        let profile = self.selected_profile.clone();
+        let Some(revision) = badge_revision(&game_root, &profile) else {
+            self.content.overwrite = None;
+            self.content.game_compat = None;
+            return;
+        };
+        if let Some(cache) = load_badge_cache(&game_root, &profile, &revision)
+        {
+            self.content.overwrite = Some(cache.overwrite);
+            self.content.game_compat = Some(cache.game_compat);
+            return;
+        }
+        self.content.overwrite = collect_overwrite_states(&game_root, &profile).ok();
+        let compat = read_game_version_info(&game_root).ok().flatten().map(|info| {
+            let entries =
+                super::widgets::selected_profile_entries(&self.state, &self.selected_profile);
+            let mods_by_id: BTreeMap<&str, &super::state::ModConfigItem> = self
+                .state
+                .mods
+                .iter()
+                .map(|item| (item.config.id.as_str(), item))
+                .collect();
+            let mut states = BTreeMap::new();
+            for entry in entries.iter().filter(|entry| entry.enabled)
+            {
+                let Some(item) = mods_by_id.get(entry.id.as_str()) else {
+                    continue;
+                };
+                states.insert(
+                    entry.id.clone(),
+                    evaluate_mod_game_compat(&item.config, &info),
+                );
+            }
+            states
+        });
+        if let Some(compat) = compat
+        {
+            self.content.game_compat = Some(compat);
+        }
+        self.persist_badge_cache();
+    }
+
+    /// Store the current badge maps against the profile revision.
+    pub(super) fn persist_badge_cache(&self)
+    {
+        let game_root = self.game_root();
+        let (Some(overwrite), Some(compat)) =
+            (&self.content.overwrite, &self.content.game_compat)
+        else
+        {
+            return;
+        };
+        let Some(revision) = badge_revision(&game_root, &self.selected_profile) else {
+            return;
+        };
+        let cache = BadgeCacheFile {
+            version: 1,
+            revision,
+            computed_unix: unix_now(),
+            overwrite: overwrite.clone(),
+            game_compat: compat.clone(),
+        };
+        if let Err(err) = store_badge_cache(&game_root, &self.selected_profile, &cache)
+        {
+            log_warn!("could not store the badge cache: {err}");
+        }
+    }
+
     /// Walk the selected profile's enabled mods (in load order) and rebuild the
     /// content/conflict index. Deferred to an explicit call because it reads
     /// every mod's files; the result is cached until state changes.
@@ -487,6 +563,7 @@ impl SanAndreasModUi
             states
         });
         self.refresh_update_badges();
+        self.persist_badge_cache();
         self.content.index = Some(index);
         // ModLoader's own priority config governs load order within modloader/;
         // read it alongside the scan so the ModLoader viewer can surface it.

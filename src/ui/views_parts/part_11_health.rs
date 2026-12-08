@@ -271,17 +271,69 @@ impl SanAndreasModUi
                     self.request_rollback_update_batch();
                 }
             });
-            if crate::settings::update_check_scope() == "profile"
+            ui.horizontal(|ui| {
+                ui.label("Check scope");
+                let previous = self.update_scope_choice.clone();
+                egui::ComboBox::from_id_salt("update_scope")
+                    .selected_text(
+                        if self.update_scope_choice == "profile"
+                        {
+                            "Active profile"
+                        }
+                        else
+                        {
+                            "Whole imported library"
+                        },
+                    )
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self.update_scope_choice,
+                            "library".to_string(),
+                            "Whole imported library",
+                        );
+                        ui.selectable_value(
+                            &mut self.update_scope_choice,
+                            "profile".to_string(),
+                            "Active profile",
+                        );
+                    });
+                if self.update_scope_choice != previous
+                {
+                    self.save_update_check_settings();
+                }
+            });
+            if ui
+                .checkbox(
+                    &mut self.update_on_start_choice,
+                    "Check when the manager starts",
+                )
+                .changed()
             {
-                ui.weak(format!(
-                    "Scope: active profile ({})",
-                    self.selected_profile
-                ));
+                self.save_update_check_settings();
             }
-            else
+            if ui
+                .add(
+                    egui::DragValue::new(&mut self.update_interval_choice)
+                        .range(0..=10080) // literal: allow UI tuning threshold is local to this control
+                        .suffix(" min between automatic checks"),
+                )
+                .changed()
             {
-                ui.weak("Scope: whole imported library");
+                self.save_update_check_settings();
             }
+            if ui
+                .checkbox(
+                    &mut self.update_stop_on_error_choice,
+                    "Update all stops at the first failure",
+                )
+                .changed()
+            {
+                self.save_update_check_settings();
+            }
+            ui.weak(
+                "Saved to the user config; schedule and scope changes apply on the next \
+                 manager start.",
+            );
             let (_nexus_key, nexus_source) = nexus_api_key();
             match nexus_source
             {
@@ -305,17 +357,22 @@ impl SanAndreasModUi
                     ui.weak("Nexus API key: configured in Windows Credential Manager");
                 }
             }
-            if crate::settings::update_check_on_start()
-            {
-                ui.weak("Checks run on start.");
-            }
-            if let Some(interval) = crate::settings::update_check_interval()
-            {
-                ui.weak(format!(
-                    "Automatic check every {} minute(s).",
-                    interval.as_secs() / 60
-                ));
-            }
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.nexus_key_input)
+                        .password(true)
+                        .hint_text("Nexus API key")
+                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
+                );
+                if ui.button("Save key").clicked()
+                {
+                    self.save_nexus_key_from_ui();
+                }
+                if ui.button("Clear key").clicked()
+                {
+                    self.clear_nexus_key_from_ui();
+                }
+            });
             if !self.update_batches.is_empty()
             {
                 egui::CollapsingHeader::new(format!(

@@ -185,10 +185,27 @@ pub(super) struct UiContentView
     pub(super) search: String,
     pub(super) conflicts_only: bool,
 }
-/// A managed isolated launch waiting on the user's decision about live saves
-/// changed outside the manager.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ManagedBackend
+{
+    Environment,
+    Native,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct NativeLaunchSettings
+{
+    pub(super) activate: bool,
+    pub(super) force: bool,
+    pub(super) variant: Option<String>,
+}
+
+/// A managed launch waiting on the user's decision about live saves changed
+/// outside the manager, or about to start.
 pub(super) struct ManagedLaunchRequest
 {
+    pub(super) backend: ManagedBackend,
+    pub(super) native: Option<NativeLaunchSettings>,
     pub(super) profile: String,
     pub(super) save_set: String,
     pub(super) adapter: Option<String>,
@@ -196,12 +213,59 @@ pub(super) struct ManagedLaunchRequest
     pub(super) accept_external: bool,
     pub(super) allow_cloud: bool,
     pub(super) external_changes: Vec<String>,
+    /// Non-blocking game-version/executable compatibility warnings.
+    pub(super) warnings: Vec<String>,
+}
+
+pub(super) enum ManagedLaunchOutcome
+{
+    Environment(CowLaunchReport),
+    Native
+    {
+        pid: u32,
+        exit_code: Option<i32>,
+    },
 }
 
 pub(super) struct ManagedLaunchReport
 {
-    pub(super) launch: Result<CowLaunchReport, AppError>,
+    pub(super) launch: Result<ManagedLaunchOutcome, AppError>,
     pub(super) ended: Result<SaveSessionEnd, AppError>,
+    pub(super) warnings: Vec<String>,
+}
+
+/// Which save set the next environment or VFS launch uses. This is a per-run
+/// choice; it never rewrites the profile binding.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) enum LaunchSaveSet
+{
+    /// Bound set, else the profile's default vault (first use prompts).
+    #[default]
+    Default,
+    /// Launch without a managed save session.
+    Shared,
+    /// Use this set for this launch only.
+    Named(String),
+}
+
+/// Which launch asked for the first-use vault decision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum VaultBackend
+{
+    Environment,
+    Vfs,
+}
+
+/// A first-use decision: a profile with no bound set is about to get its
+/// default vault, and the user chooses whether it inherits the live saves once
+/// or starts empty.
+pub(super) struct PendingVaultChoice
+{
+    pub(super) profile: String,
+    pub(super) save_set: String,
+    pub(super) adapter: Option<String>,
+    pub(super) roots: Vec<(String, PathBuf)>,
+    pub(super) backend: VaultBackend,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -251,6 +315,17 @@ pub(super) struct SanAndreasModUi
     pub(super) env_verify_summary: Option<String>,
     /// Captured versions to keep per mod when pruning update state.
     pub(super) update_keep_versions: usize,
+    /// Editable update-check settings; written to the user config and applied on
+    /// the next manager start.
+    pub(super) update_scope_choice: String,
+    pub(super) update_on_start_choice: bool,
+    pub(super) update_interval_choice: u64,
+    pub(super) update_stop_on_error_choice: bool,
+    /// Nexus API key entered in the Health tab; cleared after a successful save.
+    pub(super) nexus_key_input: String,
+    /// Live download/import progress for an update apply running in the worker.
+    pub(super) update_progress:
+        Option<std::sync::Arc<std::sync::Mutex<Option<UpdateApplyProgress>>>>,
     /// The last check result per mod, for the Health tab's library-wide view.
     pub(super) update_status: Option<BTreeMap<String, UpdateCheckItem>>,
     /// The newest update batch, offered as a one-click rollback.
@@ -262,9 +337,19 @@ pub(super) struct SanAndreasModUi
     pub(super) auto_update_check_started: bool,
     /// A managed environment launch awaiting confirmation.
     pub(super) pending_managed_launch: Option<ManagedLaunchRequest>,
+    /// First-use choice for a profile whose default vault does not exist yet.
+    pub(super) pending_vault_choice: Option<PendingVaultChoice>,
+    /// Save set chosen for the next environment/VFS launch (per run).
+    pub(super) launch_save_set: LaunchSaveSet,
     /// A managed environment launch running off the UI thread.
     pub(super) managed_launch:
         Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
+    /// A VFS launch running off the UI thread (it blocks until the game exits).
+    pub(super) vfs_launch:
+        Option<std::sync::mpsc::Receiver<Result<VfsLaunchReport, AppError>>>,
+    /// Explicit acknowledgement that a provider without write isolation can
+    /// modify existing base and mod-source files.
+    pub(super) vfs_accept_writes: bool,
     /// The most recent managed-launch outcome, for the status bar.
     pub(super) last_managed_launch: Option<String>,
     /// Recent save sessions and sets for the Health tab.

@@ -26,6 +26,10 @@ pub(crate) struct SteamGameStatus
     /// The app manifest's `buildid`; changes when Steam updates the game.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) build_id: Option<u64>,
+    /// The app manifest's `LastUpdated` unix timestamp; a second update signal
+    /// when Steam revalidates without changing the build id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) last_updated: Option<u64>,
     /// Installed workshop items from Steam's content folder for this app.
     pub(crate) workshop_items: usize,
 }
@@ -54,6 +58,7 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
                 common_folder: None,
                 state_flags: None,
                 build_id: None,
+                last_updated: None,
                 workshop_items: 0,
             });
             continue;
@@ -77,6 +82,9 @@ pub(crate) fn collect_steam_status(roots: &[(String, PathBuf)]) -> Vec<SteamGame
                 .get("stateflags")
                 .and_then(|value| value.parse::<u64>().ok()),
             build_id: fields.get("buildid").and_then(|value| value.parse::<u64>().ok()),
+            last_updated: fields
+                .get("lastupdated")
+                .and_then(|value| value.parse::<u64>().ok()),
             workshop_items,
         });
     }
@@ -715,7 +723,7 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         fs::write(
             library.join("steamapps").join("appmanifest_42.acf"),
-            "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Probe Game\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"buildid\"\t\t\"9001\"\n\t\"LastUpdated\"\t\t\"1766000000\"\n\t\"installdir\"\t\t\"Probe Game\"\n}\n",
         )
         .expect("write manifest");
         fs::create_dir_all(
@@ -734,6 +742,8 @@ mod tests
         assert_eq!(status.app_id.as_deref(), Some("42"));
         assert_eq!(status.name.as_deref(), Some("Probe Game"));
         assert_eq!(status.state_flags, Some(4));
+        assert_eq!(status.build_id, Some(9001));
+        assert_eq!(status.last_updated, Some(1_766_000_000)); // literal: allow test fixture value is the specimen under judgment
         assert_eq!(status.workshop_items, 1);
         assert!(status.library.is_some());
         fs::remove_dir_all(&library).expect("remove fixture");

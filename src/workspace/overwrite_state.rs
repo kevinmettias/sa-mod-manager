@@ -3,7 +3,8 @@ use crate::prelude::*;
 /// MO2-style per-mod overwrite state, computed from the effective conflict
 /// report (profile winner overrides and protected/documentation exclusions
 /// included), not from the raw last-provider order.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct ModOverwriteState
 {
     pub(crate) wins: usize,
