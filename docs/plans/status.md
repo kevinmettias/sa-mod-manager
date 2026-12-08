@@ -4940,6 +4940,11 @@ mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
 export, machine-independent digest, source-change sensitivity and verify
 matching/mismatching.
 
+The package now exposes a library: `src/lib.rs` holds the engine/CLI/UI modules
+and `pub fn run()`, while `src/main.rs` is a two-line binary wrapper. Integration
+tests and future hosts can use the library entry point. All tests and the CLI
+smoke suite pass unchanged.
+
 Internal architecture is now guarded: `tests/architecture.rs` fails if engine
 modules (workspace/planning/parsing/model) import the UI or CLI, or if an
 extracted crate depends on the application. Documented in

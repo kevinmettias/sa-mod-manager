@@ -1,0 +1,281 @@
+﻿mod archive_password;
+mod cli;
+mod constants;
+mod game;
+mod game_strategies;
+mod game_launch;
+mod logging;
+mod model;
+mod parsing;
+mod planning;
+mod reporting;
+mod settings;
+#[cfg(test)]
+mod test_support;
+mod ui;
+mod workspace;
+
+mod prelude
+{
+    pub(crate) use crate::cli::usage_error;
+    pub(crate) use crate::constants::{
+        CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
+        has_cleo_script_extension,
+    };
+    pub(crate) use crate::archive_password::{
+        archive_password, clear_archive_password, set_archive_password,
+    };
+    pub(crate) use crate::game::{
+        GameAdapterId, GameInstall, GameVariant, discover_install_at, discover_installs,
+    };
+    pub(crate) use crate::game_launch::{
+        ensure_gta_install, game_executable_path, game_executable_path_for_launch,
+        game_executable_path_for_variant,
+        launch_external_tool_from_arguments, launch_game_executable_with_launcher,
+    };
+    pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
+    pub(crate) use crate::model::{
+        AppError, AppErrorKind, ArchiveEntryFields, CandidateDetection, CandidateMetadata,
+        CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
+        CopyJournalContext, EntryClassificationState, ErrorContext, InstallApplyState,
+        InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
+        DeclaredDependency, ManualPayload, ModInstallRootJson, NestedArchiveInfo, PackageEntry,
+        PackageKind, PackageMetadata, PackageRef, MultiVolumePart, external_container,
+        multi_volume_part,
+        PackageReport,
+        PackageShape, PackageSummary, classify_package_shape,
+        PlanBuildCollections, PlanBuildContext, ProfileJson, ProfileModActivation, ProfileModEntry,
+        ProfileOrderRule,
+        ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind,
+        ReadmeConflictEntry, ReadmeOrderEntry,
+        ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
+        SavePolicy, TargetKind,
+        GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
+    };
+    pub(crate) use crate::parsing::{
+        backup_relative_for_destination, classify_component, classify_context, classify_risk,
+        collect_files_recursive, copy_tree_contents, detect_install_candidate, detect_option_group,
+        ensure_destination_allowed, ensure_no_reparse_points, find_reparse_points,
+        is_conditional_folder_name,
+        extract_archive_entry_to_file, extract_archive_to_directory,
+        extract_archive_to_named_staging, is_nested_archive_entry,
+        list_archive_entries_native, list_archive_failed_error_detail,
+        collect_manual_payloads, collect_package_metadata, is_documentation_path,
+        recovered_manual_payloads,
+        missing_7zip_error_for_package,
+        path_from_package_root, parse_loot_rules, merge_loot_rules, document_text, LootRules,
+        synthesize_unrecognized_payloads,
+        read_mod_config_json,
+        package_reads_are_in_process, read_package_bytes_file, read_package_text_file,
+        read_profile_json, read_text_any_encoding, read_text_any_encoding_capped,
+        read_text_keeping_lines,
+        has_conflict_marker, is_conditional_conflict_advice,
+        TextEncoding, decode_text_with_encoding, encode_text_strict,
+        write_package_manifest,
+        config_lines_unique_to, lines_unique_to, pair_lines_by_key, section_header_name,
+        comparable_setting_value,
+        VersionRelation, VersionScheme, infer_version_scheme, version_relation,
+        version_scheme_from_label,
+        ExtractBudget, LineAt, LinePair,
+    };
+    pub(crate) use crate::planning::{
+        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
+        ModLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
+        RunOutcome, AnalyzeOptions, analyze_package, analyze_package_with_options,
+        detected_option_sources,
+        apply_install_plan_with_overrides, asi_view, build_content_index, build_install_plan,
+        build_install_plan_with_id,
+        cleo_view, effective_install_roots, group_entries, interrupted_install,
+        cached_content_hash, flush_hash_cache,
+        locate_source_for_target, modloader_active_profile, modloader_conflicts,
+        modloader_managed_profile_name, per_mod_flags, prepare_run, PrepareRunOptions,
+        PrepareRunReport, record_deploy_event, read_deploy_history, latest_deploy_evidence,
+        DeployEvidence,
+        print_install_plan, print_recovered_manual_steps, read_modloader_log,
+        read_modloader_priorities,
+        rewrite_game_file_journaled, should_skip_file, destination_winner_allows, CopyPolicy,
+        is_runtime_layer_file, is_save_file, destination_is_identical,
+        install_root_destination, install_root_relative,
+        winner_claims, winner_pattern_matches,
+        read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
+        rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
+        write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
+        materialize_profile_for_run_preflighted_with_force,
+        apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,
+        mix_presets, preset_mix_plan_document, read_preset_document, read_preset_mix_plan, PresetDifference,
+        PresetMixPlanPick, PresetValueAt, preset_patch_document,
+        parse_profile_patches, render_profile_modloader_ini,
+    };
+    pub(crate) use crate::reporting::{
+        MAX_CONTROL_FILE_BYTES, escape_value, has_extension_equal_to, extract_to_staging, file_name,
+        find_seven_zip, human_bytes, human_datetime, is_documentation_folder_name,
+        is_readme_name, is_reference_folder_name, is_superseded_folder_name, is_system_metadata_name,
+        is_change_log_name,
+        is_parenthesized_name, is_drive_segment, path_is_under_folder, compact_name,
+        variant_family_key,
+        is_text_document_name, is_translation_folder_name,
+        is_legal_document_name, is_uninstall_path,
+        json_escape, list_matching, normalize_path, option_family_root, option_tree_lines,
+        package_id, print_report, file_stem, name_words,
+        read_capped, safe_name, safe_profile_name, strip_utf8_bom,
+        state_directory, unescape_value, unix_now, write_bytes_atomic, write_text_atomic,
+        copy_file_atomic,
+    };
+    pub(crate) use crate::workspace::{
+        CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DeploymentMode,
+        SaveSession, SaveSessionEnd, SaveSetSummary, preflight_save_session,
+        record_session_game_pid, run_managed_save_session,
+        BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
+        store_badge_cache,
+        capture_provider_descriptors, export_experiment, verify_experiment,
+        ModVersionEntry, provider_descriptors,
+        UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdateCheckItem,
+        UpdateCheckReport,
+        UpdatePlan, apply_update_plan,
+        CowBuildOptions, CowBuildProgress, build_environment, build_environment_with_options,
+        build_environment_with_progress, rebuild_environment_with_options,
+        rebuild_environment_with_progress,
+        build_update_plan, check_updates, check_updates_in_profile,
+        check_updates_matching, clear_nexus_api_key, collect_overwrite_states,
+        confirm_mod_update_source, delete_environment,
+        detect_update_sources, environment_status, launch_environment, list_mod_versions,
+        list_update_batches, nexus_api_key, profile_deployment, set_profile_deployment,
+        prune_update_state, read_update_cache, rebuild_environment, required_dependency_ids,
+        restore_mod_version, rollback_update_batch, active_session, begin_save_session,
+        end_save_session, list_sessions, recover_save_sessions, list_save_sets,
+        create_save_set, capture_save_set, branch_save_set, diff_save_revisions,
+        SaveSetDiff, SaveSetIndex,
+        ImportSaveRevision,
+        default_vault_name, ensure_environment_vault,
+        import_save_revision, label_save_revision, prune_save_objects, profile_save_set,
+        set_profile_save_set, NewSaveSetSource, SaveRootSource, BeginSaveSession,
+        read_save_set_index, save_set_exists,
+        set_mod_game_compatibility,
+        set_mod_release_version, set_mod_update_policy, set_mod_update_source,
+        set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
+        VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs, probe_vfs_provider,
+        vfs_provider_status, write_update_plan,
+    };
+    pub(crate) use crate::settings::{
+        component_rules, configured_seven_zip, config_summary, context_rules, update_user_config,
+        write_example_config,
+    };
+    pub(crate) use crate::workspace::{
+        CleoDiagnostics, Executable, ModMeta, Separator, add_mod_to_profile_json,
+        apply_modloader_priorities, prune_stale_managed_profiles, collect_cleo_diagnostics, collect_overwrite_files,
+        AdoptReport, BootstrapReport, CleoRuntime, DoctorReport, check_profile_compat,
+        apply_adopt,
+        AssetFilter, ComposeOptions, ComposePick, ConfigFilter, ProfileConfig,
+        compose_command_line, compose_package, compose_plan_document,
+        list_profile_assets, list_profile_configs, read_compose_plan,
+        ForeignActivationReport, ForeignStateDiff, activate_profile_from_foreign, diff_foreign_state,
+        read_installed_ini, scan_foreign_archives,
+        DevLinkRequest, collect_local_packages, link_dev_folder,
+        refresh_local_package, unlink_dev_package,
+        MixProfilePresetPlanRequest, MixProfilePresetRequest, PresetProfileDiffRequest,
+        PresetProfileDifference, PresetProfileMixPlan,
+        diff_profile_preset, mix_profile_preset, mix_profile_preset_plan,
+        CompletionGateReport, collect_completion_gate, render_completion_gate_markdown,
+        apply_compat_fixes, collect_conflict_differences, collect_manual_step_collisions,
+        group_conflicts_by_asset_family,
+        collect_cross_kind_collisions, collect_manual_step_inventory, collect_manual_step_targets,
+        collect_bootstrap_collisions,
+        BootstrapCollision, collect_bootstrap_plan, install_bootstrap, uninstall_bootstrap,
+        collect_bootstrap_installs,
+        collect_review_queue,
+        collect_profile_conflicts, collect_profile_conflict_report,
+        ShadowedMod,
+        CrossKindCollision,
+        collect_mod_conflict_summary, ModConflictReport, prefer_conflict_copy,
+        losing_differences_for_mod,
+        single_value_patch_document, clear_step_choice, set_step_choice,
+        apply_step_suggestions, suggest_step_choices,
+
+        ConflictDifferenceReport, ManualStepTarget, ManualStepTargetReport, ProviderDifference,
+        create_baseline, diff_baseline,
+        pick_effective_winner, profile_winner_map, protected_target_kind, documentation_target,
+        is_config_conflict_target,
+        collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile,
+        apply_load_order, export_profile_order, import_loot_order, import_profile_order,
+        export_loot_userlist,
+        ImportOrderOptions, import_list_format, update_profile_order_rules,
+        plan_load_order, ConstraintReport, OrderedMod,
+        AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
+        export_profile_patches, import_profile_patches, list_profile_patches,
+        merge_patch_document, preview_profile_patch,
+        create_profile, delete_profile,
+        explain_target_with_diff, learn_bootstrap_baseline, patch_template_for_target,
+        collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,
+        collect_declared_requirements, satisfy_declared_dependencies,
+        DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
+        DECLARED_STATUS_VERSION_MISMATCH,
+        DeclaredRequirement, DeclaredSatisfyReport,
+        print_dependencies, OivExportRequest, inspect_oiv_package, oiv_target_label,
+        write_catalog_template,
+        run_gc, run_gc_with,
+        collect_run_plan, collect_run_plan_with_identity,
+        DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,
+        plan_mod_removal, remove_mod, export_wrap,
+        GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
+        detect_cleo_runtime,
+        detect_game_version, ensure_state, evaluate_all_game_compat,
+        evaluate_mod_game_compat, hash_tree, read_game_version_info,
+        refresh_game_version,
+        import_package_with_options, import_package_with_options_as, preview_import,
+        init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
+        discovery_roots,
+        mark_instance_used,
+        load_profile_for_edit, print_last_run, profile_launch_executable,
+        profile_launch_settings, profile_variant, export_profile_bundle, import_profile_bundle, set_profile_launch_executable,
+        set_profile_variant,
+        register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
+        read_active_profile, read_executables, read_import_manifest, read_mod_meta,
+        read_modloader_overrides, read_separators, remove_mod_from_profile_json, rename_profile,
+        ImportedMod, inspect_imported_mod, list_imported_mods,
+        set_mod_config_review, repair_lossy_path, repair_mod_config_package,
+        discover_save_root_for_adapter, observe_saves_for_journal,
+        prune_save_snapshots, resolve_save_policy, save_history, restore_history, scan_roots,
+        profile_for_save, reconstruct_save,
+        scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
+        OnlinePolicy, online_launch_gate, profile_online_policy,
+        profile_online_risk_acknowledged, set_profile_online_policy,
+        set_profile_online_risk_acknowledged,
+        set_mod_option, OptionSelectionReport,
+        collect_steam_status, no_instances_error,
+        collect_workshop_inventory, render_steam_status, render_workshop_inventory,
+        collect_steam_library_inventory, render_steam_libraries, steam_library_root_for_game,
+        write_support_bundle,
+        SteamInstanceNames, collect_special_k_status, default_special_k_roots,
+        collect_special_k_logs, steam_instance_names,
+        render_special_k_status, render_special_k_logs,
+        sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
+        list_save_snapshots,
+        record_current_saves, restore_save_snapshot, set_profile_save_policy,
+        collect_state_report, render_state_report_markdown,
+        profile_manifest_hash, verify_library,
+        set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,
+        set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
+        set_profile_winner,
+        set_profile_root_override, set_profile_root_target, show_profile_json, target_template,
+        update_mod_config_install_root, write_executables, write_mod_config_json,
+        write_mod_config_json_with_source_mode, write_mod_meta, write_modloader_overrides,
+        write_profile_json, write_profile_json_file, write_separators,
+    };
+    pub(crate) use serde::{Deserialize, Serialize};
+    pub(crate) use std::collections::{BTreeMap, BTreeSet, VecDeque};
+    pub(crate) use std::env;
+    pub(crate) use std::ffi::OsStr;
+    pub(crate) use std::fmt;
+    pub(crate) use std::fs;
+    pub(crate) use std::io::{self, Write};
+    pub(crate) use std::path::{Path, PathBuf};
+    pub(crate) use std::process::{Command, ExitStatus};
+    pub(crate) use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+}
+
+/// Run the command-line or desktop entry point. The binary is a thin wrapper so
+/// the engine and UI are usable as a library (tests, tooling, future hosts).
+pub fn run()
+{
+    cli::main();
+}

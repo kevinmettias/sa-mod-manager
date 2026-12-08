@@ -201,6 +201,13 @@ only appears for GTA SA installs.
 - `workspace/trash.rs` backs `gc` and `mod remove`; pruned state is moved, not
   deleted, and restored explicitly. `workspace/gc.rs` applies count/size/age caps.
 
+## Crate shape
+
+The package builds a library (`src/lib.rs`, crate `sa_mod_manager`) plus a thin
+binary (`src/main.rs`) that calls `sa_mod_manager::run()`. The library holds the
+engine, CLI and UI modules; only `run` is public. Integration tests and future
+hosts can therefore depend on the package without duplicating the entry point.
+
 ## Layer boundaries
 
 `tests/architecture.rs` enforces the boundaries that make extraction possible:
