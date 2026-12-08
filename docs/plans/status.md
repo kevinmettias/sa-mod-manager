@@ -5049,6 +5049,9 @@ added/removed/changed paths. State is cleared when sessions refresh.
 Linked artifacts can be unlinked in the UI with a per-artifact `× provider`
 button, and `saves set show` prints each revision's artifacts and hashes.
 
+Health can also import a runtime/emulator/input-lab/xvpe snapshot directory as
+a new active revision using the provider/format fields above the revision list.
+
 The Health revision list can also link an artifact: enter provider/format in
 the row header, press **Link…** on a revision, and pick the file. The list
 refreshes to show the provider name.

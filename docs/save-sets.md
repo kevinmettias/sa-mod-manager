@@ -164,7 +164,9 @@ and records the provider, format, path and SHA-256. The owning tool keeps the
 path; doctor warns if a linked path disappears, and the experiment record
 carries the artifact hashes (not paths) in its digest. `saves set unlink <set>
 <revision> --provider <kind> --artifact <path>` detaches a link, leaving the
-artifact untouched. The Health revision list shows linked provider names.
+artifact untouched. The Health revision list shows linked provider names. The same provider/format
+fields drive **Import snapshot…**, which imports a directory as a new revision
+(runtime/emulator/input-lab/xvpe) from the UI and makes it active.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

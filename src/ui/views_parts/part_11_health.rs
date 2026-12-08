@@ -138,6 +138,7 @@ impl SanAndreasModUi
             let mut link_artifact: Option<(String, String)> = None;
             let mut unlink_artifact: Option<(String, String, String, std::path::PathBuf)> =
                 None;
+            let mut import_snapshot: Option<String> = None;
             ui.horizontal(|ui| {
                 if ui
                     .button("Refresh")
@@ -238,6 +239,16 @@ impl SanAndreasModUi
                             .hint_text("format")
                             .desired_width(90.0), // literal: allow UI tuning threshold is local to this control
                     );
+                    if ui
+                        .button("Import snapshot…")
+                        .on_hover_text(
+                            "Import a directory as a new revision using the provider above \
+                             (runtime, emulator, input-lab or xvpe)",
+                        )
+                        .clicked()
+                    {
+                        import_snapshot = Some(name.clone());
+                    }
                 });
                 for revision in revisions
                 {
@@ -476,6 +487,10 @@ impl SanAndreasModUi
                     }
                     Err(err) => self.record_error(err),
                 }
+            }
+            if let Some(set) = import_snapshot
+            {
+                self.import_snapshot_from_ui(&set);
             }
             if let Some((set, revision)) = link_artifact
             {
