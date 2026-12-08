@@ -29,6 +29,19 @@ pub(crate) struct ExperimentArtifact
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentSaveMetadata
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) slot: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) money: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) missions: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSet
 {
     pub(crate) name: String,
@@ -42,6 +55,9 @@ pub(crate) struct ExperimentSaveSet
     /// paths stay with the owning tool).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) linked_artifacts: Vec<ExperimentArtifact>,
+    /// Semantic GTA SA save state for the active revision, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) save: Option<ExperimentSaveMetadata>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -124,12 +140,21 @@ pub(crate) fn collect_experiment_record(
                 .cmp(&right.provider)
                 .then_with(|| left.sha256.cmp(&right.sha256))
         });
+        let save = revision
+            .and_then(|revision| revision.save_metadata.as_ref())
+            .map(|metadata| ExperimentSaveMetadata {
+                slot: metadata.slot,
+                name: metadata.name.clone(),
+                money: metadata.money,
+                missions: metadata.missions,
+            });
         return ExperimentSaveSet {
             name,
             active_revision,
             capture_provider: revision.and_then(|revision| revision.capture_provider.clone()),
             capture_format: revision.and_then(|revision| revision.capture_format.clone()),
             linked_artifacts,
+            save,
         };
     });
     let mut mods = Vec::new();
@@ -467,7 +492,11 @@ mod tests
         let root = fixture();
         let live = root.join("live-saves");
         fs::create_dir_all(&live).expect("live saves");
-        fs::write(live.join("GTASAsf1.b"), b"save").expect("save file");
+        fs::write(
+            live.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(7_500, 9),
+        )
+        .expect("save file");
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,
@@ -501,6 +530,9 @@ mod tests
         assert_eq!(set.linked_artifacts.len(), 1);
         assert_eq!(set.linked_artifacts[0].provider, "input-lab");
         assert!(set.linked_artifacts[0].sha256.starts_with("sha256:"));
+        let save = set.save.expect("semantic save metadata");
+        assert_eq!(save.money, Some(7_500));
+        assert_eq!(save.missions, Some(9));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

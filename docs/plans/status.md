@@ -4946,6 +4946,11 @@ machine (checksum ok, v1.00 version dword, name “Ryder”, money and mission
 fields plausible); a synthetic fixture covers the parser. Writing stays out of
 scope.
 
+The experiment record's save-set section now includes the active revision's
+semantic GTA SA save state (slot/name/money/missions); it is informational and
+derived from the revision content, so the identity digest keeps using the
+revision id/hashes rather than the parsed fields.
+
 Game Research Harness artifact: `experiment [profile] [--output path] [--json]`
 (also available as **Export experiment record** / **Verify experiment record**
 in the Health tab)
