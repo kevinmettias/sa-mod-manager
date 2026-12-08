@@ -689,6 +689,7 @@ fn download_to_file(
     output: &Path,
 ) -> Result<(u64, String, Option<bool>), AppError>
 {
+    const MAX_DOWNLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
     if !url.starts_with("https://")
     {
         return Err(AppError::Usage(format!(
@@ -742,6 +743,16 @@ fn download_to_file(
                 "package download redirected away from HTTPS".to_string(),
             ));
         }
+        let limit = expected_size.unwrap_or(MAX_DOWNLOAD_BYTES).min(MAX_DOWNLOAD_BYTES);
+        if let Some(length) = response
+            .header("Content-Length")
+            .and_then(|length| length.parse::<u64>().ok())
+            && length > limit
+        {
+            return Err(AppError::Usage(format!(
+                "package download declares {length} bytes, above the {limit}-byte bound"
+            )));
+        }
         use sha2::Digest;
         let mut reader = response.into_reader();
         let file = fs::File::create(&temporary)?;
@@ -763,6 +774,12 @@ fn download_to_file(
             use std::io::Write;
             writer.write_all(&buffer[..read])?;
             bytes += read as u64;
+            if bytes > limit
+            {
+                return Err(AppError::Usage(format!(
+                    "package download exceeded the {limit}-byte bound"
+                )));
+            }
         }
         use std::io::Write;
         writer.flush()?;

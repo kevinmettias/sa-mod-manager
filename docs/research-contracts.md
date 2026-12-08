@@ -200,7 +200,8 @@ search result into concrete release assets or the Nexus main file, including
 available size/hash and whether a page handoff is required. `storefront fetch`
 streams the selected GitHub asset, or the Nexus main file when the account has a
 direct link, to a new output file over HTTPS, verifies size/hash when supplied,
-and refuses overwrite. A free Nexus account gets an explicit page-handoff error.
+and refuses overwrite. Downloads are bounded (8 GiB, or the declared asset size
+when smaller). A free Nexus account gets an explicit page-handoff error.
 Neither resolve nor fetch imports; the downloaded artifact must still be
 reviewed and imported through normal package analysis.
 
