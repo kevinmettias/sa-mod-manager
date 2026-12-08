@@ -34,13 +34,13 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Build
-        run: cargo build --locked --all-targets
+        run: cargo build --locked --workspace --all-targets
 
       - name: Test
-        run: cargo test --locked --all-targets
+        run: cargo test --locked --workspace --all-targets
 
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D clippy::correctness -A clippy::style -A clippy::complexity
+        run: cargo clippy --locked --workspace --all-targets -- -D clippy::correctness -A clippy::style -A clippy::complexity
 
   release:
     name: Release portable zip
