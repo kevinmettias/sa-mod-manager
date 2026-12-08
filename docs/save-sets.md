@@ -183,17 +183,19 @@ snapshot…**, which imports a directory as a new revision
 (runtime/emulator/input-lab/xvpe) from the UI and makes it active.
 
 Semantic save editing is derived-only. `saves edit <save> --output <new-file>
-[--name TEXT] [--money N]` opens an existing save only when its checksum
-verifies and its untouched bytes round-trip exactly, validates the bounded
-fields, recalculates the additive checksum, writes a new file atomically, then
+[--name TEXT] [--money N]` first validates the fixed block framing (block 0 has
+a fixed size, so block 1's marker must be at its exact position; the player-info
+block must be the unique candidate starting with its size dword), then requires
+an exact checksum and byte-identical untouched round trip, validates the bounded
+fields, recalculates the additive checksum, writes a new file atomically, and
 reopens it and confirms the edited values and the source's unchanged hash. It
 refuses to overwrite an existing output or the source. `saves artifact inspect`
 exposes the same format validation without linking. IMG transformations are the
-same shape: `asset extract` and `asset replace` write derived archives, verify
-that every untouched entry's bytes are preserved, and never open the source for
-writing. `asset verify` reports every structural problem in a VER2 directory —
-out-of-bounds ranges, empty or duplicate names, and overlapping data ranges —
-rather than stopping at the first.
+same shape: `asset extract`, `asset replace` and `asset remove` write derived
+archives, verify that every untouched entry's bytes are preserved, and never
+open the source for writing. `asset verify` reports every structural problem in
+a VER2 directory — out-of-bounds ranges, empty or duplicate names, and
+overlapping data ranges — rather than stopping at the first.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

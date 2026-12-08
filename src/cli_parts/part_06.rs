@@ -959,6 +959,12 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
                 arguments.into_iter().skip(1).collect(),
             );
         }
+        if first == "remove"
+        {
+            return handle_asset_remove_command(
+                arguments.into_iter().skip(1).collect(),
+            );
+        }
     }
     let mut iter = arguments.into_iter();
     let subcommand = iter
@@ -1124,6 +1130,66 @@ fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), AppError>
             report.file
         )));
     }
+    return Ok(());
+}
+
+fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut entry: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("asset remove --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_none()
+                {
+                    path = Some(PathBuf::from(other));
+                }
+                else if entry.is_none()
+                {
+                    entry = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "asset remove takes an IMG path and one entry name",
+                    ));
+                }
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset remove needs an IMG path"))?;
+    let entry = entry.ok_or_else(|| usage_error("asset remove needs an entry name"))?;
+    let output =
+        output.ok_or_else(|| usage_error("asset remove needs --output <new-file>"))?;
+    let report = remove_img_entry(&path, &entry, &output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "removed {} into a derived archive: {} -> {} ({} entries remain)",
+        report.entry, report.source, report.output, report.entries
+    );
     return Ok(());
 }
 

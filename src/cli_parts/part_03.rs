@@ -94,6 +94,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  asset extract <img> <entry> --output <file> [--json]   Extract one VER2 entry (sector padding preserved) to a new file",
     "  asset replace <img> <entry> --payload <file> --output <img> [--json]   Add or replace one VER2 entry in a derived archive; the source is never modified",
     "  asset verify <img> [--json]   Structural VER2 verification (bounds, empty/duplicate names, overlapping ranges); exits nonzero when invalid",
+    "  asset remove <img> <entry> --output <img> [--json]   Remove one VER2 entry into a derived archive; the source is never modified",
     "  package browse [--query TEXT] [--json]   Browse imported packages with release, source, profile membership, compatibility and last update-check state",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",
     "  dev-status [profile] [--refresh] [--json]   List in-place packages (dev links, adopted folders) with current file counts, file-level drift since link and profile state; --refresh re-baselines after a deploy",

@@ -126,6 +126,7 @@ sa-mod-manager saves edit <GTASAsfN.b> --name "Derived" --money 100 --output <ne
 sa-mod-manager saves artifact inspect <trace.toml> --provider input-lab
 sa-mod-manager asset extract <gta3.img> <entry> --output <file>
 sa-mod-manager asset replace <gta3.img> <entry> --payload <file> --output <derived.img>
+sa-mod-manager asset remove <gta3.img> <entry> --output <derived.img>
 sa-mod-manager asset verify <gta3.img>
 sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json

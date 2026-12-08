@@ -14,8 +14,8 @@ const SA_SAVE_BYTES: usize = 0x31800;
 const SA_CHECKSUM_OFFSET: usize = 0x317FC;
 const SA_NAME_BYTES: usize = 100;
 const SA_MONEY_MAX: i64 = 999_999_999;
-#[cfg(test)]
 const BLOCK_0_BYTES: usize = 0x138;
+const BLOCK_1_MARKER: usize = 5 + BLOCK_0_BYTES;
 const BLOCK_15_SIZE: u32 = 0x28;
 
 /// The semantic fields worth carrying on a save revision.
@@ -195,6 +195,72 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     });
 }
 
+/// Validate the framing around the two fields the editor may change. The
+/// checksum proves integrity, not that a field offset was inferred from the
+/// right block: block 0 has a fixed size, so block 1's marker can be checked at
+/// its exact position, and the player-info block must be the unique candidate
+/// whose payload starts with its size dword.
+fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
+{
+    if bytes.len() != SA_SAVE_BYTES || &bytes[..5] != b"BLOCK"
+    {
+        return Err(AppError::Usage(
+            "save does not begin with a BLOCK-framed header".to_string(),
+        ));
+    }
+    if &bytes[BLOCK_1_MARKER..BLOCK_1_MARKER + 5] != b"BLOCK"
+    {
+        return Err(AppError::Usage(format!(
+            "block 1 marker is not at its fixed position {BLOCK_1_MARKER:#x}; refusing to infer offsets from marker scans"
+        )));
+    }
+    let block_0_payload = 5;
+    let name_offset = block_0_payload + 4;
+    if name_offset + SA_NAME_BYTES > BLOCK_1_MARKER
+    {
+        return Err(AppError::Usage(
+            "save name field crosses the fixed block-0 boundary".to_string(),
+        ));
+    }
+    let payloads = block_payload_offsets(bytes);
+    let mut candidates = payloads
+        .iter()
+        .copied()
+        .filter(|start| {
+            *start > BLOCK_1_MARKER
+                && u32_at(bytes, *start) == Some(BLOCK_15_SIZE)
+                && *start + 8 <= SA_CHECKSUM_OFFSET
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_unstable();
+    candidates.dedup();
+    let preferred = payloads
+        .get(15)
+        .copied()
+        .filter(|start| candidates.contains(start));
+    let money_block = match preferred
+    {
+        Some(start) => start,
+        None =>
+        {
+            return match candidates.len()
+            {
+                0 => Err(AppError::Usage(
+                    "save has no player-info block to edit".to_string(),
+                )),
+                1 => Ok((name_offset, candidates[0] + 4)),
+                count =>
+                {
+                    Err(AppError::Usage(format!(
+                        "save has {count} possible player-info blocks; refusing an ambiguous edit"
+                    )))
+                }
+            };
+        }
+    };
+    return Ok((name_offset, money_block + 4));
+}
+
 /// A checksum-valid GTA SA save opened for bounded semantic edits. The bytes
 /// are held in memory; the source file is never written.
 #[derive(Clone, Debug)]
@@ -256,22 +322,8 @@ pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError
             path.display()
         )));
     }
-    let payloads = block_payload_offsets(&bytes);
-    let Some(block_0) = payloads.first().copied() else
-    {
-        return Err(AppError::Usage(format!(
-            "{} has no BLOCK-framed payload to edit",
-            path.display()
-        )));
-    };
-    let name_offset = block_0 + 4;
-    if name_offset + SA_NAME_BYTES > SA_CHECKSUM_OFFSET
-    {
-        return Err(AppError::Usage(format!(
-            "{} has a malformed header block",
-            path.display()
-        )));
-    }
+    let (name_offset, money_offset) = strict_edit_offsets(&bytes)
+        .with_context(|| format!("inspect save framing {}", path.display()))?;
     let raw_name = &bytes[name_offset..name_offset + SA_NAME_BYTES];
     let name_end = raw_name
         .iter()
@@ -290,34 +342,6 @@ pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError
             ))
         })?
         .to_string();
-    let money_block = payloads.get(15).copied().or_else(|| {
-        payloads
-            .iter()
-            .copied()
-            .find(|start| u32_at(&bytes, *start) == Some(BLOCK_15_SIZE))
-    });
-    let Some(money_block) = money_block else
-    {
-        return Err(AppError::Usage(format!(
-            "{} has no player-info block; money cannot be edited safely",
-            path.display()
-        )));
-    };
-    if u32_at(&bytes, money_block) != Some(BLOCK_15_SIZE)
-    {
-        return Err(AppError::Usage(format!(
-            "{} player-info block does not carry the expected size marker",
-            path.display()
-        )));
-    }
-    let money_offset = money_block + 4;
-    if money_offset + 4 > SA_CHECKSUM_OFFSET
-    {
-        return Err(AppError::Usage(format!(
-            "{} has a malformed player-info block",
-            path.display()
-        )));
-    }
     let money = i64::from(u32_at(&bytes, money_offset).unwrap_or_default() as i32);
     let mut round_trip = bytes.clone();
     rewrite_checksum(&mut round_trip);
@@ -687,6 +711,16 @@ mod tests
         let mut same = open_save_document(&source).expect("reopen");
         same.set_name("Other").expect("name");
         assert!(same.write_derived(&source).is_err());
+
+        // Editing refuses a save whose fixed block-1 framing is wrong, even if
+        // a marker scan could still find a later player-info candidate.
+        let mut broken = sample_save(1_000, 1);
+        broken[BLOCK_1_MARKER] = b'X';
+        rewrite_checksum(&mut broken);
+        let broken_path = root.join("broken.b");
+        fs::write(&broken_path, broken).expect("broken save");
+        let error = open_save_document(&broken_path).expect_err("bad framing");
+        assert!(format!("{error}").contains("block 1 marker"), "{error}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
