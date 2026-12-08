@@ -19,6 +19,7 @@ the owner/legal disposition is recorded.
 
 This is a repository split, not a four-crate rename. The product host is an
 XVPE application; this repository becomes an adapter library consumed by it.
+See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
 
 ## Gates
 
