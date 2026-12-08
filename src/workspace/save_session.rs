@@ -124,6 +124,17 @@ impl SessionState
     }
 }
 
+impl SessionState
+{
+    /// `finalized` is terminal; every other forward transition is allowed, so
+    /// recovery can retry a restore or finish a capture without a second state
+    /// table to keep in sync.
+    fn can_transition_to(self, next: Self) -> bool
+    {
+        return self != Self::Finalized || next == Self::Finalized;
+    }
+}
+
 impl SaveSession
 {
     fn session_state(&self) -> Option<SessionState>
@@ -134,6 +145,22 @@ impl SaveSession
     fn is_finalized(&self) -> bool
     {
         return self.session_state() == Some(SessionState::Finalized);
+    }
+
+    /// Move to `next`, refusing to leave the terminal state.
+    fn transition(&mut self, next: SessionState) -> Result<(), AppError>
+    {
+        if let Some(current) = self.session_state()
+            && !current.can_transition_to(next)
+        {
+            return Err(AppError::Tool(format!(
+                "invalid save-session transition {} -> {}",
+                current.as_str(),
+                next.as_str()
+            )));
+        }
+        self.state = next.as_str().to_string();
+        return Ok(());
     }
 }
 
@@ -927,7 +954,7 @@ pub(crate) fn begin_save_session(
             {
                 lock.keep();
                 root_locks.keep();
-                session.state = SessionState::RestoreFailed.as_str().to_string();
+                session.transition(SessionState::RestoreFailed)?;
                 session
                     .notes
                     .push(format!("could not preserve external changes: {err}"));
@@ -952,7 +979,7 @@ pub(crate) fn begin_save_session(
     {
         Ok(files) =>
         {
-            session.state = SessionState::Materialized.as_str().to_string();
+            session.transition(SessionState::Materialized)?;
             session.updated_unix = unix_now();
             session
                 .notes
@@ -1073,7 +1100,7 @@ pub(crate) fn end_save_session(
     // restoration must be recognized as "progress already captured", not as a
     // new mixture to capture.
     session.result_revision = Some(captured.id.clone());
-    session.state = SessionState::Captured.as_str().to_string();
+    session.transition(SessionState::Captured)?;
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
 
@@ -1081,7 +1108,7 @@ pub(crate) fn end_save_session(
     let live_restored = !keep_live;
     if live_restored
     {
-        session.state = SessionState::Restoring.as_str().to_string();
+        session.transition(SessionState::Restoring)?;
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
         for (index, root) in session.roots.iter().enumerate()
@@ -1100,7 +1127,7 @@ pub(crate) fn end_save_session(
                 Ok(files) => restored_files += files,
                 Err(err) =>
                 {
-                    session.state = SessionState::RestoreFailed.as_str().to_string();
+                    session.transition(SessionState::RestoreFailed)?;
                     session
                         .notes
                         .push(format!("restore failed: {err}"));
@@ -1137,7 +1164,7 @@ pub(crate) fn end_save_session(
     });
     write_save_set_index(game_root, &index)?;
 
-    session.state = SessionState::Finalized.as_str().to_string();
+    session.transition(SessionState::Finalized)?;
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
     let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
@@ -1198,7 +1225,7 @@ pub(crate) fn recover_save_sessions(
         };
         if !pre_directory.is_dir()
         {
-            session.state = SessionState::Finalized.as_str().to_string();
+            session.transition(SessionState::Finalized)?;
             session
                 .notes
                 .push("recovery found no pre-session snapshot".to_string());
@@ -1254,7 +1281,7 @@ pub(crate) fn recover_save_sessions(
                 {
                     report.recovered_revision = Some(captured.id.clone());
                     session.result_revision = Some(captured.id.clone());
-                    session.state = SessionState::Captured.as_str().to_string();
+                    session.transition(SessionState::Captured)?;
                     session.updated_unix = unix_now();
                     session
                         .notes
@@ -1284,7 +1311,7 @@ pub(crate) fn recover_save_sessions(
             ));
             write_session(game_root, &session)?;
         }
-        session.state = SessionState::Restoring.as_str().to_string();
+        session.transition(SessionState::Restoring)?;
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
         let mut restored = 0usize;
@@ -1308,7 +1335,7 @@ pub(crate) fn recover_save_sessions(
         }
         if let Some(err) = restore_error
         {
-            session.state = SessionState::RestoreFailed.as_str().to_string();
+            session.transition(SessionState::RestoreFailed)?;
             session.notes.push(format!("recovery restore failed: {err}"));
             write_session(game_root, &session)?;
             report
@@ -1320,7 +1347,7 @@ pub(crate) fn recover_save_sessions(
         let mut index = read_save_set_index(game_root, &session.save_set)?;
         index.last_live = Some(pre_manifests);
         write_save_set_index(game_root, &index)?;
-        session.state = SessionState::Finalized.as_str().to_string();
+        session.transition(SessionState::Finalized)?;
         session.updated_unix = unix_now();
         session.notes.push(format!(
             "recovered: restored the pre-session live saves ({} file(s))",
@@ -1681,6 +1708,19 @@ mod tests
             "progress written before the crash is captured"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_finalized_session_cannot_transition_again()
+    {
+        let (root, live) = fixture();
+        let mut record = session_record(&root, "s", &live, "finalized");
+        assert!(record
+            .transition(SessionState::Captured)
+            .is_err());
+        assert!(record.transition(SessionState::Finalized).is_ok());
+        assert_eq!(record.state, "finalized");
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]

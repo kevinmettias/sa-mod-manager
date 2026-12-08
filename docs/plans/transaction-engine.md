@@ -69,12 +69,13 @@ covered by tests, so they are the stable base to extract.
 2. **[done]** Add `Journal<T>` (typed, atomic whole-record write/read with a
    lifecycle label) and convert update batches and save sessions to it. The
    batch outline before mutation and the per-item rewrites keep their format.
-3. **[partial]** A typed save-session state vocabulary is implemented:
-   `SessionState` parses every durable state (including the older `restored`),
-   maps back to the on-disk string, and drives `is_finalized`, the recovery
-   match and the state assignments instead of scattered string comparisons.
-   Explicit transition validation and moving the table-driven recovery matrix
-   next to the module remain.
+3. **[done for save sessions]** A typed save-session state vocabulary is
+   implemented: `SessionState` parses every durable state (including the older
+   `restored`), maps back to the on-disk string, drives `is_finalized` and the
+   recovery branch, and all assignments go through `transition()`, which refuses
+   to leave the terminal `finalized` state. The table-driven recovery matrix
+   stays in the save-session tests for now; it moves next to the shared module
+   when the vocabulary itself moves.
 4. Convert bootstrap installs; then native deployment, whose journals also
    carry file backups.
 5. Only then consider moving the generalized pieces to XVPE.
