@@ -255,6 +255,7 @@ mod prelude
         list_save_snapshots,
         record_current_saves, restore_save_snapshot, set_profile_save_policy,
         collect_state_report, render_state_report_markdown,
+        collect_provenance_report, render_provenance_markdown,
         profile_manifest_hash, verify_library,
         set_profile_mod_activation, set_profile_mod_order, set_profile_mod_order_list,
         set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,

@@ -1392,6 +1392,23 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
                 render_state_report_markdown(&report)
             }
         }
+        "provenance" =>
+        {
+            if profile.is_some()
+            {
+                return Err(usage_error("report provenance takes no profile"));
+            }
+            let report = collect_provenance_report(&game_root)?;
+            if json
+            {
+                serde_json::to_string_pretty(&report)
+                    .map_err(|err| AppError::Tool(format!("serialize provenance: {err}")))?
+            }
+            else
+            {
+                render_provenance_markdown(&report)
+            }
+        }
         "gate" =>
         {
             let profile_name = profile
@@ -1410,7 +1427,7 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         other => {
             return Err(AppError::Usage(format!(
-                "unknown report subcommand `{other}`; expected state or gate"
+                "unknown report subcommand `{other}`; expected state, provenance or gate"
             )));
         }
     };

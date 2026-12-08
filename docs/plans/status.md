@@ -4930,6 +4930,12 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+Library provenance is one report: `report provenance [--json] [--output path]`
+lists each imported mod's package, shape/review, profiles, release version,
+update source (kind/URL/confirmation/evidence), update policy, source-tree and
+archive hashes, import file/byte counts, captured-version count and latest key.
+Validated read-only against the live SA library.
+
 Save revisions now carry semantic metadata from a checksum-valid GTA SA save at
 capture/import time (slot, name, money, mission count); `saves set show` and the
 Health revision list display it. Invalid saves add nothing. Tested with the
