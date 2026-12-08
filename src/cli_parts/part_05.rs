@@ -2132,12 +2132,20 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
             for session in sessions
             {
                 println!(
-                    "{} {} set={} revision={} state={}",
+                    "{} {} set={} revision={} state={}{}",
                     session.session_id,
                     session.backend,
                     session.save_set,
                     session.revision,
-                    session.state
+                    session.state,
+                    session
+                        .result_diff
+                        .as_ref()
+                        .map(|diff| format!(
+                            " +{} ~{} -{} save file(s)",
+                            diff.added, diff.changed, diff.removed
+                        ))
+                        .unwrap_or_default()
                 );
             }
             Ok(())

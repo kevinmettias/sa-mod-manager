@@ -75,6 +75,9 @@ pub(crate) struct SaveSession
     pub(crate) external_changes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) result_revision: Option<String>,
+    /// What the captured progress changed relative to the launched revision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) result_diff: Option<SaveSessionDiff>,
     /// The revision id recorded before capturing, so a crash between the
     /// revision write and this journal's result update adopts that revision on
     /// recovery instead of creating a duplicate.
@@ -172,7 +175,7 @@ impl SaveSession
 }
 
 /// What the session's capture changed relative to the revision it launched.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct SaveSessionDiff
 {
     pub(crate) added: usize,
@@ -949,6 +952,7 @@ pub(crate) fn begin_save_session(
         cloud_sync,
         external_changes: external_changes.clone(),
         result_revision: None,
+        result_diff: None,
         pending_capture_id: None,
         notes: warnings,
     };
@@ -1142,6 +1146,8 @@ pub(crate) fn end_save_session(
     // Persist the capture before touching live saves: an interruption during
     // restoration must be recognized as "progress already captured", not as a
     // new mixture to capture.
+    let save_diff = captured_diff(game_root, &session, &captured.id);
+    session.result_diff = save_diff.clone();
     session.result_revision = Some(captured.id.clone());
     session.transition(SessionState::Captured)?;
     session.updated_unix = unix_now();
@@ -1213,19 +1219,6 @@ pub(crate) fn end_save_session(
     write_session(game_root, &session)?;
     let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
     release_root_locks(game_root, &session);
-    let save_diff = diff_save_revisions(
-        game_root,
-        &session.save_set,
-        &session.revision,
-        &captured.id,
-    )
-    .ok()
-    .map(|diff| SaveSessionDiff {
-        added: diff.added_files,
-        removed: diff.removed_files,
-        changed: diff.changed_files,
-        unchanged: diff.unchanged_files,
-    });
     return Ok(SaveSessionEnd {
         session_id,
         save_set: session.save_set,
@@ -1314,6 +1307,11 @@ pub(crate) fn recover_save_sessions(
             );
         if already_captured
         {
+            if session.result_diff.is_none()
+                && let Some(revision) = session.result_revision.as_deref()
+            {
+                session.result_diff = captured_diff(game_root, &session, revision);
+            }
             report.recovered_revision = session.result_revision.clone();
             session.notes.push(format!(
                 "progress was already captured as {}; completing the restore",
@@ -1355,6 +1353,7 @@ pub(crate) fn recover_save_sessions(
                 Ok(captured) =>
                 {
                     report.recovered_revision = Some(captured.id.clone());
+                    session.result_diff = captured_diff(game_root, &session, &captured.id);
                     session.result_revision = Some(captured.id.clone());
                     session.transition(SessionState::Captured)?;
                     session.updated_unix = unix_now();
@@ -1438,6 +1437,29 @@ pub(crate) fn recover_save_sessions(
     return Ok(reports);
 }
 
+/// The manifest diff between the revision a session launched and the revision
+/// it captured. Absent when either revision is no longer available.
+fn captured_diff(
+    game_root: &Path,
+    session: &SaveSession,
+    captured_revision: &str,
+) -> Option<SaveSessionDiff>
+{
+    return diff_save_revisions(
+        game_root,
+        &session.save_set,
+        &session.revision,
+        captured_revision,
+    )
+    .ok()
+    .map(|diff| SaveSessionDiff {
+        added: diff.added_files,
+        removed: diff.removed_files,
+        changed: diff.changed_files,
+        unchanged: diff.unchanged_files,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -1509,6 +1531,11 @@ mod tests
         assert_eq!(diff.changed, 1, "the written save changed");
         assert_eq!(diff.added, 0);
         assert_eq!(diff.removed, 0);
+        let stored = read_session(&root, &session.session_id).expect("read finalized");
+        assert!(
+            stored.result_diff.is_some(),
+            "the progress summary is part of the session history"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -1630,6 +1657,7 @@ mod tests
             cloud_sync: false,
             external_changes: Vec::new(),
             result_revision: None,
+            result_diff: None,
             pending_capture_id: None,
             notes: Vec::new(),
         };

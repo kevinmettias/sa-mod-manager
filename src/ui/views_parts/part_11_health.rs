@@ -295,8 +295,18 @@ impl SanAndreasModUi
             for session in sessions.iter().take(8)
             {
                 ui.weak(format!(
-                    "{}  set={}  state={}",
-                    session.session_id, session.save_set, session.state
+                    "{}  set={}  state={}{}",
+                    session.session_id,
+                    session.save_set,
+                    session.state,
+                    session
+                        .result_diff
+                        .as_ref()
+                        .map(|diff| format!(
+                            "  +{} ~{} -{} save file(s)",
+                            diff.added, diff.changed, diff.removed
+                        ))
+                        .unwrap_or_default()
                 ));
             }
             if refresh

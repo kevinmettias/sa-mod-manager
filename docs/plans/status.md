@@ -4800,8 +4800,11 @@ stay unchecked. Tested for match and mismatch.
 
 Managed-session end now reports a `save_diff` (added/changed/removed/unchanged
 files) between the launched revision and the captured progress, in the CLI,
-JSON environment-launch output and the UI launch status. Tested by writing a
-save during a session and asserting one changed file.
+JSON environment-launch output and the UI launch status. The diff is persisted
+as `result_diff` on the session journal, computed for normal end and for both
+recovery paths, so session history (CLI list and Health) shows past progress.
+Tested by writing a save during a session, asserting one changed file and the
+stored summary.
 
 Save-session capture is now idempotent across a crash: the session journals a
 `pending_capture_id` before the revision is written, and recovery adopts that
