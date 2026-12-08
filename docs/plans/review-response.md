@@ -94,7 +94,7 @@ what is unimplemented versus owner-dependent.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | In-game/machine-state instrumentation beyond the cooperative external `runtime-hook`; engine-modernization implementation (research scope is in `docs/plans/engine-modernization.md`). The storefront now covers local browse/install, GitHub/Nexus search, resolve, verified fetch and typed acquire; permanent deployment, update/rollback/import/patch operations are wrapped. |
+| Unimplemented functionality | In-game/machine-state instrumentation beyond the cooperative external `runtime-hook`; engine-modernization implementation (research scope is in `docs/plans/engine-modernization.md`). The storefront covers local browse/install, GitHub/Nexus search, resolve, verified fetch, acquire, and a persisted catalog; permanent deployment and update/rollback/import/patch operations are wrapped. |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
