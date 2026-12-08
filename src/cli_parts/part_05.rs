@@ -1801,6 +1801,30 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                             .join(", ")
                     );
                 }
+                if let Some(metadata) = &revision.save_metadata
+                {
+                    println!(
+                        "    save: {}{}{}{}",
+                        metadata
+                            .name
+                            .as_deref()
+                            .map(|name| format!("{name}, "))
+                            .unwrap_or_default(),
+                        metadata
+                            .money
+                            .map(|money| format!("${money}, "))
+                            .unwrap_or_default(),
+                        metadata
+                            .missions
+                            .map(|missions| format!("{missions} mission(s)"))
+                            .unwrap_or_default(),
+                        if metadata.checksum_ok {
+                            ""
+                        } else {
+                            " (checksum mismatch)"
+                        }
+                    );
+                }
             }
             Ok(())
         }

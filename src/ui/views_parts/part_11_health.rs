@@ -236,7 +236,7 @@ impl SanAndreasModUi
                         ui.radio_value(&mut self.save_diff_from, Some(revision.id.clone()), "");
                         ui.radio_value(&mut self.save_diff_to, Some(revision.id.clone()), "");
                         ui.label(format!(
-                            "{} {} [{}] {}{}{}",
+                            "{} {} [{}] {}{}{}{}",
                             revision.id,
                             revision.reason,
                             revision.source,
@@ -268,7 +268,22 @@ impl SanAndreasModUi
                                         .collect::<Vec<_>>()
                                         .join(", ")
                                 )
-                            }
+                            },
+                            revision
+                                .save_metadata
+                                .as_ref()
+                                .map(|metadata| format!(
+                                    " · {}{}",
+                                    metadata
+                                        .money
+                                        .map(|money| format!("${money} "))
+                                        .unwrap_or_default(),
+                                    metadata
+                                        .missions
+                                        .map(|missions| format!("{missions} mission(s)"))
+                                        .unwrap_or_default()
+                                ))
+                                .unwrap_or_default()
                         ));
                         if ui
                             .small_button("Link…")

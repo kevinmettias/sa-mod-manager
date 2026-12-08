@@ -32,7 +32,11 @@ Each revision records per-root manifests (relative path, SHA-256, bytes) and may
 carry a user milestone `label` and `tags` (`saves set label`). File content is
 stored once by SHA-256 in the shared object store, so identical saves across
 revisions and sets are deduplicated; a revision written by an older build keeps
-its `roots/` copies and is still materialized. `saves set gc [--dry-run]` moves
+its `roots/` copies and is still materialized. When a captured/imported root
+contains a checksum-valid GTA SA save, the revision also stores its semantic
+metadata (slot, name, money, mission count) and both `saves set show` and the
+Health revision list display it; invalid/edited saves are never guessed at.
+`saves set gc [--dry-run]` moves
 unreferenced objects to the manager trash, and also moves revision directories
 that have no index entry (an interrupted capture) once their files are older
 than a day; fresh ones may belong to a live writer. Materializing a revision verifies

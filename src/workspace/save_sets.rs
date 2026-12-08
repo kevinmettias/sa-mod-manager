@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use super::save_inspect::{SaveMetadata, inspect_save_metadata};
 use super::snapshot_age::{tree_bytes, tree_is_stale};
 use std::time::{Duration, SystemTime};
 
@@ -75,6 +76,9 @@ pub(crate) struct SaveSetRevision
     /// The manager records provenance but does not copy the artifact.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) linked_artifacts: Vec<LinkedArtifact>,
+    /// Semantic fields read from a checksum-valid GTA SA save at capture time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) save_metadata: Option<SaveMetadata>,
     pub(crate) roots: Vec<SaveRootManifest>,
     pub(crate) file_count: usize,
     pub(crate) total_bytes: u64,
@@ -624,6 +628,36 @@ fn store_revision(
     return Ok(());
 }
 
+/// Read semantic metadata from a checksum-valid GTA SA save in the captured
+/// roots. Other games/formats yield `None`, so no guessed values enter history.
+fn save_metadata_from_roots(roots: &[SaveRootSource<'_>]) -> Option<SaveMetadata>
+{
+    for root in roots
+    {
+        let Ok(files) = collect_files_recursive(root.path)
+        else
+        {
+            continue;
+        };
+        for file in files
+        {
+            let name = file
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if !name.starts_with("GTASAsf") || !name.ends_with(".b")
+            {
+                continue;
+            }
+            if let Some(metadata) = inspect_save_metadata(&file)
+            {
+                return Some(metadata);
+            }
+        }
+    }
+    return None;
+}
+
 fn revision_from_roots(
     roots: &[SaveRootManifest],
     reason: &str,
@@ -644,6 +678,7 @@ fn revision_from_roots(
         capture_provider: Some("save-file".to_string()),
         capture_format: None,
         linked_artifacts: Vec::new(),
+        save_metadata: None,
         roots: roots.to_vec(),
         file_count,
         total_bytes,
@@ -696,12 +731,13 @@ pub(crate) fn create_save_set(
         {
             origin = "live";
             let manifests = manifest_for_roots(roots)?;
-            let revision = revision_from_roots(
+            let mut revision = revision_from_roots(
                 &manifests,
                 "created from live saves",
                 "live",
                 None,
             );
+            revision.save_metadata = save_metadata_from_roots(roots);
             store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
             index.active = Some(revision.id.clone());
             index.revisions.push(revision);
@@ -869,6 +905,7 @@ pub(crate) fn capture_save_set_with_options(
         }
     }
     let mut revision = revision_from_roots(&manifests, reason, source, parent);
+    revision.save_metadata = save_metadata_from_roots(roots);
     if let Some(id) = options.revision_id
     {
         let id = safe_name(id);
@@ -934,6 +971,7 @@ pub(crate) fn import_save_revision(
         request.source_label,
         parent,
     );
+    revision.save_metadata = save_metadata_from_roots(&roots);
     if let Some(label) = request
         .label
         .map(str::trim)
@@ -1976,6 +2014,34 @@ mod tests
             matches!(error, AppError::Usage(ref message) if message.contains("unknown capture provider")),
             "{error}"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn captures_semantic_metadata_from_a_valid_save()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        fs::create_dir_all(&live).expect("live");
+        fs::write(
+            live.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(5_000, 12),
+        )
+        .expect("save file");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "main").expect("index");
+        let metadata = index.revisions[0]
+            .save_metadata
+            .as_ref()
+            .expect("save metadata");
+        assert!(metadata.checksum_ok);
+        assert_eq!(metadata.money, Some(5_000));
+        assert_eq!(metadata.missions, Some(12));
+        assert_eq!(metadata.slot, Some(2));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

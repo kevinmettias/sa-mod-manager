@@ -4930,6 +4930,11 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+Save revisions now carry semantic metadata from a checksum-valid GTA SA save at
+capture/import time (slot, name, money, mission count); `saves set show` and the
+Health revision list display it. Invalid saves add nothing. Tested with the
+synthetic valid save.
+
 Semantic save inspection (first slice): `saves inspect <file> [--json]` reads a
 GTA SA save read-only — 0x31800 size check, additive checksum, slot, version,
 name, money (block 15), mission count and on-mission variable address (block 1)

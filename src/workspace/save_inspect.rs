@@ -13,6 +13,21 @@ const SA_CHECKSUM_OFFSET: usize = 0x317FC;
 const BLOCK_0_BYTES: usize = 0x138;
 const BLOCK_15_SIZE: u32 = 0x28;
 
+/// The semantic fields worth carrying on a save revision.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SaveMetadata
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) slot: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) money: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) missions: Option<u32>,
+    pub(crate) checksum_ok: bool,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaSaveInfo
 {
@@ -173,6 +188,61 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
         on_mission_address,
         confidence,
     });
+}
+
+/// Metadata for a save file that verifies; `None` for anything that is not a
+/// checksum-valid SA save, so history never records guessed values.
+pub(crate) fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
+{
+    let info = inspect_save_file(path).ok()?;
+    if !info.checksum_ok
+    {
+        return None;
+    }
+    return Some(SaveMetadata {
+        slot: info.slot,
+        name: info.save_name,
+        money: info.money,
+        missions: info.mission_count,
+        checksum_ok: info.checksum_ok,
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn sample_save_bytes(money: i32, missions: u32) -> Vec<u8>
+{
+    let mut bytes = vec![0u8; SA_SAVE_BYTES];
+    let write_block = |bytes: &mut Vec<u8>, offset: usize, payload: &[u8]| {
+        bytes[offset..offset + 5].copy_from_slice(b"BLOCK");
+        let start = offset + 5;
+        bytes[start..start + payload.len()].copy_from_slice(payload);
+        return start;
+    };
+    let mut header = vec![0u8; BLOCK_0_BYTES];
+    header[..4].copy_from_slice(&1u32.to_le_bytes());
+    header[4..8].copy_from_slice(b"TEST");
+    write_block(&mut bytes, 0, &header);
+    let block_1 = 5 + BLOCK_0_BYTES;
+    let mut script = vec![0u8; 4 + 0x0900];
+    script[..4].copy_from_slice(&0u32.to_le_bytes());
+    script[4 + 0x0578..4 + 0x057C].copy_from_slice(&0u32.to_le_bytes());
+    script[4 + 0x08FA..4 + 0x08FE].copy_from_slice(&missions.to_le_bytes());
+    write_block(&mut bytes, block_1, &script);
+    let mut offset = block_1 + 5 + script.len();
+    for _ in 2..15
+    {
+        write_block(&mut bytes, offset, &[0u8; 8]);
+        offset += 5 + 8;
+    }
+    let mut player = vec![0u8; 0x2C];
+    player[..4].copy_from_slice(&BLOCK_15_SIZE.to_le_bytes());
+    player[4..8].copy_from_slice(&money.to_le_bytes());
+    write_block(&mut bytes, offset, &player);
+    let sum = bytes[..SA_CHECKSUM_OFFSET]
+        .iter()
+        .fold(0u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
+    bytes[SA_CHECKSUM_OFFSET..].copy_from_slice(&sum.to_le_bytes());
+    return bytes;
 }
 
 #[cfg(test)]
