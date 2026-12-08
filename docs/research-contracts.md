@@ -158,13 +158,14 @@ Consequential package actions expose the same phases to humans and AI:
    recomputes to the same digest.
 7. **Verification** — re-read the durable batch and record the terminal status.
 
-Update apply, batch rollback and library import implement this lifecycle.
-`operation list` enumerates recorded operations newest-first (states, targets,
-authorization digests), so a caller can resume an authorization without knowing a
-generated id. A typed import binds the package content identity and the exact
-analyzed plan; it does not deploy to the game. Permanent deployment and
-storefront actions are not yet wrapped; they must not claim the lifecycle until
-they do.
+Update apply, batch rollback, library import and profile patch implement this
+lifecycle. `operation list` enumerates recorded operations newest-first
+(states, targets, authorization digests), so a caller can resume an
+authorization without knowing a generated id. A typed import binds the package
+content identity and the exact analyzed plan; a typed patch binds the whole
+profile document and the validated operation list, previews the target file and
+verifies the exact written tail. Permanent deployment and network storefront
+actions are not yet wrapped; they must not claim the lifecycle until they do.
 
 ## Package discovery
 

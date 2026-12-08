@@ -137,6 +137,8 @@ sa-mod-manager experiment results --file <results.json>
 sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation list --json
 sa-mod-manager operation propose-import <package> --json
+sa-mod-manager operation propose-patch <profile> <target> --file <patch.json>
+sa-mod-manager operation apply-patch <op-id>
 sa-mod-manager import <package> --operation <op-id>
 sa-mod-manager operation propose-rollback <batch-id> --json
 sa-mod-manager operation authorize <op-id> --digest <digest>
