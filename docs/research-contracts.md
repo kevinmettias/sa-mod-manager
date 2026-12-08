@@ -195,6 +195,12 @@ reports name, summary, version, author, downloads and update time. Both are
 external candidates, not verified installable packages; a release must still be
 downloaded, reviewed and imported through the normal analysis path.
 
+`storefront resolve --github owner/repo` or `--nexus DOMAIN MOD-ID` turns a
+search result into concrete release assets or the Nexus main file, including
+available size/hash and whether a page handoff is required. It does not download
+or import; the selected artifact still needs review and normal package
+analysis.
+
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.
