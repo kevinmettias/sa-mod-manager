@@ -1664,8 +1664,23 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("active: {}", index.active.as_deref().unwrap_or("(none)"));
             for revision in &index.revisions
             {
+                let provider = revision
+                    .capture_provider
+                    .as_deref()
+                    .filter(|provider| *provider != "save-file")
+                    .map(|provider| {
+                        format!(
+                            " via {provider}{}",
+                            revision
+                                .capture_format
+                                .as_deref()
+                                .map(|format| format!(" ({format})"))
+                                .unwrap_or_default()
+                        )
+                    })
+                    .unwrap_or_default();
                 println!(
-                    "  {} {} [{}] {} file(s) {}{}{}",
+                    "  {} {} [{}] {} file(s) {}{}{}{}{}",
                     revision.id,
                     revision.reason,
                     revision.source,
@@ -1683,7 +1698,13 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                     else
                     {
                         format!(" [{}]", revision.tags.join(", "))
-                    }
+                    },
+                    provider,
+                    revision
+                        .parent
+                        .as_deref()
+                        .map(|parent| format!(" parent {parent}"))
+                        .unwrap_or_default()
                 );
             }
             Ok(())
