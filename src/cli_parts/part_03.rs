@@ -29,6 +29,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  update apply <plan-id> --yes [--operation op-id] [--archive id=path]... [--no-redeploy] [--stop-on-error|--continue-on-error] [--json]   Apply local archives under existing mod ids and record a batch; --operation requires a typed authorization and records execution/verification",
     "  operation propose-update <plan-id> [--json]   Create a typed proposal with an authorization digest over the exact plan",
     "  operation propose-import <package> [--as-id ID] [--all-options] [--json]   Create a typed library-import proposal bound to the package identity and analyzed plan",
+    "  operation propose-deploy <package> [--all-options] [--json]   Create a typed permanent-deployment proposal bound to the package identity and analyzed plan",
     "  operation propose-patch <profile> <target> --file <patch.json> [--json]   Propose validated profile line/key patches with a preview and digest",
     "  operation apply-patch <op-id> [--json]   Apply an authorized patch proposal and verify the written profile",
     "  operation list [--json]   List recorded operations, newest first, with states and authorization digests",
@@ -141,7 +142,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  analyze <archive-or-folder>      Detect install roots, options, risks, and compatibility hints
                                   (--deep also inspects nested archives)",
     "  dry-install <package> [options]  Build a no-write install plan",
-    "  install <package> --permanent [--force]   Apply plan with backups and a journal",
+    "  install <package> --permanent [--force] [--operation op-id]   Apply plan with backups and a journal; --operation requires a typed deployment authorization",
     "  config-new <package> [options]   Write human-editable mod JSON config",
     "  import-batch <folder> [options]   Import every .zip/.7z/.rar/.wrap in a folder serially; failures are reported and the batch continues",
     "  import <package> [options]       Pre-extract package into library and write mod JSON (--all-options selects option groups; --refresh-roots adopts planner-corrected roots; --as-id reuses an existing mod id; --operation requires a typed authorization; --dry-run previews the plan without extracting or writing)",

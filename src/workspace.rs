@@ -192,6 +192,7 @@ pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
     import_package_with_options, import_package_with_options_as,
     import_package_with_options_as_preserving_capture, preview_import,
+    preview_import_operation,
     read_import_manifest, target_template,
 };
 pub(crate) use instances::{
@@ -252,10 +253,11 @@ pub(crate) use update_apply::{
 };
 pub(crate) use operation::{
     apply_patch_operation, authorize_operation, begin_operation_execution,
-    finish_operation_execution, list_operations, propose_import_operation,
-    propose_patch_operation, propose_rollback_operation, propose_update_operation,
-    read_operation, record_operation_verification, require_authorized_import,
-    require_authorized_patch, require_authorized_rollback, require_authorized_update,
+    finish_operation_execution, list_operations, propose_deploy_operation,
+    propose_import_operation, propose_patch_operation, propose_rollback_operation,
+    propose_update_operation, read_operation, record_operation_verification,
+    require_authorized_deploy, require_authorized_import, require_authorized_patch,
+    require_authorized_rollback, require_authorized_update,
 };
 pub(crate) use update_check::{
     UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,

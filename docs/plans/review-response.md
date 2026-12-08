@@ -94,15 +94,15 @@ what is unimplemented versus owner-dependent.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | Deeper network storefront catalog/provider integration beyond local browsing and GitHub repository search; typed permanent-deployment operations (update, rollback, import and profile patch are wrapped); per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
+| Unimplemented functionality | Deeper network storefront catalog/provider integration beyond local browsing and GitHub repository search; per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
 
 - Deeper network storefront discovery beyond the local `storefront browse`
   provider, installed-package/update indexes and GitHub repository search. The
-  typed lifecycle covers update apply, batch rollback, library import and profile
-  patches; permanent deployment and a catalog-backed storefront remain.
+  typed lifecycle covers update apply, batch rollback, library import, permanent
+  deployment and profile patches; a catalog-backed storefront remains.
 - Actual canonical XVPE dependency adoption: the local primitives are renamed and
   documented in `docs/plans/xvpe-integration.md`, but the canonical contracts are
   workspace-only and changing content-identity semantics is a data migration.
@@ -140,6 +140,8 @@ sa-mod-manager experiment results --file <results.json>
 sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation list --json
 sa-mod-manager operation propose-import <package> --json
+sa-mod-manager operation propose-deploy <package> --json
+sa-mod-manager install <package> --permanent --operation <op-id>
 sa-mod-manager operation propose-patch <profile> <target> --file <patch.json>
 sa-mod-manager operation apply-patch <op-id>
 sa-mod-manager import <package> --operation <op-id>

@@ -416,10 +416,37 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let force = arguments.iter().any(|arg| arg == "--force");
     let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
     arguments.retain(|arg| arg != "--permanent" && arg != "--force" && arg != "--all-options");
+    let mut operation_id: Option<String> = None;
+    let mut filtered: Vec<String> = Vec::new();
+    let mut operation_iter = arguments.into_iter();
+    while let Some(argument) = operation_iter.next()
+    {
+        if argument == "--operation"
+        {
+            let Some(value) = operation_iter.next()
+            else
+            {
+                return Err(usage_error("--operation needs an operation id"));
+            };
+            operation_id = Some(value);
+            continue;
+        }
+        filtered.push(argument);
+    }
+    arguments = filtered;
     if !permanent
     {
         return Err(usage_error(
             "install writes permanently; pass --permanent or use import/profile/prepare-run",
+        ));
+    }
+    if operation_id.is_some()
+        && arguments
+            .iter()
+            .any(|argument| argument == INCLUDE_FLAG || argument == EXCLUDE_FLAG)
+    {
+        return Err(usage_error(
+            "install --operation cannot combine with --include/--exclude; the operation binds the analyzed plan",
         ));
     }
     let mut cursor = CliArguments::new(arguments);
@@ -450,8 +477,92 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let mut plan = build_install_plan(&report, &options);
     sort_operations_for_apply(&mut plan);
-    apply_install_plan_with_overrides(&package_path, &plan, &preflight_overrides)?;
-    return write_package_manifest(&report, &plan);
+    let authorized_digest = if let Some(operation_id) = &operation_id
+    {
+        let operation = require_authorized_deploy(
+            &options.game_root,
+            operation_id,
+            &package_path,
+            include_all_options,
+        )?;
+        let digest = operation
+            .proposal
+            .as_ref()
+            .map(|proposal| proposal.plan_digest.clone());
+        begin_operation_execution(&options.game_root, operation_id)?;
+        digest
+    }
+    else
+    {
+        None
+    };
+    let result = apply_install_plan_with_overrides(
+        &package_path,
+        &plan,
+        &preflight_overrides,
+    )
+    .and_then(|_| write_package_manifest(&report, &plan));
+    if let Some(operation_id) = &operation_id
+    {
+        match &result
+        {
+            Ok(()) =>
+            {
+                let current = preview_import_operation(
+                    &package_path,
+                    &options.game_root,
+                    include_all_options,
+                    None,
+                )
+                .ok()
+                .map(|preview| preview.plan_digest);
+                let verified = current.is_some() && current == authorized_digest;
+                let _ = finish_operation_execution(
+                    &options.game_root,
+                    operation_id,
+                    false,
+                    format!(
+                        "permanent deployment of `{}` completed",
+                        plan.package_id
+                    ),
+                    vec![format!("{} planned operation(s)", plan.operations.len())],
+                );
+                let _ = record_operation_verification(
+                    &options.game_root,
+                    operation_id,
+                    verified,
+                    if verified
+                    {
+                        "the package plan is unchanged after deployment"
+                            .to_string()
+                    }
+                    else
+                    {
+                        "the package plan could not be re-verified".to_string()
+                    },
+                    Vec::new(),
+                );
+            }
+            Err(err) =>
+            {
+                let _ = finish_operation_execution(
+                    &options.game_root,
+                    operation_id,
+                    true,
+                    format!("permanent deployment failed: {err}"),
+                    vec![format!("{err}")],
+                );
+                let _ = record_operation_verification(
+                    &options.game_root,
+                    operation_id,
+                    false,
+                    "deployment did not complete".to_string(),
+                    Vec::new(),
+                );
+            }
+        }
+    }
+    return result;
 }
 
 fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>

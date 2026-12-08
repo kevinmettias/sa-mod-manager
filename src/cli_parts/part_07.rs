@@ -182,7 +182,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter.next().ok_or_else(|| {
         usage_error(
-            "operation needs a subcommand: propose-update, propose-rollback, propose-import, propose-patch, apply-patch, list, authorize or show",
+            "operation needs a subcommand: propose-update, propose-rollback, propose-import, propose-deploy, propose-patch, apply-patch, list, authorize or show",
         )
     })?;
     let mut game_root = default_game_root_path();
@@ -398,6 +398,38 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
             }
         }
+        "propose-deploy" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error(
+                    "operation propose-deploy needs one package path",
+                ));
+            }
+            let report = propose_deploy_operation(
+                &game_root,
+                Path::new(&positional[0]),
+                include_all_options,
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            let operation = &report.operation;
+            println!("operation: {}", operation.id);
+            println!("state: {:?}", operation.state);
+            println!("record: {}", report.path);
+            if let Some(proposal) = &operation.proposal
+            {
+                println!("authorization digest: {}", proposal.authorization_digest);
+                println!("plan digest: {}", proposal.plan_digest);
+            }
+            println!(
+                "authorize with: operation authorize {} --digest <authorization digest>",
+                operation.id
+            );
+            Ok(())
+        }
         "propose-import" => {
             if positional.len() != 1
             {
@@ -575,7 +607,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
         other =>
         {
             Err(usage_error(&format!(
-                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, propose-patch, apply-patch, list, authorize or show"
+                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, propose-deploy, propose-patch, apply-patch, list, authorize or show"
             )))
         }
     }

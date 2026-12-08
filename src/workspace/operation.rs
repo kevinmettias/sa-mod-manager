@@ -1117,6 +1117,165 @@ pub(crate) fn apply_patch_operation(
     return Ok(patch.operations.len());
 }
 
+/// Propose a permanent deployment of a package. The same analyzed plan and
+/// package identity as a typed import are bound, but the package is applied to
+/// the game rather than only imported.
+pub(crate) fn propose_deploy_operation(
+    game_root: &Path,
+    package: &Path,
+    include_all_options: bool,
+) -> Result<OperationReport, AppError>
+{
+    let preview = super::import::preview_import_operation(
+        package,
+        game_root,
+        include_all_options,
+        None,
+    )?;
+    let profile = read_active_profile(game_root);
+    let authorization = authorization_digest(
+        "propose-deploy",
+        "deployment-package",
+        &profile,
+        &preview.package_identity,
+        &preview.plan_digest,
+    )?;
+    let proposal = OperationProposal {
+        plan_digest: preview.plan_digest.clone(),
+        authorization_digest: authorization.clone(),
+        items: vec![OperationProposalItem {
+            mod_id: preview.package_id.clone(),
+            from_version: None,
+            to_version: "verified-package".to_string(),
+            source_kind: "deploy".to_string(),
+            include: true,
+            dependency_of: Vec::new(),
+            download_sha256: Some(preview.package_identity.clone()),
+            compatibility: None,
+        }],
+        skipped: Vec::new(),
+        items_requiring_archive: Vec::new(),
+    };
+    let now = unix_now();
+    let id = format!("deploy-{}-{}", safe_name(&preview.package_id), now);
+    let package_path = fs::canonicalize(package)
+        .unwrap_or_else(|_| package.to_path_buf())
+        .display()
+        .to_string();
+    let game_root_path = fs::canonicalize(game_root)
+        .unwrap_or_else(|_| game_root.to_path_buf())
+        .display()
+        .to_string();
+    let mut operation = PackageOperation {
+        version: 1,
+        id: id.clone(),
+        kind: "propose-deploy".to_string(),
+        state: OperationState::PendingAuthorization,
+        created_unix: now,
+        updated_unix: now,
+        subject: OperationSubject {
+            profile,
+            plan_id: preview.package_identity.clone(),
+            target: "deployment-package".to_string(),
+        },
+        import: Some(OperationImport {
+            package_path,
+            package_identity: preview.package_identity.clone(),
+            as_id: None,
+            include_all_options,
+            game_root: game_root_path,
+        }),
+        patch: None,
+        proposal: Some(proposal),
+        phases: Vec::new(),
+    };
+    operation.phases.push(phase(
+        OperationPhaseKind::Inspection,
+        OperationOutcome::Ok,
+        format!("analyzed package `{}` for permanent deployment", preview.package_id),
+        vec![format!("package identity {}", preview.package_identity)],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Proposal,
+        OperationOutcome::Ok,
+        format!("proposed deploying {} operation(s)", preview.operations.len()),
+        preview
+            .operations
+            .iter()
+            .map(|operation| {
+                format!(
+                    "{} -> {} ({} file(s))",
+                    operation.source_root, operation.target_root, operation.file_count
+                )
+            })
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Preview,
+        OperationOutcome::Ok,
+        "permanent deployment plan; applying writes game files",
+        preview
+            .warnings
+            .iter()
+            .map(|warning| format!("warning: {warning}"))
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Validation,
+        OperationOutcome::Ok,
+        "package identity and plan digest verified",
+        Vec::new(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Pending,
+        format!("authorize with digest {authorization}"),
+        Vec::new(),
+    ));
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+/// Check that an operation authorizes this exact permanent deployment.
+pub(crate) fn require_authorized_deploy(
+    game_root: &Path,
+    operation_id: &str,
+    package: &Path,
+    include_all_options: bool,
+) -> Result<PackageOperation, AppError>
+{
+    let operation = read_operation(game_root, operation_id)?;
+    let Some(import) = operation.import.as_ref()
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` has no package context"
+        )));
+    };
+    let package_path = fs::canonicalize(package)
+        .unwrap_or_else(|_| package.to_path_buf())
+        .display()
+        .to_string();
+    if import.package_path != package_path
+        || import.include_all_options != include_all_options
+        || import.game_root
+            != fs::canonicalize(game_root)
+                .unwrap_or_else(|_| game_root.to_path_buf())
+                .display()
+                .to_string()
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` authorizes a different package, option selection or game root"
+        )));
+    }
+    return require_authorized_target(
+        game_root,
+        operation_id,
+        "deployment-package",
+        &import.package_identity,
+    );
+}
+
 fn current_target_digest(
     game_root: &Path,
     operation: &PackageOperation,
@@ -1143,7 +1302,7 @@ fn current_target_digest(
                 })?;
             update_batch_digest(&batch)
         }
-        "import-package" =>
+        "import-package" | "deployment-package" =>
         {
             let import = operation.import.as_ref().ok_or_else(|| {
                 AppError::Usage(format!(
@@ -1534,6 +1693,45 @@ mod tests
         let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn proposes_and_authorizes_a_permanent_deployment()
+    {
+        let root = fixture();
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        let package = root.join("package");
+        fs::create_dir_all(package.join("modloader").join("demo")).expect("package");
+        fs::write(
+            package.join("modloader").join("demo").join("demo.txd"),
+            b"texture",
+        )
+        .expect("payload");
+        let report =
+            propose_deploy_operation(&game_root, &package, false).expect("propose");
+        assert_eq!(report.operation.subject.target, "deployment-package");
+        let digest = report
+            .operation
+            .proposal
+            .as_ref()
+            .expect("proposal")
+            .authorization_digest
+            .clone();
+        authorize_operation(&game_root, &report.operation.id, &digest)
+            .expect("authorize");
+        require_authorized_deploy(&game_root, &report.operation.id, &package, false)
+            .expect("authorized deploy");
+        let error = require_authorized_deploy(
+            &game_root,
+            &report.operation.id,
+            &package,
+            true,
+        )
+        .expect_err("option selection changed");
+        assert!(format!("{error}").contains("different package"), "{error}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
