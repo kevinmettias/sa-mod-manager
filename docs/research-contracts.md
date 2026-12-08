@@ -18,7 +18,10 @@ An experiment record is a snapshot of all four at collection time; the
 specification is available separately so a plan can be reviewed before
 execution. `experiment bundle` writes the specification, record and a
 verification manifest together under one directory, rehashing linked artifacts
-and recording the outcome, so a result can be retained and rechecked.
+and recording the outcome. The manifest carries the content-derived save
+identity and the semantic save metadata as evidence; semantic fields are not
+folded into the environment digest, so a parser refinement cannot silently
+redefine an old experiment's identity.
 
 `experiment results` records the evidence side separately:
 

@@ -1009,6 +1009,11 @@ pub(crate) fn export_experiment_bundle(
             .save_set
             .as_ref()
             .and_then(|set| set.content_sha256.clone()),
+        "semantic_save": record
+            .record
+            .save_set
+            .as_ref()
+            .and_then(|set| set.save.clone()),
         "results": record.record.results,
         "linked_artifacts": record
             .record
