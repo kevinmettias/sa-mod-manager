@@ -223,7 +223,9 @@ library sources a live run is reading.
 older update plans/batches into the manager trash. Version pruning reconciles
 the index first (an entry whose directory vanished during an interrupted prune
 is dropped) and writes the index after each removal, so history never lists a
-rollback target that cannot be restored.
+rollback target that cannot be restored. It also trashes snapshot directories
+with no index entry (an interrupted capture) once their newest file is a day
+old, leaving fresh ones for a live writer.
 
 ## Game-version compatibility
 

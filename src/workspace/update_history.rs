@@ -1,5 +1,7 @@
 use crate::prelude::*;
 use super::content_identity::{TreeFile, tree_digest};
+use super::snapshot_age::{tree_bytes, tree_is_stale};
+use std::time::Duration;
 use super::import::replace_import_source;
 
 /// One captured version of a mod's library source plus the config/import
@@ -405,6 +407,49 @@ pub(crate) fn prune_versions(
             );
             write_index(game_root, &index)?;
         }
+        // Directories with no index entry are captures interrupted before the
+        // index update. Keep fresh ones for a live writer; trash old ones.
+        const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+        let indexed: BTreeSet<String> = index
+            .entries
+            .iter()
+            .map(|entry| entry.key.clone())
+            .collect();
+        let mut orphan_dirs = Vec::new();
+        if let Ok(version_dirs) = fs::read_dir(&versions)
+        {
+            for version_dir in version_dirs.flatten()
+            {
+                let path = version_dir.path();
+                if !path.is_dir()
+                {
+                    continue;
+                }
+                let key = version_dir.file_name().to_string_lossy().to_string();
+                if indexed.contains(&key) || !tree_is_stale(&path, ORPHAN_AGE)
+                {
+                    continue;
+                }
+                bytes += tree_bytes(&path);
+                orphan_dirs.push(path);
+            }
+        }
+        if dry_run
+        {
+            removed += orphan_dirs.len();
+        }
+        else
+        {
+            for path in orphan_dirs
+            {
+                super::trash::move_paths_to_trash(
+                    game_root,
+                    "update-version",
+                    &[path],
+                )?;
+                removed += 1;
+            }
+        }
         if index.entries.len() <= keep
         {
             continue;
@@ -564,6 +609,37 @@ mod tests
         assert_eq!(
             fs::read(&version_file).expect("read version after restore edit"),
             payload
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn pruning_trashes_an_old_orphan_snapshot_directory()
+    {
+        let root = fixture();
+        let captured = capture_current_version(&root, "m", "pre-update")
+            .expect("capture")
+            .expect("entry");
+        let versions = versions_root(&root, "m");
+        let orphan = versions.join("orphan-capture");
+        fs::create_dir_all(orphan.join("source")).expect("orphan dir");
+        let file = orphan.join("source").join("partial.bin");
+        fs::write(&file, b"partial").expect("orphan file");
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .expect("open orphan")
+            .set_modified(
+                std::time::SystemTime::now()
+                    - std::time::Duration::from_secs(2 * 24 * 60 * 60),
+            )
+            .expect("age orphan");
+        let (removed, _bytes) = prune_versions(&root, 10, false).expect("prune");
+        assert_eq!(removed, 1, "the orphan is removed");
+        assert!(!orphan.exists());
+        assert!(
+            versions.join(&captured.key).join("source").is_dir(),
+            "the indexed version is kept"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

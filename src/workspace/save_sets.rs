@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use super::snapshot_age::{tree_bytes, tree_is_stale};
 use std::time::{Duration, SystemTime};
 
 /// A save set is an independently managed save progression. It is deliberately
@@ -1318,40 +1319,6 @@ pub(crate) struct SaveObjectGcReport
     pub(crate) dry_run: bool,
 }
 
-fn tree_bytes(path: &Path) -> u64
-{
-    return collect_files_recursive(path)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|file| fs::metadata(file).ok())
-        .map(|metadata| metadata.len())
-        .sum();
-}
-
-/// True when every file under `path` (or the directory itself when empty) is
-/// older than `age`. An in-progress capture has fresh files and is kept.
-fn tree_is_stale(path: &Path, age: Duration) -> bool
-{
-    let mut newest = None;
-    for file in collect_files_recursive(path).unwrap_or_default()
-    {
-        if let Ok(modified) = fs::metadata(&file).and_then(|metadata| metadata.modified())
-        {
-            newest = Some(newest.map_or(modified, |current: SystemTime| {
-                current.max(modified)
-            }));
-        }
-    }
-    let reference = newest.or_else(|| {
-        fs::metadata(path)
-            .and_then(|metadata| metadata.modified())
-            .ok()
-    });
-    return reference
-        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
-        .map(|elapsed| elapsed >= age)
-        .unwrap_or(false);
-}
 
 /// Remove objects no revision references, moving them to the manager trash.
 pub(crate) fn prune_save_objects(

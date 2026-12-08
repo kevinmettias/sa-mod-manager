@@ -4910,6 +4910,11 @@ boundary: `update providers [--json]` reports manual/GitHub/Nexus/page with
 direct-download, credential and conditional-GET capabilities, and the checker
 skips an unknown provider kind with a reason instead of falling through.
 
+Version pruning also trashes snapshot directories with no index entry after
+the one-day transient window (shared `snapshot_age` helpers, also used by
+save-set GC), leaving fresh directories for a live capture. Tested with an
+aged orphan.
+
 Version pruning is interruption-safe: it reconciles index entries whose
 directory is gone before enforcing retention, and persists the index after each
 removal, so history cannot promise a rollback target that was already moved to

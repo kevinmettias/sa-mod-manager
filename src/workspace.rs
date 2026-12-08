@@ -73,6 +73,7 @@ mod rules;
 mod run_plan;
 mod save_session;
 mod save_sets;
+mod snapshot_age;
 mod saves;
 mod saves_reconstruction;
 mod scan;
