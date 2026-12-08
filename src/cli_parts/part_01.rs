@@ -293,6 +293,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "dev-unlink" => handle_dev_unlink_command(arguments),
         "experiment" => handle_experiment_command(arguments),
         "dev-status" => handle_dev_status_command(arguments),
+        "asset" => handle_asset_command(arguments),
         "foreign" => handle_foreign_command(arguments),
         "load-order" => handle_load_order_command(arguments),
         "report" => handle_report_command(arguments),

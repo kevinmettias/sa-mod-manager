@@ -4948,6 +4948,13 @@ synthetic valid save.
 The inspector is also reachable from Health's **Inspect save file…** button,
 reporting slot/name/money/missions/checksum in the status line.
 
+Read-only asset inspection (first slice): `asset inspect <img> [--limit N]
+[--filter TEXT] [--json]` parses a GTA SA `VER2` IMG directory — entry count,
+sector offsets/streaming sizes, byte sizes and out-of-bounds entries — with a
+name filter. Validated against the real 896 MB `gta3.img` (16,316 entries,
+consistent total/offset bounds, `infernus.dff`/`.txd` found); a synthetic IMG
+covers the parser. Editing archives remains manual.
+
 Semantic save inspection (first slice): `saves inspect <file> [--json]` reads a
 GTA SA save read-only — 0x31800 size check, additive checksum, slot, version,
 name, money (block 15), mission count and on-mission variable address (block 1)

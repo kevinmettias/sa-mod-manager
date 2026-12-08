@@ -766,6 +766,99 @@ fn handle_experiment_compare_command(arguments: Vec<String>) -> Result<(), AppEr
     return Ok(());
 }
 
+fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("asset needs a subcommand; try `asset inspect <img>`"))?;
+    if subcommand != "inspect"
+    {
+        return Err(usage_error(&format!(
+            "unknown asset subcommand `{subcommand}`; expected inspect"
+        )));
+    }
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    let mut limit = 50usize;
+    let mut filter: Option<String> = None;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--limit" =>
+            {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--limit needs a count"))?;
+                limit = value
+                    .parse::<usize>()
+                    .map_err(|_| usage_error("--limit needs a non-negative integer"))?;
+            }
+            "--filter" =>
+            {
+                filter = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--filter needs text"))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("asset inspect takes one IMG path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset inspect needs an IMG path"))?;
+    let info = inspect_img_archive(&path, limit, filter.as_deref())?;
+    if json
+    {
+        print_json_report(&info)?;
+        return Ok(());
+    }
+    println!("IMG: {}", info.file);
+    println!(
+        "size: {}; entries: {}; entry bytes: {}; out of bounds: {}",
+        human_bytes(info.file_bytes),
+        info.entries,
+        human_bytes(info.total_entry_bytes),
+        info.out_of_bounds
+    );
+    if let Some(filter) = &info.filter
+    {
+        println!(
+            "filter: {filter} ({} match(es), {} shown)",
+            info.matched, info.listed
+        );
+    }
+    for entry in &info.sample
+    {
+        println!(
+            "  {:<24} sector {:>8} {:>5} sector(s) {}{}",
+            entry.name,
+            entry.offset_sectors,
+            entry.streaming_sectors,
+            human_bytes(entry.bytes),
+            if entry.out_of_bounds {
+                " [out of bounds]"
+            } else {
+                ""
+            }
+        );
+    }
+    return Ok(());
+}
+
 fn handle_dev_unlink_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut game_root = default_game_root_path();
