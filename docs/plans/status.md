@@ -4960,7 +4960,10 @@ with its active revision and capture provider (so runtime/emulator/input-lab
 imports are named), each mod's imported source hash, the manager version, and a
 SHA-256 digest over the identity-bearing subset only (timestamps, machine
 paths and manager version excluded), so the same environment on another machine
-compares equal. `experiment verify <record>` re-collects the current environment
+compares equal. `experiment compare <a> <b>` compares two saved records without
+reading a current environment (cross-machine/archive), naming the same
+differences and exiting nonzero on mismatch; the JSON API exposes it too.
+Tested for identical and changed records. `experiment verify <record>` re-collects the current environment
 and reports a match or named differences (profile/environment/save provenance/
 mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
 export, machine-independent digest, source-change sensitivity and verify

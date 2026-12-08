@@ -159,7 +159,8 @@ pub(crate) use dependencies::{
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
 pub(crate) use experiment::{
-    collect_experiment_record, export_experiment, verify_experiment,
+    collect_experiment_record, compare_experiment_files, export_experiment,
+    verify_experiment,
 };
 pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{

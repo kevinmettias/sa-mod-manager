@@ -561,6 +561,12 @@ fn handle_experiment_command(arguments: Vec<String>) -> Result<(), AppError>
             arguments.into_iter().skip(1).collect(),
         );
     }
+    if arguments.first().map(String::as_str) == Some("compare")
+    {
+        return handle_experiment_compare_command(
+            arguments.into_iter().skip(1).collect(),
+        );
+    }
     let mut game_root = default_game_root_path();
     let mut output: Option<PathBuf> = None;
     let mut profile: Option<String> = None;
@@ -707,6 +713,53 @@ fn handle_experiment_verify_command(arguments: Vec<String>) -> Result<(), AppErr
         return Err(AppError::Tool(format!(
             "experiment record {} does not match the current environment ({} difference(s))",
             report.path,
+            report.notes.len()
+        )));
+    }
+    return Ok(());
+}
+
+fn handle_experiment_compare_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other => paths.push(PathBuf::from(other)),
+        }
+    }
+    if paths.len() != 2
+    {
+        return Err(usage_error("experiment compare needs two record paths"));
+    }
+    let report = compare_experiment_files(&paths[0], &paths[1])?;
+    if json
+    {
+        print_json_report(&report)?;
+    }
+    else
+    {
+        println!("a: {}", report.a);
+        println!("b: {}", report.b);
+        println!("match: {}", report.matches);
+        for note in &report.notes
+        {
+            println!("  {note}");
+        }
+    }
+    if !report.matches
+    {
+        return Err(AppError::Tool(format!(
+            "experiment records differ ({} difference(s))",
             report.notes.len()
         )));
     }

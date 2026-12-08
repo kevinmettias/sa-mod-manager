@@ -211,8 +211,8 @@ the entry point.
 
 `sa_mod_manager::api` is the narrow embedding boundary, returning JSON text
 rather than internal types: the portable experiment record and its
-verification, a save set's revision index, a save revision diff, and
-environment status/verification. Research harnesses, scripts and XVPE-side
+verification, comparison of two saved records, a save set's revision index, a
+save revision diff, and environment status/verification. Research harnesses, scripts and XVPE-side
 consumers can use these without linking the CLI or UI.
 
 ## Layer boundaries

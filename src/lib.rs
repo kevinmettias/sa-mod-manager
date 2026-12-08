@@ -127,7 +127,8 @@ mod prelude
         record_session_game_exit, record_session_game_pid, run_managed_save_session,
         BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
         store_badge_cache,
-        capture_provider_descriptors, export_experiment, verify_experiment,
+        capture_provider_descriptors, compare_experiment_files, export_experiment,
+        verify_experiment,
         ModVersionEntry, provider_descriptors,
         UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdateCheckItem,
         UpdateCheckReport,
@@ -281,8 +282,8 @@ mod prelude
 pub mod api
 {
     use crate::workspace::{
-        collect_experiment_record, diff_save_revisions, environment_status,
-        read_save_set_index, verify_environment, verify_experiment,
+        collect_experiment_record, compare_experiment_files, diff_save_revisions,
+        environment_status, read_save_set_index, verify_environment, verify_experiment,
     };
     use std::path::Path;
 
@@ -310,6 +311,18 @@ pub mod api
     ) -> Result<String, String>
     {
         let report = verify_experiment(game_root, record_path)
+            .map_err(|err| err.to_string())?;
+        return json(&report);
+    }
+
+    /// Compare two saved experiment records without reading a current
+    /// environment.
+    pub fn compare_experiment_records(
+        a_path: &Path,
+        b_path: &Path,
+    ) -> Result<String, String>
+    {
+        let report = compare_experiment_files(a_path, b_path)
             .map_err(|err| err.to_string())?;
         return json(&report);
     }

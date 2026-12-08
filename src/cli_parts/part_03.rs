@@ -84,6 +84,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  dev-unlink <id> [--profile <name>] [--json]   Stop using a dev folder: remove it from one profile, or from every profile plus the local package/config (moved to trash; the source folder is never touched)",
     "  experiment [profile] [--output path] [--json]   Write a portable experiment record: profile identity, environment recipe/game version, bound save revision/provider, mod source hashes and a digest",
     "  experiment verify <record> [--json]   Compare a saved experiment record with the current environment; exits nonzero on a mismatch",
+    "  experiment compare <a> <b> [--json]   Compare two saved experiment records (cross-machine/archived); exits nonzero on a mismatch",
     "  assets [profile] [--family <texture|model>] [--match <pattern>] [--from <mod-id>] [--external] [--json]   List the profile's content targets with their providers (the pick-list for compose); --external lists the game files external-tool steps declare they write",
     "  configs [profile] [--match <pattern>] [--from <mod-id>] [--json]   List the profile's key=value configs (ReShade/ENB presets, ini/cfg) with their setting counts",
     "  compose <output-dir> --take <target pattern> | --take-family <texture|model> [--from <mod-id>] ... [--skip <pattern>]... [--plan file] [--save-plan file] [--import] [--profile name] [--dry-run] [--json]   Build a package from files picked out of the profile (winner per target unless --from names a mod); --import adds it to the profile; plans replay a saved selection",

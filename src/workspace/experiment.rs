@@ -279,13 +279,11 @@ fn experiment_mod_map(
         .collect();
 }
 
-pub(crate) fn verify_experiment(
-    game_root: &Path,
-    record_path: &Path,
-) -> Result<ExperimentVerification, AppError>
+fn compare_records(
+    expected: &ExperimentRecord,
+    actual: &ExperimentRecord,
+) -> (bool, Vec<String>)
 {
-    let expected = read_experiment_record(record_path)?;
-    let actual = collect_experiment_record(game_root, &expected.profile)?;
     let mut notes = Vec::new();
     if expected.profile_manifest_hash != actual.profile_manifest_hash
     {
@@ -335,8 +333,8 @@ pub(crate) fn verify_experiment(
         _ =>
         {}
     }
-    let before = experiment_mod_map(&expected);
-    let after = experiment_mod_map(&actual);
+    let before = experiment_mod_map(expected);
+    let after = experiment_mod_map(actual);
     for (id, hash) in &before
     {
         match after.get(id)
@@ -356,13 +354,51 @@ pub(crate) fn verify_experiment(
             notes.push(format!("mod {id} is new"));
         }
     }
-    let matches = expected.digest == actual.digest;
+    return (expected.digest == actual.digest, notes);
+}
+
+pub(crate) fn verify_experiment(
+    game_root: &Path,
+    record_path: &Path,
+) -> Result<ExperimentVerification, AppError>
+{
+    let expected = read_experiment_record(record_path)?;
+    let actual = collect_experiment_record(game_root, &expected.profile)?;
+    let (matches, notes) = compare_records(&expected, &actual);
     return Ok(ExperimentVerification {
         path: record_path.display().to_string(),
         profile: expected.profile,
         matches,
         expected_digest: expected.digest,
         actual_digest: actual.digest,
+        notes,
+    });
+}
+
+/// Compare two saved records without reading the current environment, for
+/// cross-machine or archived experiment comparison.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ExperimentComparison
+{
+    pub(crate) a: String,
+    pub(crate) b: String,
+    pub(crate) matches: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+pub(crate) fn compare_experiment_files(
+    a_path: &Path,
+    b_path: &Path,
+) -> Result<ExperimentComparison, AppError>
+{
+    let a = read_experiment_record(a_path)?;
+    let b = read_experiment_record(b_path)?;
+    let (matches, notes) = compare_records(&a, &b);
+    return Ok(ExperimentComparison {
+        a: a_path.display().to_string(),
+        b: b_path.display().to_string(),
+        matches,
         notes,
     });
 }
@@ -482,6 +518,47 @@ mod tests
         assert_eq!(
             stored.get("digest").and_then(serde_json::Value::as_str),
             Some(first.digest.as_str())
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn compares_two_saved_records_without_the_current_environment()
+    {
+        let root = fixture();
+        let first = export_experiment(&root, "p", Some(&root.join("a.json")))
+            .expect("first export");
+        let same = compare_experiment_files(
+            Path::new(&first.path),
+            Path::new(&first.path),
+        )
+        .expect("compare");
+        assert!(same.matches);
+        assert!(same.notes.is_empty());
+
+        fs::write(
+            state_directory(&root)
+                .join("library")
+                .join("probe")
+                .join("import.json"),
+            r#"{"version":1,"id":"probe","package":"x","file_count":2,"total_bytes":9,"source_tree_sha256":"sha256:changed"}"#,
+        )
+        .expect("change identity");
+        let second = export_experiment(&root, "p", Some(&root.join("b.json")))
+            .expect("second export");
+        let changed = compare_experiment_files(
+            Path::new(&first.path),
+            Path::new(&second.path),
+        )
+        .expect("compare");
+        assert!(!changed.matches);
+        assert!(
+            changed
+                .notes
+                .iter()
+                .any(|note| note.contains("probe") && note.contains("hash differs")),
+            "{:?}",
+            changed.notes
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
