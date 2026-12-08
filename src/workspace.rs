@@ -273,7 +273,8 @@ pub(crate) use save_session::{
 };
 pub(crate) use save_sets::{
     NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set, capture_save_set,
-    create_save_set, default_vault_name, ensure_environment_vault,
+    create_save_set, default_vault_name, diff_save_revisions,
+    ensure_environment_vault,
     import_save_revision, ImportSaveRevision, label_save_revision,
     list_save_sets,
     profile_save_set, prune_save_objects, read_save_set_index, save_set_exists,

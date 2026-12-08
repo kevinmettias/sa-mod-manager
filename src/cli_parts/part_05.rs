@@ -1688,6 +1688,60 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
+        "diff" => {
+            if positional.len() < 2 || positional.len() > 3
+            {
+                return Err(usage_error(
+                    "saves set diff needs <set> <revision> [revision]",
+                ));
+            }
+            let name = &positional[0];
+            let from = &positional[1];
+            let to = if let Some(to) = positional.get(2)
+            {
+                to.clone()
+            }
+            else
+            {
+                read_save_set_index(&game_root, name)?
+                    .active
+                    .ok_or_else(|| usage_error("the set has no active revision to compare with"))?
+            };
+            let diff = diff_save_revisions(&game_root, name, from, &to)?;
+            if json
+            {
+                print_json_report(&diff)?;
+                return Ok(());
+            }
+            println!("diff {}: {} -> {}", diff.save_set, diff.from, diff.to);
+            for root in &diff.roots
+            {
+                println!(
+                    "  root {}: +{} -{} ~{} ={}",
+                    root.label,
+                    root.added.len(),
+                    root.removed.len(),
+                    root.changed.len(),
+                    root.unchanged
+                );
+                for file in &root.added
+                {
+                    println!("    + {}", file.path);
+                }
+                for file in &root.removed
+                {
+                    println!("    - {}", file.path);
+                }
+                for change in &root.changed
+                {
+                    println!(
+                        "    ~ {} ({} -> {} bytes)",
+                        change.path, change.from_bytes, change.to_bytes
+                    );
+                }
+            }
+            Ok(())
+        }
         "import" => {
             if positional.len() != 2
             {

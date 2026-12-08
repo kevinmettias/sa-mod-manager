@@ -1085,6 +1085,171 @@ pub(crate) fn materialize_revision(
     return Ok(restored);
 }
 
+/// One changed save between two revisions.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveFileChange
+{
+    pub(crate) path: String,
+    pub(crate) from_sha256: String,
+    pub(crate) to_sha256: String,
+    pub(crate) from_bytes: u64,
+    pub(crate) to_bytes: u64,
+}
+
+/// Per-root changes between two revisions of one set.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveRootDiff
+{
+    pub(crate) label: String,
+    pub(crate) added: Vec<SaveFileManifest>,
+    pub(crate) removed: Vec<SaveFileManifest>,
+    pub(crate) changed: Vec<SaveFileChange>,
+    pub(crate) unchanged: usize,
+}
+
+/// What changed between two save revisions. Purely manifest-based: it does not
+/// read save files or objects, and it works for imported runtime snapshots.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SaveSetDiff
+{
+    pub(crate) save_set: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) roots: Vec<SaveRootDiff>,
+    pub(crate) added_files: usize,
+    pub(crate) removed_files: usize,
+    pub(crate) changed_files: usize,
+    pub(crate) unchanged_files: usize,
+}
+
+/// Pair the roots of two revisions by label when both sides have complete,
+/// unique labels; otherwise fall back to position. This mirrors materialize so
+/// a reordered capture is compared against the matching root, not its index.
+fn revision_root_pairs<'revision>(
+    left: &'revision SaveSetRevision,
+    right: &'revision SaveSetRevision,
+) -> Result<Vec<(&'revision SaveRootManifest, &'revision SaveRootManifest)>, AppError>
+{
+    if left.roots.len() != right.roots.len()
+    {
+        return Err(AppError::Usage(format!(
+            "revisions have different root counts ({} and {}); they cannot be compared",
+            left.roots.len(),
+            right.roots.len()
+        )));
+    }
+    let labelled = |revision: &'revision SaveSetRevision| {
+        let mut by_label = BTreeMap::new();
+        for manifest in &revision.roots
+        {
+            if manifest.label.trim().is_empty()
+                || by_label.insert(manifest.label.as_str(), manifest).is_some()
+            {
+                return None;
+            }
+        }
+        return Some(by_label);
+    };
+    if let (Some(left_labels), Some(right_labels)) = (labelled(left), labelled(right))
+        && left_labels.keys().eq(right_labels.keys())
+    {
+        return Ok(left_labels
+            .keys()
+            .map(|label| (left_labels[label], right_labels[label]))
+            .collect());
+    }
+    return Ok(left.roots.iter().zip(right.roots.iter()).collect());
+}
+
+/// Compare two revisions of a set (for example two mission attempts). Added,
+/// removed and changed files are sorted by path.
+pub(crate) fn diff_save_revisions(
+    game_root: &Path,
+    name: &str,
+    from_id: &str,
+    to_id: &str,
+) -> Result<SaveSetDiff, AppError>
+{
+    let index = read_save_set_index(game_root, name)?;
+    let find = |id: &str| {
+        index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == id)
+            .ok_or_else(|| {
+                AppError::Usage(format!("save set `{name}` has no revision `{id}`"))
+            })
+    };
+    let from = find(from_id)?;
+    let to = find(to_id)?;
+    let mut roots = Vec::new();
+    let mut added_files = 0usize;
+    let mut removed_files = 0usize;
+    let mut changed_files = 0usize;
+    let mut unchanged_files = 0usize;
+    for (left, right) in revision_root_pairs(from, to)?
+    {
+        let mut before: BTreeMap<&str, &SaveFileManifest> = left
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file))
+            .collect();
+        let mut added = Vec::new();
+        let mut changed = Vec::new();
+        let mut unchanged = 0usize;
+        for (path, file) in right
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file))
+        {
+            match before.remove(path)
+            {
+                Some(previous) if previous.sha256 != file.sha256 => {
+                    changed.push(SaveFileChange {
+                        path: path.to_string(),
+                        from_sha256: previous.sha256.clone(),
+                        to_sha256: file.sha256.clone(),
+                        from_bytes: previous.bytes,
+                        to_bytes: file.bytes,
+                    });
+                }
+                Some(_) => unchanged += 1,
+                None => added.push(file.clone()),
+            }
+        }
+        let removed: Vec<SaveFileManifest> =
+            before.values().map(|file| (*file).clone()).collect();
+        added_files += added.len();
+        removed_files += removed.len();
+        changed_files += changed.len();
+        unchanged_files += unchanged;
+        roots.push(SaveRootDiff {
+            label: if right.label.trim().is_empty()
+            {
+                left.label.clone()
+            }
+            else
+            {
+                right.label.clone()
+            },
+            added,
+            removed,
+            changed,
+            unchanged,
+        });
+    }
+    return Ok(SaveSetDiff {
+        save_set: name.to_string(),
+        from: from.id.clone(),
+        to: to.id.clone(),
+        roots,
+        added_files,
+        removed_files,
+        changed_files,
+        unchanged_files,
+    });
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveObjectGcReport
 {
@@ -1815,6 +1980,48 @@ mod tests
         assert!(!created_again);
         let index = read_save_set_index(&root, &name).expect("index");
         assert_eq!(index.revisions.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn diffs_two_revisions_by_path()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        write_save(&live, "GTASAsf2.b", b"two");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let first = read_save_set_index(&root, "main").expect("index").revisions[0]
+            .id
+            .clone();
+        write_save(&live, "GTASAsf1.b", b"one changed");
+        fs::remove_file(live.join("GTASAsf2.b")).expect("delete");
+        write_save(&live, "GTASAsf3.b", b"three");
+        let second =
+            capture_save_set(&root, "main", &roots, "second attempt", "session", true)
+                .expect("capture");
+        let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
+        assert_eq!(diff.added_files, 1);
+        assert_eq!(diff.removed_files, 1);
+        assert_eq!(diff.changed_files, 1);
+        assert_eq!(diff.unchanged_files, 0);
+        let root_diff = &diff.roots[0];
+        assert_eq!(root_diff.label, "saves");
+        assert_eq!(root_diff.added[0].path, "GTASAsf3.b");
+        assert_eq!(root_diff.removed[0].path, "GTASAsf2.b");
+        assert_eq!(root_diff.changed[0].path, "GTASAsf1.b");
+        assert_ne!(
+            root_diff.changed[0].from_sha256,
+            root_diff.changed[0].to_sha256
+        );
+
+        let same = diff_save_revisions(&root, "main", &second.id, &second.id).expect("self diff");
+        assert_eq!(same.added_files + same.removed_files + same.changed_files, 0);
+        assert_eq!(same.unchanged_files, 2);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

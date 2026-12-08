@@ -38,7 +38,10 @@ every source object against its manifest hash *before* deleting or writing
 anything in the target root, so a corrupt or missing object refuses the restore
 with the live saves untouched. Labels are user-authored metadata for
 future mission-attempt history, not inferred semantics, and they do not follow a
-branch. A mission attempt is representable today as a revision with a label and
+branch. `saves set diff <set> <rev-a> [rev-b]` compares two revisions from
+their manifests (no save files are read): added, removed and changed paths per
+root, paired by label when both sides are labelled, otherwise by position. With
+no second revision it compares against the active one. A mission attempt is representable today as a revision with a label and
 tag (for example `label "Attempt 1"`, `tag mission`) plus `source=import` when it
 comes from an external checkpoint or emulator state; a session's
 `result_revision` links the progress it captured back to the session and its
@@ -57,6 +60,7 @@ sa-mod-manager saves set list
 sa-mod-manager saves set show main-campaign --json
 sa-mod-manager saves set capture main-campaign --reason "after mission 12"
 sa-mod-manager saves set label main-campaign <revision> --label "Before Mission 12" --tag mission
+sa-mod-manager saves set diff main-campaign <rev-a> [rev-b] --json
 sa-mod-manager saves set import main-campaign D:\snapshots\mission-12 --label "Attempt 1"
 sa-mod-manager saves set gc --dry-run
 

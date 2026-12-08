@@ -4908,6 +4908,12 @@ Save history now distinguishes capture providers: revisions record a
 artifacts share the set/revision/object-store history while remaining
 distinguishable from file captures. No storage or restore semantics changed.
 
+Save history has a manifest diff: `saves set diff <set> <rev-a> [rev-b]`
+reports added, removed and changed paths per root (paired by label when both
+sides are labelled, else by position), comparing against the active revision by
+default. It reads no save files or objects and works for imported snapshots;
+self-diff is all-unchanged (tested).
+
 Save materialization now preflights every object against its manifest hash
 before deleting or writing anything in the target root; a corrupt or missing
 object refuses the restore and leaves the live saves (including files the
