@@ -323,6 +323,11 @@ sa-mod-manager environment delete vanilla-fixes --yes
   environment is reported `stale`, Play rebuilds it automatically in
   environment mode, and `environment launch` refuses until it is rebuilt. A
   manifest written by an older build has no hash and is rebuilt once.
+- The manifest also records a `recipe_sha256`: a stable digest of the profile
+  hash, the base file layout (path and size), and every overlay file's content
+  hash and owning mod. It ignores build mode (hardlink/copy/clone), timestamps
+  and machine paths, so two builds of the same game version and mod set can be
+  compared across modes and machines. `environment build` and `status` print it.
 - In the UI, the Play tab's **Environment** section builds, verifies, launches
   and deletes the environment for the selected profile; its header states the
   hardlink limit.

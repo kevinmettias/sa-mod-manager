@@ -2134,6 +2134,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             );
             println!("overlay files: {}", report.stats.overlay_files);
             println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
+            println!("recipe: {}", report.recipe_sha256);
             println!("manifest: {}", report.manifest_path);
             Ok(())
         }
@@ -2160,6 +2161,10 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                     "copied bytes: {}",
                     human_bytes(manifest.stats.copied_bytes)
                 );
+                if !manifest.recipe_sha256.is_empty()
+                {
+                    println!("recipe: {}", manifest.recipe_sha256);
+                }
             }
             Ok(())
         }

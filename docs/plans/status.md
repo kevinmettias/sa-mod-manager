@@ -4906,6 +4906,14 @@ docs no longer say a hardlink-based environment leaves the base untouched; they
 state that writable formats are copied, large assets are hardlinked by default
 (shared storage, not a write barrier), and `--copy` gives a full barrier.
 
+Reproducibility: the environment manifest now carries a `recipe_sha256`, a
+stable digest over the profile hash, base layout (path/size) and each overlay
+file's SHA-256 and owning mod. It deliberately excludes build mode,
+timestamps and machine paths, so a hardlinked and a fully copied build of the
+same inputs share a recipe; `environment build`/`status` print it. A test
+builds the same profile in link and copy modes and asserts the digest matches,
+and reordered entries hash identically.
+
 Environment verification gained an opt-in strong identity for hardlinked base
 files: `environment build/rebuild --hash-links` hashes them at build time, so
 verification detects an in-place write through the shared inode (a test writes

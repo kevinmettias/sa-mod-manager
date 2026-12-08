@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use sha2::{Digest, Sha256};
 
 /// One file in a copy-on-write environment.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,6 +52,12 @@ pub(crate) struct CowManifest
     /// `stats.linked_base_files`.
     #[serde(default)]
     pub(crate) write_isolated: bool,
+    /// Stable digest of the environment's inputs (profile configuration, base
+    /// file identities, overlay contents). Independent of build mode,
+    /// timestamps and machine paths, so two builds from the same game version
+    /// and mod set can be compared. Absent in older manifests.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) recipe_sha256: String,
     pub(crate) base: Vec<CowEntry>,
     pub(crate) overlay: Vec<CowEntry>,
     pub(crate) stats: CowStats,
@@ -62,6 +69,7 @@ pub(crate) struct CowBuildReport
     pub(crate) profile: String,
     pub(crate) environment_root: String,
     pub(crate) manifest_path: String,
+    pub(crate) recipe_sha256: String,
     pub(crate) stats: CowStats,
 }
 
@@ -597,6 +605,7 @@ pub(crate) fn build_environment_with_options(
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
         write_isolated: true,
+        recipe_sha256: String::new(),
         base: Vec::new(),
         overlay: Vec::new(),
         stats: CowStats::default(),
@@ -720,6 +729,11 @@ pub(crate) fn build_environment_with_options(
         .base
         .retain(|entry| !overlay_paths.contains(&entry.path));
     finalize_stats(&mut manifest);
+    manifest.recipe_sha256 = recipe_digest(
+        manifest.profile_hash.as_deref(),
+        &manifest.base,
+        &manifest.overlay,
+    );
     let text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
     write_text_atomic(&manifest_path, &format!("{text}\n"))?;
@@ -729,8 +743,58 @@ pub(crate) fn build_environment_with_options(
         profile: profile_name.to_string(),
         environment_root: root.display().to_string(),
         manifest_path: manifest_path.display().to_string(),
+        recipe_sha256: manifest.recipe_sha256,
         stats: manifest.stats,
     });
+}
+
+/// A stable digest of what the environment is made of, not how it was built.
+/// Sorted rows make it independent of directory iteration order; overlay
+/// entries carry their content hash and mod id. Base entries use path and size
+/// only: a copy records a hash and a link does not, and hashing a whole game
+/// install at build time would cost more than the digest is worth. Build mode
+/// (link/clone/copy) and timestamps are deliberately excluded.
+fn recipe_digest(
+    profile_hash: Option<&str>,
+    base: &[CowEntry],
+    overlay: &[CowEntry],
+) -> String
+{
+    let mut rows: Vec<String> = Vec::new();
+    if let Some(hash) = profile_hash
+    {
+        rows.push(format!("profile\t{hash}"));
+    }
+    for entry in base
+    {
+        rows.push(format!("base\t{}\t{}", entry.path, entry.bytes));
+    }
+    for entry in overlay
+    {
+        rows.push(format!(
+            "overlay\t{}\t{}\t{}\t{}\t{}",
+            entry.path,
+            entry.kind,
+            entry.bytes,
+            entry.sha256.as_deref().unwrap_or("-"),
+            entry.mod_id.as_deref().unwrap_or("-")
+        ));
+    }
+    rows.sort();
+    let mut hasher = Sha256::new();
+    hasher.update(b"sa-mod-manager environment recipe v1\n");
+    for row in &rows
+    {
+        hasher.update(row.as_bytes());
+        hasher.update(b"\n");
+    }
+    let mut hex = String::with_capacity(71);
+    hex.push_str("sha256:");
+    for byte in hasher.finalize()
+    {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    return hex;
 }
 
 fn finalize_stats(manifest: &mut CowManifest)
@@ -1175,6 +1239,51 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(verify.ok, "{verify:?}");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recipe_is_stable_across_isolation_modes()
+    {
+        let root = fixture();
+        let linked = build_environment(&root, "p").expect("linked build");
+        delete_environment(&root, "p").expect("delete");
+        let copied = build_environment_with_mode(&root, "p", false).expect("copy build");
+        assert!(linked.recipe_sha256.starts_with("sha256:"));
+        assert_eq!(
+            linked.recipe_sha256, copied.recipe_sha256,
+            "the recipe describes the content, not the storage mode"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recipe_digest_ignores_entry_order_but_not_content()
+    {
+        let entry = |path: &str, sha: &str| CowEntry {
+            path: path.to_string(),
+            kind: "overlay".to_string(),
+            bytes: 4,
+            modified_unix: 1,
+            nlink: None,
+            sha256: Some(sha.to_string()),
+            mod_id: Some("m".to_string()),
+        };
+        let first = vec![entry("a.dat", "sha256:aa"), entry("b.dat", "sha256:bb")];
+        let mut reordered = first.clone();
+        reordered.reverse();
+        assert_eq!(
+            recipe_digest(Some("sha256:profile"), &[], &first),
+            recipe_digest(Some("sha256:profile"), &[], &reordered)
+        );
+        let changed = vec![entry("a.dat", "sha256:aa"), entry("b.dat", "sha256:cc")];
+        assert_ne!(
+            recipe_digest(Some("sha256:profile"), &[], &first),
+            recipe_digest(Some("sha256:profile"), &[], &changed)
+        );
+        assert_ne!(
+            recipe_digest(Some("sha256:profile"), &[], &first),
+            recipe_digest(Some("sha256:other"), &[], &first)
+        );
     }
 
     #[test]
