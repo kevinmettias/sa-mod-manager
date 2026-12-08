@@ -5029,6 +5029,11 @@ Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
 
+Doctor also scans save-set histories: a revision file with neither an object in
+the shared store nor a legacy `roots/` copy is reported as unrestorable
+(`saves.objects-missing`), with re-capture advice. Tested with a synthetic
+index and a legacy-copy exemption.
+
 Doctor also reports version-history entries whose snapshot directory is gone
 (rollback would fail) and suggests `update gc`, complementing the prune-time
 reconciliation. Tested with a synthetic damaged index.

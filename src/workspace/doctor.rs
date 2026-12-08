@@ -176,6 +176,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         &mut findings,
     );
     collect_version_history_findings(game_root, &mut findings);
+    collect_save_set_findings(game_root, &mut findings);
     report.append_findings(findings);
     let special_k_root = default_special_k_roots()
         .into_iter()
@@ -287,6 +288,114 @@ fn collect_environment_deployment_findings(
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
+}
+
+/// Save revisions whose files exist in neither the shared object store nor
+/// their legacy `roots/` copies cannot be restored. Materialize refuses them
+/// up front; doctor names the damage before a user discovers it during a play
+/// session.
+fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let sets_root = super::save_sets::save_sets_root(game_root);
+    let objects = super::save_sets::save_objects_root(game_root);
+    let Ok(entries) = fs::read_dir(&sets_root)
+    else
+    {
+        return;
+    };
+    let mut damaged = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_dir()
+            || entry.file_name().to_string_lossy() == "objects"
+        {
+            continue;
+        }
+        let index_path = path.join("index.json");
+        let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES)
+        else
+        {
+            continue;
+        };
+        let Ok(index) = serde_json::from_str::<serde_json::Value>(&text)
+        else
+        {
+            continue;
+        };
+        let set_name = index
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_else(|| {
+                // Borrowed from the directory entry; kept alive by `path`.
+                path.file_name().and_then(|name| name.to_str()).unwrap_or("set")
+            });
+        let Some(revisions) = index.get("revisions").and_then(serde_json::Value::as_array)
+        else
+        {
+            continue;
+        };
+        for revision in revisions
+        {
+            let Some(id) = revision.get("id").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            let revision_dir = path.join("revisions").join(id);
+            let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
+            else
+            {
+                continue;
+            };
+            for (root_index, root) in roots.iter().enumerate()
+            {
+                let Some(files) = root.get("files").and_then(serde_json::Value::as_array)
+                else
+                {
+                    continue;
+                };
+                for file in files
+                {
+                    let Some(sha) = file.get("sha256").and_then(serde_json::Value::as_str) else {
+                        continue;
+                    };
+                    let Some(relative) = file.get("path").and_then(serde_json::Value::as_str) else {
+                        continue;
+                    };
+                    if objects.join(safe_name(sha)).is_file()
+                    {
+                        continue;
+                    }
+                    let legacy = revision_dir
+                        .join("roots")
+                        .join(root_index.to_string())
+                        .join(relative);
+                    if legacy.is_file()
+                    {
+                        continue;
+                    }
+                    damaged.push(format!("{set_name}: {id} ({relative})"));
+                }
+            }
+        }
+    }
+    if damaged.is_empty()
+    {
+        return;
+    }
+    findings.push(Finding {
+        id: "saves.objects-missing".to_string(),
+        severity: Severity::Warning,
+        category: "saves".to_string(),
+        title: "Save history files are missing from storage".to_string(),
+        detail: format!(
+            "{} save file(s) in history have no stored object and no legacy copy; restoring those \
+             revisions will refuse. Re-capture the set from live saves or keep a current backup",
+            damaged.len()
+        ),
+        evidence: damaged,
+        suppressed: false,
+        suggested_fix: Some("saves set capture".to_string()),
+    });
 }
 
 /// A version-history index entry whose snapshot directory is gone cannot be
@@ -3150,6 +3259,62 @@ mod tests
             "{:?}",
             findings[0].evidence
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_save_files_missing_from_storage()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-save-objects-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let sets = super::super::save_sets::save_sets_root(&root);
+        let set = sets.join("main");
+        fs::create_dir_all(set.join("revisions").join("rev1").join("roots").join("0"))
+            .expect("revision dir");
+        fs::write(
+            set.join("revisions")
+                .join("rev1")
+                .join("roots")
+                .join("0")
+                .join("GTASAsf2.b"),
+            b"legacy",
+        )
+        .expect("legacy copy");
+        fs::write(
+            set.join("index.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "main",
+                "active": "rev1",
+                "revisions": [{
+                    "id": "rev1",
+                    "captured_unix": 1,
+                    "reason": "test",
+                    "source": "live",
+                    "roots": [{
+                        "label": "saves",
+                        "total_bytes": 2,
+                        "files": [
+                            {"path": "GTASAsf1.b", "sha256": "sha256:missing", "bytes": 1},
+                            {"path": "GTASAsf2.b", "sha256": "sha256:legacy", "bytes": 1}
+                        ]
+                    }],
+                    "file_count": 2,
+                    "total_bytes": 2
+                }]
+            })
+            .to_string(),
+        )
+        .expect("index");
+        let mut findings = Vec::new();
+        collect_save_set_findings(&root, &mut findings);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].id, "saves.objects-missing");
+        assert_eq!(findings[0].evidence.len(), 1, "legacy copies are not damage");
+        assert!(findings[0].evidence[0].contains("GTASAsf1.b"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
