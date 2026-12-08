@@ -76,6 +76,67 @@ pub(crate) struct SaveSession
     pub(crate) notes: Vec<String>,
 }
 
+/// The durable states a save-session journal can hold. `Restored` exists for
+/// journals written by older builds; new sessions use `Captured` then
+/// `Restoring`. Parsing keeps the vocabulary in one place instead of scattered
+/// string comparisons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessionState
+{
+    Prepared,
+    Materialized,
+    Captured,
+    Restoring,
+    RestoreFailed,
+    Restored,
+    Finalized,
+}
+
+impl SessionState
+{
+    fn parse(value: &str) -> Option<Self>
+    {
+        return match value
+        {
+            "prepared" => Some(Self::Prepared),
+            "materialized" => Some(Self::Materialized),
+            "captured" => Some(Self::Captured),
+            "restoring" => Some(Self::Restoring),
+            "restore-failed" => Some(Self::RestoreFailed),
+            "restored" => Some(Self::Restored),
+            "finalized" => Some(Self::Finalized),
+            _ => None,
+        };
+    }
+
+    fn as_str(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Prepared => "prepared",
+            Self::Materialized => "materialized",
+            Self::Captured => "captured",
+            Self::Restoring => "restoring",
+            Self::RestoreFailed => "restore-failed",
+            Self::Restored => "restored",
+            Self::Finalized => "finalized",
+        };
+    }
+}
+
+impl SaveSession
+{
+    fn session_state(&self) -> Option<SessionState>
+    {
+        return SessionState::parse(&self.state);
+    }
+
+    fn is_finalized(&self) -> bool
+    {
+        return self.session_state() == Some(SessionState::Finalized);
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveSessionEnd
 {
@@ -178,7 +239,7 @@ pub(crate) fn active_session(game_root: &Path) -> Option<SaveSession>
 {
     return list_sessions(game_root)
         .into_iter()
-        .find(|session| session.state != "finalized");
+        .find(|session| !session.is_finalized());
 }
 
 fn new_session_id() -> String
@@ -866,7 +927,7 @@ pub(crate) fn begin_save_session(
             {
                 lock.keep();
                 root_locks.keep();
-                session.state = "restore-failed".to_string();
+                session.state = SessionState::RestoreFailed.as_str().to_string();
                 session
                     .notes
                     .push(format!("could not preserve external changes: {err}"));
@@ -891,7 +952,7 @@ pub(crate) fn begin_save_session(
     {
         Ok(files) =>
         {
-            session.state = "materialized".to_string();
+            session.state = SessionState::Materialized.as_str().to_string();
             session.updated_unix = unix_now();
             session
                 .notes
@@ -972,7 +1033,7 @@ pub(crate) fn end_save_session(
             .ok_or_else(|| AppError::Usage("no managed save session is active".to_string()))?,
     };
     let mut session = read_session(game_root, &session_id)?;
-    if session.state == "finalized"
+    if session.is_finalized()
     {
         return Err(AppError::Usage(format!(
             "save session {session_id} is already finalized"
@@ -1012,7 +1073,7 @@ pub(crate) fn end_save_session(
     // restoration must be recognized as "progress already captured", not as a
     // new mixture to capture.
     session.result_revision = Some(captured.id.clone());
-    session.state = "captured".to_string();
+    session.state = SessionState::Captured.as_str().to_string();
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
 
@@ -1020,7 +1081,7 @@ pub(crate) fn end_save_session(
     let live_restored = !keep_live;
     if live_restored
     {
-        session.state = "restoring".to_string();
+        session.state = SessionState::Restoring.as_str().to_string();
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
         for (index, root) in session.roots.iter().enumerate()
@@ -1039,7 +1100,7 @@ pub(crate) fn end_save_session(
                 Ok(files) => restored_files += files,
                 Err(err) =>
                 {
-                    session.state = "restore-failed".to_string();
+                    session.state = SessionState::RestoreFailed.as_str().to_string();
                     session
                         .notes
                         .push(format!("restore failed: {err}"));
@@ -1076,7 +1137,7 @@ pub(crate) fn end_save_session(
     });
     write_save_set_index(game_root, &index)?;
 
-    session.state = "finalized".to_string();
+    session.state = SessionState::Finalized.as_str().to_string();
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
     let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
@@ -1099,7 +1160,7 @@ pub(crate) fn recover_save_sessions(
     let mut reports = Vec::new();
     for mut session in list_sessions(game_root)
     {
-        if session.state == "finalized"
+        if session.is_finalized()
         {
             continue;
         }
@@ -1137,7 +1198,7 @@ pub(crate) fn recover_save_sessions(
         };
         if !pre_directory.is_dir()
         {
-            session.state = "finalized".to_string();
+            session.state = SessionState::Finalized.as_str().to_string();
             session
                 .notes
                 .push("recovery found no pre-session snapshot".to_string());
@@ -1157,8 +1218,13 @@ pub(crate) fn recover_save_sessions(
         // game can have new progress worth capturing.
         let already_captured = session.result_revision.is_some()
             && matches!(
-                session.state.as_str(),
-                "captured" | "restoring" | "restore-failed" | "restored"
+                session.session_state(),
+                Some(
+                    SessionState::Captured
+                        | SessionState::Restoring
+                        | SessionState::RestoreFailed
+                        | SessionState::Restored
+                )
             );
         if already_captured
         {
@@ -1172,7 +1238,7 @@ pub(crate) fn recover_save_sessions(
             ));
             write_session(game_root, &session)?;
         }
-        else if session.state == "materialized" && !manifests_equal(&pre_manifests, &actual)
+        else if session.session_state() == Some(SessionState::Materialized) && !manifests_equal(&pre_manifests, &actual)
         {
             match capture_save_set_with_parent(
                 game_root,
@@ -1188,7 +1254,7 @@ pub(crate) fn recover_save_sessions(
                 {
                     report.recovered_revision = Some(captured.id.clone());
                     session.result_revision = Some(captured.id.clone());
-                    session.state = "captured".to_string();
+                    session.state = SessionState::Captured.as_str().to_string();
                     session.updated_unix = unix_now();
                     session
                         .notes
@@ -1209,7 +1275,7 @@ pub(crate) fn recover_save_sessions(
                 }
             }
         }
-        else if session.state != "materialized"
+        else if session.session_state() != Some(SessionState::Materialized)
         {
             session.notes.push(format!(
                 "no game progress to capture (session state `{}`); restoring the pre-session \
@@ -1218,7 +1284,7 @@ pub(crate) fn recover_save_sessions(
             ));
             write_session(game_root, &session)?;
         }
-        session.state = "restoring".to_string();
+        session.state = SessionState::Restoring.as_str().to_string();
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
         let mut restored = 0usize;
@@ -1242,7 +1308,7 @@ pub(crate) fn recover_save_sessions(
         }
         if let Some(err) = restore_error
         {
-            session.state = "restore-failed".to_string();
+            session.state = SessionState::RestoreFailed.as_str().to_string();
             session.notes.push(format!("recovery restore failed: {err}"));
             write_session(game_root, &session)?;
             report
@@ -1254,7 +1320,7 @@ pub(crate) fn recover_save_sessions(
         let mut index = read_save_set_index(game_root, &session.save_set)?;
         index.last_live = Some(pre_manifests);
         write_save_set_index(game_root, &index)?;
-        session.state = "finalized".to_string();
+        session.state = SessionState::Finalized.as_str().to_string();
         session.updated_unix = unix_now();
         session.notes.push(format!(
             "recovered: restored the pre-session live saves ({} file(s))",

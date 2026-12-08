@@ -4834,8 +4834,11 @@ moved with the code.
 
 Step 2 is implemented: `transaction::Journal<T>` reads and writes a typed
 journal atomically with a lifecycle label, and both the save-session and
-update-batch journals now use it (formats and error texts preserved). A typed
-state vocabulary and explicit transitions are the next step.
+update-batch journals now use it (formats and error texts preserved). Step 3
+has begun: save sessions now carry a typed `SessionState` vocabulary (parse,
+on-disk spelling, `is_finalized`, recovery matching) instead of scattered
+state strings; explicit transition validation and moving the recovery matrix
+beside the module remain.
 
 Environment verification gained an opt-in strong identity for hardlinked base
 files: `environment build/rebuild --hash-links` hashes them at build time, so
