@@ -131,9 +131,16 @@ a runtime checkpoint, an emulator save state or a manual export — as a new
 revision with source `import` and an optional label/tags. `--provider
 runtime|emulator|input-lab|xvpe` (default `save-file`) and `--format NAME` record
 what produced the snapshot and its layout, so imported history stays
-distinguishable from file captures without a schema change. This is the
-ingestion path future runtime integrations use; no game-specific event source
-is built in.
+distinguishable from file captures without a schema change. Unknown provider
+names are refused rather than stored as free text.
+
+Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
+the artifact actually represents: `save-file` is persistent file state and
+restorable; `runtime` adds transient state; `emulator` and `xvpe` add guest
+machine state and are import-only, not save-file restores; `input-lab` records
+inputs and timing. `saves set providers` lists the contracts with their
+capabilities (`--json` for machine use). This is the ingestion path future
+runtime integrations use; no game-specific event source is built in.
 
 In the UI, Health → **Save sets and sessions** can create a set from the current
 live saves, bind a set to the selected profile, capture live saves into the

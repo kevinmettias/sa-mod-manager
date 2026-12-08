@@ -1543,6 +1543,42 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
+        "providers" => {
+            let providers = capture_provider_descriptors();
+            if json
+            {
+                print_json_report(&providers)?;
+                return Ok(());
+            }
+            for provider in providers
+            {
+                let mut capabilities = Vec::new();
+                if provider.file_state
+                {
+                    capabilities.push("file state");
+                }
+                if provider.transient_state
+                {
+                    capabilities.push("transient state");
+                }
+                if provider.machine_state
+                {
+                    capabilities.push("machine state");
+                }
+                if provider.restore
+                {
+                    capabilities.push("restorable");
+                }
+                println!(
+                    "{:<10} {} [{}] — {}",
+                    provider.kind,
+                    provider.display,
+                    capabilities.join(", "),
+                    provider.notes
+                );
+            }
+            Ok(())
+        }
         "list" => {
             let sets = list_save_sets(&game_root)?;
             if json

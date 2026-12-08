@@ -4869,6 +4869,14 @@ Save history now distinguishes capture providers: revisions record a
 artifacts share the set/revision/object-store history while remaining
 distinguishable from file captures. No storage or restore semantics changed.
 
+P3 experiment contracts: `src/workspace/capture_bridge.rs` declares what each
+provider's artifact represents — file state, transient state, guest machine
+state, and whether the manager can restore it — so a runtime checkpoint or
+emulator save state cannot be mistaken for a plain, restorable save. Unknown
+provider names are refused at import instead of stored as free text.
+`saves set providers [--json]` lists the contracts. Tests 859 unit + 80 smoke;
+clippy 11 pre-existing warnings.
+
 December 7 review follow-up summary: every P0 and P1 source finding is
 addressed in code and tests — COW contract and opt-in isolation, game-process
 identity in recovery, process-aware locks, immutable update plans, batches

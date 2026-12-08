@@ -127,6 +127,7 @@ mod prelude
         record_session_game_pid, run_managed_save_session,
         BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
         store_badge_cache,
+        capture_provider_descriptors,
         ModVersionEntry, provider_descriptors,
         UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdateCheckItem,
         UpdateCheckReport,

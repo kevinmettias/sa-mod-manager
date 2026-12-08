@@ -54,6 +54,7 @@ mod update_config;
 mod update_detect;
 mod update_gc;
 mod update_history;
+mod capture_bridge;
 mod content_store;
 mod transaction;
 mod update_provider;
@@ -214,6 +215,7 @@ pub(crate) use overwrite_state::{ModOverwriteState, collect_overwrite_states};
 pub(crate) use badge_cache::{
     BadgeCacheFile, badge_revision, load_badge_cache, store_badge_cache,
 };
+pub(crate) use capture_bridge::capture_provider_descriptors;
 pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
     UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
