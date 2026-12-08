@@ -1665,12 +1665,12 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             "update apply changes imported mods; re-run with --yes",
         ));
     }
+    let archives = parse_archives(&archive_values)?;
     if let Some(operation_id) = &operation_id
     {
         require_authorized_update(&game_root, operation_id, &plan_id)?;
         begin_operation_execution(&game_root, operation_id)?;
     }
-    let archives = parse_archives(&archive_values)?;
     crate::reporting::set_quiet(json);
     let printer = update_progress_printer(json);
     let result = apply_update_plan(
