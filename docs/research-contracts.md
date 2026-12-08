@@ -33,6 +33,7 @@ execution.
   "save": {
     "name": "main",
     "revision": "rev-…",
+    "content_sha256": "sha256:…",
     "linked_artifacts": [
       {"provider": "input-lab", "format": "xvpe-input-trace", "sha256": "sha256:…"}
     ]
@@ -52,10 +53,13 @@ execution.
 }
 ```
 
-The digest covers profile identity, environment inputs, the save selection,
+The digest covers profile identity, environment inputs, the save selection
+(including the revision's content-derived identity, not only its set name/id),
 linked artifact hashes, every mod id/enabled/source hash, and the optional
 operator-authored design. It excludes timestamps and paths. Two machines with
-the same inputs produce the same specification digest.
+the same inputs produce the same specification digest, and independently
+captured identical save states agree even when their set names or revision ids
+differ.
 
 ## Input recordings
 

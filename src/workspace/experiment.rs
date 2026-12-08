@@ -121,6 +121,10 @@ pub(crate) struct ExperimentSaveSelection
     pub(crate) name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) revision: Option<String>,
+    /// Content identity of the selected revision's files, independent of the
+    /// set name and revision id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) content_sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) linked_artifacts: Vec<ExperimentArtifact>,
 }
@@ -164,6 +168,9 @@ pub(crate) struct ExperimentSaveSet
     pub(crate) capture_provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) capture_format: Option<String>,
+    /// Content identity of the active revision, when one is selected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) content_sha256: Option<String>,
     /// External artifacts linked to the active revision (hashes only; their
     /// paths stay with the owning tool).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -265,6 +272,28 @@ pub(crate) fn write_experiment_design(
     return Ok(path);
 }
 
+/// Content identity of a save revision: the files under each root, their
+/// relative paths, sizes and hashes. Root labels, the set name and the revision
+/// id are deliberately excluded, so independently captured identical states
+/// agree.
+fn save_revision_content_sha256(
+    revision: &super::save_sets::SaveSetRevision,
+) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "roots": revision.roots.iter().map(|root| serde_json::json!({
+            "files": root.files.iter().map(|file| serde_json::json!({
+                "path": file.path,
+                "sha256": file.sha256,
+                "bytes": file.bytes,
+            })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize save content identity: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
 /// Build the record and its digest without writing anything.
 pub(crate) fn collect_experiment_record(
     game_root: &Path,
@@ -336,6 +365,8 @@ pub(crate) fn collect_experiment_record(
             active_revision,
             capture_provider: revision.and_then(|revision| revision.capture_provider.clone()),
             capture_format: revision.and_then(|revision| revision.capture_format.clone()),
+            content_sha256: revision
+                .and_then(|revision| save_revision_content_sha256(revision).ok()),
             linked_artifacts,
             attempts,
             save,
@@ -397,6 +428,7 @@ pub(crate) fn collect_experiment_record(
         save: record.save_set.as_ref().map(|set| ExperimentSaveSelection {
             name: set.name.clone(),
             revision: set.active_revision.clone(),
+            content_sha256: set.content_sha256.clone(),
             linked_artifacts: set.linked_artifacts.clone(),
         }),
         design,
@@ -449,15 +481,28 @@ fn experiment_specification_digest(
             "recipe_sha256": specification.environment.recipe_sha256,
             "game_version": specification.environment.game_version,
         },
-        "save": specification.save.as_ref().map(|save| serde_json::json!({
-            "name": save.name,
-            "revision": save.revision,
-            "linked_artifacts": save.linked_artifacts.iter().map(|artifact| serde_json::json!({
-                "provider": artifact.provider,
-                "format": artifact.format,
-                "sha256": artifact.sha256,
-            })).collect::<Vec<_>>(),
-        })),
+        "save": specification.save.as_ref().map(|save| {
+            let mut value = serde_json::json!({
+                "name": save.name,
+                "revision": save.revision,
+            });
+            if let Some(content) = &save.content_sha256
+            {
+                value.as_object_mut().expect("object").insert(
+                    "content_sha256".to_string(),
+                    serde_json::json!(content),
+                );
+            }
+            value.as_object_mut().expect("object").insert(
+                "linked_artifacts".to_string(),
+                serde_json::json!(save.linked_artifacts.iter().map(|artifact| serde_json::json!({
+                    "provider": artifact.provider,
+                    "format": artifact.format,
+                    "sha256": artifact.sha256,
+                })).collect::<Vec<_>>()),
+            );
+            value
+        }),
         "design": specification.design,
         "mods": specification.mods.iter().map(|entry| serde_json::json!({
             "id": entry.id,
@@ -496,7 +541,14 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
                 "capture_format": set.capture_format,
             });
             // Added after the first experiment records were written; keeping
-            // the key out when empty preserves their digests.
+            // the key out when absent preserves their digests.
+            if let Some(content) = &set.content_sha256
+            {
+                value.as_object_mut().expect("object").insert(
+                    "content_sha256".to_string(),
+                    serde_json::json!(content),
+                );
+            }
             if !set.linked_artifacts.is_empty()
             {
                 value.as_object_mut().expect("object").insert(
@@ -625,6 +677,10 @@ fn compare_records(
     }
     if let (Some(left), Some(right)) = (&expected.save_set, &actual.save_set)
     {
+        if left.content_sha256 != right.content_sha256
+        {
+            notes.push("save revision content differs".to_string());
+        }
         let artifacts = |set: &ExperimentSaveSet| {
             set.linked_artifacts
                 .iter()
@@ -1075,6 +1131,12 @@ mod tests
         assert_eq!(set.linked_artifacts.len(), 1);
         assert_eq!(set.linked_artifacts[0].provider, "input-lab");
         assert!(set.linked_artifacts[0].sha256.starts_with("sha256:"));
+        assert!(
+            set.content_sha256
+                .as_deref()
+                .is_some_and(|hash| hash.starts_with("sha256:")),
+            "the active revision has a content identity independent of its id"
+        );
         let save = set.save.expect("semantic save metadata");
         assert_eq!(save.money, Some(7_500));
         assert_eq!(save.missions, Some(9));
