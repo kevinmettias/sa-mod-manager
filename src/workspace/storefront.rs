@@ -36,9 +36,34 @@ pub(crate) struct StorefrontEntry
 pub(crate) struct StorefrontReport
 {
     pub(crate) source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) query: Option<String>,
     pub(crate) entries: Vec<StorefrontEntry>,
     pub(crate) installable: usize,
     pub(crate) refused: usize,
+}
+
+fn entry_matches(entry: &StorefrontEntry, query: &str) -> bool
+{
+    let mut haystack = vec![entry.path.to_ascii_lowercase()];
+    for value in [
+        entry.package_id.as_deref(),
+        entry.display_name.as_deref(),
+        entry.version.as_deref(),
+        entry.error.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        haystack.push(value.to_ascii_lowercase());
+    }
+    haystack.extend(
+        entry
+            .dependencies
+            .iter()
+            .map(|dependency| dependency.to_ascii_lowercase()),
+    );
+    return haystack.iter().any(|value| value.contains(query));
 }
 
 /// Browse a directory of candidate packages. Hidden entries are skipped; files
@@ -47,8 +72,13 @@ pub(crate) struct StorefrontReport
 pub(crate) fn browse_package_source(
     game_root: &Path,
     source: &Path,
+    query: Option<&str>,
 ) -> Result<StorefrontReport, AppError>
 {
+    let query = query
+        .map(str::trim)
+        .filter(|query| !query.is_empty())
+        .map(str::to_ascii_lowercase);
     if !source.is_dir()
     {
         return Err(AppError::Usage(format!(
@@ -68,8 +98,6 @@ pub(crate) fn browse_package_source(
     }
     candidates.sort();
     let mut entries = Vec::new();
-    let mut installable = 0usize;
-    let mut refused = 0usize;
     for candidate in candidates
     {
         match super::import::preview_import_operation(
@@ -88,10 +116,6 @@ pub(crate) fn browse_package_source(
                         .is_some();
                 let needs_review = !preview.warnings.is_empty()
                     || !preview.skipped_options.is_empty();
-                if !needs_review
-                {
-                    installable += 1;
-                }
                 entries.push(StorefrontEntry {
                     path: candidate.display().to_string(),
                     status: if needs_review
@@ -115,7 +139,6 @@ pub(crate) fn browse_package_source(
             }
             Err(err) =>
             {
-                refused += 1;
                 entries.push(StorefrontEntry {
                     path: candidate.display().to_string(),
                     status: "refused".to_string(),
@@ -132,8 +155,21 @@ pub(crate) fn browse_package_source(
             }
         }
     }
+    if let Some(query) = &query
+    {
+        entries.retain(|entry| entry_matches(entry, query));
+    }
+    let installable = entries
+        .iter()
+        .filter(|entry| entry.status == "installable")
+        .count();
+    let refused = entries
+        .iter()
+        .filter(|entry| entry.status == "refused")
+        .count();
     return Ok(StorefrontReport {
         source: source.display().to_string(),
+        query,
         entries,
         installable,
         refused,
@@ -166,7 +202,7 @@ mod tests
         .expect("payload");
         fs::write(source.join("README.txt"), b"not a package").expect("readme");
 
-        let report = browse_package_source(&game_root, &source).expect("browse");
+        let report = browse_package_source(&game_root, &source, None).expect("browse");
         assert_eq!(report.entries.len(), 2);
         assert_eq!(report.installable, 1);
         assert_eq!(report.refused, 1);
@@ -179,6 +215,10 @@ mod tests
         assert!(!demo.already_imported);
         assert!(demo.operations > 0);
         assert!(report.entries.iter().any(|entry| entry.status == "refused"));
+        let filtered =
+            browse_package_source(&game_root, &source, Some("DEMO")).expect("query");
+        assert_eq!(filtered.entries.len(), 1);
+        assert_eq!(filtered.query.as_deref(), Some("demo"));
         assert!(
             fs::read_dir(state_directory(&game_root).join("library"))
                 .map(|entries| entries.count())

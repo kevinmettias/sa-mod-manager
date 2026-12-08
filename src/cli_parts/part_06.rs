@@ -1236,12 +1236,19 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let mut game_root = default_game_root_path();
     let mut source: Option<PathBuf> = None;
+    let mut query: Option<String> = None;
     let mut json = false;
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            "--query" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--query requires text"));
+                };
+                query = Some(value);
+            }
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -1269,7 +1276,7 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
     let source = source.ok_or_else(|| {
         usage_error("storefront browse needs a source directory")
     })?;
-    let report = browse_package_source(&game_root, &source)?;
+    let report = browse_package_source(&game_root, &source, query.as_deref())?;
     if json
     {
         print_json_report(&report)?;
