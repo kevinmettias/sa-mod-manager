@@ -5,6 +5,27 @@ section 10 priorities and section 11 assessment. It is a status map, not a new
 claim of completion: every row links to code, commands or tests in the
 repository.
 
+## Section 9 objectives — current code evidence
+
+| Objective | Current evidence |
+|---|---|
+| Multi-game mod manager | Six adapters, per-adapter strategy surface, conformance test, live read-only coverage for every installed game |
+| Package composition | Compose plans, presets/mixing, load-order rules and patch layer (`compose`, `mix`, `load-order`, profile patches) |
+| General package manager | Content-addressed library, import manifests, package metadata across ecosystems, `.wrap` export/import, foreign-manager adoption |
+| Reproducible environments | Isolated builds by default, recipe digest + `environment verify --recipe`, game-version binding, profile-bundle source identities |
+| Game state history | Labels/tags/revisions, file + semantic diffs, per-session save/money/mission progress and exit codes |
+| Storefront client infrastructure | Nexus/GitHub/page/manual providers with confirmation/evidence, update cache/status/plans, `report provenance` |
+| Mod development environment | `dev-link` status/drift, UI link/refresh/unlink, source folders never copied or removed |
+| Semantic asset and save editors | Read-only GTA SA save inspector (checksum/name/money/missions) and VER2 IMG directory inspector; writing is out of scope |
+| Game Research Harness | `experiment` records, verify/compare, JSON API, support-bundle artifacts |
+| Input Lab integration | Provider contract, external artifact linking with hash verification, UI import/link actions |
+| Emulator integration | Import-only provider with file/machine-state contract; binding/restore refusals and linked artifacts |
+| XVPE-native runtime mods | `xvpe` provider contract and four reusable primitives crates; runtime itself is future work |
+| Engine modernization | Future research; no code claim |
+| Nomos integration | Library/API boundary and content-identity crate provide reusable seams; no direct integration yet |
+| KWB integration | Future integration |
+| Human-first AI assistance / Study Lab | Future consumers of the JSON API and experiment/provenance records |
+
 ## Section 10 priorities
 
 | Priority | Item | Evidence |
