@@ -1339,6 +1339,7 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
 {
     let mut query: Option<String> = None;
     let mut limit = 10usize;
+    let mut nexus_domain: Option<String> = None;
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -1346,6 +1347,12 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
         match argument.as_str()
         {
             "--json" => json = true,
+            "--nexus" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--nexus requires a game domain"));
+                };
+                nexus_domain = Some(value);
+            }
             "--limit" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--limit requires a count"));
@@ -1373,29 +1380,56 @@ fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppErr
         }
     }
     let query = query.ok_or_else(|| usage_error("storefront search needs a query"))?;
-    let entries = search_github_packages(&query, limit)?;
+    let provider = nexus_domain
+        .as_deref()
+        .map(|domain| format!("nexus:{domain}"))
+        .unwrap_or_else(|| "github".to_string());
+    let entries = if let Some(domain) = nexus_domain.as_deref()
+    {
+        search_nexus_packages(domain, &query, limit)?
+    }
+    else
+    {
+        search_github_packages(&query, limit)?
+    };
     if json
     {
         print_json_report(&serde_json::json!({
             "query": query,
-            "provider": "github",
+            "provider": provider,
             "entries": entries,
         }))?;
         return Ok(());
     }
     println!(
-        "GitHub repositories for `{query}`: {} (external candidates; not verified installable)",
+        "{provider} results for `{query}`: {} (external candidates; not verified installable)",
         entries.len()
     );
     for entry in &entries
     {
         println!(
-            "  {:<40} ★ {:<6} {}",
-            entry.name, entry.stars, entry.url
+            "  {:<40} {}",
+            entry.name, entry.url
         );
         if let Some(description) = &entry.description
         {
             println!("    {description}");
+        }
+        if let Some(version) = &entry.version
+        {
+            println!("    version: {version}");
+        }
+        if let Some(author) = &entry.author
+        {
+            println!("    author: {author}");
+        }
+        if entry.downloads > 0
+        {
+            println!("    downloads: {}", entry.downloads);
+        }
+        if entry.stars > 0
+        {
+            println!("    stars: {}", entry.stars);
         }
         if let Some(license) = &entry.license
         {

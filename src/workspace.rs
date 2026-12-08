@@ -283,6 +283,7 @@ pub(crate) use online_policy::{
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
 pub(crate) use storefront::{
     browse_package_source, install_storefront_package, search_github_packages,
+    search_nexus_packages,
 };
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{

@@ -260,7 +260,12 @@ pub(crate) struct ExternalPackageEntry
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) description: Option<String>,
     pub(crate) url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) author: Option<String>,
     pub(crate) stars: u64,
+    pub(crate) downloads: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) updated_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -312,10 +317,13 @@ fn parse_github_search(
                     .filter(|description| !description.trim().is_empty())
                     .map(str::to_string),
                 url,
+                version: None,
+                author: None,
                 stars: item
                     .get("stargazers_count")
                     .and_then(serde_json::Value::as_u64)
                     .unwrap_or(0),
+                downloads: 0,
                 updated_at: item
                     .get("updated_at")
                     .and_then(serde_json::Value::as_str)
@@ -391,10 +399,151 @@ pub(crate) fn search_github_packages(
     return Ok(parse_github_search(&value, limit));
 }
 
+fn parse_nexus_search(
+    value: &serde_json::Value,
+    domain: &str,
+    limit: usize,
+) -> Vec<ExternalPackageEntry>
+{
+    let items = value
+        .as_array()
+        .or_else(|| value.get("mods").and_then(serde_json::Value::as_array));
+    let Some(items) = items
+    else
+    {
+        return Vec::new();
+    };
+    return items
+        .iter()
+        .filter_map(|item| {
+            let mod_id = item.get("mod_id").and_then(serde_json::Value::as_u64)?;
+            let name = item.get("name")?.as_str()?.to_string();
+            let text = |field: &str| {
+                item.get(field)
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            };
+            Some(ExternalPackageEntry {
+                provider: "nexus".to_string(),
+                name,
+                description: text("summary").or_else(|| text("description")),
+                url: format!("https://www.nexusmods.com/{domain}/mods/{mod_id}"),
+                version: text("version"),
+                author: text("author"),
+                stars: 0,
+                downloads: item
+                    .get("downloads")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
+                updated_at: text("updated_time").or_else(|| text("uploaded_time")),
+                license: None,
+            })
+        })
+        .take(limit)
+        .collect();
+}
+
+/// Search Nexus Mods for a game domain. Requires the configured API key; the
+/// key is sent only in the `apikey` header and never logged.
+pub(crate) fn search_nexus_packages(
+    domain: &str,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<ExternalPackageEntry>, AppError>
+{
+    let domain = domain.trim().to_ascii_lowercase();
+    let query = query.trim();
+    if domain.is_empty() || query.is_empty()
+    {
+        return Err(AppError::Usage(
+            "Nexus search needs a game domain and a non-empty query".to_string(),
+        ));
+    }
+    let (Some(api_key), _source) = super::credentials::nexus_api_key()
+    else
+    {
+        return Err(AppError::Usage(
+            "Nexus search needs an API key; store one with `config nexus-key set` or the environment".to_string(),
+        ));
+    };
+    let limit = limit.clamp(1, 50);
+    let url = format!(
+        "https://api.nexusmods.com/v1/games/{domain}/mods/search.json?search={}&page=1",
+        percent_encode(query)
+    );
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("sa-mod-manager")
+        .https_only(true)
+        .build();
+    let response = agent
+        .get(&url)
+        .set("apikey", &api_key)
+        .set("Accept", "application/json")
+        .call()
+        .map_err(|err| match err {
+            ureq::Error::Status(code, response) =>
+            {
+                let limit = response
+                    .header("X-RL-Remaining")
+                    .filter(|remaining| *remaining == "0")
+                    .and_then(|_| response.header("X-RL-Reset"))
+                    .map(|reset| format!(" (rate limited until unix {reset})"))
+                    .unwrap_or_default();
+                AppError::Usage(format!("Nexus search returned {code}{limit}"))
+            }
+            ureq::Error::Transport(transport) =>
+            {
+                AppError::Tool(format!("Nexus search failed: {transport}"))
+            }
+        })?;
+    if !response.get_url().starts_with("https://")
+    {
+        return Err(AppError::Usage(
+            "Nexus search redirected away from HTTPS".to_string(),
+        ));
+    }
+    let text = response
+        .into_string()
+        .map_err(|err| AppError::Tool(format!("Nexus response unreadable: {err}")))?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Tool(format!("Nexus response is not JSON: {err}")))?;
+    return Ok(parse_nexus_search(&value, &domain, limit));
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn parses_nexus_search_results()
+    {
+        let value = serde_json::json!([
+            {
+                "mod_id": 2474,
+                "name": "Mod Loader",
+                "summary": "Load mods without replacing files",
+                "version": "0.3.7",
+                "author": "Link2012",
+                "downloads": 123456,
+                "updated_time": "2026-12-01T00:00:00Z"
+            }
+        ]);
+        let entries = parse_nexus_search(&value, "gtasanandreas", 10);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].provider, "nexus");
+        assert_eq!(entries[0].version.as_deref(), Some("0.3.7"));
+        assert_eq!(entries[0].downloads, 123456);
+        assert!(
+            entries[0]
+                .url
+                .starts_with("https://www.nexusmods.com/gtasanandreas/mods/2474")
+        );
+    }
 
     #[test]
     fn parses_external_repository_search_results()
