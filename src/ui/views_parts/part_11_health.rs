@@ -113,6 +113,15 @@ impl SanAndreasModUi
             {
                 self.inspect_save_file_from_ui();
             }
+            if ui
+                .button("Inspect IMG archive…")
+                .on_hover_text(
+                    "Read-only GTA SA VER2 IMG directory: entry count, sizes, bounds",
+                )
+                .clicked()
+            {
+                self.inspect_img_from_ui();
+            }
         });
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();

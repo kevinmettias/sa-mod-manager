@@ -4948,6 +4948,9 @@ synthetic valid save.
 The inspector is also reachable from Health's **Inspect save file…** button,
 reporting slot/name/money/missions/checksum in the status line.
 
+The IMG inspector is also reachable from Health's **Inspect IMG archive…**
+button, reporting entry count, data size and out-of-bounds count.
+
 Read-only asset inspection (first slice): `asset inspect <img> [--limit N]
 [--filter TEXT] [--json]` parses a GTA SA `VER2` IMG directory — entry count,
 sector offsets/streaming sizes, byte sizes and out-of-bounds entries — with a
