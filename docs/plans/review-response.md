@@ -138,6 +138,7 @@ sa-mod-manager storefront search <query>
 sa-mod-manager storefront search --nexus <game-domain> <query>
 sa-mod-manager storefront resolve --github owner/repo
 sa-mod-manager storefront fetch --github owner/repo --output <file>
+sa-mod-manager storefront acquire --github owner/repo --output <file>
 sa-mod-manager experiment spec --json
 sa-mod-manager experiment design --file <design.json>
 sa-mod-manager experiment bundle --output <directory>

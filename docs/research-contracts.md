@@ -205,6 +205,11 @@ when smaller). A free Nexus account gets an explicit page-handoff error.
 Neither resolve nor fetch imports; the downloaded artifact must still be
 reviewed and imported through normal package analysis.
 
+`storefront acquire` combines verified fetch with `operation propose-import`: it
+downloads the selected artifact, analyzes it, and returns the operation id and
+authorization digest. Nothing is imported until the caller authorizes the
+proposal and runs `import --operation`.
+
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.

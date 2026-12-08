@@ -898,6 +898,70 @@ pub(crate) fn fetch_nexus_asset(
     });
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StorefrontAcquireReport
+{
+    pub(crate) fetch: StorefrontFetchReport,
+    pub(crate) operation: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) authorization_digest: Option<String>,
+    pub(crate) record: String,
+}
+
+fn proposal_for_fetched(
+    game_root: &Path,
+    fetch: StorefrontFetchReport,
+    as_id: Option<&str>,
+) -> Result<StorefrontAcquireReport, AppError>
+{
+    let report = super::operation::propose_import_operation(
+        game_root,
+        Path::new(&fetch.output),
+        as_id,
+        false,
+    )?;
+    let authorization_digest = report
+        .operation
+        .proposal
+        .as_ref()
+        .map(|proposal| proposal.authorization_digest.clone());
+    return Ok(StorefrontAcquireReport {
+        fetch,
+        operation: report.operation.id,
+        authorization_digest,
+        record: report.path,
+    });
+}
+
+/// Fetch a GitHub asset and immediately create a typed import proposal. The
+/// download is still unverified as a package until import analysis runs; the
+/// proposal records that analysis and requires explicit authorization.
+pub(crate) fn acquire_github_package(
+    game_root: &Path,
+    owner: &str,
+    repo: &str,
+    asset_name: Option<&str>,
+    output: &Path,
+    as_id: Option<&str>,
+) -> Result<StorefrontAcquireReport, AppError>
+{
+    let fetch = fetch_github_asset(owner, repo, asset_name, output)?;
+    return proposal_for_fetched(game_root, fetch, as_id);
+}
+
+/// Fetch a Nexus main file and immediately create a typed import proposal.
+pub(crate) fn acquire_nexus_package(
+    game_root: &Path,
+    domain: &str,
+    mod_id: u64,
+    output: &Path,
+    as_id: Option<&str>,
+) -> Result<StorefrontAcquireReport, AppError>
+{
+    let fetch = fetch_nexus_asset(domain, mod_id, output)?;
+    return proposal_for_fetched(game_root, fetch, as_id);
+}
+
 #[cfg(test)]
 mod tests
 {
