@@ -3,7 +3,6 @@ members = [
     "crates/sa-mod-manager-content-identity",
     "crates/sa-mod-manager-file-system",
     "crates/sa-mod-manager-record-log",
-    "crates/sa-mod-manager-subprocess-execution",
 ]
 resolver = "3"
 
@@ -37,4 +36,3 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
-sa-mod-manager-subprocess-execution = { path = "crates/sa-mod-manager-subprocess-execution" }

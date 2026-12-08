@@ -226,11 +226,15 @@ engine fails the suite.
 
 ## XVPE boundary
 
-The install engine and these primitives stay local for now. They are
-**project-local** crates named `sa-mod-manager-*`, not XVPE contracts: canonical
-XVPE defines crates with the same concerns under different APIs, and maintaining
-incompatible implementations under the same crate names would make it impossible
-to tell which contract a consumer meant.
+The install engine and the remaining primitives stay local for now. The three
+remaining **project-local** crates are named `sa-mod-manager-*`, not XVPE
+contracts: canonical XVPE defines crates with the same concerns under different
+APIs, and maintaining incompatible implementations under the same crate names
+would make it impossible to tell which contract a consumer meant. The
+subprocess builder has moved into `src/platform/process.rs` as the first
+dependency-free migration step; see `docs/plans/xvpe-migration.md` for the
+gated repo-split plan (XVPE owns generic infrastructure and the host; this
+repository retains game adapters).
 
 - `sa-mod-manager-content-identity` — SHA-256 file/tree identity
   (`crates/sa-mod-manager-content-identity`, serde + sha2 only; no manager
@@ -245,10 +249,12 @@ to tell which contract a consumer meant.
   A whole-record typed journal with atomic writes, a caller-supplied size cap
   and explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
   wrapper maps those errors to its own vocabulary.
-- `sa-mod-manager-subprocess-execution` — bounded tool invocation (7-Zip). A
-  `Tool` builder that pipes stdout/stderr, optionally discards stderr, and
-  starts children with `CREATE_NO_WINDOW` on Windows. Callers keep their own
-  byte budgets while streaming stdout; all 7-Zip call sites use it.
+- `Tool` — bounded tool invocation (7-Zip) now lives in
+  `src/platform/process.rs`, not a workspace crate. It pipes stdout/stderr,
+  optionally discards stderr, and starts children with `CREATE_NO_WINDOW` on
+  Windows. Callers keep their own byte budgets while streaming stdout; all 7-Zip
+  call sites use it. Canonical XVPE subprocess adoption keeps this for raw
+  streaming/no-window until XVPE exposes equivalent surfaces.
 
 Canonical XVPE counterparts on `F:\repos\xvpe` (`dev`) are contracts rather than
 implementations: `crates/foundations/contracts/xvpe-content-identity` (tagged,

@@ -73,7 +73,6 @@ fn project_local_crates_do_not_depend_on_the_application()
         "sa-mod-manager-content-identity",
         "sa-mod-manager-file-system",
         "sa-mod-manager-record-log",
-        "sa-mod-manager-subprocess-execution",
     ]
     {
         let member = format!("crates/{name}");
@@ -93,4 +92,8 @@ fn project_local_crates_do_not_depend_on_the_application()
             "{name} must not depend on the application crate"
         );
     }
+    assert!(
+        !workspace.contains("sa-mod-manager-subprocess-execution"),
+        "the subprocess primitive moved into src/platform/process.rs and must not remain a workspace dependency"
+    );
 }

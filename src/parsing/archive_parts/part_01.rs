@@ -116,7 +116,7 @@ pub(crate) fn extract_archive_entry_to_file(
     }
 
     let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
-    let mut child = sa_mod_manager_subprocess_execution::Tool::new(seven_zip)
+    let mut child = Tool::new(seven_zip)
         .arg("e")
         .arg("-so")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
@@ -340,7 +340,7 @@ fn extract_with_seven_zip(
     // decompression bomb is refused before it ever reaches disk.
     seven_zip_preflight(&seven_zip, package, budget)?;
     fs::create_dir_all(target)?;
-    let output = sa_mod_manager_subprocess_execution::Tool::new(&seven_zip)
+    let output = Tool::new(&seven_zip)
         .env("LC_ALL", "C") // prefer stable, English tool messages regardless of system locale
         .arg("x")
         .arg("-y")
@@ -491,7 +491,7 @@ fn seven_zip_preflight(
 {
     use std::io::BufRead;
 
-    let mut child = sa_mod_manager_subprocess_execution::Tool::new(seven_zip)
+    let mut child = Tool::new(seven_zip)
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")

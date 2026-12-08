@@ -1,9 +1,11 @@
 # XVPE boundary migration decision
 
-Status: **planned, not started**. Gate 0 is open because XVPE has no `LICENSE`
-file or license field, while this repository's crates are `MIT OR
-Apache-2.0`. No generic code moves and no XVPE dependency edge is added until
-the owner/legal disposition is recorded.
+Status: **in progress, private phase**. The owner removed licensing metadata
+for now because this is not going public; the XVPE licensing/attribution
+question is therefore future release work, not a blocker for internal
+migration. The dependency edge is still gated on cross-repository access and the
+adapter contract. First dependency-free step completed: the subprocess `Tool`
+moved into `src/platform/process.rs` and its local workspace member was removed.
 
 ## Boundary
 
@@ -23,9 +25,10 @@ See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
 
 ## Gates
 
-### Gate 0 — licensing, access, adapter contract
+### Gate 0 — access, adapter contract
 
-- Owner/legal disposition for XVPE source and release attribution.
+- Licensing/attribution is deferred until a public release; no license metadata
+  is declared in the private phase.
 - Cross-repository access model for the private repositories.
 - XVPE-owned game-adapter contract reviewed against existing XVPE domain,
   importer and host surfaces; adapters implement it rather than define a
@@ -35,6 +38,8 @@ See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
   consumer names the external repository.
 - Candidate XVPE pin: `cc06b44e518a4e10985157a4771b9877d2de5e49`
   (`origin/dev` at planning time); never a dirty checkout.
+- CI has no `XVPE_DEPLOY_KEY` yet; the dependency edge must not be committed
+  until the key is configured or CI would fail.
 
 ### Phase 1 — shared primitives and transaction substrate
 
@@ -115,8 +120,9 @@ E2E and downgrade.
 
 ## Current blockers
 
-1. XVPE licensing/attribution unresolved (Gate 0).
-2. Private cross-repository access and source-build model unresolved.
+1. Licensing/attribution is deferred until a public release; it is not a
+   private-phase blocker.
+2. Private cross-repository access and CI `XVPE_DEPLOY_KEY` are not configured.
 3. XVPE local checkout is ahead of `origin/dev` with unrelated staged work; pin
    only a pushed SHA.
 4. Canonical subprocess lacks no-window and raw-streaming surfaces.

@@ -3,7 +3,6 @@ name = "sa-mod-manager-subprocess-execution"
 version = "0.1.0"
 edition = "2024"
 description = "Bounded external-tool invocation primitives for the mod manager"
-license = "MIT OR Apache-2.0"
 
 [lints.clippy]
 # Match the manager's house style: explicit `return expr;` at exit points.

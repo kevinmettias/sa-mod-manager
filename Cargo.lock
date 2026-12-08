@@ -2629,7 +2629,6 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-record-log",
- "sa-mod-manager-subprocess-execution",
  "serde",
  "serde_json",
  "sha2",
@@ -2658,10 +2657,6 @@ dependencies = [
  "serde",
  "serde_json",
 ]
-
-[[package]]
-name = "sa-mod-manager-subprocess-execution"
-version = "0.1.0"
 
 [[package]]
 name = "same-file"

@@ -8,6 +8,7 @@ mod logging;
 mod model;
 mod parsing;
 mod planning;
+mod platform;
 mod reporting;
 mod settings;
 #[cfg(test)]
@@ -18,6 +19,7 @@ mod workspace;
 mod prelude
 {
     pub(crate) use crate::cli::usage_error;
+    pub(crate) use crate::platform::process::Tool;
     pub(crate) use crate::constants::{
         CLEO_SCRIPT_EXTENSIONS, builtin_component_rules, builtin_context_rules,
         has_cleo_script_extension,
