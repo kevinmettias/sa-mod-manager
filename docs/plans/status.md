@@ -5025,6 +5025,10 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+Support bundles include `experiment.json` (best-effort) alongside state,
+doctor, gate and environment, so a diagnosis carries the reproducibility
+digest. Test and README updated.
+
 The completion gate is also in the Health tab: Measure gate runs
 `collect_completion_gate` for the selected profile and lists each rung with
 status and detail (attention/blocked highlighted), noting when the measured

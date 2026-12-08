@@ -38,6 +38,14 @@ pub(crate) fn write_support_bundle(
     let gate = collect_completion_gate(game_root, &profile)?;
     files.push(write_json(output, "gate.json", &gate)?);
 
+    // The experiment record is best-effort: a bundle is still useful when the
+    // active profile cannot be resolved.
+    if let Ok(experiment) =
+        super::experiment::collect_experiment_record(game_root, &profile)
+    {
+        files.push(write_json(output, "experiment.json", &experiment)?);
+    }
+
     let environment = collect_environment(game_root);
     files.push(write_json(output, "environment.json", &environment)?);
 
@@ -155,6 +163,8 @@ fn write_readme(output: &Path) -> Result<String, AppError>
         copied and nothing in the game folder was modified.\n\n\
         state.json        profile, mods, priorities, conflicts, saves, last run\n\
         doctor.json       full health findings with severities\n\
+        gate.json         per-game completion gate rungs and summary\n\
+        experiment.json   profile/environment/save/mod identity and digest\n\
         environment.json  manager version, game root, online policy, Steam,\n\
                           Special K (when installed), journals\n\
         logs.txt          last 200 lines of the manager log\n";
@@ -187,8 +197,16 @@ mod tests
 
         let output = root.join("bundle");
         let report = write_support_bundle(&root, &output).expect("write bundle");
-        assert_eq!(report.files.len(), 6);
-        for name in ["state.json", "doctor.json", "gate.json", "environment.json", "logs.txt", "README.txt"]
+        assert_eq!(report.files.len(), 7);
+        for name in [
+            "state.json",
+            "doctor.json",
+            "gate.json",
+            "experiment.json",
+            "environment.json",
+            "logs.txt",
+            "README.txt",
+        ]
         {
             let path = output.join(name);
             assert!(path.is_file(), "missing {name}");
