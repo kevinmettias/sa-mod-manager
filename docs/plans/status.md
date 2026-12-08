@@ -5241,3 +5241,36 @@ hashed, and unexpected files are inventoried. `docs/plans/coverage.md` has a 202
 snapshot measured with `report gate` and `preflight` (0 blockers on every real
 profile; plan-reproduction numbers remain the 2026-12-03 fixture sweep). Tests
 849 unit + 80 smoke.
+
+2026-12-08 second reliability/evidence pass (after the external December 8
+review):
+
+- Update rollback now persists each item's rollback identity and authorized
+  archive SHA-256 before mutation, restores every mutated/failed status, retries
+  failed restores, and derives its terminal state from what was actually
+  restored. A local archive must match the planned digest; a plan without one is
+  skipped rather than authorized by URL.
+- Save sessions record the game PID plus creation time, refuse to end while that
+  process is alive, fail closed on unknown ownership, write lock records
+  atomically, serialize root acquisition, and use the same identity check during
+  recovery. Online readiness is evidence-based (`verified-clean`,
+  `authorized-offline`, `risk-acknowledged`, `unknown`).
+- GC retention is deterministic with a transaction-id tie-break; environment
+  verification blocks unexpected executable content.
+- Project-local shared primitives are renamed `sa-mod-manager-{content-identity,
+  file-system,record-log,subprocess-execution}` because canonical XVPE defines
+  different contracts under the old names.
+- Derived semantic editing: checksum-valid GTA SA saves can change name/money
+  into a new verified file; VER2 IMG entries can be extracted and added/replaced
+  into a derived archive with untouched-entry byte verification. Sources are
+  never written.
+- Experiment evidence: linked artifacts are validated (canonical InputTrace
+  TOML/JSON shape, emulator state identity); specifications are separate from
+  observed records, sessions and labelled attempts.
+- Typed package operations bind an update plan digest through proposal,
+  authorization, execution and an independent re-read for verification.
+- Package discovery browses the imported library with source, membership,
+  compatibility and last-update state.
+- The game runtime bridge protocol is implemented manager-side (heartbeat,
+  PID+creation time, manager-owned staging, response path/hash checks); the
+  per-game hook remains separate work.
