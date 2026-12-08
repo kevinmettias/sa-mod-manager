@@ -863,6 +863,33 @@ pub(crate) fn apply_update_plan(
              attempted"
         ));
     }
+    // Distinguish outcome kinds, so a download failure is not mistaken for an
+    // import failure or a partial application.
+    let mut results = Vec::new();
+    for status in [
+        "applied",
+        "applied-version-write-failed",
+        "download-failed",
+        "failed",
+        "skipped-manual-download",
+        "skipped-dependency-failed",
+        "skipped-after-error",
+    ]
+    {
+        let count = batch
+            .items
+            .iter()
+            .filter(|item| item.status == status)
+            .count();
+        if count > 0
+        {
+            results.push(format!("{count} {status}"));
+        }
+    }
+    if !results.is_empty()
+    {
+        batch.notes.push(format!("results: {}", results.join(", ")));
+    }
     let failed = batch.items.iter().any(|item| item.status == "failed");
     let applied_count = batch
         .items
@@ -1490,6 +1517,15 @@ mod tests
             .notes
             .iter()
             .all(|note| !note.contains("stopped after the first failure")));
+        assert!(
+            applied
+                .batch
+                .notes
+                .iter()
+                .any(|note| note.contains("results:") && note.contains("2 failed")),
+            "the batch distinguishes outcome kinds: {:?}",
+            applied.batch.notes
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

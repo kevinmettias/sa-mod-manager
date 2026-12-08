@@ -4783,6 +4783,13 @@ pending ones are untouched), the durable pending outline visible before
 mutation, recovery from a finished capture without recapture, and recovery from
 a failed materialize without inventing progress.
 
+Interruption testing is now table-driven across every durable save-session
+state (`prepared`, `materialized`, `captured`, `restoring`, `restore-failed`):
+each is recovered from disk and must restore the pre-session set, capture only
+`materialized` progress, leave no active session, and never recapture a partial
+restore. Update batches also record a `results:` summary separating applied,
+version-record failures, download failures, import failures and each skip kind.
+
 The completion gate now has an independent `corpus` item: every enabled mod's
 extracted source must exist and match its `import.json` (files/bytes; a hash
 mismatch with the tree check), reporting missing sources as blocked and drift
