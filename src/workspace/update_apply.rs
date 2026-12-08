@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use super::update_check::{check_updates, UpdateCheckItem};
+use super::transaction::Journal;
 use super::update_history::{list_mod_versions, restore_mod_version};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -359,11 +360,8 @@ fn read_plan(game_root: &Path, plan_id: &str) -> Result<UpdatePlan, AppError>
 
 fn write_batch(game_root: &Path, batch: &UpdateBatch) -> Result<(), AppError>
 {
-    fs::create_dir_all(batches_root(game_root))?;
-    let text = serde_json::to_string_pretty(batch)
-        .map_err(|err| AppError::Tool(format!("serialize update batch: {err}")))?;
-    write_text_atomic(&batch_path(game_root, &batch.batch_id), &format!("{text}\n"))?;
-    return Ok(());
+    return Journal::new(batch_path(game_root, &batch.batch_id))
+        .write("update batch", batch);
 }
 
 /// Every readable update batch, newest first.
@@ -399,10 +397,9 @@ pub(crate) fn list_update_batches(
 fn read_batch(game_root: &Path, batch_id: &str) -> Result<UpdateBatch, AppError>
 {
     let path = batch_path(game_root, batch_id);
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read update batch {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid update batch {}: {err}", path.display())));
+    return Journal::new(path.clone())
+        .read(&format!("update batch {}", path.display()))?
+        .ok_or_else(|| AppError::Usage(format!("update batch {batch_id} was not found")));
 }
 
 fn redeploy_active_environment(

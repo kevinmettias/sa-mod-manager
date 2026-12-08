@@ -66,10 +66,12 @@ covered by tests, so they are the stable base to extract.
    journal-aware staleness, and resource-overlap checks live there now, with
    their tests. Save sessions pass a journal-state lookup so the module has no
    dependency on the save-session implementation.
-2. Add `Journal<T>` and convert update batches, which already write before
-   mutation and after every item.
-3. Convert save sessions (the most state-rich) and add the table-driven
-   interruption matrix next to the module.
+2. **[done]** Add `Journal<T>` (typed, atomic whole-record write/read with a
+   lifecycle label) and convert update batches and save sessions to it. The
+   batch outline before mutation and the per-item rewrites keep their format.
+3. Next: a typed state vocabulary and explicit transitions (`Journal<T>` now
+   only guarantees atomic records), then move the table-driven recovery matrix
+   next to the module.
 4. Convert bootstrap installs; then native deployment, whose journals also
    carry file backups.
 5. Only then consider moving the generalized pieces to XVPE.

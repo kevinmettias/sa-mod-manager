@@ -7,6 +7,55 @@
 //! schema changes.
 
 use crate::prelude::*;
+use serde::de::DeserializeOwned;
+
+/// A typed, durable journal file. Every transition writes the whole record
+/// atomically, so recovery only ever sees a complete state before or after a
+/// change. Shared by the save-session and update-batch journals.
+pub(crate) struct Journal
+{
+    path: PathBuf,
+}
+
+impl Journal
+{
+    pub(crate) fn new(path: PathBuf) -> Self
+    {
+        return Self { path };
+    }
+
+    pub(crate) fn read<T: DeserializeOwned>(
+        &self,
+        label: &str,
+    ) -> Result<Option<T>, AppError>
+    {
+        if !self.path.is_file()
+        {
+            return Ok(None);
+        }
+        let text = read_capped(&self.path, MAX_CONTROL_FILE_BYTES)
+            .with_context(|| format!("read {label} {}", self.path.display()))?;
+        let value = serde_json::from_str(&text)
+            .map_err(|err| AppError::Usage(format!("invalid {label}: {err}")))?;
+        return Ok(Some(value));
+    }
+
+    pub(crate) fn write<T: Serialize>(
+        &self,
+        label: &str,
+        value: &T,
+    ) -> Result<(), AppError>
+    {
+        if let Some(parent) = self.path.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let text = serde_json::to_string_pretty(value)
+            .map_err(|err| AppError::Tool(format!("serialize {label}: {err}")))?;
+        write_text_atomic(&self.path, &format!("{text}\n"))?;
+        return Ok(());
+    }
+}
 
 /// How long a lock whose journal does not exist yet is trusted while its owning
 /// process is gone. A live owner is never considered stale, which closes the

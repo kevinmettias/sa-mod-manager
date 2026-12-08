@@ -4832,6 +4832,11 @@ resource-overlap detection, with save sessions as the first consumer passing a
 journal-state lookup. Behavior and lock formats are unchanged; the lock tests
 moved with the code.
 
+Step 2 is implemented: `transaction::Journal<T>` reads and writes a typed
+journal atomically with a lifecycle label, and both the save-session and
+update-batch journals now use it (formats and error texts preserved). A typed
+state vocabulary and explicit transitions are the next step.
+
 Environment verification gained an opt-in strong identity for hardlinked base
 files: `environment build/rebuild --hash-links` hashes them at build time, so
 verification detects an in-place write through the shared inode (a test writes

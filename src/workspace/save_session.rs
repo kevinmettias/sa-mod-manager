@@ -7,7 +7,7 @@ use super::save_sets::{
     write_save_set_index,
 };
 use super::transaction::{
-    lock_is_stale, lock_text, normalized_resource, overlapping_lock, parse_lock,
+    Journal, lock_is_stale, lock_text, normalized_resource, overlapping_lock, parse_lock,
     process_is_alive, resources_overlap,
 };
 
@@ -131,14 +131,8 @@ fn session_directory(game_root: &Path, session_id: &str) -> PathBuf
 
 fn write_session(game_root: &Path, session: &SaveSession) -> Result<(), AppError>
 {
-    let path = session_path(game_root, &session.session_id);
-    if let Some(parent) = path.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let text = serde_json::to_string_pretty(session)
-        .map_err(|err| AppError::Tool(format!("serialize save session: {err}")))?;
-    return write_text_atomic(&path, &format!("{text}\n"));
+    return Journal::new(session_path(game_root, &session.session_id))
+        .write("save session", session);
 }
 
 pub(crate) fn read_session(
@@ -146,11 +140,11 @@ pub(crate) fn read_session(
     session_id: &str,
 ) -> Result<SaveSession, AppError>
 {
-    let path = session_path(game_root, session_id);
-    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
-        .with_context(|| format!("read save session {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid save session: {err}")));
+    return Journal::new(session_path(game_root, session_id))
+        .read("save session")?
+        .ok_or_else(|| {
+            AppError::Usage(format!("save session {session_id} was not found"))
+        });
 }
 
 pub(crate) fn list_sessions(game_root: &Path) -> Vec<SaveSession>
