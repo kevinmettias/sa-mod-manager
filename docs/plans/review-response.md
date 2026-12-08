@@ -1,9 +1,9 @@
-# Response to the December 7 review — current evidence
+# Response to the December 8 review — current evidence
 
 This page summarises what the repository now does against the review’s
-section 10 priorities and section 11 assessment. It is a status map, not a new
-claim of completion: every row links to code, commands or tests in the
-repository.
+priorities and maturity table. It is a status map, not a claim of completion:
+every row points at code, commands or tests, and the remaining section labels
+what is unimplemented versus owner-dependent.
 
 ## Section 9 objectives — current code evidence
 
@@ -16,15 +16,15 @@ repository.
 | Game state history | Labels/tags/revisions, file + semantic diffs, per-session save/money/mission progress and exit codes |
 | Storefront client infrastructure | Nexus/GitHub/page/manual providers with confirmation/evidence, update cache/status/plans, `report provenance` |
 | Mod development environment | `dev-link` status/drift, UI link/refresh/unlink, source folders never copied or removed |
-| Semantic asset and save editors | Read-only GTA SA save inspector (checksum/name/money/missions) and VER2 IMG directory inspector; writing is out of scope |
-| Game Research Harness | `experiment` records, verify/compare, JSON API, support-bundle artifacts |
-| Input Lab integration | Provider contract, external artifact linking with hash verification, UI import/link actions |
-| Emulator integration | Import-only provider with file/machine-state contract; binding/restore refusals and linked artifacts |
-| XVPE-native runtime mods | `xvpe` provider contract and four reusable primitives crates; runtime itself is future work |
+| Semantic asset and save editors | Derived-only GTA SA save editor (strict block framing, bounded name/money, checksum recomputation, independent reopen) and VER2 IMG extract/replace/add/remove/verify; originals are never written |
+| Game Research Harness | Environment vs experiment specification, operator design, execution session, results/evidence, content-derived save identity and retained `experiment bundle` manifests |
+| Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association |
+| Emulator integration | PCSX2 `.p2s` ZIP/version-marker validation, single-file machine-state import, and core/image/config context sidecar; no core interpretation or restore |
+| XVPE-native runtime mods | Manager-side runtime bridge protocol (PID+creation time, heartbeat, manager-owned staging, response path/hash checks); per-game hooks remain unimplemented |
 | Engine modernization | Future research; no code claim |
-| Nomos integration | Library/API boundary and content-identity crate provide reusable seams; no direct integration yet |
-| KWB integration | Future integration |
-| Human-first AI assistance / Study Lab | Future consumers of the JSON API and experiment/provenance records |
+| Nomos integration | Nomos investigated as a Go standards/conformance toolchain, not a runtime API; no fabricated dependency |
+| KWB integration | KWB preview-bound-to-snapshot pattern investigated and reflected in operation digests; no runtime dependency yet |
+| Human-first AI assistance / Study Lab | Typed inspection/proposal/authorization/execution/verification operations and experiment/evidence artifacts are the consumer surface |
 
 ## Section 10 priorities
 
@@ -32,15 +32,15 @@ repository.
 |---|---|---|
 | P0 | Save-session locking, process ownership, recovery | `workspace/transaction.rs` (process-aware locks, overlap checks), `workspace/save_session.rs` (game pid, durable states, idempotent capture, recovery matrix) |
 | P0 | Stop calling hardlink environments write-isolated | Environment builds default to clone/copy with no hardlinks (`workspace/cow.rs`); `--hardlink` is explicit; docs/UI/gate report the real isolation state |
-| P0 | Bind update plans to immutable artifacts | `update_apply.rs` plans carry URL/name/SHA-256/size and apply uses the plan, never a later cache |
-| P0 | Journal update batches before mutation | Durable batch outline written before work; per-item writes; resumable `rollback-running` |
+| P0 | Bind update plans to immutable artifacts | Plans carry URL/name/SHA-256/size; apply uses the plan, rejects local archives that mismatch a planned digest, and skips unverified items |
+| P0 | Journal update batches before mutation | Durable batch outline written before work; per-item rollback identity and archive digest persisted before mutation; resumable `rollback-running` |
 | P1 | Shared recoverable transaction state machine | `transaction::Journal`, process-aware lock primitives, typed save-session/batch/bootstrap states, interruption matrices (save sessions, update batches, native rollback, environment build) |
-| P1 | Environment integrity and unexpected files | Verify checks base/overlay hashes, inventories unexpected files, `--hash-links`, recipe digest, `verify --recipe` |
-| P1 | Online/offline isolation policy | Gate applies to native/environment/VFS launches; unverified offline games refuse; online-with-mods requires acknowledgement |
+| P1 | Environment integrity and unexpected files | Verify checks base/overlay hashes, inventories unexpected files, blocks unsafe executable content, `--hash-links`, recipe digest, `verify --recipe` |
+| P1 | Online/offline isolation policy | Gate applies to native/environment/VFS launches; unverified offline games refuse; readiness distinguishes verified-clean, authorized-offline, risk-acknowledged and unknown |
 | P1 | Refresh real-game coverage | `docs/plans/coverage.md` 2026-12-08 read-only sweep across SA profiles and every installed game; doctor/gate have no false positives from the new checks |
 | P2 | Consolidate content storage, history, provenance | `ContentStore` backs save sets, deployment backups and version snapshots; `report provenance`; version-history reconciliation |
 | P2 | Extract infrastructure toward XVPE | Project-local `crates/sa-mod-manager-{content-identity,file-system,record-log,subprocess-execution}`; architecture guard test; JSON embedding API; library target. Renamed away from canonical `xvpe-*` names because XVPE's contracts differ; see `docs/architecture.md` XVPE boundary |
-| P3 | Runtime bridge and experiment contracts | Capture-provider registry, import/bind/restore refusals, format-validated linked artifacts (canonical InputTrace wire shape; PCSX2 `.p2s` ZIP/version-marker validation), experiment specification vs record vs execution/attempts, `experiment verify/compare`, and a tested `saves runtime status/request/ingest` bridge protocol with PID+creation-time and heartbeat validation, manager-owned staging and tree-hash verification |
+| P3 | Runtime bridge and experiment contracts | Capture-provider registry, import/bind/restore refusals, format-validated linked artifacts (canonical InputTrace wire shape; PCSX2 `.p2s` ZIP/version-marker validation and context sidecar), environment vs experiment specification vs execution/results/evidence, operator design, content-derived save identity, retained bundles, `experiment verify/compare`, and a tested `saves runtime status/request/ingest` bridge protocol |
 
 ## Section 11 assessment, with evidence and caveats
 
@@ -94,22 +94,23 @@ repository.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | Network storefront discovery; extending the typed operation lifecycle from updates to install/rollback/storefront actions; per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization research. |
+| Unimplemented functionality | Network storefront discovery; permanent-deployment/storefront typed operations (update, rollback, import and profile patch are wrapped); per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization research. |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
 
-- Storefront browsing across network providers (the local library/update index
-  now browses) and broader AI operation coverage. The typed
-  inspection/proposal/preview/validation/authorization/execution/verification
-  lifecycle now covers update apply, batch rollback and library import
-  (`operation propose-update`, `operation propose-rollback`,
-  `operation propose-import`, `operation authorize`, `update apply --operation`,
-  `update rollback-batch --operation`, `import --operation`); permanent
-  deployment and storefront actions remain.
-- Input Lab/XVPE-native runtime integration needs those projects to expose a
-  stable import surface (the manager now validates the canonical InputTrace wire
-  shape); the manager-side game runtime bridge now exists for a hook to use.
+- Network storefront discovery beyond the local `storefront browse` provider and
+  the installed-package/update indexes. The typed lifecycle covers update apply,
+  batch rollback, library import and profile patches (`operation propose-update`,
+  `propose-rollback`, `propose-import`, `propose-patch`, `apply-patch`,
+  `authorize`, plus the existing command integrations); permanent deployment and
+  a network storefront remain.
+- Actual canonical XVPE dependency adoption: the local primitives are renamed and
+  documented in `docs/plans/xvpe-integration.md`, but the canonical contracts are
+  workspace-only and changing content-identity semantics is a data migration.
+- Input Lab/XVPE-native runtime execution needs those projects to expose a stable
+  import surface; the manager validates the canonical InputTrace wire shape and
+  provides the manager-side runtime bridge for a hook to use.
 
 ## Verification commands
 
