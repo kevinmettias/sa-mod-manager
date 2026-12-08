@@ -334,6 +334,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
   hash and owning mod. It ignores build mode (hardlink/copy/clone), timestamps
   and machine paths, so two builds of the same game version and mod set can be
   compared across modes and machines. `environment build` and `status` print it.
+- An interrupted build is recoverable: a manifest written for a staging root
+  that was never renamed into place is discarded and the build retries, and
+  staging folders older than an hour are removed. The staging name includes the
+  process id, so a concurrent build never shares one.
 - In the UI, the Play tab's **Environment** section builds, verifies, launches
   and deletes the environment for the selected profile; its header states the
   hardlink limit.

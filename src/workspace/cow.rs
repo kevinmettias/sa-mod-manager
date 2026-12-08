@@ -579,6 +579,17 @@ pub(crate) fn build_environment_with_options(
     ensure_state(game_root)?;
     let root = environment_root(game_root, profile_name);
     let manifest_path = manifest_path(game_root, profile_name);
+    // A build writes the manifest, then renames the staging directory into
+    // place. An interruption between those steps leaves a manifest for a root
+    // that never appeared; that build never completed, so discard the record
+    // and build again instead of refusing forever.
+    if manifest_path.exists() && !root.exists()
+    {
+        log_warn!(
+            "discarding interrupted environment manifest for `{profile_name}` (no environment root)"
+        );
+        fs::remove_file(&manifest_path)?;
+    }
     if root.exists() || manifest_path.exists()
     {
         return Err(AppError::Usage(format!(
@@ -589,9 +600,15 @@ pub(crate) fn build_environment_with_options(
     }
     let deployments = deployment_directory(game_root, profile_name);
     fs::create_dir_all(&deployments)?;
+    // Staging folders for this profile that are old enough cannot belong to a
+    // live build (a build that takes an hour has bigger problems); remove them
+    // so interrupted builds do not accumulate. A concurrent fresh build keeps
+    // its folder.
+    remove_interrupted_staging(&deployments, profile_name);
     let staging = deployments.join(format!(
-        ".building-{}-{}",
+        ".building-{}-{}-{}",
         safe_name(profile_name),
+        std::process::id(),
         unix_now()
     ));
     fs::create_dir_all(&staging)?;
@@ -795,6 +812,45 @@ fn recipe_digest(
         hex.push_str(&format!("{byte:02x}"));
     }
     return hex;
+}
+
+/// Remove staging directories left by an interrupted build of this profile.
+/// Only folders older than `STALE_BUILD_SECS` are removed so a concurrent
+/// fresh build keeps its own staging directory.
+fn remove_interrupted_staging(deployments: &Path, profile_name: &str)
+{
+    const STALE_BUILD_SECS: u64 = 3600;
+    let prefix = format!(".building-{}-", safe_name(profile_name));
+    let Ok(entries) = fs::read_dir(deployments)
+    else
+    {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with(&prefix)
+        {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata()
+        else
+        {
+            continue;
+        };
+        if unix_now().saturating_sub(modified_unix(&metadata)) < STALE_BUILD_SECS
+        {
+            continue;
+        }
+        if let Err(err) = fs::remove_dir_all(entry.path())
+        {
+            log_warn!(
+                "could not remove interrupted environment staging {}: {err}",
+                entry.path().display()
+            );
+        }
+    }
 }
 
 fn finalize_stats(manifest: &mut CowManifest)
@@ -1388,6 +1444,28 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(!verify.ok);
         assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_build_manifest_does_not_block_a_retry()
+    {
+        let root = fixture();
+        let deployments = deployment_directory(&root, "p");
+        fs::create_dir_all(&deployments).expect("create deployments");
+        // A build writes the manifest before renaming staging into place. A
+        // crash in that window leaves a manifest whose root never appeared.
+        fs::write(
+            deployments.join("environment.json"),
+            "{\"version\":1,\"partial\":true}",
+        )
+        .expect("write interrupted manifest");
+        let report = build_environment(&root, "p").expect("build after interruption");
+        assert!(Path::new(&report.environment_root).is_dir());
+        let manifest = read_manifest(&root, "p")
+            .expect("read manifest")
+            .expect("manifest exists");
+        assert_eq!(manifest.recipe_sha256, report.recipe_sha256);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

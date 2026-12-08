@@ -4915,6 +4915,12 @@ docs no longer say a hardlink-based environment leaves the base untouched; they
 state that writable formats are copied, large assets are hardlinked by default
 (shared storage, not a write barrier), and `--copy` gives a full barrier.
 
+Environment builds now recover from their own interruption: the manifest is
+written before staging is renamed into place, so a crash in that window leaves
+a manifest with no root; a retry discards it instead of refusing forever, and
+stale staging folders older than an hour are removed (staging names include the
+process id). Tested by planting an orphan manifest and building.
+
 Reproducibility: the environment manifest now carries a `recipe_sha256`, a
 stable digest over the profile hash, base layout (path/size) and each overlay
 file's SHA-256 and owning mod. It deliberately excludes build mode,
