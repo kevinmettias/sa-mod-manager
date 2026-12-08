@@ -126,6 +126,7 @@ impl SanAndreasModUi
             let mut bind: Option<String> = None;
             let mut load_set: Option<String> = None;
             let mut run_diff = false;
+            let mut link_artifact: Option<(String, String)> = None;
             ui.horizontal(|ui| {
                 if ui
                     .button("Refresh")
@@ -215,6 +216,17 @@ impl SanAndreasModUi
                 ui.horizontal(|ui| {
                     ui.weak("From / To");
                     ui.weak("revision");
+                    ui.label("link artifact as:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.inputs.artifact_provider)
+                            .hint_text("provider")
+                            .desired_width(90.0), // literal: allow UI tuning threshold is local to this control
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.inputs.artifact_format)
+                            .hint_text("format")
+                            .desired_width(90.0), // literal: allow UI tuning threshold is local to this control
+                    );
                 });
                 for revision in revisions
                 {
@@ -256,6 +268,13 @@ impl SanAndreasModUi
                                 )
                             }
                         ));
+                        if ui
+                            .small_button("Link…")
+                            .on_hover_text("Link an external experiment artifact to this revision")
+                            .clicked()
+                        {
+                            link_artifact = Some((name.clone(), revision.id.clone()));
+                        }
                     });
                 }
                 if ui
@@ -386,6 +405,10 @@ impl SanAndreasModUi
                     }
                     Err(err) => self.record_error(err),
                 }
+            }
+            if let Some((set, revision)) = link_artifact
+            {
+                self.link_artifact_from_ui(&set, &revision);
             }
             if run_diff
                 && let (Some(index), Some(from), Some(to)) = (

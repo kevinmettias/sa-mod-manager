@@ -145,6 +145,9 @@ pub(super) struct UiInputs
     pub(super) new_save_set: String,
     /// Game-relative target for a folder linked as a development package.
     pub(super) dev_link_target: String,
+    /// Provider and optional format for linking an external save artifact.
+    pub(super) artifact_provider: String,
+    pub(super) artifact_format: String,
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
     /// Profile-patch editor: target path, operation and its arguments.

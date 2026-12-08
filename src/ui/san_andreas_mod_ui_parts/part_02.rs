@@ -34,6 +34,8 @@ impl SanAndreasModUi
                 save_retention_input: String::new(),
                 new_save_set: String::new(),
                 dev_link_target: String::new(),
+                artifact_provider: "input-lab".to_string(),
+                artifact_format: String::new(),
                 winner_pattern: String::new(),
                 winner_mod: String::new(),
                 patch_target: String::new(),
