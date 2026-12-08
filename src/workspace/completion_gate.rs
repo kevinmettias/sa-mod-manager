@@ -902,6 +902,7 @@ fn collect_environment_item(
 fn online_policy_item(
     adapter: crate::prelude::GameAdapterId,
     policy: crate::prelude::OnlinePolicy,
+    readiness: crate::prelude::OnlineReadiness,
     profile_name: &str,
 ) -> (GateStatus, String)
 {
@@ -918,10 +919,38 @@ fn online_policy_item(
     let verified = adapter.verified_offline_launch_arguments();
     return match policy
     {
-        crate::prelude::OnlinePolicy::Online => (
-            GateStatus::Ok,
-            "profile is declared online; the manager does not restrict online play".to_string(),
-        ),
+        crate::prelude::OnlinePolicy::Online
+            if readiness == crate::prelude::OnlineReadiness::VerifiedClean =>
+        {
+            (
+                GateStatus::Ok,
+                "profile is declared online and its environment is verified clean: no enabled \
+                 mods, no bootstrap loaders, no active session and an unchanged vanilla baseline"
+                    .to_string(),
+            )
+        }
+        crate::prelude::OnlinePolicy::Online
+            if readiness == crate::prelude::OnlineReadiness::RiskAcknowledged =>
+        {
+            (
+                GateStatus::Ok,
+                "profile is declared online; the environment is not verified clean, but the \
+                 owner explicitly acknowledged the online-mod risk"
+                    .to_string(),
+            )
+        }
+        crate::prelude::OnlinePolicy::Online =>
+        {
+            (
+                GateStatus::Attention,
+                format!(
+                    "profile is declared online, but clean-environment readiness is `{}`; \
+                     managed launches are refused until a clean baseline is recorded or the \
+                     risk is acknowledged with `profile-online {profile_name} online --acknowledge`",
+                    readiness.label()
+                ),
+            )
+        }
         crate::prelude::OnlinePolicy::SinglePlayer if !verified.is_empty() =>
         {
             (
@@ -973,8 +1002,13 @@ fn collect_online_item(
         return Ok(());
     };
     let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
-    let (mut status, mut detail) = online_policy_item(install.adapter, policy, profile_name);
-    let mut evidence = vec![format!("policy: {}", policy.policy_name())];
+    let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
+    let (mut status, mut detail) =
+        online_policy_item(install.adapter, policy, readiness, profile_name);
+    let mut evidence = vec![
+        format!("policy: {}", policy.policy_name()),
+        format!("readiness: {}", readiness.label()),
+    ];
     if policy == crate::prelude::OnlinePolicy::Online
     {
         let profile = load_profile_for_edit(game_root, profile_name)?;
@@ -1661,23 +1695,61 @@ mod tests
     #[test]
     fn the_online_item_refuses_to_assume_an_undeclared_policy()
     {
-        use crate::prelude::{GameAdapterId, OnlinePolicy};
-        let (status, detail) =
-            online_policy_item(GameAdapterId::GtaV, OnlinePolicy::Unspecified, "p");
+        use crate::prelude::{GameAdapterId, OnlinePolicy, OnlineReadiness};
+        let (status, detail) = online_policy_item(
+            GameAdapterId::GtaV,
+            OnlinePolicy::Unspecified,
+            OnlineReadiness::Unknown,
+            "p",
+        );
         assert_eq!(status, GateStatus::Attention);
         assert!(detail.contains("profile-online p"), "{detail}");
-        let (status, detail) =
-            online_policy_item(GameAdapterId::GtaV, OnlinePolicy::SinglePlayer, "p");
+        let (status, detail) = online_policy_item(
+            GameAdapterId::GtaV,
+            OnlinePolicy::SinglePlayer,
+            OnlineReadiness::AuthorizedOffline,
+            "p",
+        );
         assert_eq!(status, GateStatus::Ok);
         assert!(detail.contains("-scofflineonly"), "{detail}");
-        let (status, detail) =
-            online_policy_item(GameAdapterId::GtaIv, OnlinePolicy::SinglePlayer, "p");
+        let (status, detail) = online_policy_item(
+            GameAdapterId::GtaIv,
+            OnlinePolicy::SinglePlayer,
+            OnlineReadiness::Unknown,
+            "p",
+        );
         assert_eq!(status, GateStatus::Attention);
         assert!(detail.contains("refused"), "{detail}");
-        let (status, _) = online_policy_item(GameAdapterId::GtaSa, OnlinePolicy::Unspecified, "p");
+        let (status, _) = online_policy_item(
+            GameAdapterId::GtaSa,
+            OnlinePolicy::Unspecified,
+            OnlineReadiness::Unknown,
+            "p",
+        );
         assert_eq!(status, GateStatus::Ok, "San Andreas has no online services");
-        let (status, _) = online_policy_item(GameAdapterId::GtaV, OnlinePolicy::Online, "p");
+        let (status, detail) = online_policy_item(
+            GameAdapterId::GtaV,
+            OnlinePolicy::Online,
+            OnlineReadiness::Unknown,
+            "p",
+        );
+        assert_eq!(status, GateStatus::Attention);
+        assert!(detail.contains("unknown"), "{detail}");
+        let (status, _) = online_policy_item(
+            GameAdapterId::GtaV,
+            OnlinePolicy::Online,
+            OnlineReadiness::VerifiedClean,
+            "p",
+        );
         assert_eq!(status, GateStatus::Ok);
+        let (status, detail) = online_policy_item(
+            GameAdapterId::GtaV,
+            OnlinePolicy::Online,
+            OnlineReadiness::RiskAcknowledged,
+            "p",
+        );
+        assert_eq!(status, GateStatus::Ok);
+        assert!(detail.contains("acknowledged"), "{detail}");
     }
 
     #[test]

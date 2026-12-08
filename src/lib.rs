@@ -158,6 +158,7 @@ mod prelude
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
         set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
         VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs, probe_vfs_provider,
+        launch_environment_with_pid_hook,
         vfs_provider_status, write_update_plan,
     };
     pub(crate) use crate::settings::{
@@ -225,7 +226,8 @@ mod prelude
         detect_game_version, ensure_state, evaluate_all_game_compat,
         evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
-        import_package_with_options, import_package_with_options_as, preview_import,
+        import_package_with_options, import_package_with_options_as,
+        import_package_with_options_as_preserving_capture, preview_import,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,
         discovery_roots,
         mark_instance_used,
@@ -241,8 +243,8 @@ mod prelude
         prune_save_snapshots, resolve_save_policy, save_history, restore_history, scan_roots,
         profile_for_save, reconstruct_save,
         scan_saves_for_adapter, set_active_profile, set_all_profile_mods, set_profile_launch_args,
-        OnlinePolicy, online_launch_gate, profile_online_policy,
-        profile_online_risk_acknowledged, set_profile_online_policy,
+        OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
+        profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,
         set_profile_online_risk_acknowledged,
         set_mod_option, OptionSelectionReport,
         collect_steam_status, no_instances_error,

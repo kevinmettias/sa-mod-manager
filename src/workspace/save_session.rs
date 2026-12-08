@@ -9,8 +9,9 @@ use super::save_sets::{
 #[cfg(test)]
 use super::save_sets::capture_save_set_with_parent;
 use super::transaction::{
-    Journal, lock_is_stale, lock_text, normalized_resource, overlapping_lock, parse_lock,
-    process_is_alive, resources_overlap,
+    Journal, create_lock_file, lock_file_is_stale, lock_text, normalized_resource,
+    overlapping_lock, parse_lock, process_is_alive_with_identity, process_start_ticks,
+    resources_overlap,
 };
 
 /// The journal state a lock refers to, for staleness checks.
@@ -66,6 +67,10 @@ pub(crate) struct SaveSession
     /// refuses to touch saves while this process is still running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) game_pid: Option<u32>,
+    /// Creation timestamp of the launched process, so a recycled PID is not
+    /// mistaken for the game during finalization or recovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_pid_start: Option<u64>,
     /// The launched game's exit code, recorded when the process is waited on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) game_exit_code: Option<i64>,
@@ -333,24 +338,17 @@ impl SaveSessionLock
         }
         for attempt in 0..2
         {
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
+            match create_lock_file(&path, &lock_text(session_id, None, None))
             {
-                Ok(mut file) =>
+                Ok(true) => return Ok(SaveSessionLock { path, keep: false }),
+                Ok(false) =>
                 {
-                    use std::io::Write;
-                    file.write_all(lock_text(session_id, None, None).as_bytes())?;
-                    file.sync_all()?;
-                    return Ok(SaveSessionLock { path, keep: false });
-                }
-                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
                     let existing = fs::read_to_string(&path).unwrap_or_default();
                     let record = parse_lock(&existing);
-                    if lock_is_stale(game_root, &record, session_state) && attempt == 0
+                    if lock_file_is_stale(&path, &record, game_root, session_state)
+                        && attempt == 0
                     {
-                        fs::remove_file(&path)?;
+                        let _ = fs::remove_file(&path);
                         continue;
                     }
                     return Err(AppError::Usage(format!(
@@ -419,6 +417,63 @@ fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
     return lock_dir.join(format!("{}.lock", &hash[..16]));
 }
 
+/// Short-lived cross-process guard held only while root locks are checked and
+/// acquired.
+struct RootAcquireGuard
+{
+    path: PathBuf,
+}
+
+impl Drop for RootAcquireGuard
+{
+    fn drop(&mut self)
+    {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+fn acquire_root_guard(
+    lock_dir: &Path,
+    game_root: &Path,
+    session_id: &str,
+) -> Result<RootAcquireGuard, AppError>
+{
+    let path = lock_dir.join(".acquire.guard");
+    for attempt in 0..40
+    {
+        match create_lock_file(&path, &lock_text(session_id, Some(game_root), None))
+        {
+            Ok(true) => return Ok(RootAcquireGuard { path }),
+            Ok(false) =>
+            {
+                let existing = fs::read_to_string(&path).unwrap_or_default();
+                let record = parse_lock(&existing);
+                if lock_file_is_stale(&path, &record, game_root, session_state)
+                {
+                    let _ = fs::remove_file(&path);
+                    continue;
+                }
+                if attempt < 39
+                {
+                    std::thread::sleep(Duration::from_millis(25));
+                    continue;
+                }
+                return Err(AppError::Usage(
+                    "another managed save session is acquiring save roots; retry in a moment"
+                        .to_string(),
+                ));
+            }
+            Err(err) =>
+            {
+                return Err(AppError::Tool(format!(
+                    "could not create the save-root acquisition guard: {err}"
+                )));
+            }
+        }
+    }
+    unreachable!("the acquisition guard loop returns or errors")
+}
+
 #[derive(Debug)]
 pub(crate) struct SaveRootLocks
 {
@@ -436,6 +491,9 @@ impl SaveRootLocks
     ) -> Result<Self, AppError>
     {
         fs::create_dir_all(lock_dir)?;
+        // Serialize the overlap check and the lock creation: two processes must
+        // not both observe a root free and then each acquire a nested one.
+        let _guard = acquire_root_guard(lock_dir, game_root, session_id)?;
         let mut locks = SaveRootLocks {
             paths: Vec::new(),
             keep: false,
@@ -473,29 +531,25 @@ impl SaveRootLocks
             let mut acquired = false;
             for attempt in 0..2
             {
-                match fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)
+                match create_lock_file(
+                    &path,
+                    &lock_text(session_id, Some(game_root), Some(root.path)),
+                )
                 {
-                    Ok(mut file) =>
+                    Ok(true) =>
                     {
-                        use std::io::Write;
-                        file.write_all(
-                            lock_text(session_id, Some(game_root), Some(root.path)).as_bytes(),
-                        )?;
-                        file.sync_all()?;
                         acquired = true;
                         break;
                     }
-                    Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists =>
+                    Ok(false) =>
                     {
                         let existing = fs::read_to_string(&path).unwrap_or_default();
                         let record = parse_lock(&existing);
                         let session_root = record.game_root.as_deref().unwrap_or(game_root);
-                        if lock_is_stale(session_root, &record, session_state) && attempt == 0
+                        if lock_file_is_stale(&path, &record, session_root, session_state)
+                            && attempt == 0
                         {
-                            fs::remove_file(&path)?;
+                            let _ = fs::remove_file(&path);
                             continue;
                         }
                         return Err(AppError::Usage(format!(
@@ -954,6 +1008,7 @@ pub(crate) fn begin_save_session(
         adapter: request.adapter.map(str::to_string),
         backend: request.backend.to_string(),
         game_pid: None,
+        game_pid_start: None,
         game_exit_code: None,
         roots: session_roots,
         started_unix: now,
@@ -1052,17 +1107,34 @@ pub(crate) struct ManagedRunOutcome<T>
 /// Record the launched game process so recovery can refuse to touch saves while
 /// the game is still running. Best-effort: a missing journal is already being
 /// handled by the caller.
-pub(crate) fn record_session_game_pid(game_root: &Path, session_id: &str, pid: u32)
+pub(crate) fn record_session_game_pid(
+    game_root: &Path,
+    session_id: &str,
+    pid: u32,
+) -> Result<(), AppError>
 {
-    let Ok(mut session) = read_session(game_root, session_id) else {
-        return;
-    };
+    let mut session = read_session(game_root, session_id)?;
     session.game_pid = Some(pid);
+    session.game_pid_start = process_start_ticks(pid);
     session.updated_unix = unix_now();
-    if let Err(err) = write_session(game_root, &session)
+    write_session(game_root, &session)?;
+    return Ok(());
+}
+
+/// A game that is still running must never have its saves captured or
+/// overwritten. Unknown ownership fails closed by refusing to proceed.
+fn ensure_game_process_stopped(session: &SaveSession) -> Result<(), AppError>
+{
+    if let Some(pid) = session.game_pid
+        && process_is_alive_with_identity(pid, session.game_pid_start)
     {
-        log_warn!("could not record the game process in the save session: {err}");
+        return Err(AppError::Usage(format!(
+            "the game launched by save session `{}` (pid {pid}) is still running; wait for it \
+             to exit before ending or recovering the session",
+            session.session_id
+        )));
     }
+    return Ok(());
 }
 
 /// Record the launched game's exit code on the session journal. This is
@@ -1123,6 +1195,7 @@ pub(crate) fn end_save_session(
             "save session {session_id} is already finalized"
         )));
     }
+    ensure_game_process_stopped(&session)?;
     let roots: Vec<(String, PathBuf)> = session
         .roots
         .iter()
@@ -1277,7 +1350,7 @@ pub(crate) fn recover_save_sessions(
         // Never rewrite saves underneath a game that is still running: the
         // journal records the launched process for exactly this check.
         if let Some(pid) = session.game_pid
-            && process_is_alive(pid)
+            && process_is_alive_with_identity(pid, session.game_pid_start)
         {
             reports.push(SaveSessionRecovery {
                 session_id: session.session_id.clone(),
@@ -1686,6 +1759,7 @@ mod tests
             adapter: None,
             backend: "test".to_string(),
             game_pid: None,
+            game_pid_start: None,
             game_exit_code: None,
             roots: vec![SaveSessionRoot {
                 label: "saves".to_string(),
@@ -1992,6 +2066,65 @@ mod tests
     }
 
     #[test]
+    fn ending_refuses_while_the_game_process_is_alive()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        record_session_game_pid(&root, &session.session_id, std::process::id())
+            .expect("record live pid");
+        let error = end_save_session(&root, Some(&session.session_id), false)
+            .expect_err("ending must not touch saves while the game runs");
+        assert!(
+            format!("{error}").contains("still running"),
+            "{error}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_fresh_empty_lock_is_not_treated_as_stale()
+    {
+        let (root, _live) = fixture();
+        let state = state_directory(&root);
+        fs::create_dir_all(&state).expect("state dir");
+        let path = state.join("save.lock");
+        fs::write(&path, "").expect("empty lock");
+        let error = match SaveSessionLock::acquire(&root, "new")
+        {
+            Ok(_) => panic!("a fresh empty record has no owner and must fail closed"),
+            Err(error) => error,
+        };
+        assert!(format!("{error}").contains("active"), "{error}");
+
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .expect("open lock")
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(700))
+            .expect("age lock");
+        let lock = SaveSessionLock::acquire(&root, "new")
+            .expect("an old empty lock is stale");
+        drop(lock);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn recovery_adopts_a_capture_recorded_before_the_crash()
     {
         let (root, live) = fixture();
@@ -2247,7 +2380,8 @@ mod tests
             allow_cloud: true,
         })
         .expect("begin");
-        record_session_game_pid(&root, &session.session_id, std::process::id());
+        record_session_game_pid(&root, &session.session_id, std::process::id())
+            .expect("record the game process");
         let reports = recover_save_sessions(&root).expect("recover");
         assert_eq!(reports.len(), 1);
         assert!(

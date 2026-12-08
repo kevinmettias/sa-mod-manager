@@ -1,7 +1,7 @@
 use crate::prelude::*;
 use super::update_check::{check_updates, UpdateCheckItem};
 use super::transaction::Journal;
-use super::update_history::{list_mod_versions, restore_mod_version};
+use super::update_history::restore_mod_version;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct UpdatePlanItem
@@ -56,6 +56,9 @@ pub(crate) struct UpdateBatchItem
     pub(crate) to_version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) captured_key: Option<String>,
+    /// SHA-256 of the archive actually authorized for this item's import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) archive_sha256: Option<String>,
     pub(crate) status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
@@ -523,7 +526,7 @@ fn redeploy_active_environment(
                 sample,
                 if verify.missing.len() + verify.changed.len() > 5
                 {
-                    ", …"
+                    ", â€¦"
                 }
                 else
                 {
@@ -745,6 +748,7 @@ pub(crate) fn apply_update_plan(
             from_version: item.from_version.clone(),
             to_version: item.to_version.clone(),
             captured_key: None,
+            archive_sha256: None,
             status: "pending".to_string(),
             error: None,
         })
@@ -814,12 +818,98 @@ pub(crate) fn apply_update_plan(
             None,
             index,
         );
+        let normalized = |hash: &str| {
+            hash.trim()
+                .strip_prefix("sha256:")
+                .unwrap_or(hash)
+                .to_ascii_lowercase()
+        };
+        let authorized_sha256: String;
         let archive_path = if let Some(path) = archives.get(&item.mod_id)
         {
+            // A locally supplied archive is authorized by its explicit path,
+            // but when the plan recorded a hash these bytes must still match it.
+            let actual = match sha256_file(path)
+            {
+                Ok(hash) => hash,
+                Err(err) =>
+                {
+                    set_batch_item(
+                        &mut batch,
+                        &item.mod_id,
+                        "failed",
+                        Some(format!("{err}")),
+                        None,
+                    );
+                    write_batch(game_root, &batch)?;
+                    unavailable.insert(item.mod_id.clone());
+                    if stop_on_error
+                    {
+                        stopped_after = skip_remaining(&mut batch, index + 1);
+                        write_batch(game_root, &batch)?;
+                        break;
+                    }
+                    continue;
+                }
+            };
+            if let Some(expected) = item.download_sha256.as_deref()
+                && normalized(&actual) != normalized(expected)
+            {
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    "skipped-artifact-mismatch",
+                    Some(format!(
+                        "local archive {} does not match the planned SHA-256",
+                        path.display()
+                    )),
+                    None,
+                );
+                write_batch(game_root, &batch)?;
+                unavailable.insert(item.mod_id.clone());
+                if stop_on_error
+                {
+                    stopped_after = skip_remaining(&mut batch, index + 1);
+                    write_batch(game_root, &batch)?;
+                    break;
+                }
+                continue;
+            }
+            authorized_sha256 = actual;
             Some(path.clone())
         }
         else
         {
+            // A URL is not an immutable artifact identity. Without a SHA-256
+            // the plan cannot authorize the bytes it would install.
+            if item
+                .download_sha256
+                .as_deref()
+                .map(str::trim)
+                .filter(|hash| !hash.is_empty())
+                .is_none()
+            {
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    "skipped-unverified",
+                    Some(
+                        "the plan has no SHA-256 for this download; supply a local \
+                         archive or confirm a source that publishes a digest"
+                            .to_string(),
+                    ),
+                    None,
+                );
+                write_batch(game_root, &batch)?;
+                unavailable.insert(item.mod_id.clone());
+                if stop_on_error
+                {
+                    stopped_after = skip_remaining(&mut batch, index + 1);
+                    write_batch(game_root, &batch)?;
+                    break;
+                }
+                continue;
+            }
             let download_progress = |received: u64, total: Option<u64>| {
                 report(
                     format!("downloading {}", item.mod_id),
@@ -830,7 +920,13 @@ pub(crate) fn apply_update_plan(
             };
             match plan_download(game_root, item, Some(&download_progress))
             {
-                Ok(path) => path,
+                Ok(path) => {
+                    authorized_sha256 = item
+                        .download_sha256
+                        .clone()
+                        .expect("the plan's digest was checked above");
+                    path
+                }
                 Err(err) => {
                     set_batch_item(
                         &mut batch,
@@ -865,25 +961,57 @@ pub(crate) fn apply_update_plan(
             unavailable.insert(item.mod_id.clone());
             continue;
         };
-        let before: std::collections::BTreeSet<String> = list_mod_versions(game_root, &item.mod_id)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|entry| entry.key)
-            .collect();
-        match import_package_with_options_as(
+        // Capture the version being replaced and persist its key *before* the
+        // import can touch the library source. An interruption any time after
+        // this point can still roll the package back to the recorded version.
+        let rollback_key = match super::update_history::capture_current_version(
+            game_root,
+            &item.mod_id,
+            "pre-import",
+        ) {
+            Ok(entry) => entry.map(|entry| entry.key),
+            Err(err) => {
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    "capture-failed",
+                    Some(format!("{err}")),
+                    None,
+                );
+                write_batch(game_root, &batch)?;
+                unavailable.insert(item.mod_id.clone());
+                if stop_on_error
+                {
+                    stopped_after = skip_remaining(&mut batch, index + 1);
+                    write_batch(game_root, &batch)?;
+                    break;
+                }
+                continue;
+            }
+        };
+        set_batch_item(
+            &mut batch,
+            &item.mod_id,
+            "applying",
+            None,
+            rollback_key.clone(),
+        );
+        if let Some(entry) = batch
+            .items
+            .iter_mut()
+            .find(|entry| entry.mod_id == item.mod_id)
+        {
+            entry.archive_sha256 = Some(authorized_sha256);
+        }
+        write_batch(game_root, &batch)?;
+        match import_package_with_options_as_preserving_capture(
             &archive,
             &options,
             false,
             false,
             Some(&item.mod_id),
-        )
-        {
+        ) {
             Ok(()) => {
-                let captured_key = list_mod_versions(game_root, &item.mod_id)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .find(|entry| !before.contains(&entry.key) && entry.reason == "pre-import")
-                    .map(|entry| entry.key);
                 let version_result =
                     set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
                 let status = if version_result.is_ok()
@@ -899,18 +1027,20 @@ pub(crate) fn apply_update_plan(
                     &item.mod_id,
                     status,
                     version_result.err().map(|err| format!("{err}")),
-                    captured_key,
+                    rollback_key,
                 );
                 write_batch(game_root, &batch)?;
                 applied.insert(item.mod_id.clone());
             }
             Err(err) => {
+                // The import may have swapped the source before failing on a
+                // later write, so keep the rollback key on the failed item.
                 set_batch_item(
                     &mut batch,
                     &item.mod_id,
                     "failed",
                     Some(format!("{err}")),
-                    None,
+                    rollback_key,
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
@@ -963,7 +1093,13 @@ pub(crate) fn apply_update_plan(
     {
         batch.notes.push(format!("results: {}", results.join(", ")));
     }
-    let failed = batch.items.iter().any(|item| item.status == "failed");
+    let failed = batch.items.iter().any(|item| {
+        item.status == "failed"
+            || matches!(
+                item.status.as_str(),
+                "skipped-unverified" | "skipped-artifact-mismatch"
+            )
+    });
     let applied_count = batch
         .items
         .iter()
@@ -1025,15 +1161,32 @@ pub(crate) fn rollback_update_batch(
     batch.transition(BatchState::RollbackRunning)?;
     write_batch(game_root, &batch)?;
     let mut restored = std::collections::BTreeSet::new();
+    let mut incomplete = false;
     for index in (0..batch.items.len()).rev()
     {
-        if batch.items[index].status != "applied"
+        // Every status that may have changed the library source is rolled back,
+        // including a failed version write, an import interrupted while
+        // `applying`, and a previous rollback that failed (retried).
+        let mutated = matches!(
+            batch.items[index].status.as_str(),
+            "applying"
+                | "applied"
+                | "applied-version-write-failed"
+                | "failed"
+                | "rollback-failed"
+                | "rollback-unavailable"
+        );
+        if !mutated
         {
             continue;
         }
         let mod_id = batch.items[index].mod_id.clone();
         let Some(key) = batch.items[index].captured_key.clone() else {
             batch.items[index].status = "rollback-unavailable".to_string();
+            batch.items[index].error = Some(
+                "no pre-mutation version was recorded; this item cannot be restored".to_string(),
+            );
+            incomplete = true;
             write_batch(game_root, &batch)?;
             continue;
         };
@@ -1041,18 +1194,19 @@ pub(crate) fn rollback_update_batch(
         {
             Ok(_) => {
                 batch.items[index].status = "rolled-back".to_string();
+                batch.items[index].error = None;
                 restored.insert(mod_id);
             }
             Err(err) => {
                 batch.items[index].status = "rollback-failed".to_string();
                 batch.items[index].error = Some(format!("{err}"));
+                incomplete = true;
             }
         }
         write_batch(game_root, &batch)?;
     }
     // The per-mod versions restore sources/configs; the profile bundle restores
     // membership, order, options and any hand edits the batch may have changed.
-    let mut final_state = BatchState::RolledBack;
     if let Some(snapshot) = batch.snapshot.clone()
     {
         if Path::new(&snapshot).is_file()
@@ -1071,7 +1225,7 @@ pub(crate) fn rollback_update_batch(
                 )),
                 Err(err) =>
                 {
-                    final_state = BatchState::RollbackIncomplete;
+                    incomplete = true;
                     batch
                         .notes
                         .push(format!("could not restore the profile snapshot: {err}"));
@@ -1080,12 +1234,20 @@ pub(crate) fn rollback_update_batch(
         }
         else
         {
-            final_state = BatchState::RollbackIncomplete;
+            incomplete = true;
             batch
                 .notes
                 .push(format!("profile snapshot {snapshot} is missing"));
         }
     }
+    let final_state = if incomplete
+    {
+        BatchState::RollbackIncomplete
+    }
+    else
+    {
+        BatchState::RolledBack
+    };
     batch.transition(final_state)?;
     let environment_rebuilt = if redeploy
     {
@@ -1128,10 +1290,15 @@ fn prune_record_dir(
     {
         return Ok(());
     }
+    // Order by modification time, then by file name so equal timestamps keep a
+    // deterministic retention order.
     files.sort_by_key(|path| {
-        fs::metadata(path)
-            .and_then(|metadata| metadata.modified())
-            .ok()
+        (
+            fs::metadata(path)
+                .and_then(|metadata| metadata.modified())
+                .ok(),
+            path.file_name().map(|name| name.to_os_string()),
+        )
     });
     let remove_count = files.len() - keep;
     for path in files.into_iter().take(remove_count)
@@ -1408,6 +1575,7 @@ mod tests
                     from_version: Some("1.0".to_string()),
                     to_version: "2.0".to_string(),
                     captured_key: Some(captured_key.clone()),
+                    archive_sha256: None,
                     status: "rolled-back".to_string(),
                     error: None,
                 },
@@ -1416,6 +1584,7 @@ mod tests
                     from_version: None,
                     to_version: "2.0".to_string(),
                     captured_key: None,
+                    archive_sha256: None,
                     status: "pending".to_string(),
                     error: None,
                 },
@@ -1482,6 +1651,7 @@ mod tests
                     from_version: Some("1.0".to_string()),
                     to_version: "2.0".to_string(),
                     captured_key: Some(captured_key),
+                    archive_sha256: None,
                     status: "applied".to_string(),
                     error: None,
                 },
@@ -1490,6 +1660,7 @@ mod tests
                     from_version: Some("1.0".to_string()),
                     to_version: "2.0".to_string(),
                     captured_key: None,
+                    archive_sha256: None,
                     status: "pending".to_string(),
                     error: None,
                 },
@@ -1524,6 +1695,137 @@ mod tests
         assert_eq!(
             pending.status, "pending",
             "an item that was never applied is left alone"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn rollback_restores_version_write_failures_and_retries_failed_items()
+    {
+        let (root, v1, v2) = fixture();
+        let game = root.join("game");
+        let options = CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+            .expect("import v1");
+        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+            .expect("import v2");
+        let captured_key = list_mod_versions(&game, "m")
+            .expect("versions")
+            .into_iter()
+            .find(|entry| entry.reason == "pre-import")
+            .map(|entry| entry.key)
+            .expect("pre-import capture");
+        let batch = UpdateBatch {
+            version: 1,
+            batch_id: "batch-rollback-statuses".to_string(),
+            plan_id: "plan".to_string(),
+            created_unix: 1,
+            profile: "default".to_string(),
+            profile_revision: None,
+            items: vec![
+                UpdateBatchItem {
+                    mod_id: "m".to_string(),
+                    from_version: Some("1.0".to_string()),
+                    to_version: "2.0".to_string(),
+                    captured_key: Some(captured_key.clone()),
+                    archive_sha256: None,
+                    status: "applied-version-write-failed".to_string(),
+                    error: None,
+                },
+                UpdateBatchItem {
+                    mod_id: "m".to_string(),
+                    from_version: Some("1.0".to_string()),
+                    to_version: "2.0".to_string(),
+                    captured_key: Some(captured_key),
+                    archive_sha256: None,
+                    status: "rollback-failed".to_string(),
+                    error: Some("previous failure".to_string()),
+                },
+            ],
+            status: "partially-applied".to_string(),
+            snapshot: None,
+            environment_root: None,
+            notes: Vec::new(),
+        };
+        write_batch(&game, &batch).expect("write batch");
+        let rolled =
+            rollback_update_batch(&game, "batch-rollback-statuses", false).expect("rollback");
+        assert_eq!(rolled.batch.status, "rolled-back");
+        assert!(rolled
+            .batch
+            .items
+            .iter()
+            .all(|item| item.status == "rolled-back"));
+        assert_eq!(
+            fs::read_to_string(
+                game.join(".sa-mod-manager")
+                    .join("library")
+                    .join("m")
+                    .join("source")
+                    .join("Mod.asi")
+            )
+            .expect("read source"),
+            "one",
+            "the pre-import version is restored"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn rollback_without_a_recorded_identity_is_incomplete()
+    {
+        let (root, v1, v2) = fixture();
+        let game = root.join("game");
+        let options = CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+            .expect("import v1");
+        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+            .expect("import v2");
+        let batch = UpdateBatch {
+            version: 1,
+            batch_id: "batch-no-key".to_string(),
+            plan_id: "plan".to_string(),
+            created_unix: 1,
+            profile: "default".to_string(),
+            profile_revision: None,
+            items: vec![UpdateBatchItem {
+                mod_id: "m".to_string(),
+                from_version: Some("1.0".to_string()),
+                to_version: "2.0".to_string(),
+                captured_key: None,
+                archive_sha256: None,
+                status: "applied".to_string(),
+                error: None,
+            }],
+            status: "applied".to_string(),
+            snapshot: None,
+            environment_root: None,
+            notes: Vec::new(),
+        };
+        write_batch(&game, &batch).expect("write batch");
+        let rolled = rollback_update_batch(&game, "batch-no-key", false).expect("rollback");
+        assert_eq!(rolled.batch.status, "rollback-incomplete");
+        assert_eq!(rolled.batch.items[0].status, "rollback-unavailable");
+        assert!(
+            rolled.batch.items[0]
+                .error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("cannot be restored"),
+            "{:?}",
+            rolled.batch.items[0].error
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1795,6 +2097,10 @@ mod tests
         let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
             .expect("apply");
         assert_eq!(applied.batch.status, "applied");
+        assert!(
+            applied.batch.items[0].captured_key.is_some(),
+            "the rollback identity is recorded with the applied item"
+        );
         assert!(
             applied.batch.profile_revision.is_some(),
             "the batch records the profile revision it started from"

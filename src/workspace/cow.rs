@@ -99,6 +99,10 @@ pub(crate) struct CowVerifyReport
     /// legitimately create files in their environment.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) unexpected: Vec<String>,
+    /// Unexpected executable/runtime content (DLL/ASI/EXE/script). These block
+    /// verification; logs and caches do not.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unsafe_unexpected: Vec<String>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -1228,6 +1232,7 @@ pub(crate) fn verify_environment(
         missing: Vec::new(),
         changed: Vec::new(),
         unexpected: Vec::new(),
+        unsafe_unexpected: Vec::new(),
         notes: Vec::new(),
     };
     let Some(manifest) = read_manifest(game_root, profile_name)? else {
@@ -1329,11 +1334,16 @@ pub(crate) fn verify_environment(
             let relative = relative_string(relative);
             if !expected.contains(&relative) && report.unexpected.len() < 200 // literal: allow report cap is a local tuning constant
             {
+                if is_unsafe_runtime_file(&relative)
+                {
+                    report.unsafe_unexpected.push(relative.clone());
+                }
                 report.unexpected.push(relative);
             }
         }
     }
     report.unexpected.sort();
+    report.unsafe_unexpected.sort();
     if !report.unexpected.is_empty()
     {
         report.notes.push(format!(
@@ -1342,7 +1352,17 @@ pub(crate) fn verify_environment(
             report.unexpected.len()
         ));
     }
-    report.ok = report.missing.is_empty() && report.changed.is_empty();
+    if !report.unsafe_unexpected.is_empty()
+    {
+        report.notes.push(format!(
+            "{} unexpected executable/runtime file(s) block verification: {}",
+            report.unsafe_unexpected.len(),
+            report.unsafe_unexpected.join(", ")
+        ));
+    }
+    report.ok = report.missing.is_empty()
+        && report.changed.is_empty()
+        && report.unsafe_unexpected.is_empty();
     return Ok(report);
 }
 
@@ -1353,6 +1373,20 @@ pub(crate) fn launch_environment(
     game_root: &Path,
     profile_name: &str,
     wait: bool,
+) -> Result<CowLaunchReport, AppError>
+{
+    return launch_environment_with_pid_hook(game_root, profile_name, wait, |_| Ok(()));
+}
+
+/// Launch the environment and invoke `on_spawn` with the game PID before
+/// waiting. A managed save session uses this to persist process ownership
+/// before the game can run; if the callback fails the child is terminated so an
+/// untracked game cannot keep writing saves.
+pub(crate) fn launch_environment_with_pid_hook(
+    game_root: &Path,
+    profile_name: &str,
+    wait: bool,
+    on_spawn: impl FnOnce(u32) -> Result<(), AppError>,
 ) -> Result<CowLaunchReport, AppError>
 {
     let status = environment_status(game_root, profile_name)?;
@@ -1396,6 +1430,14 @@ pub(crate) fn launch_environment(
         &profile.launch_env,
     )?;
     let pid = child.id();
+    if let Err(err) = on_spawn(pid)
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(err.context(format!(
+            "record ownership of the launched game process {pid}"
+        )));
+    }
     let exit_code = if wait
     {
         let status = child
@@ -1413,6 +1455,39 @@ pub(crate) fn launch_environment(
         pid,
         exit_code,
     });
+}
+
+/// Unexpected content that can execute or change the running game, as opposed
+/// to logs, caches and configuration a game legitimately creates.
+fn is_unsafe_runtime_file(path: &str) -> bool
+{
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    let extension = name.rsplit('.').next().unwrap_or("");
+    return matches!(
+        extension,
+        "exe"
+            | "dll"
+            | "asi"
+            | "cs"
+            | "cleo"
+            | "sf"
+            | "lua"
+            | "vbs"
+            | "js"
+            | "bat"
+            | "cmd"
+            | "ps1"
+            | "scr"
+            | "cpl"
+            | "ocx"
+            | "sys"
+            | "drv"
+            | "msi"
+    );
 }
 
 /// Identify the installed game version for the environment manifest. Only a
@@ -1705,6 +1780,36 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(!verify.ok);
         assert!(verify.changed.contains(&"data/mod.dat".to_string()));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn unexpected_executable_content_blocks_verification()
+    {
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        let injected = environment_root(&root, "p").join("evil.asi");
+        fs::write(&injected, b"payload").expect("inject");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(!verify.ok);
+        assert_eq!(verify.unsafe_unexpected, vec!["evil.asi".to_string()]);
+        assert!(verify.unexpected.contains(&"evil.asi".to_string()));
+        assert!(verify
+            .notes
+            .iter()
+            .any(|note| note.contains("block verification")));
+
+        // A log/cache file is reported but does not block.
+        fs::remove_file(&injected).expect("remove injected");
+        fs::write(
+            environment_root(&root, "p").join("game.log"),
+            b"log",
+        )
+        .expect("log");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(verify.ok);
+        assert_eq!(verify.unsafe_unexpected.len(), 0);
+        assert!(verify.unexpected.contains(&"game.log".to_string()));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

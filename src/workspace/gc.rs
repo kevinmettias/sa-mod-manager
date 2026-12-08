@@ -366,7 +366,14 @@ fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String, u64)>, AppError
             journals.push((modified, path, txid.to_string()));
         }
     }
-    journals.sort_by_key(|entry| std::cmp::Reverse(entry.0));
+    // Equal filesystem timestamps are possible on coarse-resolution or fast
+    // filesystems; the transaction id is the deterministic tie-break.
+    journals.sort_by_key(|entry| {
+        (
+            std::cmp::Reverse(entry.0),
+            std::cmp::Reverse(entry.2.clone()),
+        )
+    });
     return Ok(journals
         .into_iter()
         .map(|(modified, path, txid)| (path, txid, to_unix(modified)))
@@ -526,10 +533,18 @@ mod tests
         let backups = state.join("backups");
         fs::create_dir_all(&journals).expect("create fixture");
         fs::create_dir_all(&backups).expect("create fixture");
-        for txid in ["old", "middle", "new"]
+        for (age, txid) in [(30u64, "old"), (20, "middle"), (10, "new")]
         {
-            fs::write(journals.join(format!("{txid}.journal")), "version=1\n")
-                .expect("write fixture");
+            let journal = journals.join(format!("{txid}.journal"));
+            fs::write(&journal, "version=1\n").expect("write fixture");
+            fs::File::options()
+                .write(true)
+                .open(&journal)
+                .expect("open fixture")
+                .set_modified(
+                    SystemTime::now() - Duration::from_secs(age),
+                )
+                .expect("set fixture mtime");
             fs::create_dir_all(backups.join(txid)).expect("create fixture");
             fs::write(backups.join(txid).join("file.bin"), b"data").expect("write fixture");
         }
@@ -543,6 +558,44 @@ mod tests
         assert!(backups.join("new").exists());
         assert!(!backups.join("old").exists());
         assert!(!applied.trash_batches.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn equal_timestamps_use_the_transaction_id_as_a_deterministic_tiebreak()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-ties-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let journals = state.join("journals");
+        fs::create_dir_all(&journals).expect("create fixture");
+        let stamp = SystemTime::now() - Duration::from_secs(60);
+        for txid in ["a-old", "b-middle", "c-new"]
+        {
+            let path = journals.join(format!("{txid}.journal"));
+            fs::write(&path, "version=1\n").expect("write fixture");
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .expect("open fixture")
+                .set_modified(stamp)
+                .expect("set fixture mtime");
+        }
+        let report = collect_gc(&root, 1).expect("collect");
+        assert_eq!(report.journals.len(), 2);
+        assert!(
+            !report.journals.iter().any(|path| path.ends_with("c-new.journal")),
+            "the lexicographically latest txid is kept: {:?}",
+            report.journals
+        );
+        assert!(
+            report.journals.iter().any(|path| path.ends_with("a-old.journal")),
+            "{:?}",
+            report.journals
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

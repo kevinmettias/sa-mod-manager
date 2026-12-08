@@ -167,6 +167,46 @@ pub(crate) fn import_package_with_options_as(
     as_id: Option<&str>,
 ) -> Result<(), AppError>
 {
+    return import_package_with_options_as_inner(
+        package,
+        options,
+        include_all_options,
+        refresh_roots,
+        as_id,
+        true,
+    );
+}
+
+/// Import for a caller that already captured (and durably recorded) the
+/// pre-import version. The source swap then cannot happen before the rollback
+/// identity is on disk.
+pub(crate) fn import_package_with_options_as_preserving_capture(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+    refresh_roots: bool,
+    as_id: Option<&str>,
+) -> Result<(), AppError>
+{
+    return import_package_with_options_as_inner(
+        package,
+        options,
+        include_all_options,
+        refresh_roots,
+        as_id,
+        false,
+    );
+}
+
+fn import_package_with_options_as_inner(
+    package: &Path,
+    options: &CommandOptions,
+    include_all_options: bool,
+    refresh_roots: bool,
+    as_id: Option<&str>,
+    capture_pre_import: bool,
+) -> Result<(), AppError>
+{
     ensure_state(&options.game_root)?;
     let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
     let report = prepared.report;
@@ -185,8 +225,9 @@ pub(crate) fn import_package_with_options_as(
         super::wrap::strip_wrap_manifest(&staged_source)?;
     }
     // Keep the version being replaced as a rollback point before the source
-    // swap makes it unrecoverable.
-    if source_root.is_dir()
+    // swap makes it unrecoverable. Update batches capture (and persist the key)
+    // themselves, so they pass `capture_pre_import = false`.
+    if capture_pre_import && source_root.is_dir()
     {
         super::update_history::capture_current_version(
             &options.game_root,

@@ -132,6 +132,91 @@ pub(crate) fn set_profile_online_policy(
     return write_profile_json(game_root, &profile);
 }
 
+/// What the manager can actually substantiate about a profile's online state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum OnlineReadiness
+{
+    /// No enabled mods, no bootstrap installs, no active session and a matching
+    /// vanilla baseline: the environment is demonstrably clean.
+    VerifiedClean,
+    /// Single-player with an adapter-verified offline launch mechanism.
+    AuthorizedOffline,
+    /// The owner accepted an explicitly identified risk.
+    RiskAcknowledged,
+    /// Insufficient evidence to establish either condition.
+    Unknown,
+}
+
+impl OnlineReadiness
+{
+    pub(crate) fn label(self) -> &'static str
+    {
+        return match self
+        {
+            Self::VerifiedClean => "verified-clean",
+            Self::AuthorizedOffline => "authorized-offline",
+            Self::RiskAcknowledged => "risk-acknowledged",
+            Self::Unknown => "unknown",
+        };
+    }
+}
+
+/// Evidence-based readiness. A zero-mod profile is not automatically clean:
+/// bootstrap loaders, retained deployed files or a missing/edited baseline all
+/// make the claim unverifiable.
+pub(crate) fn profile_online_readiness(
+    game_root: &Path,
+    profile_name: &str,
+    policy: OnlinePolicy,
+) -> OnlineReadiness
+{
+    if policy == OnlinePolicy::SinglePlayer
+    {
+        let Some(install) = discover_install_at(game_root) else {
+            return OnlineReadiness::Unknown;
+        };
+        return if install.adapter.has_online_services()
+            && !install.adapter.verified_offline_launch_arguments().is_empty()
+        {
+            OnlineReadiness::AuthorizedOffline
+        }
+        else
+        {
+            OnlineReadiness::Unknown
+        };
+    }
+    if policy != OnlinePolicy::Online
+    {
+        return OnlineReadiness::Unknown;
+    }
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path)
+    else
+    {
+        return OnlineReadiness::Unknown;
+    };
+    let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
+    let clean = enabled == 0
+        && super::bootstrap_install::collect_bootstrap_installs(game_root).is_empty()
+        && super::save_session::active_session(game_root).is_none()
+        && super::baseline::diff_baseline(game_root)
+            .ok()
+            .flatten()
+            .is_some_and(|diff| diff.is_clean() && diff.baseline_files > 0);
+    if clean
+    {
+        return OnlineReadiness::VerifiedClean;
+    }
+    if profile_online_risk_acknowledged(game_root, profile_name)
+    {
+        return OnlineReadiness::RiskAcknowledged;
+    }
+    return OnlineReadiness::Unknown;
+}
+
 /// The launch arguments a managed launch must add for this profile. A
 /// single-player profile on a game with online services either gets the
 /// adapter's verified offline arguments or a refusal: the manager never
@@ -145,21 +230,29 @@ pub(crate) fn online_launch_gate(
 {
     if policy == OnlinePolicy::Online
     {
-        // An online launch with mods is a risk the owner must accept
-        // explicitly; the manager cannot verify that a modded profile is clean
-        // for the game's online services.
-        let path = state_directory(game_root)
-            .join("profiles")
-            .join(format!("{profile_name}.json"));
-        let profile = read_profile_json(&path)?;
-        let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
-        if enabled > 0 && !profile_online_risk_acknowledged(game_root, profile_name)
+        let readiness = profile_online_readiness(game_root, profile_name, policy);
+        if readiness == OnlineReadiness::VerifiedClean
         {
+            return Ok(Vec::new());
+        }
+        // Anything short of a verified-clean environment is a risk the owner
+        // must accept explicitly; a profile with no enabled mods can still be
+        // unclean through bootstrap loaders, deployed debris or a missing
+        // baseline, and the manager cannot verify it for online play.
+        if readiness != OnlineReadiness::RiskAcknowledged
+        {
+            let path = state_directory(game_root)
+                .join("profiles")
+                .join(format!("{profile_name}.json"));
+            let profile = read_profile_json(&path)?;
+            let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
             return Err(AppError::Usage(format!(
-                "profile `{profile_name}` is marked online and has {enabled} enabled mod(s); \
-                 online play with mods can violate the game's terms or fail anti-cheat. \
-                 Acknowledge with `profile-online {profile_name} online --acknowledge`, or mark \
-                 the profile single-player.",
+                "profile `{profile_name}` is marked online but its clean-environment readiness is \
+                 `{}` ({enabled} enabled mod(s)); online play with an unverified environment can \
+                 violate the game's terms or fail anti-cheat. Record a vanilla baseline with \
+                 `baseline create`, or acknowledge with `profile-online {profile_name} online \
+                 --acknowledge`.",
+                readiness.label(),
             )));
         }
         return Ok(Vec::new());
@@ -214,7 +307,7 @@ pub(crate) fn resolve_offline_arguments(
 mod tests
 {
     use super::*;
-    use crate::prelude::{ProfileJson, unix_now};
+    use crate::prelude::{ProfileJson, create_baseline, unix_now};
     use std::env;
     use std::fs;
 
@@ -286,15 +379,33 @@ mod tests
                 .expect("acknowledged")
                 .is_empty()
         );
-        // A profile with no enabled mods does not need the acknowledgement.
+        // A profile with no enabled mods is still not verified-clean until a
+        // baseline exists: the environment could carry bootstrap loaders or
+        // deployed files the profile does not account for.
         fs::write(
             state.join("profiles").join("q.json"),
             r#"{"version":1,"name":"q","mods":[]}"#,
         )
         .expect("write clean profile");
+        let error = online_launch_gate(&root, "q", OnlinePolicy::Online)
+            .expect_err("no baseline means no verified-clean claim");
+        assert!(format!("{error}").contains("unknown"));
+        fs::create_dir_all(root.join("data")).expect("create game data");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::write(root.join("data").join("handling.cfg"), b"vanilla").expect("write data");
+        create_baseline(&root).expect("create baseline");
+        assert_eq!(
+            profile_online_readiness(&root, "q", OnlinePolicy::Online),
+            OnlineReadiness::VerifiedClean
+        );
         assert!(online_launch_gate(&root, "q", OnlinePolicy::Online)
-            .expect("clean online")
+            .expect("verified-clean online")
             .is_empty());
+        // Any drift invalidates the verified-clean claim.
+        fs::write(root.join("data").join("handling.cfg"), b"modded").expect("modify data");
+        let error = online_launch_gate(&root, "q", OnlinePolicy::Online)
+            .expect_err("drift invalidates verified-clean");
+        assert!(format!("{error}").contains("unknown"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

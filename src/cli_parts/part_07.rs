@@ -2031,8 +2031,18 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                         allow_cloud,
                     },
                     |session_id| {
-                        let report = launch_environment(&game_root, &profile, true)?;
-                        record_session_game_pid(&game_root, session_id, report.pid);
+                        let report = launch_environment_with_pid_hook(
+                            &game_root,
+                            &profile,
+                            true,
+                            |pid| {
+                                record_session_game_pid(
+                                    &game_root,
+                                    session_id,
+                                    pid,
+                                )
+                            },
+                        )?;
                         record_session_game_exit(
                             &game_root,
                             session_id,
@@ -2273,6 +2283,10 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             for path in &report.unexpected
             {
                 println!("unexpected: {path}");
+            }
+            for path in &report.unsafe_unexpected
+            {
+                println!("unsafe unexpected: {path}");
             }
             for note in &report.notes
             {

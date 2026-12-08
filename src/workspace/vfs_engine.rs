@@ -734,7 +734,14 @@ pub(crate) fn launch_profile_via_vfs(
                         arguments.as_deref(),
                         game_root,
                     )?;
-                    record_session_game_pid(game_root, session_id, pid);
+                    if let Err(err) = record_session_game_pid(game_root, session_id, pid)
+                    {
+                        // No durable ownership evidence: stop the game rather
+                        // than leave an untracked process writing saves.
+                        let start = super::transaction::process_start_ticks(pid);
+                        super::transaction::terminate_process(pid, start);
+                        return Err(err);
+                    }
                     let exit_code = wait_for_process(pid, u32::MAX)?;
                     record_session_game_exit(
                         game_root,

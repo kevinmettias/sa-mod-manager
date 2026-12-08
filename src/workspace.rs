@@ -179,7 +179,8 @@ pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
-    import_package_with_options, import_package_with_options_as, preview_import,
+    import_package_with_options, import_package_with_options_as,
+    import_package_with_options_as_preserving_capture, preview_import,
     read_import_manifest, target_template,
 };
 pub(crate) use instances::{
@@ -211,8 +212,8 @@ pub(crate) use cow::{
     CowVerifyReport,
     build_environment, build_environment_with_options, build_environment_with_progress,
     rebuild_environment_with_options, rebuild_environment_with_progress,
-    delete_environment, environment_status, launch_environment, rebuild_environment,
-    verify_environment,
+    delete_environment, environment_status, launch_environment,
+    launch_environment_with_pid_hook, rebuild_environment, verify_environment,
 };
 pub(crate) use credentials::{
     clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
@@ -254,8 +255,8 @@ pub(crate) use update_history::{
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
-    OnlinePolicy, online_launch_gate, profile_online_policy,
-    profile_online_risk_acknowledged, set_profile_online_policy,
+    OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
+    profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,
     set_profile_online_risk_acknowledged,
 };
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};

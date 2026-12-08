@@ -1851,9 +1851,18 @@ impl SanAndreasModUi
                                 allow_cloud,
                             },
                             |session_id| {
-                                let report =
-                                    launch_environment(&game_root, &profile, true)?;
-                                record_session_game_pid(&game_root, session_id, report.pid);
+                                let report = launch_environment_with_pid_hook(
+                                    &game_root,
+                                    &profile,
+                                    true,
+                                    |pid| {
+                                        record_session_game_pid(
+                                            &game_root,
+                                            session_id,
+                                            pid,
+                                        )
+                                    },
+                                )?;
                                 record_session_game_exit(
                                     &game_root,
                                     session_id,
@@ -1892,7 +1901,13 @@ impl SanAndreasModUi
                                     native.force,
                                 )?;
                                 let pid = child.id();
-                                record_session_game_pid(&game_root, session_id, pid);
+                                if let Err(err) =
+                                    record_session_game_pid(&game_root, session_id, pid)
+                                {
+                                    let _ = child.kill();
+                                    let _ = child.wait();
+                                    return Err(err);
+                                }
                                 let status = child.wait().with_context(|| {
                                     format!("wait for game process {pid}")
                                 })?;
