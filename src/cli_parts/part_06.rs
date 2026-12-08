@@ -1232,6 +1232,10 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return handle_storefront_install_command(iter.collect());
     }
+    if subcommand == "search"
+    {
+        return handle_storefront_search_command(iter.collect());
+    }
     if subcommand != "browse"
     {
         return Err(usage_error(&format!(
@@ -1326,6 +1330,76 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
         for warning in &entry.warnings
         {
             println!("    warning: {warning}");
+        }
+    }
+    return Ok(());
+}
+
+fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut query: Option<String> = None;
+    let mut limit = 10usize;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--limit" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--limit requires a count"));
+                };
+                limit = value
+                    .parse::<usize>()
+                    .map_err(|_| usage_error("--limit requires a positive integer"))?;
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if query.is_some()
+                {
+                    return Err(usage_error(
+                        "storefront search takes one query",
+                    ));
+                }
+                query = Some(other.to_string());
+            }
+        }
+    }
+    let query = query.ok_or_else(|| usage_error("storefront search needs a query"))?;
+    let entries = search_github_packages(&query, limit)?;
+    if json
+    {
+        print_json_report(&serde_json::json!({
+            "query": query,
+            "provider": "github",
+            "entries": entries,
+        }))?;
+        return Ok(());
+    }
+    println!(
+        "GitHub repositories for `{query}`: {} (external candidates; not verified installable)",
+        entries.len()
+    );
+    for entry in &entries
+    {
+        println!(
+            "  {:<40} ★ {:<6} {}",
+            entry.name, entry.stars, entry.url
+        );
+        if let Some(description) = &entry.description
+        {
+            println!("    {description}");
+        }
+        if let Some(license) = &entry.license
+        {
+            println!("    license: {license}");
         }
     }
     return Ok(());

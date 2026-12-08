@@ -132,6 +132,7 @@ sa-mod-manager asset verify <gta3.img>
 sa-mod-manager package browse --query <text>
 sa-mod-manager storefront browse <package-directory>
 sa-mod-manager storefront install <package-directory> <package-id>
+sa-mod-manager storefront search <query>
 sa-mod-manager experiment spec --json
 sa-mod-manager experiment design --file <design.json>
 sa-mod-manager experiment bundle --output <directory>

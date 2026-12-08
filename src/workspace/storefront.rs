@@ -252,10 +252,177 @@ pub(crate) fn install_storefront_package(
     });
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ExternalPackageEntry
+{
+    pub(crate) provider: String,
+    pub(crate) name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) description: Option<String>,
+    pub(crate) url: String,
+    pub(crate) stars: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) updated_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) license: Option<String>,
+}
+
+fn percent_encode(value: &str) -> String
+{
+    let mut encoded = String::new();
+    for byte in value.as_bytes()
+    {
+        if byte.is_ascii_alphanumeric() || matches!(*byte, b'-' | b'_' | b'.' | b'~')
+        {
+            encoded.push(*byte as char);
+        }
+        else
+        {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    return encoded;
+}
+
+fn parse_github_search(
+    value: &serde_json::Value,
+    limit: usize,
+) -> Vec<ExternalPackageEntry>
+{
+    let Some(items) = value.get("items").and_then(serde_json::Value::as_array)
+    else
+    {
+        return Vec::new();
+    };
+    return items
+        .iter()
+        .filter_map(|item| {
+            let full_name = item.get("full_name")?.as_str()?.to_string();
+            let url = item.get("html_url")?.as_str()?.to_string();
+            if !url.starts_with("https://")
+            {
+                return None;
+            }
+            Some(ExternalPackageEntry {
+                provider: "github".to_string(),
+                name: full_name,
+                description: item
+                    .get("description")
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|description| !description.trim().is_empty())
+                    .map(str::to_string),
+                url,
+                stars: item
+                    .get("stargazers_count")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
+                updated_at: item
+                    .get("updated_at")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string),
+                license: item
+                    .get("license")
+                    .and_then(|license| license.get("spdx_id"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string),
+            })
+        })
+        .take(limit)
+        .collect();
+}
+
+/// Search GitHub repositories as external package candidates. Results are not
+/// installable until a release asset is reviewed; the provider label and URL
+/// make that distinction explicit. HTTPS only; no personal data is sent.
+pub(crate) fn search_github_packages(
+    query: &str,
+    limit: usize,
+) -> Result<Vec<ExternalPackageEntry>, AppError>
+{
+    let query = query.trim();
+    if query.is_empty()
+    {
+        return Err(AppError::Usage(
+            "storefront search needs a non-empty query".to_string(),
+        ));
+    }
+    let limit = limit.clamp(1, 50);
+    let url = format!(
+        "https://api.github.com/search/repositories?q={}&per_page={limit}&sort=stars&order=desc",
+        percent_encode(query)
+    );
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("sa-mod-manager")
+        .https_only(true)
+        .build();
+    let response = agent
+        .get(&url)
+        .set("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|err| match err {
+            ureq::Error::Status(code, response) =>
+            {
+                let reset = response
+                    .header("X-RateLimit-Remaining")
+                    .filter(|remaining| *remaining == "0")
+                    .and_then(|_| response.header("X-RateLimit-Reset"))
+                    .map(|reset| format!(" (rate limited until unix {reset})"))
+                    .unwrap_or_default();
+                AppError::Usage(format!("GitHub search returned {code}{reset}"))
+            }
+            ureq::Error::Transport(transport) =>
+            {
+                AppError::Tool(format!("GitHub search failed: {transport}"))
+            }
+        })?;
+    if !response.get_url().starts_with("https://")
+    {
+        return Err(AppError::Usage(
+            "GitHub search redirected away from HTTPS".to_string(),
+        ));
+    }
+    let text = response
+        .into_string()
+        .map_err(|err| AppError::Tool(format!("GitHub search response unreadable: {err}")))?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|err| AppError::Tool(format!("GitHub search response is not JSON: {err}")))?;
+    return Ok(parse_github_search(&value, limit));
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn parses_external_repository_search_results()
+    {
+        let value = serde_json::json!({
+            "items": [
+                {
+                    "full_name": "example/mod",
+                    "description": "a mod repository",
+                    "html_url": "https://github.com/example/mod",
+                    "stargazers_count": 42,
+                    "updated_at": "2026-12-01T00:00:00Z",
+                    "license": {"spdx_id": "MIT"}
+                },
+                {
+                    "full_name": "unsafe/http",
+                    "html_url": "http://example.invalid/mod",
+                    "stargazers_count": 999
+                }
+            ]
+        });
+        let entries = parse_github_search(&value, 10);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "example/mod");
+        assert_eq!(entries[0].stars, 42);
+        assert_eq!(entries[0].license.as_deref(), Some("MIT"));
+        assert!(entries[0].url.starts_with("https://"));
+    }
 
     #[test]
     fn browses_a_local_package_source_without_importing()

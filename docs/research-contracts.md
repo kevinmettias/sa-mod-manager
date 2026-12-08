@@ -186,6 +186,12 @@ discovered entry: it re-checks the source, imports under the analyzed package id
 with the run lock, and optionally adds the imported config to the requested
 profile. Refused entries cannot be installed through this path.
 
+`storefront search <query>` is the first network discovery provider: it queries
+GitHub's repository search over HTTPS and reports name, description, URL, stars,
+update time and license. These are external candidates, not verified
+installable packages; a release must still be downloaded, reviewed and imported
+through the normal analysis path.
+
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.
