@@ -10,7 +10,7 @@
 use crate::prelude::*;
 use super::content_identity::sha256_bytes;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentMod
 {
     pub(crate) id: String,
@@ -19,7 +19,7 @@ pub(crate) struct ExperimentMod
     pub(crate) source_tree_sha256: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSet
 {
     pub(crate) name: String,
@@ -31,7 +31,7 @@ pub(crate) struct ExperimentSaveSet
     pub(crate) capture_format: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentEnvironment
 {
     pub(crate) mode: String,
@@ -47,7 +47,7 @@ pub(crate) struct ExperimentEnvironment
     pub(crate) game_version: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentRecord
 {
     pub(crate) version: u32,
@@ -67,7 +67,7 @@ pub(crate) struct ExperimentRecord
     pub(crate) digest: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentReport
 {
     pub(crate) path: String,
@@ -177,6 +177,132 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
     let canonical = serde_json::to_string(&canonical)
         .map_err(|err| AppError::Tool(format!("serialize experiment digest: {err}")))?;
     return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+/// Compare a saved record with the environment currently on disk.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ExperimentVerification
+{
+    pub(crate) path: String,
+    pub(crate) profile: String,
+    pub(crate) matches: bool,
+    pub(crate) expected_digest: String,
+    pub(crate) actual_digest: String,
+    /// Human-readable identity differences; empty when the digests match.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+pub(crate) fn read_experiment_record(path: &Path) -> Result<ExperimentRecord, AppError>
+{
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read experiment record {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid experiment record: {err}")));
+}
+
+fn experiment_mod_map(
+    record: &ExperimentRecord,
+) -> BTreeMap<&str, Option<&str>>
+{
+    return record
+        .mods
+        .iter()
+        .map(|entry| {
+            (
+                entry.id.as_str(),
+                entry.source_tree_sha256.as_deref(),
+            )
+        })
+        .collect();
+}
+
+pub(crate) fn verify_experiment(
+    game_root: &Path,
+    record_path: &Path,
+) -> Result<ExperimentVerification, AppError>
+{
+    let expected = read_experiment_record(record_path)?;
+    let actual = collect_experiment_record(game_root, &expected.profile)?;
+    let mut notes = Vec::new();
+    if expected.profile_manifest_hash != actual.profile_manifest_hash
+    {
+        notes.push("profile configuration differs".to_string());
+    }
+    if expected.environment.mode != actual.environment.mode
+    {
+        notes.push(format!(
+            "deployment mode differs: {} vs {}",
+            expected.environment.mode, actual.environment.mode
+        ));
+    }
+    if expected.environment.recipe_sha256 != actual.environment.recipe_sha256
+    {
+        notes.push("environment recipe differs".to_string());
+    }
+    if expected.environment.game_version != actual.environment.game_version
+    {
+        notes.push("installed game version differs".to_string());
+    }
+    if expected.environment.write_isolated != actual.environment.write_isolated
+    {
+        notes.push("environment write isolation differs".to_string());
+    }
+    if expected.environment.built != actual.environment.built
+    {
+        notes.push("environment built state differs".to_string());
+    }
+    if expected.environment.stale != actual.environment.stale
+        || expected.environment.game_version_changed != actual.environment.game_version_changed
+    {
+        notes.push("environment freshness differs".to_string());
+    }
+    match (&expected.save_set, &actual.save_set)
+    {
+        (Some(left), Some(right))
+            if left.name != right.name
+                || left.active_revision != right.active_revision
+                || left.capture_provider != right.capture_provider =>
+        {
+            notes.push("bound save revision or provider differs".to_string());
+        }
+        (Some(_), None) | (None, Some(_)) =>
+        {
+            notes.push("save-set binding differs".to_string());
+        }
+        _ =>
+        {}
+    }
+    let before = experiment_mod_map(&expected);
+    let after = experiment_mod_map(&actual);
+    for (id, hash) in &before
+    {
+        match after.get(id)
+        {
+            None => notes.push(format!("mod {id} is missing")),
+            Some(now) if now != hash => {
+                notes.push(format!("mod {id} source hash differs"));
+            }
+            _ =>
+            {}
+        }
+    }
+    for id in after.keys()
+    {
+        if !before.contains_key(id)
+        {
+            notes.push(format!("mod {id} is new"));
+        }
+    }
+    let matches = expected.digest == actual.digest;
+    return Ok(ExperimentVerification {
+        path: record_path.display().to_string(),
+        profile: expected.profile,
+        matches,
+        expected_digest: expected.digest,
+        actual_digest: actual.digest,
+        notes,
+    });
 }
 
 /// Write the record as JSON (default: `.sa-mod-manager/experiments/`).
@@ -294,6 +420,36 @@ mod tests
         assert_eq!(
             stored.get("digest").and_then(serde_json::Value::as_str),
             Some(first.digest.as_str())
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn verify_compares_a_record_with_the_current_environment()
+    {
+        let root = fixture();
+        let export = export_experiment(&root, "p", None).expect("export");
+        let same = verify_experiment(&root, Path::new(&export.path)).expect("verify");
+        assert!(same.matches);
+        assert!(same.notes.is_empty());
+
+        fs::write(
+            state_directory(&root)
+                .join("library")
+                .join("probe")
+                .join("import.json"),
+            r#"{"version":1,"id":"probe","package":"x","file_count":2,"total_bytes":9,"source_tree_sha256":"sha256:changed"}"#,
+        )
+        .expect("change identity");
+        let changed = verify_experiment(&root, Path::new(&export.path)).expect("verify");
+        assert!(!changed.matches);
+        assert!(
+            changed
+                .notes
+                .iter()
+                .any(|note| note.contains("probe") && note.contains("hash differs")),
+            "{:?}",
+            changed.notes
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

@@ -4919,8 +4919,11 @@ with its active revision and capture provider (so runtime/emulator/input-lab
 imports are named), each mod's imported source hash, the manager version, and a
 SHA-256 digest over the identity-bearing subset only (timestamps, machine
 paths and manager version excluded), so the same environment on another machine
-compares equal. Tested for identity collection, export, machine-independent
-digest and source-change sensitivity.
+compares equal. `experiment verify <record>` re-collects the current environment
+and reports a match or named differences (profile/environment/save provenance/
+mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
+export, machine-independent digest, source-change sensitivity and verify
+matching/mismatching.
 
 Internal architecture is now guarded: `tests/architecture.rs` fails if engine
 modules (workspace/planning/parsing/model) import the UI or CLI, or if an
