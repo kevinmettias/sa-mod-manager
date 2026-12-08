@@ -40,7 +40,7 @@ repository.
 | P1 | Refresh real-game coverage | `docs/plans/coverage.md` 2026-12-08 read-only sweep across SA profiles and every installed game; doctor/gate have no false positives from the new checks |
 | P2 | Consolidate content storage, history, provenance | `ContentStore` backs save sets, deployment backups and version snapshots; `report provenance`; version-history reconciliation |
 | P2 | Extract infrastructure toward XVPE | Project-local `crates/sa-mod-manager-{content-identity,file-system,record-log,subprocess-execution}`; architecture guard test; JSON embedding API; library target. Renamed away from canonical `xvpe-*` names because XVPE's contracts differ; see `docs/architecture.md` XVPE boundary |
-| P3 | Runtime bridge and experiment contracts | Capture-provider registry, import/bind/restore refusals, format-validated linked artifacts, experiment specification vs record vs execution/attempts, `experiment verify/compare`, and a tested `saves runtime status/request/ingest` bridge protocol with PID+creation-time and heartbeat validation, manager-owned staging and tree-hash verification |
+| P3 | Runtime bridge and experiment contracts | Capture-provider registry, import/bind/restore refusals, format-validated linked artifacts (canonical InputTrace wire shape; PCSX2 `.p2s` ZIP/version-marker validation), experiment specification vs record vs execution/attempts, `experiment verify/compare`, and a tested `saves runtime status/request/ingest` bridge protocol with PID+creation-time and heartbeat validation, manager-owned staging and tree-hash verification |
 
 ## Section 11 assessment, with evidence and caveats
 

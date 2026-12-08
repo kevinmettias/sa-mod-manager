@@ -277,7 +277,10 @@ canonical projects, not from assumed interfaces:
   summary instead of linking the crate. `xvpe-emulation-contract` declares
   `StateFormatHash` as a *core-declared* layout identifier and a validated load
   boundary; the manager records an emulator state's declared format and content
-  identity but does not claim to parse or restore it. `xvpe-replay`'s
+  identity but does not claim to parse or restore it. PCSX2 is the first
+  concrete emulator target: a `.p2s` state is a ZIP container and is validated
+  by its `PCSX2 Savestate Version.id` entry rather than by its extension alone.
+  `xvpe-replay`'s
   `TickInput` and snapshot types are runtime values, not an import surface.
   These become consumable when XVPE exposes a contract crate/backend that does
   not pull an application shell into the manager.

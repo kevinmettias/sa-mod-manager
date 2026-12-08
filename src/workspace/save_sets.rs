@@ -2221,8 +2221,20 @@ mod tests
         .expect_err("backwards trace");
         assert!(format!("{error}").contains("backwards"), "{error}");
 
+        use std::io::Write;
         let state = root.join("game.p2s");
-        fs::write(&state, vec![0u8; 64]).expect("state");
+        let file = fs::File::create(&state).expect("state file");
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        writer
+            .start_file("PCSX2 Savestate Version.id", options)
+            .expect("version entry");
+        writer.write_all(b"2.0").expect("version");
+        writer
+            .start_file("eeMemory.bin", options)
+            .expect("memory entry");
+        writer.write_all(&[0u8; 16]).expect("memory");
+        writer.finish().expect("finish state");
         let artifact = link_save_artifact(
             &root,
             "main",
@@ -2234,6 +2246,14 @@ mod tests
         .expect("emulator state");
         assert_eq!(artifact.format.as_deref(), Some("pcsx2-p2s"));
         assert_eq!(artifact.format_valid, Some(true));
+        assert!(
+            artifact
+                .format_notes
+                .iter()
+                .any(|note| note.contains("validated PCSX2")),
+            "{:?}",
+            artifact.format_notes
+        );
         assert!(
             artifact
                 .format_notes

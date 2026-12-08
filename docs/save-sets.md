@@ -165,10 +165,11 @@ Input Lab recording) without copying it: `saves set link <set> <revision>
 hashes the file or tree and records the provider, format, path and SHA-256. A
 declared format that fails validation is refused: an `input-lab`/`xvpe` trace is
 read as the canonical `xvpe-trainer-capture::InputTrace` shape (TOML or JSON,
-device-free profile, chronological arrivals and bounded analog samples), and an
-emulator state is checked for size/extension/declared format and recorded as
-opaque machine state. Opaque artifacts remain linkable but are marked as
-uninterpreted. The owning tool keeps the path; doctor warns if a linked path
+device-free profile, chronological arrivals and bounded analog samples), and a
+PCSX2 `.p2s` state is validated as a ZIP container with the core's
+`PCSX2 Savestate Version.id` entry. Other emulator states are checked for
+size/extension/declared format and recorded as opaque machine state. Opaque
+artifacts remain linkable but are marked as uninterpreted. The owning tool keeps the path; doctor warns if a linked path
 disappears, and the experiment record carries the artifact hashes (not paths) in
 its digest. `saves set unlink <set> <revision> --provider <kind> --artifact
 <path>` detaches a link, leaving the artifact untouched. The Health revision

@@ -45,6 +45,15 @@ pub(crate) struct EmulatorStateSummary
     pub(crate) bytes: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) container: Option<String>,
+    /// The emulator core the state belongs to, when the format identifies one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) core: Option<String>,
+    /// Number of entries in the state container, when it is a container.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) entries: Option<usize>,
+    /// The version marker entry the core writes, when one was found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version_marker: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -435,6 +444,56 @@ fn container_name(path: &Path) -> Option<String>
     return None;
 }
 
+fn inspect_pcsx2_state(
+    path: &Path,
+    notes: &mut Vec<String>,
+) -> Result<(usize, String), ()>
+{
+    const MARKER: &str = "PCSX2 Savestate Version.id";
+    let file = fs::File::open(path).map_err(|err| {
+        notes.push(format!("cannot open PCSX2 state: {err}"));
+    })?;
+    let archive = zip::ZipArchive::new(file).map_err(|err| {
+        notes.push(format!(
+            "PCSX2 `.p2s` is a ZIP container, but this file does not open as one: {err}"
+        ));
+    })?;
+    if archive.len() > 100_000
+    {
+        notes.push(format!(
+            "PCSX2 state declares {} ZIP entries, above the inspection bound",
+            archive.len()
+        ));
+        return Err(());
+    }
+    let names = archive
+        .file_names()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if !names.iter().any(|name| name == MARKER)
+    {
+        notes.push(format!(
+            "ZIP container has no `{MARKER}` entry, so it is not a PCSX2 save state"
+        ));
+        return Err(());
+    }
+    let has_memory = names.iter().any(|name| {
+        name == "eeMemory.bin" || name == "iopMemory.bin" || name.contains("Memory")
+    });
+    if !has_memory
+    {
+        notes.push(
+            "PCSX2 state has the version marker but no recognized memory entry"
+                .to_string(),
+        );
+    }
+    notes.push(format!(
+        "validated PCSX2 ZIP state: {len} entry/entries and version marker `{MARKER}`",
+        len = names.len()
+    ));
+    return Ok((names.len(), MARKER.to_string()));
+}
+
 fn inspect_emulator(
     path: &Path,
     declared: Option<&str>,
@@ -481,11 +540,41 @@ fn inspect_emulator(
         ));
     }
     let container = container_name(path);
+    let mut core = None;
+    let mut entries = None;
+    let mut version_marker = None;
+    let mut valid = true;
+    if format.as_deref() == Some("pcsx2-p2s")
+    {
+        match inspect_pcsx2_state(path, notes)
+        {
+            Ok((count, marker)) =>
+            {
+                core = Some("pcsx2".to_string());
+                entries = Some(count);
+                version_marker = Some(marker);
+            }
+            Err(()) =>
+            {
+                valid = false;
+            }
+        }
+    }
     notes.push(
         "emulator state is opaque machine state; the manager records its identity and format but does not interpret or restore it"
             .to_string(),
     );
-    return (format, true, Some(EmulatorStateSummary { bytes, container }));
+    return (
+        format,
+        valid,
+        Some(EmulatorStateSummary {
+            bytes,
+            container,
+            core,
+            entries,
+            version_marker,
+        }),
+    );
 }
 
 /// Validate an artifact without modifying or copying it.
@@ -689,20 +778,52 @@ at = "500000000"
     #[test]
     fn validates_emulator_state_identity_without_interpreting_it()
     {
+        use std::io::Write;
         let root = fixture("state");
         let path = root.join("game.p2s");
-        fs::write(&path, vec![0u8; 128]).expect("state");
+        let file = fs::File::create(&path).expect("state file");
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        writer
+            .start_file("PCSX2 Savestate Version.id", options)
+            .expect("version entry");
+        writer.write_all(b"2.0").expect("version");
+        writer
+            .start_file("eeMemory.bin", options)
+            .expect("memory entry");
+        writer.write_all(&[0u8; 16]).expect("memory");
+        writer.finish().expect("finish zip");
         let report = inspect_artifact("emulator", None, &path).expect("inspect");
-        assert!(report.valid);
+        assert!(report.valid, "{:?}", report.notes);
         assert_eq!(report.kind, "emulator-state");
         assert_eq!(report.format.as_deref(), Some("pcsx2-p2s"));
         let state = report.emulator.expect("state");
-        assert_eq!(state.bytes, 128);
+        assert!(state.bytes > 0);
+        assert_eq!(state.container.as_deref(), Some("zip"));
+        assert_eq!(state.core.as_deref(), Some("pcsx2"));
+        assert_eq!(state.entries, Some(2));
+        assert_eq!(
+            state.version_marker.as_deref(),
+            Some("PCSX2 Savestate Version.id")
+        );
         assert!(
             report
                 .notes
                 .iter()
-                .any(|note| note.contains("does not interpret"))
+                .any(|note| note.contains("validated PCSX2"))
+        );
+
+        // A renamed file is not a PCSX2 state: the marker inside the ZIP is what
+        // identifies the format.
+        let fake = root.join("fake.p2s");
+        fs::write(&fake, vec![0u8; 128]).expect("fake state");
+        let report = inspect_artifact("emulator", None, &fake).expect("inspect");
+        assert!(!report.valid);
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.contains("does not open as one"))
         );
 
         let empty = root.join("empty.sav");

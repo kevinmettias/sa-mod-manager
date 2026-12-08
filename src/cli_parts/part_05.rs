@@ -1467,14 +1467,27 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
     if let Some(state) = &inspection.emulator
     {
         println!(
-            "state: {} byte(s){}",
+            "state: {} byte(s){}{}{}",
             state.bytes,
             state
                 .container
                 .as_deref()
                 .map(|container| format!(", {container} container"))
+                .unwrap_or_default(),
+            state
+                .core
+                .as_deref()
+                .map(|core| format!(", core {core}"))
+                .unwrap_or_default(),
+            state
+                .entries
+                .map(|entries| format!(", {entries} entry/entries"))
                 .unwrap_or_default()
         );
+        if let Some(marker) = &state.version_marker
+        {
+            println!("  version marker: {marker}");
+        }
     }
     for note in &inspection.notes
     {
