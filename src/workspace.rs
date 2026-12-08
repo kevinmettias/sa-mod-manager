@@ -89,6 +89,7 @@ mod special_k;
 mod state;
 mod state_report;
 mod steam;
+mod storefront;
 mod support_bundle;
 mod trash;
 mod wrap;
@@ -277,6 +278,7 @@ pub(crate) use online_policy::{
     set_profile_online_risk_acknowledged,
 };
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
+pub(crate) use storefront::browse_package_source;
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{
     collect_steam_status, collect_workshop_inventory, no_instances_error,

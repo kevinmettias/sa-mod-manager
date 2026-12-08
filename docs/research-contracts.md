@@ -154,9 +154,16 @@ analyzed plan; it does not deploy to the game. Permanent deployment and
 storefront actions are not yet wrapped; they must not claim the lifecycle until
 they do.
 
-## Consumer notes
+## Package discovery
 
-- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
+`package browse` indexes installed packages. `storefront browse <dir>` is the
+first discovery provider for packages that are *not* installed: it runs the same
+analysis and refusals as import over a local folder of archives or extracted
+packages and reports each entry as `installable`, `needs-review` or `refused`,
+with its package identity and whether that id is already imported. It extracts
+and imports nothing. A network provider can return the same entry shape later.
+
+## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.
 - **KWB**: the operation proposal follows KWB's preview-bound-to-exact-snapshot

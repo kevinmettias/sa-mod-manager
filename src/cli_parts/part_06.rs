@@ -1222,6 +1222,91 @@ fn handle_package_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("storefront needs a subcommand; try `storefront browse <dir>`"))?;
+    if subcommand != "browse"
+    {
+        return Err(usage_error(&format!(
+            "unknown storefront subcommand `{subcommand}`; expected browse"
+        )));
+    }
+    let mut game_root = default_game_root_path();
+    let mut source: Option<PathBuf> = None;
+    let mut json = false;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if source.is_some()
+                {
+                    return Err(usage_error(
+                        "storefront browse takes one source directory",
+                    ));
+                }
+                source = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let source = source.ok_or_else(|| {
+        usage_error("storefront browse needs a source directory")
+    })?;
+    let report = browse_package_source(&game_root, &source)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "source: {} — {} package(s), {} installable, {} refused",
+        report.source,
+        report.entries.len(),
+        report.installable,
+        report.refused
+    );
+    for entry in &report.entries
+    {
+        println!(
+            "  {:<12} {:<24} {}{}",
+            entry.status,
+            entry.package_id.as_deref().unwrap_or("-"),
+            entry.path,
+            if entry.already_imported {
+                " [imported]"
+            } else {
+                ""
+            }
+        );
+        if let Some(error) = &entry.error
+        {
+            println!("    {error}");
+        }
+        for warning in &entry.warnings
+        {
+            println!("    warning: {warning}");
+        }
+    }
+    return Ok(());
+}
+
 fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     if let Some(first) = arguments.first()

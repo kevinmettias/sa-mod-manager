@@ -156,6 +156,7 @@ mod prelude
         ImportSaveRevision,
         default_vault_name, ensure_environment_vault,
         ingest_runtime_response, request_runtime_capture, runtime_bridge_status,
+        browse_package_source,
         inspect_img_archive, extract_img_entry, remove_img_entry, replace_img_entry,
         verify_img_archive,
         inspect_artifact,
