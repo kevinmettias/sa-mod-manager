@@ -4783,7 +4783,9 @@ pending ones are untouched), the durable pending outline visible before
 mutation, recovery from a finished capture without recapture, and recovery from
 a failed materialize without inventing progress.
 
-Update-batch rollback is now resumable: the batch records `rollback-running`
+Update apply and batch rollback now acquire the manager run lock (the same
+lock deployments and imports use), refusing a second writer; a test holds the
+lock and asserts both are refused. Update-batch rollback is now resumable: the batch records `rollback-running`
 before the first restore and each item's result is written as it completes, so
 an interrupted rollback resumes with only the still-`applied` items; a completed
 rollback re-run is a no-op (tested by starting from `rollback-running` with one

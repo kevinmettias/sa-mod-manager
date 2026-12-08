@@ -209,7 +209,9 @@ A batch rollback is itself journaled: it records `rollback-running` before the
 first restore and rewrites the batch after each item, so an interrupted
 rollback resumes with the items still marked `applied` instead of repeating or
 losing progress. Running it again on a completed `rolled-back` batch is a
-no-op.
+no-op. Apply and rollback both hold the manager's run lock, so they refuse
+while a deployment, import or another update holds it rather than writing
+library sources a live run is reading.
 
 `update gc --keep N` keeps the newest N captured versions per mod and prunes
 older update plans/batches into the manager trash.

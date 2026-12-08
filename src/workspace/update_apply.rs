@@ -648,6 +648,9 @@ pub(crate) fn apply_update_plan(
     progress: Option<&dyn Fn(UpdateApplyProgress)>,
 ) -> Result<UpdateApplyReport, AppError>
 {
+    // Importing replacements mutates library sources while a deployment may be
+    // reading them; hold the same run lock as a deployment/import.
+    let _run_lock = acquire_run_lock(game_root)?;
     let plan = read_plan(game_root, plan_id)?;
     let mut batch = UpdateBatch {
         version: 1,
@@ -1005,6 +1008,9 @@ pub(crate) fn rollback_update_batch(
     redeploy: bool,
 ) -> Result<UpdateRollbackReport, AppError>
 {
+    // Restoring library sources and the profile writes the same files an
+    // import or deployment reads; serialize with them.
+    let _run_lock = acquire_run_lock(game_root)?;
     let mut batch = read_batch(game_root, batch_id)?;
     if BatchState::parse(&batch.status) == Some(BatchState::RolledBack)
     {
@@ -1641,6 +1647,28 @@ mod tests
             .any(|progress| progress.stage == "applying b"));
         assert_eq!(events.last().expect("finished").stage, "finished");
         assert!(events.iter().all(|progress| progress.total_items == 2));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn applying_updates_is_refused_while_another_run_holds_the_lock()
+    {
+        let (root, _v1, _v2) = fixture();
+        let game = root.join("game");
+        let held = acquire_run_lock(&game).expect("first run lock");
+        let error = apply_update_plan(&game, "unused", &BTreeMap::new(), false, false, None)
+            .expect_err("a second writer must be refused");
+        assert!(
+            format!("{error}").contains("another run is already in progress"),
+            "{error}"
+        );
+        let error = rollback_update_batch(&game, "unused", false)
+            .expect_err("rollback is a writer too");
+        assert!(
+            format!("{error}").contains("another run is already in progress"),
+            "{error}"
+        );
+        drop(held);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
