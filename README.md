@@ -239,7 +239,7 @@ cargo run -- install "E:\Mods\GTa Sa\New\Gravity_Fix.7z" --profile vanilla-plus 
 cargo run -- rollback ".sa-mod-manager\journals\<transaction>.journal"
 ```
 
-Bootstrap operations such as Mod Loader runtime files, executable replacements, and other root-level essentials are detected but blocked from automatic install for now. They need a dedicated bootstrap flow with stronger prompts.
+Bootstrap operations such as Mod Loader runtime files, executable replacements, and other root-level essentials are never copied by a normal run. They have a dedicated reversible flow (`bootstrap-plan`, `bootstrap-install`/`bootstrap-uninstall`, with backups and an install manifest), and the game executable itself is never touched.
 
 ## Updates, rollback, compatibility, and isolated environments
 

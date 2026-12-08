@@ -105,11 +105,16 @@ these are the current live profiles.
 
 | Profile | ok | attention | blocked | manual | unknown | preflight blockers |
 |---|---|---|---|---|---|---|
-| default | 9 | 0 | 0 | 3 | 1 | 0 |
-| vanilla-fixes | 8 | 1 | 0 | 3 | 1 | 0 |
-| vanilla-plus | 8 | 1 | 0 | 3 | 1 | 0 |
-| graphics-hd | 8 | 1 | 0 | 3 | 1 | 0 |
-| save-july-2026 | 7 | 2 | 0 | 3 | 1 | 0 |
+| default | 10 | 0 | 0 | 3 | 1 | 0 |
+| vanilla-fixes | 9 | 1 | 0 | 3 | 1 | 0 |
+| vanilla-plus | 9 | 1 | 0 | 3 | 1 | 0 |
+| graphics-hd | 9 | 1 | 0 | 3 | 1 | 0 |
+| graphics-art | 9 | 1 | 0 | 3 | 1 | 0 |
+| save-july-2026 | 8 | 2 | 0 | 3 | 1 | 0 |
+
+The counts now include the gate's `environment` rung (native profiles pass with
+“no environment is required”); the attention items are the same bootstrap/manual
+items as before, plus the retained-run rung where a profile has no recorded run.
 
 The attention items are the SA Essentials bootstrap roots/manual steps and the
 manual VPP/OIV-style steps the gate always names; the unknown item is the
@@ -138,6 +143,23 @@ warning is that no save folder exists yet (the user has not created a save), so
 snapshotting is untested there until a save exists. Its `stress-test` profile
 preflights with no blockers and one manual-step warning for a save-replacement
 mod.
+
+The completion gate was also run read-only on the live default profile of each
+install after the `environment` rung was added:
+
+| Game | ok | attention | blocked | manual | unknown | attention reason |
+|---|---|---|---|---|---|---|
+| GTA IV / EFLC (CE) | 9 | 1 | 0 | 3 | 1 | online policy not declared |
+| GTA V (Legacy) | 9 | 1 | 0 | 3 | 1 | online policy not declared |
+| Saints Row 2 | 9 | 1 | 0 | 3 | 1 | online policy not declared |
+| Saints Row: The Third | 8 | 2 | 0 | 3 | 1 | online policy not declared; no save root yet |
+| Saints Row 3 Remastered | 9 | 1 | 0 | 3 | 1 | online policy not declared |
+
+Declaring an online policy is an owner decision: marking a profile
+single-player on a game with no verified offline switch makes managed launches
+refuse, and marking it online accepts the modded-online risk. The manager
+reports the choice rather than assuming it. SA `stress-fixture` is 4 ok / 4
+attention / 2 blocked (deliberately blocked test profile).
 
 Each install also carries a deliberately blocked stress fixture (SA 7, IV 21,
 V 9 blockers) used for package tests; those are not real play profiles. No game
