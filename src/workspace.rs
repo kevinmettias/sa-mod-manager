@@ -20,6 +20,7 @@ mod dependencies;
 mod badge_cache;
 mod dev_link;
 mod doctor;
+mod engine_inspect;
 mod experiment;
 mod foreign;
 mod preset_profile;
@@ -170,6 +171,7 @@ pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
+pub(crate) use engine_inspect::inspect_engine;
 pub(crate) use experiment::{
     ExperimentDesign, ExperimentResults, collect_experiment_record,
     compare_experiment_files, export_experiment, export_experiment_bundle,

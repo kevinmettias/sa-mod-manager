@@ -1222,6 +1222,78 @@ fn handle_package_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_engine_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("engine needs a subcommand; try `engine inspect`"))?;
+    if subcommand != "inspect"
+    {
+        return Err(usage_error(&format!(
+            "unknown engine subcommand `{subcommand}`; expected inspect"
+        )));
+    }
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    let report = inspect_engine(&game_root)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "engine image: {} ({}, {} bit{})",
+        report.image.path,
+        report.image.machine,
+        if report.image.is_64_bit { 64 } else { 32 },
+        if report.image.large_address_aware {
+            ", large-address-aware"
+        } else {
+            ""
+        }
+    );
+    println!(
+        "subsystem: {} {}; image base: {}; bytes: {}",
+        report.image.subsystem,
+        report.image.subsystem_version,
+        report.image.image_base,
+        report.image.bytes
+    );
+    if !report.renderer_files.is_empty()
+    {
+        println!("renderer files: {}", report.renderer_files.join(", "));
+    }
+    if !report.loader_files.is_empty()
+    {
+        println!("loader files: {}", report.loader_files.join(", "));
+    }
+    for note in &report.notes
+    {
+        println!("  {note}");
+    }
+    return Ok(());
+}
+
 fn handle_runtime_hook_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut game_root = default_game_root_path();

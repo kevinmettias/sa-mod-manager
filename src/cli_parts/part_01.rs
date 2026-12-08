@@ -298,6 +298,7 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "package" => handle_package_command(arguments),
         "storefront" => handle_storefront_command(arguments),
         "runtime-hook" => handle_runtime_hook_command(arguments),
+        "engine" => handle_engine_command(arguments),
         "foreign" => handle_foreign_command(arguments),
         "load-order" => handle_load_order_command(arguments),
         "report" => handle_report_command(arguments),

@@ -107,6 +107,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  storefront fetch --github owner/repo [--asset NAME]|--nexus DOMAIN MOD-ID --output FILE [--json]   Download a resolved asset with size/hash verification when available; import remains a separate reviewed step",
     "  storefront acquire --github owner/repo|--nexus DOMAIN MOD-ID --output FILE [--as-id ID] [--json]   Fetch a resolved asset and create a typed import proposal requiring authorization",
     "  runtime-hook --adapter NAME --pid N --save-root PATH... [--profile name] [--once] [--heartbeat-secs N]   Run the cooperative external game hook: heartbeat, capture requests into manager staging, no injection",
+    "  engine inspect [--json]   Read-only executable capability report: bitness, LAA, subsystem, image base, renderer/loader files",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",
     "  dev-status [profile] [--refresh] [--json]   List in-place packages (dev links, adopted folders) with current file counts, file-level drift since link and profile state; --refresh re-baselines after a deploy",
     "  dev-unlink <id> [--profile <name>] [--json]   Stop using a dev folder: remove it from one profile, or from every profile plus the local package/config (moved to trash; the source folder is never touched)",

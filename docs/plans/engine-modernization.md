@@ -67,9 +67,13 @@ project and must consume the manager's records rather than invent parallel ones.
 
 ## Current status
 
+- Read-only engine capability report: `engine inspect` reads executable bitness,
+  large-address-aware state, Windows subsystem version, image base and the
+  renderer/loader DLLs present.
 - Read-only telemetry and environment/save/experiment records: implemented.
 - Canonical input recording validation and PCSX2 state context: implemented.
-- Manager-side runtime bridge contract: implemented; per-game hook: unimplemented.
+- Manager-side runtime bridge contract and cooperative external hook:
+  implemented; in-game instrumentation: unimplemented.
 - Cooperative frame telemetry and deterministic guest replay: not implemented.
 - Renderer/engine replacement: deliberately out of scope, requiring owner
   authorization, licensing review and a separate safety program.

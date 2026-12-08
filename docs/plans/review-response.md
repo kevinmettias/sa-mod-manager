@@ -21,7 +21,7 @@ what is unimplemented versus owner-dependent.
 | Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association |
 | Emulator integration | PCSX2 `.p2s` ZIP/version-marker validation, single-file machine-state import, and core/image/config context sidecar; no core interpretation or restore |
 | XVPE-native runtime mods | Manager-side runtime bridge protocol (PID+creation time, heartbeat, manager-owned staging, response path/hash checks); per-game hooks remain unimplemented |
-| Engine modernization | Future research; no code claim |
+| Engine modernization | Research scope plus read-only `engine inspect` capability report (bitness/LAA/subsystem/renderer/loader evidence); no renderer replacement claim |
 | Nomos integration | Nomos investigated as a Go standards/conformance toolchain, not a runtime API; no fabricated dependency |
 | KWB integration | KWB preview-bound-to-snapshot pattern investigated and reflected in operation digests; no runtime dependency yet |
 | Human-first AI assistance / Study Lab | Typed inspection/proposal/authorization/execution/verification operations and experiment/evidence artifacts are the consumer surface |
@@ -155,4 +155,5 @@ sa-mod-manager update rollback-batch <batch-id> --yes --operation <op-id>
 sa-mod-manager operation show <op-id>
 sa-mod-manager saves runtime status --json
 sa-mod-manager runtime-hook --adapter gta-sa --pid <pid> --save-root <path> --once
+sa-mod-manager engine inspect --json
 ```

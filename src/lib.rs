@@ -128,6 +128,7 @@ mod prelude
         record_session_game_exit, record_session_game_pid, run_managed_save_session,
         BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
         store_badge_cache,
+        inspect_engine,
         ExperimentDesign, ExperimentResults, capture_provider_descriptors,
         compare_experiment_files, export_experiment, export_experiment_bundle,
         export_experiment_specification, read_experiment_design, read_experiment_results,
