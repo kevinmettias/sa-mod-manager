@@ -91,6 +91,12 @@ pub(crate) fn collect_completion_gate(
     collect_dependency_item(game_root, profile_name, &mut items)?;
     collect_conflict_item(game_root, profile_name, &mut items)?;
     collect_deploy_item(game_root, profile_name, &mut items);
+    collect_environment_item(
+        game_root,
+        profile_name,
+        crate::prelude::profile_deployment(&profile),
+        &mut items,
+    );
     collect_save_item(game_root, profile_name, &mut items);
     collect_online_item(game_root, profile_name, &mut items)?;
     push_manual_items(&mut items);
@@ -774,6 +780,121 @@ fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &mut Vec<Gat
     });
 }
 
+/// The environment's isolation and reproducibility facts, when the profile
+/// uses the environment engine. Native/VFS profiles do not need an environment.
+fn environment_gate_status(
+    isolated: bool,
+    stale: bool,
+    has_recipe: bool,
+) -> GateStatus
+{
+    if !isolated || stale || !has_recipe
+    {
+        return GateStatus::Attention;
+    }
+    return GateStatus::Ok;
+}
+
+fn collect_environment_item(
+    game_root: &Path,
+    profile_name: &str,
+    mode: crate::prelude::DeploymentMode,
+    items: &mut Vec<GateItem>,
+)
+{
+    if mode != crate::prelude::DeploymentMode::Environment
+    {
+        items.push(GateItem {
+            id: "environment".to_string(),
+            title: "Isolated environment is reproducible".to_string(),
+            status: GateStatus::Ok,
+            detail: format!(
+                "profile uses the {} engine; no environment is required",
+                mode.as_key()
+            ),
+            evidence: Vec::new(),
+        });
+        return;
+    }
+    let status = match crate::prelude::environment_status(game_root, profile_name)
+    {
+        Ok(status) => status,
+        Err(err) =>
+        {
+            items.push(GateItem {
+                id: "environment".to_string(),
+                title: "Isolated environment is reproducible".to_string(),
+                status: GateStatus::Attention,
+                detail: format!("environment status could not be read: {err}"),
+                evidence: Vec::new(),
+            });
+            return;
+        }
+    };
+    if !status.built
+    {
+        items.push(GateItem {
+            id: "environment".to_string(),
+            title: "Isolated environment is reproducible".to_string(),
+            status: GateStatus::Attention,
+            detail: "the profile uses the environment engine but no environment is built yet; Play builds one on the next launch".to_string(),
+            evidence: Vec::new(),
+        });
+        return;
+    }
+    let manifest = status.manifest.as_ref();
+    let recipe = manifest
+        .map(|manifest| manifest.recipe_sha256.as_str())
+        .unwrap_or("");
+    let game_version = manifest.and_then(|manifest| manifest.game_version.clone());
+    let mut notes = Vec::new();
+    if status.stale
+    {
+        notes.push(if status.game_version_changed
+        {
+            "stale: the installed game version changed"
+        }
+        else
+        {
+            "stale: the profile changed"
+        });
+    }
+    if !status.write_isolated
+    {
+        notes.push("base files are hardlinked (--hardlink), so this is not a write barrier");
+    }
+    if recipe.is_empty()
+    {
+        notes.push("no recipe digest (older build; rebuild to record one)");
+    }
+    let gate_status = environment_gate_status(
+        !status.stale && status.write_isolated,
+        status.stale,
+        !recipe.is_empty(),
+    );
+    items.push(GateItem {
+        id: "environment".to_string(),
+        title: "Isolated environment is reproducible".to_string(),
+        status: gate_status,
+        detail: format!(
+            "environment built at {}; write isolation: {}; recipe: {}; game version: {}{}",
+            status.environment_root,
+            if status.write_isolated { "full" } else { "partial" },
+            if recipe.is_empty() { "missing" } else { recipe },
+            game_version.as_deref().unwrap_or("unrecorded"),
+            if notes.is_empty()
+            {
+                String::new()
+            }
+            else
+            {
+                format!("; {}", notes.join("; "))
+            }
+        ),
+        evidence: vec![status.environment_root.clone()],
+    });
+}
+
 /// The game's online posture and the profile's declared policy. The manager
 /// never bypasses anti-cheat or multiplayer restrictions: it can only say
 /// whether a managed launch is substantiated as offline, and refuse when it is
@@ -1333,7 +1454,7 @@ mod tests
         write_profile_json(&root, &profile).expect("write profile");
 
         let report = collect_completion_gate(&root, "p").expect("gate");
-        assert_eq!(report.items.len(), 13);
+        assert_eq!(report.items.len(), 14);
         let item = |id: &str| {
             report
                 .items
@@ -1353,6 +1474,11 @@ mod tests
                 .any(|line| line.contains("root(s)") && line.contains("step(s)")),
             "a pending review names its shape, roots and steps: {:?}",
             item("inventory").evidence
+        );
+        assert_eq!(
+            item("environment").status,
+            GateStatus::Ok,
+            "a native profile does not need an environment"
         );
         assert_eq!(item("requirements").status, GateStatus::Attention);
         assert!(
@@ -1552,6 +1678,30 @@ mod tests
         assert_eq!(status, GateStatus::Ok, "San Andreas has no online services");
         let (status, _) = online_policy_item(GameAdapterId::GtaV, OnlinePolicy::Online, "p");
         assert_eq!(status, GateStatus::Ok);
+    }
+
+    #[test]
+    fn environment_gate_requires_isolation_freshness_and_a_recipe()
+    {
+        assert_eq!(
+            environment_gate_status(true, false, true),
+            GateStatus::Ok
+        );
+        assert_eq!(
+            environment_gate_status(false, false, true),
+            GateStatus::Attention,
+            "hardlinked storage is not a write barrier"
+        );
+        assert_eq!(
+            environment_gate_status(true, true, true),
+            GateStatus::Attention,
+            "a stale environment is not reproducible"
+        );
+        assert_eq!(
+            environment_gate_status(true, false, false),
+            GateStatus::Attention,
+            "without a recipe digest the build cannot be compared"
+        );
     }
 
     #[test]

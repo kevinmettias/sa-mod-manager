@@ -4,11 +4,10 @@ use crate::prelude::*;
 ///
 /// - `Native` is the journaled run: files are copied into the game root and a
 ///   journal/backups make the run reversible.
-/// - `Environment` is a profile-specific game root: writable formats are
-///   copied and large assets are hardlinked by default, which shares storage
-///   with the install (an in-place write through the environment can reach the
-///   base). `environment build --copy` copies everything for a true write
-///   barrier. The environment is manifest-verified before launch.
+/// - `Environment` is an isolated profile-specific game root: base files are
+///   block-cloned where supported and copied otherwise, never hardlinked by
+///   default, so an in-place write cannot reach the install. `--hardlink` opts
+///   into shared storage. The environment is manifest-verified before launch.
 ///
 /// A virtual-filesystem engine can be added as another variant without changing
 /// callers; nothing here links or bundles an external provider.
@@ -41,7 +40,7 @@ impl DeploymentMode
         return match self
         {
             DeploymentMode::Native => "Native (journaled run)",
-            DeploymentMode::Environment => "Environment (hardlink/copy)",
+            DeploymentMode::Environment => "Environment (isolated copy/clone)",
             DeploymentMode::Vfs => "Virtual filesystem (VFS)",
         };
     }

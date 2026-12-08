@@ -4983,6 +4983,12 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+The completion gate gained an `environment` rung. Native/VFS profiles pass,
+saying no environment is required; environment profiles report built state,
+write isolation, recipe digest, game version and staleness, and are attention
+when the environment is missing, stale, hardlink-based or lacks a recipe.
+Tested with a pure decision test and the gate fixture.
+
 A failed environment build now drops its partial staging tree immediately via
 an RAII guard (disarmed only after the successful rename), so a disk-full copy
 does not leave a large half-built directory; tested at the guard level.
