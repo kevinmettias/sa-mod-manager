@@ -164,3 +164,19 @@ attention / 2 blocked (deliberately blocked test profile).
 Each install also carries a deliberately blocked stress fixture (SA 7, IV 21,
 V 9 blockers) used for package tests; those are not real play profiles. No game
 was launched; gameplay validation remains owner-gated.
+
+## Snapshot 2026-12-08 (evidence and readiness checks)
+
+Read-only checks after the reliability/evidence pass, with no game launched:
+
+| Check | Result |
+|---|---|
+| `doctor --game <live SA>` | 0 errors, 2 warnings (inactive managed profile, pending run cleanup), 10 infos; the live install and Steam version are detected |
+| `report gate vanilla-fixes` | 9 ok, 1 attention (2 manual steps in `sa_essentials_pack`), 0 blocked, 3 manual (sessions/fixtures/unsupported), 1 unknown (no deploy history) |
+| Online item evidence | policy `unspecified`, readiness `unknown` on SA (no online services, so the item is still ok) |
+| `package browse` | 65 imported packages, profile membership and Nexus/page sources indexed; un-sourced imports are named rather than hidden |
+
+The gate's online item now reports `policy` and `readiness` separately, so a
+zero-mod profile is not called clean without a vanilla baseline. No profile was
+modified and no representative play was run; gameplay and live housekeeping
+remain owner-gated.
