@@ -5048,6 +5048,10 @@ Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
 
+`update gc` now prunes downloaded update archives older than 90 days (they are
+re-fetchable from the plan's bound URL/hash) and reports the count. Tested with
+an aged and a fresh download.
+
 `saves set gc` also collects revision directories with no index entry (an
 interrupted capture) once their newest file is older than a day, leaving fresh
 directories for a live writer; the report includes the orphan count. Tested

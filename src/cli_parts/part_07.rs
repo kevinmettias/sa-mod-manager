@@ -1681,8 +1681,8 @@ fn handle_update_gc_command(arguments: Vec<String>) -> Result<(), AppError>
         keep_versions
     );
     println!(
-        "plans removed: {}  batches removed: {}",
-        report.plans_removed, report.batches_removed
+        "plans removed: {}  batches removed: {}  downloads removed: {}",
+        report.plans_removed, report.batches_removed, report.downloads_removed
     );
     println!("bytes freed: {}", human_bytes(report.bytes_freed));
     if report.dry_run

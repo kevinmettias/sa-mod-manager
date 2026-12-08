@@ -1,4 +1,9 @@
 use crate::prelude::*;
+use std::time::{Duration, SystemTime};
+
+/// Downloaded update artifacts are re-fetchable from the plan's URL, so old
+/// ones are only kept long enough to be useful for a reapply.
+const DOWNLOAD_RETENTION_DAYS: u64 = 90;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct UpdateGcReport
@@ -6,6 +11,8 @@ pub(crate) struct UpdateGcReport
     pub(crate) versions_removed: usize,
     pub(crate) plans_removed: usize,
     pub(crate) batches_removed: usize,
+    #[serde(default)]
+    pub(crate) downloads_removed: usize,
     pub(crate) bytes_freed: u64,
     pub(crate) dry_run: bool,
     pub(crate) notes: Vec<String>,
@@ -25,8 +32,12 @@ pub(crate) fn prune_update_state(
         super::update_history::prune_versions(game_root, keep_versions, dry_run)?;
     let (plans_removed, batches_removed, record_bytes) =
         super::update_apply::prune_records(game_root, keep_records, dry_run)?;
+    let (downloads_removed, download_bytes) = prune_downloads(game_root, dry_run)?;
     let mut notes = Vec::new();
-    if versions_removed == 0 && plans_removed == 0 && batches_removed == 0
+    if versions_removed == 0
+        && plans_removed == 0
+        && batches_removed == 0
+        && downloads_removed == 0
     {
         notes.push("nothing to prune".to_string());
     }
@@ -34,10 +45,73 @@ pub(crate) fn prune_update_state(
         versions_removed,
         plans_removed,
         batches_removed,
-        bytes_freed: version_bytes + record_bytes,
+        downloads_removed,
+        bytes_freed: version_bytes + record_bytes + download_bytes,
         dry_run,
         notes,
     });
+}
+
+/// Prune downloaded update archives older than the retention window. They are
+/// re-fetchable from the plan's bound URL/hash, so this only costs a download on
+/// a future reapply.
+fn prune_downloads(
+    game_root: &Path,
+    dry_run: bool,
+) -> Result<(usize, u64), AppError>
+{
+    let root = state_directory(game_root)
+        .join("downloads")
+        .join("updates");
+    let Ok(entries) = fs::read_dir(&root)
+    else
+    {
+        return Ok((0, 0));
+    };
+    let age = Duration::from_secs(DOWNLOAD_RETENTION_DAYS * 24 * 60 * 60);
+    let mut bytes = 0u64;
+    let mut old = Vec::new();
+    for mod_entry in entries.flatten()
+    {
+        let mod_dir = mod_entry.path();
+        if !mod_dir.is_dir()
+        {
+            continue;
+        }
+        let Ok(files) = fs::read_dir(&mod_dir)
+        else
+        {
+            continue;
+        };
+        for file in files.flatten()
+        {
+            let path = file.path();
+            if !path.is_file()
+            {
+                continue;
+            }
+            let Ok(metadata) = fs::metadata(&path)
+            else
+            {
+                continue;
+            };
+            let elapsed = metadata
+                .modified()
+                .ok()
+                .and_then(|modified| SystemTime::now().duration_since(modified).ok());
+            if elapsed.map(|elapsed| elapsed >= age).unwrap_or(false)
+            {
+                bytes += metadata.len();
+                old.push(path);
+            }
+        }
+    }
+    let removed = old.len();
+    if !dry_run && !old.is_empty()
+    {
+        super::trash::move_paths_to_trash(game_root, "update-download", &old)?;
+    }
+    return Ok((removed, bytes));
 }
 
 #[cfg(test)]
@@ -88,6 +162,38 @@ mod tests
         assert_eq!(report.batches_removed, 2);
         assert!(report.bytes_freed > 0);
         assert!(state_directory(&root).join("trash").is_dir());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn prunes_old_update_downloads()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-update-gc-downloads-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let downloads = state_directory(&root)
+            .join("downloads")
+            .join("updates")
+            .join("m");
+        fs::create_dir_all(&downloads).expect("create downloads");
+        let old = downloads.join("old.zip");
+        let fresh = downloads.join("fresh.zip");
+        fs::write(&old, b"old").expect("write old");
+        fs::write(&fresh, b"fresh").expect("write fresh");
+        fs::File::options()
+            .write(true)
+            .open(&old)
+            .expect("open old")
+            .set_modified(
+                SystemTime::now() - Duration::from_secs((DOWNLOAD_RETENTION_DAYS + 1) * 24 * 60 * 60),
+            )
+            .expect("age old");
+        let report = prune_update_state(&root, 10, 10, false).expect("prune");
+        assert_eq!(report.downloads_removed, 1);
+        assert!(!old.exists());
+        assert!(fresh.exists(), "a recent download is kept");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
