@@ -4940,6 +4940,11 @@ mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
 export, machine-independent digest, source-change sensitivity and verify
 matching/mismatching.
 
+Multi-game support has a conformance test: every adapter must answer the policy
+surface (id/display, placement guidance, a save location source, snapshot/scan
+kind, bootstrap kind, runtime logs, variant folder tokens), catching an
+adapter that silently drops a strategy.
+
 The library now has a narrow JSON embedding API (`sa_mod_manager::api`):
 experiment record/verify, save-set revision index, save diff, and environment
 status/verify. External tools get a stable text boundary without exposing

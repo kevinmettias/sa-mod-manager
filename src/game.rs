@@ -1318,6 +1318,41 @@ mod tests
     }
 
     #[test]
+    fn every_adapter_answers_the_policy_surface()
+    {
+        for adapter in [
+            GameAdapterId::GtaSa,
+            GameAdapterId::GtaIv,
+            GameAdapterId::GtaV,
+            GameAdapterId::SaintsRow2,
+            GameAdapterId::SaintsRow3,
+            GameAdapterId::SaintsRow3Remastered,
+        ]
+        {
+            assert!(!adapter.as_str().is_empty());
+            assert!(!adapter.display_name().is_empty());
+            assert!(
+                !adapter.placement_rules().is_empty(),
+                "{} has no placement guidance",
+                adapter.as_str()
+            );
+            let locations = adapter.save_locations();
+            assert!(
+                !locations.documents_folders.is_empty()
+                    || locations.steam_app_id.is_some()
+                    || locations.local_app_data_folder.is_some(),
+                "{} declares no save location",
+                adapter.as_str()
+            );
+            let _ = adapter.save_snapshot_kind();
+            let _ = adapter.save_scan_kind();
+            let _ = adapter.bootstrap_kind();
+            let _ = adapter.runtime_log_files();
+            let _ = adapter.variant_folder_tokens();
+        }
+    }
+
+    #[test]
     fn runtime_logs_are_an_adapter_strategy()
     {
         let iv = GameAdapterId::GtaIv.runtime_log_files();
