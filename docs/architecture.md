@@ -205,11 +205,15 @@ only appears for GTA SA installs.
 
 The install engine stays local for now. Stable candidates for reuse later:
 
-- `xvpe-content-identity` — SHA-256 file/tree identity (already mirrored).
+- `xvpe-content-identity` — SHA-256 file/tree identity. **Extracted** to
+  `crates/xvpe-content-identity` (serde + sha2 only; no manager types). The
+  manager keeps its reparse-point check and file selection in
+  `src/workspace/content_identity.rs` and delegates hashing and the canonical
+  tree digest to the crate.
 - `xvpe-file-system` — containment and atomic copy primitives.
 - `xvpe-record-log` — append-only provenance (journals, `*.jsonl`).
 - `xvpe-subprocess-execution` — bounded tool invocation (7-Zip).
 
-Do not extract until a second game (GTA IV or Saints Row) has exercised the
-strategies on a real install. The manager must not become a second generic
-package-manager implementation.
+The remaining extraction candidates stay local until a second game (GTA IV or
+Saints Row) has exercised the strategies on a real install. The manager must
+not become a second generic package-manager implementation.

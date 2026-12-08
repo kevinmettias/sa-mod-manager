@@ -1,3 +1,7 @@
+[workspace]
+members = ["crates/xvpe-content-identity"]
+resolver = "3"
+
 [package]
 name = "sa-mod-manager"
 version = "0.1.0"
@@ -24,3 +28,4 @@ serde_json = "1"
 sha2 = "0.10"
 ureq = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+xvpe-content-identity = { path = "crates/xvpe-content-identity" }

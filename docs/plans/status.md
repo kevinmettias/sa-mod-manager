@@ -4878,6 +4878,14 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+P2 extraction: `xvpe-content-identity` is now a real workspace crate
+(`crates/xvpe-content-identity`) depending only on serde and sha2. It owns
+`TreeFile`, `PackageTreeManifest`, file/bytes SHA-256 and the canonical
+`tree_digest`; the manager's `content_identity` wrapper keeps its
+reparse-point rejection and error context and delegates the rest. This is the
+first reusable primitive outside the application crate; `xvpe-file-system`,
+`xvpe-record-log` and `xvpe-subprocess-execution` remain candidates.
+
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize

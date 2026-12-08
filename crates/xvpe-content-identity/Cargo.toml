@@ -1,0 +1,14 @@
+[package]
+name = "xvpe-content-identity"
+version = "0.1.0"
+edition = "2024"
+description = "Content-addressed file and tree identity primitives shared with XVPE"
+license = "MIT OR Apache-2.0"
+
+[lints.clippy]
+# Match the manager's house style: explicit `return expr;` at exit points.
+needless_return = "allow"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
