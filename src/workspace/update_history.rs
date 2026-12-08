@@ -388,6 +388,23 @@ pub(crate) fn prune_versions(
         }
         let mod_id = entry.file_name().to_string_lossy().to_string();
         let mut index = read_index(game_root, &mod_id)?;
+        let versions = versions_root(game_root, &mod_id);
+        // A crash between moving a version directory to trash and rewriting
+        // the index leaves an entry whose source is gone. Reconcile first, so
+        // the listed history never promises a rollback target that cannot be
+        // restored.
+        let recorded = index.entries.len();
+        index
+            .entries
+            .retain(|entry| versions.join(&entry.key).is_dir());
+        if index.entries.len() != recorded
+        {
+            log_warn!(
+                "dropped {} version index entr(ies) whose directory is gone for {mod_id}",
+                recorded - index.entries.len()
+            );
+            write_index(game_root, &index)?;
+        }
         if index.entries.len() <= keep
         {
             continue;
@@ -398,7 +415,7 @@ pub(crate) fn prune_versions(
         {
             for entry in index.entries.iter().take(remove_count)
             {
-                let directory = versions_root(game_root, &mod_id).join(&entry.key);
+                let directory = versions.join(&entry.key);
                 if directory.exists()
                 {
                     bytes += directory_bytes(&directory);
@@ -407,11 +424,15 @@ pub(crate) fn prune_versions(
             }
             continue;
         }
-        let removed_entries: Vec<ModVersionEntry> =
-            index.entries.drain(0..remove_count).collect();
-        for entry in &removed_entries
+        let remove_keys: Vec<String> = index
+            .entries
+            .iter()
+            .take(remove_count)
+            .map(|entry| entry.key.clone())
+            .collect();
+        for key in remove_keys
         {
-            let directory = versions_root(game_root, &mod_id).join(&entry.key);
+            let directory = versions.join(&key);
             if directory.exists()
             {
                 bytes += directory_bytes(&directory);
@@ -421,9 +442,12 @@ pub(crate) fn prune_versions(
                     &[directory],
                 )?;
             }
+            // Persist each removal: an interruption then loses at most the one
+            // entry, and the reconcile above finishes it on the next run.
+            index.entries.retain(|entry| entry.key != key);
+            write_index(game_root, &index)?;
             removed += 1;
         }
-        write_index(game_root, &index)?;
     }
     return Ok((removed, bytes));
 }
@@ -540,6 +564,27 @@ mod tests
         assert_eq!(
             fs::read(&version_file).expect("read version after restore edit"),
             payload
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn pruning_reconciles_a_version_whose_directory_is_gone()
+    {
+        let root = fixture();
+        let captured = capture_current_version(&root, "m", "pre-update")
+            .expect("capture")
+            .expect("entry");
+        // An interrupted prune moved the directory but did not rewrite the
+        // index; the entry must not survive as an unrestorable promise.
+        let directory = versions_root(&root, "m").join(&captured.key);
+        fs::rename(&directory, root.join("moved-version")).expect("simulate move");
+        let (removed, _bytes) = prune_versions(&root, 10, false).expect("prune");
+        assert_eq!(removed, 0, "nothing is above the retention count");
+        let versions = list_mod_versions(&root, "m").expect("list");
+        assert!(
+            versions.iter().all(|entry| entry.key != captured.key),
+            "the index no longer names a missing version"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

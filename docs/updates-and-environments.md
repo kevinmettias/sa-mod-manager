@@ -220,7 +220,10 @@ while a deployment, import or another update holds it rather than writing
 library sources a live run is reading.
 
 `update gc --keep N` keeps the newest N captured versions per mod and prunes
-older update plans/batches into the manager trash.
+older update plans/batches into the manager trash. Version pruning reconciles
+the index first (an entry whose directory vanished during an interrupted prune
+is dropped) and writes the index after each removal, so history never lists a
+rollback target that cannot be restored.
 
 ## Game-version compatibility
 

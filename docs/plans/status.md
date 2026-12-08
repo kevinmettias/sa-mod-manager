@@ -4898,6 +4898,11 @@ boundary: `update providers [--json]` reports manual/GitHub/Nexus/page with
 direct-download, credential and conditional-GET capabilities, and the checker
 skips an unknown provider kind with a reason instead of falling through.
 
+Version pruning is interruption-safe: it reconciles index entries whose
+directory is gone before enforcing retention, and persists the index after each
+removal, so history cannot promise a rollback target that was already moved to
+trash. Tested by moving a version directory and pruning.
+
 Version snapshots now carry their own tree digest (computed from the per-file
 hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
