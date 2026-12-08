@@ -1,1 +1,4 @@
 /target
+# Manager state when the repository itself is used as a game root (for example by
+# a read-only doctor run); never tracked.
+/.sa-mod-manager/
