@@ -29,6 +29,8 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  update apply <plan-id> --yes [--operation op-id] [--archive id=path]... [--no-redeploy] [--stop-on-error|--continue-on-error] [--json]   Apply local archives under existing mod ids and record a batch; --operation requires a typed authorization and records execution/verification",
     "  operation propose-update <plan-id> [--json]   Create a typed proposal with an authorization digest over the exact plan",
     "  operation propose-import <package> [--as-id ID] [--all-options] [--json]   Create a typed library-import proposal bound to the package identity and analyzed plan",
+    "  operation propose-patch <profile> <target> --file <patch.json> [--json]   Propose validated profile line/key patches with a preview and digest",
+    "  operation apply-patch <op-id> [--json]   Apply an authorized patch proposal and verify the written profile",
     "  operation list [--json]   List recorded operations, newest first, with states and authorization digests",
     "  operation propose-rollback <batch-id> [--json]   Create a typed rollback proposal bound to the exact batch state",
     "  operation authorize <op-id> --digest <digest> [--json]   Authorize the exact proposed plan or batch; changed state refuses",

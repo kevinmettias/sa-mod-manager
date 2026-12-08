@@ -124,6 +124,16 @@ pub(crate) struct OperationImport
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationPatch
+{
+    pub(crate) profile: String,
+    pub(crate) target: String,
+    pub(crate) operations: Vec<serde_json::Value>,
+    /// Digest of the whole profile document when the proposal was made.
+    pub(crate) profile_digest: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct PackageOperation
 {
     pub(crate) version: u32,
@@ -136,6 +146,8 @@ pub(crate) struct PackageOperation
     pub(crate) subject: OperationSubject,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) import: Option<OperationImport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) patch: Option<OperationPatch>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) proposal: Option<OperationProposal>,
     pub(crate) phases: Vec<OperationPhase>,
@@ -386,6 +398,7 @@ pub(crate) fn propose_update_operation(
             target: "update-plan".to_string(),
         },
         import: None,
+        patch: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
@@ -562,6 +575,7 @@ pub(crate) fn propose_rollback_operation(
             target: "update-batch".to_string(),
         },
         import: None,
+        patch: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
@@ -701,6 +715,7 @@ pub(crate) fn propose_import_operation(
             include_all_options,
             game_root: game_root_path,
         }),
+        patch: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
@@ -832,6 +847,276 @@ pub(crate) fn require_authorized_import(
     return Ok((operation, preview));
 }
 
+fn profile_document_digest(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<String, AppError>
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    return sha256_file(&path);
+}
+
+fn patch_plan_digest(
+    profile_digest: &str,
+    target: &str,
+    operations: &[serde_json::Value],
+) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "profile_digest": profile_digest,
+        "target": target,
+        "operations": operations,
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize patch digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+fn validate_patch_operations(
+    target: &str,
+    operations: &[serde_json::Value],
+) -> Result<Vec<LinePatch>, AppError>
+{
+    let mut extra: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    extra.insert(
+        "patches".to_string(),
+        serde_json::json!({ target: operations }),
+    );
+    let mut parsed = parse_profile_patches(&extra)?;
+    return Ok(parsed.remove(target).unwrap_or_default());
+}
+
+/// Propose adding a validated set of line/key patches to one profile target.
+pub(crate) fn propose_patch_operation(
+    game_root: &Path,
+    profile_name: &str,
+    target: &str,
+    operations: Vec<serde_json::Value>,
+) -> Result<OperationReport, AppError>
+{
+    if operations.is_empty()
+    {
+        return Err(AppError::Usage(
+            "patch proposal has no operations".to_string(),
+        ));
+    }
+    let target = normalize_path(target);
+    if target.is_empty()
+    {
+        return Err(AppError::Usage("patch target must not be empty".to_string()));
+    }
+    path_from_package_root(&target)?;
+    let parsed = validate_patch_operations(&target, &operations)?;
+    let profile_digest = profile_document_digest(game_root, profile_name)?;
+    let plan_digest = patch_plan_digest(&profile_digest, &target, &operations)?;
+    let authorization = authorization_digest(
+        "propose-patch",
+        "profile-patch",
+        profile_name,
+        &target,
+        &plan_digest,
+    )?;
+    let mut preview_evidence = Vec::new();
+    let target_path = game_root.join(&target);
+    if target_path.is_file()
+    {
+        let text = read_text_any_encoding(&target_path);
+        let outcome = apply_line_patches(&text, &parsed);
+        preview_evidence.push(format!(
+            "{} patch(es) would apply; {} would not match",
+            outcome.applied,
+            outcome.unmatched.len()
+        ));
+        preview_evidence.push(format!(
+            "{} line(s) before, {} line(s) after",
+            text.lines().count(),
+            outcome.text.lines().count()
+        ));
+        preview_evidence.extend(
+            outcome
+                .unmatched
+                .iter()
+                .map(|unmatched| format!("unmatched: {unmatched}")),
+        );
+    }
+    else
+    {
+        preview_evidence.push(
+            "target is not present yet; a run records patch_missing and skips it"
+                .to_string(),
+        );
+    }
+    let proposal = OperationProposal {
+        plan_digest: plan_digest.clone(),
+        authorization_digest: authorization.clone(),
+        items: vec![OperationProposalItem {
+            mod_id: target.clone(),
+            from_version: None,
+            to_version: "profile-patch".to_string(),
+            source_kind: "patch".to_string(),
+            include: true,
+            dependency_of: Vec::new(),
+            download_sha256: None,
+            compatibility: None,
+        }],
+        skipped: Vec::new(),
+        items_requiring_archive: Vec::new(),
+    };
+    let now = unix_now();
+    let id = format!("patch-{}-{}", safe_name(profile_name), now);
+    let mut operation = PackageOperation {
+        version: 1,
+        id: id.clone(),
+        kind: "propose-patch".to_string(),
+        state: OperationState::PendingAuthorization,
+        created_unix: now,
+        updated_unix: now,
+        subject: OperationSubject {
+            profile: profile_name.to_string(),
+            plan_id: target.clone(),
+            target: "profile-patch".to_string(),
+        },
+        import: None,
+        patch: Some(OperationPatch {
+            profile: profile_name.to_string(),
+            target: target.clone(),
+            operations,
+            profile_digest: profile_digest.clone(),
+        }),
+        proposal: Some(proposal),
+        phases: Vec::new(),
+    };
+    operation.phases.push(phase(
+        OperationPhaseKind::Inspection,
+        OperationOutcome::Ok,
+        format!("read profile `{profile_name}` and target `{target}`"),
+        Vec::new(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Proposal,
+        OperationOutcome::Ok,
+        format!("proposed {} patch operation(s) for `{target}`", parsed.len()),
+        Vec::new(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Preview,
+        OperationOutcome::Ok,
+        "application preview against the current file",
+        preview_evidence,
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Validation,
+        OperationOutcome::Ok,
+        "operations parse with the same engine a run uses",
+        vec![format!("profile digest {profile_digest}")],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Pending,
+        format!("authorize with digest {authorization}"),
+        Vec::new(),
+    ));
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+/// Check that an operation authorizes this exact profile patch.
+pub(crate) fn require_authorized_patch(
+    game_root: &Path,
+    operation_id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    let operation = read_operation(game_root, operation_id)?;
+    let patch = operation.patch.as_ref().ok_or_else(|| {
+        AppError::Usage(format!(
+            "operation `{operation_id}` has no patch context"
+        ))
+    })?;
+    return require_authorized_target(
+        game_root,
+        operation_id,
+        "profile-patch",
+        &patch.target,
+    );
+}
+
+/// Append an authorized patch set to the profile and verify the written
+/// document contains exactly those operations at the end of the target.
+pub(crate) fn apply_patch_operation(
+    game_root: &Path,
+    operation_id: &str,
+) -> Result<usize, AppError>
+{
+    let operation = read_operation(game_root, operation_id)?;
+    if operation.state != OperationState::Executing
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` is `{:?}`; patch execution must be started first",
+            operation.state
+        )));
+    }
+    let patch = operation.patch.as_ref().ok_or_else(|| {
+        AppError::Usage(format!(
+            "operation `{operation_id}` has no patch context"
+        ))
+    })?;
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(&patch.profile)));
+    let mut profile = read_profile_json(&path)?;
+    let patches = profile
+        .extra
+        .entry("patches".to_string())
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    let object = patches.as_object_mut().ok_or_else(|| {
+        AppError::Usage(format!(
+            "profile `{}` patches must be an object",
+            patch.profile
+        ))
+    })?;
+    let entry = object
+        .entry(patch.target.clone())
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+    let array = entry.as_array_mut().ok_or_else(|| {
+        AppError::Usage(format!(
+            "patch target `{}` must be an array of operations",
+            patch.target
+        ))
+    })?;
+    let previous = array.len();
+    array.extend(patch.operations.iter().cloned());
+    parse_profile_patches(&profile.extra)?;
+    write_profile_json(game_root, &profile)?;
+
+    let reread = read_profile_json(&path)?;
+    parse_profile_patches(&reread.extra)?;
+    let stored = reread
+        .extra
+        .get("patches")
+        .and_then(serde_json::Value::as_object)
+        .and_then(|patches| patches.get(&patch.target))
+        .and_then(serde_json::Value::as_array);
+    let Some(stored) = stored
+    else
+    {
+        return Err(AppError::Tool(format!(
+            "profile `{}` lost patch target `{}` after the write",
+            patch.profile, patch.target
+        )));
+    };
+    if stored.len() != previous + patch.operations.len()
+        || stored[previous..] != patch.operations[..]
+    {
+        return Err(AppError::Tool(format!(
+            "profile `{}` did not retain the proposed patch operations",
+            patch.profile
+        )));
+    }
+    return Ok(patch.operations.len());
+}
+
 fn current_target_digest(
     game_root: &Path,
     operation: &PackageOperation,
@@ -873,6 +1158,17 @@ fn current_target_digest(
                 import.as_id.as_deref(),
             )?;
             Ok(preview.plan_digest)
+        }
+        "profile-patch" =>
+        {
+            let patch = operation.patch.as_ref().ok_or_else(|| {
+                AppError::Usage(format!(
+                    "operation `{}` has no patch context",
+                    operation.id
+                ))
+            })?;
+            let current = profile_document_digest(game_root, &patch.profile)?;
+            patch_plan_digest(&current, &patch.target, &patch.operations)
         }
         other =>
         {
@@ -1238,6 +1534,66 @@ mod tests
         let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn proposes_authorizes_and_applies_a_profile_patch()
+    {
+        let root = fixture();
+        let game_root = root.join("game");
+        fs::create_dir_all(game_root.join("data")).expect("game");
+        fs::write(game_root.join("data").join("test.cfg"), "a=1\n").expect("config");
+        let profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&game_root, &profile).expect("profile");
+        let operations = vec![serde_json::json!({
+            "op": "append-line",
+            "line": "b=2"
+        })];
+        let report = propose_patch_operation(
+            &game_root,
+            "p",
+            "data/test.cfg",
+            operations.clone(),
+        )
+        .expect("propose patch");
+        let digest = report
+            .operation
+            .proposal
+            .as_ref()
+            .expect("proposal")
+            .authorization_digest
+            .clone();
+        assert!(
+            report
+                .operation
+                .phases
+                .iter()
+                .any(|phase| phase.kind == OperationPhaseKind::Authorization)
+        );
+        authorize_operation(&game_root, &report.operation.id, &digest)
+            .expect("authorize");
+        let authorized = require_authorized_patch(&game_root, &report.operation.id)
+            .expect("authorized patch");
+        assert_eq!(authorized.state, OperationState::Authorized);
+        begin_operation_execution(&game_root, &report.operation.id).expect("begin");
+        let applied =
+            apply_patch_operation(&game_root, &report.operation.id).expect("apply");
+        assert_eq!(applied, 1);
+        let stored = read_profile_json(
+            &state_directory(&game_root)
+                .join("profiles")
+                .join("p.json"),
+        )
+        .expect("profile");
+        let patches = parse_profile_patches(&stored.extra).expect("patches");
+        assert_eq!(
+            patches.get("data/test.cfg").map(Vec::len),
+            Some(1)
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

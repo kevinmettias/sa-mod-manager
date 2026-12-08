@@ -182,13 +182,14 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter.next().ok_or_else(|| {
         usage_error(
-            "operation needs a subcommand: propose-update, propose-rollback, propose-import, list, authorize or show",
+            "operation needs a subcommand: propose-update, propose-rollback, propose-import, propose-patch, apply-patch, list, authorize or show",
         )
     })?;
     let mut game_root = default_game_root_path();
     let mut json = false;
     let mut digest: Option<String> = None;
     let mut as_id: Option<String> = None;
+    let mut patch_file: Option<PathBuf> = None;
     let mut include_all_options = false;
     let mut positional = Vec::new();
     while let Some(argument) = iter.next()
@@ -197,6 +198,12 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             "--json" => json = true,
             "--all-options" => include_all_options = true,
+            "--file" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--file requires a path"));
+                };
+                patch_file = Some(PathBuf::from(value));
+            }
             "--as-id" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--as-id requires a mod id"));
@@ -264,6 +271,132 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
             }
             Ok(())
+        }
+        "propose-patch" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error(
+                    "operation propose-patch needs a profile and a target path",
+                ));
+            }
+            let file = patch_file.as_deref().ok_or_else(|| {
+                usage_error("operation propose-patch needs --file <patch.json>")
+            })?;
+            let text = read_capped(file, MAX_CONTROL_FILE_BYTES)
+                .with_context(|| format!("read patch proposal {}", file.display()))?;
+            let value: serde_json::Value = serde_json::from_str(&text)
+                .map_err(|err| usage_error(&format!("invalid patch proposal: {err}")))?;
+            let operations = match value
+            {
+                serde_json::Value::Array(operations) => operations,
+                serde_json::Value::Object(mut object) =>
+                {
+                    object
+                        .remove("operations")
+                        .and_then(|value| value.as_array().cloned())
+                        .ok_or_else(|| {
+                            usage_error(
+                                "patch proposal object needs an `operations` array",
+                            )
+                        })?
+                }
+                _ =>
+                {
+                    return Err(usage_error(
+                        "patch proposal must be an array of operations or an object with `operations`",
+                    ));
+                }
+            };
+            let report = propose_patch_operation(
+                &game_root,
+                &positional[0],
+                &positional[1],
+                operations,
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            let operation = &report.operation;
+            println!("operation: {}", operation.id);
+            println!("state: {:?}", operation.state);
+            println!("record: {}", report.path);
+            if let Some(proposal) = &operation.proposal
+            {
+                println!("authorization digest: {}", proposal.authorization_digest);
+                println!("patch digest: {}", proposal.plan_digest);
+            }
+            println!(
+                "authorize with: operation authorize {} --digest <authorization digest>",
+                operation.id
+            );
+            Ok(())
+        }
+        "apply-patch" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error("operation apply-patch needs one operation id"));
+            }
+            let operation_id = &positional[0];
+            require_authorized_patch(&game_root, operation_id)?;
+            begin_operation_execution(&game_root, operation_id)?;
+            let result = apply_patch_operation(&game_root, operation_id);
+            match result
+            {
+                Ok(applied) =>
+                {
+                    if let Err(err) = finish_operation_execution(
+                        &game_root,
+                        operation_id,
+                        false,
+                        format!("applied {applied} patch operation(s)"),
+                        Vec::new(),
+                    )
+                    {
+                        log_warn!("could not record patch execution: {err}");
+                    }
+                    if let Err(err) = record_operation_verification(
+                        &game_root,
+                        operation_id,
+                        true,
+                        "the written profile contains the proposed patch operations".to_string(),
+                        Vec::new(),
+                    )
+                    {
+                        log_warn!("could not record patch verification: {err}");
+                    }
+                    if json
+                    {
+                        print_json_report(&serde_json::json!({
+                            "operation": operation_id,
+                            "applied": applied,
+                            "verified": true,
+                        }))?;
+                        return Ok(());
+                    }
+                    println!("applied {applied} patch operation(s) via {operation_id}");
+                    Ok(())
+                }
+                Err(err) =>
+                {
+                    let _ = finish_operation_execution(
+                        &game_root,
+                        operation_id,
+                        true,
+                        format!("patch execution failed: {err}"),
+                        vec![format!("{err}")],
+                    );
+                    let _ = record_operation_verification(
+                        &game_root,
+                        operation_id,
+                        false,
+                        "patch execution did not complete".to_string(),
+                        Vec::new(),
+                    );
+                    Err(err)
+                }
+            }
         }
         "propose-import" => {
             if positional.len() != 1
@@ -442,7 +575,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
         other =>
         {
             Err(usage_error(&format!(
-                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, list, authorize or show"
+                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, propose-patch, apply-patch, list, authorize or show"
             )))
         }
     }

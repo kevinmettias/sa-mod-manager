@@ -251,10 +251,11 @@ pub(crate) use update_apply::{
     list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
 };
 pub(crate) use operation::{
-    authorize_operation, begin_operation_execution, finish_operation_execution,
-    list_operations, propose_import_operation, propose_rollback_operation,
-    propose_update_operation, read_operation, record_operation_verification,
-    require_authorized_import, require_authorized_rollback, require_authorized_update,
+    apply_patch_operation, authorize_operation, begin_operation_execution,
+    finish_operation_execution, list_operations, propose_import_operation,
+    propose_patch_operation, propose_rollback_operation, propose_update_operation,
+    read_operation, record_operation_verification, require_authorized_import,
+    require_authorized_patch, require_authorized_rollback, require_authorized_update,
 };
 pub(crate) use update_check::{
     UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,
