@@ -4811,7 +4811,20 @@ launched in this pass; gameplay validation remains the open evidence gap.
 The completion gate's online rung now records enabled-mod count, whether the
 online mod risk is acknowledged, and whether a built environment is
 write-isolated; online with mods and no acknowledgement is `attention`, matching
-the launch refusal. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
+the launch refusal.
+
+The read-only sweep was extended to every discovered install: the live default
+profiles for GTA IV/EFLC, GTA V Legacy, Saints Row 2 and Saints Row 3 Remastered
+all preflight with 0 blockers and 0 warnings (doctor findings 11/10/11/5); each
+install's stress fixture is deliberately blocked and is not a play profile.
+Coverage.md records both tables.
+
+The shared recoverable transaction state machine is designed in
+`docs/plans/transaction-engine.md`: shared lifecycle and invariants, the
+existing per-system journals and durable states, a proposed `transaction`
+module (typed journal, process-aware lock set, staged recovery), an incremental
+conversion order starting with the lock set and update batches, and the
+interruption test matrix. It changes no on-disk schema. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
 snapshot measured with `report gate` and `preflight` (0 blockers on every real
 profile; plan-reproduction numbers remain the 2026-12-03 fixture sweep). Tests
 849 unit + 80 smoke.

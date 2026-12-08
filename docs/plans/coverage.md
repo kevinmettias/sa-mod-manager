@@ -119,3 +119,17 @@ ModLoader profile, three unmanaged folders matching imported mods
 (`improved_streaming`, `real_skybox`, `sa_urbanize_12-25_final_1`) and one
 missing in-place package source. The gate does not approve reviews or take
 owner decisions on its behalf.
+
+The same read-only sweep was run against every other discovered install
+(`games --roots F:\SteamLibrary\steamapps\common`):
+
+| Game | Live default profile | Preflight blockers / warnings | Doctor findings (warnings) |
+|---|---|---|---|
+| GTA IV / EFLC (CE) | default | 0 / 0 | 11 (0) |
+| GTA V (Legacy) | default | 0 / 0 | 10 (2) |
+| Saints Row 2 | default | 0 / 0 | 11 (0) |
+| Saints Row 3 Remastered | default | 0 / 0 | 5 (0) |
+
+Each install also carries a deliberately blocked stress fixture (SA 7, IV 21,
+V 9 blockers) used for package tests; those are not real play profiles. No game
+was launched; gameplay validation remains owner-gated.

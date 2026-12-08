@@ -1,0 +1,86 @@
+# Shared recoverable transaction state machine — design note
+
+The December 7 review recommends introducing one recoverable transaction state
+machine, because deployment, save sessions, bootstrap installs and update
+batches each implement prepare / mutate / capture / commit / rollback / recover
+separately. This note is the consolidation plan; it intentionally does not
+change behavior yet. The contracts below are already enforced per system and
+covered by tests, so they are the stable base to extract.
+
+## Lifecycle the four systems share
+
+| Stage | Meaning |
+|---|---|
+| prepare | Validate inputs and write a durable journal before any mutation. |
+| preserve | Copy or hash everything a rollback needs (pre-session saves, version captures, profile snapshots). |
+| mutate | Apply the planned changes; every touched path is recorded. |
+| capture | Record the resulting state (progress revision, installed versions). |
+| restore/rollback | Return the live tree to the preserved state. |
+| finalize | Verify the result, write the terminal state, release locks. |
+| recover | On the next start, continue from the last durable state; never invent progress. |
+
+## Invariants (all currently implemented per system)
+
+1. A journal exists before the first live mutation.
+2. State transitions are written durably; recovery only moves forward from the
+   persisted state.
+3. A captured result is persisted before restoration; an interrupted restore is
+   completed, not recaptured.
+4. Recovery is idempotent and refuses while the owning process (or the game it
+   launched) is still alive.
+5. Locks are process-aware; overlapping resources are refused.
+6. Failures keep the journal for explicit recovery and say what was preserved.
+7. Content identity (SHA-256 manifests) decides drift; size/mtime alone is not
+   treated as proof where a hash exists.
+
+## Existing implementations and their states
+
+| System | Journal | Durable states | Recovery entry |
+|---|---|---|---|
+| Native deployment | `journals/*.journal` + backups | prepare → mutate → rollback/finalize | `recover`, `cleanup-run` |
+| Save session | `sessions/<id>.json` | prepared → materialized → captured → restoring → finalized (also restore-failed) | `saves session recover` |
+| Bootstrap install | install manifest (in-progress marker) | installing → installed / failed | bootstrap recovery |
+| Update batch | `update/batches/<id>.json` | running (pending/applied/failed per item) → applied/partial/rolled-back | `update rollback-batch` |
+
+## Proposed module
+
+`src/workspace/transaction.rs`:
+
+- `TransactionState` vocabulary shared by all four journals (the current
+  strings stay on disk; the type parses/validates them and rejects unknown
+  transitions).
+- `Journal<T>`: atomic write of a typed record with `state`, `updated_unix`,
+  and a schema version; `transition(&mut T, next_state)` writes before
+  returning.
+- `ResourceLockSet`: the process-aware lock logic already used by save sessions
+  (pid/created, live-owner grace, overlap checks), generalized over resource
+  paths.
+- `recover_forward(session, steps)` for staged restoration that persists each
+  transition.
+
+## Incremental extraction order
+
+1. Move the lock implementation into the module and make save sessions its
+   first consumer (no behavior change).
+2. Add `Journal<T>` and convert update batches, which already write before
+   mutation and after every item.
+3. Convert save sessions (the most state-rich) and add the table-driven
+   interruption matrix next to the module.
+4. Convert bootstrap installs; then native deployment, whose journals also
+   carry file backups.
+5. Only then consider moving the generalized pieces to XVPE.
+
+## Interruption test matrix
+
+For every state a journal can durably hold, a test starts from that state on
+disk, invokes recovery, and asserts: live files match the preserved state,
+captured results exist only for real progress, the journal reaches a terminal
+state, and locks are released. Save sessions already have this table; update
+batches cover an interrupted running batch and the durable pending outline.
+
+## Non-goals for this step
+
+- No change to on-disk journal schemas; readers accept the existing strings.
+- No new background daemon; recovery stays explicit or opt-in on start.
+- No claim of exact state beyond what a capture records (save files, not game
+  execution state).
