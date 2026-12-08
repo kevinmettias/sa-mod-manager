@@ -182,18 +182,27 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut iter = arguments.into_iter();
     let subcommand = iter.next().ok_or_else(|| {
         usage_error(
-            "operation needs a subcommand: propose-update, propose-rollback, authorize or show",
+            "operation needs a subcommand: propose-update, propose-rollback, propose-import, list, authorize or show",
         )
     })?;
     let mut game_root = default_game_root_path();
     let mut json = false;
     let mut digest: Option<String> = None;
+    let mut as_id: Option<String> = None;
+    let mut include_all_options = false;
     let mut positional = Vec::new();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            "--all-options" => include_all_options = true,
+            "--as-id" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--as-id requires a mod id"));
+                };
+                as_id = Some(value);
+            }
             "--digest" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--digest requires a value"));
@@ -254,6 +263,48 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                     );
                 }
             }
+            Ok(())
+        }
+        "propose-import" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error(
+                    "operation propose-import needs one package path",
+                ));
+            }
+            let report = propose_import_operation(
+                &game_root,
+                Path::new(&positional[0]),
+                as_id.as_deref(),
+                include_all_options,
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            let operation = &report.operation;
+            println!("operation: {}", operation.id);
+            println!("state: {:?}", operation.state);
+            println!("record: {}", report.path);
+            if let Some(proposal) = &operation.proposal
+            {
+                println!("authorization digest: {}", proposal.authorization_digest);
+                println!("plan digest: {}", proposal.plan_digest);
+                for item in &proposal.items
+                {
+                    println!(
+                        "  import {} as `{}`{}",
+                        item.download_sha256.as_deref().unwrap_or("(unknown)"),
+                        item.mod_id,
+                        if item.include { "" } else { " (excluded)" }
+                    );
+                }
+            }
+            println!(
+                "authorize with: operation authorize {} --digest <authorization digest>",
+                operation.id
+            );
             Ok(())
         }
         "propose-rollback" => {
@@ -391,7 +442,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
         other =>
         {
             Err(usage_error(&format!(
-                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, authorize or show"
+                "unknown operation subcommand `{other}`; expected propose-update, propose-rollback, propose-import, list, authorize or show"
             )))
         }
     }

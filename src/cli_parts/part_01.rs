@@ -480,6 +480,24 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     arguments.retain(|arg| arg != "--refresh-roots");
     let dry_run = arguments.iter().any(|arg| arg == "--dry-run");
     arguments.retain(|arg| arg != "--dry-run");
+    let mut operation_id: Option<String> = None;
+    let mut filtered: Vec<String> = Vec::new();
+    let mut operation_iter = arguments.into_iter();
+    while let Some(argument) = operation_iter.next()
+    {
+        if argument == "--operation"
+        {
+            let Some(value) = operation_iter.next()
+            else
+            {
+                return Err(usage_error("--operation needs an operation id"));
+            };
+            operation_id = Some(value);
+            continue;
+        }
+        filtered.push(argument);
+    }
+    arguments = filtered;
     let mut as_id: Option<String> = None;
     let mut filtered: Vec<String> = Vec::new();
     let mut argument_iter = arguments.into_iter();
@@ -497,6 +515,15 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         filtered.push(argument);
     }
     arguments = filtered;
+    if operation_id.is_some()
+        && arguments
+            .iter()
+            .any(|argument| argument == INCLUDE_FLAG || argument == EXCLUDE_FLAG)
+    {
+        return Err(usage_error(
+            "import --operation cannot combine with --include/--exclude; the operation binds the analyzed plan",
+        ));
+    }
     let mut cursor = CliArguments::new(arguments);
     let package = cursor.required("package path")?;
     let options = options_from_cli_arguments(cursor)?;
@@ -507,13 +534,89 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     // Serialize imports with runs/cleanup so library and game state cannot race.
     let _run_lock = acquire_run_lock(&options.game_root)?;
-    return import_package_with_options_as(
+    let Some(operation_id) = operation_id
+    else
+    {
+        return import_package_with_options_as(
+            &package_path,
+            &options,
+            include_all_options,
+            refresh_roots,
+            as_id.as_deref(),
+        );
+    };
+    if refresh_roots
+    {
+        return Err(usage_error(
+            "import --operation cannot combine with --refresh-roots; the operation binds the analyzed plan",
+        ));
+    }
+    let (_, preview) = require_authorized_import(
+        &options.game_root,
+        &operation_id,
+        &package_path,
+        as_id.as_deref(),
+        include_all_options,
+    )?;
+    begin_operation_execution(&options.game_root, &operation_id)?;
+    let result = import_package_with_options_as(
         &package_path,
         &options,
         include_all_options,
-        refresh_roots,
+        false,
         as_id.as_deref(),
     );
+    if let Err(err) = result
+    {
+        let _ = finish_operation_execution(
+            &options.game_root,
+            &operation_id,
+            true,
+            format!("import failed: {err}"),
+            vec![format!("{err}")],
+        );
+        let _ = record_operation_verification(
+            &options.game_root,
+            &operation_id,
+            false,
+            "import did not complete, so no postcondition could be verified".to_string(),
+            Vec::new(),
+        );
+        return Err(err);
+    }
+    let present = inspect_imported_mod(&options.game_root, &preview.package_id)
+        .ok()
+        .flatten()
+        .is_some();
+    let _ = finish_operation_execution(
+        &options.game_root,
+        &operation_id,
+        !present,
+        format!(
+            "imported package `{}`{}",
+            preview.package_id,
+            if present { "" } else { " (not found afterwards)" }
+        ),
+        vec![format!("package identity {}", preview.package_identity)],
+    );
+    let _ = record_operation_verification(
+        &options.game_root,
+        &operation_id,
+        present,
+        if present
+        {
+            format!("package `{}` is present in the library", preview.package_id)
+        }
+        else
+        {
+            format!(
+                "package `{}` could not be found after import",
+                preview.package_id
+            )
+        },
+        Vec::new(),
+    );
+    return Ok(());
 }
 
 fn is_batch_archive(name: &str) -> bool

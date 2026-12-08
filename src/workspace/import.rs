@@ -1,4 +1,5 @@
 ﻿use crate::prelude::*;
+use super::content_identity::sha256_bytes;
 
 const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
@@ -137,6 +138,120 @@ fn prepare_import_with_id(
     super::mod_config::apply_stored_includes(&mut effective_options.includes, &options.game_root, package);
     let plan = build_install_plan_with_id(&report, &effective_options, id_override);
     return Ok(PreparedImport { report, plan });
+}
+
+/// A verified package identity and the exact plan a typed import operation
+/// would execute.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImportOperationPreview
+{
+    pub(crate) package_id: String,
+    pub(crate) package_identity: String,
+    pub(crate) plan_digest: String,
+    pub(crate) operations: Vec<ImportOperationSummary>,
+    pub(crate) included_options: Vec<String>,
+    pub(crate) skipped_options: Vec<String>,
+    pub(crate) warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImportOperationSummary
+{
+    pub(crate) source_root: String,
+    pub(crate) target_kind: String,
+    pub(crate) target_root: String,
+    pub(crate) file_count: usize,
+    pub(crate) total_bytes: u64,
+    pub(crate) optional: bool,
+}
+
+fn package_identity(package: &Path) -> Result<String, AppError>
+{
+    return if package.is_dir()
+    {
+        hash_tree(package).map(|tree| tree.tree_sha256)
+    }
+    else
+    {
+        sha256_file(package)
+    };
+}
+
+fn import_plan_digest(
+    package_identity: &str,
+    plan: &InstallPlan,
+) -> Result<String, AppError>
+{
+    let mut operations = plan
+        .operations
+        .iter()
+        .map(|operation| {
+            serde_json::json!({
+                "source_root": operation.source_root,
+                "target_kind": operation.target_kind.to_string(),
+                "target_root": operation.target_root.display().to_string(),
+                "file_count": operation.file_count,
+                "total_bytes": operation.total_bytes,
+                "optional": operation.optional,
+            })
+        })
+        .collect::<Vec<_>>();
+    operations.sort_by_key(|value| value.to_string());
+    let canonical = serde_json::json!({
+        "package_id": plan.package_id,
+        "package_identity": package_identity,
+        "operations": operations,
+        "included_options": plan.included_options,
+        "skipped_options": plan.skipped_options,
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize import plan digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+/// Analyze a package without extracting it and return the identity and plan a
+/// typed import operation will bind. The same analysis and refusals are used by
+/// real imports.
+pub(crate) fn preview_import_operation(
+    package: &Path,
+    game_root: &Path,
+    include_all_options: bool,
+    as_id: Option<&str>,
+) -> Result<ImportOperationPreview, AppError>
+{
+    let options = CommandOptions {
+        game_root: game_root.to_path_buf(),
+        profile: String::new(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::new(),
+        write_manifest: false,
+    };
+    let prepared =
+        prepare_import_with_id(package, &options, include_all_options, as_id)?;
+    let package_identity = package_identity(package)?;
+    let plan_digest = import_plan_digest(&package_identity, &prepared.plan)?;
+    let operations = prepared
+        .plan
+        .operations
+        .iter()
+        .map(|operation| ImportOperationSummary {
+            source_root: operation.source_root.clone(),
+            target_kind: operation.target_kind.to_string(),
+            target_root: operation.target_root.display().to_string(),
+            file_count: operation.file_count,
+            total_bytes: operation.total_bytes,
+            optional: operation.optional,
+        })
+        .collect();
+    return Ok(ImportOperationPreview {
+        package_id: prepared.plan.package_id.clone(),
+        package_identity,
+        plan_digest,
+        operations,
+        included_options: prepared.plan.included_options.clone(),
+        skipped_options: prepared.plan.skipped_options.clone(),
+        warnings: prepared.plan.warnings.clone(),
+    });
 }
 
 /// Import a package, optionally selecting every detected option group. The

@@ -113,16 +113,29 @@ pub(crate) struct OperationProposal
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationImport
+{
+    pub(crate) package_path: String,
+    pub(crate) package_identity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) as_id: Option<String>,
+    pub(crate) include_all_options: bool,
+    pub(crate) game_root: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct PackageOperation
 {
     pub(crate) version: u32,
     pub(crate) id: String,
-    /// `propose-update`.
+    /// `propose-update`, `propose-rollback` or `propose-import`.
     pub(crate) kind: String,
     pub(crate) state: OperationState,
     pub(crate) created_unix: u64,
     pub(crate) updated_unix: u64,
     pub(crate) subject: OperationSubject,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) import: Option<OperationImport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) proposal: Option<OperationProposal>,
     pub(crate) phases: Vec<OperationPhase>,
@@ -372,6 +385,7 @@ pub(crate) fn propose_update_operation(
             plan_id: plan_id.to_string(),
             target: "update-plan".to_string(),
         },
+        import: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
@@ -547,6 +561,7 @@ pub(crate) fn propose_rollback_operation(
             plan_id: batch_id.to_string(),
             target: "update-batch".to_string(),
         },
+        import: None,
         proposal: Some(proposal),
         phases: Vec::new(),
     };
@@ -617,11 +632,212 @@ pub(crate) fn propose_rollback_operation(
     return Ok(OperationReport { operation, path });
 }
 
+/// Propose importing a package into the library. The proposal binds the
+/// package's content identity and the exact analyzed install plan; it does not
+/// deploy to the game.
+pub(crate) fn propose_import_operation(
+    game_root: &Path,
+    package: &Path,
+    as_id: Option<&str>,
+    include_all_options: bool,
+) -> Result<OperationReport, AppError>
+{
+    let preview = super::import::preview_import_operation(
+        package,
+        game_root,
+        include_all_options,
+        as_id,
+    )?;
+    let profile = read_active_profile(game_root);
+    let authorization = authorization_digest(
+        "propose-import",
+        "import-package",
+        &profile,
+        &preview.package_identity,
+        &preview.plan_digest,
+    )?;
+    let proposal = OperationProposal {
+        plan_digest: preview.plan_digest.clone(),
+        authorization_digest: authorization.clone(),
+        items: vec![OperationProposalItem {
+            mod_id: preview.package_id.clone(),
+            from_version: None,
+            to_version: "verified-package".to_string(),
+            source_kind: "import".to_string(),
+            include: true,
+            dependency_of: Vec::new(),
+            download_sha256: Some(preview.package_identity.clone()),
+            compatibility: None,
+        }],
+        skipped: Vec::new(),
+        items_requiring_archive: Vec::new(),
+    };
+    let now = unix_now();
+    let id = format!("import-{}-{}", safe_name(&preview.package_id), now);
+    let package_path = fs::canonicalize(package)
+        .unwrap_or_else(|_| package.to_path_buf())
+        .display()
+        .to_string();
+    let game_root_path = fs::canonicalize(game_root)
+        .unwrap_or_else(|_| game_root.to_path_buf())
+        .display()
+        .to_string();
+    let mut operation = PackageOperation {
+        version: 1,
+        id: id.clone(),
+        kind: "propose-import".to_string(),
+        state: OperationState::PendingAuthorization,
+        created_unix: now,
+        updated_unix: now,
+        subject: OperationSubject {
+            profile,
+            plan_id: preview.package_identity.clone(),
+            target: "import-package".to_string(),
+        },
+        import: Some(OperationImport {
+            package_path: package_path.clone(),
+            package_identity: preview.package_identity.clone(),
+            as_id: as_id.map(str::to_string),
+            include_all_options,
+            game_root: game_root_path,
+        }),
+        proposal: Some(proposal),
+        phases: Vec::new(),
+    };
+    operation.phases.push(phase(
+        OperationPhaseKind::Inspection,
+        OperationOutcome::Ok,
+        format!(
+            "analyzed package {} as `{}`",
+            package_path, preview.package_id
+        ),
+        vec![
+            format!("package identity {}", preview.package_identity),
+            format!("{} planned operation(s)", preview.operations.len()),
+        ],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Proposal,
+        OperationOutcome::Ok,
+        format!("proposed importing {}", preview.package_id),
+        preview
+            .operations
+            .iter()
+            .map(|operation| {
+                format!(
+                    "{} -> {} ({}, {} file(s), {} byte(s){})",
+                    operation.source_root,
+                    operation.target_root,
+                    operation.target_kind,
+                    operation.file_count,
+                    operation.total_bytes,
+                    if operation.optional { ", optional" } else { "" }
+                )
+            })
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Preview,
+        OperationOutcome::Ok,
+        "the analyzed plan is the preview; import does not deploy to the game",
+        preview
+            .warnings
+            .iter()
+            .map(|warning| format!("warning: {warning}"))
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Validation,
+        OperationOutcome::Ok,
+        format!(
+            "package identity and plan digest verified; {} option group(s) included, {} skipped",
+            preview.included_options.len(),
+            preview.skipped_options.len()
+        ),
+        preview
+            .included_options
+            .iter()
+            .map(|option| format!("included: {option}"))
+            .chain(
+                preview
+                    .skipped_options
+                    .iter()
+                    .map(|option| format!("skipped: {option}")),
+            )
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Pending,
+        format!("authorize with digest {authorization}"),
+        Vec::new(),
+    ));
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+/// Check that an operation authorizes this exact package, options and plan.
+pub(crate) fn require_authorized_import(
+    game_root: &Path,
+    operation_id: &str,
+    package: &Path,
+    as_id: Option<&str>,
+    include_all_options: bool,
+) -> Result<(PackageOperation, super::import::ImportOperationPreview), AppError>
+{
+    let operation = read_operation(game_root, operation_id)?;
+    let Some(import) = operation.import.as_ref()
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` has no import context"
+        )));
+    };
+    let package_path = fs::canonicalize(package)
+        .unwrap_or_else(|_| package.to_path_buf())
+        .display()
+        .to_string();
+    let game_root_path = fs::canonicalize(game_root)
+        .unwrap_or_else(|_| game_root.to_path_buf())
+        .display()
+        .to_string();
+    if import.package_path != package_path
+        || import.as_id.as_deref() != as_id
+        || import.include_all_options != include_all_options
+        || import.game_root != game_root_path
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` authorizes a different package, id, option selection or game root"
+        )));
+    }
+    let operation = require_authorized_target(
+        game_root,
+        operation_id,
+        "import-package",
+        &import.package_identity,
+    )?;
+    let preview = super::import::preview_import_operation(
+        package,
+        game_root,
+        include_all_options,
+        as_id,
+    )?;
+    if preview.package_identity != import.package_identity
+    {
+        return Err(AppError::Usage(format!(
+            "package {} changed after operation `{operation_id}` was authorized",
+            package.display()
+        )));
+    }
+    return Ok((operation, preview));
+}
+
 fn current_target_digest(
     game_root: &Path,
-    subject: &OperationSubject,
+    operation: &PackageOperation,
 ) -> Result<String, AppError>
 {
+    let subject = &operation.subject;
     return match subject.target.as_str()
     {
         "update-plan" =>
@@ -641,6 +857,22 @@ fn current_target_digest(
                     ))
                 })?;
             update_batch_digest(&batch)
+        }
+        "import-package" =>
+        {
+            let import = operation.import.as_ref().ok_or_else(|| {
+                AppError::Usage(format!(
+                    "operation `{}` has no import context",
+                    operation.id
+                ))
+            })?;
+            let preview = super::import::preview_import_operation(
+                Path::new(&import.package_path),
+                game_root,
+                import.include_all_options,
+                import.as_id.as_deref(),
+            )?;
+            Ok(preview.plan_digest)
         }
         other =>
         {
@@ -684,7 +916,7 @@ pub(crate) fn authorize_operation(
             operation.state
         )));
     }
-    let current_digest = current_target_digest(game_root, &operation.subject)?;
+    let current_digest = current_target_digest(game_root, &operation)?;
     if current_digest != proposal.plan_digest
     {
         operation.state = OperationState::Failed;
@@ -761,7 +993,7 @@ fn require_authorized_target(
     let proposal = operation.proposal.as_ref().ok_or_else(|| {
         AppError::Usage(format!("operation `{operation_id}` has no proposal"))
     })?;
-    let current = current_target_digest(game_root, &operation.subject)?;
+    let current = current_target_digest(game_root, &operation)?;
     if current != proposal.plan_digest
     {
         return Err(AppError::Usage(format!(
@@ -1006,6 +1238,77 @@ mod tests
         let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn proposes_and_rechecks_a_library_import()
+    {
+        let root = fixture();
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        let package = root.join("package");
+        fs::create_dir_all(package.join("modloader").join("demo")).expect("package");
+        fs::write(
+            package.join("modloader").join("demo").join("demo.txd"),
+            b"texture",
+        )
+        .expect("payload");
+        let report = propose_import_operation(
+            &game_root,
+            &package,
+            Some("demo"),
+            false,
+        )
+        .expect("propose import");
+        assert_eq!(report.operation.kind, "propose-import");
+        assert_eq!(report.operation.subject.target, "import-package");
+        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        assert_eq!(proposal.items[0].mod_id, "demo");
+        let digest = proposal.authorization_digest.clone();
+        let error = require_authorized_import(
+            &game_root,
+            &report.operation.id,
+            &package,
+            Some("other-id"),
+            false,
+        )
+        .expect_err("different id is not authorized");
+        assert!(format!("{error}").contains("different package"), "{error}");
+        authorize_operation(&game_root, &report.operation.id, &digest)
+            .expect("authorize");
+        let (operation, preview) = require_authorized_import(
+            &game_root,
+            &report.operation.id,
+            &package,
+            Some("demo"),
+            false,
+        )
+        .expect("authorized import");
+        assert_eq!(operation.state, OperationState::Authorized);
+        assert_eq!(preview.package_id, "demo");
+        assert!(preview.plan_digest.starts_with("sha256:"));
+
+        // Changing the package after authorization invalidates the permission.
+        fs::write(
+            package.join("modloader").join("demo").join("new.txt"),
+            b"changed",
+        )
+        .expect("change package");
+        let error = require_authorized_import(
+            &game_root,
+            &report.operation.id,
+            &package,
+            Some("demo"),
+            false,
+        )
+        .expect_err("changed package");
+        assert!(
+            format!("{error}").contains("no longer matches")
+                || format!("{error}").contains("changed after"),
+            "{error}"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

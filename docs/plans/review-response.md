@@ -102,10 +102,11 @@ Specific open items:
 - Storefront browsing across network providers (the local library/update index
   now browses) and broader AI operation coverage. The typed
   inspection/proposal/preview/validation/authorization/execution/verification
-  lifecycle now covers update apply and batch rollback (`operation
-  propose-update`, `operation propose-rollback`, `operation authorize`,
-  `update apply --operation`, `update rollback-batch --operation`), and remains
-  to be extended to installation and storefront actions.
+  lifecycle now covers update apply, batch rollback and library import
+  (`operation propose-update`, `operation propose-rollback`,
+  `operation propose-import`, `operation authorize`, `update apply --operation`,
+  `update rollback-batch --operation`, `import --operation`); permanent
+  deployment and storefront actions remain.
 - Input Lab/XVPE-native runtime integration needs those projects to expose a
   stable import surface (the manager now validates the canonical InputTrace wire
   shape); the manager-side game runtime bridge now exists for a hook to use.
@@ -130,6 +131,8 @@ sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
 sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation list --json
+sa-mod-manager operation propose-import <package> --json
+sa-mod-manager import <package> --operation <op-id>
 sa-mod-manager operation propose-rollback <batch-id> --json
 sa-mod-manager operation authorize <op-id> --digest <digest>
 sa-mod-manager update apply <plan-id> --yes --operation <op-id>
