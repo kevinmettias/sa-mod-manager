@@ -296,8 +296,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
   `modloader.ini`.
 - `verify` checks every base link and overlay hash. Copied base files carry a
   SHA-256, so an in-place edit is caught even if its size and mtime are
-  preserved; hardlinked files are checked by size, mtime and link count (hashing
-  the base is too costly). Files under the environment root that the manifest
+  preserved; hardlinked files are checked by size, mtime and link count, or by
+  a recorded hash when the environment was built with `--hash-links` (which
+  reads them at build time so an in-place write through the link is caught).
+  Files under the environment root that the manifest
   does not know about are listed as `unexpected:` — games legitimately create
   files there, so they are reported rather than failing verification, but an
   injected DLL/ASI can no longer disappear from the report. `launch` verifies

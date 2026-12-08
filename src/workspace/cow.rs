@@ -225,6 +225,7 @@ fn place_base_file(
     destination: &Path,
     relative: &Path,
     hardlink: bool,
+    hash_links: bool,
 ) -> Result<(&'static str, u64, Option<String>), AppError>
 {
     if let Some(parent) = destination.parent()
@@ -239,7 +240,13 @@ fn place_base_file(
     {
         match fs::hard_link(source, destination)
         {
-            Ok(()) => return Ok(("link", bytes, None)),
+            Ok(()) =>
+            {
+                // Opt-in: hash the shared file so a later in-place write is
+                // detectable even though size/mtime/link count can be spoofed.
+                let sha256 = hash_links.then(|| sha256_file(source).ok()).flatten();
+                return Ok(("link", bytes, sha256));
+            }
             Err(err) => {
                 log_debug!(
                     "hardlink failed for {} ({err}); copying instead",
@@ -391,6 +398,28 @@ fn base_entry(
 /// Build a copy-on-write environment for one profile: a separate game root made
 /// from hardlinked/copied base files plus the profile's placement plan. The base
 /// install is never written to. The build is staged and renamed into place.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CowBuildOptions
+{
+    /// Hardlink large base assets instead of copying them. A hardlink shares its
+    /// inode with the install, so it is not a write barrier.
+    pub(crate) hardlink: bool,
+    /// Hash hardlinked base files at build time so verification can detect an
+    /// in-place write through the environment (costs a full read of them).
+    pub(crate) hash_links: bool,
+}
+
+impl Default for CowBuildOptions
+{
+    fn default() -> Self
+    {
+        return Self {
+            hardlink: true,
+            hash_links: false,
+        };
+    }
+}
+
 pub(crate) fn build_environment(
     game_root: &Path,
     profile_name: &str,
@@ -408,6 +437,24 @@ pub(crate) fn build_environment_with_mode(
     hardlink: bool,
 ) -> Result<CowBuildReport, AppError>
 {
+    return build_environment_with_options(
+        game_root,
+        profile_name,
+        CowBuildOptions {
+            hardlink,
+            ..CowBuildOptions::default()
+        },
+    );
+}
+
+pub(crate) fn build_environment_with_options(
+    game_root: &Path,
+    profile_name: &str,
+    options: CowBuildOptions,
+) -> Result<CowBuildReport, AppError>
+{
+    let hardlink = options.hardlink;
+    let hash_links = options.hash_links;
     ensure_state(game_root)?;
     let root = environment_root(game_root, profile_name);
     let manifest_path = manifest_path(game_root, profile_name);
@@ -456,8 +503,13 @@ pub(crate) fn build_environment_with_mode(
             continue;
         }
         let destination = staging.join(relative);
-        let (kind, bytes, sha256) =
-            place_base_file(&source, &destination, relative, hardlink)?;
+        let (kind, bytes, sha256) = place_base_file(
+            &source,
+            &destination,
+            relative,
+            hardlink,
+            hash_links,
+        )?;
         // Record the environment file's own metadata: a copy gets a fresh
         // mtime, a link shares the base inode.
         let metadata = fs::metadata(&destination)
@@ -613,12 +665,28 @@ pub(crate) fn rebuild_environment_with_mode(
     hardlink: bool,
 ) -> Result<CowBuildReport, AppError>
 {
+    return rebuild_environment_with_options(
+        game_root,
+        profile_name,
+        CowBuildOptions {
+            hardlink,
+            ..CowBuildOptions::default()
+        },
+    );
+}
+
+pub(crate) fn rebuild_environment_with_options(
+    game_root: &Path,
+    profile_name: &str,
+    options: CowBuildOptions,
+) -> Result<CowBuildReport, AppError>
+{
     let deployments = deployment_directory(game_root, profile_name);
     if deployments.exists()
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
-    return build_environment_with_mode(game_root, profile_name, hardlink);
+    return build_environment_with_options(game_root, profile_name, options);
 }
 
 /// Remove an environment into the manager trash. Returns whether one existed.
@@ -1001,6 +1069,46 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(!verify.ok);
         assert!(verify.changed.contains(&"data/mod.dat".to_string()));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn hash_links_records_and_verifies_hardlinked_base_files()
+    {
+        let root = fixture();
+        let report = build_environment_with_options(
+            &root,
+            "p",
+            CowBuildOptions {
+                hardlink: true,
+                hash_links: true,
+            },
+        )
+        .expect("build");
+        assert!(report.stats.linked_base_files >= 1);
+        let manifest = read_manifest(&root, "p")
+            .expect("manifest")
+            .expect("written manifest");
+        let linked = manifest
+            .base
+            .iter()
+            .find(|entry| entry.path.ends_with("bar.img"))
+            .expect("linked image");
+        assert_eq!(linked.kind, "link");
+        assert!(
+            linked.sha256.is_some(),
+            "--hash-links records a hash for hardlinked files"
+        );
+        assert!(verify_environment(&root, "p").expect("verify").ok);
+        // An in-place write through the environment reaches the shared inode.
+        fs::write(
+            environment_root(&root, "p").join("models").join("bar.img"),
+            vec![9u8; 4096],
+        )
+        .expect("tamper link");
+        let verify = verify_environment(&root, "p").expect("verify");
+        assert!(!verify.ok);
+        assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

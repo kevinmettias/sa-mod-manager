@@ -192,8 +192,8 @@ pub(crate) use modloader_priority::{
 };
 pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
 pub(crate) use cow::{
-    CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, build_environment,
-    build_environment_with_mode, rebuild_environment_with_mode,
+    CowBuildOptions, CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport,
+    build_environment, build_environment_with_options, rebuild_environment_with_options,
     delete_environment, environment_status, launch_environment, rebuild_environment,
     verify_environment,
 };

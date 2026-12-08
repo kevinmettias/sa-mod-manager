@@ -1677,6 +1677,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut save_revision: Option<String> = None;
     let mut shared = false;
     let mut copy_mode = false;
+    let mut hash_links = false;
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
@@ -1689,6 +1690,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
             "--copy" => copy_mode = true,
+            "--hash-links" => hash_links = true,
             "--save-set" =>
             {
                 explicit_save_set = Some(
@@ -2054,13 +2056,17 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "build" | "rebuild" => {
+            let options = CowBuildOptions {
+                hardlink: !copy_mode,
+                hash_links,
+            };
             let report = if subcommand == "rebuild"
             {
-                rebuild_environment_with_mode(&game_root, &profile, !copy_mode)?
+                rebuild_environment_with_options(&game_root, &profile, options)?
             }
             else
             {
-                build_environment_with_mode(&game_root, &profile, !copy_mode)?
+                build_environment_with_options(&game_root, &profile, options)?
             };
             if json
             {

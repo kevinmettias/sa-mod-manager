@@ -4830,7 +4830,13 @@ Step 1 is implemented: `src/workspace/transaction.rs` now owns the durable lock
 record, legacy-aware parsing, process-alive check, journal-aware staleness and
 resource-overlap detection, with save sessions as the first consumer passing a
 journal-state lookup. Behavior and lock formats are unchanged; the lock tests
-moved with the code. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
+moved with the code.
+
+Environment verification gained an opt-in strong identity for hardlinked base
+files: `environment build/rebuild --hash-links` hashes them at build time, so
+verification detects an in-place write through the shared inode (a test writes
+through the environment and expects `changed`); copied files were already
+hashed, and unexpected files are inventoried. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
 snapshot measured with `report gate` and `preflight` (0 blockers on every real
 profile; plan-reproduction numbers remain the 2026-12-03 fixture sweep). Tests
 849 unit + 80 smoke.
