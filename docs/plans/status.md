@@ -4842,6 +4842,19 @@ Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
 the vocabulary does.
 
+December 7 review follow-up summary: every P0 and P1 source finding is
+addressed in code and tests — COW contract and opt-in isolation, game-process
+identity in recovery, process-aware locks, immutable update plans, batches
+journaled before mutation, durable restore stages, label-paired roots,
+environment drift inventory and hashes, online acknowledgement applied to all
+backends, corpus completeness, and interruption matrices. The transaction
+engine is extracted through locks, typed journals, and save-session/update-batch
+state transitions. What remains needs the owner or a larger design: real
+gameplay validation/representative plays, live housekeeping (pending
+materialized run, adopt candidates, missing in-place source), the
+bootstrap/native journal conversion, content/history/provenance consolidation,
+XVPE extraction, and the USVFS licensing review.
+
 User-facing claims were aligned with the real contract: the deployment-mode
 label, Play-tab section header, build/launch hover text and the environments
 docs no longer say a hardlink-based environment leaves the base untouched; they
