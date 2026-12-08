@@ -56,28 +56,32 @@ repository.
   placement, save-location, snapshot/scan, bootstrap, runtime-log and variant
   strategies; live coverage includes all six adapters. Depth still varies by
   game (RPF/VPP editing stays manual by design).
-- **Transaction safety B−** — interruption tests now cover every durable
-  save-session state, native journal prefixes (including copy-before-line),
-  update apply/rollback, version pruning and environment builds; remaining
-  native journal format is append-only by design, not a missing recovery path.
+- **Transaction safety B (up from B−)** — the rollback, ownership, atomic-lock
+  and retention gaps named in the review are closed: authenticated plan/artifact
+  identity, per-item rollback identity before mutation, PID+creation-time
+  ownership on end and recovery, fail-closed unknown ownership, atomic lock
+  records and serialized root acquisition. Remaining risk is third-party
+  provider write isolation, not manager recovery.
 - **Environment isolation B−** — isolation is now the default (clone/copy, no
   hardlinks), with disk-space preflight and failure cleanup. USVFS existing-file
-  write isolation remains a provider limitation.
-- **Reproducibility B** — environment recipe, game-version binding and
-  verification, profile-bundle source identities, experiment records with
+  write isolation remains a provider limitation and a licensing decision.
+- **Reproducibility B+ (up from B)** — environment recipe, game-version binding
+  and verification, profile-bundle source identities, experiment records with
   identity-only digests, verify/compare, linked-artifact rehashing. Experiment
   specifications (requested inputs) are now separate from the observed record,
   execution sessions and labelled attempts, and linked artifacts are
   format-validated (canonical InputTrace TOML/JSON shape, emulator state
   identity) before they can become evidence.
-- **Internal architecture C+** — library + thin binary, four project-local
-  crates (`sa-mod-manager-*`, deliberately not named after the different
-  canonical XVPE contracts), enforced layer boundaries, zero-warning clippy
-  workspace.
-- **XVPE extraction readiness B−** — the manager inspected canonical XVPE `dev`:
-  same-named crates there are contracts with different APIs, so the local
-  primitives were renamed rather than left as incompatible namesakes. The JSON
-  API, validated InputTrace adapter and experiment/parameter records are the
+- **Internal architecture B− (up from C+)** — library + thin binary, four
+  project-local crates (`sa-mod-manager-*`, deliberately not named after the
+  different canonical XVPE contracts), enforced layer boundaries, and new
+  bounded modules for operations, artifact validation, package browsing and the
+  runtime bridge; zero-warning clippy workspace. The largest workspace/CLI
+  files are still large.
+- **XVPE extraction readiness B (up from B−)** — the manager inspected canonical
+  XVPE `dev`: same-named crates there are contracts with different APIs, so the
+  local primitives were renamed rather than left as incompatible namesakes. The
+  JSON API, validated InputTrace adapter and experiment/parameter records are the
   current contribution surface; adopting XVPE contracts needs a backend and a
   foundation dependency, not a rename.
 - **Actual gameplay validation — still incomplete, owner-gated.** The manager
