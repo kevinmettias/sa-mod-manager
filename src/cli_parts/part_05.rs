@@ -1451,6 +1451,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut tags: Vec<String> = Vec::new();
     let mut capture_provider: Option<String> = None;
     let mut capture_format: Option<String> = None;
+    let mut artifact_path: Option<PathBuf> = None;
     let mut from_set: Option<String> = None;
     let mut revision: Option<String> = None;
     let mut from_live = false;
@@ -1501,6 +1502,12 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                     iter.next()
                         .ok_or_else(|| usage_error("--format needs a name"))?,
                 );
+            }
+            "--artifact" => {
+                artifact_path = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--artifact needs a path"))?,
+                ));
             }
             "--from-set" => {
                 from_set = Some(
@@ -1707,6 +1714,41 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                         .unwrap_or_default()
                 );
             }
+            Ok(())
+        }
+        "link" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error(
+                    "saves set link needs <set> <revision> --provider <kind> --artifact <path>",
+                ));
+            }
+            let provider = capture_provider.as_deref().ok_or_else(|| {
+                usage_error("saves set link needs --provider (e.g. input-lab)")
+            })?;
+            let artifact_path = artifact_path.as_deref().ok_or_else(|| {
+                usage_error("saves set link needs --artifact <path>")
+            })?;
+            let artifact = link_save_artifact(
+                &game_root,
+                &positional[0],
+                &positional[1],
+                provider,
+                capture_format.as_deref(),
+                artifact_path,
+            )?;
+            if json
+            {
+                print_json_report(&artifact)?;
+                return Ok(());
+            }
+            println!(
+                "linked {} artifact {} ({}) to revision {}",
+                artifact.provider,
+                artifact.path,
+                artifact.sha256,
+                positional[1]
+            );
             Ok(())
         }
         "diff" => {

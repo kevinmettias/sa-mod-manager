@@ -26,6 +26,19 @@ pub(crate) struct SaveFileManifest
     pub(crate) bytes: u64,
 }
 
+/// An external artifact (input recording, machine state, transcript) linked to
+/// a save revision. The path stays where its owning tool keeps it; the hash
+/// makes the reference verifiable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct LinkedArtifact
+{
+    pub(crate) provider: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<String>,
+    pub(crate) path: String,
+    pub(crate) sha256: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub(crate) struct SaveRootManifest
@@ -57,6 +70,11 @@ pub(crate) struct SaveSetRevision
     /// Provider-specific format (for example a runtime checkpoint layout).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) capture_format: Option<String>,
+    /// External experiment artifacts linked to this revision (for example an
+    /// Input Lab recording), identified by provider, format and content hash.
+    /// The manager records provenance but does not copy the artifact.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) linked_artifacts: Vec<LinkedArtifact>,
     pub(crate) roots: Vec<SaveRootManifest>,
     pub(crate) file_count: usize,
     pub(crate) total_bytes: u64,
@@ -625,6 +643,7 @@ fn revision_from_roots(
         tags: Vec::new(),
         capture_provider: Some("save-file".to_string()),
         capture_format: None,
+        linked_artifacts: Vec::new(),
         roots: roots.to_vec(),
         file_count,
         total_bytes,
@@ -975,6 +994,87 @@ pub(crate) fn import_save_revision(
 /// Annotate a revision with a manual milestone label and/or tags. This is the
 /// foundation for mission-attempt history: labels are user-authored metadata,
 /// not inferred semantics.
+/// Link an external artifact (for example an Input Lab recording) to a save
+/// revision. The artifact is hashed and its path recorded; the manager never
+/// copies or moves it.
+pub(crate) fn link_save_artifact(
+    game_root: &Path,
+    set: &str,
+    revision_id: &str,
+    provider: &str,
+    format: Option<&str>,
+    path: &Path,
+) -> Result<LinkedArtifact, AppError>
+{
+    let provider = provider.trim().to_ascii_lowercase();
+    let Some(descriptor) = super::capture_bridge::capture_provider_descriptor(&provider)
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "unknown artifact provider `{provider}`; expected save-file, runtime, emulator, \
+             input-lab or xvpe"
+        )));
+    };
+    if !path.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "artifact path does not exist: {}",
+            path.display()
+        )));
+    }
+    let sha256 = if path.is_dir()
+    {
+        hash_tree(path)?.tree_sha256
+    }
+    else
+    {
+        sha256_file(path)?
+    };
+    let artifact = LinkedArtifact {
+        provider: descriptor.kind.to_string(),
+        format: format
+            .map(str::trim)
+            .filter(|format| !format.is_empty())
+            .map(str::to_string),
+        path: fs::canonicalize(path)
+            .unwrap_or_else(|_| path.to_path_buf())
+            .display()
+            .to_string(),
+        sha256,
+    };
+    let mut index = read_save_set_index(game_root, set)?;
+    let Some(revision) = index
+        .revisions
+        .iter_mut()
+        .find(|revision| revision.id == revision_id)
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "save set `{set}` has no revision `{revision_id}`"
+        )));
+    };
+    if let Some(existing) = revision.linked_artifacts.iter().find(|existing| {
+        existing.provider == artifact.provider
+            && existing.path == artifact.path
+            && existing.format == artifact.format
+    })
+    {
+        return Ok(existing.clone());
+    }
+    revision.linked_artifacts.push(artifact.clone());
+    let updated = revision.clone();
+    write_save_set_index(game_root, &index)?;
+    let revision_path =
+        revision_directory(game_root, set, revision_id).join("revision.json");
+    if revision_path.is_file()
+    {
+        let text = serde_json::to_string_pretty(&updated)
+            .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
+        write_text_atomic(&revision_path, &format!("{text}\n"))?;
+    }
+    return Ok(artifact);
+}
+
 pub(crate) fn label_save_revision(
     game_root: &Path,
     set: &str,
@@ -1827,6 +1927,59 @@ mod tests
             matches!(error, AppError::Usage(ref message) if message.contains("unknown capture provider")),
             "{error}"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn links_an_external_artifact_to_a_revision()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let revision = read_save_set_index(&root, "main").expect("index").revisions[0]
+            .id
+            .clone();
+        let recording = root.join("input-recording.json");
+        fs::write(&recording, br#"{"events":[]}"#).expect("recording");
+        let artifact = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("events"),
+            &recording,
+        )
+        .expect("link");
+        assert_eq!(artifact.provider, "input-lab");
+        assert_eq!(artifact.format.as_deref(), Some("events"));
+        assert!(artifact.sha256.starts_with("sha256:"));
+        let again = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("events"),
+            &recording,
+        )
+        .expect("duplicate link");
+        assert_eq!(again, artifact);
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
+        let error = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "nonsense",
+            None,
+            &recording,
+        )
+        .expect_err("unknown provider");
+        assert!(format!("{error}").contains("unknown artifact provider"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

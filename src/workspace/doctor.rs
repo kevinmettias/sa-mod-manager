@@ -373,6 +373,7 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
         return;
     };
     let mut damaged = Vec::new();
+    let mut missing_artifacts = Vec::new();
     for entry in entries.flatten()
     {
         let path = entry.path();
@@ -410,6 +411,27 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
                 continue;
             };
             let revision_dir = path.join("revisions").join(id);
+            if let Some(artifacts) = revision
+                .get("linked_artifacts")
+                .and_then(serde_json::Value::as_array)
+            {
+                for artifact in artifacts
+                {
+                    let Some(artifact_path) = artifact
+                        .get("path")
+                        .and_then(serde_json::Value::as_str)
+                    else
+                    {
+                        continue;
+                    };
+                    if !Path::new(artifact_path).exists()
+                    {
+                        missing_artifacts.push(format!(
+                            "{set_name}: {id} ({artifact_path})"
+                        ));
+                    }
+                }
+            }
             let Some(roots) = revision.get("roots").and_then(serde_json::Value::as_array)
             else
             {
@@ -446,6 +468,24 @@ fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Finding>)
                 }
             }
         }
+    }
+    if !missing_artifacts.is_empty()
+    {
+        findings.push(Finding {
+            id: "saves.linked-artifact-missing".to_string(),
+            severity: Severity::Warning,
+            category: "saves".to_string(),
+            title: "Linked experiment artifacts are missing".to_string(),
+            detail: format!(
+                "{} artifact(s) linked to save revisions no longer exist at their recorded \
+                 path; experiment provenance cannot be verified. Re-link the artifact or \
+                 restore it where its owning tool keeps it",
+                missing_artifacts.len()
+            ),
+            evidence: missing_artifacts,
+            suppressed: false,
+            suggested_fix: Some("saves set link".to_string()),
+        });
     }
     if damaged.is_empty()
     {
@@ -3328,6 +3368,52 @@ mod tests
             "{:?}",
             findings[0].evidence
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_missing_linked_artifacts()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-artifacts-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let set = super::super::save_sets::save_sets_root(&root).join("main");
+        fs::create_dir_all(&set).expect("set dir");
+        let missing = root.join("input-recording.json");
+        fs::write(
+            set.join("index.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "main",
+                "active": "rev1",
+                "revisions": [{
+                    "id": "rev1",
+                    "captured_unix": 1,
+                    "reason": "test",
+                    "source": "live",
+                    "roots": [],
+                    "file_count": 0,
+                    "total_bytes": 0,
+                    "linked_artifacts": [{
+                        "provider": "input-lab",
+                        "format": "events",
+                        "path": missing.display().to_string(),
+                        "sha256": "sha256:test"
+                    }]
+                }]
+            })
+            .to_string(),
+        )
+        .expect("index");
+        let mut findings = Vec::new();
+        collect_save_set_findings(&root, &mut findings);
+        let artifact = findings
+            .iter()
+            .find(|finding| finding.id == "saves.linked-artifact-missing")
+            .expect("artifact finding");
+        assert!(artifact.evidence[0].contains("input-recording.json"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

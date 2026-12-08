@@ -69,6 +69,7 @@ sa-mod-manager saves set show main-campaign --json
 sa-mod-manager saves set capture main-campaign --reason "after mission 12"
 sa-mod-manager saves set label main-campaign <revision> --label "Before Mission 12" --tag mission
 sa-mod-manager saves set diff main-campaign <rev-a> [rev-b] --json
+sa-mod-manager saves set link main-campaign <revision> --provider input-lab --artifact D:\labs\run-12.json --format events
 sa-mod-manager saves set import main-campaign D:\snapshots\mission-12 --label "Attempt 1"
 sa-mod-manager saves set gc --dry-run
 
@@ -148,6 +149,13 @@ runtime|emulator|input-lab|xvpe` (default `save-file`) and `--format NAME` recor
 what produced the snapshot and its layout, so imported history stays
 distinguishable from file captures without a schema change. Unknown provider
 names are refused rather than stored as free text.
+
+A revision can also **link** an external experiment artifact (for example an
+Input Lab recording) without copying it: `saves set link <set> <revision>
+--provider <kind> --artifact <path> [--format NAME]` hashes the file or tree
+and records the provider, format, path and SHA-256. The owning tool keeps the
+path; doctor warns if a linked path disappears, and the experiment record
+carries the artifact hashes (not paths) in its digest.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

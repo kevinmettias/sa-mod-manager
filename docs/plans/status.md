@@ -4996,6 +4996,13 @@ The save-set diff is also in the Health UI: each set's **Revisions** button
 lists revisions with From/To radio selections and **Diff selected** shows the
 added/removed/changed paths. State is cleared when sessions refresh.
 
+Save revisions can link external experiment artifacts (Input Lab recordings,
+machine state, transcripts): `saves set link <set> <rev> --provider <kind>
+--artifact <path>` records provider, format, canonical path and SHA-256 without
+copying. Duplicate links are idempotent; unknown providers are refused. The
+experiment record includes the active revision's linked artifact hashes (paths
+excluded from the digest), and doctor warns when a linked path is gone. Tested.
+
 Save history has a manifest diff: `saves set diff <set> <rev-a> [rev-b]`
 reports added, removed and changed paths per root (paired by label when both
 sides are labelled, else by position), comparing against the active revision by

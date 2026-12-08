@@ -20,6 +20,15 @@ pub(crate) struct ExperimentMod
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentArtifact
+{
+    pub(crate) provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<String>,
+    pub(crate) sha256: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSet
 {
     pub(crate) name: String,
@@ -29,6 +38,10 @@ pub(crate) struct ExperimentSaveSet
     pub(crate) capture_provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) capture_format: Option<String>,
+    /// External artifacts linked to the active revision (hashes only; their
+    /// paths stay with the owning tool).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) linked_artifacts: Vec<ExperimentArtifact>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,11 +106,30 @@ pub(crate) fn collect_experiment_record(
                 .iter()
                 .find(|revision| revision.id == active)
         });
+        let mut linked_artifacts: Vec<ExperimentArtifact> = revision
+            .map(|revision| {
+                revision
+                    .linked_artifacts
+                    .iter()
+                    .map(|artifact| ExperimentArtifact {
+                        provider: artifact.provider.clone(),
+                        format: artifact.format.clone(),
+                        sha256: artifact.sha256.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        linked_artifacts.sort_by(|left, right| {
+            left.provider
+                .cmp(&right.provider)
+                .then_with(|| left.sha256.cmp(&right.sha256))
+        });
         return ExperimentSaveSet {
             name,
             active_revision,
             capture_provider: revision.and_then(|revision| revision.capture_provider.clone()),
             capture_format: revision.and_then(|revision| revision.capture_format.clone()),
+            linked_artifacts,
         };
     });
     let mut mods = Vec::new();
@@ -167,6 +199,11 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
             "active_revision": set.active_revision,
             "capture_provider": set.capture_provider,
             "capture_format": set.capture_format,
+            "linked_artifacts": set.linked_artifacts.iter().map(|artifact| serde_json::json!({
+                "provider": artifact.provider,
+                "format": artifact.format,
+                "sha256": artifact.sha256,
+            })).collect::<Vec<_>>(),
         })),
         "mods": record.mods.iter().map(|entry| serde_json::json!({
             "id": entry.id,
@@ -421,6 +458,49 @@ mod tests
             stored.get("digest").and_then(serde_json::Value::as_str),
             Some(first.digest.as_str())
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn record_includes_external_artifacts_linked_to_the_active_revision()
+    {
+        let root = fixture();
+        let live = root.join("live-saves");
+        fs::create_dir_all(&live).expect("live saves");
+        fs::write(live.join("GTASAsf1.b"), b"save").expect("save file");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots))
+            .expect("create set");
+        let revision = read_save_set_index(&root, "main")
+            .expect("index")
+            .revisions[0]
+            .id
+            .clone();
+        let recording = root.join("input-recording.json");
+        fs::write(&recording, br#"{"events":[]}"#).expect("recording");
+        link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("events"),
+            &recording,
+        )
+        .expect("link");
+        let mut profile = load_profile_for_edit(&root, "p").expect("profile");
+        profile
+            .extra
+            .insert("save_set".to_string(), serde_json::json!("main"));
+        write_profile_json(&root, &profile).expect("bind");
+
+        let record = collect_experiment_record(&root, "p").expect("record");
+        let set = record.save_set.expect("save set");
+        assert_eq!(set.linked_artifacts.len(), 1);
+        assert_eq!(set.linked_artifacts[0].provider, "input-lab");
+        assert!(set.linked_artifacts[0].sha256.starts_with("sha256:"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

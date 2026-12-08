@@ -287,7 +287,7 @@ pub(crate) use save_sets::{
     capture_save_set,
     create_save_set, default_vault_name, diff_save_revisions,
     ensure_environment_vault,
-    import_save_revision, ImportSaveRevision, label_save_revision,
+    import_save_revision, ImportSaveRevision, label_save_revision, link_save_artifact,
     list_save_sets,
     profile_save_set, prune_save_objects, read_save_set_index, save_set_exists,
     set_profile_save_set,
