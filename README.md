@@ -348,7 +348,8 @@ See `docs/architecture.md` for the module/strategy seam and state layout,
 edits stay manual through OpenIV), and `docs/research-contracts.md` for the
 environment/experiment/execution/evidence and operation JSON contracts. The
 contract-by-contract XVPE comparison and contribution candidates are in
-`docs/plans/xvpe-integration.md`.
+`docs/plans/xvpe-integration.md`; engine-modernization research boundaries are
+in `docs/plans/engine-modernization.md`.
 
 Native support:
 
