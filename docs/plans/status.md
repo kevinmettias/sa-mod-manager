@@ -4842,6 +4842,12 @@ Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
 the vocabulary does.
 
+P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
+one verified file per SHA-256, idempotent, with the same on-disk object names
+as before. Save sets are its first consumer (object capture, materialize
+lookup, GC enumeration); the backup store and version history can adopt the
+same primitive next without changing their formats.
+
 Save history now distinguishes capture providers: revisions record a
 `capture_provider` (default `save-file`; `runtime`, `emulator`, `input-lab` or
 `xvpe` for imported snapshots) and a provider-specific `capture_format`.

@@ -113,43 +113,24 @@ pub(crate) fn save_objects_root(game_root: &Path) -> PathBuf
     return save_sets_root(game_root).join("objects");
 }
 
-fn save_object_path(game_root: &Path, sha256: &str) -> PathBuf
+fn save_content_store(game_root: &Path) -> super::content_store::ContentStore
 {
-    return save_objects_root(game_root).join(safe_name(sha256));
+    return super::content_store::ContentStore::new(save_objects_root(game_root));
 }
 
-/// Store a file once by its SHA-256. The caller already knows the hash from the
-/// manifest; it is verified again after the copy so a changing source cannot
-/// poison the object store.
+fn save_object_path(game_root: &Path, sha256: &str) -> PathBuf
+{
+    return save_content_store(game_root).object_path(sha256);
+}
+
+/// Store a file once by its SHA-256 (shared content-addressed store).
 fn ensure_save_object(
     game_root: &Path,
     source: &Path,
     sha256: &str,
 ) -> Result<(), AppError>
 {
-    let object = save_object_path(game_root, sha256);
-    if object.is_file()
-    {
-        return Ok(());
-    }
-    if !source.is_file()
-    {
-        return Err(AppError::Usage(format!(
-            "save source is missing: {}",
-            source.display()
-        )));
-    }
-    fs::create_dir_all(save_objects_root(game_root))?;
-    copy_file_atomic(source, &object)?;
-    let actual = sha256_file(&object)?;
-    if actual != sha256
-    {
-        let _ = fs::remove_file(&object);
-        return Err(AppError::Tool(format!(
-            "save object hash mismatch for {} (expected {sha256}, found {actual})",
-            source.display()
-        )));
-    }
+    save_content_store(game_root).ensure(source, sha256)?;
     return Ok(());
 }
 
@@ -1036,11 +1017,11 @@ pub(crate) fn materialize_revision(
             (position, &revision.roots[position])
         };
         let legacy = directory.join("roots").join(index.to_string());
+        let store = save_content_store(game_root);
         restored += replace_root_from_sources(root.path, manifest, |file| {
-            let object = save_object_path(game_root, &file.sha256);
-            if object.is_file()
+            if store.contains(&file.sha256)
             {
-                return object;
+                return store.object_path(&file.sha256);
             }
             // A revision written before the object store keeps its files under
             // roots/.
