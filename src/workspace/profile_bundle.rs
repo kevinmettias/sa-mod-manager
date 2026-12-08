@@ -18,6 +18,38 @@ pub(crate) struct ProfileBundleImport
     /// the library (a dev link or adopted folder); the path is kept as-is.
     pub(crate) in_place_sources: usize,
     pub(crate) missing_library: Vec<String>,
+    /// Mods whose local imported source tree hash differs from the bundle's
+    /// recorded identity. The profile still imports; the environment it
+    /// reproduces is not the exported one for those mods.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) content_mismatches: Vec<String>,
+}
+
+/// The recorded identity of one imported mod's source tree, read from its
+/// `import.json`. Bundles carry it so an import can report when a local package
+/// is not the content the exported environment used.
+fn mod_source_identity(
+    state: &Path,
+    id: &str,
+) -> Option<serde_json::Value>
+{
+    let path = state
+        .join("library")
+        .join(safe_name(id))
+        .join("import.json");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let tree = manifest.get("source_tree_sha256")?;
+    if tree.is_null()
+    {
+        return None;
+    }
+    return Some(serde_json::json!({
+        "source_tree_sha256": tree,
+        "archive_sha256": manifest.get("archive_sha256").cloned().unwrap_or(serde_json::Value::Null),
+        "file_count": manifest.get("file_count").cloned().unwrap_or(serde_json::Value::Null),
+        "total_bytes": manifest.get("total_bytes").cloned().unwrap_or(serde_json::Value::Null),
+    }));
 }
 
 /// The in-place source a bundle config names, when that path still exists.
@@ -73,10 +105,21 @@ pub(crate) fn export_profile_bundle(
             .with_context(|| format!("read mod config {}", path.display()))?;
         let config: serde_json::Value = serde_json::from_str(&text)
             .map_err(|err| AppError::Usage(format!("invalid mod json {}: {err}", path.display())))?;
+        let id = config
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_else(|| {
+                path.parent()
+                    .and_then(Path::file_name)
+                    .and_then(OsStr::to_str)
+                    .unwrap_or("mod")
+            })
+            .to_string();
+        let identity = mod_source_identity(&state, &id);
         mods.push(serde_json::json!({
-            "id": config.get("id").and_then(serde_json::Value::as_str)
-                .unwrap_or_else(|| path.parent().and_then(Path::file_name).and_then(OsStr::to_str).unwrap_or("mod")),
+            "id": id,
             "config": config,
+            "identity": identity,
         }));
     }
     let mut bundle = serde_json::json!({
@@ -184,6 +227,7 @@ pub(crate) fn import_profile_bundle(
     let mut imported_mods = 0usize;
     let mut kept_existing = 0usize;
     let mut missing_library = Vec::new();
+    let mut content_mismatches = Vec::new();
     let mut in_place_sources = 0usize;
     let entries = bundle
         .get("mods")
@@ -215,6 +259,21 @@ pub(crate) fn import_profile_bundle(
                 "source_root".to_string(),
                 serde_json::Value::String(local_source.display().to_string()),
             );
+            if let Some(expected) = entry
+                .get("identity")
+                .and_then(|identity| identity.get("source_tree_sha256"))
+                .and_then(serde_json::Value::as_str)
+            {
+                let local = read_import_manifest(
+                    &state.join("library").join(&id).join("import.json"),
+                )
+                .ok()
+                .and_then(|manifest| manifest.source_tree_sha256);
+                if local.as_deref() != Some(expected)
+                {
+                    content_mismatches.push(id.clone());
+                }
+            }
         }
         else if let Some(existing) = bundled_source_path(object)
         {
@@ -284,6 +343,7 @@ pub(crate) fn import_profile_bundle(
         kept_existing,
         in_place_sources,
         missing_library,
+        content_mismatches,
     });
 }
 
@@ -312,6 +372,11 @@ mod tests
         let state = state_directory(&root);
         let source = state.join("library").join("probe").join("source");
         fs::create_dir_all(&source).expect("create fixture");
+        fs::write(
+            state.join("library").join("probe").join("import.json"),
+            r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:bundle"}"#,
+        )
+        .expect("write import identity");
         fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
         fs::write(
             state.join("mods").join("probe").join("mod.json"),
@@ -364,6 +429,10 @@ mod tests
         .expect("import");
         assert_eq!(import.profile, "restored");
         assert_eq!(import.imported_mods, 1);
+        assert!(
+            import.content_mismatches.is_empty(),
+            "the matching local source is recognized"
+        );
         let read = load_profile_for_edit(&root, "restored").expect("read profile");
         assert_eq!(read.mods.len(), 1);
         let separators = read_separators(&state, "restored");
@@ -376,6 +445,65 @@ mod tests
                 .map(Vec::len),
             Some(1)
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn bundle_import_reports_a_source_tree_identity_mismatch()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-bundle-identity-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let source = state.join("library").join("probe").join("source");
+        fs::create_dir_all(&source).expect("create fixture");
+        let import_json = state.join("library").join("probe").join("import.json");
+        fs::write(
+            &import_json,
+            r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:expected"}"#,
+        )
+        .expect("write import identity");
+        fs::create_dir_all(state.join("mods").join("probe")).expect("create fixture");
+        fs::write(
+            state.join("mods").join("probe").join("mod.json"),
+            format!(
+                r#"{{"version":1,"id":"probe","package":"x","source_root":"{}","enabled":true,"install_roots":[]}}"#,
+                source.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write config");
+        let mut profile = ProfileJson {
+            name: "portable".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "probe".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: state.join("mods").join("probe").join("mod.json"),
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+
+        // The local package was re-imported from different content after the
+        // bundle was written.
+        fs::write(
+            &import_json,
+            r#"{"version":1,"id":"probe","package":"x","file_count":2,"total_bytes":9,"source_tree_sha256":"sha256:different"}"#,
+        )
+        .expect("change identity");
+        let import = import_profile_bundle(
+            &root,
+            Path::new(&export.path),
+            Some("restored"),
+            false,
+            false,
+        )
+        .expect("import");
+        assert_eq!(import.content_mismatches, vec!["probe".to_string()]);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

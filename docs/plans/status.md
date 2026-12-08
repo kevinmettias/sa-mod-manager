@@ -4785,7 +4785,14 @@ a failed materialize without inventing progress.
 
 Update apply and batch rollback now acquire the manager run lock (the same
 lock deployments and imports use), refusing a second writer; a test holds the
-lock and asserts both are refused. Save-session capture is now idempotent across a crash: the session journals a
+lock and asserts both are refused. Profile bundles now carry each mod's imported source-tree identity
+(`source_tree_sha256`, archive hash, file/byte counts). Import compares that
+identity with the local library's `import.json` and reports
+`content_mismatches` (CLI warning, UI status), so a bundle says when the local
+packages are not the environment it reproduces; older bundles without identity
+stay unchecked. Tested for match and mismatch.
+
+Save-session capture is now idempotent across a crash: the session journals a
 `pending_capture_id` before the revision is written, and recovery adopts that
 revision only when the live saves match it; changed saves become a new
 revision. Tested at both the save-set layer (same id adopted until content

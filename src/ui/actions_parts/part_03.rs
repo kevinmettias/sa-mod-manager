@@ -350,9 +350,24 @@ impl SanAndreasModUi
                         import.missing_library.len()
                     )
                 };
+                let mismatched = if import.content_mismatches.is_empty()
+                {
+                    String::new()
+                }
+                else
+                {
+                    format!(
+                        "; {} source(s) differ from the bundle's recorded identity",
+                        import.content_mismatches.len()
+                    )
+                };
                 self.status = format!(
-                    "imported profile {} ({} mod config(s), {} kept){}",
-                    import.profile, import.imported_mods, import.kept_existing, missing
+                    "imported profile {} ({} mod config(s), {} kept){}{}",
+                    import.profile,
+                    import.imported_mods,
+                    import.kept_existing,
+                    missing,
+                    mismatched
                 );
                 self.selected_profile = import.profile;
                 self.refresh();

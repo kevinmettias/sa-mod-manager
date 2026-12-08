@@ -638,6 +638,18 @@ fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         println!("  re-import source for: {id}");
     }
+    if !result.content_mismatches.is_empty()
+    {
+        println!(
+            "warning: {} mod source(s) differ from the bundle's recorded tree hash; the profile \
+             imports, but not the exact environment the bundle describes:",
+            result.content_mismatches.len()
+        );
+        for id in &result.content_mismatches
+        {
+            println!("  content mismatch: {id}");
+        }
+    }
     if activate
     {
         println!("active profile: {}", result.profile);
