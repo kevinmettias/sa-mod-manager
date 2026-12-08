@@ -1018,6 +1018,17 @@ mod tests
         let listed = list_operations(&root);
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, report.operation.id);
+        // A damaged record is skipped instead of hiding the readable ones.
+        fs::write(
+            state_directory(&root)
+                .join("operations")
+                .join("damaged.json"),
+            b"{not json",
+        )
+        .expect("damaged record");
+        let listed = list_operations(&root);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, report.operation.id);
         let proposal = report.operation.proposal.as_ref().expect("proposal");
         assert_eq!(proposal.items.len(), 1);
         assert!(proposal.items_requiring_archive.is_empty());
