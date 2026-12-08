@@ -3338,6 +3338,23 @@ mod tests
 {
     use super::*;
 
+    /// Windows temp cleanup can lose a race with a scanner or indexer that
+    /// still holds a newly written fixture. Retry briefly rather than turning a
+    /// passing check into a failed test at teardown.
+    fn remove_fixture(root: &Path)
+    {
+        for _ in 0..50
+        {
+            match fs::remove_dir_all(root)
+            {
+                Ok(()) => return,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => return,
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            }
+        }
+        fs::remove_dir_all(root).expect("remove fixture");
+    }
+
     #[test]
     fn doctor_reports_version_history_with_missing_snapshots()
     {
@@ -3368,7 +3385,7 @@ mod tests
             "{:?}",
             findings[0].evidence
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3414,7 +3431,7 @@ mod tests
             .find(|finding| finding.id == "saves.linked-artifact-missing")
             .expect("artifact finding");
         assert!(artifact.evidence[0].contains("input-recording.json"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3464,7 +3481,7 @@ mod tests
         let mut findings = Vec::new();
         collect_bound_save_set_findings(&root, "p", &mut findings);
         assert!(findings.is_empty(), "a file-state set is playable");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3520,7 +3537,7 @@ mod tests
         assert_eq!(findings[0].id, "saves.objects-missing");
         assert_eq!(findings[0].evidence.len(), 1, "legacy copies are not damage");
         assert!(findings[0].evidence[0].contains("GTASAsf1.b"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3570,7 +3587,7 @@ mod tests
         let mut findings = Vec::new();
         collect_environment_deployment_findings(&root, "p", &mut findings);
         assert_eq!(findings[0].id, "environment.missing");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3615,7 +3632,7 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.category == "winners"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3660,7 +3677,7 @@ mod tests
             "a referenced library with a manifest is not reported: {:?}",
             finding.evidence
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3700,7 +3717,7 @@ mod tests
             &[("other_mod".to_string(), "ScriptHookV.dll".to_string())],
         );
         assert!(hint.contains("enable it in the profile"), "{hint}");
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3758,7 +3775,7 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-iv.asi_loader_duplicate"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3777,7 +3794,7 @@ mod tests
         assert!(report.findings.iter().any(|finding| {
             finding.id == "saints-row.changelist" && finding.title.contains("985785")
         }));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3815,7 +3832,7 @@ mod tests
         assert!(report.findings.iter().any(|finding| {
             finding.id == "saints-row.crash_dumps" && finding.detail.contains("build-42")
         }));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3895,7 +3912,7 @@ mod tests
                 && finding.title.contains("1 Juiced")
                 && finding.detail.contains("2026-01-01 12:00:00")
         }));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3935,7 +3952,7 @@ mod tests
         assert!(report.findings.iter().any(|finding| {
             finding.id == "profile.missing_source" && finding.title.contains("gone")
         }));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -3975,7 +3992,7 @@ mod tests
         assert!(report.findings.iter().any(|finding| {
             finding.id == "profile.missing_source" && finding.title.contains("optional-gone")
         }));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4011,7 +4028,7 @@ mod tests
             .findings
             .iter()
             .any(|finding| finding.id == "gta-v.battleye"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4140,7 +4157,7 @@ mod tests
             .evidence
             .iter()
             .any(|item| item == "Immersive Weapons Pack"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4187,7 +4204,7 @@ mod tests
             "the profile's identity root owns the live folder: {findings:?}"
         );
         assert!(!findings.iter().any(|finding| finding.id == "modloader.unmanaged_folders"));
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4215,7 +4232,7 @@ mod tests
         let providers = super::library_bootstrap_providers(&root, &["ScriptHookV.dll"]);
         assert_eq!(providers, vec![("shv".to_string(), "scripthookv.dll".to_string())]);
         assert!(super::library_bootstrap_providers(&root, &["version.dll"]).is_empty());
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4255,7 +4272,7 @@ mod tests
             "detail: {}",
             finding.detail
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4303,7 +4320,7 @@ mod tests
         assert_eq!(finding.severity, Severity::Warning);
         assert!(finding.evidence.iter().any(|evidence| evidence.contains("gone")));
         assert!(report.summary.warnings >= 1);
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4525,7 +4542,7 @@ mod tests
                 .any(|finding| finding.id == "bootstrap-install-incomplete"),
             "{findings:?}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4567,7 +4584,7 @@ mod tests
                 .is_some_and(|fix| fix.contains("trash restore interrupted")),
             "{finding:?}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 
     #[test]
@@ -4600,6 +4617,6 @@ mod tests
                 && finding.detail.contains("not been materialized"),
             "{finding:?}"
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        remove_fixture(&root);
     }
 }
