@@ -456,6 +456,9 @@ impl SanAndreasModUi
             ConfirmAction::DeleteEnvironment(profile) => {
                 self.delete_environment_now(&profile)
             }
+            ConfirmAction::UnlinkDevPackage(id) => {
+                self.unlink_dev_package_now(&id)
+            }
             ConfirmAction::RollbackUpdateBatch(batch_id) => {
                 self.rollback_update_batch_now(&batch_id)
             }

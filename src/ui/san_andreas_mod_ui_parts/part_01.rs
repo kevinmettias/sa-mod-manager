@@ -488,6 +488,7 @@ pub(super) enum ConfirmAction
     DetectUpdateSources,
     RecoverSaveSessions,
     DeleteEnvironment(String),
+    UnlinkDevPackage(String),
 }
 
 /// A long-running operation executing off the UI thread. The UI polls

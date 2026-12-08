@@ -4785,7 +4785,12 @@ a failed materialize without inventing progress.
 
 Update apply and batch rollback now acquire the manager run lock (the same
 lock deployments and imports use), refusing a second writer; a test holds the
-lock and asserts both are refused. Mod development environment: dev links now have a lifecycle exit.
+lock and asserts both are refused. Mod development environment: the Health tab now lists in-place/dev packages
+with file drift and Refresh baseline / Unlink actions (unlink is confirmed and
+removes the package from every profile, trashing its record/config rather than
+the source folder).
+
+Mod development environment: dev links now have a lifecycle exit.
 `dev-unlink <id> [--profile <name>]` removes the package from one profile
 (keeping the package and config usable elsewhere) or from every profile and
 moves the local package record plus mod config to the manager trash. The

@@ -376,6 +376,62 @@ impl SanAndreasModUi
                 }
             }
         });
+        ui.collapsing("Development links", |ui| {
+            let profile = self.selected_profile.clone();
+            let packages =
+                collect_local_packages(&self.game_root(), &profile).unwrap_or_default();
+            if packages.is_empty()
+            {
+                ui.weak("No in-place/dev packages for this profile.");
+            }
+            for package in &packages
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{} [{}] {} → {}",
+                        package.id,
+                        package.kind,
+                        package.source,
+                        package.target.as_deref().unwrap_or("(live folder)")
+                    ));
+                    if ui
+                        .small_button("Refresh baseline")
+                        .on_hover_text(
+                            "Re-record this folder's counts/fingerprints after a deploy",
+                        )
+                        .clicked()
+                    {
+                        self.refresh_dev_package_now(&package.id);
+                    }
+                    if ui
+                        .small_button("Unlink")
+                        .on_hover_text(
+                            "Remove from every profile; package/config go to trash, source is kept",
+                        )
+                        .clicked()
+                    {
+                        self.request_unlink_dev_package(&package.id);
+                    }
+                });
+                if let Some(drift) = &package.drift
+                {
+                    let total = drift.changed.len() + drift.added.len() + drift.removed.len();
+                    ui.weak(if total == 0
+                    {
+                        "files unchanged since link".to_string()
+                    }
+                    else
+                    {
+                        format!(
+                            "drift: {} changed, {} added, {} removed",
+                            drift.changed.len(),
+                            drift.added.len(),
+                            drift.removed.len()
+                        )
+                    });
+                }
+            }
+        });
         ui.collapsing("Update status (library)", |ui| {
             ui.horizontal(|ui| {
                 if ui

@@ -909,6 +909,57 @@ impl SanAndreasModUi
         }
     }
 
+    pub(super) fn request_unlink_dev_package(&mut self, id: &str)
+    {
+        self.request_confirm(PendingConfirm {
+            title: "Unlink development package".to_string(),
+            message: format!(
+                "Remove `{id}` from every profile and move its local package record and mod \
+                 config to the manager trash? The developer source folder is never touched."
+            ),
+            confirm_label: "Unlink".to_string(),
+            action: ConfirmAction::UnlinkDevPackage(id.to_string()),
+        });
+    }
+
+    pub(super) fn unlink_dev_package_now(&mut self, id: &str)
+    {
+        match unlink_dev_package(&self.game_root(), id, None)
+        {
+            Ok(report) =>
+            {
+                self.status = format!(
+                    "unlinked {} from {} profile(s){}",
+                    report.id,
+                    report.profiles.len(),
+                    if report.package_removed
+                    {
+                        "; package and config moved to trash"
+                    }
+                    else
+                    {
+                        ""
+                    }
+                );
+                self.last_error = None;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
+    pub(super) fn refresh_dev_package_now(&mut self, id: &str)
+    {
+        match refresh_local_package(&self.game_root(), id)
+        {
+            Ok(()) =>
+            {
+                self.status = format!("refreshed the baseline for {id}");
+                self.last_error = None;
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn export_experiment_record(&mut self)
     {
         let game_root = self.game_root();
