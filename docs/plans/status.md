@@ -5057,6 +5057,10 @@ Linked artifacts can be detached with `saves set unlink` (artifact untouched),
 and the Health revision list plus `experiment` output name the linked providers.
 Tested for removal and a missing-link error.
 
+Re-linking the same provider/format/path after the artifact is re-recorded
+updates the stored hash in place instead of returning a stale link or adding a
+duplicate.
+
 Save revisions can link external experiment artifacts (Input Lab recordings,
 machine state, transcripts): `saves set link <set> <rev> --provider <kind>
 --artifact <path>` records provider, format, canonical path and SHA-256 without

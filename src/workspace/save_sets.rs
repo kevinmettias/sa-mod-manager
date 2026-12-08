@@ -1091,15 +1091,28 @@ pub(crate) fn link_save_artifact(
             "save set `{set}` has no revision `{revision_id}`"
         )));
     };
-    if let Some(existing) = revision.linked_artifacts.iter().find(|existing| {
-        existing.provider == artifact.provider
-            && existing.path == artifact.path
-            && existing.format == artifact.format
-    })
+    let stored = if let Some(existing) = revision.linked_artifacts.iter_mut().find(
+        |existing| {
+            existing.provider == artifact.provider
+                && existing.path == artifact.path
+                && existing.format == artifact.format
+        },
+    )
     {
-        return Ok(existing.clone());
+        if existing.sha256 == artifact.sha256
+        {
+            return Ok(existing.clone());
+        }
+        // The artifact was re-recorded in place; keep one link with the new
+        // content hash rather than refusing or duplicating it.
+        existing.sha256 = artifact.sha256.clone();
+        existing.clone()
     }
-    revision.linked_artifacts.push(artifact.clone());
+    else
+    {
+        revision.linked_artifacts.push(artifact.clone());
+        artifact.clone()
+    };
     let updated = revision.clone();
     write_save_set_index(game_root, &index)?;
     let revision_path =
@@ -1110,7 +1123,7 @@ pub(crate) fn link_save_artifact(
             .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
         write_text_atomic(&revision_path, &format!("{text}\n"))?;
     }
-    return Ok(artifact);
+    return Ok(stored);
 }
 
 /// Detach a linked artifact from a revision. The artifact itself is untouched.
@@ -2092,6 +2105,23 @@ mod tests
         assert_eq!(again, artifact);
         let index = read_save_set_index(&root, "main").expect("index");
         assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
+
+        // Re-recording the artifact in place updates the stored hash instead of
+        // returning the stale one or adding a duplicate.
+        fs::write(&recording, br#"{"events":[1]}"#).expect("re-record");
+        let relinked = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("events"),
+            &recording,
+        )
+        .expect("re-link");
+        assert_ne!(relinked.sha256, artifact.sha256);
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
+        assert_eq!(index.revisions[0].linked_artifacts[0].sha256, relinked.sha256);
         let error = link_save_artifact(
             &root,
             "main",
