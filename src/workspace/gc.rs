@@ -69,7 +69,7 @@ impl GcReport
     pub(crate) fn summary(&self) -> String
     {
         return format!(
-            "{} journal(s), {} backup set(s), {} staging folder(s), {} orphan source folder(s), {} local package(s), {} store entry(s); {} freed; {} expired trash",
+            "{} journal(s), {} backup set(s), {} staging item(s), {} orphan source folder(s), {} local package(s), {} store entry(s); {} freed; {} expired trash",
             self.journals.len(),
             self.backups.len(),
             self.staging.len(),
@@ -195,6 +195,10 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
             }
         }
     }
+    // Atomic writes leave a sibling `.<name>.staging-<pid>-<n>` file when the
+    // process dies between create and rename. After the transient window they
+    // are debris, wherever they sit under the manager state.
+    collect_stale_staging_files(&state, staging_age, &mut report);
     let library_root = state.join("library");
     if let Ok(entries) = fs::read_dir(&library_root)
     {
@@ -430,6 +434,42 @@ fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
     return Ok(protected);
 }
 
+/// Find `*.staging-*` debris files under the manager state. Directory entries
+/// are walked without following links, so a junction cannot pull the sweep out
+/// of the state tree.
+fn collect_stale_staging_files(directory: &Path, age: Duration, report: &mut GcReport)
+{
+    let Ok(entries) = fs::read_dir(directory)
+    else
+    {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let Ok(file_type) = entry.file_type()
+        else
+        {
+            continue;
+        };
+        let path = entry.path();
+        if file_type.is_dir()
+        {
+            collect_stale_staging_files(&path, age, report);
+            continue;
+        }
+        if !file_type.is_file()
+        {
+            continue;
+        }
+        if entry.file_name().to_string_lossy().contains(".staging-")
+            && is_older_than(&path, age)
+        {
+            report.freed_bytes += path_size(&path);
+            report.staging.push(path);
+        }
+    }
+}
+
 fn is_older_than(path: &Path, age: Duration) -> bool
 {
     let Ok(modified) = fs::metadata(path).and_then(|metadata| metadata.modified()) else {
@@ -531,6 +571,39 @@ mod tests
         };
         let report = collect_gc_with(&root, &options).expect("collect");
         assert_eq!(report.backups.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn collects_only_old_atomic_staging_files()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-debris-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let stale = profiles.join("p.json.staging-1-0");
+        let fresh = profiles.join("q.json.staging-2-0");
+        fs::write(&stale, b"partial").expect("write stale");
+        fs::write(&fresh, b"live").expect("write fresh");
+        fs::File::options()
+            .write(true)
+            .open(&stale)
+            .expect("open stale")
+            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .expect("age stale");
+        let report = collect_gc(&root, DEFAULT_GC_KEEP).expect("collect");
+        assert!(
+            report.staging.iter().any(|path| path == &stale),
+            "old debris is collected"
+        );
+        assert!(
+            !report.staging.iter().any(|path| path == &fresh),
+            "a fresh staging file may belong to a live writer"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
