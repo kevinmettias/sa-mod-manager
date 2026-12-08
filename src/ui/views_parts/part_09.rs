@@ -403,8 +403,16 @@ impl SanAndreasModUi
                     {
                         ui.colored_label(
                             ui.visuals().warn_fg_color,
-                            "The profile changed since this environment was built; rebuild \
-                             before launching.",
+                            if status.game_version_changed
+                            {
+                                "The installed game version changed since this environment was \
+                                 built; rebuild before launching."
+                            }
+                            else
+                            {
+                                "The profile changed since this environment was built; rebuild \
+                                 before launching."
+                            },
                         );
                     }
                     ui.weak(
