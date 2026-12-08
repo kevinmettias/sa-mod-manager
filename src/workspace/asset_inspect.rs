@@ -210,6 +210,21 @@ impl DirectoryEntry
 
 fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
 {
+    return read_directory_inner(path, true);
+}
+
+/// Read the directory without refusing an out-of-bounds entry, so `asset
+/// verify` can report every structural problem instead of stopping at the first.
+fn read_directory_lenient(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
+{
+    return read_directory_inner(path, false);
+}
+
+fn read_directory_inner(
+    path: &Path,
+    reject_out_of_bounds: bool,
+) -> Result<(u64, Vec<DirectoryEntry>), AppError>
+{
     let mut file = fs::File::open(path)
         .with_context(|| format!("open IMG {}", path.display()))?;
     let file_bytes = file
@@ -267,7 +282,7 @@ fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
         let end = entry
             .data_offset()
             .saturating_add(entry.bytes());
-        if end > file_bytes
+        if reject_out_of_bounds && end > file_bytes
         {
             return Err(AppError::Usage(format!(
                 "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",
@@ -774,6 +789,121 @@ pub(crate) fn extract_img_entry(
     });
 }
 
+/// Structural verification of a VER2 archive: bounds, names, duplicate names
+/// and overlapping data ranges.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImgVerification
+{
+    pub(crate) file: String,
+    pub(crate) file_bytes: u64,
+    pub(crate) entries: usize,
+    pub(crate) valid: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) out_of_bounds: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) empty_names: Vec<usize>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) duplicate_names: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) overlaps: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+/// Verify every structural invariant the manager relies on before it will
+/// transform an archive. Unlike a transformation, this reports all problems
+/// rather than refusing at the first one.
+pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
+{
+    let (file_bytes, entries) = read_directory_lenient(path)?;
+    let mut out_of_bounds = Vec::new();
+    let mut empty_names = Vec::new();
+    let mut ranges = Vec::new();
+    for (index, entry) in entries.iter().enumerate()
+    {
+        if entry.name.is_empty()
+        {
+            empty_names.push(index);
+        }
+        let end = entry.data_offset().saturating_add(entry.bytes());
+        if end > file_bytes
+        {
+            out_of_bounds.push(format!(
+                "{}: {}..{} exceeds {file_bytes}",
+                entry.name,
+                entry.data_offset(),
+                end
+            ));
+        }
+        if entry.bytes() > 0
+        {
+            ranges.push((
+                entry.data_offset(),
+                end,
+                entry.name.clone(),
+                index,
+            ));
+        }
+    }
+    let mut counted = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for entry in &entries
+    {
+        counted
+            .entry(entry.name.to_ascii_lowercase())
+            .or_default()
+            .push(entry.name.clone());
+    }
+    let duplicate_names = counted
+        .into_iter()
+        .filter(|(_, names)| names.len() > 1)
+        .map(|(_, names)| names.join(", "))
+        .collect::<Vec<_>>();
+    ranges.sort_by_key(|(start, end, _, index)| (*start, *end, *index));
+    let mut overlaps = Vec::new();
+    let mut previous: Option<(u64, String)> = None;
+    for (start, end, name, _) in ranges
+    {
+        if let Some((previous_end, previous_name)) = &previous
+            && start < *previous_end
+        {
+            overlaps.push(format!(
+                "`{name}` starts at {start}, inside `{previous_name}` ending at {previous_end}"
+            ));
+        }
+        if previous
+            .as_ref()
+            .map(|(previous_end, _)| end > *previous_end)
+            .unwrap_or(true)
+        {
+            previous = Some((end, name));
+        }
+    }
+    let valid = out_of_bounds.is_empty()
+        && empty_names.is_empty()
+        && duplicate_names.is_empty()
+        && overlaps.is_empty();
+    let mut notes = Vec::new();
+    if entries.is_empty()
+    {
+        notes.push("archive has no entries".to_string());
+    }
+    notes.push(
+        "VER2 does not record an unpadded length; each entry's sector range is its identity"
+            .to_string(),
+    );
+    return Ok(ImgVerification {
+        file: path.display().to_string(),
+        file_bytes,
+        entries: entries.len(),
+        valid,
+        out_of_bounds,
+        empty_names,
+        duplicate_names,
+        overlaps,
+        notes,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -871,6 +1001,45 @@ mod tests
         bytes[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
         fs::write(&corrupt, bytes).expect("corrupt img");
         assert!(replace_img_entry(&corrupt, "alpha.dff", &payload, &root.join("x.img")).is_err());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn verifies_structure_and_reports_every_problem()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-img-verify-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("fixture");
+        let path = root.join("gta3.img");
+        fs::write(&path, sample_img()).expect("img");
+        let report = verify_img_archive(&path).expect("verify");
+        assert!(report.valid, "{report:?}");
+        assert_eq!(report.entries, 2);
+        assert!(report.out_of_bounds.is_empty());
+
+        // Make the second entry overlap the first and reuse its name.
+        let mut bytes = sample_img();
+        let second = 8 + ENTRY_BYTES;
+        bytes[second..second + 4].copy_from_slice(&1u32.to_le_bytes());
+        let mut name = [0u8; NAME_BYTES];
+        name[..9].copy_from_slice(b"alpha.dff");
+        bytes[second + 8..second + 8 + NAME_BYTES].copy_from_slice(&name);
+        fs::write(&path, &bytes).expect("corrupt img");
+        let report = verify_img_archive(&path).expect("verify");
+        assert!(!report.valid);
+        assert_eq!(report.duplicate_names.len(), 1, "{report:?}");
+        assert_eq!(report.overlaps.len(), 1, "{report:?}");
+        assert_eq!(report.empty_names.len(), 0);
+
+        // A data range beyond the file is reported, not stopped at.
+        bytes[second..second + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        fs::write(&path, &bytes).expect("out of bounds img");
+        let report = verify_img_archive(&path).expect("verify");
+        assert!(!report.valid);
+        assert_eq!(report.out_of_bounds.len(), 1, "{report:?}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -186,7 +186,9 @@ refuses to overwrite an existing output or the source. `saves artifact inspect`
 exposes the same format validation without linking. IMG transformations are the
 same shape: `asset extract` and `asset replace` write derived archives, verify
 that every untouched entry's bytes are preserved, and never open the source for
-writing.
+writing. `asset verify` reports every structural problem in a VER2 directory —
+out-of-bounds ranges, empty or duplicate names, and overlapping data ranges —
+rather than stopping at the first.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

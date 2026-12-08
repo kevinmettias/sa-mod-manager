@@ -95,7 +95,7 @@ mod wrap;
 
 pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
 pub(crate) use asset_inspect::{
-    extract_img_entry, inspect_img_archive, replace_img_entry,
+    extract_img_entry, inspect_img_archive, replace_img_entry, verify_img_archive,
 };
 pub(crate) use artifact_inspect::inspect_artifact;
 pub(crate) use profile_patch::{

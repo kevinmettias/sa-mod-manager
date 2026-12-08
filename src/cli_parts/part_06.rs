@@ -953,6 +953,12 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
                 arguments.into_iter().skip(1).collect(),
             );
         }
+        if first == "verify"
+        {
+            return handle_asset_verify_command(
+                arguments.into_iter().skip(1).collect(),
+            );
+        }
     }
     let mut iter = arguments.into_iter();
     let subcommand = iter
@@ -1041,6 +1047,82 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
                 ""
             }
         );
+    }
+    return Ok(());
+}
+
+fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("asset verify takes one IMG path"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset verify needs an IMG path"))?;
+    let report = verify_img_archive(&path)?;
+    if json
+    {
+        print_json_report(&report)?;
+        if !report.valid
+        {
+            return Err(AppError::Usage(format!(
+                "IMG {} failed structural verification",
+                report.file
+            )));
+        }
+        return Ok(());
+    }
+    println!(
+        "IMG: {} ({} entries, {} bytes) — {}",
+        report.file,
+        report.entries,
+        report.file_bytes,
+        if report.valid { "valid" } else { "invalid" }
+    );
+    for item in &report.out_of_bounds
+    {
+        println!("  out of bounds: {item}");
+    }
+    for index in &report.empty_names
+    {
+        println!("  empty name: entry {index}");
+    }
+    for item in &report.duplicate_names
+    {
+        println!("  duplicate name: {item}");
+    }
+    for item in &report.overlaps
+    {
+        println!("  overlap: {item}");
+    }
+    for note in &report.notes
+    {
+        println!("  {note}");
+    }
+    if !report.valid
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} failed structural verification",
+            report.file
+        )));
     }
     return Ok(());
 }
