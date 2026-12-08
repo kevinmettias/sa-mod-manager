@@ -39,8 +39,8 @@ const CAPTURE_PROVIDERS: &[CaptureProviderDescriptor] = &[
         file_state: true,
         transient_state: true,
         machine_state: false,
-        restore: false,
-        notes: "Captured by game-specific runtime instrumentation; import-only for now.",
+        restore: true,
+        notes: "Captured by game-specific runtime instrumentation; its save files restore like a file capture, but the capture hook is not built.",
     },
     CaptureProviderDescriptor {
         kind: "emulator",
@@ -96,6 +96,8 @@ mod tests
     {
         let save = capture_provider_descriptor("save-file").expect("save-file");
         assert!(save.file_state && save.restore && !save.machine_state);
+        let runtime = capture_provider_descriptor("runtime").expect("runtime");
+        assert!(runtime.file_state && runtime.restore && runtime.transient_state);
         let emulator = capture_provider_descriptor("EMULATOR").expect("emulator");
         assert!(emulator.machine_state && !emulator.file_state);
         assert!(!emulator.restore, "emulator state is not a save-file restore");
