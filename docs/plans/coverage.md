@@ -175,6 +175,7 @@ Read-only checks after the reliability/evidence pass, with no game launched:
 | `report gate vanilla-fixes` | 9 ok, 1 attention (2 manual steps in `sa_essentials_pack`), 0 blocked, 3 manual (sessions/fixtures/unsupported), 1 unknown (no deploy history) |
 | Online item evidence | policy `unspecified`, readiness `unknown` on SA (no online services, so the item is still ok) |
 | `package browse` | 65 imported packages, profile membership and Nexus/page sources indexed; un-sourced imports are named rather than hidden |
+| `asset verify models\gta3.img` | 16,316 entries in 940,064,768 bytes; bounds, names and ranges valid |
 
 The gate's online item now reports `policy` and `readiness` separately, so a
 zero-mod profile is not called clean without a vanilla baseline. No profile was
