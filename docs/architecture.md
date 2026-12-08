@@ -201,6 +201,14 @@ only appears for GTA SA installs.
 - `workspace/trash.rs` backs `gc` and `mod remove`; pruned state is moved, not
   deleted, and restored explicitly. `workspace/gc.rs` applies count/size/age caps.
 
+## Layer boundaries
+
+`tests/architecture.rs` enforces the boundaries that make extraction possible:
+`src/workspace`, `src/planning`, `src/parsing` and `src/model` must not import
+the UI (`crate::ui`, eframe, egui) or the CLI, and the extracted `xvpe-*` crates
+must not depend on the application crate. A UI/CLI dependency added to the
+engine fails the suite.
+
 ## XVPE boundary
 
 The install engine stays local for now. Stable candidates for reuse later:

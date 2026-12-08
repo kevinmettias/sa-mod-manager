@@ -4903,6 +4903,11 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+Internal architecture is now guarded: `tests/architecture.rs` fails if engine
+modules (workspace/planning/parsing/model) import the UI or CLI, or if an
+extracted crate depends on the application. Documented in
+`docs/architecture.md`.
+
 P2 extraction: `xvpe-content-identity` is now a real workspace crate
 (`crates/xvpe-content-identity`) depending only on serde and sha2. It owns
 `TreeFile`, `PackageTreeManifest`, file/bytes SHA-256 and the canonical
