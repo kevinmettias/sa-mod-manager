@@ -196,6 +196,12 @@ reported by `saves session recover`, which captures recoverable progress as a
 `recovered` revision before restoring the pre-session set. If that capture
 fails, recovery refuses to restore rather than risk losing progress.
 
+Capture is idempotent: the session records the intended revision id before
+writing the revision. If the manager dies between the revision write and the
+journal update, recovery adopts that revision when the live saves still match
+it, instead of appending a duplicate. If the game saved more after the crash,
+the changed content becomes a new revision so no progress is hidden.
+
 ## Cloud-synced saves
 
 A save root under OneDrive, Dropbox or Google Drive is detected, and cloud

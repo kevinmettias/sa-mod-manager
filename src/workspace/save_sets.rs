@@ -15,7 +15,7 @@ pub(crate) struct SaveSetMeta
     pub(crate) origin: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct SaveFileManifest
 {
     /// Forward-slash path relative to the save root.
@@ -24,7 +24,7 @@ pub(crate) struct SaveFileManifest
     pub(crate) bytes: u64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub(crate) struct SaveRootManifest
 {
@@ -786,6 +786,16 @@ pub(crate) fn capture_save_set(
 /// Capture with an explicit parent revision. A managed session passes the
 /// revision it actually launched: the set's active revision may have moved on
 /// while the game ran.
+/// How a capture identifies itself. `revision_id` makes a journaled capture
+/// idempotent: a session records the id before capturing, so a crash between
+/// the revision write and the session update adopts the existing revision
+/// instead of creating a duplicate.
+pub(crate) struct CaptureOptions<'a>
+{
+    pub(crate) parent_override: Option<&'a str>,
+    pub(crate) revision_id: Option<&'a str>,
+}
+
 pub(crate) fn capture_save_set_with_parent(
     game_root: &Path,
     name: &str,
@@ -796,12 +806,56 @@ pub(crate) fn capture_save_set_with_parent(
     parent_override: Option<&str>,
 ) -> Result<SaveSetRevision, AppError>
 {
+    return capture_save_set_with_options(
+        game_root,
+        name,
+        roots,
+        reason,
+        source,
+        make_active,
+        CaptureOptions {
+            parent_override,
+            revision_id: None,
+        },
+    );
+}
+
+pub(crate) fn capture_save_set_with_options(
+    game_root: &Path,
+    name: &str,
+    roots: &[SaveRootSource<'_>],
+    reason: &str,
+    source: &str,
+    make_active: bool,
+    options: CaptureOptions<'_>,
+) -> Result<SaveSetRevision, AppError>
+{
     let mut index = read_save_set_index(game_root, name)?;
     let manifests = manifest_for_roots(roots)?;
-    let parent = parent_override
+    let parent = options
+        .parent_override
         .map(str::to_string)
         .or_else(|| index.active.clone());
-    let revision = revision_from_roots(&manifests, reason, source, parent);
+    if let Some(id) = options.revision_id
+        && let Some(existing) = index.revisions.iter().find(|revision| revision.id == id)
+    {
+        // The previous run already wrote this revision. Adopt it only when the
+        // live saves still match: the game may have saved more after the
+        // manager died, and that progress must become a new revision.
+        if existing.roots == manifests
+        {
+            return Ok(existing.clone());
+        }
+    }
+    let mut revision = revision_from_roots(&manifests, reason, source, parent);
+    if let Some(id) = options.revision_id
+    {
+        let id = safe_name(id);
+        if !id.is_empty() && !index.revisions.iter().any(|revision| revision.id == id)
+        {
+            revision.id = id;
+        }
+    }
     store_revision(game_root, name, &revision, &manifests, Some(roots), None)?;
     if make_active
     {
@@ -1980,6 +2034,65 @@ mod tests
         assert!(!created_again);
         let index = read_save_set_index(&root, &name).expect("index");
         assert_eq!(index.revisions.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_explicit_capture_id_is_idempotent_until_the_saves_change()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let capture = |id: &str| {
+            capture_save_set_with_options(
+                &root,
+                "main",
+                &roots,
+                "managed session end",
+                "session",
+                true,
+                CaptureOptions {
+                    parent_override: None,
+                    revision_id: Some(id),
+                },
+            )
+            .expect("capture")
+        };
+        let first = capture("session-main-1");
+        assert_eq!(first.id, "session-main-1");
+        let before = read_save_set_index(&root, "main")
+            .expect("index")
+            .revisions
+            .len();
+        let again = capture("session-main-1");
+        assert_eq!(again.id, first.id, "the same capture is adopted");
+        assert_eq!(
+            read_save_set_index(&root, "main")
+                .expect("index")
+                .revisions
+                .len(),
+            before,
+            "adopting does not append a duplicate revision"
+        );
+
+        write_save(&live, "GTASAsf1.b", b"progress after the crash");
+        let newer = capture("session-main-1");
+        assert_ne!(
+            newer.id, "session-main-1",
+            "changed saves must become a new revision, not overwrite history"
+        );
+        assert_eq!(
+            read_save_set_index(&root, "main")
+                .expect("index")
+                .revisions
+                .len(),
+            before + 1
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -4785,7 +4785,14 @@ a failed materialize without inventing progress.
 
 Update apply and batch rollback now acquire the manager run lock (the same
 lock deployments and imports use), refusing a second writer; a test holds the
-lock and asserts both are refused. Update-batch rollback is now resumable: the batch records `rollback-running`
+lock and asserts both are refused. Save-session capture is now idempotent across a crash: the session journals a
+`pending_capture_id` before the revision is written, and recovery adopts that
+revision only when the live saves match it; changed saves become a new
+revision. Tested at both the save-set layer (same id adopted until content
+changes) and the recovery layer (no duplicate revision, pre-session set
+restored).
+
+Update-batch rollback is now resumable: the batch records `rollback-running`
 before the first restore and each item's result is written as it completes, so
 an interrupted rollback resumes with only the still-`applied` items; a completed
 rollback re-run is a no-op (tested by starting from `rollback-running` with one

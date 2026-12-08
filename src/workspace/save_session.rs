@@ -1,11 +1,13 @@
 use crate::prelude::*;
 use sha2::{Digest, Sha256};
 use super::save_sets::{
-    SaveFileManifest, SaveRootManifest, SaveRootSource, capture_save_set,
-    capture_save_set_with_parent, manifest_differences, manifest_for_root, manifest_for_roots,
+    CaptureOptions, SaveFileManifest, SaveRootManifest, SaveRootSource, capture_save_set,
+    capture_save_set_with_options, manifest_differences, manifest_for_root, manifest_for_roots,
     materialize_revision, read_save_set_index, replace_root_from_manifest, revision_exists,
     write_save_set_index,
 };
+#[cfg(test)]
+use super::save_sets::capture_save_set_with_parent;
 use super::transaction::{
     Journal, lock_is_stale, lock_text, normalized_resource, overlapping_lock, parse_lock,
     process_is_alive, resources_overlap,
@@ -73,6 +75,11 @@ pub(crate) struct SaveSession
     pub(crate) external_changes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) result_revision: Option<String>,
+    /// The revision id recorded before capturing, so a crash between the
+    /// revision write and this journal's result update adopts that revision on
+    /// recovery instead of creating a duplicate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pending_capture_id: Option<String>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -929,6 +936,7 @@ pub(crate) fn begin_save_session(
         cloud_sync,
         external_changes: external_changes.clone(),
         result_revision: None,
+        pending_capture_id: None,
         notes: warnings,
     };
     if !external_changes.is_empty()
@@ -1074,14 +1082,36 @@ pub(crate) fn end_save_session(
     let sources = source_roots(&roots);
     let manifests = manifest_for_roots(&sources)?;
 
-    let captured = match capture_save_set_with_parent(
+    // Record the capture identity before writing the revision. A crash after
+    // the revision is durable but before this journal records it then adopts
+    // that revision on recovery instead of creating a duplicate.
+    let capture_id = session
+        .pending_capture_id
+        .clone()
+        .unwrap_or_else(|| {
+            format!(
+                "session-{}-{}",
+                safe_name(&session.session_id),
+                unix_now()
+            )
+        });
+    if session.pending_capture_id.as_deref() != Some(capture_id.as_str())
+    {
+        session.pending_capture_id = Some(capture_id.clone());
+        session.updated_unix = unix_now();
+        write_session(game_root, &session)?;
+    }
+    let captured = match capture_save_set_with_options(
         game_root,
         &session.save_set,
         &sources,
         "managed session end",
         "session",
         true,
-        Some(&session.revision),
+        CaptureOptions {
+            parent_override: Some(&session.revision),
+            revision_id: Some(&capture_id),
+        },
     )
     {
         Ok(captured) => captured,
@@ -1164,6 +1194,7 @@ pub(crate) fn end_save_session(
     });
     write_save_set_index(game_root, &index)?;
 
+    session.pending_capture_id = None;
     session.transition(SessionState::Finalized)?;
     session.updated_unix = unix_now();
     write_session(game_root, &session)?;
@@ -1225,6 +1256,7 @@ pub(crate) fn recover_save_sessions(
         };
         if !pre_directory.is_dir()
         {
+            session.pending_capture_id = None;
             session.transition(SessionState::Finalized)?;
             session
                 .notes
@@ -1267,14 +1299,30 @@ pub(crate) fn recover_save_sessions(
         }
         else if session.session_state() == Some(SessionState::Materialized) && !manifests_equal(&pre_manifests, &actual)
         {
-            match capture_save_set_with_parent(
+            let capture_id = session
+                .pending_capture_id
+                .clone()
+                .unwrap_or_else(|| {
+                    format!(
+                        "session-{}-{}",
+                        safe_name(&session.session_id),
+                        unix_now()
+                    )
+                });
+            session.pending_capture_id = Some(capture_id.clone());
+            session.updated_unix = unix_now();
+            write_session(game_root, &session)?;
+            match capture_save_set_with_options(
                 game_root,
                 &session.save_set,
                 &sources,
                 "recovered from an interrupted session",
                 "recovered",
                 false,
-                Some(&session.revision),
+                CaptureOptions {
+                    parent_override: Some(&session.revision),
+                    revision_id: Some(&capture_id),
+                },
             )
             {
                 Ok(captured) =>
@@ -1347,6 +1395,7 @@ pub(crate) fn recover_save_sessions(
         let mut index = read_save_set_index(game_root, &session.save_set)?;
         index.last_live = Some(pre_manifests);
         write_save_set_index(game_root, &index)?;
+        session.pending_capture_id = None;
         session.transition(SessionState::Finalized)?;
         session.updated_unix = unix_now();
         session.notes.push(format!(
@@ -1549,6 +1598,7 @@ mod tests
             cloud_sync: false,
             external_changes: Vec::new(),
             result_revision: None,
+            pending_capture_id: None,
             notes: Vec::new(),
         };
     }
@@ -1790,6 +1840,82 @@ mod tests
             assert!(active_session(&root).is_none(), "{state} is finalized");
             fs::remove_dir_all(&root).expect("remove fixture");
         }
+    }
+
+    #[test]
+    fn recovery_adopts_a_capture_recorded_before_the_crash()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
+        let capture_id = format!("session-{}-test", safe_name(&session.session_id));
+        let captured = capture_save_set_with_options(
+            &root,
+            "main",
+            &roots,
+            "managed session end",
+            "session",
+            true,
+            CaptureOptions {
+                parent_override: Some(&session.revision),
+                revision_id: Some(&capture_id),
+            },
+        )
+        .expect("capture");
+        assert_eq!(captured.id, capture_id);
+        let before = read_save_set_index(&root, "main")
+            .expect("index")
+            .revisions
+            .len();
+
+        // Crash after the capture was written but before the session journal
+        // recorded the result.
+        let mut record = read_session(&root, &session.session_id).expect("read");
+        record.state = "materialized".to_string();
+        record.pending_capture_id = Some(capture_id.clone());
+        write_session(&root, &record).expect("write interrupted state");
+
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert_eq!(
+            reports[0].recovered_revision.as_deref(),
+            Some(capture_id.as_str())
+        );
+        assert_eq!(
+            fs::read(live.join("GTASAsf1.b")).expect("read"),
+            b"pre",
+            "the pre-session live set is restored"
+        );
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(
+            index.revisions.len(),
+            before,
+            "the interrupted capture is adopted, not duplicated"
+        );
+        assert_eq!(
+            index
+                .revisions
+                .iter()
+                .filter(|revision| revision.id == capture_id)
+                .count(),
+            1
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

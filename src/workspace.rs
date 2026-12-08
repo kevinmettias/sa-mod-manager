@@ -272,7 +272,8 @@ pub(crate) use save_session::{
     recover_save_sessions, record_session_game_pid, run_managed_save_session,
 };
 pub(crate) use save_sets::{
-    NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set, capture_save_set,
+    NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set,
+    capture_save_set,
     create_save_set, default_vault_name, diff_save_revisions,
     ensure_environment_vault,
     import_save_revision, ImportSaveRevision, label_save_revision,
