@@ -78,8 +78,12 @@ covered by tests, so they are the stable base to extract.
    to leave the terminal `finalized` state. The table-driven recovery matrix
    stays in the save-session tests for now; it moves next to the shared module
    when the vocabulary itself moves.
-4. Convert bootstrap installs; then native deployment, whose journals also
-   carry file backups.
+4. **[bootstrap done]** Bootstrap installs read and write their manifest
+   through the shared `Journal` and speak a typed `BootstrapState`
+   (`installing`/`installed`, with `in_progress` kept for older manifests).
+   Native deployment still uses its line-oriented file journal; converting it
+   is the next step because its journal carries file backups, not a single
+   record.
 5. Only then consider moving the generalized pieces to XVPE.
 
 ## Interruption test matrix

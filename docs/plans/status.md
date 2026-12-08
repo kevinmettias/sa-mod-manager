@@ -4852,7 +4852,10 @@ on-disk spelling, `is_finalized`, recovery matching and every state change via
 `transition()`, which refuses to leave the terminal `finalized` state (tested).
 Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
-the vocabulary does.
+the vocabulary does. Bootstrap installs now use the shared `Journal` and a
+typed `BootstrapState` (`installing`/`installed`, with the on-disk
+`in_progress` field preserved for older manifests); only the native
+line-oriented deployment journal remains outside the shared I/O.
 
 Environment isolation gained a cheap true-isolation mode:
 `environment build/rebuild --clone` clones large base assets with

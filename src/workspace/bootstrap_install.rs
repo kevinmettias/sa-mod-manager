@@ -1,7 +1,7 @@
 use crate::prelude::{
     AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, acquire_run_lock,
     copy_file_atomic, destination_is_identical, fs, read_mod_config_json, safe_name, sha256_file,
-    state_directory, unix_now, write_text_atomic,
+    state_directory, unix_now,
 };
 
 /// One file the install command touched, or would touch in a dry run.
@@ -23,6 +23,44 @@ pub(crate) struct BootstrapInstallReport
     pub(crate) actions: Vec<BootstrapInstallAction>,
     /// Files deliberately not installed (the game executable or launcher).
     pub(crate) skipped: Vec<String>,
+}
+
+/// The manifest's durable phase. `in_progress` is kept as the on-disk field
+/// for older manifests; the type makes the two phases explicit at call sites.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BootstrapState
+{
+    Installing,
+    Installed,
+}
+
+impl BootstrapState
+{
+    fn from_in_progress(in_progress: bool) -> Self
+    {
+        return if in_progress
+        {
+            Self::Installing
+        }
+        else
+        {
+            Self::Installed
+        };
+    }
+
+    fn in_progress(self) -> bool
+    {
+        return self == Self::Installing;
+    }
+
+    fn as_str(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Installing => "installing",
+            Self::Installed => "installed",
+        };
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -316,14 +354,15 @@ pub(crate) fn uninstall_bootstrap(
     let _run_lock = acquire_run_lock(game_root)?;
     let state = state_directory(game_root);
     let manifest_path = state.join("bootstrap-installs").join(format!("{id}.json"));
-    let text = fs::read_to_string(&manifest_path).map_err(|err| {
-        AppError::Usage(format!(
-            "no bootstrap install `{id}` at {}: {err}",
-            manifest_path.display()
-        ))
-    })?;
-    let mut manifest: BootstrapManifest = serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid bootstrap manifest: {err}")))?;
+    let journal = super::transaction::Journal::new(manifest_path.clone());
+    let mut manifest: BootstrapManifest = journal
+        .read("bootstrap manifest")?
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "no bootstrap install `{id}` at {}",
+                manifest_path.display()
+            ))
+        })?;
     if manifest.mod_id != id
     {
         return Err(AppError::Usage(format!(
@@ -342,9 +381,10 @@ pub(crate) fn uninstall_bootstrap(
         // An uninstall is a mutation like the install: mark the record as a
         // bootstrap operation in progress first, so a crash leaves the same
         // recoverable state and a rerun finishes the remaining files.
-        manifest.in_progress = true;
+        manifest.in_progress = BootstrapState::Installing.in_progress();
         write_manifest(&manifest_path, manifest.clone())?;
     }
+    let install_state = BootstrapState::from_in_progress(manifest.in_progress);
     for file in &manifest.files
     {
         if file.action == "unchanged"
@@ -357,7 +397,7 @@ pub(crate) fn uninstall_bootstrap(
             continue;
         }
         let destination = PathBuf::from(&file.destination);
-        if manifest.in_progress
+        if install_state == BootstrapState::Installing
         {
             let action = recover_interrupted_file(&state, file, &destination, dry_run)?;
             report.actions.push(BootstrapInstallAction {
@@ -445,6 +485,8 @@ pub(crate) struct BootstrapInstallStatus
     /// The install never completed; `bootstrap-uninstall` restores what it
     /// can and clears the record.
     pub(crate) in_progress: bool,
+    /// `installing` or `installed`; the same fact as `in_progress`, named.
+    pub(crate) state: String,
     pub(crate) files: Vec<BootstrapInstalledFile>,
     pub(crate) changed: usize,
     pub(crate) missing: usize,
@@ -506,6 +548,9 @@ pub(crate) fn collect_bootstrap_installs(game_root: &Path) -> Vec<BootstrapInsta
             mod_id: manifest.mod_id,
             installed_unix: manifest.installed_unix,
             in_progress: manifest.in_progress,
+            state: BootstrapState::from_in_progress(manifest.in_progress)
+                .as_str()
+                .to_string(),
             files,
             changed,
             missing,
@@ -675,13 +720,8 @@ fn ensure_unchanged_since_install(
 
 fn write_manifest(path: &Path, manifest: BootstrapManifest) -> Result<(), AppError>
 {
-    if let Some(parent) = path.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let text = serde_json::to_string_pretty(&manifest)
-        .map_err(|err| AppError::Tool(format!("serialize bootstrap manifest: {err}")))?;
-    return write_text_atomic(path, &format!("{text}\n"));
+    return super::transaction::Journal::new(path.to_path_buf())
+        .write("bootstrap manifest", &manifest);
 }
 
 fn display_destination(game_root: &Path, destination: &Path) -> String
