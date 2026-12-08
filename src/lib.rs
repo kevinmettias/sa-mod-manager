@@ -273,6 +273,111 @@ mod prelude
     pub(crate) use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 }
 
+/// A small JSON facade for external tools (research harnesses, XVPE-side
+/// consumers, scripts). It deliberately returns JSON text rather than exposing
+/// the manager's internal types, so the boundary stays narrow and stable.
+pub mod api
+{
+    use crate::workspace::{
+        collect_experiment_record, diff_save_revisions, environment_status,
+        read_save_set_index, verify_environment, verify_experiment,
+    };
+    use std::path::Path;
+
+    fn json<Payload: serde::Serialize>(value: &Payload) -> Result<String, String>
+    {
+        return serde_json::to_string_pretty(value)
+            .map_err(|err| format!("serialize API result: {err}"));
+    }
+
+    /// The portable experiment record for a profile, as JSON.
+    pub fn experiment_record(
+        game_root: &Path,
+        profile: &str,
+    ) -> Result<String, String>
+    {
+        let record = collect_experiment_record(game_root, profile)
+            .map_err(|err| err.to_string())?;
+        return json(&record);
+    }
+
+    /// Compare a saved experiment record with the environment on disk.
+    pub fn verify_experiment_record(
+        game_root: &Path,
+        record_path: &Path,
+    ) -> Result<String, String>
+    {
+        let report = verify_experiment(game_root, record_path)
+            .map_err(|err| err.to_string())?;
+        return json(&report);
+    }
+
+    /// A save set's revision index (manifests, providers, labels).
+    pub fn save_set_index(game_root: &Path, set: &str) -> Result<String, String>
+    {
+        let index = read_save_set_index(game_root, set)
+            .map_err(|err| err.to_string())?;
+        return json(&index);
+    }
+
+    /// The manifest diff between two save revisions.
+    pub fn save_set_diff(
+        game_root: &Path,
+        set: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<String, String>
+    {
+        let diff = diff_save_revisions(game_root, set, from, to)
+            .map_err(|err| err.to_string())?;
+        return json(&diff);
+    }
+
+    /// The profile's environment status (built/stale/isolation/recipe).
+    pub fn environment_status_json(
+        game_root: &Path,
+        profile: &str,
+    ) -> Result<String, String>
+    {
+        let status = environment_status(game_root, profile)
+            .map_err(|err| err.to_string())?;
+        return json(&status);
+    }
+
+    /// Verify an environment's files against its manifest.
+    pub fn environment_verify(
+        game_root: &Path,
+        profile: &str,
+    ) -> Result<String, String>
+    {
+        let report = verify_environment(game_root, profile)
+            .map_err(|err| err.to_string())?;
+        return json(&report);
+    }
+
+    #[cfg(test)]
+    mod tests
+    {
+        use super::*;
+
+        #[test]
+        fn environment_status_json_is_parseable_with_no_environment()
+        {
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-api-{}-{}",
+                std::process::id(),
+                crate::reporting::unix_now()
+            ));
+            std::fs::create_dir_all(&root).expect("create fixture");
+            let text = environment_status_json(&root, "p").expect("status");
+            let value: serde_json::Value =
+                serde_json::from_str(&text).expect("valid JSON");
+            assert_eq!(value["built"], serde_json::json!(false));
+            std::fs::remove_dir_all(&root).expect("remove fixture");
+        }
+    }
+}
+
 /// Run the command-line or desktop entry point. The binary is a thin wrapper so
 /// the engine and UI are usable as a library (tests, tooling, future hosts).
 pub fn run()

@@ -4940,6 +4940,11 @@ mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
 export, machine-independent digest, source-change sensitivity and verify
 matching/mismatching.
 
+The library now has a narrow JSON embedding API (`sa_mod_manager::api`):
+experiment record/verify, save-set revision index, save diff, and environment
+status/verify. External tools get a stable text boundary without exposing
+internal types; tested for parseable output.
+
 The package now exposes a library: `src/lib.rs` holds the engine/CLI/UI modules
 and `pub fn run()`, while `src/main.rs` is a two-line binary wrapper. Integration
 tests and future hosts can use the library entry point. All tests and the CLI

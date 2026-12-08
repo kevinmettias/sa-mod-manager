@@ -205,8 +205,15 @@ only appears for GTA SA installs.
 
 The package builds a library (`src/lib.rs`, crate `sa_mod_manager`) plus a thin
 binary (`src/main.rs`) that calls `sa_mod_manager::run()`. The library holds the
-engine, CLI and UI modules; only `run` is public. Integration tests and future
-hosts can therefore depend on the package without duplicating the entry point.
+engine, CLI and UI modules; `run` is the application entry point. Integration
+tests and future hosts can therefore depend on the package without duplicating
+the entry point.
+
+`sa_mod_manager::api` is the narrow embedding boundary, returning JSON text
+rather than internal types: the portable experiment record and its
+verification, a save set's revision index, a save revision diff, and
+environment status/verification. Research harnesses, scripts and XVPE-side
+consumers can use these without linking the CLI or UI.
 
 ## Layer boundaries
 
