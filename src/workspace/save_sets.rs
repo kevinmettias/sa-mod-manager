@@ -1359,6 +1359,11 @@ pub(crate) struct SaveSetDiff
     pub(crate) from: String,
     pub(crate) to: String,
     pub(crate) roots: Vec<SaveRootDiff>,
+    /// Semantic save metadata from each side, when both are GTA SA saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) from_save: Option<SaveMetadata>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) to_save: Option<SaveMetadata>,
     pub(crate) added_files: usize,
     pub(crate) removed_files: usize,
     pub(crate) changed_files: usize,
@@ -1486,6 +1491,8 @@ pub(crate) fn diff_save_revisions(
         from: from.id.clone(),
         to: to.id.clone(),
         roots,
+        from_save: from.save_metadata.clone(),
+        to_save: to.save_metadata.clone(),
         added_files,
         removed_files,
         changed_files,
@@ -2420,6 +2427,45 @@ mod tests
         assert!(!created_again);
         let index = read_save_set_index(&root, &name).expect("index");
         assert_eq!(index.revisions.len(), 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn diff_reports_semantic_save_progress()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        fs::create_dir_all(&live).expect("live");
+        fs::write(
+            live.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(100, 5),
+        )
+        .expect("first save");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let first = read_save_set_index(&root, "main").expect("index").revisions[0]
+            .id
+            .clone();
+        fs::write(
+            live.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(200, 6),
+        )
+        .expect("second save");
+        let second = capture_save_set(&root, "main", &roots, "progress", "session", true)
+            .expect("capture");
+        let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
+        assert_eq!(
+            diff.from_save.as_ref().and_then(|save| save.money),
+            Some(100)
+        );
+        assert_eq!(diff.to_save.as_ref().and_then(|save| save.money), Some(200));
+        assert_eq!(
+            diff.to_save.as_ref().and_then(|save| save.missions),
+            Some(6)
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

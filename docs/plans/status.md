@@ -5032,6 +5032,10 @@ copying. Duplicate links are idempotent; unknown providers are refused. The
 experiment record includes the active revision's linked artifact hashes (paths
 excluded from the digest), and doctor warns when a linked path is gone. Tested.
 
+Save-set diffs now include semantic progress: when both revisions carry GTA SA
+save metadata, the CLI and Health diff show money and mission-count changes
+alongside added/removed/changed files. Tested with two valid synthetic saves.
+
 Save history has a manifest diff: `saves set diff <set> <rev-a> [rev-b]`
 reports added, removed and changed paths per root (paired by label when both
 sides are labelled, else by position), comparing against the active revision by

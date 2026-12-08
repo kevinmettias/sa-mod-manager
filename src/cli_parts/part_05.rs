@@ -1925,6 +1925,37 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 return Ok(());
             }
             println!("diff {}: {} -> {}", diff.save_set, diff.from, diff.to);
+            if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+            {
+                let field = |label: &str, left: String, right: String| {
+                    if left != right
+                    {
+                        println!("  {label}: {left} -> {right}");
+                    }
+                };
+                field(
+                    "money",
+                    before
+                        .money
+                        .map(|money| format!("${money}"))
+                        .unwrap_or_else(|| "?".to_string()),
+                    after
+                        .money
+                        .map(|money| format!("${money}"))
+                        .unwrap_or_else(|| "?".to_string()),
+                );
+                field(
+                    "missions",
+                    before
+                        .missions
+                        .map(|missions| missions.to_string())
+                        .unwrap_or_else(|| "?".to_string()),
+                    after
+                        .missions
+                        .map(|missions| missions.to_string())
+                        .unwrap_or_else(|| "?".to_string()),
+                );
+            }
             for root in &diff.roots
             {
                 println!(

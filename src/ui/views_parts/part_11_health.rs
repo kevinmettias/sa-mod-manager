@@ -334,6 +334,28 @@ impl SanAndreasModUi
                         diff.changed_files,
                         diff.unchanged_files
                     ));
+                    if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+                    {
+                        ui.weak(format!(
+                            "money {} → {}, missions {} → {}",
+                            before
+                                .money
+                                .map(|money| format!("${money}"))
+                                .unwrap_or_else(|| "?".to_string()),
+                            after
+                                .money
+                                .map(|money| format!("${money}"))
+                                .unwrap_or_else(|| "?".to_string()),
+                            before
+                                .missions
+                                .map(|missions| missions.to_string())
+                                .unwrap_or_else(|| "?".to_string()),
+                            after
+                                .missions
+                                .map(|missions| missions.to_string())
+                                .unwrap_or_else(|| "?".to_string())
+                        ));
+                    }
                     for root in &diff.roots
                     {
                         for file in &root.added
