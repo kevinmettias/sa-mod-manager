@@ -4979,9 +4979,11 @@ reading a current environment (cross-machine/archive), naming the same
 differences and exiting nonzero on mismatch; the JSON API exposes it too.
 Tested for identical and changed records. `experiment verify <record>` re-collects the current environment
 and reports a match or named differences (profile/environment/save provenance/
-mod hashes), exiting nonzero on a mismatch. Tested for identity collection,
-export, machine-independent digest, source-change sensitivity and verify
-matching/mismatching.
+mod hashes), exiting nonzero on a mismatch. Verify also rehashes the active
+revision's linked artifacts (file SHA-256 or directory tree digest), reporting a
+changed/missing recording even though the digest covers the link-time hash.
+Tested for identity collection, export, machine-independent digest,
+source-change sensitivity, verify matching/mismatching and an edited recording.
 
 Multi-game support has a conformance test: every adapter must answer the policy
 surface (id/display, placement guidance, a save location source, snapshot/scan
