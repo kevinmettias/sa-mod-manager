@@ -85,6 +85,7 @@ pub(crate) fn collect_completion_gate(
     let profile = load_profile_for_edit(game_root, profile_name)?;
     let mut items = Vec::new();
     collect_inventory_items(&profile, &mut items);
+    collect_corpus_item(game_root, &profile, &mut items)?;
     collect_runtime_item(game_root, profile_name, &mut items);
     collect_preflight_item(game_root, profile_name, &mut items);
     collect_dependency_item(game_root, profile_name, &mut items)?;
@@ -207,6 +208,92 @@ fn collect_inventory_items(profile: &crate::prelude::ProfileJson, items: &mut Ve
 
 /// Runtime infrastructure is measured from the bootstrap plan: files a run
 /// refuses to copy, whether they are present, and how many are missing.
+/// Independently establish that the corpus of enabled sources is intact: every
+/// enabled mod's extracted source must exist and match its import manifest.
+/// This does not rely on preflight's structural checks.
+fn collect_corpus_item(
+    game_root: &Path,
+    profile: &crate::prelude::ProfileJson,
+    items: &mut Vec<GateItem>,
+) -> Result<(), AppError>
+{
+    let mut checked = 0usize;
+    let mut drifted = Vec::new();
+    let mut missing = Vec::new();
+    let mut unverifiable = 0usize;
+    for entry in profile.mods.iter().filter(|entry| entry.enabled)
+    {
+        let Ok(config) = read_mod_config_json(&entry.config) else {
+            continue;
+        };
+        let has_source = config
+            .source_root
+            .as_ref()
+            .map(|source| source.is_dir())
+            .unwrap_or(false)
+            || config.package.is_dir();
+        if !has_source
+        {
+            missing.push(config.id.clone());
+            continue;
+        }
+        match crate::prelude::verify_library(game_root, &config, false)
+        {
+            Ok(Some(drift)) if drift.is_drifted() => drifted.push(drift.summary()),
+            Ok(Some(_)) => checked += 1,
+            Ok(None) => unverifiable += 1,
+            Err(err) =>
+            {
+                drifted.push(format!("{}: could not be verified: {err}", config.id));
+            }
+        }
+    }
+    let status = if !missing.is_empty()
+    {
+        GateStatus::Blocked
+    }
+    else if !drifted.is_empty()
+    {
+        GateStatus::Attention
+    }
+    else if checked == 0 && unverifiable > 0
+    {
+        GateStatus::Unknown
+    }
+    else
+    {
+        GateStatus::Ok
+    };
+    let mut evidence = Vec::new();
+    for id in missing.iter().take(5)
+    {
+        evidence.push(format!("missing source: {id}"));
+    }
+    for line in drifted.iter().take(5)
+    {
+        evidence.push(line.clone());
+    }
+    if unverifiable > 0
+    {
+        evidence.push(format!(
+            "{unverifiable} enabled mod(s) have no recorded import manifest to verify against"
+        ));
+    }
+    items.push(GateItem {
+        id: "corpus".to_string(),
+        title: "Enabled sources match their import manifests".to_string(),
+        status,
+        detail: format!(
+            "{checked} verified clean; {} drifted; {} missing; {unverifiable} without a \
+             manifest",
+            drifted.len(),
+            missing.len()
+        ),
+        evidence,
+    });
+    return Ok(());
+}
+
 fn collect_runtime_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
     let Ok(plan) = collect_bootstrap_plan(game_root, profile_name) else
@@ -955,6 +1042,95 @@ mod tests
     use std::fs;
 
     #[test]
+    fn the_gate_independently_checks_corpus_completeness()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gate-corpus-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let source = root.join("sources").join("m");
+        fs::create_dir_all(&source).expect("create source");
+        fs::write(source.join("payload.txt"), b"hello").expect("write payload");
+        let config_path = state_directory(&root)
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config parent"))
+            .expect("create mod dir");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": source.display().to_string(),
+                "enabled": true,
+                "source_root": source.display().to_string(),
+                "install_roots": [{
+                    "source": ".",
+                    "target": "data",
+                    "kind": "direct",
+                    "enabled": true,
+                    "optional": false
+                }]
+            })
+            .to_string(),
+        )
+        .expect("write config");
+        let manifest = state_directory(&root)
+            .join("library")
+            .join("m")
+            .join("import.json");
+        fs::create_dir_all(manifest.parent().expect("manifest parent"))
+            .expect("create library");
+        fs::write(
+            &manifest,
+            r#"{"version":1,"id":"m","package":"x","file_count":1,"total_bytes":5}"#,
+        )
+        .expect("write manifest");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path,
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let report = collect_completion_gate(&root, "p").expect("gate");
+        let corpus = report
+            .items
+            .iter()
+            .find(|item| item.id == "corpus")
+            .expect("corpus item");
+        assert_eq!(corpus.status, GateStatus::Ok, "{}", corpus.detail);
+
+        fs::write(source.join("payload.txt"), b"changed-and-longer").expect("change source");
+        let report = collect_completion_gate(&root, "p").expect("gate");
+        let corpus = report
+            .items
+            .iter()
+            .find(|item| item.id == "corpus")
+            .expect("corpus item");
+        assert_eq!(corpus.status, GateStatus::Attention);
+        assert!(
+            corpus
+                .evidence
+                .iter()
+                .any(|line| line.contains("drifted") || line.contains("bytes")),
+            "{:?}",
+            corpus.evidence
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_protected_target_is_counted_apart_from_a_copiable_conflict()
     {
         let root = env::temp_dir().join(format!(
@@ -1089,7 +1265,7 @@ mod tests
         write_profile_json(&root, &profile).expect("write profile");
 
         let report = collect_completion_gate(&root, "p").expect("gate");
-        assert_eq!(report.items.len(), 12);
+        assert_eq!(report.items.len(), 13);
         let item = |id: &str| {
             report
                 .items

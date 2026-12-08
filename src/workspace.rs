@@ -171,7 +171,7 @@ pub(crate) use instances::{
     register_installs,
     resolve_instance_root, unregister_instance,
 };
-pub(crate) use integrity::profile_manifest_hash;
+pub(crate) use integrity::{profile_manifest_hash, verify_library};
 pub(crate) use membership::ProfileModSelection;
 pub(crate) use membership::{
     remove_mod_from_profile_json, set_all_profile_mods, set_profile_mod_activation,

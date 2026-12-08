@@ -231,14 +231,21 @@ pub(crate) fn refresh_game_version(
     ensure_state(game_root)?;
     let mut info = detect_game_version_info(game_root)?;
     let previous = read_game_version_info(game_root)?;
+    // A field this manager only recently started recording (or that a game
+    // dropped) is not evidence of an update: compare only when both sides are
+    // present, so an upgraded record does not trigger a false "game updated".
+    fn option_changed<T: PartialEq>(old: Option<T>, current: Option<T>) -> bool
+    {
+        return matches!((old, current), (Some(old), Some(current)) if old != current);
+    }
     let changed = previous
         .as_ref()
         .map(|old| {
             old.adapter != info.adapter
                 || old.variant != info.variant
-                || old.build_id != info.build_id
-                || old.steam_last_updated != info.steam_last_updated
-                || old.exe_fingerprint != info.exe_fingerprint
+                || option_changed(old.build_id, info.build_id)
+                || option_changed(old.steam_last_updated, info.steam_last_updated)
+                || option_changed(old.exe_fingerprint.clone(), info.exe_fingerprint.clone())
         })
         .unwrap_or(false);
     if let Some(old) = &previous
@@ -837,6 +844,35 @@ mod tests
         assert!(second.changed);
         assert_eq!(second.info.generation, 2);
         assert_eq!(second.previous_display.as_deref(), Some("unreadable"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_field_added_to_the_record_is_not_a_game_update()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-game-compat-legacy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create root");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let first = refresh_game_version(&root).expect("first");
+        assert!(!first.changed);
+        // Simulate a record written before steam_last_updated/exe_fingerprint
+        // were recorded.
+        let path = state_directory(&root).join("game").join("version.json");
+        let mut value: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("record")).expect("json");
+        value.as_object_mut().expect("object").remove("steam_last_updated");
+        value.as_object_mut().expect("object").remove("exe_fingerprint");
+        fs::write(&path, serde_json::to_string(&value).expect("json")).expect("write legacy");
+        let second = refresh_game_version(&root).expect("second");
+        assert!(
+            !second.changed,
+            "recording a previously absent field must not look like a game update"
+        );
+        assert_eq!(second.info.generation, first.info.generation);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

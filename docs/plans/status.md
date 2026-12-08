@@ -4782,3 +4782,21 @@ coverage now includes an interrupted update batch (applied items roll back,
 pending ones are untouched), the durable pending outline visible before
 mutation, recovery from a finished capture without recapture, and recovery from
 a failed materialize without inventing progress.
+
+The completion gate now has an independent `corpus` item: every enabled mod's
+extracted source must exist and match its `import.json` (files/bytes; a hash
+mismatch with the tree check), reporting missing sources as blocked and drift
+as attention without relying on preflight.
+
+A false "game updated" warning was fixed: a field added to the version record
+(`steam_last_updated`, `exe_fingerprint`, `buildid`) is no longer treated as an
+update, only a change between two present values is.
+
+Live validation (read-only, 2026-12-07, live SA install): `preflight` across
+all profiles — default, graphics-art/hd/overhaul, save-july-2026, vanilla-feel,
+vanilla-fixes and vanilla-plus have 0 blockers; `stress-fixture` (a test
+fixture) has 7. `doctor` reports 12 findings: a pending materialized run to
+clean up, an active managed ModLoader profile, unmanaged folders matching
+`improved_streaming`/`real_skybox`/`sa_urbanize` (adopt candidates), two absent
+optional dependencies, and one missing in-place package source. No game was
+launched in this pass; gameplay validation remains the open evidence gap.
