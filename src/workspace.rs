@@ -283,8 +283,9 @@ pub(crate) use online_policy::{
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
 pub(crate) use storefront::{
     acquire_github_package, acquire_nexus_package, browse_package_source, fetch_github_asset,
-    fetch_nexus_asset, install_storefront_package, resolve_github_package,
-    resolve_nexus_package, search_github_packages, search_nexus_packages,
+    fetch_nexus_asset, install_storefront_package, read_storefront_catalog,
+    resolve_github_package, resolve_nexus_package, save_external_catalog,
+    search_github_packages, search_nexus_packages,
 };
 pub(crate) use support_bundle::write_support_bundle;
 pub(crate) use steam::{

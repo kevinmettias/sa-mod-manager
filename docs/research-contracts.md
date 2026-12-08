@@ -210,6 +210,11 @@ downloads the selected artifact, analyzes it, and returns the operation id and
 authorization digest. Nothing is imported until the caller authorizes the
 proposal and runs `import --operation`.
 
+`storefront search --save` merges external results into
+`.sa-mod-manager/storefront/catalog.json`, keyed by provider and URL;
+`storefront catalog [--query]` lists the persisted discoveries. Catalog entries
+remain external candidates, not package identities or installability claims.
+
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.

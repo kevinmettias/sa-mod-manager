@@ -252,7 +252,7 @@ pub(crate) fn install_storefront_package(
     });
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExternalPackageEntry
 {
     pub(crate) provider: String,
@@ -962,10 +962,123 @@ pub(crate) fn acquire_nexus_package(
     return proposal_for_fetched(game_root, fetch, as_id);
 }
 
+/// Persisted catalog of external discoveries, merged by provider and URL.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct StorefrontCatalog
+{
+    pub(crate) version: u32,
+    pub(crate) updated_unix: u64,
+    pub(crate) entries: Vec<ExternalPackageEntry>,
+}
+
+fn catalog_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("storefront")
+        .join("catalog.json");
+}
+
+pub(crate) fn read_storefront_catalog(
+    game_root: &Path,
+) -> Result<StorefrontCatalog, AppError>
+{
+    let path = catalog_path(game_root);
+    let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        return Ok(StorefrontCatalog {
+            version: 1,
+            updated_unix: 0,
+            entries: Vec::new(),
+        });
+    };
+    let mut catalog: StorefrontCatalog = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid storefront catalog: {err}")))?;
+    if catalog.version == 0
+    {
+        catalog.version = 1;
+    }
+    return Ok(catalog);
+}
+
+/// Merge external results into the catalog. The key is provider plus URL; a
+/// later observation refreshes the descriptive fields rather than duplicating
+/// the entry.
+pub(crate) fn save_external_catalog(
+    game_root: &Path,
+    entries: &[ExternalPackageEntry],
+) -> Result<StorefrontCatalog, AppError>
+{
+    let mut catalog = read_storefront_catalog(game_root)?;
+    for entry in entries
+    {
+        if let Some(existing) = catalog.entries.iter_mut().find(|existing| {
+            existing.provider == entry.provider && existing.url == entry.url
+        })
+        {
+            *existing = entry.clone();
+        }
+        else
+        {
+            catalog.entries.push(entry.clone());
+        }
+    }
+    catalog.entries.sort_by(|left, right| {
+        right
+            .stars
+            .cmp(&left.stars)
+            .then_with(|| right.downloads.cmp(&left.downloads))
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    catalog.version = 1;
+    catalog.updated_unix = unix_now();
+    let path = catalog_path(game_root);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(&catalog)
+        .map_err(|err| AppError::Tool(format!("serialize storefront catalog: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(catalog);
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn persists_and_merges_external_catalog_entries()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-catalog-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let entry = ExternalPackageEntry {
+            provider: "github".to_string(),
+            name: "example/mod".to_string(),
+            description: Some("mod".to_string()),
+            url: "https://github.com/example/mod".to_string(),
+            version: None,
+            author: None,
+            stars: 5,
+            downloads: 0,
+            updated_at: None,
+            license: Some("MIT".to_string()),
+        };
+        save_external_catalog(&root, std::slice::from_ref(&entry)).expect("save");
+        let mut changed = entry.clone();
+        changed.stars = 6;
+        save_external_catalog(&root, &[changed]).expect("merge");
+        let catalog = read_storefront_catalog(&root).expect("read");
+        assert_eq!(catalog.entries.len(), 1);
+        assert_eq!(catalog.entries[0].stars, 6);
+        assert_eq!(catalog.entries[0].license.as_deref(), Some("MIT"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn selects_one_release_asset_or_requires_a_name()
