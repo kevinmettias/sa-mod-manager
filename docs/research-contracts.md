@@ -178,6 +178,11 @@ declared dependencies and whether that id is already imported. The query matches
 those fields and the path. It extracts and imports nothing. A network provider
 can return the same entry shape later.
 
+`storefront install <dir> <package-id> [--profile name|--no-profile]` acts on a
+discovered entry: it re-checks the source, imports under the analyzed package id
+with the run lock, and optionally adds the imported config to the requested
+profile. Refused entries cannot be installed through this path.
+
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
   bridge, then export an experiment specification before running.

@@ -176,6 +176,82 @@ pub(crate) fn browse_package_source(
     });
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct StorefrontInstallReport
+{
+    pub(crate) package_id: String,
+    pub(crate) path: String,
+    pub(crate) imported: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) profile: Option<String>,
+    pub(crate) profile_added: bool,
+}
+
+/// Install one discovered package and optionally add it to a profile. The
+/// package must still be present in the source and match the identity the
+/// catalog reported; import uses the same engine and the run lock.
+pub(crate) fn install_storefront_package(
+    game_root: &Path,
+    source: &Path,
+    package_id: &str,
+    profile: Option<&str>,
+) -> Result<StorefrontInstallReport, AppError>
+{
+    let report = browse_package_source(game_root, source, Some(package_id))?;
+    let entry = report
+        .entries
+        .iter()
+        .find(|entry| {
+            entry.package_id.as_deref() == Some(package_id)
+                && entry.status != "refused"
+        })
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "package `{package_id}` is not an installable entry in {}",
+                source.display()
+            ))
+        })?;
+    let options = CommandOptions {
+        game_root: game_root.to_path_buf(),
+        profile: profile.unwrap_or("default").to_string(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::new(),
+        write_manifest: false,
+    };
+    let _run_lock = acquire_run_lock(game_root)?;
+    super::import::import_package_with_options_as(
+        Path::new(&entry.path),
+        &options,
+        false,
+        false,
+        Some(package_id),
+    )?;
+    let mut profile_added = false;
+    if let Some(profile) = profile
+    {
+        let config = state_directory(game_root)
+            .join("mods")
+            .join(safe_name(package_id))
+            .join("mod.json");
+        if !config.is_file()
+        {
+            return Err(AppError::Tool(format!(
+                "imported package `{package_id}` has no mod config at {}",
+                config.display()
+            )));
+        }
+        add_mod_to_profile_json(game_root, profile, &config)?;
+        profile_added = true;
+    }
+    return Ok(StorefrontInstallReport {
+        package_id: package_id.to_string(),
+        path: entry.path.clone(),
+        imported: true,
+        profile: profile.map(str::to_string),
+        profile_added,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -225,6 +301,23 @@ mod tests
                 .unwrap_or(0)
                 == 0,
             "browsing must not import anything"
+        );
+        let installed =
+            install_storefront_package(&game_root, &source, "demo", Some("p"))
+                .expect("install");
+        assert!(installed.imported && installed.profile_added);
+        let profile = read_profile_json(
+            &state_directory(&game_root)
+                .join("profiles")
+                .join("p.json"),
+        )
+        .expect("profile");
+        assert!(
+            profile
+                .mods
+                .iter()
+                .any(|entry| entry.id == "demo"),
+            "the package is added to the requested profile"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
