@@ -1767,7 +1767,7 @@ impl SanAndreasModUi
                     Ok(ended) =>
                     {
                         status.push_str(&format!(
-                            "; save set {} captured {}{}",
+                            "; save set {} captured {}{}{}",
                             ended.save_set,
                             ended.captured_revision,
                             if ended.live_restored
@@ -1777,7 +1777,15 @@ impl SanAndreasModUi
                             else
                             {
                                 ""
-                            }
+                            },
+                            ended
+                                .save_diff
+                                .as_ref()
+                                .map(|diff| format!(
+                                    " ({} added, {} changed, {} removed save file(s))",
+                                    diff.added, diff.changed, diff.removed
+                                ))
+                                .unwrap_or_default()
                         ));
                     }
                     Err(err) =>

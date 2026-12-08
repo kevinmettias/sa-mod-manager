@@ -196,6 +196,10 @@ reported by `saves session recover`, which captures recoverable progress as a
 `recovered` revision before restoring the pre-session set. If that capture
 fails, recovery refuses to restore rather than risk losing progress.
 
+Ending a session reports what the capture changed relative to the revision it
+launched (added/changed/removed/unchanged save files), so a play session's
+progress is visible without comparing revisions by hand.
+
 Capture is idempotent: the session records the intended revision id before
 writing the revision. If the manager dies between the revision write and the
 journal update, recovery adopts that revision when the live saves still match

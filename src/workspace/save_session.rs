@@ -4,7 +4,7 @@ use super::save_sets::{
     CaptureOptions, SaveFileManifest, SaveRootManifest, SaveRootSource, capture_save_set,
     capture_save_set_with_options, manifest_differences, manifest_for_root, manifest_for_roots,
     materialize_revision, read_save_set_index, replace_root_from_manifest, revision_exists,
-    write_save_set_index,
+    write_save_set_index, diff_save_revisions,
 };
 #[cfg(test)]
 use super::save_sets::capture_save_set_with_parent;
@@ -171,6 +171,16 @@ impl SaveSession
     }
 }
 
+/// What the session's capture changed relative to the revision it launched.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct SaveSessionDiff
+{
+    pub(crate) added: usize,
+    pub(crate) removed: usize,
+    pub(crate) changed: usize,
+    pub(crate) unchanged: usize,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveSessionEnd
 {
@@ -179,6 +189,9 @@ pub(crate) struct SaveSessionEnd
     pub(crate) captured_revision: String,
     pub(crate) live_restored: bool,
     pub(crate) restored_files: usize,
+    /// Manifest diff between the launched revision and the captured progress.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save_diff: Option<SaveSessionDiff>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1200,12 +1213,26 @@ pub(crate) fn end_save_session(
     write_session(game_root, &session)?;
     let _ = fs::remove_file(state_directory(game_root).join("save.lock"));
     release_root_locks(game_root, &session);
+    let save_diff = diff_save_revisions(
+        game_root,
+        &session.save_set,
+        &session.revision,
+        &captured.id,
+    )
+    .ok()
+    .map(|diff| SaveSessionDiff {
+        added: diff.added_files,
+        removed: diff.removed_files,
+        changed: diff.changed_files,
+        unchanged: diff.unchanged_files,
+    });
     return Ok(SaveSessionEnd {
         session_id,
         save_set: session.save_set,
         captured_revision: captured.id,
         live_restored,
         restored_files,
+        save_diff,
     });
 }
 
@@ -1473,10 +1500,15 @@ mod tests
         .expect("begin");
         assert_eq!(session.state, "materialized");
         assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"vault");
+        fs::write(live.join("GTASAsf1.b"), b"progress").expect("game progress");
 
         let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
         assert!(ended.live_restored);
         assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+        let diff = ended.save_diff.expect("session diff");
+        assert_eq!(diff.changed, 1, "the written save changed");
+        assert_eq!(diff.added, 0);
+        assert_eq!(diff.removed, 0);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

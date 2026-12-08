@@ -4798,6 +4798,11 @@ identity with the local library's `import.json` and reports
 packages are not the environment it reproduces; older bundles without identity
 stay unchecked. Tested for match and mismatch.
 
+Managed-session end now reports a `save_diff` (added/changed/removed/unchanged
+files) between the launched revision and the captured progress, in the CLI,
+JSON environment-launch output and the UI launch status. Tested by writing a
+save during a session and asserting one changed file.
+
 Save-session capture is now idempotent across a crash: the session journals a
 `pending_capture_id` before the revision is written, and recovery adopts that
 revision only when the live saves match it; changed saves become a new

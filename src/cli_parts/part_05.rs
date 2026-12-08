@@ -2071,6 +2071,13 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             println!("session: {}", ended.session_id);
             println!("captured revision: {}", ended.captured_revision);
+            if let Some(diff) = &ended.save_diff
+            {
+                println!(
+                    "save changes: +{} -{} ~{} ({} unchanged)",
+                    diff.added, diff.removed, diff.changed, diff.unchanged
+                );
+            }
             if ended.live_restored
             {
                 println!("restored {} live file(s)", ended.restored_files);

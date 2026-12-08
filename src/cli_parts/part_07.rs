@@ -2064,6 +2064,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                         "captured_revision": ended.captured_revision,
                         "live_restored": ended.live_restored,
                         "restored_files": ended.restored_files,
+                        "save_diff": ended.save_diff,
                         "warnings": warnings,
                     });
                     print_json_report(&value)?;
@@ -2077,6 +2078,13 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
                 println!("save set: {}", ended.save_set);
                 println!("captured revision: {}", ended.captured_revision);
+                if let Some(diff) = &ended.save_diff
+                {
+                    println!(
+                        "save changes: +{} -{} ~{} ({} unchanged)",
+                        diff.added, diff.removed, diff.changed, diff.unchanged
+                    );
+                }
                 println!(
                     "live saves: {}",
                     if ended.live_restored { "restored" } else { "left materialized" }
