@@ -94,23 +94,19 @@ what is unimplemented versus owner-dependent.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | Deeper catalog-backed storefront integration beyond local browsing, GitHub/Nexus search, resolution and verified fetch (downloaded artifacts still enter the normal review/import path); in-game runtime instrumentation (a cooperative external `runtime-hook` companion now serves save-capture requests without injection); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
+| Unimplemented functionality | In-game/machine-state instrumentation beyond the cooperative external `runtime-hook`; engine-modernization implementation (research scope is in `docs/plans/engine-modernization.md`). The storefront now covers local browse/install, GitHub/Nexus search, resolve, verified fetch and typed acquire; permanent deployment, update/rollback/import/patch operations are wrapped. |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
 
-- Catalog-backed storefront integration beyond the local `storefront browse`
-  provider and GitHub/Nexus `storefront search` candidates. The typed lifecycle
-  covers update apply, batch rollback, library import, permanent deployment and
-  profile patches.
+- In-game instrumentation or guest machine-state capture. The manager-side
+  bridge and cooperative external `runtime-hook` are implemented and tested;
+  injection/content hooks are per-game and require live game validation.
 - Actual canonical XVPE dependency adoption: the local primitives are renamed and
   documented in `docs/plans/xvpe-integration.md`, but the canonical contracts are
   workspace-only and changing content-identity semantics is a data migration.
 - Input Lab/XVPE-native runtime execution needs those projects to expose a stable
-  import surface; the manager validates the canonical InputTrace wire shape and
-  provides both the runtime bridge and a cooperative external `runtime-hook`
-  companion for persistent save capture. In-game/machine-state instrumentation
-  remains unimplemented.
+  import surface; the manager validates the canonical InputTrace wire shape.
 - Engine modernization is research-scoped in `docs/plans/engine-modernization.md`;
   no renderer/engine replacement is claimed.
 
