@@ -661,6 +661,12 @@ pub(crate) fn build_environment_with_options_and_progress(
         unix_now()
     ));
     fs::create_dir_all(&staging)?;
+    // An error part-way through a copy must not leave a large partial tree.
+    // The rename below disarms the guard once the environment is in place.
+    let mut staging_cleanup = StagingCleanup {
+        path: staging.clone(),
+        armed: true,
+    };
     let plan = collect_run_plan(game_root, profile_name)?;
     let state = state_directory(game_root);
     let mut manifest = CowManifest {
@@ -846,6 +852,7 @@ pub(crate) fn build_environment_with_options_and_progress(
     write_text_atomic(&manifest_path, &format!("{text}\n"))?;
     fs::rename(&staging, &root)
         .with_context(|| format!("move environment into {}", root.display()))?;
+    staging_cleanup.armed = false;
     return Ok(CowBuildReport {
         profile: profile_name.to_string(),
         environment_root: root.display().to_string(),
@@ -908,6 +915,25 @@ fn recipe_digest(
         hex.push_str(&format!("{byte:02x}"));
     }
     return hex;
+}
+
+/// Removes a failed build's staging tree unless the build completed and moved
+/// it into place.
+struct StagingCleanup
+{
+    path: PathBuf,
+    armed: bool,
+}
+
+impl Drop for StagingCleanup
+{
+    fn drop(&mut self)
+    {
+        if self.armed
+        {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
 }
 
 /// Remove staging directories left by an interrupted build of this profile.
@@ -1660,6 +1686,33 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(!verify.ok);
         assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_failed_build_staging_tree_is_removed()
+    {
+        let root = fixture();
+        let staging = deployment_directory(&root, "p").join(".building-test");
+        fs::create_dir_all(&staging).expect("staging");
+        fs::write(staging.join("partial.bin"), b"partial").expect("partial");
+        {
+            let _cleanup = StagingCleanup {
+                path: staging.clone(),
+                armed: true,
+            };
+        }
+        assert!(!staging.exists(), "an armed guard removes the partial tree");
+
+        fs::create_dir_all(&staging).expect("staging again");
+        {
+            let mut cleanup = StagingCleanup {
+                path: staging.clone(),
+                armed: true,
+            };
+            cleanup.armed = false;
+        }
+        assert!(staging.exists(), "a successful build keeps its moved tree");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

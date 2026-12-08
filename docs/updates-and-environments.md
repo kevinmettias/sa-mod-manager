@@ -349,7 +349,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - An interrupted build is recoverable: a manifest written for a staging root
   that was never renamed into place is discarded and the build retries, and
   staging folders older than an hour are removed. The staging name includes the
-  process id, so a concurrent build never shares one.
+  process id, so a concurrent build never shares one. A build that fails
+  part-way (disk full, unreadable source) removes its own partial staging tree
+  immediately instead of waiting for the stale-folder sweep.
 - The manifest records the installed game-version record the environment was
   built against. If that record later changes (a game update), `environment
   status` reports `game_version_changed` and marks the environment `stale`, and

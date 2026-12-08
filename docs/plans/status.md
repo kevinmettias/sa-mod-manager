@@ -4983,6 +4983,10 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+A failed environment build now drops its partial staging tree immediately via
+an RAII guard (disarmed only after the successful rename), so a disk-full copy
+does not leave a large half-built directory; tested at the guard level.
+
 Environment builds report progress: `CowBuildProgress` (phase, files
 done/total) is passed through an optional callback, the UI shows it with a
 progress bar while the worker copies/clones, and a test asserts base, overlay
