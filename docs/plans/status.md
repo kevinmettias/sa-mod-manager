@@ -4842,6 +4842,13 @@ Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
 the vocabulary does.
 
+Save history now distinguishes capture providers: revisions record a
+`capture_provider` (default `save-file`; `runtime`, `emulator`, `input-lab` or
+`xvpe` for imported snapshots) and a provider-specific `capture_format`.
+`saves set import --provider/--format` sets them, so future runtime and emulator
+artifacts share the set/revision/object-store history while remaining
+distinguishable from file captures. No storage or restore semantics changed.
+
 December 7 review follow-up summary: every P0 and P1 source finding is
 addressed in code and tests — COW contract and opt-in isolation, game-process
 identity in recovery, process-aware locks, immutable update plans, batches

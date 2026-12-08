@@ -128,8 +128,12 @@ other managed session or game is running.
 
 `saves set import <set> <directory>` brings in a snapshot produced elsewhere —
 a runtime checkpoint, an emulator save state or a manual export — as a new
-revision with source `import` and an optional label/tags. This is the ingestion
-path future runtime integrations use; no game-specific event source is built in.
+revision with source `import` and an optional label/tags. `--provider
+runtime|emulator|input-lab|xvpe` (default `save-file`) and `--format NAME` record
+what produced the snapshot and its layout, so imported history stays
+distinguishable from file captures without a schema change. This is the
+ingestion path future runtime integrations use; no game-specific event source
+is built in.
 
 In the UI, Health → **Save sets and sessions** can create a set from the current
 live saves, bind a set to the selected profile, capture live saves into the

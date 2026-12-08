@@ -48,6 +48,13 @@ pub(crate) struct SaveSetRevision
     pub(crate) label: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) tags: Vec<String>,
+    /// What produced this revision: `save-file` for a live file capture, or a
+    /// future provider such as `runtime`, `emulator`, `input-lab` or `xvpe`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) capture_provider: Option<String>,
+    /// Provider-specific format (for example a runtime checkpoint layout).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) capture_format: Option<String>,
     pub(crate) roots: Vec<SaveRootManifest>,
     pub(crate) file_count: usize,
     pub(crate) total_bytes: u64,
@@ -609,6 +616,8 @@ fn revision_from_roots(
         parent,
         label: None,
         tags: Vec::new(),
+        capture_provider: Some("save-file".to_string()),
+        capture_format: None,
         roots: roots.to_vec(),
         file_count,
         total_bytes,
@@ -813,6 +822,11 @@ pub(crate) struct ImportSaveRevision<'a>
     pub(crate) source_label: &'a str,
     pub(crate) label: Option<&'a str>,
     pub(crate) tags: &'a [String],
+    /// What produced the snapshot: `save-file` by default, or a runtime,
+    /// emulator, input-lab or xvpe provider.
+    pub(crate) provider: Option<&'a str>,
+    /// Provider-specific format name, when the snapshot is not a plain save.
+    pub(crate) format: Option<&'a str>,
     pub(crate) make_active: bool,
 }
 
@@ -858,6 +872,19 @@ pub(crate) fn import_save_revision(
             revision.tags.push(tag.to_string());
         }
     }
+    revision.capture_provider = Some(
+        request
+            .provider
+            .map(str::trim)
+            .filter(|provider| !provider.is_empty())
+            .unwrap_or("save-file")
+            .to_string(),
+    );
+    revision.capture_format = request
+        .format
+        .map(str::trim)
+        .filter(|format| !format.is_empty())
+        .map(str::to_string);
     store_revision(
         request.game_root,
         request.save_set,
@@ -1422,11 +1449,15 @@ mod tests
             source_label: "runtime",
             label: Some("Before Mission 12"),
             tags: &["checkpoint".to_string()],
+            provider: Some("runtime"),
+            format: Some("mission-checkpoint"),
             make_active: true,
         })
         .expect("import");
         assert_eq!(imported.source, "runtime");
         assert_eq!(imported.label.as_deref(), Some("Before Mission 12"));
+        assert_eq!(imported.capture_provider.as_deref(), Some("runtime"));
+        assert_eq!(imported.capture_format.as_deref(), Some("mission-checkpoint"));
         let index = read_save_set_index(&root, "main").expect("index");
         assert_eq!(index.active.as_deref(), Some(imported.id.as_str()));
 

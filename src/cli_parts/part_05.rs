@@ -1449,6 +1449,8 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut reason = "manual capture".to_string();
     let mut label_text: Option<String> = None;
     let mut tags: Vec<String> = Vec::new();
+    let mut capture_provider: Option<String> = None;
+    let mut capture_format: Option<String> = None;
     let mut from_set: Option<String> = None;
     let mut revision: Option<String> = None;
     let mut from_live = false;
@@ -1486,6 +1488,18 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 tags.push(
                     iter.next()
                         .ok_or_else(|| usage_error("--tag needs text"))?,
+                );
+            }
+            "--provider" => {
+                capture_provider = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--provider needs a name"))?,
+                );
+            }
+            "--format" => {
+                capture_format = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--format needs a name"))?,
                 );
             }
             "--from-set" => {
@@ -1654,6 +1668,8 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 source_label: "import",
                 label: label_text.as_deref(),
                 tags: &tags,
+                provider: capture_provider.as_deref(),
+                format: capture_format.as_deref(),
                 make_active: !clear,
             })?;
             if json
