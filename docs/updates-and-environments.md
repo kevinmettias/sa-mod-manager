@@ -205,6 +205,12 @@ edits); both behave like apply for environment redeploy, refusing over drift.
 A batch whose plan included dependencies skips a dependent when its dependency
 failed or needed a manual download (`skipped-dependency-failed`).
 
+A batch rollback is itself journaled: it records `rollback-running` before the
+first restore and rewrites the batch after each item, so an interrupted
+rollback resumes with the items still marked `applied` instead of repeating or
+losing progress. Running it again on a completed `rolled-back` batch is a
+no-op.
+
 `update gc --keep N` keeps the newest N captured versions per mod and prunes
 older update plans/batches into the manager trash.
 

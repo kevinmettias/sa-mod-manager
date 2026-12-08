@@ -4783,6 +4783,12 @@ pending ones are untouched), the durable pending outline visible before
 mutation, recovery from a finished capture without recapture, and recovery from
 a failed materialize without inventing progress.
 
+Update-batch rollback is now resumable: the batch records `rollback-running`
+before the first restore and each item's result is written as it completes, so
+an interrupted rollback resumes with only the still-`applied` items; a completed
+rollback re-run is a no-op (tested by starting from `rollback-running` with one
+item already restored).
+
 Native deployment rollback now has the same table-driven interruption matrix:
 every durable journal prefix is replayed against a transaction that overwrites
 one file and creates another, including the window where a copy completed
