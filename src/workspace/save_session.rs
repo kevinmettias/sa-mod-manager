@@ -6,6 +6,18 @@ use super::save_sets::{
     materialize_revision, read_save_set_index, replace_root_from_manifest, revision_exists,
     write_save_set_index,
 };
+use super::transaction::{
+    lock_is_stale, lock_text, normalized_resource, overlapping_lock, parse_lock,
+    process_is_alive, resources_overlap,
+};
+
+/// The journal state a lock refers to, for staleness checks.
+fn session_state(root: &Path, session_id: &str) -> Option<String>
+{
+    return read_session(root, session_id)
+        .ok()
+        .map(|session| session.state);
+}
 
 /// One live save root captured before a managed session.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -191,138 +203,6 @@ fn new_session_id() -> String
     );
 }
 
-/// How long a lock whose session journal does not exist yet is trusted while
-/// its owning process is gone. The prepare stage (journaling pre-session saves)
-/// can be long; a live owner is never considered stale.
-const LOCK_GRACE_SECS: u64 = 600;
-
-#[derive(Debug)]
-struct LockRecord
-{
-    session_id: String,
-    game_root: Option<PathBuf>,
-    save_root: Option<PathBuf>,
-    pid: Option<u32>,
-    created_unix: Option<u64>,
-}
-
-fn lock_text(session_id: &str, game_root: Option<&Path>, save_root: Option<&Path>) -> String
-{
-    let mut text = format!(
-        "session={session_id}\npid={}\ncreated={}\n",
-        std::process::id(),
-        unix_now()
-    );
-    if let Some(root) = game_root
-    {
-        text.push_str(&format!("game_root={}\n", root.display()));
-    }
-    if let Some(root) = save_root
-    {
-        text.push_str(&format!("save_root={}\n", root.display()));
-    }
-    return text;
-}
-
-fn parse_lock(text: &str) -> LockRecord
-{
-    let fields: BTreeMap<&str, &str> = text
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(key, value)| (key.trim(), value.trim()))
-        .collect();
-    if let Some(session_id) = fields.get("session")
-    {
-        return LockRecord {
-            session_id: session_id.to_string(),
-            game_root: fields.get("game_root").map(PathBuf::from),
-            save_root: fields.get("save_root").map(PathBuf::from),
-            pid: fields.get("pid").and_then(|value| value.parse::<u32>().ok()),
-            created_unix: fields
-                .get("created")
-                .and_then(|value| value.parse::<u64>().ok()),
-        };
-    }
-    // Legacy formats: the main lock held only the session id; root locks held
-    // the session id and the owning game root on one line each.
-    let mut lines = text.lines();
-    let session_id = lines.next().map(str::trim).unwrap_or("").to_string();
-    let game_root = lines
-        .next()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
-    return LockRecord {
-        session_id,
-        game_root,
-        save_root: None,
-        pid: None,
-        created_unix: None,
-    };
-}
-
-#[cfg(windows)]
-fn process_is_alive(pid: u32) -> bool
-{
-    use std::ffi::c_void;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system"
-    {
-        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
-        fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
-        fn CloseHandle(handle: *mut c_void) -> i32;
-    }
-
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
-    const STILL_ACTIVE: u32 = 259;
-    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-    if handle.is_null()
-    {
-        return false;
-    }
-    let mut code = 0u32;
-    let read = unsafe { GetExitCodeProcess(handle, &mut code) };
-    unsafe
-    {
-        CloseHandle(handle);
-    }
-    return read != 0 && code == STILL_ACTIVE;
-}
-
-#[cfg(not(windows))]
-fn process_is_alive(_pid: u32) -> bool
-{
-    return false;
-}
-
-/// A lock is stale when its session is finalized, or when its journal does not
-/// exist yet and its owning process is gone past the grace period. A live owner
-/// in the prepare stage (lock acquired, journal not yet written) is never
-/// stale, which closes the acquisition race.
-fn lock_is_stale(session_game_root: &Path, record: &LockRecord) -> bool
-{
-    if record.session_id.is_empty()
-    {
-        return true;
-    }
-    if let Ok(session) = read_session(session_game_root, &record.session_id)
-    {
-        return session.state == "finalized";
-    }
-    if let Some(pid) = record.pid
-        && process_is_alive(pid)
-    {
-        return false;
-    }
-    return match record.created_unix
-    {
-        Some(created) => unix_now().saturating_sub(created) > LOCK_GRACE_SECS,
-        None => true,
-    };
-}
-
-/// An exclusive advisory lock for managed save sessions.
 pub(crate) struct SaveSessionLock
 {
     path: PathBuf,
@@ -355,7 +235,7 @@ impl SaveSessionLock
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
                     let existing = fs::read_to_string(&path).unwrap_or_default();
                     let record = parse_lock(&existing);
-                    if lock_is_stale(game_root, &record) && attempt == 0
+                    if lock_is_stale(game_root, &record, session_state) && attempt == 0
                     {
                         fs::remove_file(&path)?;
                         continue;
@@ -426,66 +306,6 @@ fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
     return lock_dir.join(format!("{}.lock", &hash[..16]));
 }
 
-/// Canonical, case-folded form of a path for overlap checks.
-fn normalized_root(path: &Path) -> String
-{
-    let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    return canonical
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .trim_end_matches('/')
-        .to_ascii_lowercase();
-}
-
-/// True when one root contains the other (or they are equal). Equality alone is
-/// insufficient: a session on a parent directory and one on a child directory
-/// write the same files.
-fn roots_overlap(left: &str, right: &str) -> bool
-{
-    return left == right
-        || left.starts_with(&format!("{right}/"))
-        || right.starts_with(&format!("{left}/"));
-}
-
-/// A live lock in `lock_dir` whose save root overlaps `root`.
-fn overlapping_root_lock(
-    lock_dir: &Path,
-    root: &Path,
-) -> Option<(PathBuf, String)>
-{
-    let entries = fs::read_dir(lock_dir).ok()?;
-    let current = normalized_root(root);
-    for entry in entries.flatten()
-    {
-        let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("lock")
-        {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
-        let record = parse_lock(&text);
-        let Some(other_root) = record.save_root.as_deref() else {
-            continue;
-        };
-        let Some(other_game_root) = record.game_root.as_deref() else {
-            continue;
-        };
-        if !roots_overlap(&current, &normalized_root(other_root))
-        {
-            continue;
-        }
-        if lock_is_stale(other_game_root, &record)
-        {
-            continue;
-        }
-        return Some((other_root.to_path_buf(), record.session_id));
-    }
-    return None;
-}
-
 #[derive(Debug)]
 pub(crate) struct SaveRootLocks
 {
@@ -510,10 +330,10 @@ impl SaveRootLocks
         let mut accepted: Vec<String> = Vec::new();
         for root in roots
         {
-            let current = normalized_root(root.path);
+            let current = normalized_resource(root.path);
             if let Some(conflict) = accepted
                 .iter()
-                .find(|other| roots_overlap(&current, other))
+                .find(|other| resources_overlap(&current, other))
             {
                 return Err(AppError::Usage(format!(
                     "save roots `{}` and `{}` overlap; one session cannot manage nested \
@@ -522,7 +342,7 @@ impl SaveRootLocks
                     conflict
                 )));
             }
-            if let Some((other, session)) = overlapping_root_lock(lock_dir, root.path)
+            if let Some((other, session)) = overlapping_lock(lock_dir, root.path, &session_state)
             {
                 return Err(AppError::Usage(format!(
                     "save root `{}` overlaps `{}` held by managed session `{session}`; finish \
@@ -560,7 +380,7 @@ impl SaveRootLocks
                         let existing = fs::read_to_string(&path).unwrap_or_default();
                         let record = parse_lock(&existing);
                         let session_root = record.game_root.as_deref().unwrap_or(game_root);
-                        if lock_is_stale(session_root, &record) && attempt == 0
+                        if lock_is_stale(session_root, &record, session_state) && attempt == 0
                         {
                             fs::remove_file(&path)?;
                             continue;
@@ -2001,44 +1821,6 @@ mod tests
             "the partial restore is not captured as game progress"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
-    }
-
-    #[test]
-    fn a_live_owner_is_not_stale_before_its_journal_exists()
-    {
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-lock-stale-{}-{}",
-            std::process::id(),
-            unix_now()
-        ));
-        let live = LockRecord {
-            session_id: "s".to_string(),
-            game_root: Some(root.clone()),
-            save_root: None,
-            pid: Some(std::process::id()),
-            created_unix: Some(0),
-        };
-        assert!(
-            !lock_is_stale(&root, &live),
-            "a live owner in the prepare stage must keep its lock"
-        );
-        let dead = LockRecord {
-            session_id: "s".to_string(),
-            game_root: Some(root.clone()),
-            save_root: None,
-            pid: Some(u32::MAX - 1),
-            created_unix: Some(0),
-        };
-        assert!(lock_is_stale(&root, &dead), "a dead owner past grace is stale");
-        let recent = LockRecord {
-            created_unix: Some(unix_now()),
-            ..dead
-        };
-        assert!(
-            !lock_is_stale(&root, &recent),
-            "a dead owner inside the grace window is still trusted"
-        );
-        fs::remove_dir_all(&root).ok();
     }
 
     #[test]

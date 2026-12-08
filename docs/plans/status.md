@@ -4824,7 +4824,13 @@ The shared recoverable transaction state machine is designed in
 existing per-system journals and durable states, a proposed `transaction`
 module (typed journal, process-aware lock set, staged recovery), an incremental
 conversion order starting with the lock set and update batches, and the
-interruption test matrix. It changes no on-disk schema. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
+interruption test matrix. It changes no on-disk schema.
+
+Step 1 is implemented: `src/workspace/transaction.rs` now owns the durable lock
+record, legacy-aware parsing, process-alive check, journal-aware staleness and
+resource-overlap detection, with save sessions as the first consumer passing a
+journal-state lookup. Behavior and lock formats are unchanged; the lock tests
+moved with the code. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
 snapshot measured with `report gate` and `preflight` (0 blockers on every real
 profile; plan-reproduction numbers remain the 2026-12-03 fixture sweep). Tests
 849 unit + 80 smoke.

@@ -60,8 +60,12 @@ covered by tests, so they are the stable base to extract.
 
 ## Incremental extraction order
 
-1. Move the lock implementation into the module and make save sessions its
-   first consumer (no behavior change).
+1. **[done]** Move the lock implementation into `src/workspace/transaction.rs`
+   and make save sessions its first consumer (no behavior change): the durable
+   lock record, parse (including legacy formats), process-alive check,
+   journal-aware staleness, and resource-overlap checks live there now, with
+   their tests. Save sessions pass a journal-state lookup so the module has no
+   dependency on the save-session implementation.
 2. Add `Journal<T>` and convert update batches, which already write before
    mutation and after every item.
 3. Convert save sessions (the most state-rich) and add the table-driven

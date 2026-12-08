@@ -54,6 +54,7 @@ mod update_config;
 mod update_detect;
 mod update_gc;
 mod update_history;
+mod transaction;
 mod update_provider;
 mod vfs_engine;
 mod vfs_plan;
