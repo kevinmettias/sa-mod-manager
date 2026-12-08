@@ -140,16 +140,43 @@ pub(crate) fn collect_experiment_record(
         mods,
         digest: String::new(),
     };
-    let mut canonical = serde_json::to_value(&record)
-        .map_err(|err| AppError::Tool(format!("serialize experiment record: {err}")))?;
-    if let Some(object) = canonical.as_object_mut()
-    {
-        object.remove("digest");
-    }
+    record.digest = experiment_digest(&record)?;
+    return Ok(record);
+}
+
+/// The digest covers only identity-bearing fields: adapter, profile manifest
+/// hash, environment inputs, save provenance and mod source hashes. Timestamps,
+/// machine paths and the manager version are excluded so two machines with the
+/// same environment produce the same digest.
+fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "adapter": record.adapter,
+        "profile_manifest_hash": record.profile_manifest_hash,
+        "environment": {
+            "mode": record.environment.mode,
+            "built": record.environment.built,
+            "stale": record.environment.stale,
+            "game_version_changed": record.environment.game_version_changed,
+            "write_isolated": record.environment.write_isolated,
+            "recipe_sha256": record.environment.recipe_sha256,
+            "game_version": record.environment.game_version,
+        },
+        "save_set": record.save_set.as_ref().map(|set| serde_json::json!({
+            "name": set.name,
+            "active_revision": set.active_revision,
+            "capture_provider": set.capture_provider,
+            "capture_format": set.capture_format,
+        })),
+        "mods": record.mods.iter().map(|entry| serde_json::json!({
+            "id": entry.id,
+            "enabled": entry.enabled,
+            "source_tree_sha256": entry.source_tree_sha256,
+        })).collect::<Vec<_>>(),
+    });
     let canonical = serde_json::to_string(&canonical)
         .map_err(|err| AppError::Tool(format!("serialize experiment digest: {err}")))?;
-    record.digest = sha256_bytes(canonical.as_bytes());
-    return Ok(record);
+    return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
 /// Write the record as JSON (default: `.sa-mod-manager/experiments/`).
@@ -242,6 +269,22 @@ mod tests
         );
         assert_eq!(first.environment.mode, "native");
         assert!(first.digest.starts_with("sha256:"));
+        let mut same = first.clone();
+        same.generated_unix += 3600;
+        same.game_root = "D:\\other-install".to_string();
+        same.manager_version = "9.9.9".to_string();
+        assert_eq!(
+            experiment_digest(&same).expect("digest"),
+            first.digest,
+            "timestamps, paths and the manager version do not change identity"
+        );
+        let mut changed = first.clone();
+        changed.mods[0].source_tree_sha256 = Some("sha256:different".to_string());
+        assert_ne!(
+            experiment_digest(&changed).expect("digest"),
+            first.digest,
+            "a different mod source changes the digest"
+        );
         let export = export_experiment(&root, "p", None).expect("export");
         assert!(Path::new(&export.path).is_file());
         let stored: serde_json::Value = serde_json::from_str(

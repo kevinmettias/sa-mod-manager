@@ -4916,8 +4916,10 @@ writes one portable record tying together profile manifest identity, deployment
 mode, environment built/stale/isolation/recipe/game version, the bound save set
 with its active revision and capture provider (so runtime/emulator/input-lab
 imports are named), each mod's imported source hash, the manager version, and a
-SHA-256 digest over the canonical record. Tested for identity collection,
-export, and digest presence.
+SHA-256 digest over the identity-bearing subset only (timestamps, machine
+paths and manager version excluded), so the same environment on another machine
+compares equal. Tested for identity collection, export, machine-independent
+digest and source-change sensitivity.
 
 Internal architecture is now guarded: `tests/architecture.rs` fails if engine
 modules (workspace/planning/parsing/model) import the UI or CLI, or if an
