@@ -4949,6 +4949,12 @@ docs no longer say a hardlink-based environment leaves the base untouched; they
 state that writable formats are copied, large assets are hardlinked by default
 (shared storage, not a write barrier), and `--copy` gives a full barrier.
 
+Environments now bind the installed game-version record they were built
+against; a later change flips `game_version_changed` and `stale` (only when
+both the built and current values exist, matching the mod-update rule), and the
+version is part of the recipe digest. Tested by rewriting the version record
+after a build.
+
 Environment builds now recover from their own interruption: the manifest is
 written before staging is renamed into place, so a crash in that window leaves
 a manifest with no root; a retry discards it instead of refusing forever, and

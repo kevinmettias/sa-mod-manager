@@ -2135,6 +2135,10 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("overlay files: {}", report.stats.overlay_files);
             println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
             println!("recipe: {}", report.recipe_sha256);
+            if let Some(version) = report.game_version.as_deref()
+            {
+                println!("game version: {version}");
+            }
             println!("manifest: {}", report.manifest_path);
             Ok(())
         }
@@ -2148,6 +2152,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("environment: {}", status.environment_root);
             println!("built: {}", status.built);
             println!("stale: {}", status.stale);
+            println!("game version changed: {}", status.game_version_changed);
             if let Some(manifest) = &status.manifest
             {
                 println!(

@@ -345,6 +345,11 @@ sa-mod-manager environment delete vanilla-fixes --yes
   that was never renamed into place is discarded and the build retries, and
   staging folders older than an hour are removed. The staging name includes the
   process id, so a concurrent build never shares one.
+- The manifest records the installed game-version record the environment was
+  built against. If that record later changes (a game update), `environment
+  status` reports `game_version_changed` and marks the environment `stale`, and
+  Play rebuilds it in environment mode. The version is also part of the recipe
+  digest.
 - In the UI, the Play tab's **Environment** section builds, verifies, launches
   and deletes the environment for the selected profile; its header states the
   hardlink limit.

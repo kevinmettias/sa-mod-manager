@@ -46,6 +46,11 @@ pub(crate) struct CowManifest
     /// `profile_manifest_hash` at build time; absent in older manifests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) profile_hash: Option<String>,
+    /// The installed game version record the environment was built against.
+    /// A later change marks the environment stale; absent in older manifests
+    /// and when no version has been recorded yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_version: Option<String>,
     /// True when the environment was built entirely from copies. Hardlinked
     /// base files share storage with the install, so an in-place write through
     /// the environment can reach the base; older manifests compute this from
@@ -70,6 +75,8 @@ pub(crate) struct CowBuildReport
     pub(crate) environment_root: String,
     pub(crate) manifest_path: String,
     pub(crate) recipe_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) game_version: Option<String>,
     pub(crate) stats: CowStats,
 }
 
@@ -104,8 +111,13 @@ pub(crate) struct CowStatus
 {
     pub(crate) profile: String,
     pub(crate) built: bool,
-    /// The profile changed since the environment was built.
+    /// The profile or installed game version changed since the environment was
+    /// built.
     pub(crate) stale: bool,
+    /// The installed game version record changed since the build (both values
+    /// present and different).
+    #[serde(default)]
+    pub(crate) game_version_changed: bool,
     pub(crate) environment_root: String,
     /// False when any base file is hardlinked: the environment is not a
     /// guaranteed write barrier for the install.
@@ -621,6 +633,7 @@ pub(crate) fn build_environment_with_options(
         environment_root: root.display().to_string(),
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
+        game_version: current_game_version(game_root),
         write_isolated: true,
         recipe_sha256: String::new(),
         base: Vec::new(),
@@ -748,6 +761,7 @@ pub(crate) fn build_environment_with_options(
     finalize_stats(&mut manifest);
     manifest.recipe_sha256 = recipe_digest(
         manifest.profile_hash.as_deref(),
+        manifest.game_version.as_deref(),
         &manifest.base,
         &manifest.overlay,
     );
@@ -761,6 +775,7 @@ pub(crate) fn build_environment_with_options(
         environment_root: root.display().to_string(),
         manifest_path: manifest_path.display().to_string(),
         recipe_sha256: manifest.recipe_sha256,
+        game_version: manifest.game_version,
         stats: manifest.stats,
     });
 }
@@ -773,6 +788,7 @@ pub(crate) fn build_environment_with_options(
 /// (link/clone/copy) and timestamps are deliberately excluded.
 fn recipe_digest(
     profile_hash: Option<&str>,
+    game_version: Option<&str>,
     base: &[CowEntry],
     overlay: &[CowEntry],
 ) -> String
@@ -781,6 +797,10 @@ fn recipe_digest(
     if let Some(hash) = profile_hash
     {
         rows.push(format!("profile\t{hash}"));
+    }
+    if let Some(version) = game_version
+    {
+        rows.push(format!("game\t{version}"));
     }
     for entry in base
     {
@@ -1166,6 +1186,26 @@ pub(crate) fn launch_environment(
     });
 }
 
+/// Identify the installed game version for the environment manifest. Only a
+/// change between two recorded values counts, matching the game-update rule
+/// used for mods.
+fn current_game_version(game_root: &Path) -> Option<String>
+{
+    let info = super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()?;
+    let mut key = format!("{}:{}:{}", info.adapter, info.variant, info.display);
+    if let Some(numeric) = info.numeric_version.as_deref()
+    {
+        key.push_str(&format!(":v{numeric}"));
+    }
+    if let Some(build) = info.build_id
+    {
+        key.push_str(&format!(":b{build}"));
+    }
+    return Some(key);
+}
+
 pub(crate) fn environment_status(
     game_root: &Path,
     profile_name: &str,
@@ -1174,7 +1214,7 @@ pub(crate) fn environment_status(
     let manifest = read_manifest(game_root, profile_name)?;
     // A manifest written before profile hashes were recorded cannot prove the
     // profile still matches, so it is stale until rebuilt once.
-    let stale = manifest
+    let profile_stale = manifest
         .as_ref()
         .map(|manifest| match manifest.profile_hash.as_deref()
         {
@@ -1184,6 +1224,18 @@ pub(crate) fn environment_status(
             None => true,
         })
         .unwrap_or(false);
+    let now_version = current_game_version(game_root);
+    let game_version_changed = manifest
+        .as_ref()
+        .and_then(|manifest| {
+            manifest
+                .game_version
+                .as_deref()
+                .zip(now_version.as_deref())
+                .map(|(built, current)| built != current)
+        })
+        .unwrap_or(false);
+    let stale = profile_stale || game_version_changed;
     let write_isolated = manifest
         .as_ref()
         .map(|manifest| manifest.write_isolated || manifest.stats.linked_base_files == 0)
@@ -1192,6 +1244,7 @@ pub(crate) fn environment_status(
         profile: profile_name.to_string(),
         built: manifest.is_some(),
         stale,
+        game_version_changed,
         environment_root: environment_root(game_root, profile_name)
             .display()
             .to_string(),
@@ -1328,18 +1381,63 @@ mod tests
         let mut reordered = first.clone();
         reordered.reverse();
         assert_eq!(
-            recipe_digest(Some("sha256:profile"), &[], &first),
-            recipe_digest(Some("sha256:profile"), &[], &reordered)
+            recipe_digest(Some("sha256:profile"), None, &[], &first),
+            recipe_digest(Some("sha256:profile"), None, &[], &reordered)
         );
         let changed = vec![entry("a.dat", "sha256:aa"), entry("b.dat", "sha256:cc")];
         assert_ne!(
-            recipe_digest(Some("sha256:profile"), &[], &first),
-            recipe_digest(Some("sha256:profile"), &[], &changed)
+            recipe_digest(Some("sha256:profile"), None, &[], &first),
+            recipe_digest(Some("sha256:profile"), None, &[], &changed)
         );
         assert_ne!(
-            recipe_digest(Some("sha256:profile"), &[], &first),
-            recipe_digest(Some("sha256:other"), &[], &first)
+            recipe_digest(Some("sha256:profile"), None, &[], &first),
+            recipe_digest(Some("sha256:other"), None, &[], &first)
         );
+        assert_ne!(
+            recipe_digest(Some("sha256:profile"), Some("gta-sa:sa-1.0:1.0 US"), &[], &first),
+            recipe_digest(Some("sha256:profile"), Some("gta-sa:sa-1.01:1.01 EU"), &[], &first)
+        );
+    }
+
+    fn write_version_record(root: &Path, display: &str)
+    {
+        let path = state_directory(root).join("game").join("version.json");
+        fs::create_dir_all(path.parent().expect("version parent")).expect("game dir");
+        fs::write(
+            &path,
+            format!(
+                r#"{{"version":1,"adapter":"gta-sa","variant":"sa-1.0","display":"{display}","detected_unix":1,"generation":1,"evidence":[]}}"#
+            ),
+        )
+        .expect("write version record");
+    }
+
+    #[test]
+    fn a_game_version_change_marks_the_environment_stale()
+    {
+        let root = fixture();
+        write_version_record(&root, "1.0 US");
+        let report = build_environment(&root, "p").expect("build");
+        let manifest = read_manifest(&root, "p")
+            .expect("read manifest")
+            .expect("manifest");
+        assert_eq!(
+            manifest.game_version.as_deref(),
+            Some("gta-sa:sa-1.0:1.0 US")
+        );
+        let status = environment_status(&root, "p").expect("status");
+        assert!(!status.stale);
+        assert!(!status.game_version_changed);
+
+        write_version_record(&root, "1.01 EU");
+        let status = environment_status(&root, "p").expect("status after update");
+        assert!(status.game_version_changed);
+        assert!(
+            status.stale,
+            "a game update invalidates the environment even with the same profile"
+        );
+        assert_eq!(report.profile, "p");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
