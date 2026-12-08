@@ -1,5 +1,6 @@
 ﻿mod adopt;
 mod asset_inspect;
+mod artifact_inspect;
 mod baseline;
 mod bootstrap;
 mod bootstrap_install;
@@ -63,6 +64,7 @@ mod update_provider;
 mod vfs_engine;
 mod vfs_plan;
 mod vfs_provider;
+mod package_browse;
 mod preflight;
 mod profile_bundle;
 mod profile_patch;
@@ -90,7 +92,10 @@ mod trash;
 mod wrap;
 
 pub(crate) use adopt::{AdoptReport, apply_adopt, collect_adopt_report};
-pub(crate) use asset_inspect::inspect_img_archive;
+pub(crate) use asset_inspect::{
+    extract_img_entry, inspect_img_archive, replace_img_entry,
+};
+pub(crate) use artifact_inspect::inspect_artifact;
 pub(crate) use profile_patch::{
     AddProfilePatch, PatchPreview, add_profile_patch, clear_profile_patches,
     export_profile_patches, import_profile_patches, list_profile_patches, merge_patch_document,
@@ -163,7 +168,7 @@ pub(crate) use dependencies::{
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
 pub(crate) use experiment::{
     collect_experiment_record, compare_experiment_files, export_experiment,
-    verify_experiment,
+    export_experiment_specification, verify_experiment,
 };
 pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
@@ -252,6 +257,7 @@ pub(crate) use update_gc::prune_update_state;
 pub(crate) use update_history::{
     ModVersionEntry, list_mod_versions, restore_mod_version,
 };
+pub(crate) use package_browse::browse_packages;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
@@ -282,7 +288,7 @@ pub(crate) use profiles::{
     set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };
-pub(crate) use save_inspect::inspect_save_file;
+pub(crate) use save_inspect::{inspect_save_file, open_save_document};
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     begin_save_session, end_save_session, list_sessions, preflight_save_session,

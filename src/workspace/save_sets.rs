@@ -36,6 +36,14 @@ pub(crate) struct LinkedArtifact
     pub(crate) provider: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
+    /// Whether the artifact passed its provider's format validation. Absent on
+    /// links recorded before validation existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) format_valid: Option<bool>,
+    /// Validation notes, including the explicit statement that an opaque
+    /// artifact was hashed but not interpreted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) format_notes: Vec<String>,
     pub(crate) path: String,
     pub(crate) sha256: String,
 }
@@ -1060,6 +1068,17 @@ pub(crate) fn link_save_artifact(
             path.display()
         )));
     }
+    let inspection = inspect_artifact(descriptor.kind, format, path)?;
+    if !inspection.valid
+    {
+        return Err(AppError::Usage(format!(
+            "{} artifact {} does not pass {} format validation: {}",
+            descriptor.kind,
+            path.display(),
+            inspection.format.as_deref().unwrap_or("its declared"),
+            inspection.notes.join("; ")
+        )));
+    }
     let sha256 = if path.is_dir()
     {
         hash_tree(path)?.tree_sha256
@@ -1070,10 +1089,9 @@ pub(crate) fn link_save_artifact(
     };
     let artifact = LinkedArtifact {
         provider: descriptor.kind.to_string(),
-        format: format
-            .map(str::trim)
-            .filter(|format| !format.is_empty())
-            .map(str::to_string),
+        format: inspection.format,
+        format_valid: Some(inspection.valid),
+        format_notes: inspection.notes,
         path: fs::canonicalize(path)
             .unwrap_or_else(|_| path.to_path_buf())
             .display()
@@ -1106,6 +1124,8 @@ pub(crate) fn link_save_artifact(
         // The artifact was re-recorded in place; keep one link with the new
         // content hash rather than refusing or duplicating it.
         existing.sha256 = artifact.sha256.clone();
+        existing.format_valid = artifact.format_valid;
+        existing.format_notes = artifact.format_notes.clone();
         existing.clone()
     }
     else
@@ -2144,6 +2164,84 @@ mod tests
             unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
                 .expect_err("already unlinked");
         assert!(format!("{again}").contains("has no"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn validates_declared_artifact_formats_before_linking()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let revision = read_save_set_index(&root, "main").expect("index").revisions[0]
+            .id
+            .clone();
+        let trace = root.join("run.toml");
+        fs::write(
+            &trace,
+            "profile = \"Gamepad\"\n[[arrivals]]\nat = { secs = 0, nanos = 1 }\n[arrivals.token]\nJump = {}\n",
+        )
+        .expect("trace");
+        let artifact = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("xvpe-input-trace"),
+            &trace,
+        )
+        .expect("valid trace");
+        assert_eq!(artifact.format_valid, Some(true));
+        assert!(artifact.format_notes.is_empty());
+        let stored = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(
+            stored.revisions[0].linked_artifacts[0].format.as_deref(),
+            Some("xvpe-input-trace")
+        );
+
+        let broken = root.join("broken.toml");
+        fs::write(
+            &broken,
+            "profile = \"Gamepad\"\n[[arrivals]]\nat = { secs = 2, nanos = 0 }\n[arrivals.token]\nJump = {}\n[[arrivals]]\nat = { secs = 1, nanos = 0 }\n[arrivals.token]\nFire = {}\n",
+        )
+        .expect("broken trace");
+        let error = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "input-lab",
+            Some("xvpe-input-trace"),
+            &broken,
+        )
+        .expect_err("backwards trace");
+        assert!(format!("{error}").contains("backwards"), "{error}");
+
+        let state = root.join("game.p2s");
+        fs::write(&state, vec![0u8; 64]).expect("state");
+        let artifact = link_save_artifact(
+            &root,
+            "main",
+            &revision,
+            "emulator",
+            None,
+            &state,
+        )
+        .expect("emulator state");
+        assert_eq!(artifact.format.as_deref(), Some("pcsx2-p2s"));
+        assert_eq!(artifact.format_valid, Some(true));
+        assert!(
+            artifact
+                .format_notes
+                .iter()
+                .any(|note| note.contains("opaque machine state")),
+            "{:?}",
+            artifact.format_notes
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

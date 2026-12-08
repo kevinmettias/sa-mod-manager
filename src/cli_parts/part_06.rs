@@ -555,6 +555,12 @@ const ASSETS_SAMPLE: usize = 50;
 
 fn handle_experiment_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    if arguments.first().map(String::as_str) == Some("spec")
+    {
+        return handle_experiment_spec_command(
+            arguments.into_iter().skip(1).collect(),
+        );
+    }
     if arguments.first().map(String::as_str) == Some("verify")
     {
         return handle_experiment_verify_command(
@@ -653,6 +659,82 @@ fn handle_experiment_command(arguments: Vec<String>) -> Result<(), AppError>
         );
     }
     println!("mods: {}", report.record.mods.len());
+    return Ok(());
+}
+
+fn handle_experiment_spec_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut game_root = default_game_root_path();
+    let mut output: Option<PathBuf> = None;
+    let mut profile: Option<String> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" =>
+            {
+                output = Some(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--output needs a path"))?,
+                ));
+            }
+            GAME_FLAG =>
+            {
+                game_root = PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?,
+                );
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if profile.is_some()
+                {
+                    return Err(usage_error("experiment spec takes one profile"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    let report =
+        export_experiment_specification(&game_root, &profile, output.as_deref())?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    let specification = &report.specification;
+    println!("experiment specification: {}", report.path);
+    println!("digest: {}", specification.digest);
+    println!(
+        "profile: {} environment: {} (recipe {}, game version {})",
+        specification.profile,
+        specification.environment.mode,
+        specification.environment.recipe_sha256.as_deref().unwrap_or("missing"),
+        specification.environment.game_version.as_deref().unwrap_or("unrecorded")
+    );
+    println!(
+        "mods: {}; save selection: {}",
+        specification.mods.len(),
+        specification
+            .save
+            .as_ref()
+            .map(|save| format!(
+                "{} revision {}",
+                save.name,
+                save.revision.as_deref().unwrap_or("(none)")
+            ))
+            .unwrap_or_else(|| "(none)".to_string())
+    );
     return Ok(());
 }
 
@@ -766,8 +848,112 @@ fn handle_experiment_compare_command(arguments: Vec<String>) -> Result<(), AppEr
     return Ok(());
 }
 
+fn handle_package_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("package needs a subcommand; try `package browse`"))?;
+    if subcommand != "browse"
+    {
+        return Err(usage_error(&format!(
+            "unknown package subcommand `{subcommand}`; expected browse"
+        )));
+    }
+    let mut game_root = default_game_root_path();
+    let mut query: Option<String> = None;
+    let mut json = false;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--query" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--query requires text"));
+                };
+                query = Some(value);
+            }
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    let report = browse_packages(&game_root, query.as_deref())?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "packages: {} of {} imported{}",
+        report.matched,
+        report.available,
+        report
+            .query
+            .as_deref()
+            .map(|query| format!(" matching `{query}`"))
+            .unwrap_or_default()
+    );
+    for entry in &report.entries
+    {
+        println!(
+            "  {:<28} {:<12} {}{}",
+            entry.id,
+            entry.release_version.as_deref().unwrap_or("-"),
+            entry
+                .source
+                .as_ref()
+                .map(|source| format!(
+                    "{} {}{}",
+                    source.kind,
+                    if source.confirmed { "" } else { "(unconfirmed) " },
+                    source.page_url.as_deref().unwrap_or("")
+                ))
+                .unwrap_or_else(|| "no source".to_string()),
+            entry
+                .update
+                .as_ref()
+                .map(|update| format!(
+                    " — update {} ({})",
+                    update.latest_version, update.status
+                ))
+                .unwrap_or_default()
+        );
+        if !entry.profiles.is_empty()
+        {
+            println!("    profiles: {}", entry.profiles.join(", "));
+        }
+    }
+    return Ok(());
+}
+
 fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    if let Some(first) = arguments.first()
+    {
+        if first == "extract"
+        {
+            return handle_asset_extract_command(
+                arguments.into_iter().skip(1).collect(),
+            );
+        }
+        if first == "replace" || first == "add"
+        {
+            return handle_asset_replace_command(
+                arguments.into_iter().skip(1).collect(),
+            );
+        }
+    }
     let mut iter = arguments.into_iter();
     let subcommand = iter
         .next()
@@ -856,6 +1042,149 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         );
     }
+    return Ok(());
+}
+
+fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut entry: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("asset extract --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_none()
+                {
+                    path = Some(PathBuf::from(other));
+                }
+                else if entry.is_none()
+                {
+                    entry = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "asset extract takes an IMG path and one entry name",
+                    ));
+                }
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset extract needs an IMG path"))?;
+    let entry = entry.ok_or_else(|| usage_error("asset extract needs an entry name"))?;
+    let output =
+        output.ok_or_else(|| usage_error("asset extract needs --output <new-file>"))?;
+    let report = extract_img_entry(&path, &entry, &output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "extracted {} from {} to {} ({} bytes, {})",
+        report.entry,
+        report.source,
+        report.output,
+        report.bytes,
+        report.sha256
+    );
+    return Ok(());
+}
+
+fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut entry: Option<String> = None;
+    let mut payload: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--payload" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("asset replace --payload requires a path"));
+                };
+                payload = Some(PathBuf::from(value));
+            }
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("asset replace --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_none()
+                {
+                    path = Some(PathBuf::from(other));
+                }
+                else if entry.is_none()
+                {
+                    entry = Some(other.to_string());
+                }
+                else
+                {
+                    return Err(usage_error(
+                        "asset replace takes an IMG path and one entry name",
+                    ));
+                }
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("asset replace needs an IMG path"))?;
+    let entry = entry.ok_or_else(|| usage_error("asset replace needs an entry name"))?;
+    let payload =
+        payload.ok_or_else(|| usage_error("asset replace needs --payload <file>"))?;
+    let output =
+        output.ok_or_else(|| usage_error("asset replace needs --output <new-file>"))?;
+    let report = replace_img_entry(&path, &entry, &payload, &output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "{} {} in a derived archive: {} -> {}",
+        if report.replaced { "replaced" } else { "added" },
+        report.entry,
+        report.source,
+        report.output
+    );
+    println!(
+        "entries: {}; payload: {} bytes in {} sector(s), {}",
+        report.entries,
+        report.payload_bytes,
+        report.sectors,
+        report.payload_sha256
+    );
     return Ok(());
 }
 

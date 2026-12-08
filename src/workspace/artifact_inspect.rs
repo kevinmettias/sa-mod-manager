@@ -1,0 +1,708 @@
+//! Format-aware inspection of linked experiment artifacts.
+//!
+//! A linked artifact is evidence only if its bytes are what its provider and
+//! format claim. This module validates the two formats the manager currently
+//! understands:
+//!
+//! - an Input Lab / XVPE capture trace, in the canonical XVPE
+//!   `xvpe-trainer-capture::InputTrace` shape (`profile`, `arrivals`, optional
+//!   `sticks`, `triggers`, `pointers`, `clicks`) as TOML or JSON. The canonical
+//!   crate is an application crate in the XVPE workspace and is not published,
+//!   so the manager validates the documented wire shape rather than linking it;
+//! - an emulator save state, identified by its declared format or extension,
+//!   with structural bounds. The manager never claims to parse a third-party
+//!   machine-state layout it has no contract for.
+//!
+//! Anything else is an opaque artifact: hashed and allowed, with a note that no
+//! format validation was performed. A declared format that fails validation is
+//! refused, so an artifact cannot quietly claim to be a trace it is not.
+
+use crate::prelude::*;
+
+/// A trace larger than this is refused before parsing; the bound is a resource
+/// guard, not a claim about how long a legitimate session may be.
+const MAX_TRACE_BYTES: u64 = 64 * 1024 * 1024;
+/// An emulator state larger than this is reported, not parsed.
+const MAX_EMULATOR_STATE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct InputTraceSummary
+{
+    pub(crate) profile: String,
+    pub(crate) arrivals: usize,
+    pub(crate) sticks: usize,
+    pub(crate) triggers: usize,
+    pub(crate) pointers: usize,
+    pub(crate) clicks: usize,
+    /// Wall span of the last stamped event, when any event carries a stamp.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) duration_millis: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct EmulatorStateSummary
+{
+    pub(crate) bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) container: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ArtifactInspection
+{
+    pub(crate) path: String,
+    pub(crate) provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<String>,
+    /// `input-trace`, `emulator-state`, `opaque` or `directory`.
+    pub(crate) kind: String,
+    pub(crate) valid: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) trace: Option<InputTraceSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) emulator: Option<EmulatorStateSummary>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+fn normalized(value: Option<&str>) -> Option<String>
+{
+    return value
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
+}
+
+fn trace_format(format: Option<&str>) -> bool
+{
+    return matches!(
+        format,
+        Some("input-trace" | "xvpe-input-trace" | "trainer-trace" | "input-trace-toml"
+            | "input-trace-json")
+    );
+}
+
+fn duration_nanos(value: &serde_json::Value) -> Option<u128>
+{
+    if let Some(object) = value.as_object()
+    {
+        let secs = object.get("secs")?.as_u64()?;
+        let nanos = object
+            .get("nanos")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
+        if nanos >= 1_000_000_000
+        {
+            return None;
+        }
+        return Some(u128::from(secs) * 1_000_000_000 + u128::from(nanos));
+    }
+    // A bare integer is accepted as nanoseconds; XVPE's own serializer writes
+    // the `{secs, nanos}` table, and the note below records the leniency.
+    if let Some(nanos) = value.as_u64()
+    {
+        return Some(u128::from(nanos));
+    }
+    return None;
+}
+
+fn profile_label(value: &serde_json::Value) -> Option<String>
+{
+    if let Some(name) = value.as_str()
+    {
+        return Some(name.to_string());
+    }
+    let object = value.as_object()?;
+    let key = object.keys().next()?;
+    return Some(key.clone());
+}
+
+fn check_trace_stamp(
+    value: &serde_json::Value,
+    label: &str,
+    latest: &mut Option<u128>,
+    notes: &mut Vec<String>,
+) -> bool
+{
+    let Some(stamp) = duration_nanos(value) else
+    {
+        notes.push(format!("{label} has a missing or malformed `at` stamp"));
+        return false;
+    };
+    if let Some(previous) = *latest
+        && stamp < previous
+    {
+        notes.push(format!(
+            "{label} stamp goes backwards; a replayable trace must be chronological within a stream"
+        ));
+        return false;
+    }
+    *latest = Some(stamp);
+    return true;
+}
+
+fn validate_trace_value(
+    value: &serde_json::Value,
+    notes: &mut Vec<String>,
+) -> Option<InputTraceSummary>
+{
+    let object = value.as_object()?;
+    let profile = object.get("profile").and_then(profile_label)?;
+    let arrivals = object.get("arrivals")?.as_array()?;
+    let mut arrival_latest = None;
+    let mut stick_latest = None;
+    let mut trigger_latest = None;
+    let mut pointer_latest = None;
+    let mut click_latest = None;
+    for (index, arrival) in arrivals.iter().enumerate()
+    {
+        let Some(arrival) = arrival.as_object() else
+        {
+            notes.push(format!("arrival {index} is not a table"));
+            return None;
+        };
+        if !arrival.contains_key("token")
+        {
+            notes.push(format!("arrival {index} has no token"));
+            return None;
+        }
+        if !arrival.get("at").is_some_and(|stamp| {
+            check_trace_stamp(
+                stamp,
+                &format!("arrival {index}"),
+                &mut arrival_latest,
+                notes,
+            )
+        })
+        {
+            return None;
+        }
+    }
+
+    let samples = |name: &str| {
+        return object
+            .get(name)
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+    };
+    for (index, sample) in samples("sticks").iter().enumerate()
+    {
+        let Some(sample) = sample.as_object() else
+        {
+            notes.push(format!("stick sample {index} is not a table"));
+            return None;
+        };
+        let side_ok = sample.get("side").is_some_and(|side| {
+            side.as_str().is_some() || side.as_object().is_some_and(|object| object.len() == 1)
+        });
+        let axis = |name: &str| {
+            sample
+                .get(name)
+                .and_then(serde_json::Value::as_f64)
+                .filter(|value| value.is_finite() && (-1.0..=1.0).contains(value))
+        };
+        if !side_ok || axis("horizontal").is_none() || axis("vertical").is_none()
+        {
+            notes.push(format!(
+                "stick sample {index} has an invalid side or an axis outside -1..=1"
+            ));
+            return None;
+        }
+        if !sample
+            .get("at")
+            .is_some_and(|stamp| {
+                check_trace_stamp(
+                    stamp,
+                    &format!("stick sample {index}"),
+                    &mut stick_latest,
+                    notes,
+                )
+            })
+        {
+            return None;
+        }
+    }
+    for (index, sample) in samples("triggers").iter().enumerate()
+    {
+        let Some(sample) = sample.as_object() else
+        {
+            notes.push(format!("trigger sample {index} is not a table"));
+            return None;
+        };
+        let trigger_ok = sample.get("trigger").is_some_and(|trigger| {
+            trigger.as_str().is_some()
+                || trigger
+                    .as_object()
+                    .is_some_and(|object| object.len() == 1)
+        });
+        let depth_ok = sample
+            .get("depth")
+            .and_then(serde_json::Value::as_f64)
+            .is_some_and(|depth| depth.is_finite() && (0.0..=1.0).contains(&depth));
+        if !trigger_ok || !depth_ok
+        {
+            notes.push(format!(
+                "trigger sample {index} has an invalid trigger or a depth outside 0..=1"
+            ));
+            return None;
+        }
+        if !sample
+            .get("at")
+            .is_some_and(|stamp| {
+                check_trace_stamp(
+                    stamp,
+                    &format!("trigger sample {index}"),
+                    &mut trigger_latest,
+                    notes,
+                )
+            })
+        {
+            return None;
+        }
+    }
+    for (index, sample) in samples("pointers").iter().enumerate()
+    {
+        let Some(sample) = sample.as_object() else
+        {
+            notes.push(format!("pointer sample {index} is not a table"));
+            return None;
+        };
+        let finite = |name: &str| {
+            sample
+                .get(name)
+                .and_then(serde_json::Value::as_f64)
+                .is_some_and(f64::is_finite)
+        };
+        if !finite("x") || !finite("y")
+        {
+            notes.push(format!("pointer sample {index} has a non-finite position"));
+            return None;
+        }
+        if !sample
+            .get("at")
+            .is_some_and(|stamp| {
+                check_trace_stamp(
+                    stamp,
+                    &format!("pointer sample {index}"),
+                    &mut pointer_latest,
+                    notes,
+                )
+            })
+        {
+            return None;
+        }
+    }
+    for (index, click) in samples("clicks").iter().enumerate()
+    {
+        let payload = click
+            .as_object()
+            .and_then(|object| object.values().next())
+            .and_then(serde_json::Value::as_object)
+            .or_else(|| click.as_object());
+        let Some(payload) = payload else
+        {
+            notes.push(format!("click {index} is not a table or a tagged variant"));
+            return None;
+        };
+        if !payload
+            .get("at")
+            .is_some_and(|stamp| {
+                check_trace_stamp(
+                    stamp,
+                    &format!("click {index}"),
+                    &mut click_latest,
+                    notes,
+                )
+            })
+        {
+            return None;
+        }
+    }
+    let latest_nanos = [
+        arrival_latest,
+        stick_latest,
+        trigger_latest,
+        pointer_latest,
+        click_latest,
+    ]
+    .into_iter()
+    .flatten()
+    .max();
+    let duration_millis = latest_nanos.map(|nanos| (nanos / 1_000_000) as u64);
+    return Some(InputTraceSummary {
+        profile,
+        arrivals: arrivals.len(),
+        sticks: samples("sticks").len(),
+        triggers: samples("triggers").len(),
+        pointers: samples("pointers").len(),
+        clicks: samples("clicks").len(),
+        duration_millis,
+    });
+}
+
+fn parse_trace(
+    text: &[u8],
+    notes: &mut Vec<String>,
+) -> (Option<InputTraceSummary>, bool)
+{
+    let trimmed = text
+        .iter()
+        .copied()
+        .skip_while(u8::is_ascii_whitespace)
+        .collect::<Vec<_>>();
+    let parsed = (|| -> Option<serde_json::Value> {
+        return if trimmed.first() == Some(&b'{')
+        {
+            serde_json::from_slice(text)
+                .map_err(|err| {
+                    notes.push(format!("trace JSON does not parse: {err}"));
+                })
+                .ok()
+        }
+        else
+        {
+            let text = std::str::from_utf8(text)
+                .map_err(|err| {
+                    notes.push(format!("trace TOML is not UTF-8: {err}"));
+                })
+                .ok()?;
+            let value: toml::Value = toml::from_str(text)
+                .map_err(|err| {
+                    notes.push(format!("trace TOML does not parse: {err}"));
+                })
+                .ok()?;
+            serde_json::to_value(value)
+                .map_err(|err| {
+                    notes.push(format!("trace TOML cannot be inspected: {err}"));
+                })
+                .ok()
+        };
+    })();
+    let Some(value) = parsed
+    else
+    {
+        return (None, false);
+    };
+    let looks_like = value.as_object().is_some_and(|object| {
+        object.contains_key("profile") && object.contains_key("arrivals")
+    });
+    let summary = validate_trace_value(&value, notes);
+    return (summary, looks_like);
+}
+
+fn emulator_format_from_extension(path: &Path) -> Option<String>
+{
+    let extension = path
+        .extension()
+        .and_then(OsStr::to_str)?
+        .to_ascii_lowercase();
+    return match extension.as_str()
+    {
+        "p2s" => Some("pcsx2-p2s".to_string()),
+        "sav" | "state" => Some("generic-savestate".to_string()),
+        "ppst" => Some("ppsspp-ppst".to_string()),
+        "dmp" => Some("generic-dump".to_string()),
+        _ => None,
+    };
+}
+
+fn container_name(path: &Path) -> Option<String>
+{
+    let mut header = [0u8; 4];
+    let mut file = fs::File::open(path).ok()?;
+    use std::io::Read;
+    let read = file.read(&mut header).ok()?;
+    let header = &header[..read];
+    if header.starts_with(&[0x1f, 0x8b])
+    {
+        return Some("gzip".to_string());
+    }
+    if header.starts_with(b"PK\x03\x04")
+    {
+        return Some("zip".to_string());
+    }
+    if header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+    {
+        return Some("zstd".to_string());
+    }
+    return None;
+}
+
+fn inspect_emulator(
+    path: &Path,
+    declared: Option<&str>,
+    notes: &mut Vec<String>,
+) -> (Option<String>, bool, Option<EmulatorStateSummary>)
+{
+    let metadata = match fs::metadata(path)
+    {
+        Ok(metadata) => metadata,
+        Err(err) =>
+        {
+            notes.push(format!("cannot read emulator state metadata: {err}"));
+            return (None, false, None);
+        }
+    };
+    if !metadata.is_file()
+    {
+        notes.push("emulator state is not a regular file".to_string());
+        return (None, false, None);
+    }
+    let bytes = metadata.len();
+    if bytes == 0
+    {
+        notes.push("emulator state is empty".to_string());
+        return (None, false, None);
+    }
+    if bytes > MAX_EMULATOR_STATE_BYTES
+    {
+        notes.push(format!(
+            "emulator state is {bytes} bytes, above the {MAX_EMULATOR_STATE_BYTES}-byte inspection bound"
+        ));
+        return (None, false, None);
+    }
+    let inferred = emulator_format_from_extension(path);
+    let format = declared
+        .map(str::to_string)
+        .or_else(|| inferred.clone());
+    if declared.is_some() && inferred.is_some() && declared != inferred.as_deref()
+    {
+        notes.push(format!(
+            "declared format `{}` does not match the `{}` extension; storing the declared format",
+            declared.unwrap_or_default(),
+            inferred.unwrap_or_default()
+        ));
+    }
+    let container = container_name(path);
+    notes.push(
+        "emulator state is opaque machine state; the manager records its identity and format but does not interpret or restore it"
+            .to_string(),
+    );
+    return (format, true, Some(EmulatorStateSummary { bytes, container }));
+}
+
+/// Validate an artifact without modifying or copying it.
+pub(crate) fn inspect_artifact(
+    provider: &str,
+    declared_format: Option<&str>,
+    path: &Path,
+) -> Result<ArtifactInspection, AppError>
+{
+    let provider = provider.trim().to_ascii_lowercase();
+    let declared = normalized(declared_format);
+    let mut notes = Vec::new();
+    let mut format = declared.clone();
+    let mut kind = "opaque".to_string();
+    let mut valid = true;
+    let mut trace = None;
+    let mut emulator = None;
+
+    if path.is_dir()
+    {
+        kind = "directory".to_string();
+        notes.push("directory artifact: hashed as a tree, not format-validated".to_string());
+    }
+    else if provider == "emulator"
+    {
+        kind = "emulator-state".to_string();
+        let (format_used, state_valid, summary) =
+            inspect_emulator(path, declared.as_deref(), &mut notes);
+        format = format_used;
+        valid &= state_valid;
+        emulator = summary;
+    }
+    else if provider == "input-lab" || provider == "xvpe"
+    {
+        let extension_trace = path
+            .extension()
+            .and_then(OsStr::to_str)
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("toml")
+                    || extension.eq_ignore_ascii_case("json")
+            });
+        let must_be_trace = trace_format(declared.as_deref());
+        let inspect_as_trace = must_be_trace || (declared.is_none() && extension_trace);
+        let metadata = fs::metadata(path)?;
+        if metadata.len() > MAX_TRACE_BYTES
+        {
+            if must_be_trace
+            {
+                notes.push(format!(
+                    "input trace is {} bytes, above the {MAX_TRACE_BYTES}-byte bound",
+                    metadata.len()
+                ));
+                valid = false;
+            }
+            else
+            {
+                notes.push(format!(
+                    "artifact is {} bytes, too large to inspect as an input trace",
+                    metadata.len()
+                ));
+            }
+        }
+        else if inspect_as_trace
+        {
+            let bytes = fs::read(path)
+                .with_context(|| format!("read input trace {}", path.display()))?;
+            let mut trace_notes = Vec::new();
+            let (summary, looks_like) = parse_trace(&bytes, &mut trace_notes);
+            if summary.is_some()
+            {
+                kind = "input-trace".to_string();
+                format = Some(
+                    declared
+                        .clone()
+                        .unwrap_or_else(|| "xvpe-input-trace".to_string()),
+                );
+                trace = summary;
+                notes.extend(trace_notes);
+            }
+            else if must_be_trace || looks_like
+            {
+                valid = false;
+                notes.extend(trace_notes);
+                notes.push(format!(
+                    "declared {} trace does not match the canonical InputTrace contract",
+                    declared.as_deref().unwrap_or("input")
+                ));
+            }
+            else
+            {
+                notes.extend(trace_notes);
+                notes.push(
+                    "artifact is not structured as an InputTrace; treating it as an opaque recording"
+                        .to_string(),
+                );
+            }
+        }
+        else
+        {
+            notes.push(format!(
+                "artifact is linked as provider `{provider}` with format `{}`; no format validation was applied",
+                declared.as_deref().unwrap_or("unspecified")
+            ));
+        }
+    }
+    else
+    {
+        notes.push(format!(
+            "no format validator for provider `{provider}`; the artifact is hashed and stored as evidence only"
+        ));
+    }
+    return Ok(ArtifactInspection {
+        path: path.display().to_string(),
+        provider,
+        format,
+        kind,
+        valid,
+        trace,
+        emulator,
+        notes,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-artifact-inspect-{}-{}-{name}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("fixture");
+        return root;
+    }
+
+    const TRACE_TOML: &str = r#"
+profile = "Gamepad"
+
+[[arrivals]]
+at = { secs = 0, nanos = 100_000_000 }
+
+[arrivals.token]
+Jump = {}
+phase = "pressed"
+origin = "observed"
+
+[[arrivals]]
+at = { secs = 1, nanos = 0 }
+
+[arrivals.token]
+Fire = {}
+
+[[sticks]]
+side = "Left"
+horizontal = 0.5
+vertical = 0.0
+at = { secs = 0, nanos = 500_000_000 }
+"#;
+
+    #[test]
+    fn validates_a_canonical_trace_and_rejects_a_broken_one()
+    {
+        let root = fixture("trace");
+        let path = root.join("run.toml");
+        fs::write(&path, TRACE_TOML).expect("trace");
+        let report = inspect_artifact("input-lab", None, &path).expect("inspect");
+        assert!(report.valid, "{:?}", report.notes);
+        assert_eq!(report.kind, "input-trace", "{:?}", report.notes);
+        let trace = report.trace.expect("summary");
+        assert_eq!(trace.profile, "Gamepad");
+        assert_eq!(trace.arrivals, 2);
+        assert_eq!(trace.sticks, 1);
+        assert_eq!(trace.duration_millis, Some(1000));
+
+        let backwards = TRACE_TOML.replace("secs = 1, nanos = 0", "secs = 0, nanos = 0");
+        fs::write(&path, backwards).expect("backwards");
+        let report = inspect_artifact("input-lab", Some("xvpe-input-trace"), &path)
+            .expect("inspect");
+        assert!(!report.valid);
+        assert!(report.notes.iter().any(|note| note.contains("backwards")));
+
+        let out_of_range = TRACE_TOML.replace("horizontal = 0.5", "horizontal = 4.0");
+        fs::write(&path, out_of_range).expect("out of range");
+        let report = inspect_artifact("input-lab", None, &path).expect("inspect");
+        assert!(!report.valid);
+        assert!(report.notes.iter().any(|note| note.contains("outside -1..=1")));
+
+        let opaque = root.join("legacy.json");
+        fs::write(&opaque, br#"{"events":[]}"#).expect("legacy");
+        let report = inspect_artifact("input-lab", None, &opaque).expect("inspect");
+        assert!(report.valid, "an existing opaque recording is still evidence");
+        assert_eq!(report.kind, "opaque");
+        assert!(report.notes.iter().any(|note| note.contains("opaque")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn validates_emulator_state_identity_without_interpreting_it()
+    {
+        let root = fixture("state");
+        let path = root.join("game.p2s");
+        fs::write(&path, vec![0u8; 128]).expect("state");
+        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+        assert!(report.valid);
+        assert_eq!(report.kind, "emulator-state");
+        assert_eq!(report.format.as_deref(), Some("pcsx2-p2s"));
+        let state = report.emulator.expect("state");
+        assert_eq!(state.bytes, 128);
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.contains("does not interpret"))
+        );
+
+        let empty = root.join("empty.sav");
+        fs::write(&empty, b"").expect("empty");
+        let report = inspect_artifact("emulator", Some("generic-savestate"), &empty)
+            .expect("inspect");
+        assert!(!report.valid);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

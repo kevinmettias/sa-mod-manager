@@ -42,6 +42,99 @@ pub(crate) struct ExperimentSaveMetadata
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentAttempt
+{
+    pub(crate) revision: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) label: Option<String>,
+    pub(crate) captured_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) provider: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentSession
+{
+    pub(crate) session_id: String,
+    pub(crate) state: String,
+    pub(crate) backend: String,
+    pub(crate) save_set: String,
+    pub(crate) revision: String,
+    pub(crate) started_unix: u64,
+    pub(crate) updated_unix: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) game_pid: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) game_exit_code: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) result_revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) result_changed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) result_added: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) result_removed: Option<usize>,
+}
+
+/// The observed execution of the environment: a managed save session, not the
+/// environment specification that was requested.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentExecution
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) session: Option<ExperimentSession>,
+}
+
+/// The environment inputs an experiment requests, without observations such as
+/// built/stale state or a detected game-version change.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentEnvironmentInputs
+{
+    pub(crate) mode: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) recipe_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) game_version: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentSaveSelection
+{
+    pub(crate) name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) linked_artifacts: Vec<ExperimentArtifact>,
+}
+
+/// An experiment specification is what the operator asks to run: the profile,
+/// the environment inputs it requires, the save revision and artifacts it names,
+/// and the mod sources it expects. It is separate from the environment record
+/// (observed state) and from the execution record (a session that ran).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ExperimentSpecification
+{
+    pub(crate) version: u32,
+    pub(crate) generated_unix: u64,
+    pub(crate) profile: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) profile_manifest_hash: Option<String>,
+    pub(crate) environment: ExperimentEnvironmentInputs,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save: Option<ExperimentSaveSelection>,
+    pub(crate) mods: Vec<ExperimentMod>,
+    /// SHA-256 over the specification without this field.
+    pub(crate) digest: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ExperimentSpecificationReport
+{
+    pub(crate) path: String,
+    pub(crate) specification: ExperimentSpecification,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSet
 {
     pub(crate) name: String,
@@ -55,6 +148,9 @@ pub(crate) struct ExperimentSaveSet
     /// paths stay with the owning tool).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) linked_artifacts: Vec<ExperimentArtifact>,
+    /// Labelled revisions in the set, as experiment attempts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) attempts: Vec<ExperimentAttempt>,
     /// Semantic GTA SA save state for the active revision, when available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) save: Option<ExperimentSaveMetadata>,
@@ -89,6 +185,10 @@ pub(crate) struct ExperimentRecord
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) profile_manifest_hash: Option<String>,
     pub(crate) environment: ExperimentEnvironment,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) specification: Option<ExperimentSpecification>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) execution: Option<ExperimentExecution>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) save_set: Option<ExperimentSaveSet>,
     pub(crate) mods: Vec<ExperimentMod>,
@@ -148,12 +248,30 @@ pub(crate) fn collect_experiment_record(
                 money: metadata.money,
                 missions: metadata.missions,
             });
+        let mut attempts = index
+            .as_ref()
+            .map(|index| {
+                index
+                    .revisions
+                    .iter()
+                    .filter(|revision| revision.label.is_some())
+                    .map(|revision| ExperimentAttempt {
+                        revision: revision.id.clone(),
+                        label: revision.label.clone(),
+                        captured_unix: revision.captured_unix,
+                        provider: revision.capture_provider.clone(),
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        attempts.sort_by_key(|attempt| attempt.captured_unix);
         return ExperimentSaveSet {
             name,
             active_revision,
             capture_provider: revision.and_then(|revision| revision.capture_provider.clone()),
             capture_format: revision.and_then(|revision| revision.capture_format.clone()),
             linked_artifacts,
+            attempts,
             save,
         };
     });
@@ -193,12 +311,94 @@ pub(crate) fn collect_experiment_record(
             recipe_sha256: manifest.map(|manifest| manifest.recipe_sha256.clone()),
             game_version: manifest.and_then(|manifest| manifest.game_version.clone()),
         },
+        specification: None,
+        execution: collect_experiment_execution(game_root, profile_name),
         save_set,
         mods,
         digest: String::new(),
     };
+    let mut specification = ExperimentSpecification {
+        version: 1,
+        generated_unix: record.generated_unix,
+        profile: record.profile.clone(),
+        profile_manifest_hash: record.profile_manifest_hash.clone(),
+        environment: ExperimentEnvironmentInputs {
+            mode: record.environment.mode.clone(),
+            recipe_sha256: record.environment.recipe_sha256.clone(),
+            game_version: record.environment.game_version.clone(),
+        },
+        save: record.save_set.as_ref().map(|set| ExperimentSaveSelection {
+            name: set.name.clone(),
+            revision: set.active_revision.clone(),
+            linked_artifacts: set.linked_artifacts.clone(),
+        }),
+        mods: record.mods.clone(),
+        digest: String::new(),
+    };
+    specification.digest = experiment_specification_digest(&specification)?;
+    record.specification = Some(specification);
     record.digest = experiment_digest(&record)?;
     return Ok(record);
+}
+
+fn collect_experiment_execution(
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<ExperimentExecution>
+{
+    let session = list_sessions(game_root)
+        .into_iter()
+        .filter(|session| session.profile == profile_name)
+        .max_by_key(|session| session.updated_unix)?;
+    return Some(ExperimentExecution {
+        session: Some(ExperimentSession {
+            session_id: session.session_id,
+            state: session.state,
+            backend: session.backend,
+            save_set: session.save_set,
+            revision: session.revision,
+            started_unix: session.started_unix,
+            updated_unix: session.updated_unix,
+            game_pid: session.game_pid,
+            game_exit_code: session.game_exit_code,
+            result_revision: session.result_revision,
+            result_changed: session.result_diff.as_ref().map(|diff| diff.changed),
+            result_added: session.result_diff.as_ref().map(|diff| diff.added),
+            result_removed: session.result_diff.as_ref().map(|diff| diff.removed),
+        }),
+    });
+}
+
+fn experiment_specification_digest(
+    specification: &ExperimentSpecification,
+) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "profile": specification.profile,
+        "profile_manifest_hash": specification.profile_manifest_hash,
+        "environment": {
+            "mode": specification.environment.mode,
+            "recipe_sha256": specification.environment.recipe_sha256,
+            "game_version": specification.environment.game_version,
+        },
+        "save": specification.save.as_ref().map(|save| serde_json::json!({
+            "name": save.name,
+            "revision": save.revision,
+            "linked_artifacts": save.linked_artifacts.iter().map(|artifact| serde_json::json!({
+                "provider": artifact.provider,
+                "format": artifact.format,
+                "sha256": artifact.sha256,
+            })).collect::<Vec<_>>(),
+        })),
+        "mods": specification.mods.iter().map(|entry| serde_json::json!({
+            "id": entry.id,
+            "enabled": entry.enabled,
+            "source_tree_sha256": entry.source_tree_sha256,
+        })).collect::<Vec<_>>(),
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize experiment specification: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
 }
 
 /// The digest covers only identity-bearing fields: adapter, profile manifest
@@ -314,6 +514,12 @@ fn compare_records(
     if expected.environment.recipe_sha256 != actual.environment.recipe_sha256
     {
         notes.push("environment recipe differs".to_string());
+    }
+    if let (Some(expected), Some(actual)) =
+        (&expected.specification, &actual.specification)
+        && expected.digest != actual.digest
+    {
+        notes.push("experiment specification differs".to_string());
     }
     if expected.environment.game_version != actual.environment.game_version
     {
@@ -512,6 +718,49 @@ pub(crate) fn export_experiment(
     });
 }
 
+/// The specification alone: what the experiment asks to run, without observed
+/// built/stale state or a session that happens to have run.
+pub(crate) fn collect_experiment_specification(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<ExperimentSpecification, AppError>
+{
+    let record = collect_experiment_record(game_root, profile_name)?;
+    return record
+        .specification
+        .ok_or_else(|| AppError::Tool("experiment specification was not collected".to_string()));
+}
+
+/// Write the specification as JSON (default: `.sa-mod-manager/experiments/`).
+pub(crate) fn export_experiment_specification(
+    game_root: &Path,
+    profile_name: &str,
+    output: Option<&Path>,
+) -> Result<ExperimentSpecificationReport, AppError>
+{
+    let specification = collect_experiment_specification(game_root, profile_name)?;
+    let path = output.map(Path::to_path_buf).unwrap_or_else(|| {
+        state_directory(game_root)
+            .join("experiments")
+            .join(format!(
+                "{}-spec-{}.json",
+                safe_name(profile_name),
+                unix_now()
+            ))
+    });
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(&specification)
+        .map_err(|err| AppError::Tool(format!("serialize experiment specification: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(ExperimentSpecificationReport {
+        path: path.display().to_string(),
+        specification,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -572,6 +821,39 @@ mod tests
         );
         assert_eq!(first.environment.mode, "native");
         assert!(first.digest.starts_with("sha256:"));
+        let specification = first.specification.as_ref().expect("specification");
+        assert_eq!(specification.profile, "p");
+        assert_eq!(specification.environment.mode, "native");
+        assert_eq!(specification.mods.len(), 1);
+        assert!(specification.digest.starts_with("sha256:"));
+        let mut specification_same = specification.clone();
+        specification_same.generated_unix += 3600;
+        assert_eq!(
+            experiment_specification_digest(&specification_same).expect("spec digest"),
+            specification.digest,
+            "the specification digest covers inputs, not when it was written"
+        );
+        let mut specification_changed = specification.clone();
+        specification_changed.mods[0].source_tree_sha256 =
+            Some("sha256:different".to_string());
+        assert_ne!(
+            experiment_specification_digest(&specification_changed).expect("spec digest"),
+            specification.digest
+        );
+        let spec_export =
+            export_experiment_specification(&root, "p", Some(&root.join("spec.json")))
+                .expect("export specification");
+        assert!(Path::new(&spec_export.path).is_file());
+        let stored_spec: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(&spec_export.path).expect("read spec"),
+        )
+        .expect("valid spec json");
+        assert_eq!(
+            stored_spec
+                .get("digest")
+                .and_then(serde_json::Value::as_str),
+            Some(specification.digest.as_str())
+        );
         let mut same = first.clone();
         same.generated_unix += 3600;
         same.game_root = "D:\\other-install".to_string();

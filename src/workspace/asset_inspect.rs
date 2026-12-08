@@ -1,12 +1,18 @@
-//! Read-only inspection of GTA SA IMG archives (`VER2`).
+//! Inspection and derived transformations of GTA SA IMG archives (`VER2`).
 //!
 //! The archive begins with the ASCII magic `VER2`, an entry count, then one
 //! 32-byte directory entry per file: sector offset, streaming sectors, archive
-//! sectors and a 24-byte name. Data is addressed in 2048-byte sectors. Nothing
-//! here writes: editing archives stays a manual OpenIV/IMG-tool step.
+//! sectors and a 24-byte name. Data is addressed in 2048-byte sectors.
+//!
+//! Transformations write a *derived* archive and never the source: entries are
+//! re-addressed into a freshly laid-out data area, untouched data is copied
+//! verbatim, the replacement payload is padded to whole sectors, and the result
+//! is reopened and checked (directory, bounds, target bytes) before it is
+//! reported.
 
 use crate::prelude::*;
-use std::io::{Read, Seek, SeekFrom};
+use super::content_identity::sha256_bytes;
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 
 const SECTOR_BYTES: u64 = 2048;
 const VER2_MAGIC: &[u8; 4] = b"VER2";
@@ -14,6 +20,7 @@ const ENTRY_BYTES: usize = 32;
 const NAME_BYTES: usize = 24;
 /// Bound the directory read so a corrupt count cannot allocate unbounded memory.
 const MAX_ENTRIES: u32 = 1_000_000;
+const COPY_BUFFER_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ImgEntry
@@ -166,6 +173,587 @@ pub(crate) fn inspect_img_archive(
     });
 }
 
+#[derive(Clone, Debug)]
+struct DirectoryEntry
+{
+    raw: [u8; ENTRY_BYTES],
+    name: String,
+    offset_sectors: u32,
+    streaming_sectors: u16,
+    archive_sectors: u16,
+}
+
+impl DirectoryEntry
+{
+    fn sectors(&self) -> u64
+    {
+        return if self.archive_sectors == 0
+        {
+            u64::from(self.streaming_sectors)
+        }
+        else
+        {
+            u64::from(self.archive_sectors)
+        };
+    }
+
+    fn bytes(&self) -> u64
+    {
+        return self.sectors().saturating_mul(SECTOR_BYTES);
+    }
+
+    fn data_offset(&self) -> u64
+    {
+        return u64::from(self.offset_sectors).saturating_mul(SECTOR_BYTES);
+    }
+}
+
+fn read_directory(path: &Path) -> Result<(u64, Vec<DirectoryEntry>), AppError>
+{
+    let mut file = fs::File::open(path)
+        .with_context(|| format!("open IMG {}", path.display()))?;
+    let file_bytes = file
+        .metadata()
+        .with_context(|| format!("metadata {}", path.display()))?
+        .len();
+    let mut header = [0u8; 8];
+    file.read_exact(&mut header)
+        .with_context(|| format!("read IMG header {}", path.display()))?;
+    if &header[..4] != VER2_MAGIC
+    {
+        return Err(AppError::Usage(format!(
+            "{} is not a VER2 IMG archive; only VER2 directories can be transformed here",
+            path.display()
+        )));
+    }
+    let entries = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+    if entries > MAX_ENTRIES
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} declares {entries} entries, above the safety cap",
+            path.display()
+        )));
+    }
+    let directory_bytes = u64::from(entries)
+        .checked_mul(ENTRY_BYTES as u64)
+        .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
+    if directory_bytes > file_bytes.saturating_sub(8)
+    {
+        return Err(AppError::Usage(format!(
+            "IMG {} declares {entries} entries but the file is too small for its directory",
+            path.display()
+        )));
+    }
+    file.seek(SeekFrom::Start(8))?;
+    let mut directory = vec![0u8; directory_bytes as usize];
+    file.read_exact(&mut directory)
+        .with_context(|| format!("read IMG directory {}", path.display()))?;
+    let mut parsed = Vec::with_capacity(entries as usize);
+    for index in 0..entries as usize
+    {
+        let start = index * ENTRY_BYTES;
+        let mut raw = [0u8; ENTRY_BYTES];
+        raw.copy_from_slice(&directory[start..start + ENTRY_BYTES]);
+        let offset_sectors = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+        let streaming_sectors = u16::from_le_bytes([raw[4], raw[5]]);
+        let archive_sectors = u16::from_le_bytes([raw[6], raw[7]]);
+        let entry = DirectoryEntry {
+            name: padded_name(&raw[8..8 + NAME_BYTES]),
+            offset_sectors,
+            streaming_sectors,
+            archive_sectors,
+            raw,
+        };
+        let end = entry
+            .data_offset()
+            .saturating_add(entry.bytes());
+        if end > file_bytes
+        {
+            return Err(AppError::Usage(format!(
+                "IMG {} entry `{}` points outside the archive ({} > {file_bytes}); refusing to transform a corrupt directory",
+                path.display(),
+                entry.name,
+                end
+            )));
+        }
+        parsed.push(entry);
+    }
+    return Ok((file_bytes, parsed));
+}
+
+fn validate_new_name(name: &str) -> Result<(), AppError>
+{
+    if name.trim().is_empty()
+    {
+        return Err(AppError::Usage(
+            "IMG entry name cannot be empty".to_string(),
+        ));
+    }
+    if name.len() > NAME_BYTES - 1
+    {
+        return Err(AppError::Usage(format!(
+            "IMG entry name is {} bytes; the directory field holds at most {}",
+            name.len(),
+            NAME_BYTES - 1
+        )));
+    }
+    if !name.is_ascii()
+        || name.chars().any(|character| {
+            character.is_control() || matches!(character, '/' | '\\' | ':')
+        })
+    {
+        return Err(AppError::Usage(format!(
+            "IMG entry name {name:?} is not a plain ASCII file name"
+        )));
+    }
+    return Ok(());
+}
+
+fn find_entry<'a>(
+    entries: &'a [DirectoryEntry],
+    name: &str,
+) -> Result<Option<&'a DirectoryEntry>, AppError>
+{
+    let wanted = name.to_ascii_lowercase();
+    let matches = entries
+        .iter()
+        .filter(|entry| entry.name.to_ascii_lowercase() == wanted)
+        .collect::<Vec<_>>();
+    return match matches.as_slice()
+    {
+        [] => Ok(None),
+        [entry] => Ok(Some(*entry)),
+        _ =>
+        {
+            Err(AppError::Usage(format!(
+                "IMG directory contains more than one entry named `{name}`; refusing an ambiguous transform"
+            )))
+        }
+    };
+}
+
+fn copy_range(
+    source: &mut fs::File,
+    output: &mut impl Write,
+    offset: u64,
+    bytes: u64,
+) -> Result<(), AppError>
+{
+    source.seek(SeekFrom::Start(offset))?;
+    let mut remaining = bytes;
+    let mut buffer = vec![0u8; COPY_BUFFER_BYTES.min(bytes.max(1) as usize)];
+    while remaining > 0
+    {
+        let take = remaining.min(buffer.len() as u64) as usize;
+        source.read_exact(&mut buffer[..take])?;
+        output.write_all(&buffer[..take])?;
+        remaining -= take as u64;
+    }
+    return Ok(());
+}
+
+fn new_output_path(source: &Path, output: &Path) -> Result<PathBuf, AppError>
+{
+    if output.exists()
+    {
+        return Err(AppError::Usage(format!(
+            "derived IMG output already exists: {}; refusing to overwrite it",
+            output.display()
+        )));
+    }
+    let parent = output.parent().ok_or_else(|| {
+        AppError::Usage(format!(
+            "derived IMG output has no parent directory: {}",
+            output.display()
+        ))
+    })?;
+    if !parent.is_dir()
+    {
+        return Err(AppError::Usage(format!(
+            "derived IMG output directory does not exist: {}",
+            parent.display()
+        )));
+    }
+    let source_canonical = fs::canonicalize(source).unwrap_or_else(|_| source.to_path_buf());
+    let name = output.file_name().ok_or_else(|| {
+        AppError::Usage(format!(
+            "derived IMG output has no file name: {}",
+            output.display()
+        ))
+    })?;
+    let absolute = fs::canonicalize(parent)
+        .map(|parent| parent.join(name))
+        .map_err(|err| {
+            AppError::Usage(format!(
+                "resolve derived IMG directory {}: {err}",
+                parent.display()
+            ))
+        })?;
+    if absolute == source_canonical
+    {
+        return Err(AppError::Usage(format!(
+            "refusing to write a derived IMG over its source {}",
+            source.display()
+        )));
+    }
+    return Ok(absolute);
+}
+
+fn temporary_sibling(output: &Path) -> PathBuf
+{
+    let name = output
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("image");
+    return output.with_file_name(format!(
+        ".{name}.tmp-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+}
+
+/// What an IMG transformation changed, with identities for both sides.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImgTransformReport
+{
+    pub(crate) source: String,
+    pub(crate) output: String,
+    pub(crate) source_sha256: String,
+    pub(crate) output_sha256: String,
+    pub(crate) entry: String,
+    pub(crate) replaced: bool,
+    pub(crate) entries: u32,
+    pub(crate) payload_bytes: u64,
+    pub(crate) payload_sha256: String,
+    pub(crate) sectors: u16,
+}
+
+/// Add or replace one entry in a derived `VER2` archive. `payload` is copied
+/// from the caller's file and padded to whole sectors. The source archive is
+/// never written, and every untouched entry is hashed before and after the
+/// transform to prove it was preserved.
+pub(crate) fn replace_img_entry(
+    source: &Path,
+    entry_name: &str,
+    payload: &Path,
+    output: &Path,
+) -> Result<ImgTransformReport, AppError>
+{
+    let (_, entries) = read_directory(source)?;
+    let existing = find_entry(&entries, entry_name)?;
+    let replaced = existing.is_some();
+    let name = existing
+        .map(|entry| entry.name.clone())
+        .unwrap_or_else(|| entry_name.to_string());
+    if !replaced
+    {
+        validate_new_name(&name)?;
+    }
+    let payload_bytes = fs::read(payload)
+        .with_context(|| format!("read IMG replacement payload {}", payload.display()))?;
+    if payload_bytes.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "IMG replacement payload {} is empty",
+            payload.display()
+        )));
+    }
+    let sectors = payload_bytes
+        .len()
+        .div_ceil(SECTOR_BYTES as usize);
+    let sectors = u16::try_from(sectors).map_err(|_| {
+        AppError::Usage(format!(
+            "IMG replacement payload is {sectors} sectors, above the 65535-sector entry limit"
+        ))
+    })?;
+    let payload_sha256 = sha256_bytes(&payload_bytes);
+    let output = new_output_path(source, output)?;
+    let source_sha256 = sha256_file(source)?;
+    let temporary = temporary_sibling(&output);
+    let result = (|| -> Result<(), AppError> {
+        let mut source_file = fs::File::open(source)?;
+        let output_file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .with_context(|| format!("create derived IMG {}", temporary.display()))?;
+        let mut writer = BufWriter::new(output_file);
+        let count = entries.len() + usize::from(!replaced);
+        let directory_bytes = 8usize
+            .checked_add(count * ENTRY_BYTES)
+            .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
+        let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
+        let mut directory = Vec::with_capacity(count * ENTRY_BYTES);
+        let mut cursor = data_start_sectors;
+        let mut replacement_written = false;
+        for entry in &entries
+        {
+            let is_target = entry.name.eq_ignore_ascii_case(&name);
+            if is_target && replaced
+            {
+                replacement_written = true;
+            }
+            let entry_sectors = if is_target && replaced
+            {
+                u64::from(sectors)
+            }
+            else
+            {
+                entry.sectors()
+            };
+            let offset = u32::try_from(cursor).map_err(|_| {
+                AppError::Usage(
+                    "derived IMG would exceed the 32-bit sector address space".to_string(),
+                )
+            })?;
+            cursor = cursor.checked_add(entry_sectors).ok_or_else(|| {
+                AppError::Usage("derived IMG size overflow".to_string())
+            })?;
+            let mut raw = entry.raw;
+            raw[..4].copy_from_slice(&offset.to_le_bytes());
+            if is_target && replaced
+            {
+                raw[4..6].copy_from_slice(&0u16.to_le_bytes());
+                raw[6..8].copy_from_slice(&sectors.to_le_bytes());
+            }
+            directory.extend_from_slice(&raw);
+        }
+        if !replaced
+        {
+            let offset = u32::try_from(cursor).map_err(|_| {
+                AppError::Usage(
+                    "derived IMG would exceed the 32-bit sector address space".to_string(),
+                )
+            })?;
+            cursor
+                .checked_add(u64::from(sectors))
+                .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
+            let mut raw = [0u8; ENTRY_BYTES];
+            raw[..4].copy_from_slice(&offset.to_le_bytes());
+            raw[4..6].copy_from_slice(&0u16.to_le_bytes());
+            raw[6..8].copy_from_slice(&sectors.to_le_bytes());
+            raw[8..8 + name.len()].copy_from_slice(name.as_bytes());
+            directory.extend_from_slice(&raw);
+        }
+        if replaced && !replacement_written
+        {
+            return Err(AppError::Tool(
+                "IMG target entry disappeared while laying out the derived directory"
+                    .to_string(),
+            ));
+        }
+        let count_u32 = u32::try_from(count).map_err(|_| {
+            AppError::Usage("derived IMG entry count exceeds 32 bits".to_string())
+        })?;
+        writer.write_all(VER2_MAGIC)?;
+        writer.write_all(&count_u32.to_le_bytes())?;
+        writer.write_all(&directory)?;
+        let data_start = data_start_sectors * SECTOR_BYTES;
+        let header_written = 8 + directory.len() as u64;
+        let mut padding = vec![0u8; (data_start - header_written) as usize];
+        writer.write_all(&padding)?;
+        padding.clear();
+        for entry in &entries
+        {
+            let is_target = entry.name.eq_ignore_ascii_case(&name);
+            if is_target && replaced
+            {
+                writer.write_all(&payload_bytes)?;
+                let pad = u64::from(sectors) * SECTOR_BYTES - payload_bytes.len() as u64;
+                let mut zeros = vec![0u8; pad as usize];
+                writer.write_all(&zeros)?;
+                zeros.clear();
+            }
+            else
+            {
+                copy_range(
+                    &mut source_file,
+                    &mut writer,
+                    entry.data_offset(),
+                    entry.bytes(),
+                )?;
+            }
+        }
+        if !replaced
+        {
+            writer.write_all(&payload_bytes)?;
+            let pad = u64::from(sectors) * SECTOR_BYTES - payload_bytes.len() as u64;
+            writer.write_all(&vec![0u8; pad as usize])?;
+        }
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+        return Ok(());
+    })();
+    if let Err(err) = result
+    {
+        let _ = fs::remove_file(&temporary);
+        return Err(err);
+    }
+    fs::rename(&temporary, &output).with_context(|| {
+        format!(
+            "publish derived IMG {} to {}",
+            temporary.display(),
+            output.display()
+        )
+    })?;
+    if sha256_file(source)? != source_sha256
+    {
+        return Err(AppError::Tool(format!(
+            "source IMG {} changed during the transform; the source was not written by this operation",
+            source.display()
+        )));
+    }
+
+    // Independent verification: reopen the derived directory, check bounds and
+    // names, compare the target's bytes, and hash every untouched entry against
+    // the corresponding range in the source.
+    let (_, derived_entries) = read_directory(&output)?;
+    if derived_entries.len() != entries.len() + usize::from(!replaced)
+    {
+        return Err(AppError::Tool(
+            "derived IMG directory count does not match the expected layout".to_string(),
+        ));
+    }
+    let Some(target) = find_entry(&derived_entries, &name)? else
+    {
+        return Err(AppError::Tool(
+            "derived IMG is missing the transformed entry".to_string(),
+        ));
+    };
+    let target_bytes = read_entry_bytes(&output, target)?;
+    if target_bytes.len() != usize::from(sectors) * SECTOR_BYTES as usize
+        || &target_bytes[..payload_bytes.len()] != payload_bytes.as_slice()
+        || target_bytes[payload_bytes.len()..].iter().any(|byte| *byte != 0)
+    {
+        return Err(AppError::Tool(
+            "derived IMG target entry does not contain the replacement payload".to_string(),
+        ));
+    }
+    for (before, after) in entries.iter().zip(derived_entries.iter())
+    {
+        if after.name.eq_ignore_ascii_case(&name)
+        {
+            continue;
+        }
+        if before.name != after.name
+            || before.sectors() != after.sectors()
+            || entry_range_sha256(source, before)? != entry_range_sha256(&output, after)?
+        {
+            return Err(AppError::Tool(format!(
+                "derived IMG did not preserve entry `{}`",
+                before.name
+            )));
+        }
+    }
+    return Ok(ImgTransformReport {
+        source: source.display().to_string(),
+        output: output.display().to_string(),
+        source_sha256,
+        output_sha256: sha256_file(&output)?,
+        entry: name,
+        replaced,
+        entries: derived_entries.len() as u32,
+        payload_bytes: payload_bytes.len() as u64,
+        payload_sha256,
+        sectors,
+    });
+}
+
+fn read_entry_bytes(path: &Path, entry: &DirectoryEntry) -> Result<Vec<u8>, AppError>
+{
+    let mut file = fs::File::open(path)?;
+    file.seek(SeekFrom::Start(entry.data_offset()))?;
+    let mut bytes = vec![0u8; entry.bytes() as usize];
+    file.read_exact(&mut bytes)?;
+    return Ok(bytes);
+}
+
+fn entry_range_sha256(path: &Path, entry: &DirectoryEntry) -> Result<String, AppError>
+{
+    let mut file = fs::File::open(path)?;
+    file.seek(SeekFrom::Start(entry.data_offset()))?;
+    let mut hasher = sha2::Sha256::new();
+    use sha2::Digest;
+    let mut remaining = entry.bytes();
+    let mut buffer = vec![0u8; COPY_BUFFER_BYTES.min(remaining.max(1) as usize)];
+    while remaining > 0
+    {
+        let take = remaining.min(buffer.len() as u64) as usize;
+        file.read_exact(&mut buffer[..take])?;
+        hasher.update(&buffer[..take]);
+        remaining -= take as u64;
+    }
+    return Ok(format!("sha256:{}", hex_lower(&hasher.finalize())));
+}
+
+fn hex_lower(bytes: &[u8]) -> String
+{
+    return bytes
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+}
+
+/// Extracted entry identity and bytes.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ImgEntryReport
+{
+    pub(crate) source: String,
+    pub(crate) output: String,
+    pub(crate) entry: String,
+    pub(crate) bytes: u64,
+    pub(crate) sha256: String,
+}
+
+/// Extract one entry to a derived file. The archive's sector padding is
+/// preserved because `VER2` does not record an unpadded length.
+pub(crate) fn extract_img_entry(
+    source: &Path,
+    entry_name: &str,
+    output: &Path,
+) -> Result<ImgEntryReport, AppError>
+{
+    let (_, entries) = read_directory(source)?;
+    let entry = find_entry(&entries, entry_name)?.ok_or_else(|| {
+        AppError::Usage(format!(
+            "IMG {} has no entry named `{entry_name}`",
+            source.display()
+        ))
+    })?;
+    let output = new_output_path(source, output)?;
+    let temporary = temporary_sibling(&output);
+    let result = (|| -> Result<(), AppError> {
+        let mut source_file = fs::File::open(source)?;
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        let mut writer = BufWriter::new(file);
+        copy_range(
+            &mut source_file,
+            &mut writer,
+            entry.data_offset(),
+            entry.bytes(),
+        )?;
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+        return Ok(());
+    })();
+    if let Err(err) = result
+    {
+        let _ = fs::remove_file(&temporary);
+        return Err(err);
+    }
+    fs::rename(&temporary, &output)?;
+    return Ok(ImgEntryReport {
+        source: source.display().to_string(),
+        output: output.display().to_string(),
+        entry: entry.name.clone(),
+        bytes: entry.bytes(),
+        sha256: sha256_file(&output)?,
+    });
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -188,7 +776,82 @@ mod tests
         entry(1, 1, "alpha.dff");
         entry(2, 2, "beta.txd");
         bytes.resize(4 * SECTOR_BYTES as usize, 0);
+        bytes[2048..2048 + 10].copy_from_slice(b"alpha-data");
+        bytes[4096..4096 + 10].copy_from_slice(b"beta-data!");
         return bytes;
+    }
+
+    #[test]
+    fn transforms_a_derived_img_and_preserves_every_other_entry()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-img-transform-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("fixture");
+        let source = root.join("gta3.img");
+        let original = sample_img();
+        fs::write(&source, &original).expect("write img");
+
+        let extracted = root.join("alpha.bin");
+        let report = extract_img_entry(&source, "ALPHA.DFF", &extracted)
+            .expect("extract entry");
+        assert_eq!(report.bytes, SECTOR_BYTES);
+        let alpha = fs::read(&extracted).expect("read extracted");
+        assert_eq!(&alpha[..10], b"alpha-data");
+        assert!(alpha[10..].iter().all(|byte| *byte == 0));
+
+        let payload = root.join("replacement.bin");
+        fs::write(&payload, b"replacement-payload").expect("payload");
+        let output = root.join("derived.img");
+        let report = replace_img_entry(&source, "alpha.dff", &payload, &output)
+            .expect("replace entry");
+        assert!(report.replaced);
+        assert_eq!(report.entries, 2);
+        assert_eq!(report.sectors, 1);
+        assert_eq!(
+            fs::read(&source).expect("source"),
+            original,
+            "the source archive is never modified"
+        );
+        let info = inspect_img_archive(&output, 10, None).expect("inspect derived");
+        assert_eq!(info.entries, 2);
+        assert_eq!(info.out_of_bounds, 0);
+        let beta = extract_img_entry(&output, "beta.txd", &root.join("beta.bin"))
+            .expect("extract beta");
+        assert_eq!(
+            fs::read(root.join("beta.bin")).expect("beta"),
+            original[4096..4096 + 4096].to_vec(),
+            "the untouched entry's bytes are preserved"
+        );
+        assert!(beta.bytes > 0);
+        let transformed = extract_img_entry(&output, "alpha.dff", &root.join("new-alpha.bin"))
+            .expect("extract new alpha");
+        assert!(transformed.bytes > 0);
+        let new_alpha = fs::read(root.join("new-alpha.bin")).expect("new alpha");
+        assert_eq!(&new_alpha[..19], b"replacement-payload");
+
+        // Adding a new entry appends it without disturbing the existing two.
+        let added = root.join("added.img");
+        let report = replace_img_entry(&output, "gamma.txd", &payload, &added)
+            .expect("add entry");
+        assert!(!report.replaced);
+        assert_eq!(report.entries, 3);
+        let info = inspect_img_archive(&added, 10, None).expect("inspect added");
+        assert_eq!(info.entries, 3);
+        extract_img_entry(&added, "beta.txd", &root.join("added-beta.bin"))
+            .expect("beta still present");
+
+        // Existing outputs are never overwritten, and a corrupt directory is
+        // refused rather than transformed.
+        assert!(replace_img_entry(&source, "alpha.dff", &payload, &output).is_err());
+        let corrupt = root.join("corrupt.img");
+        let mut bytes = sample_img();
+        bytes[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        fs::write(&corrupt, bytes).expect("corrupt img");
+        assert!(replace_img_entry(&corrupt, "alpha.dff", &payload, &root.join("x.img")).is_err());
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

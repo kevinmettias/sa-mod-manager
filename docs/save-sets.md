@@ -8,13 +8,15 @@ for experimentation.
 
 This is the initial implementation. It covers save-set storage, revisioning,
 branching, transactional materialize/capture/restore, external-change detection,
-cloud-path consent and crash recovery. It does not yet cover mission-attempt
-history, runtime instrumentation, semantic editing, deterministic replay,
-emulator save states, or content-addressed deduplication. Native launches are
-shared by default; selecting a set for the next launch runs the native launch
-inside a managed session. Managed launches from the UI run in a background
-worker, so the interface stays responsive while the game runs and the session is
-captured and restored when it exits.
+cloud-path consent and crash recovery, plus derived (never in-place) semantic
+GTA SA save edits and format-validated external evidence. It does not yet cover
+runtime instrumentation, deterministic replay, or a full mission-attempt model;
+attempts are represented by labelled revisions and carried into the experiment
+record. Emulator save states are imported and identified, not interpreted or
+restored. Native launches are shared by default; selecting a set for the next
+launch runs the native launch inside a managed session. Managed launches from the
+UI run in a background worker, so the interface stays responsive while the game
+runs and the session is captured and restored when it exits.
 
 ## State layout
 
@@ -159,14 +161,31 @@ names are refused rather than stored as free text.
 
 A revision can also **link** an external experiment artifact (for example an
 Input Lab recording) without copying it: `saves set link <set> <revision>
---provider <kind> --artifact <path> [--format NAME]` hashes the file or tree
-and records the provider, format, path and SHA-256. The owning tool keeps the
-path; doctor warns if a linked path disappears, and the experiment record
-carries the artifact hashes (not paths) in its digest. `saves set unlink <set>
-<revision> --provider <kind> --artifact <path>` detaches a link, leaving the
-artifact untouched. The Health revision list shows linked provider names. The same provider/format
-fields drive **Import snapshot…**, which imports a directory as a new revision
+--provider <kind> --artifact <path> [--format NAME]` validates the artifact,
+hashes the file or tree and records the provider, format, path and SHA-256. A
+declared format that fails validation is refused: an `input-lab`/`xvpe` trace is
+read as the canonical `xvpe-trainer-capture::InputTrace` shape (TOML or JSON,
+device-free profile, chronological arrivals and bounded analog samples), and an
+emulator state is checked for size/extension/declared format and recorded as
+opaque machine state. Opaque artifacts remain linkable but are marked as
+uninterpreted. The owning tool keeps the path; doctor warns if a linked path
+disappears, and the experiment record carries the artifact hashes (not paths) in
+its digest. `saves set unlink <set> <revision> --provider <kind> --artifact
+<path>` detaches a link, leaving the artifact untouched. The Health revision
+list shows linked provider names. The same provider/format fields drive **Import
+snapshot…**, which imports a directory as a new revision
 (runtime/emulator/input-lab/xvpe) from the UI and makes it active.
+
+Semantic save editing is derived-only. `saves edit <save> --output <new-file>
+[--name TEXT] [--money N]` opens an existing save only when its checksum
+verifies and its untouched bytes round-trip exactly, validates the bounded
+fields, recalculates the additive checksum, writes a new file atomically, then
+reopens it and confirms the edited values and the source's unchanged hash. It
+refuses to overwrite an existing output or the source. `saves artifact inspect`
+exposes the same format validation without linking. IMG transformations are the
+same shape: `asset extract` and `asset replace` write derived archives, verify
+that every untouched entry's bytes are preserved, and never open the source for
+writing.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

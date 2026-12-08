@@ -65,12 +65,21 @@ repository.
   write isolation remains a provider limitation.
 - **Reproducibility B** — environment recipe, game-version binding and
   verification, profile-bundle source identities, experiment records with
-  identity-only digests, verify/compare, linked-artifact rehashing.
-- **Internal architecture C+** — library + thin binary, four extracted crates,
-  enforced layer boundaries, zero-warning clippy workspace.
-- **XVPE extraction readiness B−** — the four named primitives are real crates
-  with their own tests and no application dependency; the JSON API provides a
-  narrow embedding boundary.
+  identity-only digests, verify/compare, linked-artifact rehashing. Experiment
+  specifications (requested inputs) are now separate from the observed record,
+  execution sessions and labelled attempts, and linked artifacts are
+  format-validated (canonical InputTrace TOML/JSON shape, emulator state
+  identity) before they can become evidence.
+- **Internal architecture C+** — library + thin binary, four project-local
+  crates (`sa-mod-manager-*`, deliberately not named after the different
+  canonical XVPE contracts), enforced layer boundaries, zero-warning clippy
+  workspace.
+- **XVPE extraction readiness B−** — the manager inspected canonical XVPE `dev`:
+  same-named crates there are contracts with different APIs, so the local
+  primitives were renamed rather than left as incompatible namesakes. The JSON
+  API, validated InputTrace adapter and experiment/parameter records are the
+  current contribution surface; adopting XVPE contracts needs a backend and a
+  foundation dependency, not a rename.
 - **Actual gameplay validation — still incomplete, owner-gated.** The manager
   now records checkable evidence (exit code, save diff, semantic money/mission
   progress) but representative plays must be run by the owner.
@@ -78,14 +87,13 @@ repository.
 ## Remaining work requiring owner or external input
 
 - Representative gameplay sessions and live housekeeping findings.
-- Input Lab / XVPE-native runtime / engine-modernization integrations need the
-  owning projects’ formats or APIs (the manager now has link/import contracts).
-- Storefront browsing beyond update sources; semantic **write** editors
-  (checksum recalculation and save mutation) are deliberately out of scope.
+- Storefront browsing across network providers (the local library/update index
+  now browses); a typed proposal/authorization/execution envelope for AI and
+  storefront callers is still design work, not an unavailable dependency.
+- Nomos/KWB contract investigation and integration; Input Lab/XVPE-native
+  runtime integration still needs those projects to expose a stable import
+  surface (the manager now validates the canonical InputTrace wire shape).
 - USVFS licensing review and existing-file write isolation.
-- Nomos, KWB, human-first AI assistance and Study Lab are consumer
-  integrations; the JSON API and experiment/provenance records are the current
-  interface.
 
 ## Verification commands
 
@@ -98,4 +106,10 @@ sa-mod-manager experiment [profile] --json
 sa-mod-manager experiment verify <record>
 sa-mod-manager environment verify <profile> --recipe <sha256>
 sa-mod-manager saves inspect <GTASAsfN.b>
+sa-mod-manager saves edit <GTASAsfN.b> --name "Derived" --money 100 --output <new-file>
+sa-mod-manager saves artifact inspect <trace.toml> --provider input-lab
+sa-mod-manager asset extract <gta3.img> <entry> --output <file>
+sa-mod-manager asset replace <gta3.img> <entry> --payload <file> --output <derived.img>
+sa-mod-manager package browse --query <text>
+sa-mod-manager experiment spec --json
 ```

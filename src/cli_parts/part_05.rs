@@ -1297,6 +1297,199 @@ fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut name: Option<String> = None;
+    let mut money: Option<i64> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            "--name" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --name requires a value"));
+                };
+                name = Some(value);
+            }
+            "--money" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves edit --money requires a value"));
+                };
+                money = Some(value.parse::<i64>().map_err(|_| {
+                    usage_error("saves edit --money requires an integer")
+                })?);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("saves edit takes one save file"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("saves edit needs a save file"))?;
+    let output = output.ok_or_else(|| {
+        usage_error(
+            "saves edit needs --output <new-file>; the original save is never modified",
+        )
+    })?;
+    if name.is_none() && money.is_none()
+    {
+        return Err(usage_error("saves edit needs --name and/or --money"));
+    }
+    let mut document = open_save_document(&path)?;
+    if let Some(name) = name.as_deref()
+    {
+        document.set_name(name)?;
+    }
+    if let Some(money) = money
+    {
+        document.set_money(money)?;
+    }
+    let report = document.write_derived(&output)?;
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!("source: {} ({})", report.source, report.source_sha256);
+    println!("derived: {} ({})", report.output, report.output_sha256);
+    for change in &report.changes
+    {
+        println!("  {change}");
+    }
+    return Ok(());
+}
+
+fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter
+        .next()
+        .ok_or_else(|| usage_error("saves artifact needs inspect"))?;
+    if subcommand != "inspect"
+    {
+        return Err(usage_error(&format!(
+            "unknown saves artifact subcommand `{subcommand}`; expected inspect"
+        )));
+    }
+    let mut path: Option<PathBuf> = None;
+    let mut provider = "input-lab".to_string();
+    let mut format: Option<String> = None;
+    let mut json = false;
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--provider" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--provider requires a kind"));
+                };
+                provider = value;
+            }
+            "--format" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--format requires a name"));
+                };
+                format = Some(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error(
+                        "saves artifact inspect takes one artifact path",
+                    ));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| {
+        usage_error("saves artifact inspect needs an artifact path")
+    })?;
+    let inspection = inspect_artifact(&provider, format.as_deref(), &path)?;
+    if json
+    {
+        print_json_report(&inspection)?;
+        return Ok(());
+    }
+    println!("artifact: {}", inspection.path);
+    println!(
+        "provider: {}; format: {}; kind: {}; valid: {}",
+        inspection.provider,
+        inspection.format.as_deref().unwrap_or("unspecified"),
+        inspection.kind,
+        inspection.valid
+    );
+    if let Some(trace) = &inspection.trace
+    {
+        println!(
+            "trace: profile {}; {} arrival(s), {} stick(s), {} trigger(s), {} pointer(s), {} click(s){}",
+            trace.profile,
+            trace.arrivals,
+            trace.sticks,
+            trace.triggers,
+            trace.pointers,
+            trace.clicks,
+            trace
+                .duration_millis
+                .map(|millis| format!(", {millis} ms span"))
+                .unwrap_or_default()
+        );
+    }
+    if let Some(state) = &inspection.emulator
+    {
+        println!(
+            "state: {} byte(s){}",
+            state.bytes,
+            state
+                .container
+                .as_deref()
+                .map(|container| format!(", {container} container"))
+                .unwrap_or_default()
+        );
+    }
+    for note in &inspection.notes
+    {
+        println!("  {note}");
+    }
+    if !inspection.valid
+    {
+        return Err(AppError::Usage(format!(
+            "artifact {} failed format validation",
+            path.display()
+        )));
+    }
+    return Ok(());
+}
+
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Save sets and managed sessions have their own flag grammar; dispatch them
@@ -1306,6 +1499,14 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         if first == "inspect"
         {
             return handle_save_inspect_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "edit"
+        {
+            return handle_save_edit_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "artifact"
+        {
+            return handle_save_artifact_command(arguments.into_iter().skip(1).collect());
         }
         if first == "set"
         {
