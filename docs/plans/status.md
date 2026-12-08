@@ -5029,6 +5029,10 @@ Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
 
+Doctor also reports version-history entries whose snapshot directory is gone
+(rollback would fail) and suggests `update gc`, complementing the prune-time
+reconciliation. Tested with a synthetic damaged index.
+
 Doctor now diagnoses environment-mode profiles: it reports a missing
 environment, a stale one (profile or game version changed), a hardlink-based
 build (not a write barrier) and a missing recipe digest, each with the rebuild

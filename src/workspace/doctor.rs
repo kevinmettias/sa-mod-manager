@@ -175,6 +175,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         &report.profile,
         &mut findings,
     );
+    collect_version_history_findings(game_root, &mut findings);
     report.append_findings(findings);
     let special_k_root = default_special_k_roots()
         .into_iter()
@@ -286,6 +287,69 @@ fn collect_environment_deployment_findings(
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
+}
+
+/// A version-history index entry whose snapshot directory is gone cannot be
+/// rolled back to. Pruning reconciles these, but doctor should say so before a
+/// user relies on the rollback target.
+fn collect_version_history_findings(game_root: &Path, findings: &mut Vec<Finding>)
+{
+    let library = state_directory(game_root).join("library");
+    let Ok(entries) = fs::read_dir(&library)
+    else
+    {
+        return;
+    };
+    let mut damaged = Vec::new();
+    for entry in entries.flatten()
+    {
+        let versions = entry.path().join("versions");
+        let index_path = versions.join("index.json");
+        let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES)
+        else
+        {
+            continue;
+        };
+        let Ok(index) = serde_json::from_str::<serde_json::Value>(&text)
+        else
+        {
+            continue;
+        };
+        let Some(items) = index.get("entries").and_then(serde_json::Value::as_array)
+        else
+        {
+            continue;
+        };
+        let mod_id = entry.file_name().to_string_lossy().to_string();
+        for item in items
+        {
+            let Some(key) = item.get("key").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            if !versions.join(key).join("source").is_dir()
+            {
+                damaged.push(format!("{mod_id}: {key}"));
+            }
+        }
+    }
+    if damaged.is_empty()
+    {
+        return;
+    }
+    findings.push(Finding {
+        id: "updates.version-history-damaged".to_string(),
+        severity: Severity::Warning,
+        category: "updates".to_string(),
+        title: "Captured versions are missing their snapshots".to_string(),
+        detail: format!(
+            "{} version history entr(ies) name a snapshot directory that is gone; rolling back to \
+             them would fail. `update gc` reconciles the index",
+            damaged.len()
+        ),
+        evidence: damaged,
+        suppressed: false,
+        suggested_fix: Some("update gc".to_string()),
+    });
 }
 
 /// An interrupted managed save session is never left silent: recovery captures
@@ -3055,6 +3119,39 @@ impl FindingDraft
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn doctor_reports_version_history_with_missing_snapshots()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-versions-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let versions = state_directory(&root)
+            .join("library")
+            .join("m")
+            .join("versions");
+        fs::create_dir_all(&versions).expect("versions");
+        fs::write(
+            versions.join("index.json"),
+            r#"{"version":1,"mod_id":"m","entries":[{"key":"gone","captured_unix":1,"reason":"pre-import","files":1,"bytes":1}]}"#,
+        )
+        .expect("index");
+        let mut findings = Vec::new();
+        collect_version_history_findings(&root, &mut findings);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].id, "updates.version-history-damaged");
+        assert!(
+            findings[0]
+                .evidence
+                .iter()
+                .any(|line| line == "m: gone"),
+            "{:?}",
+            findings[0].evidence
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn doctor_names_stale_and_hardlinked_environments()
