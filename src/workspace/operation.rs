@@ -574,6 +574,9 @@ pub(crate) fn record_operation_verification(
             "operation `{operation_id}` has not executed; verification needs a terminal execution"
         )));
     }
+    // A failed execution can only be verified as failed; it can never be
+    // promoted to a verified success by the verification record.
+    let verified = verified && operation.state == OperationState::Executed;
     operation.state = if verified
     {
         OperationState::Verified

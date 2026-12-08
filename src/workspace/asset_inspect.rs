@@ -753,12 +753,24 @@ pub(crate) fn extract_img_entry(
         return Err(err);
     }
     fs::rename(&temporary, &output)?;
+    let expected = entry_range_sha256(source, entry)?;
+    let actual = sha256_file(&output)?;
+    if actual != expected
+        || fs::metadata(&output).map(|metadata| metadata.len()).unwrap_or(0)
+            != entry.bytes()
+    {
+        let _ = fs::remove_file(&output);
+        return Err(AppError::Tool(format!(
+            "extracted IMG entry `{}` does not match its source bytes; the derived file was removed",
+            entry.name
+        )));
+    }
     return Ok(ImgEntryReport {
         source: source.display().to_string(),
         output: output.display().to_string(),
         entry: entry.name.clone(),
         bytes: entry.bytes(),
-        sha256: sha256_file(&output)?,
+        sha256: actual,
     });
 }
 

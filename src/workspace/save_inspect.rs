@@ -499,23 +499,33 @@ impl SaSaveDocument
         }
         let bytes = self.to_bytes();
         write_bytes_atomic(output, &bytes)?;
-        let reopened = open_save_document(output).with_context(|| {
-            format!("verify derived save {}", output.display())
-        })?;
-        if reopened.name() != self.name() || reopened.money() != self.money()
+        let verified = (|| -> Result<(), AppError> {
+            let reopened = open_save_document(output).with_context(|| {
+                format!("verify derived save {}", output.display())
+            })?;
+            if reopened.name() != self.name() || reopened.money() != self.money()
+            {
+                return Err(AppError::Tool(format!(
+                    "derived save {} did not preserve the edited fields",
+                    output.display()
+                )));
+            }
+            let source_now = sha256_file(&self.source)?;
+            if source_now != self.original_sha256
+            {
+                return Err(AppError::Tool(format!(
+                    "source save {} changed while the derived save was written; the original was not modified by this editor, but its identity is no longer the one read",
+                    self.source.display()
+                )));
+            }
+            return Ok(());
+        })();
+        if let Err(err) = verified
         {
-            return Err(AppError::Tool(format!(
-                "derived save {} did not preserve the edited fields",
-                output.display()
-            )));
-        }
-        let source_now = sha256_file(&self.source)?;
-        if source_now != self.original_sha256
-        {
-            return Err(AppError::Tool(format!(
-                "source save {} changed while the derived save was written; the original was not modified by this editor, but its identity is no longer the one read",
-                self.source.display()
-            )));
+            // A derived file that did not verify is not left behind as if it
+            // were a usable artifact.
+            let _ = fs::remove_file(output);
+            return Err(err);
         }
         return Ok(SaSaveEditReport {
             source: self.source.display().to_string(),
