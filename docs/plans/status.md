@@ -4900,7 +4900,9 @@ P3 experiment contracts: `src/workspace/capture_bridge.rs` declares what each
 provider's artifact represents — file state, transient state, guest machine
 state, and whether the manager can restore it — so a runtime checkpoint or
 emulator save state cannot be mistaken for a plain, restorable save. Unknown
-provider names are refused at import instead of stored as free text.
+provider names are refused at import instead of stored as free text, and
+materials/restores of a revision whose provider does not represent file state
+are refused before the save root is touched (tested with an emulator state).
 `saves set providers [--json]` lists the contracts. Tests 859 unit + 80 smoke;
 clippy 11 pre-existing warnings.
 
