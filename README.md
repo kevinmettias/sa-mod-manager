@@ -346,7 +346,9 @@ rules and OpenIV scaffolding).
 See `docs/architecture.md` for the module/strategy seam and state layout,
 `docs/gta-semantics.md` for SA and GTA IV placement rules (including why `.rpf`
 edits stay manual through OpenIV), and `docs/research-contracts.md` for the
-environment/experiment/execution/evidence and operation JSON contracts.
+environment/experiment/execution/evidence and operation JSON contracts. The
+contract-by-contract XVPE comparison and contribution candidates are in
+`docs/plans/xvpe-integration.md`.
 
 Native support:
 
