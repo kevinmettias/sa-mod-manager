@@ -264,7 +264,11 @@ pub(crate) fn collect_experiment_record(
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        attempts.sort_by_key(|attempt| attempt.captured_unix);
+        attempts.sort_by(|left, right| {
+            left.captured_unix
+                .cmp(&right.captured_unix)
+                .then_with(|| left.revision.cmp(&right.revision))
+        });
         return ExperimentSaveSet {
             name,
             active_revision,

@@ -513,8 +513,16 @@ pub(crate) fn replace_img_entry(
             raw[..4].copy_from_slice(&offset.to_le_bytes());
             if is_target && replaced
             {
-                raw[4..6].copy_from_slice(&0u16.to_le_bytes());
-                raw[6..8].copy_from_slice(&sectors.to_le_bytes());
+                if entry.archive_sectors == 0
+                {
+                    raw[4..6].copy_from_slice(&sectors.to_le_bytes());
+                    raw[6..8].copy_from_slice(&0u16.to_le_bytes());
+                }
+                else
+                {
+                    raw[4..6].copy_from_slice(&0u16.to_le_bytes());
+                    raw[6..8].copy_from_slice(&sectors.to_le_bytes());
+                }
             }
             directory.extend_from_slice(&raw);
         }

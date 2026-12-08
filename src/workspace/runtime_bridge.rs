@@ -209,6 +209,7 @@ pub(crate) fn runtime_bridge_status(
     status.valid = true;
     status.active = status.alive
         && !status.stale
+        && manifest.pid_start.is_some()
         && adapter_matches
         && profile_matches
         && manifest
@@ -266,7 +267,12 @@ pub(crate) fn request_runtime_capture(
             }
         )));
     }
-    let id = format!("req-{}-{}", std::process::id(), unix_now());
+    let id = {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        format!("req-{}-{}-{sequence}", std::process::id(), unix_now())
+    };
     let artifact_root = artifacts_root(game_root).join(safe_name(&id));
     fs::create_dir_all(&artifact_root)?;
     let request = RuntimeCaptureRequest {
@@ -503,6 +509,32 @@ mod tests
         assert!(status.stale && !status.active);
         assert!(
             request_runtime_capture(&root, "p", "main", "test", false).is_err()
+        );
+
+        // Unknown process identity fails closed even with a fresh heartbeat.
+        let manifest = serde_json::json!({
+            "version": 1,
+            "adapter": "gta-sa",
+            "pid": std::process::id(),
+            "started_unix": unix_now(),
+            "heartbeat_unix": unix_now(),
+            "capabilities": ["save-capture"],
+            "profile": "p",
+        });
+        fs::write(
+            bridge_path(&root),
+            serde_json::to_string_pretty(&manifest).expect("manifest"),
+        )
+        .expect("write bridge");
+        let status = runtime_bridge_status(&root, Some("p"));
+        assert!(status.alive && !status.active);
+        assert!(
+            status
+                .notes
+                .iter()
+                .any(|note| note.contains("creation time")),
+            "{:?}",
+            status.notes
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
