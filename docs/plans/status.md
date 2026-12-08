@@ -5039,6 +5039,11 @@ state older than the transient window are collected (fresh ones are left for a
 live writer), without following directory links. Tested with aged and fresh
 staging files.
 
+Doctor also flags a profile bound to a set whose active revision is machine
+state (`saves.bound-machine-state`), catching bindings made before the binding
+rule existed or a set whose active revision changed after binding. Tested
+against emulator and save-file active revisions.
+
 Doctor also scans save-set histories: a revision file with neither an object in
 the shared store nor a legacy `roots/` copy is reported as unrestorable
 (`saves.objects-missing`), with re-capture advice. Tested with a synthetic

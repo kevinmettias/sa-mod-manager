@@ -177,6 +177,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     );
     collect_version_history_findings(game_root, &mut findings);
     collect_save_set_findings(game_root, &mut findings);
+    collect_bound_save_set_findings(game_root, &report.profile, &mut findings);
     report.append_findings(findings);
     let special_k_root = default_special_k_roots()
         .into_iter()
@@ -288,6 +289,74 @@ fn collect_environment_deployment_findings(
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
+}
+
+/// A profile bound to a set whose active revision is machine state would fail
+/// at the next materialize. New bindings are refused; this catches bindings
+/// made before that rule, or a set whose active revision was imported later.
+fn collect_bound_save_set_findings(
+    game_root: &Path,
+    profile_name: &str,
+    findings: &mut Vec<Finding>,
+)
+{
+    let Ok(profile) = load_profile_for_edit(game_root, profile_name)
+    else
+    {
+        return;
+    };
+    let Some(set) = super::save_sets::profile_save_set(&profile)
+    else
+    {
+        return;
+    };
+    let Ok(index) = super::save_sets::read_save_set_index(game_root, &set)
+    else
+    {
+        return;
+    };
+    let Some(active) = index.active.as_deref()
+    else
+    {
+        return;
+    };
+    let Some(revision) = index
+        .revisions
+        .iter()
+        .find(|revision| revision.id == active)
+    else
+    {
+        return;
+    };
+    let provider = revision
+        .capture_provider
+        .as_deref()
+        .unwrap_or("save-file");
+    let Some(descriptor) =
+        super::capture_bridge::capture_provider_descriptor(provider)
+    else
+    {
+        return;
+    };
+    if descriptor.file_state
+    {
+        return;
+    }
+    findings.push(Finding {
+        id: "saves.bound-machine-state".to_string(),
+        severity: Severity::Warning,
+        category: "saves".to_string(),
+        title: "The bound save set cannot be played".to_string(),
+        detail: format!(
+            "profile `{profile_name}` binds `{set}`, whose active revision `{active}` was captured \
+             by `{}` and does not represent save files. Make a save-file/runtime revision active \
+             or bind another set before launching",
+            descriptor.kind
+        ),
+        evidence: vec![set, active.to_string()],
+        suppressed: false,
+        suggested_fix: Some("saves set bind".to_string()),
+    });
 }
 
 /// Save revisions whose files exist in neither the shared object store nor
@@ -3259,6 +3328,56 @@ mod tests
             "{:?}",
             findings[0].evidence
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn doctor_reports_a_bound_machine_state_save_set()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-bound-set-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile
+            .extra
+            .insert("save_set".to_string(), serde_json::json!("main"));
+        write_profile_json(&root, &profile).expect("profile");
+        let set = super::super::save_sets::save_sets_root(&root).join("main");
+        fs::create_dir_all(&set).expect("set dir");
+        let index = |provider: &str| {
+            serde_json::json!({
+                "version": 1,
+                "name": "main",
+                "active": "rev1",
+                "revisions": [{
+                    "id": "rev1",
+                    "captured_unix": 1,
+                    "reason": "test",
+                    "source": "import",
+                    "capture_provider": provider,
+                    "roots": [],
+                    "file_count": 0,
+                    "total_bytes": 0
+                }]
+            })
+            .to_string()
+        };
+        fs::write(set.join("index.json"), index("emulator")).expect("index");
+        let mut findings = Vec::new();
+        collect_bound_save_set_findings(&root, "p", &mut findings);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].id, "saves.bound-machine-state");
+        assert!(findings[0].evidence.iter().any(|line| line == "main"));
+
+        fs::write(set.join("index.json"), index("save-file")).expect("index");
+        let mut findings = Vec::new();
+        collect_bound_save_set_findings(&root, "p", &mut findings);
+        assert!(findings.is_empty(), "a file-state set is playable");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
