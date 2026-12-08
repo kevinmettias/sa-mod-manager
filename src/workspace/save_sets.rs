@@ -1075,6 +1075,55 @@ pub(crate) fn link_save_artifact(
     return Ok(artifact);
 }
 
+/// Detach a linked artifact from a revision. The artifact itself is untouched.
+pub(crate) fn unlink_save_artifact(
+    game_root: &Path,
+    set: &str,
+    revision_id: &str,
+    provider: &str,
+    path: &Path,
+) -> Result<bool, AppError>
+{
+    let provider = provider.trim().to_ascii_lowercase();
+    let canonical = fs::canonicalize(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .display()
+        .to_string();
+    let mut index = read_save_set_index(game_root, set)?;
+    let Some(revision) = index
+        .revisions
+        .iter_mut()
+        .find(|revision| revision.id == revision_id)
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "save set `{set}` has no revision `{revision_id}`"
+        )));
+    };
+    let before = revision.linked_artifacts.len();
+    revision.linked_artifacts.retain(|artifact| {
+        !(artifact.provider == provider && artifact.path == canonical)
+    });
+    if revision.linked_artifacts.len() == before
+    {
+        return Err(AppError::Usage(format!(
+            "revision `{revision_id}` has no `{provider}` artifact at {}",
+            path.display()
+        )));
+    }
+    let updated = revision.clone();
+    write_save_set_index(game_root, &index)?;
+    let revision_path =
+        revision_directory(game_root, set, revision_id).join("revision.json");
+    if revision_path.is_file()
+    {
+        let text = serde_json::to_string_pretty(&updated)
+            .map_err(|err| AppError::Tool(format!("serialize revision: {err}")))?;
+        write_text_atomic(&revision_path, &format!("{text}\n"))?;
+    }
+    return Ok(true);
+}
+
 pub(crate) fn label_save_revision(
     game_root: &Path,
     set: &str,
@@ -1980,6 +2029,18 @@ mod tests
         )
         .expect_err("unknown provider");
         assert!(format!("{error}").contains("unknown artifact provider"));
+
+        assert!(
+            unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
+                .expect("unlink")
+        );
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert!(index.revisions[0].linked_artifacts.is_empty());
+        assert!(recording.is_file(), "the artifact itself is kept");
+        let again =
+            unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
+                .expect_err("already unlinked");
+        assert!(format!("{again}").contains("has no"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -155,7 +155,9 @@ Input Lab recording) without copying it: `saves set link <set> <revision>
 --provider <kind> --artifact <path> [--format NAME]` hashes the file or tree
 and records the provider, format, path and SHA-256. The owning tool keeps the
 path; doctor warns if a linked path disappears, and the experiment record
-carries the artifact hashes (not paths) in its digest.
+carries the artifact hashes (not paths) in its digest. `saves set unlink <set>
+<revision> --provider <kind> --artifact <path>` detaches a link, leaving the
+artifact untouched. The Health revision list shows linked provider names.
 
 Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and

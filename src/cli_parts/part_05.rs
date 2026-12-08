@@ -1751,6 +1751,42 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             );
             Ok(())
         }
+        "unlink" => {
+            if positional.len() != 2
+            {
+                return Err(usage_error(
+                    "saves set unlink needs <set> <revision> --provider <kind> --artifact <path>",
+                ));
+            }
+            let provider = capture_provider.as_deref().ok_or_else(|| {
+                usage_error("saves set unlink needs --provider (e.g. input-lab)")
+            })?;
+            let artifact_path = artifact_path.as_deref().ok_or_else(|| {
+                usage_error("saves set unlink needs --artifact <path>")
+            })?;
+            unlink_save_artifact(
+                &game_root,
+                &positional[0],
+                &positional[1],
+                provider,
+                artifact_path,
+            )?;
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "unlinked": true,
+                    "revision": positional[1],
+                    "provider": provider,
+                }))?;
+                return Ok(());
+            }
+            println!(
+                "unlinked {provider} artifact {} from revision {}",
+                artifact_path.display(),
+                positional[1]
+            );
+            Ok(())
+        }
         "diff" => {
             if positional.len() < 2 || positional.len() > 3
             {

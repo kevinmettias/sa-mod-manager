@@ -621,13 +621,29 @@ fn handle_experiment_command(arguments: Vec<String>) -> Result<(), AppError>
     if let Some(set) = &report.record.save_set
     {
         println!(
-            "save set: {} active {}{}",
+            "save set: {} active {}{}{}",
             set.name,
             set.active_revision.as_deref().unwrap_or("(none)"),
             set.capture_provider
                 .as_deref()
                 .map(|provider| format!(" via {provider}"))
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            if set.linked_artifacts.is_empty()
+            {
+                String::new()
+            }
+            else
+            {
+                format!(
+                    "; {} linked artifact(s): {}",
+                    set.linked_artifacts.len(),
+                    set.linked_artifacts
+                        .iter()
+                        .map(|artifact| artifact.provider.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
         );
     }
     println!("mods: {}", report.record.mods.len());

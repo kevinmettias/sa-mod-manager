@@ -4996,6 +4996,10 @@ The save-set diff is also in the Health UI: each set's **Revisions** button
 lists revisions with From/To radio selections and **Diff selected** shows the
 added/removed/changed paths. State is cleared when sessions refresh.
 
+Linked artifacts can be detached with `saves set unlink` (artifact untouched),
+and the Health revision list plus `experiment` output name the linked providers.
+Tested for removal and a missing-link error.
+
 Save revisions can link external experiment artifacts (Input Lab recordings,
 machine state, transcripts): `saves set link <set> <rev> --provider <kind>
 --artifact <path>` records provider, format, canonical path and SHA-256 without

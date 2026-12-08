@@ -222,7 +222,7 @@ impl SanAndreasModUi
                         ui.radio_value(&mut self.save_diff_from, Some(revision.id.clone()), "");
                         ui.radio_value(&mut self.save_diff_to, Some(revision.id.clone()), "");
                         ui.label(format!(
-                            "{} {} [{}] {}{}",
+                            "{} {} [{}] {}{}{}",
                             revision.id,
                             revision.reason,
                             revision.source,
@@ -238,6 +238,22 @@ impl SanAndreasModUi
                             else
                             {
                                 ""
+                            },
+                            if revision.linked_artifacts.is_empty()
+                            {
+                                String::new()
+                            }
+                            else
+                            {
+                                format!(
+                                    " · artifacts: {}",
+                                    revision
+                                        .linked_artifacts
+                                        .iter()
+                                        .map(|artifact| artifact.provider.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )
                             }
                         ));
                     });
