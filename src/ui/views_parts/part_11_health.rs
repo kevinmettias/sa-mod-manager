@@ -104,6 +104,15 @@ impl SanAndreasModUi
             {
                 self.verify_experiment_record_from_ui();
             }
+            if ui
+                .button("Inspect save file…")
+                .on_hover_text(
+                    "Read-only GTA SA save metadata: checksum, name, money, missions",
+                )
+                .clicked()
+            {
+                self.inspect_save_file_from_ui();
+            }
         });
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();

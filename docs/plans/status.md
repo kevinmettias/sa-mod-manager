@@ -4935,6 +4935,9 @@ capture/import time (slot, name, money, mission count); `saves set show` and the
 Health revision list display it. Invalid saves add nothing. Tested with the
 synthetic valid save.
 
+The inspector is also reachable from Health's **Inspect save file…** button,
+reporting slot/name/money/missions/checksum in the status line.
+
 Semantic save inspection (first slice): `saves inspect <file> [--json]` reads a
 GTA SA save read-only — 0x31800 size check, additive checksum, slot, version,
 name, money (block 15), mission count and on-mission variable address (block 1)

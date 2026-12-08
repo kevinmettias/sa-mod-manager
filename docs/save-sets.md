@@ -237,8 +237,8 @@ the changed content becomes a new revision so no progress is hidden.
 
 ## Read-only save inspection (GTA SA)
 
-`saves inspect <file> [--json]` reads a GTA San Andreas save without writing
-it: size and additive-checksum validation, slot, version dword, save name,
+`saves inspect <file> [--json]` (and Health's **Inspect save file…**) reads a
+GTA San Andreas save without writing it: size and additive-checksum validation, slot, version dword, save name,
 money (block 15) and the script mission count/on-mission variable address
 (block 1). Every value carries a confidence note; an edited file whose checksum
 no longer matches is reported rather than trusted. Editing saves (and
