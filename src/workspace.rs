@@ -216,6 +216,7 @@ pub(crate) use badge_cache::{
     BadgeCacheFile, badge_revision, load_badge_cache, store_badge_cache,
 };
 pub(crate) use capture_bridge::capture_provider_descriptors;
+pub(crate) use content_store::ContentStore;
 pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
     UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,

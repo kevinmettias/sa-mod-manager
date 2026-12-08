@@ -86,10 +86,55 @@ fn write_index(game_root: &Path, index: &ModVersionIndex) -> Result<(), AppError
     return Ok(());
 }
 
-/// Clone a directory tree using hardlinks where possible. The library source is
-/// replaced atomically by re-imports, so a hardlink snapshot stays immutable;
-/// unsupported links fall back to a real copy.
-fn clone_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
+/// Snapshot a directory tree through the shared content-addressed store.
+///
+/// Every file is hashed and stored once, then hardlinked into the snapshot, so
+/// two versions that share content share one copy on disk. The snapshot never
+/// hardlinks the *live* source: an in-place edit to the library source (an
+/// external tool, a hand edit) must not silently rewrite captured history. If
+/// the store link cannot be created, the object is copied.
+fn snapshot_tree(
+    game_root: &Path,
+    source: &Path,
+    target: &Path,
+) -> Result<(usize, u64), AppError>
+{
+    fs::create_dir_all(target)?;
+    let store = super::content_store::ContentStore::with_hex_names(
+        state_directory(game_root).join("backup-store"),
+    );
+    let files = collect_files_recursive(source)?;
+    let mut count = 0usize;
+    let mut bytes = 0u64;
+    for file in files
+    {
+        let Ok(relative) = file.strip_prefix(source) else {
+            continue;
+        };
+        let destination = target.join(relative);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let length = fs::metadata(&file)
+            .with_context(|| format!("read metadata {}", file.display()))?
+            .len();
+        let sha256 = sha256_file(&file)?;
+        let object = store.ensure(&file, &sha256)?;
+        if fs::hard_link(&object, &destination).is_err()
+        {
+            copy_file_atomic(&object, &destination)?;
+        }
+        count += 1;
+        bytes += length;
+    }
+    return Ok((count, bytes));
+}
+
+/// Materialize a captured tree as independent files. Restoring never
+/// hardlinks the snapshot into the live library source: a later in-place write
+/// to the live file must not change the captured version it came from.
+fn restore_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
 {
     fs::create_dir_all(target)?;
     let files = collect_files_recursive(source)?;
@@ -108,14 +153,7 @@ fn clone_tree(source: &Path, target: &Path) -> Result<(usize, u64), AppError>
         let length = fs::metadata(&file)
             .with_context(|| format!("read metadata {}", file.display()))?
             .len();
-        // Small files are copied so an in-place edit of the live source cannot
-        // change the snapshot through a shared inode; large assets are linked
-        // because imports replace the source tree atomically.
-        let linked = length >= 1_048_576 && fs::hard_link(&file, &destination).is_ok();
-        if !linked
-        {
-            copy_file_atomic(&file, &destination)?;
-        }
+        copy_file_atomic(&file, &destination)?;
         count += 1;
         bytes += length;
     }
@@ -191,7 +229,7 @@ pub(crate) fn capture_current_version(
     );
     let destination = versions.join(&key);
     fs::create_dir_all(&destination)?;
-    let (files, bytes) = clone_tree(&source, &destination.join("source"))?;
+    let (files, bytes) = snapshot_tree(game_root, &source, &destination.join("source"))?;
     if import_json.is_file()
     {
         copy_file_atomic(&import_json, &destination.join("import.json"))?;
@@ -263,7 +301,7 @@ pub(crate) fn restore_mod_version(
         safe_name(mod_id),
         unix_now()
     ));
-    let (files, bytes) = clone_tree(&version_source, &staged)?;
+    let (files, bytes) = restore_tree(&version_source, &staged)?;
     replace_import_source(&source, &staged, mod_id)?;
     let version_dir = versions_root(game_root, mod_id).join(&entry.key);
     let version_import = version_dir.join("import.json");
@@ -434,6 +472,49 @@ mod tests
         assert_eq!(config.release_version.as_deref(), Some("1.0"));
         let versions = list_mod_versions(&root, "m").expect("list");
         assert!(versions.len() >= 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn captured_and_restored_files_are_independent_of_live_writes()
+    {
+        let root = fixture();
+        let live = library_root(&root, "m")
+            .join("source")
+            .join("data")
+            .join("big.bin");
+        // Large enough that the old clone path would have hardlinked the live
+        // source into the captured version.
+        let payload: Vec<u8> = (0..(2 * 1024 * 1024))
+            .map(|index| (index % 251) as u8)
+            .collect();
+        fs::write(&live, &payload).expect("write big source");
+        let captured = capture_current_version(&root, "m", "pre-update")
+            .expect("capture")
+            .expect("entry");
+        let version_file = versions_root(&root, "m")
+            .join(&captured.key)
+            .join("source")
+            .join("data")
+            .join("big.bin");
+        assert_eq!(fs::read(&version_file).expect("read version"), payload);
+
+        // An in-place edit of the live source must not rewrite history.
+        fs::write(&live, b"edited live").expect("edit live");
+        assert_eq!(
+            fs::read(&version_file).expect("read version after live edit"),
+            payload
+        );
+
+        // Restoring must also leave the live copy independent: a later write to
+        // it must not reach the captured version through a shared inode.
+        restore_mod_version(&root, "m", &captured.key).expect("restore");
+        assert_eq!(fs::read(&live).expect("read restored"), payload);
+        fs::write(&live, b"edited after restore").expect("edit restored");
+        assert_eq!(
+            fs::read(&version_file).expect("read version after restore edit"),
+            payload
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

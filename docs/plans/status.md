@@ -4859,8 +4859,12 @@ skips an unknown provider kind with a reason instead of falling through.
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize
-lookup, GC enumeration); the backup store and version history can adopt the
-same primitive next without changing their formats.
+lookup, GC enumeration). The deployment backup store now writes through the
+same store (bare-hex names preserved; verification added) and update version
+history snapshots each file through it, hardlinking the stored object into the
+version directory. Version history no longer hardlinks the *live* source into
+a capture, and rollback materializes independent copies, so an in-place write
+to the live library cannot rewrite captured history (regression test).
 
 Save history now distinguishes capture providers: revisions record a
 `capture_provider` (default `save-file`; `runtime`, `emulator`, `input-lab` or

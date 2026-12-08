@@ -1,8 +1,8 @@
 //! Shared content-addressed object storage.
 //!
 //! One file per SHA-256, verified after the copy so a changing source cannot
-//! poison the store. Save sets are the first consumer; the backup store,
-//! version history and future provenance/experiment stores can adopt the same
+//! poison the store. Save sets, the deployment backup store and update version
+//! history are consumers; future provenance/experiment stores can use the same
 //! primitive instead of re-implementing hashing and atomic copies.
 
 use crate::prelude::*;
@@ -10,19 +10,40 @@ use crate::prelude::*;
 pub(crate) struct ContentStore
 {
     root: PathBuf,
+    /// The backup store predates `ContentStore` and names objects by the bare
+    /// hex digest; save sets keep the manifest spelling (`sha256:<hex>`). Both
+    /// spellings are stable on disk, so the caller picks one rather than the
+    /// store renaming existing objects.
+    hex_names: bool,
 }
 
 impl ContentStore
 {
     pub(crate) fn new(root: PathBuf) -> Self
     {
-        return Self { root };
+        return Self {
+            root,
+            hex_names: false,
+        };
     }
 
-    /// The object file for a SHA-256. The spelling matches the existing stores
-    /// (`safe_name` of the manifest hash, usually `sha256:<hex>`).
+    /// A store whose object files are named by the bare lowercase digest.
+    pub(crate) fn with_hex_names(root: PathBuf) -> Self
+    {
+        return Self {
+            root,
+            hex_names: true,
+        };
+    }
+
+    /// The object file for a SHA-256. Save sets use `safe_name` of the manifest
+    /// hash (usually `sha256:<hex>`); the backup store uses the bare digest.
     pub(crate) fn object_path(&self, sha256: &str) -> PathBuf
     {
+        if self.hex_names
+        {
+            return self.root.join(normalized_hash(sha256));
+        }
         return self.root.join(safe_name(sha256));
     }
 

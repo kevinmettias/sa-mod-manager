@@ -795,26 +795,19 @@ fn journal_destination_state(
 fn backup_original(dest: &Path, backup: &Path, game_root: &Path) -> Result<String, AppError>
 {
     let (fnv_hash, sha256) = file_hashes(dest)?;
-    let store_name = safe_name(sha256.trim_start_matches("sha256:"));
-    let store = state_directory(game_root)
-        .join("backup-store")
-        .join(store_name);
-    if let Some(parent) = store.parent()
-    {
-        fs::create_dir_all(parent)?;
-    }
-    if !store.is_file()
-    {
-        // The store copy is itself written through the same staged/atomic path.
-        copy_and_hash(dest, &store)?;
-    }
-    match fs::hard_link(&store, backup)
+    let store = crate::workspace::ContentStore::with_hex_names(
+        state_directory(game_root).join("backup-store"),
+    );
+    // `ensure` copies atomically and verifies the stored bytes against the
+    // hash, so a store entry can never be a partial or wrong-content backup.
+    let object = store.ensure(dest, &sha256)?;
+    match fs::hard_link(&object, backup)
     {
         Ok(()) => {}
         Err(_) => {
             // Hardlinks can fail across volumes or on an unsupported filesystem;
             // fall back to a real copy so rollback still has its backup.
-            copy_and_hash(&store, backup)?;
+            copy_file_atomic(&object, backup)?;
         }
     }
     return Ok(fnv_hash);
