@@ -365,7 +365,7 @@ impl SanAndreasModUi
             }
             ui.weak("Experimental; verify the game and logs before relying on it.");
         });
-        ui.collapsing("Environment (verify before play; hardlinks share storage)", |ui| {
+        ui.collapsing("Environment (isolated build; verify before play)", |ui| {
             let profile = self.selected_profile.clone();
             let status = self
                 .environment
@@ -391,13 +391,14 @@ impl SanAndreasModUi
                     }
                     ui.weak(if status.write_isolated
                     {
-                        "Write isolation: the environment is fully copied."
+                        "Write isolation: no base file is hardlinked; each is copied or \
+                         block-cloned, so an in-place write cannot reach the install."
                     }
                     else
                     {
-                        "Write isolation: partial — large assets are hardlinked and an \
-                         in-place write can reach the base install; rebuild with --copy for a \
-                         full barrier."
+                        "Write isolation: partial — this environment was built with --hardlink \
+                         (shared storage); an in-place write can reach the base install. Rebuild \
+                         without --hardlink for a full barrier."
                     });
                     if status.stale
                     {
@@ -432,8 +433,8 @@ impl SanAndreasModUi
                 if ui
                     .button(if built { "Rebuild" } else { "Build" })
                     .on_hover_text(
-                        "Profile game root: writable formats copied, large assets hardlinked \
-                         by default; build with --copy for a true write barrier",
+                        "Builds an isolated game root: base files are copied, and large assets \
+                         are block-cloned where the volume supports it; no hardlinks",
                     )
                     .clicked()
                 {

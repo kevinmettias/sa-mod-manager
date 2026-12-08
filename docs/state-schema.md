@@ -35,7 +35,7 @@ replace), so a crash leaves the old file or the new one, never a truncated one.
 | `update/page-cache/` | Conditional-GET state (ETag/Last-Modified and the scanned version) for page sources. |
 | `update/plans/`, `update/batches/` | Reviewable update plans and applied batch records. |
 | `update/snapshots/` | Profile bundles captured before an update batch (`<batch-id>.json`). |
-| `deployments/<profile>/` | Environment game root and its manifest. `write_isolated` is false when base files are hardlinked (an in-place write can reach the install); `--copy` builds a fully isolated root. |
+| `deployments/<profile>/` | Environment game root and its manifest. Builds are isolated by default (`write_isolated` true: block clones/copies, no hardlinks); `--hardlink` opts into shared storage and sets `write_isolated` false. |
 | `game/version.json` | The canonical detected game version/build record. |
 | `badge-cache/<profile>.json` | Overwrite/compat badges cached against a revision of the profile file, member `mod.json` files, ModLoader priority overrides and `game/version.json`. |
 | `trash/<batch>/` | Restorable batches (`manifest.json` + moved/copied items). |

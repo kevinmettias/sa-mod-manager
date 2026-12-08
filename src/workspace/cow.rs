@@ -532,8 +532,9 @@ fn base_entry(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CowBuildOptions
 {
-    /// Hardlink large base assets instead of copying them. A hardlink shares its
-    /// inode with the install, so it is not a write barrier.
+    /// Opt-in space saving: hardlink large base assets instead of isolating
+    /// them. A hardlink shares its inode with the install, so it is not a write
+    /// barrier and is never the default for an environment build.
     pub(crate) hardlink: bool,
     /// Hash hardlinked base files at build time so verification can detect an
     /// in-place write through the environment (costs a full read of them).
@@ -549,37 +550,27 @@ impl Default for CowBuildOptions
     fn default() -> Self
     {
         return Self {
-            hardlink: true,
+            // Isolated by default: block-clone large assets where the volume
+            // supports it and copy the rest. Hardlinking is opt-in.
+            hardlink: false,
             hash_links: false,
-            clone: false,
+            clone: true,
         };
     }
 }
 
+/// Build an environment that is a true write barrier: no base file is
+/// hardlinked. Large assets are block-cloned where supported and copied where
+/// not.
 pub(crate) fn build_environment(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<CowBuildReport, AppError>
 {
-    return build_environment_with_mode(game_root, profile_name, true);
-}
-
-/// Build an environment. `hardlink = false` copies every base file, giving a
-/// true write barrier at the cost of storage and build time; hardlinked files
-/// share their inode with the install.
-pub(crate) fn build_environment_with_mode(
-    game_root: &Path,
-    profile_name: &str,
-    hardlink: bool,
-) -> Result<CowBuildReport, AppError>
-{
     return build_environment_with_options(
         game_root,
         profile_name,
-        CowBuildOptions {
-            hardlink,
-            ..CowBuildOptions::default()
-        },
+        CowBuildOptions::default(),
     );
 }
 
@@ -937,22 +928,10 @@ pub(crate) fn rebuild_environment(
     profile_name: &str,
 ) -> Result<CowBuildReport, AppError>
 {
-    return rebuild_environment_with_mode(game_root, profile_name, true);
-}
-
-pub(crate) fn rebuild_environment_with_mode(
-    game_root: &Path,
-    profile_name: &str,
-    hardlink: bool,
-) -> Result<CowBuildReport, AppError>
-{
     return rebuild_environment_with_options(
         game_root,
         profile_name,
-        CowBuildOptions {
-            hardlink,
-            ..CowBuildOptions::default()
-        },
+        CowBuildOptions::default(),
     );
 }
 
@@ -1357,11 +1336,10 @@ mod tests
             .expect("read environment ini");
         assert!(ini.contains("Profile = SAMM_p"), "{ini}");
         assert!(ini.contains("[Profiles.SAMM_p.Config]"), "{ini}");
-        #[cfg(windows)]
-        {
-            let links = link_count(&env.join("models").join("bar.img")).unwrap_or(0);
-            assert!(links >= 2);
-        }
+        assert_eq!(
+            report.stats.linked_base_files, 0,
+            "the default build is isolated: no base file is hardlinked"
+        );
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(verify.ok, "{verify:?}");
         assert_eq!(verify.recipe_sha256, report.recipe_sha256);
@@ -1372,12 +1350,21 @@ mod tests
     fn recipe_is_stable_across_isolation_modes()
     {
         let root = fixture();
-        let linked = build_environment(&root, "p").expect("linked build");
+        let isolated = build_environment(&root, "p").expect("isolated build");
         delete_environment(&root, "p").expect("delete");
-        let copied = build_environment_with_mode(&root, "p", false).expect("copy build");
-        assert!(linked.recipe_sha256.starts_with("sha256:"));
+        let copied = build_environment_with_options(
+            &root,
+            "p",
+            CowBuildOptions {
+                hardlink: false,
+                hash_links: false,
+                clone: false,
+            },
+        )
+        .expect("copy build");
+        assert!(isolated.recipe_sha256.starts_with("sha256:"));
         assert_eq!(
-            linked.recipe_sha256, copied.recipe_sha256,
+            isolated.recipe_sha256, copied.recipe_sha256,
             "the recipe describes the content, not the storage mode"
         );
         fs::remove_dir_all(&root).expect("remove fixture");

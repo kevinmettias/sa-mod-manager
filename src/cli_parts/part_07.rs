@@ -1718,6 +1718,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut shared = false;
     let mut copy_mode = false;
     let mut clone_mode = false;
+    let mut hardlink_mode = false;
     let mut hash_links = false;
     let mut expect_recipe: Option<String> = None;
     let mut save_roots: Vec<PathBuf> = Vec::new();
@@ -1739,6 +1740,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--allow-cloud" => allow_cloud = true,
             "--copy" => copy_mode = true,
             "--clone" => clone_mode = true,
+            "--hardlink" => hardlink_mode = true,
             "--hash-links" => hash_links = true,
             "--save-set" =>
             {
@@ -2105,14 +2107,20 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "build" | "rebuild" => {
-            if copy_mode && clone_mode
+            let modes = u8::from(copy_mode) + u8::from(clone_mode) + u8::from(hardlink_mode);
+            if modes > 1
             {
-                return Err(usage_error("--copy and --clone are mutually exclusive"));
+                return Err(usage_error(
+                    "--copy, --clone and --hardlink are mutually exclusive",
+                ));
             }
+            // Default and --clone are isolated: block-clone large assets where
+            // supported, copy the rest. --copy forces a pure copy; --hardlink
+            // opts into shared storage (not a write barrier).
             let options = CowBuildOptions {
-                hardlink: !copy_mode && !clone_mode,
+                hardlink: hardlink_mode,
                 hash_links,
-                clone: clone_mode,
+                clone: !copy_mode && !hardlink_mode,
             };
             let report = if subcommand == "rebuild"
             {

@@ -3,8 +3,9 @@
 This page covers the release-tracking layer (update sources, checks, plans,
 rollback and version history), game-version compatibility, the MO2-style
 overwrite badges, and the profile-specific environment that runs a profile away
-from the Steam install (fully copied with `--copy`; hardlinks for large assets
-by default, which are not a write barrier).
+from the Steam install (isolated by default: large assets are block-cloned where
+supported and copied otherwise, never hardlinked; `--hardlink` opts into shared
+storage).
 
 Every feature below is exposed through both the CLI and the desktop UI. The CLI
 is the authority; the UI calls the same code paths.
@@ -284,7 +285,7 @@ with the profile state (no "Analyze content" click); a changed revision
 recomputes and replaces the cache, and the full file index remains an explicit
 scan.
 
-## Environments (copy-on-write with hardlink limits)
+## Environments (isolated by default)
 
 The default Steam folder is never modified by a profile launch when you use an
 environment:
@@ -301,16 +302,17 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - An environment lives under `.sa-mod-manager/deployments/<profile>/root` with a
   manifest recording every base file (linked or copied, size, mtime, link count)
   and every overlay file (SHA-256, owning mod).
-- Large base files and assets are hardlinked **by default**, which saves space
-  and build time but is not a write barrier: an in-place write to a hardlinked
-  file through the environment (for example a tool editing an archive) changes
-  the same file in the install. Small and commonly rewritten formats
-  (executables, loaders, configs, data tables, scripts, logs) are copied, and
-  the game executable is never hardlinked. Build or rebuild with `--copy` to
-  copy every base file, or `--clone` to isolate large assets with an NTFS block
-  clone where the volume supports it and copy the rest; both give true write
-  isolation. `environment status` reports `write_isolated` and the UI shows the
-  same.
+- Builds are isolated by default: no base file is hardlinked. Large assets are
+  isolated with an NTFS block clone (independent extents, near-zero initial
+  space) where the volume supports it and copied where it does not; small and
+  commonly rewritten formats (executables, loaders, configs, data tables,
+  scripts, logs) are copied, and the game executable is never linked. An
+  in-place write through the environment therefore cannot reach the install.
+  `--copy` forces pure copies, and `--hardlink` opts into the old shared-storage
+  mode for space-constrained builds; that mode is not a write barrier and
+  `--hash-links` records hardlink hashes so verification can detect a write
+  through the link. `environment status` reports `write_isolated` and the UI
+  shows the same.
 - The profile's files are materialized as an overlay in that root, and the
   profile's ModLoader settings are written into the environment's own
   `modloader.ini`.
@@ -354,8 +356,8 @@ sa-mod-manager environment delete vanilla-fixes --yes
   Play rebuilds it in environment mode. The version is also part of the recipe
   digest.
 - In the UI, the Play tab's **Environment** section builds, verifies, launches
-  and deletes the environment for the selected profile; its header states the
-  hardlink limit.
+  and deletes an isolated environment for the selected profile; it reports
+  whether the built environment is a full write barrier.
 - The per-profile mode is stored as `deployment` in the profile's extra fields
   (`native`, `environment` or `vfs`). `environment mode <profile>
   [native|environment|vfs]` shows or sets it; Play follows it, building the

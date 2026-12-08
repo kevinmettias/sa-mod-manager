@@ -4963,6 +4963,13 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+Environment builds are now isolated by default: `CowBuildOptions::default()` is
+clone-preferred with copy fallback and no hardlinks, and `build_environment`
+uses it, so the UI's Build/Play path and the CLI default produce a true write
+barrier. `--hardlink` (CLI) restores the old shared-storage mode; `--copy`
+forces pure copies. The default-build test now asserts zero linked base files,
+and README/docs/UI state the new default.
+
 Environment verification now reports the recipe digest and game version it
 verified, and `environment verify --recipe <digest>` fails on a mismatch, so a
 recorded recipe can be asserted on another machine or in CI.

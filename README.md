@@ -246,10 +246,10 @@ Bootstrap operations such as Mod Loader runtime files, executable replacements, 
 Mods can declare where their releases live (Nexus, GitHub, a page scan, or a
 manual version), be checked and updated from the manager, and be rolled back to
 a captured version. The installed game version is tracked and compared against
-each mod's supported range. Profiles can run in a copy-on-write environment
-whose base files are hardlinks to the Steam install, so playing a profile never
-writes to the Steam folder; the environment is manifest-verified before launch
-and rebuildable/restorable.
+each mod's supported range. Profiles can run in an isolated environment: base
+files are block-cloned where the volume supports it and copied otherwise (no
+hardlinks), so playing a profile cannot write to the Steam folder; the
+environment is manifest-verified before launch and rebuildable/restorable.
 
 ```powershell
 sa-mod-manager update detect --all
