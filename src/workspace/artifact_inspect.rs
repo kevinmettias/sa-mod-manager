@@ -83,6 +83,13 @@ fn trace_format(format: Option<&str>) -> bool
 
 fn duration_nanos(value: &serde_json::Value) -> Option<u128>
 {
+    if let Some(text) = value.as_str()
+    {
+        // XVPE's serializer writes a Duration as its whole nanosecond count and
+        // its TOML backend writes that 128-bit value as a string, so the
+        // canonical wire form is a decimal string.
+        return text.trim().parse::<u128>().ok();
+    }
     if let Some(object) = value.as_object()
     {
         let secs = object.get("secs")?.as_u64()?;
@@ -622,7 +629,7 @@ mod tests
 profile = "Gamepad"
 
 [[arrivals]]
-at = { secs = 0, nanos = 100_000_000 }
+at = "100000000"
 
 [arrivals.token]
 Jump = {}
@@ -630,7 +637,7 @@ phase = "pressed"
 origin = "observed"
 
 [[arrivals]]
-at = { secs = 1, nanos = 0 }
+at = "1000000000"
 
 [arrivals.token]
 Fire = {}
@@ -639,7 +646,7 @@ Fire = {}
 side = "Left"
 horizontal = 0.5
 vertical = 0.0
-at = { secs = 0, nanos = 500_000_000 }
+at = "500000000"
 "#;
 
     #[test]
@@ -657,7 +664,7 @@ at = { secs = 0, nanos = 500_000_000 }
         assert_eq!(trace.sticks, 1);
         assert_eq!(trace.duration_millis, Some(1000));
 
-        let backwards = TRACE_TOML.replace("secs = 1, nanos = 0", "secs = 0, nanos = 0");
+        let backwards = TRACE_TOML.replace("\"1000000000\"", "\"50000000\"");
         fs::write(&path, backwards).expect("backwards");
         let report = inspect_artifact("input-lab", Some("xvpe-input-trace"), &path)
             .expect("inspect");

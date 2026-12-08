@@ -2184,7 +2184,7 @@ mod tests
         let trace = root.join("run.toml");
         fs::write(
             &trace,
-            "profile = \"Gamepad\"\n[[arrivals]]\nat = { secs = 0, nanos = 1 }\n[arrivals.token]\nJump = {}\n",
+            "profile = \"Gamepad\"\n[[arrivals]]\nat = \"1\"\n[arrivals.token]\nJump = {}\n",
         )
         .expect("trace");
         let artifact = link_save_artifact(
@@ -2207,7 +2207,7 @@ mod tests
         let broken = root.join("broken.toml");
         fs::write(
             &broken,
-            "profile = \"Gamepad\"\n[[arrivals]]\nat = { secs = 2, nanos = 0 }\n[arrivals.token]\nJump = {}\n[[arrivals]]\nat = { secs = 1, nanos = 0 }\n[arrivals.token]\nFire = {}\n",
+            "profile = \"Gamepad\"\n[[arrivals]]\nat = \"2\"\n[arrivals.token]\nJump = {}\n[[arrivals]]\nat = \"1\"\n[arrivals.token]\nFire = {}\n",
         )
         .expect("broken trace");
         let error = link_save_artifact(
