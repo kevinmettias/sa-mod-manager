@@ -171,7 +171,7 @@ mod tests
     fn writes_and_replaces_without_leaving_staging_files()
     {
         let root = std::env::temp_dir().join(format!(
-            "xvpe-file-system-{}-{}",
+            "sa-mod-manager-file-system-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

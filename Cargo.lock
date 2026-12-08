@@ -2626,16 +2626,41 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "rfd",
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-record-log",
+ "sa-mod-manager-subprocess-execution",
  "serde",
  "serde_json",
  "sha2",
  "ureq",
- "xvpe-content-identity",
- "xvpe-file-system",
- "xvpe-record-log",
- "xvpe-subprocess-execution",
  "zip",
 ]
+
+[[package]]
+name = "sa-mod-manager-content-identity"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sha2",
+]
+
+[[package]]
+name = "sa-mod-manager-file-system"
+version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-record-log"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-file-system",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-subprocess-execution"
+version = "0.1.0"
 
 [[package]]
 name = "same-file"
@@ -3947,31 +3972,6 @@ name = "xml-rs"
 version = "0.8.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
-
-[[package]]
-name = "xvpe-content-identity"
-version = "0.1.0"
-dependencies = [
- "serde",
- "sha2",
-]
-
-[[package]]
-name = "xvpe-file-system"
-version = "0.1.0"
-
-[[package]]
-name = "xvpe-record-log"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "xvpe-file-system",
-]
-
-[[package]]
-name = "xvpe-subprocess-execution"
-version = "0.1.0"
 
 [[package]]
 name = "yoke"

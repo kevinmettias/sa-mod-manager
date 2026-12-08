@@ -65,15 +65,15 @@ fn engine_modules_do_not_depend_on_the_cli()
 }
 
 #[test]
-fn extracted_crates_do_not_depend_on_the_application()
+fn project_local_crates_do_not_depend_on_the_application()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo.toml");
     for name in [
-        "xvpe-content-identity",
-        "xvpe-file-system",
-        "xvpe-record-log",
-        "xvpe-subprocess-execution",
+        "sa-mod-manager-content-identity",
+        "sa-mod-manager-file-system",
+        "sa-mod-manager-record-log",
+        "sa-mod-manager-subprocess-execution",
     ]
     {
         let member = format!("crates/{name}");
@@ -84,7 +84,12 @@ fn extracted_crates_do_not_depend_on_the_application()
         let manifest = fs::read_to_string(root.join(&member).join("Cargo.toml"))
             .expect("read crate manifest");
         assert!(
-            !manifest.contains("sa-mod-manager"),
+            !manifest.lines().any(|line| {
+                let line = line.trim_start();
+                line == "sa-mod-manager"
+                    || line == "[dependencies.sa-mod-manager]"
+                    || line.starts_with("sa-mod-manager = ")
+            }),
             "{name} must not depend on the application crate"
         );
     }

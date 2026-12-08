@@ -20,7 +20,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 
 ## Decisions
 
-- XVPE: do not migrate the install engine now. Build the game/strategy seam locally, use GTA IV/EFLC/CE as the second consumer, then extract/reuse `xvpe-content-identity`, `xvpe-file-system`, `xvpe-record-log`, `xvpe-subprocess-execution`.
+- XVPE: do not migrate the install engine now. Build the game/strategy seam locally, use GTA IV/EFLC/CE as the second consumer, then contribute or adopt shared primitives. The local crates are `sa-mod-manager-content-identity`, `sa-mod-manager-file-system`, `sa-mod-manager-record-log` and `sa-mod-manager-subprocess-execution`; canonical XVPE crates with similar concerns have different contracts, so the manager does not claim their names.
 - Game strategy: placement/deployment/load-order/conflict/launch/saves/bootstrap are selected per target class, not one global deployment method.
 - GTA IV: overlay-first (`update/`), loose files (`plugins/`, `scripts/`), archive backups and journaled results for anything the manager writes. `.rpf`/`.img` editing is a manual OpenIV step; the manager gates review and can generate the `.oiv` scaffold.
 - Dependency fetch is catalog-only, HTTPS, hash-verified and explicitly confirmed (the HTTP agent rejects non-HTTPS requests and re-checks the final URL after redirects); one-off URLs are allowed only with explicit confirmation/hash. No auto-download or auto-enable.
@@ -5022,20 +5022,22 @@ modules (workspace/planning/parsing/model) import the UI or CLI, or if an
 extracted crate depends on the application. Documented in
 `docs/architecture.md`.
 
-P2 extraction: `xvpe-content-identity` is now a real workspace crate
-(`crates/xvpe-content-identity`) depending only on serde and sha2. It owns
-`TreeFile`, `PackageTreeManifest`, file/bytes SHA-256 and the canonical
-`tree_digest`; the manager's `content_identity` wrapper keeps its
-reparse-point rejection and error context and delegates the rest.
-`xvpe-file-system` is also a crate now (std only): staged, fsynced atomic
-writes/copies with the Windows `MoveFileExW` write-through replace; the
-manager's `reporting/atomic.rs` wrapper supplies AppError context.
-`xvpe-record-log` is the third crate: a typed whole-record journal with
-atomic writes and a caller-supplied size cap; `transaction::Journal` is now a
-thin error-mapping wrapper over it. `xvpe-subprocess-execution` is the fourth:
-a `Tool` builder with piped/optional-null stderr and `CREATE_NO_WINDOW` on
-Windows; every 7-Zip invocation now goes through it. All four reuse candidates
-named in the architecture decision are real crates.
+P2 extraction: the manager's four shared primitives are project-local crates:
+`sa-mod-manager-content-identity` (`crates/sa-mod-manager-content-identity`,
+serde + sha2; owns `TreeFile`, `PackageTreeManifest`, file/bytes SHA-256 and
+`tree_digest`), `sa-mod-manager-file-system` (std only: staged, fsynced atomic
+writes/copies with the Windows `MoveFileExW` write-through replace),
+`sa-mod-manager-record-log` (typed whole-record journal with a caller-supplied
+size cap; `transaction::Journal` maps its errors) and
+`sa-mod-manager-subprocess-execution` (a `Tool` builder with piped/optional-null
+stderr and `CREATE_NO_WINDOW`; every 7-Zip invocation uses it). They were
+previously named `xvpe-*`, but canonical XVPE on `F:\repos\xvpe` defines
+same-named crates as different contracts (tagged derivation, file-system trait
+and backends, record-log strategy, subprocess trait and backends). Keeping the
+identical names implied an interface the manager did not implement, so the
+local crates are now explicitly project-local. Adopting canonical contracts is
+a later migration with a real backend, not a rename; see the XVPE boundary in
+`docs/architecture.md`.
 
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names

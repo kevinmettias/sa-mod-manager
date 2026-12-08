@@ -11,12 +11,12 @@ use serde::de::DeserializeOwned;
 
 /// A typed, durable journal file. Every transition writes the whole record
 /// atomically, so recovery only ever sees a complete state before or after a
-/// change. The record primitive lives in the extracted `xvpe-record-log`
+/// change. The record primitive lives in the `sa-mod-manager-record-log`
 /// crate; this wrapper supplies the manager's error vocabulary and size cap.
 pub(crate) struct Journal
 {
     path: PathBuf,
-    inner: xvpe_record_log::Journal,
+    inner: sa_mod_manager_record_log::Journal,
 }
 
 impl Journal
@@ -24,7 +24,7 @@ impl Journal
     pub(crate) fn new(path: PathBuf) -> Self
     {
         return Self {
-            inner: xvpe_record_log::Journal::new(path.clone()),
+            inner: sa_mod_manager_record_log::Journal::new(path.clone()),
             path,
         };
     }
@@ -37,7 +37,7 @@ impl Journal
         return match self.inner.read::<T>(MAX_CONTROL_FILE_BYTES)
         {
             Ok(value) => Ok(value),
-            Err(xvpe_record_log::JournalError::Io(err)) => Err(AppError::from(err)
+            Err(sa_mod_manager_record_log::JournalError::Io(err)) => Err(AppError::from(err)
                 .context(format!("read {label} {}", self.path.display()))),
             Err(err) => Err(AppError::Usage(format!("invalid {label}: {err}"))),
         };
@@ -52,7 +52,7 @@ impl Journal
         return match self.inner.write(value)
         {
             Ok(()) => Ok(()),
-            Err(xvpe_record_log::JournalError::Serialize(err)) => {
+            Err(sa_mod_manager_record_log::JournalError::Serialize(err)) => {
                 Err(AppError::Tool(format!("serialize {label}: {err}")))
             }
             Err(err) => Err(AppError::from(std::io::Error::other(format!("{err}"))).context(

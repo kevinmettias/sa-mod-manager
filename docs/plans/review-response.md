@@ -39,7 +39,7 @@ repository.
 | P1 | Online/offline isolation policy | Gate applies to native/environment/VFS launches; unverified offline games refuse; online-with-mods requires acknowledgement |
 | P1 | Refresh real-game coverage | `docs/plans/coverage.md` 2026-12-08 read-only sweep across SA profiles and every installed game; doctor/gate have no false positives from the new checks |
 | P2 | Consolidate content storage, history, provenance | `ContentStore` backs save sets, deployment backups and version snapshots; `report provenance`; version-history reconciliation |
-| P2 | Extract infrastructure toward XVPE | `crates/xvpe-content-identity`, `xvpe-file-system`, `xvpe-record-log`, `xvpe-subprocess-execution`; architecture guard test; JSON embedding API; library target |
+| P2 | Extract infrastructure toward XVPE | Project-local `crates/sa-mod-manager-{content-identity,file-system,record-log,subprocess-execution}`; architecture guard test; JSON embedding API; library target. Renamed away from canonical `xvpe-*` names because XVPE's contracts differ; see `docs/architecture.md` XVPE boundary |
 | P3 | Runtime bridge and experiment contracts | Capture-provider registry (save-file/runtime/emulator/input-lab/xvpe), import/bind/restore refusals, linked external artifacts, portable experiment records with machine-independent digest, `experiment verify/compare` |
 
 ## Section 11 assessment, with evidence and caveats

@@ -295,7 +295,7 @@ fn stream_archive_listing(
     use std::io::BufRead;
 
     let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
-    let mut child = xvpe_subprocess_execution::Tool::new(seven_zip)
+    let mut child = sa_mod_manager_subprocess_execution::Tool::new(seven_zip)
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")

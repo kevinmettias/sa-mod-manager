@@ -1,8 +1,8 @@
 [package]
-name = "xvpe-content-identity"
+name = "sa-mod-manager-content-identity"
 version = "0.1.0"
 edition = "2024"
-description = "Content-addressed file and tree identity primitives shared with XVPE"
+description = "Content-addressed file and tree identity primitives for the mod manager"
 license = "MIT OR Apache-2.0"
 
 [lints.clippy]

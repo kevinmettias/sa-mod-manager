@@ -1,8 +1,8 @@
 [package]
-name = "xvpe-file-system"
+name = "sa-mod-manager-subprocess-execution"
 version = "0.1.0"
 edition = "2024"
-description = "Atomic write and copy primitives shared with XVPE"
+description = "Bounded external-tool invocation primitives for the mod manager"
 license = "MIT OR Apache-2.0"
 
 [lints.clippy]

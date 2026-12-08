@@ -3,11 +3,11 @@ use crate::prelude::*;
 /// Write `text` to `path` via a sibling staging file, fsync, then an atomic
 /// replace. A crash leaves either the old file or the new one, never a
 /// truncated control file (profile, mod config, import manifest). The
-/// primitive lives in the extracted `xvpe-file-system` crate; this wrapper
-/// adds the manager's error context.
+/// primitive lives in the extracted `sa-mod-manager-file-system` crate; this
+/// wrapper adds the manager's error context.
 pub(crate) fn write_text_atomic(path: &Path, text: &str) -> Result<(), AppError>
 {
-    return xvpe_file_system::write_text_atomic(path, text)
+    return sa_mod_manager_file_system::write_text_atomic(path, text)
         .with_context(|| format!("write {}", path.display()));
 }
 
@@ -16,7 +16,7 @@ pub(crate) fn write_text_atomic(path: &Path, text: &str) -> Result<(), AppError>
 /// they were read in.
 pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), AppError>
 {
-    return xvpe_file_system::write_bytes_atomic(path, bytes)
+    return sa_mod_manager_file_system::write_bytes_atomic(path, bytes)
         .with_context(|| format!("write {}", path.display()));
 }
 
@@ -25,7 +25,7 @@ pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), AppErr
 /// left truncated if the process or the machine dies mid-copy.
 pub(crate) fn copy_file_atomic(source: &Path, destination: &Path) -> Result<(), AppError>
 {
-    return xvpe_file_system::copy_file_atomic(source, destination).with_context(|| {
+    return sa_mod_manager_file_system::copy_file_atomic(source, destination).with_context(|| {
         format!(
             "copy {} to {}",
             source.display(),

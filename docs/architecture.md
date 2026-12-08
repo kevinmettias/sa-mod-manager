@@ -101,7 +101,8 @@ Under `<game-root>/.sa-mod-manager/`:
 6. Disabled profile entries and roots are not materialized; bootstrap roots are
    never executed.
 7. `cleo_saves` is runtime user data, not a conflict.
-8. FNV-64 is change detection; SHA-256 is identity (`xvpe-content-identity`-like).
+8. FNV-64 is change detection; SHA-256 is identity
+   (`sa-mod-manager-content-identity`).
 9. Permanent installs are serialized by `install.lock`; ephemeral runs have
    pending-run tracking.
 10. `[Folder.Config] Profile` is user-owned unless the user activates a managed
@@ -225,27 +226,39 @@ engine fails the suite.
 
 ## XVPE boundary
 
-The install engine stays local for now. Stable candidates for reuse later:
+The install engine and these primitives stay local for now. They are
+**project-local** crates named `sa-mod-manager-*`, not XVPE contracts: canonical
+XVPE defines crates with the same concerns under different APIs, and maintaining
+incompatible implementations under the same crate names would make it impossible
+to tell which contract a consumer meant.
 
-- `xvpe-content-identity` — SHA-256 file/tree identity. **Extracted** to
-  `crates/xvpe-content-identity` (serde + sha2 only; no manager types). The
-  manager keeps its reparse-point check and file selection in
+- `sa-mod-manager-content-identity` — SHA-256 file/tree identity
+  (`crates/sa-mod-manager-content-identity`, serde + sha2 only; no manager
+  types). The manager keeps its reparse-point check and file selection in
   `src/workspace/content_identity.rs` and delegates hashing and the canonical
   tree digest to the crate.
-- `xvpe-file-system` — containment and atomic copy primitives. **Extracted**
-  to `crates/xvpe-file-system` (std only): staged, fsynced, atomic replace on
-  Windows (`MoveFileExW` with write-through) and other platforms (rename). The
-  manager's `reporting/atomic.rs` wrapper adds AppError context.
-- `xvpe-record-log` — append-only provenance (journals, `*.jsonl`).
-  **Extracted** to `crates/xvpe-record-log` (serde + `xvpe-file-system`): a
-  whole-record typed journal with atomic writes, a caller-supplied size cap and
-  explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
+- `sa-mod-manager-file-system` — containment and atomic copy primitives
+  (`crates/sa-mod-manager-file-system`, std only): staged, fsynced, atomic
+  replace on Windows (`MoveFileExW` with write-through) and other platforms
+  (rename). The manager's `reporting/atomic.rs` wrapper adds AppError context.
+- `sa-mod-manager-record-log` — append-only provenance (journals, `*.jsonl`).
+  A whole-record typed journal with atomic writes, a caller-supplied size cap
+  and explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
   wrapper maps those errors to its own vocabulary.
-- `xvpe-subprocess-execution` — bounded tool invocation (7-Zip).
-  **Extracted** to `crates/xvpe-subprocess-execution` (std only): a `Tool`
-  builder that pipes stdout/stderr, optionally discards stderr, and starts
-  children with `CREATE_NO_WINDOW` on Windows. Callers keep their own byte
-  budgets while streaming stdout; all 7-Zip call sites use it.
+- `sa-mod-manager-subprocess-execution` — bounded tool invocation (7-Zip). A
+  `Tool` builder that pipes stdout/stderr, optionally discards stderr, and
+  starts children with `CREATE_NO_WINDOW` on Windows. Callers keep their own
+  byte budgets while streaming stdout; all 7-Zip call sites use it.
+
+Canonical XVPE counterparts on `F:\repos\xvpe` (`dev`) are contracts rather than
+implementations: `crates/foundations/contracts/xvpe-content-identity` (tagged,
+field-named derivation), `crates/mechanisms/storage/xvpe-file-system` (trait
+plus backends), `crates/mechanisms/storage/xvpe-record-log` (trait plus file
+strategy), and `crates/mechanisms/xvpe-subprocess-execution` (trait plus
+backends). Adopting them requires a backend and a dependency on XVPE's
+foundation crates, so it is a deliberate migration, not a rename: the manager's
+current crates are candidates to contribute upstream as backends or strategies
+once their behavior has a second consumer.
 
 The remaining extraction candidates stay local until a second game (GTA IV or
 Saints Row) has exercised the strategies on a real install. The manager must

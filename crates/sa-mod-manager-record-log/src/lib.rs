@@ -83,7 +83,7 @@ impl Journal
         }
         let text = serde_json::to_string_pretty(value)
             .map_err(|err| JournalError::Serialize(err.to_string()))?;
-        return xvpe_file_system::write_text_atomic(&self.path, &format!("{text}\n"))
+        return sa_mod_manager_file_system::write_text_atomic(&self.path, &format!("{text}\n"))
             .map_err(JournalError::Io);
     }
 }
@@ -104,7 +104,7 @@ mod tests
     fn fixture(name: &str) -> PathBuf
     {
         return std::env::temp_dir().join(format!(
-            "xvpe-record-log-{name}-{}-{}",
+            "sa-mod-manager-record-log-{name}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

@@ -1,19 +1,19 @@
 use crate::prelude::*;
-pub(crate) use xvpe_content_identity::{PackageTreeManifest, TreeFile, tree_digest};
+pub(crate) use sa_mod_manager_content_identity::{PackageTreeManifest, TreeFile, tree_digest};
 
 /// SHA-256 of a file, formatted as `sha256:<lowercase hex>`. The hashing
-/// primitive lives in the extracted `xvpe-content-identity` crate; this
+/// primitive lives in the `sa-mod-manager-content-identity` crate; this
 /// wrapper supplies the manager's error context and security checks.
 pub(crate) fn sha256_file(path: &Path) -> Result<String, AppError>
 {
-    return xvpe_content_identity::sha256_file(path)
+    return sa_mod_manager_content_identity::sha256_file(path)
         .with_context(|| format!("hash {}", path.display()));
 }
 
 /// SHA-256 of an in-memory value, formatted like [`sha256_file`].
 pub(crate) fn sha256_bytes(bytes: &[u8]) -> String
 {
-    return xvpe_content_identity::sha256_bytes(bytes);
+    return sa_mod_manager_content_identity::sha256_bytes(bytes);
 }
 
 /// Hash every file under `root` into a deterministic tree manifest. A file root
