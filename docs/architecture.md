@@ -263,3 +263,31 @@ once their behavior has a second consumer.
 The remaining extraction candidates stay local until a second game (GTA IV or
 Saints Row) has exercised the strategies on a real install. The manager must
 not become a second generic package-manager implementation.
+
+## Ecosystem contracts reviewed
+
+The operation lifecycle and artifact adapters were designed after reading the
+canonical projects, not from assumed interfaces:
+
+- **XVPE `dev`** — `xvpe-trainer-capture` (in `crates/apps/input-trainer`) owns
+  `InputTrace` and its stamped samples, but it is an application crate that
+  depends on `xvpe-app-shell`, `xvpe-clock` and `xvpe-input-model` and is not
+  published. The manager therefore validates the documented wire shape
+  (TOML/JSON `profile`, `arrivals`, optional analog streams) and records a
+  summary instead of linking the crate. `xvpe-emulation-contract` declares
+  `StateFormatHash` as a *core-declared* layout identifier and a validated load
+  boundary; the manager records an emulator state's declared format and content
+  identity but does not claim to parse or restore it. `xvpe-replay`'s
+  `TickInput` and snapshot types are runtime values, not an import surface.
+  These become consumable when XVPE exposes a contract crate/backend that does
+  not pull an application shell into the manager.
+- **KWB (`F:\repos\kwb`, `dev`)** — its `merge_preview` contract binds a preview
+  to the exact snapshot it was made from and compares the proposal identity at
+  apply, so a reworded proposal is different rather than silently accepted. The
+  manager's typed operation copies that shape: the proposal digest covers every
+  decision-bearing plan field, authorization names it, and execution recomputes
+  it so an edited plan is refused.
+- **Nomos (`code-standards`)** — a Go conformance/standards toolchain, not a
+  runtime contract to call. Its rules inform the repository but no Nomos
+  package is a substitute for an operation API; the manager's operation JSON is
+  its own boundary.
