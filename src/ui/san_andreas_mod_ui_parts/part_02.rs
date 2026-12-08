@@ -33,6 +33,7 @@ impl SanAndreasModUi
                 save_backup_dir_input: String::new(),
                 save_retention_input: String::new(),
                 new_save_set: String::new(),
+                dev_link_target: String::new(),
                 winner_pattern: String::new(),
                 winner_mod: String::new(),
                 patch_target: String::new(),

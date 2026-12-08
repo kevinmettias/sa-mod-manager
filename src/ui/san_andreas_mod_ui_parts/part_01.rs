@@ -143,6 +143,8 @@ pub(super) struct UiInputs
     pub(super) save_retention_input: String,
     /// Name for a new save set created from the current live saves.
     pub(super) new_save_set: String,
+    /// Game-relative target for a folder linked as a development package.
+    pub(super) dev_link_target: String,
     pub(super) winner_pattern: String,
     pub(super) winner_mod: String,
     /// Profile-patch editor: target path, operation and its arguments.

@@ -434,6 +434,23 @@ impl SanAndreasModUi
             }
         });
         ui.collapsing("Development links", |ui| {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
+                        .hint_text("target, e.g. modloader/MyMod")
+                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
+                );
+                if ui
+                    .button("Link folder…")
+                    .on_hover_text(
+                        "Register a working folder as an in-place package in this profile; edits \
+                         are copied on the next run",
+                    )
+                    .clicked()
+                {
+                    self.link_dev_folder_from_ui();
+                }
+            });
             let profile = self.selected_profile.clone();
             let packages =
                 collect_local_packages(&self.game_root(), &profile).unwrap_or_default();

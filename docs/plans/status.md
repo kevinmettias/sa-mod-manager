@@ -4785,7 +4785,11 @@ a failed materialize without inventing progress.
 
 Update apply and batch rollback now acquire the manager run lock (the same
 lock deployments and imports use), refusing a second writer; a test holds the
-lock and asserts both are refused. Mod development environment: the Health tab now lists in-place/dev packages
+lock and asserts both are refused. Development folders can also be linked from the UI: enter the game-relative
+target and pick the folder; the existing dev-link flow registers it in the
+selected profile.
+
+Mod development environment: the Health tab now lists in-place/dev packages
 with file drift and Refresh baseline / Unlink actions (unlink is confirmed and
 removes the package from every profile, trashing its record/config rather than
 the source folder).
