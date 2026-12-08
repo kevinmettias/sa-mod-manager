@@ -177,6 +177,144 @@ fn handle_overwrites_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter.next().ok_or_else(|| {
+        usage_error("operation needs a subcommand: propose-update, authorize or show")
+    })?;
+    let mut game_root = default_game_root_path();
+    let mut json = false;
+    let mut digest: Option<String> = None;
+    let mut positional = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--digest" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--digest requires a value"));
+                };
+                digest = Some(value);
+            }
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    match subcommand.as_str()
+    {
+        "propose-update" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error(
+                    "operation propose-update needs one update plan id",
+                ));
+            }
+            let report = propose_update_operation(&game_root, &positional[0])?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            let operation = &report.operation;
+            println!("operation: {}", operation.id);
+            println!("state: {:?}", operation.state);
+            println!("record: {}", report.path);
+            if let Some(proposal) = &operation.proposal
+            {
+                println!("authorization digest: {}", proposal.authorization_digest);
+                println!("plan digest: {}", proposal.plan_digest);
+                for item in &proposal.items
+                {
+                    println!(
+                        "  {} {} -> {}{}",
+                        item.mod_id,
+                        item.from_version.as_deref().unwrap_or("?"),
+                        item.to_version,
+                        item.download_sha256
+                            .as_deref()
+                            .map(|digest| format!("  {digest}"))
+                            .unwrap_or_else(|| "  (needs a local archive)".to_string())
+                    );
+                }
+            }
+            println!(
+                "authorize with: operation authorize {} --digest <authorization digest>",
+                operation.id
+            );
+            Ok(())
+        }
+        "authorize" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error("operation authorize needs one operation id"));
+            }
+            let digest = digest.ok_or_else(|| {
+                usage_error("operation authorize needs --digest <authorization digest>")
+            })?;
+            let report = authorize_operation(&game_root, &positional[0], &digest)?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "operation: {}  state: {:?}",
+                report.operation.id, report.operation.state
+            );
+            println!("record: {}", report.path);
+            Ok(())
+        }
+        "show" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error("operation show needs one operation id"));
+            }
+            let operation = read_operation(&game_root, &positional[0])?;
+            if json
+            {
+                print_json_report(&operation)?;
+                return Ok(());
+            }
+            println!("operation: {}  state: {:?}", operation.id, operation.state);
+            println!(
+                "kind: {}  profile: {}  plan: {}",
+                operation.kind, operation.subject.profile, operation.subject.plan_id
+            );
+            for phase in &operation.phases
+            {
+                println!(
+                    "  {:?}  {:?}  {}",
+                    phase.kind, phase.outcome, phase.summary
+                );
+                for evidence in &phase.evidence
+                {
+                    println!("    {evidence}");
+                }
+            }
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown operation subcommand `{other}`; expected propose-update, authorize or show"
+            )))
+        }
+    }
+}
+
 fn handle_update_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -1471,6 +1609,7 @@ fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress) + 'static
 fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut plan_id: Option<String> = None;
+    let mut operation_id: Option<String> = None;
     let mut archive_values: Vec<String> = Vec::new();
     let mut yes = false;
     let mut redeploy = true;
@@ -1489,6 +1628,12 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
                 }
             }
             "--yes" => yes = true,
+            "--operation" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--operation requires an operation id"));
+                };
+                operation_id = Some(value);
+            }
             "--no-redeploy" => redeploy = false,
             "--stop-on-error" => stop_on_error = true,
             "--continue-on-error" => stop_on_error = false,
@@ -1520,17 +1665,114 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             "update apply changes imported mods; re-run with --yes",
         ));
     }
+    if let Some(operation_id) = &operation_id
+    {
+        require_authorized_update(&game_root, operation_id, &plan_id)?;
+        begin_operation_execution(&game_root, operation_id)?;
+    }
     let archives = parse_archives(&archive_values)?;
     crate::reporting::set_quiet(json);
     let printer = update_progress_printer(json);
-    let report = apply_update_plan(
+    let result = apply_update_plan(
         &game_root,
         &plan_id,
         &archives,
         redeploy,
         stop_on_error,
         Some(&printer),
-    )?;
+    );
+    let report = match result
+    {
+        Ok(report) => report,
+        Err(err) =>
+        {
+            if let Some(operation_id) = &operation_id
+            {
+                let _ = finish_operation_execution(
+                    &game_root,
+                    operation_id,
+                    true,
+                    format!("execution failed: {err}"),
+                    vec![format!("{err}")],
+                );
+                let _ = record_operation_verification(
+                    &game_root,
+                    operation_id,
+                    false,
+                    "execution did not complete, so no postcondition could be verified"
+                        .to_string(),
+                    vec![format!("{err}")],
+                );
+            }
+            return Err(err);
+        }
+    };
+    if let Some(operation_id) = &operation_id
+    {
+        let failed = report.batch.status != "applied";
+        let evidence = report
+            .batch
+            .items
+            .iter()
+            .map(|item| format!("{}: {}", item.mod_id, item.status))
+            .collect::<Vec<_>>();
+        if let Err(err) = finish_operation_execution(
+            &game_root,
+            operation_id,
+            failed,
+            format!(
+                "batch {} completed with status {}",
+                report.batch.batch_id, report.batch.status
+            ),
+            evidence,
+        )
+        {
+            log_warn!("could not record operation execution: {err}");
+        }
+        // Verification re-reads the durable batch instead of trusting the
+        // in-memory report that produced it.
+        let reread = list_update_batches(&game_root)
+            .ok()
+            .and_then(|batches| {
+                batches
+                    .into_iter()
+                    .find(|batch| batch.batch_id == report.batch.batch_id)
+            });
+        let (verified, summary, evidence) = match reread
+        {
+            Some(batch) =>
+            {
+                let verified = batch.status == "applied";
+                (
+                    verified,
+                    format!("re-read batch status {}", batch.status),
+                    batch
+                        .items
+                        .iter()
+                        .map(|item| format!("{}: {}", item.mod_id, item.status))
+                        .collect(),
+                )
+            }
+            None =>
+            {
+                (
+                    false,
+                    "batch could not be re-read after execution".to_string(),
+                    Vec::new(),
+                )
+            }
+        };
+        if let Err(err) = record_operation_verification(
+            &game_root,
+            operation_id,
+            verified,
+            summary,
+            evidence,
+        )
+        {
+            log_warn!("could not record operation verification: {err}");
+        }
+    }
     if json
     {
         print_json_report(&report)?;

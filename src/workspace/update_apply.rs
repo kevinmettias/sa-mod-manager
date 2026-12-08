@@ -425,6 +425,14 @@ pub(crate) fn write_update_plan(
     return Ok(path);
 }
 
+pub(crate) fn read_update_plan(
+    game_root: &Path,
+    plan_id: &str,
+) -> Result<UpdatePlan, AppError>
+{
+    return read_plan(game_root, plan_id);
+}
+
 fn read_plan(game_root: &Path, plan_id: &str) -> Result<UpdatePlan, AppError>
 {
     let path = plan_path(game_root, plan_id);

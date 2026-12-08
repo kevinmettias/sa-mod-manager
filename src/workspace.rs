@@ -51,6 +51,7 @@ mod option_select;
 mod overwrite;
 mod overwrite_state;
 mod package_repair;
+mod operation;
 mod update_apply;
 mod update_check;
 mod update_config;
@@ -242,7 +243,12 @@ pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
     UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
     build_update_plan,
-    list_update_batches, rollback_update_batch, write_update_plan,
+    list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
+};
+pub(crate) use operation::{
+    authorize_operation, begin_operation_execution, finish_operation_execution,
+    propose_update_operation, read_operation, record_operation_verification,
+    require_authorized_update,
 };
 pub(crate) use update_check::{
     UpdateCheckItem, UpdateCheckReport, check_updates, check_updates_in_profile,

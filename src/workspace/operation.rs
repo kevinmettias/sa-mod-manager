@@ -1,0 +1,744 @@
+//! Typed package operations for AI and storefront callers.
+//!
+//! An operation records the phases a consequential package action passes
+//! through: inspection, proposal, preview, validation, authorization,
+//! execution and verification. The proposal binds the exact update plan by a
+//! content digest; authorization names that digest; execution can only begin
+//! from an authorized operation whose plan is still byte-identical; and
+//! verification records the terminal outcome rather than assuming success.
+//!
+//! This is a bounded adapter over the existing update-plan engine, not a second
+//! executor: `update apply` remains the thing that mutates the library.
+
+use crate::prelude::*;
+use super::content_identity::sha256_bytes;
+#[cfg(test)]
+use super::update_apply::UpdatePlanItem;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum OperationState
+{
+    PendingAuthorization,
+    Authorized,
+    Executing,
+    Executed,
+    Verified,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum OperationOutcome
+{
+    Ok,
+    Pending,
+    Failed,
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum OperationPhaseKind
+{
+    Inspection,
+    Proposal,
+    Preview,
+    Validation,
+    Authorization,
+    Execution,
+    Verification,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationPhase
+{
+    pub(crate) kind: OperationPhaseKind,
+    pub(crate) at_unix: u64,
+    pub(crate) outcome: OperationOutcome,
+    pub(crate) summary: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) evidence: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationSubject
+{
+    pub(crate) profile: String,
+    pub(crate) plan_id: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationProposalItem
+{
+    pub(crate) mod_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) from_version: Option<String>,
+    pub(crate) to_version: String,
+    pub(crate) source_kind: String,
+    pub(crate) include: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) dependency_of: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) download_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) compatibility: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OperationProposal
+{
+    /// Digest of the update plan exactly as proposed.
+    pub(crate) plan_digest: String,
+    /// Digest authorizing execution: kind, subject and plan digest.
+    pub(crate) authorization_digest: String,
+    pub(crate) items: Vec<OperationProposalItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) skipped: Vec<String>,
+    /// Included items with no immutable SHA-256; they need a local archive at
+    /// execution time or the apply step skips them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) items_requiring_archive: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PackageOperation
+{
+    pub(crate) version: u32,
+    pub(crate) id: String,
+    /// `propose-update`.
+    pub(crate) kind: String,
+    pub(crate) state: OperationState,
+    pub(crate) created_unix: u64,
+    pub(crate) updated_unix: u64,
+    pub(crate) subject: OperationSubject,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) proposal: Option<OperationProposal>,
+    pub(crate) phases: Vec<OperationPhase>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct OperationReport
+{
+    pub(crate) operation: PackageOperation,
+    pub(crate) path: String,
+}
+
+fn operations_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("operations");
+}
+
+fn operation_path(game_root: &Path, id: &str) -> PathBuf
+{
+    return operations_root(game_root).join(format!("{}.json", safe_name(id)));
+}
+
+fn write_operation(game_root: &Path, operation: &PackageOperation) -> Result<PathBuf, AppError>
+{
+    fs::create_dir_all(operations_root(game_root))?;
+    let path = operation_path(game_root, &operation.id);
+    let text = serde_json::to_string_pretty(operation)
+        .map_err(|err| AppError::Tool(format!("serialize operation: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(path);
+}
+
+pub(crate) fn read_operation(
+    game_root: &Path,
+    id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    let path = operation_path(game_root, id);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read operation {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid operation {}: {err}", path.display())));
+}
+
+/// Digest of every decision-bearing field of an update plan. Recomputing it at
+/// execution time detects a plan edited after it was proposed.
+pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "plan_id": plan.plan_id,
+        "profile": plan.profile,
+        "items": plan.items.iter().map(|item| serde_json::json!({
+            "mod_id": item.mod_id,
+            "from_version": item.from_version,
+            "to_version": item.to_version,
+            "source_kind": item.source_kind,
+            "page_url": item.page_url,
+            "include": item.include,
+            "is_dependency": item.is_dependency,
+            "dependency_of": item.dependency_of,
+            "download_url": item.download_url,
+            "download_name": item.download_name,
+            "download_sha256": item.download_sha256,
+            "download_size": item.download_size,
+            "compatibility": item.compatibility,
+        })).collect::<Vec<_>>(),
+        "skipped": plan.skipped,
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize update plan digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+fn authorization_digest(
+    kind: &str,
+    profile: &str,
+    plan_id: &str,
+    plan_digest: &str,
+) -> Result<String, AppError>
+{
+    let canonical = serde_json::json!({
+        "kind": kind,
+        "profile": profile,
+        "plan_id": plan_id,
+        "plan_digest": plan_digest,
+    });
+    let canonical = serde_json::to_string(&canonical)
+        .map_err(|err| AppError::Tool(format!("serialize authorization digest: {err}")))?;
+    return Ok(sha256_bytes(canonical.as_bytes()));
+}
+
+fn phase(
+    kind: OperationPhaseKind,
+    outcome: OperationOutcome,
+    summary: impl Into<String>,
+    evidence: Vec<String>,
+) -> OperationPhase
+{
+    return OperationPhase {
+        kind,
+        at_unix: unix_now(),
+        outcome,
+        summary: summary.into(),
+        evidence,
+    };
+}
+
+/// Propose an update operation from a reviewed plan. Nothing is executed.
+pub(crate) fn propose_update_operation(
+    game_root: &Path,
+    plan_id: &str,
+) -> Result<OperationReport, AppError>
+{
+    let plan = read_update_plan(game_root, plan_id)?;
+    let plan_digest = update_plan_digest(&plan)?;
+    let items = plan
+        .items
+        .iter()
+        .filter(|item| item.include)
+        .map(|item| OperationProposalItem {
+            mod_id: item.mod_id.clone(),
+            from_version: item.from_version.clone(),
+            to_version: item.to_version.clone(),
+            source_kind: item.source_kind.clone(),
+            include: item.include,
+            dependency_of: item.dependency_of.clone(),
+            download_sha256: item.download_sha256.clone(),
+            compatibility: item.compatibility.clone(),
+        })
+        .collect::<Vec<_>>();
+    if items.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "update plan `{plan_id}` has no included items to propose"
+        )));
+    }
+    let items_requiring_archive = items
+        .iter()
+        .filter(|item| {
+            item.download_sha256
+                .as_deref()
+                .map(str::trim)
+                .filter(|digest| !digest.is_empty())
+                .is_none()
+        })
+        .map(|item| item.mod_id.clone())
+        .collect::<Vec<_>>();
+    let authorization_digest =
+        authorization_digest("propose-update", &plan.profile, plan_id, &plan_digest)?;
+    let proposal = OperationProposal {
+        plan_digest: plan_digest.clone(),
+        authorization_digest: authorization_digest.clone(),
+        items: items.clone(),
+        skipped: plan.skipped.clone(),
+        items_requiring_archive: items_requiring_archive.clone(),
+    };
+    let now = unix_now();
+    let id = format!(
+        "update-{}-{}",
+        safe_name(plan_id),
+        now
+    );
+    let mut operation = PackageOperation {
+        version: 1,
+        id: id.clone(),
+        kind: "propose-update".to_string(),
+        state: OperationState::PendingAuthorization,
+        created_unix: now,
+        updated_unix: now,
+        subject: OperationSubject {
+            profile: plan.profile.clone(),
+            plan_id: plan_id.to_string(),
+        },
+        proposal: Some(proposal),
+        phases: Vec::new(),
+    };
+    operation.phases.push(phase(
+        OperationPhaseKind::Inspection,
+        OperationOutcome::Ok,
+        format!(
+            "read update plan `{plan_id}` for profile `{}`",
+            plan.profile
+        ),
+        vec![
+            format!("{} item(s) in the plan", plan.items.len()),
+            format!("plan digest {plan_digest}"),
+        ],
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Proposal,
+        OperationOutcome::Ok,
+        format!("proposed {} package update(s)", items.len()),
+        items
+            .iter()
+            .map(|item| {
+                format!(
+                    "{} {} -> {} ({}{})",
+                    item.mod_id,
+                    item.from_version.as_deref().unwrap_or("?"),
+                    item.to_version,
+                    item.source_kind,
+                    item.download_sha256
+                        .as_deref()
+                        .map(|digest| format!(", {digest}"))
+                        .unwrap_or_else(|| ", no artifact digest".to_string())
+                )
+            })
+            .collect(),
+    ));
+    operation.phases.push(phase(
+        OperationPhaseKind::Preview,
+        OperationOutcome::Ok,
+        "the plan is the reviewed preview; applying uses its exact artifacts",
+        plan.skipped
+            .iter()
+            .map(|skip| format!("skipped: {skip}"))
+            .collect(),
+    ));
+    let validation = if items_requiring_archive.is_empty()
+    {
+        phase(
+            OperationPhaseKind::Validation,
+            OperationOutcome::Ok,
+            "every included item names an immutable SHA-256",
+            Vec::new(),
+        )
+    }
+    else
+    {
+        phase(
+            OperationPhaseKind::Validation,
+            OperationOutcome::Ok,
+            format!(
+                "{} included item(s) have no SHA-256 and need a local archive at execution",
+                items_requiring_archive.len()
+            ),
+            items_requiring_archive
+                .iter()
+                .map(|id| format!("requires archive: {id}"))
+                .collect(),
+        )
+    };
+    operation.phases.push(validation);
+    operation.phases.push(phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Pending,
+        format!("authorize with digest {authorization_digest}"),
+        Vec::new(),
+    ));
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+/// Authorize the exact proposal digest. Any plan change after the proposal makes
+/// this fail rather than authorizing different bytes.
+pub(crate) fn authorize_operation(
+    game_root: &Path,
+    id: &str,
+    digest: &str,
+) -> Result<OperationReport, AppError>
+{
+    let mut operation = read_operation(game_root, id)?;
+    let proposal = operation.proposal.as_ref().ok_or_else(|| {
+        AppError::Usage(format!("operation `{id}` has no proposal to authorize"))
+    })?;
+    if normalized_digest(digest) != normalized_digest(&proposal.authorization_digest)
+    {
+        return Err(AppError::Usage(format!(
+            "authorization digest does not match the proposal for operation `{id}`; expected {}",
+            proposal.authorization_digest
+        )));
+    }
+    if operation.state == OperationState::Authorized
+    {
+        return Ok(OperationReport {
+            path: operation_path(game_root, id).display().to_string(),
+            operation,
+        });
+    }
+    if operation.state != OperationState::PendingAuthorization
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{id}` is `{:?}` and cannot be authorized",
+            operation.state
+        )));
+    }
+    let current = read_update_plan(game_root, &operation.subject.plan_id)?;
+    let current_digest = update_plan_digest(&current)?;
+    if current_digest != proposal.plan_digest
+    {
+        operation.state = OperationState::Failed;
+        operation.updated_unix = unix_now();
+        operation.phases.push(phase(
+            OperationPhaseKind::Authorization,
+            OperationOutcome::Refused,
+            "plan changed after the proposal; authorization refused",
+            vec![
+                format!("proposed plan digest {}", proposal.plan_digest),
+                format!("current plan digest {current_digest}"),
+            ],
+        ));
+        write_operation(game_root, &operation)?;
+        return Err(AppError::Usage(format!(
+            "update plan `{}` changed after operation `{id}` was proposed; propose again",
+            operation.subject.plan_id
+        )));
+    }
+    operation.state = OperationState::Authorized;
+    operation.updated_unix = unix_now();
+    let authorized_phase = phase(
+        OperationPhaseKind::Authorization,
+        OperationOutcome::Ok,
+        format!("authorized digest {}", proposal.authorization_digest),
+        vec![format!("plan digest {}", proposal.plan_digest)],
+    );
+    if let Some(pending) = operation.phases.iter_mut().rev().find(|phase| {
+        phase.kind == OperationPhaseKind::Authorization
+            && phase.outcome == OperationOutcome::Pending
+    })
+    {
+        *pending = authorized_phase;
+    }
+    else
+    {
+        operation.phases.push(authorized_phase);
+    }
+    let path = write_operation(game_root, &operation)?.display().to_string();
+    return Ok(OperationReport { operation, path });
+}
+
+fn normalized_digest(digest: &str) -> String
+{
+    return digest
+        .trim()
+        .strip_prefix("sha256:")
+        .unwrap_or(digest.trim())
+        .to_ascii_lowercase();
+}
+
+/// Check that an operation authorizes this exact plan. Used by `update apply`
+/// before it mutates anything.
+pub(crate) fn require_authorized_update(
+    game_root: &Path,
+    operation_id: &str,
+    plan_id: &str,
+) -> Result<PackageOperation, AppError>
+{
+    let operation = read_operation(game_root, operation_id)?;
+    if operation.subject.plan_id != plan_id
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` authorizes plan `{}`, not `{plan_id}`",
+            operation.subject.plan_id
+        )));
+    }
+    if operation.state != OperationState::Authorized
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` is `{:?}`; authorize it before execution",
+            operation.state
+        )));
+    }
+    let proposal = operation.proposal.as_ref().ok_or_else(|| {
+        AppError::Usage(format!("operation `{operation_id}` has no proposal"))
+    })?;
+    let plan = read_update_plan(game_root, plan_id)?;
+    let current = update_plan_digest(&plan)?;
+    if current != proposal.plan_digest
+    {
+        return Err(AppError::Usage(format!(
+            "update plan `{plan_id}` no longer matches the authorized proposal; refusing execution"
+        )));
+    }
+    return Ok(operation);
+}
+
+pub(crate) fn begin_operation_execution(
+    game_root: &Path,
+    operation_id: &str,
+) -> Result<(), AppError>
+{
+    let mut operation = read_operation(game_root, operation_id)?;
+    if operation.state != OperationState::Authorized
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` is `{:?}`; only an authorized operation can execute",
+            operation.state
+        )));
+    }
+    operation.state = OperationState::Executing;
+    operation.updated_unix = unix_now();
+    operation.phases.push(phase(
+        OperationPhaseKind::Execution,
+        OperationOutcome::Pending,
+        "execution started",
+        Vec::new(),
+    ));
+    write_operation(game_root, &operation)?;
+    return Ok(());
+}
+
+pub(crate) fn finish_operation_execution(
+    game_root: &Path,
+    operation_id: &str,
+    failed: bool,
+    summary: String,
+    evidence: Vec<String>,
+) -> Result<(), AppError>
+{
+    let mut operation = read_operation(game_root, operation_id)?;
+    operation.state = if failed
+    {
+        OperationState::Failed
+    }
+    else
+    {
+        OperationState::Executed
+    };
+    operation.updated_unix = unix_now();
+    let execution_phase = phase(
+        OperationPhaseKind::Execution,
+        if failed
+        {
+            OperationOutcome::Failed
+        }
+        else
+        {
+            OperationOutcome::Ok
+        },
+        summary,
+        evidence,
+    );
+    if let Some(pending) = operation.phases.iter_mut().rev().find(|phase| {
+        phase.kind == OperationPhaseKind::Execution
+            && phase.outcome == OperationOutcome::Pending
+    })
+    {
+        *pending = execution_phase;
+    }
+    else
+    {
+        operation.phases.push(execution_phase);
+    }
+    write_operation(game_root, &operation)?;
+    return Ok(());
+}
+
+pub(crate) fn record_operation_verification(
+    game_root: &Path,
+    operation_id: &str,
+    verified: bool,
+    summary: String,
+    evidence: Vec<String>,
+) -> Result<(), AppError>
+{
+    let mut operation = read_operation(game_root, operation_id)?;
+    if operation.state != OperationState::Executed && operation.state != OperationState::Failed
+    {
+        return Err(AppError::Usage(format!(
+            "operation `{operation_id}` has not executed; verification needs a terminal execution"
+        )));
+    }
+    operation.state = if verified
+    {
+        OperationState::Verified
+    }
+    else
+    {
+        OperationState::Failed
+    };
+    operation.updated_unix = unix_now();
+    operation.phases.push(phase(
+        OperationPhaseKind::Verification,
+        if verified
+        {
+            OperationOutcome::Ok
+        }
+        else
+        {
+            OperationOutcome::Failed
+        },
+        summary,
+        evidence,
+    ));
+    write_operation(game_root, &operation)?;
+    return Ok(());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-operation-{}-{}-{unique}",
+            std::process::id(),
+            unix_now()
+        ));
+        let plan = UpdatePlan {
+            version: 1,
+            plan_id: "plan-1".to_string(),
+            created_unix: 1,
+            profile: "p".to_string(),
+            items: vec![UpdatePlanItem {
+                mod_id: "alpha".to_string(),
+                from_version: Some("1".to_string()),
+                to_version: "2".to_string(),
+                source_kind: "github".to_string(),
+                page_url: None,
+                include: true,
+                is_dependency: false,
+                dependency_of: Vec::new(),
+                confidence: Some(1.0),
+                download_size: Some(10),
+                download_url: Some("https://example.invalid/alpha.zip".to_string()),
+                download_name: Some("alpha.zip".to_string()),
+                download_sha256: Some("sha256:abc".to_string()),
+                compatibility: None,
+            }],
+            skipped: vec!["beta: no source".to_string()],
+            notes: Vec::new(),
+        };
+        write_update_plan(&root, &plan).expect("write plan");
+        return root;
+    }
+
+    #[test]
+    fn proposes_authorizes_and_refuses_a_changed_plan()
+    {
+        let root = fixture();
+        let report = propose_update_operation(&root, "plan-1").expect("propose");
+        assert_eq!(report.operation.state, OperationState::PendingAuthorization);
+        let proposal = report.operation.proposal.as_ref().expect("proposal");
+        assert_eq!(proposal.items.len(), 1);
+        assert!(proposal.items_requiring_archive.is_empty());
+        let digest = proposal.authorization_digest.clone();
+        let phases = report
+            .operation
+            .phases
+            .iter()
+            .map(|phase| phase.kind)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            phases,
+            vec![
+                OperationPhaseKind::Inspection,
+                OperationPhaseKind::Proposal,
+                OperationPhaseKind::Preview,
+                OperationPhaseKind::Validation,
+                OperationPhaseKind::Authorization,
+            ]
+        );
+
+        let wrong = authorize_operation(&root, &report.operation.id, "sha256:nope")
+            .expect_err("wrong digest");
+        assert!(format!("{wrong}").contains("does not match"));
+        let authorized = authorize_operation(&root, &report.operation.id, &digest)
+            .expect("authorize");
+        assert_eq!(authorized.operation.state, OperationState::Authorized);
+        let checked = require_authorized_update(&root, &report.operation.id, "plan-1")
+            .expect("authorized plan");
+        assert_eq!(checked.state, OperationState::Authorized);
+
+        // Editing the plan after authorization invalidates the permission.
+        let mut plan = read_update_plan(&root, "plan-1").expect("plan");
+        plan.items[0].download_sha256 = Some("sha256:other".to_string());
+        write_update_plan(&root, &plan).expect("tamper plan");
+        let error = require_authorized_update(&root, &report.operation.id, "plan-1")
+            .expect_err("tampered plan");
+        assert!(format!("{error}").contains("no longer matches"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn execution_and_verification_are_recorded_as_terminal_phases()
+    {
+        let root = fixture();
+        let report = propose_update_operation(&root, "plan-1").expect("propose");
+        let digest = report
+            .operation
+            .proposal
+            .as_ref()
+            .expect("proposal")
+            .authorization_digest
+            .clone();
+        authorize_operation(&root, &report.operation.id, &digest).expect("authorize");
+        begin_operation_execution(&root, &report.operation.id).expect("begin");
+        finish_operation_execution(
+            &root,
+            &report.operation.id,
+            false,
+            "applied 1 item(s)".to_string(),
+            vec!["alpha: applied".to_string()],
+        )
+        .expect("finish");
+        record_operation_verification(
+            &root,
+            &report.operation.id,
+            true,
+            "all item(s) reached a terminal applied state".to_string(),
+            vec!["alpha: applied".to_string()],
+        )
+        .expect("verify");
+        let operation = read_operation(&root, &report.operation.id).expect("read");
+        assert_eq!(operation.state, OperationState::Verified);
+        let kinds = operation
+            .phases
+            .iter()
+            .map(|phase| phase.kind)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            kinds,
+            vec![
+                OperationPhaseKind::Inspection,
+                OperationPhaseKind::Proposal,
+                OperationPhaseKind::Preview,
+                OperationPhaseKind::Validation,
+                OperationPhaseKind::Authorization,
+                OperationPhaseKind::Execution,
+                OperationPhaseKind::Verification,
+            ]
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

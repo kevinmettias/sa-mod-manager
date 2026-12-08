@@ -88,8 +88,11 @@ repository.
 
 - Representative gameplay sessions and live housekeeping findings.
 - Storefront browsing across network providers (the local library/update index
-  now browses); a typed proposal/authorization/execution envelope for AI and
-  storefront callers is still design work, not an unavailable dependency.
+  now browses) and broader AI operation coverage; the typed
+  inspection/proposal/preview/validation/authorization/execution/verification
+  lifecycle now exists for update plans (`operation propose-update`,
+  `operation authorize`, `update apply --operation`), and remains to be extended
+  to installation/rollback/storefront actions.
 - Nomos/KWB contract investigation and integration; Input Lab/XVPE-native
   runtime integration still needs those projects to expose a stable import
   surface (the manager now validates the canonical InputTrace wire shape).
@@ -112,4 +115,8 @@ sa-mod-manager asset extract <gta3.img> <entry> --output <file>
 sa-mod-manager asset replace <gta3.img> <entry> --payload <file> --output <derived.img>
 sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
+sa-mod-manager operation propose-update <plan-id> --json
+sa-mod-manager operation authorize <op-id> --digest <digest>
+sa-mod-manager update apply <plan-id> --yes --operation <op-id>
+sa-mod-manager operation show <op-id>
 ```
