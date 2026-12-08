@@ -2633,6 +2633,7 @@ dependencies = [
  "xvpe-content-identity",
  "xvpe-file-system",
  "xvpe-record-log",
+ "xvpe-subprocess-execution",
  "zip",
 ]
 
@@ -3967,6 +3968,10 @@ dependencies = [
  "serde_json",
  "xvpe-file-system",
 ]
+
+[[package]]
+name = "xvpe-subprocess-execution"
+version = "0.1.0"
 
 [[package]]
 name = "yoke"

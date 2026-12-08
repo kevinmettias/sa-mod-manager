@@ -220,6 +220,10 @@ The install engine stays local for now. Stable candidates for reuse later:
   explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
   wrapper maps those errors to its own vocabulary.
 - `xvpe-subprocess-execution` — bounded tool invocation (7-Zip).
+  **Extracted** to `crates/xvpe-subprocess-execution` (std only): a `Tool`
+  builder that pipes stdout/stderr, optionally discards stderr, and starts
+  children with `CREATE_NO_WINDOW` on Windows. Callers keep their own byte
+  budgets while streaming stdout; all 7-Zip call sites use it.
 
 The remaining extraction candidates stay local until a second game (GTA IV or
 Saints Row) has exercised the strategies on a real install. The manager must

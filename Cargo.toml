@@ -3,6 +3,7 @@ members = [
     "crates/xvpe-content-identity",
     "crates/xvpe-file-system",
     "crates/xvpe-record-log",
+    "crates/xvpe-subprocess-execution",
 ]
 resolver = "3"
 
@@ -35,3 +36,4 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 xvpe-content-identity = { path = "crates/xvpe-content-identity" }
 xvpe-file-system = { path = "crates/xvpe-file-system" }
 xvpe-record-log = { path = "crates/xvpe-record-log" }
+xvpe-subprocess-execution = { path = "crates/xvpe-subprocess-execution" }

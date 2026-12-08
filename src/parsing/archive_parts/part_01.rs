@@ -1,6 +1,5 @@
 ﻿use crate::prelude::*;
 use std::io::Read;
-use std::process::Stdio;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
@@ -117,14 +116,12 @@ pub(crate) fn extract_archive_entry_to_file(
     }
 
     let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
-    let mut child = Command::new(seven_zip)
+    let mut child = xvpe_subprocess_execution::Tool::new(seven_zip)
         .arg("e")
         .arg("-so")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .arg(entry_path)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
         .spawn()?;
     let mut out = fs::File::create(destination)?;
     let limit = budget.remaining_bytes().saturating_add(1);
@@ -343,7 +340,7 @@ fn extract_with_seven_zip(
     // decompression bomb is refused before it ever reaches disk.
     seven_zip_preflight(&seven_zip, package, budget)?;
     fs::create_dir_all(target)?;
-    let output = Command::new(&seven_zip)
+    let output = xvpe_subprocess_execution::Tool::new(&seven_zip)
         .env("LC_ALL", "C") // prefer stable, English tool messages regardless of system locale
         .arg("x")
         .arg("-y")
@@ -494,15 +491,13 @@ fn seven_zip_preflight(
 {
     use std::io::BufRead;
 
-    let mut child = Command::new(seven_zip)
+    let mut child = xvpe_subprocess_execution::Tool::new(seven_zip)
         .env("LC_ALL", "C") // prefer stable tool output regardless of system locale
         .arg("l")
         .arg("-slt")
         .arg("-sccUTF-8")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
         .spawn()?;
 
     let mut declared = SevenZipListingTotals {

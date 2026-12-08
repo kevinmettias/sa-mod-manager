@@ -385,14 +385,13 @@ fn read_external_archive_bytes_file(
 ) -> Result<Option<Vec<u8>>, AppError>
 {
     let seven_zip = find_seven_zip().ok_or_else(|| missing_7zip_error_for_package(package))?;
-    let mut child = Command::new(seven_zip)
+    let mut child = xvpe_subprocess_execution::Tool::new(seven_zip)
         .arg("e")
         .arg("-so")
         .arg(format!("-p{}", archive_password().unwrap_or_default()))
         .arg(package)
         .arg(entry_path)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr_null()
         .spawn()?;
 
     // Read only up to the cap; closing the pipe and killing 7-Zip afterward means

@@ -65,5 +65,5 @@ fn can_command_candidate_run(path: &Path) -> bool
     {
         return false;
     }
-    return Command::new(path).arg("-h").output().is_ok();
+    return xvpe_subprocess_execution::Tool::new(path).arg("-h").output().is_ok();
 }
