@@ -52,6 +52,10 @@ replay and semantic editing are not implemented.
 
 ## Commands
 
+Binding refuses a set whose active revision is machine state (emulator, XVPE
+or input-lab): such a revision cannot be materialized into a save root, so it
+stays history-only. Make a save-file/runtime revision active first.
+
 ```powershell
 # Create a set from the current live saves (default), empty, or another revision
 sa-mod-manager saves set create main-campaign --from-live --description "Main campaign"

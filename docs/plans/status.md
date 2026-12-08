@@ -4978,6 +4978,11 @@ sides are labelled, else by position), comparing against the active revision by
 default. It reads no save files or objects and works for imported snapshots;
 self-diff is all-unchanged (tested).
 
+Binding a save set now refuses when its active revision is machine state
+(emulator/XVPE/input-lab), since that revision cannot become a play set; this
+catches the mistake before the next launch. Tested with an emulator-state
+revision made active.
+
 Save materialization now preflights every object against its manifest hash
 before deleting or writing anything in the target root; a corrupt or missing
 object refuses the restore and leaves the live saves (including files the

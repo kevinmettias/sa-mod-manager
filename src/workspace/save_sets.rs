@@ -1415,9 +1415,34 @@ pub(crate) fn set_profile_save_set(
     {
         Some(set) =>
         {
+            let name = safe_name(set);
+            // A set whose active revision is machine state (emulator/XVPE/
+            // input-lab) cannot be materialized into a save root. Refuse the
+            // binding instead of letting the next launch fail.
+            let index = read_save_set_index(game_root, &name)?;
+            if let Some(active) = index.active.as_deref()
+                && let Some(revision) =
+                    index.revisions.iter().find(|revision| revision.id == active)
+            {
+                let provider = revision
+                    .capture_provider
+                    .as_deref()
+                    .unwrap_or("save-file");
+                if let Some(descriptor) =
+                    super::capture_bridge::capture_provider_descriptor(provider)
+                    && !descriptor.file_state
+                {
+                    return Err(AppError::Usage(format!(
+                        "save set `{name}` active revision `{active}` was captured by `{}` and \
+                         does not represent save files; it cannot be bound as a play set. \
+                         Branch or capture a save-file revision and make it active first.",
+                        descriptor.kind
+                    )));
+                }
+            }
             profile.extra.insert(
                 "save_set".to_string(),
-                serde_json::Value::String(safe_name(set)),
+                serde_json::Value::String(name),
             );
         }
         None =>
@@ -2135,6 +2160,43 @@ mod tests
         let same = diff_save_revisions(&root, "main", &second.id, &second.id).expect("self diff");
         assert_eq!(same.added_files + same.removed_files + same.changed_files, 0);
         assert_eq!(same.unchanged_files, 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_machine_state_set_cannot_be_bound_as_a_play_set()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"live");
+        write_profile(&root, "p");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let snapshot = root.join("emulator-state");
+        fs::create_dir_all(&snapshot).expect("snapshot");
+        fs::write(snapshot.join("state.bin"), b"machine").expect("state");
+        import_save_revision(ImportSaveRevision {
+            game_root: &root,
+            save_set: "main",
+            source_root: &snapshot,
+            reason: "emulator state",
+            source_label: "emulator",
+            label: None,
+            tags: &[],
+            provider: Some("emulator"),
+            format: Some("pcsx2"),
+            make_active: true,
+        })
+        .expect("import emulator state");
+        let error = set_profile_save_set(&root, "p", Some("main"))
+            .expect_err("machine state cannot be a play set");
+        assert!(
+            format!("{error}").contains("does not represent save files"),
+            "{error}"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
