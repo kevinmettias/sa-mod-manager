@@ -4890,6 +4890,12 @@ Save history now distinguishes capture providers: revisions record a
 artifacts share the set/revision/object-store history while remaining
 distinguishable from file captures. No storage or restore semantics changed.
 
+Save materialization now preflights every object against its manifest hash
+before deleting or writing anything in the target root; a corrupt or missing
+object refuses the restore and leaves the live saves (including files the
+restore would otherwise prune) untouched (tested by corrupting a stored
+object).
+
 P3 experiment contracts: `src/workspace/capture_bridge.rs` declares what each
 provider's artifact represents — file state, transient state, guest machine
 state, and whether the manager can restore it — so a runtime checkpoint or

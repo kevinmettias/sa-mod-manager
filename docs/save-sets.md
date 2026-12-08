@@ -33,7 +33,10 @@ carry a user milestone `label` and `tags` (`saves set label`). File content is
 stored once by SHA-256 in the shared object store, so identical saves across
 revisions and sets are deduplicated; a revision written by an older build keeps
 its `roots/` copies and is still materialized. `saves set gc [--dry-run]` moves
-unreferenced objects to the manager trash. Labels are user-authored metadata for
+unreferenced objects to the manager trash. Materializing a revision verifies
+every source object against its manifest hash *before* deleting or writing
+anything in the target root, so a corrupt or missing object refuses the restore
+with the live saves untouched. Labels are user-authored metadata for
 future mission-attempt history, not inferred semantics, and they do not follow a
 branch. A mission attempt is representable today as a revision with a label and
 tag (for example `label "Attempt 1"`, `tag mission`) plus `source=import` when it
