@@ -144,6 +144,7 @@ mod prelude
         restore_mod_version, rollback_update_batch, active_session, begin_save_session,
         end_save_session, list_sessions, recover_save_sessions, list_save_sets,
         create_save_set, capture_save_set, branch_save_set, diff_save_revisions,
+        SaveSetDiff, SaveSetIndex,
         ImportSaveRevision,
         default_vault_name, ensure_environment_vault,
         import_save_revision, label_save_revision, prune_save_objects, profile_save_set,

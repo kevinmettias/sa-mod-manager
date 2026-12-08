@@ -4935,6 +4935,10 @@ Save history now distinguishes capture providers: revisions record a
 artifacts share the set/revision/object-store history while remaining
 distinguishable from file captures. No storage or restore semantics changed.
 
+The save-set diff is also in the Health UI: each set's **Revisions** button
+lists revisions with From/To radio selections and **Diff selected** shows the
+added/removed/changed paths. State is cleared when sessions refresh.
+
 Save history has a manifest diff: `saves set diff <set> <rev-a> [rev-b]`
 reports added, removed and changed paths per root (paired by label when both
 sides are labelled, else by position), comparing against the active revision by

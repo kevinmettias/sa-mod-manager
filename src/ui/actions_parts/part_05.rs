@@ -913,6 +913,10 @@ impl SanAndreasModUi
     {
         self.save_sessions = list_sessions(&self.game_root());
         self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
+        self.save_set_detail = None;
+        self.save_diff_from = None;
+        self.save_diff_to = None;
+        self.save_diff_report = None;
         self.save_sessions_checked = true;
     }
 

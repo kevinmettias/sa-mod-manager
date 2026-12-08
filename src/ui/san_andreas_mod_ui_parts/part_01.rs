@@ -358,6 +358,11 @@ pub(super) struct SanAndreasModUi
     /// Recent save sessions and sets for the Health tab.
     pub(super) save_sessions: Vec<SaveSession>,
     pub(super) save_sets: Vec<SaveSetSummary>,
+    /// The revision list shown when a set's Revisions button is used.
+    pub(super) save_set_detail: Option<SaveSetIndex>,
+    pub(super) save_diff_from: Option<String>,
+    pub(super) save_diff_to: Option<String>,
+    pub(super) save_diff_report: Option<SaveSetDiff>,
     pub(super) save_sessions_checked: bool,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,

@@ -41,7 +41,9 @@ future mission-attempt history, not inferred semantics, and they do not follow a
 branch. `saves set diff <set> <rev-a> [rev-b]` compares two revisions from
 their manifests (no save files are read): added, removed and changed paths per
 root, paired by label when both sides are labelled, otherwise by position. With
-no second revision it compares against the active one. A mission attempt is representable today as a revision with a label and
+no second revision it compares against the active one. Health → **Save sets and
+sessions** offers the same comparison: **Revisions** lists a set’s revisions,
+two are selected (From/To) and **Diff selected** shows the manifest changes. A mission attempt is representable today as a revision with a label and
 tag (for example `label "Attempt 1"`, `tag mission`) plus `source=import` when it
 comes from an external checkpoint or emulator state; a session's
 `result_revision` links the progress it captured back to the session and its

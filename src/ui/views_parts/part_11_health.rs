@@ -89,6 +89,14 @@ impl SanAndreasModUi
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();
             let sessions = self.save_sessions.clone();
+            let revisions = self.save_set_detail.as_ref().map(|index| {
+                (
+                    index.name.clone(),
+                    index.revisions.clone(),
+                    index.active.clone(),
+                )
+            });
+            let diff_report = self.save_diff_report.clone();
             let bound_set = self.selected_profile_save_set();
             let selected_profile = self.selected_profile.clone();
             let mut refresh = false;
@@ -97,6 +105,8 @@ impl SanAndreasModUi
             let mut capture = false;
             let mut unbind = false;
             let mut bind: Option<String> = None;
+            let mut load_set: Option<String> = None;
+            let mut run_diff = false;
             ui.horizontal(|ui| {
                 if ui
                     .button("Refresh")
@@ -166,7 +176,90 @@ impl SanAndreasModUi
                     {
                         bind = Some(set.name.clone());
                     }
+                    if ui
+                        .small_button("Revisions")
+                        .on_hover_text("List revisions and compare two of them")
+                        .clicked()
+                    {
+                        load_set = Some(set.name.clone());
+                    }
                 });
+            }
+            if let Some((name, revisions, active)) = &revisions
+            {
+                ui.separator();
+                ui.label(format!("Revisions of {name}"));
+                if revisions.is_empty()
+                {
+                    ui.weak("No revisions.");
+                }
+                ui.horizontal(|ui| {
+                    ui.weak("From / To");
+                    ui.weak("revision");
+                });
+                for revision in revisions
+                {
+                    ui.horizontal(|ui| {
+                        ui.radio_value(&mut self.save_diff_from, Some(revision.id.clone()), "");
+                        ui.radio_value(&mut self.save_diff_to, Some(revision.id.clone()), "");
+                        ui.label(format!(
+                            "{} {} [{}] {}{}",
+                            revision.id,
+                            revision.reason,
+                            revision.source,
+                            revision
+                                .label
+                                .as_deref()
+                                .map(|label| format!("— {label} "))
+                                .unwrap_or_default(),
+                            if active.as_deref() == Some(revision.id.as_str())
+                            {
+                                "(active)"
+                            }
+                            else
+                            {
+                                ""
+                            }
+                        ));
+                    });
+                }
+                if ui
+                    .add_enabled(
+                        self.save_diff_from.is_some() && self.save_diff_to.is_some(),
+                        egui::Button::new("Diff selected"),
+                    )
+                    .on_hover_text("Compare the two selected revisions' save manifests")
+                    .clicked()
+                {
+                    run_diff = true;
+                }
+                if let Some(diff) = &diff_report
+                {
+                    ui.weak(format!(
+                        "{} → {}: +{} -{} ~{} ({} unchanged)",
+                        diff.from,
+                        diff.to,
+                        diff.added_files,
+                        diff.removed_files,
+                        diff.changed_files,
+                        diff.unchanged_files
+                    ));
+                    for root in &diff.roots
+                    {
+                        for file in &root.added
+                        {
+                            ui.label(format!("  + {}", file.path));
+                        }
+                        for file in &root.removed
+                        {
+                            ui.label(format!("  - {}", file.path));
+                        }
+                        for change in &root.changed
+                        {
+                            ui.label(format!("  ~ {}", change.path));
+                        }
+                    }
+                }
             }
             let active: Vec<&SaveSession> = sessions
                 .iter()
@@ -229,6 +322,38 @@ impl SanAndreasModUi
             if recover
             {
                 self.request_recover_save_sessions();
+            }
+            if let Some(name) = load_set
+            {
+                match read_save_set_index(&self.game_root(), &name)
+                {
+                    Ok(index) =>
+                    {
+                        self.save_diff_from =
+                            index.revisions.first().map(|revision| revision.id.clone());
+                        self.save_diff_to = index
+                            .active
+                            .clone()
+                            .or_else(|| index.revisions.last().map(|revision| revision.id.clone()));
+                        self.save_set_detail = Some(index);
+                        self.save_diff_report = None;
+                        self.last_error = None;
+                    }
+                    Err(err) => self.record_error(err),
+                }
+            }
+            if run_diff
+                && let (Some(index), Some(from), Some(to)) = (
+                    self.save_set_detail.as_ref(),
+                    self.save_diff_from.as_deref(),
+                    self.save_diff_to.as_deref(),
+                )
+            {
+                match diff_save_revisions(&self.game_root(), &index.name, from, to)
+                {
+                    Ok(diff) => self.save_diff_report = Some(diff),
+                    Err(err) => self.record_error(err),
+                }
             }
         });
         ui.collapsing("Update status (library)", |ui| {
