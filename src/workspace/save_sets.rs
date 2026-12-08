@@ -959,16 +959,119 @@ pub(crate) fn import_save_revision(
     request: ImportSaveRevision<'_>,
 ) -> Result<SaveSetRevision, AppError>
 {
-    if !request.source_root.is_dir()
+    let provider = request
+        .provider
+        .map(str::trim)
+        .filter(|provider| !provider.is_empty())
+        .unwrap_or("save-file");
+    let Some(descriptor) = super::capture_bridge::capture_provider_descriptor(provider)
+    else
     {
         return Err(AppError::Usage(format!(
-            "save import source is not a directory: {}",
+            "unknown capture provider `{provider}`; expected save-file, runtime, emulator, \
+             input-lab or xvpe"
+        )));
+    };
+    let mut import_format = request
+        .format
+        .map(str::trim)
+        .filter(|format| !format.is_empty())
+        .map(str::to_string);
+    let mut staged: Option<PathBuf> = None;
+    let source_root: &Path = if request.source_root.is_dir()
+    {
+        request.source_root
+    }
+    else if request.source_root.is_file()
+    {
+        // A single file can represent machine state (an emulator save state),
+        // but never a save-file root or a recorded input: those are directories
+        // or linked artifacts, not revisions.
+        if !(descriptor.machine_state && !descriptor.file_state)
+        {
+            return Err(AppError::Usage(format!(
+                "provider `{}` cannot import a single file as a revision; use a directory or link the artifact to a save revision",
+                descriptor.kind
+            )));
+        }
+        let inspection = inspect_artifact(
+            descriptor.kind,
+            import_format.as_deref(),
+            request.source_root,
+        )?;
+        if !inspection.valid
+        {
+            return Err(AppError::Usage(format!(
+                "{} file {} failed {} validation: {}",
+                descriptor.kind,
+                request.source_root.display(),
+                inspection.format.as_deref().unwrap_or("its declared"),
+                inspection.notes.join("; ")
+            )));
+        }
+        if import_format.is_none()
+        {
+            import_format = inspection.format;
+        }
+        let file_name = request.source_root.file_name().ok_or_else(|| {
+            AppError::Usage(format!(
+                "import source has no file name: {}",
+                request.source_root.display()
+            ))
+        })?;
+        static NEXT_STAGING: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let sequence =
+            NEXT_STAGING.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let staging = state_directory(request.game_root)
+            .join("import-staging")
+            .join(format!(
+                "import-{}-{}-{sequence}",
+                std::process::id(),
+                unix_now()
+            ));
+        fs::create_dir_all(&staging)?;
+        let staged_file = staging.join(file_name);
+        if let Err(err) = copy_file_atomic(request.source_root, &staged_file)
+        {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(err);
+        }
+        staged = Some(staging);
+        staged.as_deref().expect("staging was just created")
+    }
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "save import source does not exist: {}",
             request.source_root.display()
         )));
+    };
+    let result = import_save_revision_from(
+        &request,
+        source_root,
+        descriptor,
+        import_format,
+    );
+    if let Some(staging) = staged
+    {
+        // The revision's files live in the content-addressed object store; the
+        // staging copy is only the source for that store.
+        let _ = fs::remove_dir_all(staging);
     }
+    return result;
+}
+
+fn import_save_revision_from(
+    request: &ImportSaveRevision<'_>,
+    source_root: &Path,
+    descriptor: &super::capture_bridge::CaptureProviderDescriptor,
+    import_format: Option<String>,
+) -> Result<SaveSetRevision, AppError>
+{
     let roots = [SaveRootSource {
         label: "imported",
-        path: request.source_root,
+        path: source_root,
     }];
     let mut index = read_save_set_index(request.game_root, request.save_set)?;
     let manifests = manifest_for_roots(&roots)?;
@@ -998,25 +1101,8 @@ pub(crate) fn import_save_revision(
             revision.tags.push(tag.to_string());
         }
     }
-    let provider = request
-        .provider
-        .map(str::trim)
-        .filter(|provider| !provider.is_empty())
-        .unwrap_or("save-file");
-    let Some(descriptor) = super::capture_bridge::capture_provider_descriptor(provider)
-    else
-    {
-        return Err(AppError::Usage(format!(
-            "unknown capture provider `{provider}`; expected save-file, runtime, emulator, \
-             input-lab or xvpe"
-        )));
-    };
     revision.capture_provider = Some(descriptor.kind.to_string());
-    revision.capture_format = request
-        .format
-        .map(str::trim)
-        .filter(|format| !format.is_empty())
-        .map(str::to_string);
+    revision.capture_format = import_format;
     store_revision(
         request.game_root,
         request.save_set,
@@ -2164,6 +2250,99 @@ mod tests
             unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
                 .expect_err("already unlinked");
         assert!(format!("{again}").contains("has no"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn imports_a_single_emulator_state_file_as_a_machine_state_revision()
+    {
+        use std::io::Write;
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots))
+            .expect("set");
+        let state = root.join("game.p2s");
+        let file = fs::File::create(&state).expect("state file");
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        writer
+            .start_file("PCSX2 Savestate Version.id", options)
+            .expect("version entry");
+        writer.write_all(b"2.0").expect("version");
+        writer
+            .start_file("eeMemory.bin", options)
+            .expect("memory entry");
+        writer.write_all(&[0u8; 32]).expect("memory");
+        writer.finish().expect("finish state");
+        let original = fs::read(&state).expect("state bytes");
+
+        let revision = import_save_revision(ImportSaveRevision {
+            game_root: &root,
+            save_set: "main",
+            source_root: &state,
+            reason: "emulator checkpoint",
+            source_label: "emulator",
+            label: Some("before the chase"),
+            tags: &["emulator".to_string()],
+            provider: Some("emulator"),
+            format: None,
+            make_active: true,
+        })
+        .expect("import emulator state");
+        assert_eq!(revision.capture_provider.as_deref(), Some("emulator"));
+        assert_eq!(revision.capture_format.as_deref(), Some("pcsx2-p2s"));
+        assert_eq!(revision.file_count, 1);
+        assert_eq!(revision.roots[0].files[0].path, "game.p2s");
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert_eq!(index.active.as_deref(), Some(revision.id.as_str()));
+        assert_eq!(fs::read(&state).expect("state after"), original);
+        let staging = state_directory(&root).join("import-staging");
+        assert_eq!(
+            fs::read_dir(&staging).map(|entries| entries.count()).unwrap_or(0),
+            0,
+            "the staging copy is removed after its objects are stored"
+        );
+
+        // A corrupt state is refused before anything is stored, and a
+        // save-file/link artifact cannot masquerade as a one-file revision.
+        let bad = root.join("bad.p2s");
+        fs::write(&bad, b"not a zip").expect("bad state");
+        assert!(
+            import_save_revision(ImportSaveRevision {
+                game_root: &root,
+                save_set: "main",
+                source_root: &bad,
+                reason: "bad",
+                source_label: "emulator",
+                label: None,
+                tags: &[],
+                provider: Some("emulator"),
+                format: None,
+                make_active: false,
+            })
+            .is_err()
+        );
+        let trace = root.join("run.toml");
+        fs::write(&trace, b"profile = \"Gamepad\"\narrivals = []\n").expect("trace");
+        let error = import_save_revision(ImportSaveRevision {
+            game_root: &root,
+            save_set: "main",
+            source_root: &trace,
+            reason: "trace",
+            source_label: "input-lab",
+            label: None,
+            tags: &[],
+            provider: Some("input-lab"),
+            format: Some("xvpe-input-trace"),
+            make_active: false,
+        })
+        .expect_err("an input recording is a linked artifact");
+        assert!(format!("{error}").contains("single file"), "{error}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

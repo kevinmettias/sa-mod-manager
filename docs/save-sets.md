@@ -156,8 +156,13 @@ a runtime checkpoint, an emulator save state or a manual export — as a new
 revision with source `import` and an optional label/tags. `--provider
 runtime|emulator|input-lab|xvpe` (default `save-file`) and `--format NAME` record
 what produced the snapshot and its layout, so imported history stays
-distinguishable from file captures without a schema change. Unknown provider
-names are refused rather than stored as free text.
+distinguishable from file captures without a schema change. A single file is
+accepted only for a machine-state provider with no file-state claim (`emulator`,
+`xvpe`): the format is validated, the file is copied into a manager-owned
+staging directory, its bytes enter the object store, and the staging copy is
+removed. A corrupt state is refused before storage; an input recording or a
+save-file root must be a directory or a linked artifact instead. Unknown
+provider names are refused rather than stored as free text.
 
 A revision can also **link** an external experiment artifact (for example an
 Input Lab recording) without copying it: `saves set link <set> <revision>
