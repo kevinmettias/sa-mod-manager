@@ -4930,6 +4930,14 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+Semantic save inspection (first slice): `saves inspect <file> [--json]` reads a
+GTA SA save read-only — 0x31800 size check, additive checksum, slot, version,
+name, money (block 15), mission count and on-mission variable address (block 1)
+— with confidence notes. Validated against the real `GTASAsf2.b` on this
+machine (checksum ok, v1.00 version dword, name “Ryder”, money and mission
+fields plausible); a synthetic fixture covers the parser. Writing stays out of
+scope.
+
 Game Research Harness artifact: `experiment [profile] [--output path] [--json]`
 (also available as **Export experiment record** / **Verify experiment record**
 in the Health tab)

@@ -68,6 +68,7 @@ sa-mod-manager saves set list
 sa-mod-manager saves set show main-campaign --json
 sa-mod-manager saves set capture main-campaign --reason "after mission 12"
 sa-mod-manager saves set label main-campaign <revision> --label "Before Mission 12" --tag mission
+sa-mod-manager saves inspect "C:\Users\me\OneDrive\Documents\GTA San Andreas User Files\GTASAsf2.b"
 sa-mod-manager saves set diff main-campaign <rev-a> [rev-b] --json
 sa-mod-manager saves set link main-campaign <revision> --provider input-lab --artifact D:\labs\run-12.json --format events
 sa-mod-manager saves set import main-campaign D:\snapshots\mission-12 --label "Attempt 1"
@@ -227,6 +228,15 @@ writing the revision. If the manager dies between the revision write and the
 journal update, recovery adopts that revision when the live saves still match
 it, instead of appending a duplicate. If the game saved more after the crash,
 the changed content becomes a new revision so no progress is hidden.
+
+## Read-only save inspection (GTA SA)
+
+`saves inspect <file> [--json]` reads a GTA San Andreas save without writing
+it: size and additive-checksum validation, slot, version dword, save name,
+money (block 15) and the script mission count/on-mission variable address
+(block 1). Every value carries a confidence note; an edited file whose checksum
+no longer matches is reported rather than trusted. Editing saves (and
+recalculating the checksum) remains out of scope.
 
 ## Cloud-synced saves
 

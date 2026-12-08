@@ -1228,12 +1228,85 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut path: Option<PathBuf> = None;
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other =>
+            {
+                if path.is_some()
+                {
+                    return Err(usage_error("saves inspect takes one save file"));
+                }
+                path = Some(PathBuf::from(other));
+            }
+        }
+    }
+    let path = path.ok_or_else(|| usage_error("saves inspect needs a save file"))?;
+    let info = inspect_save_file(&path)?;
+    if json
+    {
+        print_json_report(&info)?;
+        return Ok(());
+    }
+    println!("save: {}", info.file);
+    if let Some(slot) = info.slot
+    {
+        println!("slot: {slot}");
+    }
+    if let Some(name) = &info.save_name
+    {
+        if !name.is_empty()
+        {
+            println!("name: {name}");
+        }
+    }
+    println!(
+        "size: {} byte(s), checksum: {}",
+        info.bytes,
+        if info.checksum_ok { "ok" } else { "mismatch" }
+    );
+    println!("version: {:#010x}", info.version);
+    if let Some(money) = info.money
+    {
+        println!("money: ${money}");
+    }
+    if let Some(missions) = info.mission_count
+    {
+        println!("missions: {missions}");
+    }
+    if let Some(address) = info.on_mission_address
+    {
+        println!("on-mission variable address: {address:#010x}");
+    }
+    for note in &info.confidence
+    {
+        println!("  {note}");
+    }
+    return Ok(());
+}
+
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Save sets and managed sessions have their own flag grammar; dispatch them
     // before the legacy save-policy parser so new flags are not rejected.
     if let Some(first) = arguments.first()
     {
+        if first == "inspect"
+        {
+            return handle_save_inspect_command(arguments.into_iter().skip(1).collect());
+        }
         if first == "set"
         {
             return handle_save_set_command(arguments.into_iter().skip(1).collect());

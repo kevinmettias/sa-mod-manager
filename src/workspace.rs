@@ -71,6 +71,7 @@ mod readme_scan;
 mod review_queue;
 mod rules;
 mod run_plan;
+mod save_inspect;
 mod save_session;
 mod save_sets;
 mod snapshot_age;
@@ -276,6 +277,7 @@ pub(crate) use profiles::{
     set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };
+pub(crate) use save_inspect::inspect_save_file;
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     begin_save_session, end_save_session, list_sessions, preflight_save_session,
