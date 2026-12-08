@@ -170,6 +170,11 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // any game, and the development loop depends on the source folder existing.
     let mut findings = Vec::new();
     collect_local_package_findings(game_root, &mut findings);
+    collect_environment_deployment_findings(
+        game_root,
+        &report.profile,
+        &mut findings,
+    );
     report.append_findings(findings);
     let special_k_root = default_special_k_roots()
         .into_iter()
@@ -190,6 +195,97 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     // adapter's findings; recompute the summary so it counts them too.
     report.summary = summarize_findings(&report.findings);
     return Ok(report);
+}
+
+/// Environment-mode profiles are diagnosed before Play tries to use the
+/// environment: missing, stale, hardlink-based or recipe-less builds are named
+/// with the action that fixes them.
+fn collect_environment_deployment_findings(
+    game_root: &Path,
+    profile_name: &str,
+    findings: &mut Vec<Finding>,
+)
+{
+    let Ok(profile) = load_profile_for_edit(game_root, profile_name)
+    else
+    {
+        return;
+    };
+    if profile_deployment(&profile) != DeploymentMode::Environment
+    {
+        return;
+    }
+    let Ok(status) = environment_status(game_root, profile_name)
+    else
+    {
+        return;
+    };
+    if !status.built
+    {
+        findings.push(Finding {
+            id: "environment.missing".to_string(),
+            severity: Severity::Warning,
+            category: "environment".to_string(),
+            title: "Environment mode is selected but no environment is built".to_string(),
+            detail: "Play builds one on the next launch, or run `environment build`"
+                .to_string(),
+            evidence: vec![status.environment_root],
+            suppressed: false,
+            suggested_fix: Some("environment build".to_string()),
+        });
+        return;
+    }
+    if status.stale
+    {
+        findings.push(Finding {
+            id: "environment.stale".to_string(),
+            severity: Severity::Warning,
+            category: "environment".to_string(),
+            title: "The environment is stale".to_string(),
+            detail: if status.game_version_changed
+            {
+                "the installed game version changed since the environment was built; rebuild before launching"
+            }
+            else
+            {
+                "the profile changed since the environment was built; rebuild before launching"
+            }
+            .to_string(),
+            evidence: vec![status.environment_root.clone()],
+            suppressed: false,
+            suggested_fix: Some("environment rebuild".to_string()),
+        });
+    }
+    if !status.write_isolated
+    {
+        findings.push(Finding {
+            id: "environment.hardlinked".to_string(),
+            severity: Severity::Warning,
+            category: "environment".to_string(),
+            title: "The environment is not write-isolated".to_string(),
+            detail: "base files are hardlinked (--hardlink), so an in-place write through the environment can reach the install; rebuild without --hardlink for a barrier".to_string(),
+            evidence: vec![status.environment_root.clone()],
+            suppressed: false,
+            suggested_fix: Some("environment rebuild".to_string()),
+        });
+    }
+    if status
+        .manifest
+        .as_ref()
+        .is_some_and(|manifest| manifest.recipe_sha256.is_empty())
+    {
+        findings.push(Finding {
+            id: "environment.recipe-missing".to_string(),
+            severity: Severity::Info,
+            category: "environment".to_string(),
+            title: "The environment has no recipe digest".to_string(),
+            detail: "an older build recorded no reproducibility digest; rebuild to record one"
+                .to_string(),
+            evidence: vec![status.environment_root],
+            suppressed: false,
+            suggested_fix: Some("environment rebuild".to_string()),
+        });
+    }
 }
 
 /// An interrupted managed save session is never left silent: recovery captures
@@ -2959,6 +3055,56 @@ impl FindingDraft
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn doctor_names_stale_and_hardlinked_environments()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-doctor-environment-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.extra.insert(
+            "deployment".to_string(),
+            serde_json::json!("environment"),
+        );
+        write_profile_json(&root, &profile).expect("write profile");
+        let deployments = state.join("deployments").join("p");
+        fs::create_dir_all(&deployments).expect("deployments");
+        fs::write(
+            deployments.join("environment.json"),
+            serde_json::json!({
+                "version": 1,
+                "profile": "p",
+                "install_root": root.display().to_string(),
+                "environment_root": root.join("env").display().to_string(),
+                "created_unix": 0,
+                "write_isolated": false,
+                "recipe_sha256": "sha256:test",
+                "base": [],
+                "overlay": [],
+                "stats": {"linked_base_files": 1},
+            })
+            .to_string(),
+        )
+        .expect("manifest");
+        let mut findings = Vec::new();
+        collect_environment_deployment_findings(&root, "p", &mut findings);
+        let ids: Vec<&str> = findings.iter().map(|finding| finding.id.as_str()).collect();
+        assert!(ids.contains(&"environment.stale"), "{ids:?}");
+        assert!(ids.contains(&"environment.hardlinked"), "{ids:?}");
+
+        fs::remove_file(deployments.join("environment.json")).expect("remove manifest");
+        let mut findings = Vec::new();
+        collect_environment_deployment_findings(&root, "p", &mut findings);
+        assert_eq!(findings[0].id, "environment.missing");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn doctor_reports_unresolvable_winner_overrides()

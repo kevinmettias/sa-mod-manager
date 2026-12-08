@@ -5029,6 +5029,11 @@ Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
 
+Doctor now diagnoses environment-mode profiles: it reports a missing
+environment, a stale one (profile or game version changed), a hardlink-based
+build (not a write barrier) and a missing recipe digest, each with the rebuild
+action. Tested with a synthetic stale/hardlinked manifest.
+
 The completion gate is also in the Health tab: Measure gate runs
 `collect_completion_gate` for the selected profile and lists each rung with
 status and detail (attention/blocked highlighted), noting when the measured
