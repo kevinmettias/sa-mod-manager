@@ -2,8 +2,9 @@
 
 This page covers the release-tracking layer (update sources, checks, plans,
 rollback and version history), game-version compatibility, the MO2-style
-overwrite badges, and the copy-on-write environment that runs a profile without
-writing to the Steam install.
+overwrite badges, and the profile-specific environment that runs a profile away
+from the Steam install (fully copied with `--copy`; hardlinks for large assets
+by default, which are not a write barrier).
 
 Every feature below is exposed through both the CLI and the desktop UI. The CLI
 is the authority; the UI calls the same code paths.
@@ -266,7 +267,7 @@ with the profile state (no "Analyze content" click); a changed revision
 recomputes and replaces the cache, and the full file index remains an explicit
 scan.
 
-## Isolated environments (copy-on-write)
+## Environments (copy-on-write with hardlink limits)
 
 The default Steam folder is never modified by a profile launch when you use an
 environment:
@@ -316,8 +317,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
   environment is reported `stale`, Play rebuilds it automatically in
   environment mode, and `environment launch` refuses until it is rebuilt. A
   manifest written by an older build has no hash and is rebuilt once.
-- In the UI, the Play tab's **Isolated environment** section builds, verifies,
-  launches and deletes the environment for the selected profile.
+- In the UI, the Play tab's **Environment** section builds, verifies, launches
+  and deletes the environment for the selected profile; its header states the
+  hardlink limit.
 - The per-profile mode is stored as `deployment` in the profile's extra fields
   (`native`, `environment` or `vfs`). `environment mode <profile>
   [native|environment|vfs]` shows or sets it; Play follows it, building the

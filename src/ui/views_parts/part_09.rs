@@ -365,7 +365,7 @@ impl SanAndreasModUi
             }
             ui.weak("Experimental; verify the game and logs before relying on it.");
         });
-        ui.collapsing("Isolated environment (base install untouched)", |ui| {
+        ui.collapsing("Environment (verify before play; hardlinks share storage)", |ui| {
             let profile = self.selected_profile.clone();
             let status = self
                 .environment
@@ -424,8 +424,8 @@ impl SanAndreasModUi
                 if ui
                     .button(if built { "Rebuild" } else { "Build" })
                     .on_hover_text(
-                        "Copy-on-write game root: hardlinks to the base install plus this \
-                         profile's files",
+                        "Profile game root: writable formats copied, large assets hardlinked \
+                         by default; build with --copy for a true write barrier",
                     )
                     .clicked()
                 {
@@ -441,7 +441,9 @@ impl SanAndreasModUi
                 if ui
                     .add_enabled(built, egui::Button::new("Launch isolated"))
                     .on_hover_text(
-                        "Run the environment's own executable; the Steam copy is not modified",
+                        "Run the environment's own executable. Hardlinked base assets share \
+                         storage with the install, so an in-place write can reach it; use \
+                         --copy for a full barrier",
                     )
                     .clicked()
                 {

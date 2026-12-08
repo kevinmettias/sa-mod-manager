@@ -4842,6 +4842,12 @@ Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
 the vocabulary does.
 
+User-facing claims were aligned with the real contract: the deployment-mode
+label, Play-tab section header, build/launch hover text and the environments
+docs no longer say a hardlink-based environment leaves the base untouched; they
+state that writable formats are copied, large assets are hardlinked by default
+(shared storage, not a write barrier), and `--copy` gives a full barrier.
+
 Environment verification gained an opt-in strong identity for hardlinked base
 files: `environment build/rebuild --hash-links` hashes them at build time, so
 verification detects an in-place write through the shared inode (a test writes
