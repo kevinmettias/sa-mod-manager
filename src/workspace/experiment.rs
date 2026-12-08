@@ -97,6 +97,24 @@ pub(crate) struct ExperimentEnvironmentInputs
     pub(crate) game_version: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct ExperimentDesign
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hypothesis: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) intervention: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) independent_variables: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) controls: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) measurements: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) validity_criteria: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSaveSelection
 {
@@ -122,6 +140,8 @@ pub(crate) struct ExperimentSpecification
     pub(crate) environment: ExperimentEnvironmentInputs,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) save: Option<ExperimentSaveSelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) design: Option<ExperimentDesign>,
     pub(crate) mods: Vec<ExperimentMod>,
     /// SHA-256 over the specification without this field.
     pub(crate) digest: String,
@@ -201,6 +221,48 @@ pub(crate) struct ExperimentReport
 {
     pub(crate) path: String,
     pub(crate) record: ExperimentRecord,
+}
+
+fn experiment_design_path(game_root: &Path, profile_name: &str) -> PathBuf
+{
+    return state_directory(game_root)
+        .join("experiments")
+        .join(format!("{}-design.json", safe_name(profile_name)));
+}
+
+/// The operator-authored methodology for this profile, if one was recorded.
+/// The manager does not invent a hypothesis or a measurement procedure.
+pub(crate) fn read_experiment_design(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<ExperimentDesign>, AppError>
+{
+    let path = experiment_design_path(game_root, profile_name);
+    let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        return Ok(None);
+    };
+    return serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|err| AppError::Usage(format!("invalid experiment design {}: {err}", path.display())));
+}
+
+pub(crate) fn write_experiment_design(
+    game_root: &Path,
+    profile_name: &str,
+    design: &ExperimentDesign,
+) -> Result<PathBuf, AppError>
+{
+    let path = experiment_design_path(game_root, profile_name);
+    if let Some(parent) = path.parent()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(design)
+        .map_err(|err| AppError::Tool(format!("serialize experiment design: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(path);
 }
 
 /// Build the record and its digest without writing anything.
@@ -321,6 +383,7 @@ pub(crate) fn collect_experiment_record(
         mods,
         digest: String::new(),
     };
+    let design = read_experiment_design(game_root, profile_name)?;
     let mut specification = ExperimentSpecification {
         version: 1,
         generated_unix: record.generated_unix,
@@ -336,6 +399,7 @@ pub(crate) fn collect_experiment_record(
             revision: set.active_revision.clone(),
             linked_artifacts: set.linked_artifacts.clone(),
         }),
+        design,
         mods: record.mods.clone(),
         digest: String::new(),
     };
@@ -394,6 +458,7 @@ fn experiment_specification_digest(
                 "sha256": artifact.sha256,
             })).collect::<Vec<_>>(),
         })),
+        "design": specification.design,
         "mods": specification.mods.iter().map(|entry| serde_json::json!({
             "id": entry.id,
             "enabled": entry.enabled,
@@ -844,6 +909,36 @@ mod tests
             experiment_specification_digest(&specification_changed).expect("spec digest"),
             specification.digest
         );
+        let design = ExperimentDesign {
+            hypothesis: Some("the mod does not change save money".to_string()),
+            intervention: Some("complete one mission".to_string()),
+            independent_variables: vec!["mod set".to_string()],
+            controls: vec!["vanilla profile".to_string()],
+            measurements: vec!["save money delta".to_string()],
+            validity_criteria: vec!["same starting revision".to_string()],
+        };
+        write_experiment_design(&root, "p", &design).expect("design");
+        let with_design = collect_experiment_record(&root, "p").expect("record");
+        let designed = with_design
+            .specification
+            .as_ref()
+            .expect("specification")
+            .design
+            .as_ref()
+            .expect("design");
+        assert_eq!(
+            designed.hypothesis.as_deref(),
+            Some("the mod does not change save money")
+        );
+        assert_ne!(
+            with_design
+                .specification
+                .as_ref()
+                .expect("specification")
+                .digest,
+            specification.digest,
+            "the design is part of the experiment specification identity"
+        );
         let spec_export =
             export_experiment_specification(&root, "p", Some(&root.join("spec.json")))
                 .expect("export specification");
@@ -856,7 +951,14 @@ mod tests
             stored_spec
                 .get("digest")
                 .and_then(serde_json::Value::as_str),
-            Some(specification.digest.as_str())
+            Some(
+                with_design
+                    .specification
+                    .as_ref()
+                    .expect("specification")
+                    .digest
+                    .as_str()
+            )
         );
         let mut same = first.clone();
         same.generated_unix += 3600;

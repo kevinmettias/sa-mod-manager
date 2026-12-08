@@ -130,6 +130,7 @@ sa-mod-manager asset remove <gta3.img> <entry> --output <derived.img>
 sa-mod-manager asset verify <gta3.img>
 sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
+sa-mod-manager experiment design --file <design.json>
 sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation list --json
 sa-mod-manager operation propose-import <package> --json

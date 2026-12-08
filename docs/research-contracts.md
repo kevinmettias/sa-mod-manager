@@ -40,14 +40,22 @@ execution.
   "mods": [
     {"id": "mod-a", "enabled": true, "source_tree_sha256": "sha256:…"}
   ],
+  "design": {
+    "hypothesis": "the mod does not change save money",
+    "intervention": "complete one mission",
+    "independent_variables": ["mod set"],
+    "controls": ["vanilla profile"],
+    "measurements": ["save money delta"],
+    "validity_criteria": ["same starting revision"]
+  },
   "digest": "sha256:…"
 }
 ```
 
 The digest covers profile identity, environment inputs, the save selection,
-linked artifact hashes and every mod id/enabled/source hash. It excludes
-timestamps and paths. Two machines with the same inputs produce the same
-specification digest.
+linked artifact hashes, every mod id/enabled/source hash, and the optional
+operator-authored design. It excludes timestamps and paths. Two machines with
+the same inputs produce the same specification digest.
 
 ## Input recordings
 
@@ -77,6 +85,28 @@ the manager requires the `PCSX2 Savestate Version.id` entry and reports a
 recognized memory entry when present. Other emulator states may be linked as
 opaque machine state with an explicit note. None is interpreted or restored as
 a save file. A state identity is its SHA-256 and format/core, not the filename.
+
+A complete emulator experiment needs more context than the state blob. The
+manager records what it can observe and accepts the rest as a sidecar, never by
+guessing:
+
+| Field | Meaning |
+|---|---|
+| `core_id`, `core_version` | Which emulator core wrote the state |
+| `system` | Guest system identity |
+| `image_sha256` | Original guest image identity |
+| `modification_sha256[]` | Applied guest patches/mod identities |
+| `config_sha256` | Emulator configuration that affects execution |
+| `persistent_save_sha256[]` | Guest save files, when separate from machine state |
+| `state_sha256`, `state_format` | The machine-state snapshot and its layout |
+| `input_trace_sha256` | The canonical InputTrace used for the run |
+| `timing`, `determinism` | Declared timing/frame capabilities and determinism strength |
+| `host_extensions[]` | Host-side XVPE extensions or hooks |
+
+This maps onto `xvpe-emulation-contract`'s distinction between a core's declared
+state-layout identity, validated images/system files, and the replay inputs. The
+manager does not invent a state format or claim determinism; a missing field is
+reported as unknown.
 
 ## Operation lifecycle
 
