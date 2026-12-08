@@ -121,14 +121,23 @@ missing in-place package source. The gate does not approve reviews or take
 owner decisions on its behalf.
 
 The same read-only sweep was run against every other discovered install
-(`games --roots F:\SteamLibrary\steamapps\common`):
+(`games --roots "F:\SteamLibrary\steamapps\common" --roots "G:\SteamLibrary\steamapps\common"`):
 
 | Game | Live default profile | Preflight blockers / warnings | Doctor findings (warnings) |
 |---|---|---|---|
 | GTA IV / EFLC (CE) | default | 0 / 0 | 11 (0) |
 | GTA V (Legacy) | default | 0 / 0 | 10 (2) |
 | Saints Row 2 | default | 0 / 0 | 11 (0) |
+| Saints Row: The Third | default | 0 / 0 | 9 (1) |
 | Saints Row 3 Remastered | default | 0 / 0 | 5 (0) |
+
+Saints Row: The Third (classic, `G:\SteamLibrary`) was added to the sweep on
+2026-12-07: its executables, Steam changelist/build and LAA state are detected,
+its 38 `packfiles\pc` archives are reported as archive work, and the only
+warning is that no save folder exists yet (the user has not created a save), so
+snapshotting is untested there until a save exists. Its `stress-test` profile
+preflights with no blockers and one manual-step warning for a save-replacement
+mod.
 
 Each install also carries a deliberately blocked stress fixture (SA 7, IV 21,
 V 9 blockers) used for package tests; those are not real play profiles. No game
