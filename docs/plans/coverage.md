@@ -95,3 +95,27 @@ behalf; those are explicit owner actions.
   F165.
 - Real gameplay sessions remain owner-gated; this page is not evidence of a
   verified working modded environment.
+
+## Live GTA SA install — 2026-12-07
+
+Measured read-only with `report gate <profile> --json` and `preflight <profile>
+--json` on the live Steam install (no game was launched). The package-level
+"plans reproduced" numbers above remain the 2026-12-03 stress-fixture sweep;
+these are the current live profiles.
+
+| Profile | ok | attention | blocked | manual | unknown | preflight blockers |
+|---|---|---|---|---|---|---|
+| default | 9 | 0 | 0 | 3 | 1 | 0 |
+| vanilla-fixes | 8 | 1 | 0 | 3 | 1 | 0 |
+| vanilla-plus | 8 | 1 | 0 | 3 | 1 | 0 |
+| graphics-hd | 8 | 1 | 0 | 3 | 1 | 0 |
+| save-july-2026 | 7 | 2 | 0 | 3 | 1 | 0 |
+
+The attention items are the SA Essentials bootstrap roots/manual steps and the
+manual VPP/OIV-style steps the gate always names; the unknown item is the
+retained-run/deploy rung with no recorded run for these profiles. `doctor`
+reported one pending materialized run to clean up, one active managed
+ModLoader profile, three unmanaged folders matching imported mods
+(`improved_streaming`, `real_skybox`, `sa_urbanize_12-25_final_1`) and one
+missing in-place package source. The gate does not approve reviews or take
+owner decisions on its behalf.

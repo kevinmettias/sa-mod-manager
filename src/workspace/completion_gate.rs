@@ -852,13 +852,41 @@ fn collect_online_item(
         return Ok(());
     };
     let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
-    let (status, detail) = online_policy_item(install.adapter, policy, profile_name);
+    let (mut status, mut detail) = online_policy_item(install.adapter, policy, profile_name);
+    let mut evidence = vec![format!("policy: {}", policy.policy_name())];
+    if policy == crate::prelude::OnlinePolicy::Online
+    {
+        let profile = load_profile_for_edit(game_root, profile_name)?;
+        let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
+        let acknowledged =
+            crate::prelude::profile_online_risk_acknowledged(game_root, profile_name);
+        evidence.push(format!(
+            "{enabled} enabled mod(s); online mod risk acknowledged: {acknowledged}"
+        ));
+        if enabled > 0 && !acknowledged
+        {
+            status = GateStatus::Attention;
+            detail = format!(
+                "{detail}; {enabled} mod(s) are enabled for online play but the risk is not \
+                 acknowledged, so managed launches refuse"
+            );
+        }
+        if let Ok(environment) =
+            crate::prelude::environment_status(game_root, profile_name)
+            && environment.built
+        {
+            evidence.push(format!(
+                "environment write isolation: {}",
+                environment.write_isolated
+            ));
+        }
+    }
     items.push(GateItem {
         id: "online".to_string(),
         title: "Online and single-player policy declared".to_string(),
         status,
         detail,
-        evidence: vec![format!("policy: {}", policy.policy_name())],
+        evidence,
     });
     return Ok(());
 }
@@ -1040,6 +1068,46 @@ mod tests
     use std::collections::BTreeMap;
     use std::env;
     use std::fs;
+
+    #[test]
+    fn online_with_mods_is_attention_until_acknowledged()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gate-online-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("GTA5.exe"), b"exe").expect("write exe");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "m".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: root.join("missing-mod.json"),
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(&root, &profile).expect("write profile");
+        crate::prelude::set_profile_online_policy(
+            &root,
+            "p",
+            crate::prelude::OnlinePolicy::Online,
+        )
+        .expect("set online");
+        let mut items = Vec::new();
+        collect_online_item(&root, "p", &mut items).expect("collect");
+        assert_eq!(items[0].status, GateStatus::Attention);
+        assert!(items[0].detail.contains("not acknowledged"));
+        crate::prelude::set_profile_online_risk_acknowledged(&root, "p", true)
+            .expect("acknowledge");
+        let mut items = Vec::new();
+        collect_online_item(&root, "p", &mut items).expect("collect");
+        assert_eq!(items[0].status, GateStatus::Ok);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn the_gate_independently_checks_corpus_completeness()
