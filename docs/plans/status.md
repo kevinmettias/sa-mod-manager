@@ -5274,3 +5274,13 @@ review):
 - The game runtime bridge protocol is implemented manager-side (heartbeat,
   PID+creation time, manager-owned staging, response path/hash checks); the
   per-game hook remains separate work.
+
+Follow-up additions: typed operations now also cover library import
+(`operation propose-import`, `import --operation`) with a package content
+identity and analyzed-plan digest, and `operation list` exposes recorded
+operations to humans and AI. PCSX2 is a concrete emulator target: `.p2s` states
+are validated as ZIP containers with the PCSX2 version marker and can be
+imported as single-file machine-state revisions. `asset verify` reports every
+VER2 structural problem, and the live `gta3.img` (16,316 entries) verifies.
+Doctor fixture cleanup retries Windows scanner races so a passing check is not
+reported as a failed test at teardown.
