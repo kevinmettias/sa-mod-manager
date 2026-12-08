@@ -85,6 +85,16 @@ impl SanAndreasModUi
                     report.errors, report.warnings
                 ));
             }
+            if ui
+                .button("Export experiment record")
+                .on_hover_text(
+                    "Write a portable record of this profile's identity, environment recipe, \
+                     bound save revision and mod source hashes, with a digest",
+                )
+                .clicked()
+            {
+                self.export_experiment_record();
+            }
         });
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();
