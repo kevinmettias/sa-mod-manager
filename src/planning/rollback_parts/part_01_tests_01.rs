@@ -481,6 +481,103 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Termination can land on any durable journal prefix, and a copy can
+    /// complete before its `copy=` line is written. Every combination must
+    /// roll back to the pre-transaction tree: an overwritten file restored,
+    /// a created file removed.
+    #[test]
+    fn every_durable_prefix_and_copy_gap_rolls_back_to_the_original()
+    {
+        // Lines: 1 backup(existing), 2 copy(existing), 3 new(created),
+        // 4 copy(created).
+        for written in 0..=4u32
+        {
+            for copy_existing in [false, true]
+            {
+                for copy_created in [false, true]
+                {
+                    // A copy cannot happen before the line that preserves its
+                    // destination is durable, and a copy line implies its copy.
+                    if copy_existing && written < 1
+                    {
+                        continue;
+                    }
+                    if copy_created && written < 3
+                    {
+                        continue;
+                    }
+                    if written >= 2 && !copy_existing
+                    {
+                        continue;
+                    }
+                    if written >= 4 && !copy_created
+                    {
+                        continue;
+                    }
+                    let case = format!(
+                        "rollback_matrix_{written}_{}_{}",
+                        u8::from(copy_existing),
+                        u8::from(copy_created)
+                    );
+                    let game_root = test_root(&case);
+                    let existing = game_root.join("data").join("handling.cfg");
+                    let created = game_root.join("data").join("new.asi");
+                    let backup = game_root
+                        .join(".sa-mod-manager")
+                        .join("backups")
+                        .join("tx")
+                        .join("data")
+                        .join("handling.cfg");
+                    write_file(&backup, "vanilla");
+                    write_file(
+                        &existing,
+                        if copy_existing { "modded" } else { "vanilla" },
+                    );
+                    if copy_created
+                    {
+                        write_file(&created, "created");
+                    }
+                    let journal = game_root
+                        .join(".sa-mod-manager")
+                        .join("journals")
+                        .join("tx.journal");
+                    let source = game_root.join("source").join("payload");
+                    let mut lines = Vec::new();
+                    if written >= 1
+                    {
+                        lines.push(backup_line(&existing, &backup));
+                    }
+                    if written >= 2
+                    {
+                        lines.push(copy_line(&source, &existing));
+                    }
+                    if written >= 3
+                    {
+                        lines.push(new_line(&created));
+                    }
+                    if written >= 4
+                    {
+                        lines.push(copy_line(&source, &created));
+                    }
+                    write_journal(&journal, &lines);
+
+                    rollback_journal(&journal, &game_root).expect("rollback");
+
+                    assert_eq!(
+                        fs::read_to_string(&existing).expect("existing file"),
+                        "vanilla",
+                        "case {case}: the overwritten file is restored"
+                    );
+                    assert!(
+                        !created.exists(),
+                        "case {case}: the created file is removed"
+                    );
+                    remove_directory_if_exists(&game_root).expect("remove fixture");
+                }
+            }
+        }
+    }
+
     fn backup_line(dest: &Path, backup: &Path) -> String
     {
         return format!(

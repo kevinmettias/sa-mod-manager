@@ -4783,6 +4783,12 @@ pending ones are untouched), the durable pending outline visible before
 mutation, recovery from a finished capture without recapture, and recovery from
 a failed materialize without inventing progress.
 
+Native deployment rollback now has the same table-driven interruption matrix:
+every durable journal prefix is replayed against a transaction that overwrites
+one file and creates another, including the window where a copy completed
+before its `copy=` line was written. Each case must restore the overwritten
+file and remove the created one.
+
 Interruption testing is now table-driven across every durable save-session
 state (`prepared`, `materialized`, `captured`, `restoring`, `restore-failed`):
 each is recovered from disk and must restore the pre-session set, capture only
