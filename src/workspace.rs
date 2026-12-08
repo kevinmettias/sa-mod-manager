@@ -125,7 +125,9 @@ pub(crate) use compose::{
     compose_package, compose_plan_document, list_profile_assets, list_profile_configs,
     read_compose_plan,
 };
-pub(crate) use completion_gate::{collect_completion_gate, render_completion_gate_markdown};
+pub(crate) use completion_gate::{
+    CompletionGateReport, collect_completion_gate, render_completion_gate_markdown,
+};
 pub(crate) use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences,
     group_conflicts_by_asset_family,

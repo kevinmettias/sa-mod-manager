@@ -5025,6 +5025,11 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+The completion gate is also in the Health tab: Measure gate runs
+`collect_completion_gate` for the selected profile and lists each rung with
+status and detail (attention/blocked highlighted), noting when the measured
+profile is no longer selected.
+
 The completion gate gained an `environment` rung. Native/VFS profiles pass,
 saying no environment is required; environment profiles report built state,
 write isolation, recipe digest, game version and staleness, and are attention

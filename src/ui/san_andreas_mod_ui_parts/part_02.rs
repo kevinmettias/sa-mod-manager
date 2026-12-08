@@ -109,6 +109,7 @@ impl SanAndreasModUi
             save_diff_to: None,
             save_diff_report: None,
             save_sessions_checked: false,
+            completion_gate: None,
             task: None,
             dark_mode: preferences.dark_mode,
             profile_root_target_edits: BTreeMap::new(),

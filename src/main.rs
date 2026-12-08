@@ -175,7 +175,7 @@ mod prelude
         MixProfilePresetPlanRequest, MixProfilePresetRequest, PresetProfileDiffRequest,
         PresetProfileDifference, PresetProfileMixPlan,
         diff_profile_preset, mix_profile_preset, mix_profile_preset_plan,
-        collect_completion_gate, render_completion_gate_markdown,
+        CompletionGateReport, collect_completion_gate, render_completion_gate_markdown,
         apply_compat_fixes, collect_conflict_differences, collect_manual_step_collisions,
         group_conflicts_by_asset_family,
         collect_cross_kind_collisions, collect_manual_step_inventory, collect_manual_step_targets,

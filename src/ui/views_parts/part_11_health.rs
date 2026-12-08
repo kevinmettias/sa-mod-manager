@@ -385,6 +385,54 @@ impl SanAndreasModUi
                 }
             }
         });
+        ui.collapsing("Completion gate", |ui| {
+            if ui
+                .button("Measure gate")
+                .on_hover_text(
+                    "Measure the review's completion rungs for the selected profile \
+                     (same as `report gate`)",
+                )
+                .clicked()
+            {
+                self.refresh_completion_gate();
+            }
+            let report = self.completion_gate.clone();
+            let Some(report) = report
+            else
+            {
+                ui.weak("Not measured for this profile yet.");
+                return;
+            };
+            ui.weak(format!(
+                "{} ok, {} attention, {} blocked, {} manual, {} unknown",
+                report.summary.ok,
+                report.summary.attention,
+                report.summary.blocked,
+                report.summary.manual,
+                report.summary.unknown
+            ));
+            if report.profile != self.selected_profile
+            {
+                ui.weak(format!(
+                    "Measured for {}; measure again for the selected profile.",
+                    report.profile
+                ));
+                return;
+            }
+            for item in &report.items
+            {
+                let warn = matches!(item.status.label(), "attention" | "blocked");
+                let text = format!("[{}] {}: {}", item.status.label(), item.id, item.detail);
+                if warn
+                {
+                    ui.colored_label(ui.visuals().warn_fg_color, text);
+                }
+                else
+                {
+                    ui.label(text);
+                }
+            }
+        });
         ui.collapsing("Development links", |ui| {
             let profile = self.selected_profile.clone();
             let packages =

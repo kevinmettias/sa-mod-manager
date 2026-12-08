@@ -364,6 +364,8 @@ pub(super) struct SanAndreasModUi
     pub(super) save_diff_to: Option<String>,
     pub(super) save_diff_report: Option<SaveSetDiff>,
     pub(super) save_sessions_checked: bool,
+    /// The last completion-gate measurement for the selected profile.
+    pub(super) completion_gate: Option<CompletionGateReport>,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,
     /// Text inputs for the profile lifecycle actions (copy/rename destinations)
