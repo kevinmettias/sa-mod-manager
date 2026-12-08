@@ -283,8 +283,9 @@ mod prelude
 pub mod api
 {
     use crate::workspace::{
-        collect_experiment_record, compare_experiment_files, diff_save_revisions,
-        environment_status, read_save_set_index, verify_environment, verify_experiment,
+        collect_experiment_record, collect_provenance_report, compare_experiment_files,
+        diff_save_revisions, environment_status, read_save_set_index, verify_environment,
+        verify_experiment,
     };
     use std::path::Path;
 
@@ -312,6 +313,15 @@ pub mod api
     ) -> Result<String, String>
     {
         let report = verify_experiment(game_root, record_path)
+            .map_err(|err| err.to_string())?;
+        return json(&report);
+    }
+
+    /// Library provenance: import identity, release/source metadata and
+    /// captured version counts for every imported mod.
+    pub fn provenance(game_root: &Path) -> Result<String, String>
+    {
+        let report = collect_provenance_report(game_root)
             .map_err(|err| err.to_string())?;
         return json(&report);
     }

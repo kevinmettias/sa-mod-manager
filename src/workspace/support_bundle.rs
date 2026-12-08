@@ -38,6 +38,11 @@ pub(crate) fn write_support_bundle(
     let gate = collect_completion_gate(game_root, &profile)?;
     files.push(write_json(output, "gate.json", &gate)?);
 
+    if let Ok(provenance) = super::provenance::collect_provenance_report(game_root)
+    {
+        files.push(write_json(output, "provenance.json", &provenance)?);
+    }
+
     // The experiment record is best-effort: a bundle is still useful when the
     // active profile cannot be resolved.
     if let Ok(experiment) =
@@ -164,6 +169,7 @@ fn write_readme(output: &Path) -> Result<String, AppError>
         state.json        profile, mods, priorities, conflicts, saves, last run\n\
         doctor.json       full health findings with severities\n\
         gate.json         per-game completion gate rungs and summary\n\
+        provenance.json  library import identity, release/source, versions\n\
         experiment.json   profile/environment/save/mod identity and digest\n\
         environment.json  manager version, game root, online policy, Steam,\n\
                           Special K (when installed), journals\n\
@@ -197,11 +203,12 @@ mod tests
 
         let output = root.join("bundle");
         let report = write_support_bundle(&root, &output).expect("write bundle");
-        assert_eq!(report.files.len(), 7);
+        assert_eq!(report.files.len(), 8);
         for name in [
             "state.json",
             "doctor.json",
             "gate.json",
+            "provenance.json",
             "experiment.json",
             "environment.json",
             "logs.txt",

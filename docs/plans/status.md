@@ -5118,6 +5118,9 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+Support bundles now also include `provenance.json`, and the JSON API exposes
+`api::provenance`.
+
 Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
