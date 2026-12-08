@@ -61,6 +61,7 @@ cargo run -- profile-import "E:\Exports\profile.bundle.json" --name restored
 cargo run -- plan-run <profile>
 cargo run -- plan-run <profile> --check-identical   # what a run would skip or replace
 cargo run -- wrap export <mod-id> --output "E:\Exports\my-mod.wrap"
+cargo run -- experiment <profile> --output "E:\Exports\run.json"  # reproducible environment record + digest
 
 # Vanilla baseline, conflicts, and ModLoader housekeeping
 cargo run -- baseline create

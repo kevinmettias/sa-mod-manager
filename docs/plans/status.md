@@ -4911,6 +4911,14 @@ hashes at capture through a shared `tree_digest`), and rollback rehashes the
 materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
+Game Research Harness artifact: `experiment [profile] [--output path] [--json]`
+writes one portable record tying together profile manifest identity, deployment
+mode, environment built/stale/isolation/recipe/game version, the bound save set
+with its active revision and capture provider (so runtime/emulator/input-lab
+imports are named), each mod's imported source hash, the manager version, and a
+SHA-256 digest over the canonical record. Tested for identity collection,
+export, and digest presence.
+
 Internal architecture is now guarded: `tests/architecture.rs` fails if engine
 modules (workspace/planning/parsing/model) import the UI or CLI, or if an
 extracted crate depends on the application. Documented in

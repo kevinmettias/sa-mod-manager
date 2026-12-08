@@ -18,6 +18,7 @@ mod dependencies;
 mod badge_cache;
 mod dev_link;
 mod doctor;
+mod experiment;
 mod foreign;
 mod preset_profile;
 mod executables;
@@ -153,6 +154,7 @@ pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
+pub(crate) use experiment::export_experiment;
 pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
     CleoDiagnostics, CleoRuntime, collect_cleo_diagnostics, detect_cleo_runtime, inspect_game,
