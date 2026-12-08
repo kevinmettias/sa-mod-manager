@@ -313,6 +313,9 @@ pub(super) struct SanAndreasModUi
     /// profile name so it is read on tab entry and after each build.
     pub(super) environment: Option<(String, CowStatus)>,
     pub(super) env_verify_summary: Option<String>,
+    /// Live file progress for an environment build or rebuild in the worker.
+    pub(super) environment_progress:
+        Option<std::sync::Arc<std::sync::Mutex<Option<CowBuildProgress>>>>,
     /// Captured versions to keep per mod when pruning update state.
     pub(super) update_keep_versions: usize,
     /// Editable update-check settings; written to the user config and applied on

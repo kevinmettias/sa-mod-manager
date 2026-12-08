@@ -1860,14 +1860,28 @@ impl SanAndreasModUi
             "building environment"
         };
         self.env_verify_summary = None;
+        let progress = std::sync::Arc::new(std::sync::Mutex::new(
+            None::<CowBuildProgress>,
+        ));
+        self.environment_progress = Some(progress.clone());
+        let worker_progress = progress.clone();
+        let repaint = ctx.clone();
         self.spawn_task(ctx, label, move || {
+            let callback = |update: CowBuildProgress| {
+                if let Ok(mut slot) = worker_progress.lock()
+                {
+                    *slot = Some(update);
+                }
+                repaint.request_repaint();
+            };
+            let callback_ref: &dyn Fn(CowBuildProgress) = &callback;
             let result = if built
             {
-                rebuild_environment(&game_root, &profile)
+                rebuild_environment_with_progress(&game_root, &profile, Some(callback_ref))
             }
             else
             {
-                build_environment(&game_root, &profile)
+                build_environment_with_progress(&game_root, &profile, Some(callback_ref))
             };
             TaskResult::EnvironmentBuilt(result)
         });
@@ -1878,6 +1892,7 @@ impl SanAndreasModUi
         result: Result<CowBuildReport, AppError>,
     )
     {
+        self.environment_progress = None;
         match result
         {
             Ok(report) =>

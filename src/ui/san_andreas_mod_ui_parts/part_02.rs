@@ -80,6 +80,7 @@ impl SanAndreasModUi
             pending_update_title: String::new(),
             environment: None,
             env_verify_summary: None,
+            environment_progress: None,
             update_keep_versions: 3,
             update_scope_choice: crate::settings::update_check_scope().to_string(),
             update_on_start_choice: crate::settings::update_check_on_start(),

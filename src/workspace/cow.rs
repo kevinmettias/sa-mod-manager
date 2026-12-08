@@ -1,4 +1,4 @@
-use crate::prelude::*;
+﻿use crate::prelude::*;
 use sha2::{Digest, Sha256};
 
 /// One file in a copy-on-write environment.
@@ -574,10 +574,50 @@ pub(crate) fn build_environment(
     );
 }
 
+/// Build progress for a long copy/clone. The UI shows this while a large
+/// environment is created in the background.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct CowBuildProgress
+{
+    /// `base`, `overlay` or `finalizing`.
+    pub(crate) phase: String,
+    pub(crate) files_done: usize,
+    pub(crate) files_total: usize,
+}
+
 pub(crate) fn build_environment_with_options(
     game_root: &Path,
     profile_name: &str,
     options: CowBuildOptions,
+) -> Result<CowBuildReport, AppError>
+{
+    return build_environment_with_options_and_progress(
+        game_root,
+        profile_name,
+        options,
+        None,
+    );
+}
+
+pub(crate) fn build_environment_with_progress(
+    game_root: &Path,
+    profile_name: &str,
+    progress: Option<&dyn Fn(CowBuildProgress)>,
+) -> Result<CowBuildReport, AppError>
+{
+    return build_environment_with_options_and_progress(
+        game_root,
+        profile_name,
+        CowBuildOptions::default(),
+        progress,
+    );
+}
+
+pub(crate) fn build_environment_with_options_and_progress(
+    game_root: &Path,
+    profile_name: &str,
+    options: CowBuildOptions,
+    progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
     // Cloning isolates large assets without copying them; it rules out
@@ -637,20 +677,35 @@ pub(crate) fn build_environment_with_options(
         overlay: Vec::new(),
         stats: CowStats::default(),
     };
-    let base_files = collect_files_recursive(game_root)?;
-    for source in base_files
-    {
+    let mut base_files = collect_files_recursive(game_root)?;
+    base_files.retain(|source| {
         if source.starts_with(&state)
         {
-            continue;
+            return false;
         }
+        let Ok(relative) = source.strip_prefix(game_root) else {
+            return false;
+        };
+        return !skip_base_modloader(relative);
+    });
+    let total_files = base_files.len() + plan.placements.len() + 1;
+    let mut done_files = 0usize;
+    let report_progress = |phase: &str, done: usize| {
+        if let Some(callback) = progress
+        {
+            callback(CowBuildProgress {
+                phase: phase.to_string(),
+                files_done: done,
+                files_total: total_files,
+            });
+        }
+    };
+    report_progress("base", 0);
+    for source in base_files
+    {
         let Ok(relative) = source.strip_prefix(game_root) else {
             continue;
         };
-        if skip_base_modloader(relative)
-        {
-            continue;
-        }
         let destination = staging.join(relative);
         let (kind, bytes, sha256) = place_base_file(
             &source,
@@ -690,12 +745,19 @@ pub(crate) fn build_environment_with_options(
             manifest.stats.copied_base_files += 1;
             manifest.stats.copied_bytes += bytes;
         }
+        done_files += 1;
+        if done_files.is_multiple_of(16)
+        {
+            report_progress("base", done_files);
+        }
     }
+    report_progress("base", done_files);
     // Any remaining hardlink means an in-place write through the environment
     // can reach the install; clones and copies are independent.
     manifest.write_isolated = manifest.stats.linked_base_files == 0;
     let mut overlay_paths: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
+    report_progress("overlay", done_files);
     for placement in &plan.placements
     {
         let Ok(relative) = placement.destination.strip_prefix(game_root) else {
@@ -708,6 +770,11 @@ pub(crate) fn build_environment_with_options(
                 sha256: None,
                 mod_id: Some(placement.mod_id.clone()),
             });
+            done_files += 1;
+            if done_files.is_multiple_of(16)
+            {
+                report_progress("overlay", done_files);
+            }
             continue;
         };
         let destination = staging.join(relative);
@@ -727,6 +794,11 @@ pub(crate) fn build_environment_with_options(
                 sha256: None,
                 mod_id: Some(placement.mod_id.clone()),
             });
+            done_files += 1;
+            if done_files.is_multiple_of(16)
+            {
+                report_progress("overlay", done_files);
+            }
             continue;
         }
         copy_file_atomic(&placement.source, &destination)?;
@@ -743,13 +815,20 @@ pub(crate) fn build_environment_with_options(
             mod_id: Some(placement.mod_id.clone()),
         });
         overlay_paths.insert(relative_string(relative));
+        done_files += 1;
+        if done_files.is_multiple_of(16)
+        {
+            report_progress("overlay", done_files);
+        }
     }
     if let Some(entry) =
         activate_environment_modloader(&staging, game_root, profile_name)?
     {
         overlay_paths.insert(entry.path.clone());
         manifest.overlay.push(entry);
+        done_files += 1;
     }
+    report_progress("finalizing", done_files.max(total_files));
     // An overlay replaces its base file; the base entry would otherwise claim a
     // link that the copy intentionally broke. The overlay entry owns the path.
     manifest
@@ -941,12 +1020,46 @@ pub(crate) fn rebuild_environment_with_options(
     options: CowBuildOptions,
 ) -> Result<CowBuildReport, AppError>
 {
+    return rebuild_environment_with_options_and_progress(
+        game_root,
+        profile_name,
+        options,
+        None,
+    );
+}
+
+pub(crate) fn rebuild_environment_with_progress(
+    game_root: &Path,
+    profile_name: &str,
+    progress: Option<&dyn Fn(CowBuildProgress)>,
+) -> Result<CowBuildReport, AppError>
+{
+    return rebuild_environment_with_options_and_progress(
+        game_root,
+        profile_name,
+        CowBuildOptions::default(),
+        progress,
+    );
+}
+
+pub(crate) fn rebuild_environment_with_options_and_progress(
+    game_root: &Path,
+    profile_name: &str,
+    options: CowBuildOptions,
+    progress: Option<&dyn Fn(CowBuildProgress)>,
+) -> Result<CowBuildReport, AppError>
+{
     let deployments = deployment_directory(game_root, profile_name);
     if deployments.exists()
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
-    return build_environment_with_options(game_root, profile_name, options);
+    return build_environment_with_options_and_progress(
+        game_root,
+        profile_name,
+        options,
+        progress,
+    );
 }
 
 /// Remove an environment into the manager trash. Returns whether one existed.
@@ -1547,6 +1660,32 @@ mod tests
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(!verify.ok);
         assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn build_reports_file_progress_to_the_caller()
+    {
+        let root = fixture();
+        let seen = std::cell::RefCell::new(Vec::new());
+        let callback = |progress: CowBuildProgress| {
+            seen.borrow_mut().push(progress);
+        };
+        let callback_ref: &dyn Fn(CowBuildProgress) = &callback;
+        let report = build_environment_with_options_and_progress(
+            &root,
+            "p",
+            CowBuildOptions::default(),
+            Some(callback_ref),
+        )
+        .expect("build");
+        let seen = seen.into_inner();
+        assert!(seen.iter().any(|progress| progress.phase == "base"));
+        assert!(seen.iter().any(|progress| progress.phase == "overlay"));
+        let last = seen.last().expect("progress was reported");
+        assert_eq!(last.phase, "finalizing");
+        assert_eq!(last.files_done, last.files_total);
+        assert!(last.files_total >= report.stats.base_files);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

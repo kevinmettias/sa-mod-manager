@@ -4983,6 +4983,12 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+Environment builds report progress: `CowBuildProgress` (phase, files
+done/total) is passed through an optional callback, the UI shows it with a
+progress bar while the worker copies/clones, and a test asserts base, overlay
+and finalizing phases with done==total. This matters now that the default
+build copies instead of hardlinking.
+
 Environment builds are now isolated by default: `CowBuildOptions::default()` is
 clone-preferred with copy fallback and no hardlinks, and `build_environment`
 uses it, so the UI's Build/Play path and the CLI default produce a true write

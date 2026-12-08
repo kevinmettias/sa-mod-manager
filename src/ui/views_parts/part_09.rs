@@ -367,6 +367,11 @@ impl SanAndreasModUi
         });
         ui.collapsing("Environment (isolated build; verify before play)", |ui| {
             let profile = self.selected_profile.clone();
+            let build_progress = self
+                .environment_progress
+                .as_ref()
+                .and_then(|slot| slot.lock().ok())
+                .and_then(|guard| guard.clone());
             let status = self
                 .environment
                 .as_ref()
@@ -428,6 +433,26 @@ impl SanAndreasModUi
                          writing to the Steam folder.",
                     );
                 }
+            }
+            if let Some(progress) = &build_progress
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{}: {} / {} file(s)",
+                        progress.phase, progress.files_done, progress.files_total
+                    ));
+                    if progress.files_total > 0
+                    {
+                        ui.add(
+                            egui::ProgressBar::new(
+                                (progress.files_done as f32
+                                    / progress.files_total as f32)
+                                    .clamp(0.0, 1.0),
+                            )
+                            .desired_width(140.0), // literal: allow UI tuning threshold is local to this control
+                        );
+                    }
+                });
             }
             ui.horizontal(|ui| {
                 if ui
