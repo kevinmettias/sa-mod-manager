@@ -44,6 +44,9 @@ pub(crate) struct LinkedArtifact
     /// artifact was hashed but not interpreted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) format_notes: Vec<String>,
+    /// Core/image/configuration context supplied beside an emulator state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) emulator_context: Option<super::artifact_inspect::EmulatorContext>,
     pub(crate) path: String,
     pub(crate) sha256: String,
 }
@@ -1178,6 +1181,7 @@ pub(crate) fn link_save_artifact(
         format: inspection.format,
         format_valid: Some(inspection.valid),
         format_notes: inspection.notes,
+        emulator_context: inspection.emulator_context,
         path: fs::canonicalize(path)
             .unwrap_or_else(|_| path.to_path_buf())
             .display()
@@ -1212,6 +1216,7 @@ pub(crate) fn link_save_artifact(
         existing.sha256 = artifact.sha256.clone();
         existing.format_valid = artifact.format_valid;
         existing.format_notes = artifact.format_notes.clone();
+        existing.emulator_context = artifact.emulator_context.clone();
         existing.clone()
     }
     else

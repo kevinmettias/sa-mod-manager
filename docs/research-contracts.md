@@ -110,8 +110,20 @@ opaque machine state with an explicit note. None is interpreted or restored as
 a save file. A state identity is its SHA-256 and format/core, not the filename.
 
 A complete emulator experiment needs more context than the state blob. The
-manager records what it can observe and accepts the rest as a sidecar, never by
-guessing:
+manager reads an optional sidecar named `<state-file>.context.json`; a malformed
+or unsupported sidecar fails validation, and a missing one is reported as
+unknown rather than guessed:
+
+```json
+{"version":1,"core_id":"pcsx2","core_version":"2.0","system":"ps2",
+ "image_sha256":"sha256:…","modifications":["sha256:…"],
+ "config_sha256":"sha256:…","persistent_saves":["sha256:…"],
+ "timing":"ntsc-60","determinism":"strict","host_extensions":[]}
+```
+
+The linked artifact and experiment record carry the validated context, so a
+state's core/image/configuration/determinism identity is associated without
+adding another state format. The table below names every field.
 
 | Field | Meaning |
 |---|---|

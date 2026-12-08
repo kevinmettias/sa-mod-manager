@@ -26,6 +26,8 @@ pub(crate) struct ExperimentArtifact
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
     pub(crate) sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) emulator_context: Option<super::artifact_inspect::EmulatorContext>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -395,6 +397,7 @@ pub(crate) fn collect_experiment_record(
                         provider: artifact.provider.clone(),
                         format: artifact.format.clone(),
                         sha256: artifact.sha256.clone(),
+                        emulator_context: artifact.emulator_context.clone(),
                     })
                     .collect()
             })
@@ -543,6 +546,25 @@ fn collect_experiment_execution(
     });
 }
 
+fn experiment_artifact_value(
+    artifact: &ExperimentArtifact,
+) -> serde_json::Value
+{
+    let mut value = serde_json::json!({
+        "provider": artifact.provider,
+        "format": artifact.format,
+        "sha256": artifact.sha256,
+    });
+    if let Some(context) = &artifact.emulator_context
+    {
+        value
+            .as_object_mut()
+            .expect("object")
+            .insert("emulator_context".to_string(), serde_json::json!(context));
+    }
+    return value;
+}
+
 fn experiment_specification_digest(
     specification: &ExperimentSpecification,
 ) -> Result<String, AppError>
@@ -569,11 +591,11 @@ fn experiment_specification_digest(
             }
             value.as_object_mut().expect("object").insert(
                 "linked_artifacts".to_string(),
-                serde_json::json!(save.linked_artifacts.iter().map(|artifact| serde_json::json!({
-                    "provider": artifact.provider,
-                    "format": artifact.format,
-                    "sha256": artifact.sha256,
-                })).collect::<Vec<_>>()),
+                serde_json::json!(save
+                    .linked_artifacts
+                    .iter()
+                    .map(experiment_artifact_value)
+                    .collect::<Vec<_>>()),
             );
             value
         }),
@@ -630,11 +652,7 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
                     serde_json::json!(set
                         .linked_artifacts
                         .iter()
-                        .map(|artifact| serde_json::json!({
-                            "provider": artifact.provider,
-                            "format": artifact.format,
-                            "sha256": artifact.sha256,
-                        }))
+                        .map(experiment_artifact_value)
                         .collect::<Vec<_>>()),
                 );
             }
@@ -764,10 +782,16 @@ fn compare_records(
                 .iter()
                 .map(|artifact| {
                     format!(
-                        "{}:{}:{}",
+                        "{}:{}:{}:{}",
                         artifact.provider,
                         artifact.format.as_deref().unwrap_or("-"),
-                        artifact.sha256
+                        artifact.sha256,
+                        artifact
+                            .emulator_context
+                            .as_ref()
+                            .map(|context| serde_json::to_string(context)
+                                .unwrap_or_default())
+                            .unwrap_or_default()
                     )
                 })
                 .collect::<BTreeSet<_>>()
@@ -990,11 +1014,12 @@ pub(crate) fn export_experiment_bundle(
             .record
             .save_set
             .as_ref()
-            .map(|set| set.linked_artifacts.iter().map(|artifact| serde_json::json!({
-                "provider": artifact.provider,
-                "format": artifact.format,
-                "sha256": artifact.sha256,
-            })).collect::<Vec<_>>())
+            .map(|set| {
+                set.linked_artifacts
+                    .iter()
+                    .map(experiment_artifact_value)
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default(),
         "verification": {
             "matches": verification_matches,

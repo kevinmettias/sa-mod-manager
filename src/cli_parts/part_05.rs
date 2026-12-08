@@ -1488,6 +1488,28 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             println!("  version marker: {marker}");
         }
+        if let Some(context) = &inspection.emulator_context
+        {
+            println!(
+                "  context: core {}{}, system {}, determinism {}",
+                context.core_id,
+                context
+                    .core_version
+                    .as_deref()
+                    .map(|version| format!(" {version}"))
+                    .unwrap_or_default(),
+                context.system.as_deref().unwrap_or("unknown"),
+                context.determinism.as_deref().unwrap_or("unknown")
+            );
+            if let Some(image) = &context.image_sha256
+            {
+                println!("    image: {image}");
+            }
+            if let Some(config) = &context.config_sha256
+            {
+                println!("    config: {config}");
+            }
+        }
     }
     for note in &inspection.notes
     {

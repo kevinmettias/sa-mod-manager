@@ -56,6 +56,89 @@ pub(crate) struct EmulatorStateSummary
     pub(crate) version_marker: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(default)]
+pub(crate) struct EmulatorContext
+{
+    pub(crate) version: u32,
+    pub(crate) core_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) core_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) system: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) image_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) modifications: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) config_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) persistent_saves: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) timing: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) determinism: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) host_extensions: Vec<String>,
+}
+
+fn emulator_context_path(path: &Path) -> PathBuf
+{
+    let name = path
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or("state");
+    return path.with_file_name(format!("{name}.context.json"));
+}
+
+fn read_emulator_context(
+    path: &Path,
+    notes: &mut Vec<String>,
+) -> Result<Option<EmulatorContext>, ()>
+{
+    let context_path = emulator_context_path(path);
+    let Ok(text) = read_capped(&context_path, MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        return Ok(None);
+    };
+    let context: EmulatorContext = serde_json::from_str(&text).map_err(|err| {
+        notes.push(format!(
+            "emulator context {} is invalid: {err}",
+            context_path.display()
+        ));
+    })?;
+    if context.version != 1
+    {
+        notes.push(format!(
+            "emulator context version {} is not supported",
+            context.version
+        ));
+        return Err(());
+    }
+    if context.core_id.trim().is_empty()
+    {
+        notes.push("emulator context has no core id".to_string());
+        return Err(());
+    }
+    notes.push(format!(
+        "emulator context: core {}{}, system {}{}",
+        context.core_id,
+        context
+            .core_version
+            .as_deref()
+            .map(|version| format!(" {version}"))
+            .unwrap_or_default(),
+        context.system.as_deref().unwrap_or("unknown"),
+        context
+            .determinism
+            .as_deref()
+            .map(|determinism| format!(", determinism {determinism}"))
+            .unwrap_or_default()
+    ));
+    return Ok(Some(context));
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ArtifactInspection
 {
@@ -70,6 +153,8 @@ pub(crate) struct ArtifactInspection
     pub(crate) trace: Option<InputTraceSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) emulator: Option<EmulatorStateSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) emulator_context: Option<EmulatorContext>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) notes: Vec<String>,
 }
@@ -594,6 +679,7 @@ pub(crate) fn inspect_artifact(
     let mut valid = true;
     let mut trace = None;
     let mut emulator = None;
+    let mut emulator_context = None;
 
     if path.is_dir()
     {
@@ -608,6 +694,21 @@ pub(crate) fn inspect_artifact(
         format = format_used;
         valid &= state_valid;
         emulator = summary;
+        match read_emulator_context(path, &mut notes)
+        {
+            Ok(Some(context)) => emulator_context = Some(context),
+            Ok(None) =>
+            {
+                notes.push(
+                    "no emulator context sidecar; core version, guest image, configuration and determinism are unknown"
+                        .to_string(),
+                );
+            }
+            Err(()) =>
+            {
+                valid = false;
+            }
+        }
     }
     else if provider == "input-lab" || provider == "xvpe"
     {
@@ -696,6 +797,7 @@ pub(crate) fn inspect_artifact(
         valid,
         trace,
         emulator,
+        emulator_context,
         notes,
     });
 }
@@ -814,6 +916,29 @@ at = "500000000"
                 .iter()
                 .any(|note| note.contains("validated PCSX2"))
         );
+        fs::write(
+            root.join("game.p2s.context.json"),
+            r#"{"version":1,"core_id":"pcsx2","core_version":"2.0","system":"ps2","image_sha256":"sha256:image","config_sha256":"sha256:config","determinism":"strict"}"#,
+        )
+        .expect("context");
+        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+        assert!(report.valid);
+        let context = report.emulator_context.expect("context");
+        assert_eq!(context.core_id, "pcsx2");
+        assert_eq!(context.image_sha256.as_deref(), Some("sha256:image"));
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.contains("emulator context"))
+        );
+        fs::write(
+            root.join("game.p2s.context.json"),
+            r#"{"version":9,"core_id":"pcsx2"}"#,
+        )
+        .expect("bad context");
+        let report = inspect_artifact("emulator", None, &path).expect("inspect");
+        assert!(!report.valid);
 
         // A renamed file is not a PCSX2 state: the marker inside the ZIP is what
         // identifies the format.
