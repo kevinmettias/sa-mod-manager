@@ -26,7 +26,7 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
     let parent = parent_directory(path);
     fs::create_dir_all(parent)?;
     let staging = staging_sibling(path);
-    {
+    let written = (|| -> io::Result<()> {
         let mut file = fs::File::create(&staging).map_err(|err| {
             io::Error::new(
                 err.kind(),
@@ -35,6 +35,13 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>
         })?;
         file.write_all(bytes)?;
         file.sync_all()?;
+        return Ok(());
+    })();
+    if let Err(err) = written
+    {
+        // A failed write must not leave a sibling staging file behind.
+        let _ = fs::remove_file(&staging);
+        return Err(err);
     }
     return replace_staging(&staging, path);
 }
@@ -120,14 +127,45 @@ fn staging_sibling(path: &Path) -> PathBuf
     return parent_directory(path).join(format!(".{name}.staging-{}-{unique}", std::process::id()));
 }
 
-#[cfg(windows)]
+/// How many times to retry a rename that a concurrent reader or scanner has
+/// transiently refused, and how long to wait between attempts.
+const REPLACE_ATTEMPTS: usize = 50;
+const REPLACE_RETRY_DELAY: std::time::Duration =
+    std::time::Duration::from_millis(10);
+
+/// Rename the synchronized staging file over the destination. Windows can
+/// refuse a replace while another handle holds the target without delete
+/// sharing (antivirus, indexer, a game reading a config); that refusal is
+/// transient, so it is retried. On unix the destination and its directory are
+/// synchronized after the rename so the rename itself is durable; on Windows
+/// the write-through rename provides that flush.
 fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
+{
+    let mut attempt = 0;
+    loop
+    {
+        match rename_replace(staging, destination)
+        {
+            Ok(()) => break,
+            Err(err) if attempt + 1 < REPLACE_ATTEMPTS && rename_is_transient(&err) =>
+            {
+                attempt += 1;
+                std::thread::sleep(REPLACE_RETRY_DELAY);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    sync_replaced(destination)?;
+    return Ok(());
+}
+
+#[cfg(windows)]
+fn rename_replace(staging: &Path, destination: &Path) -> io::Result<()>
 {
     use std::os::windows::ffi::OsStrExt;
 
     const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
     const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
-
     unsafe extern "system" {
         fn MoveFileExW(
             existing_file_name: *const u16,
@@ -135,13 +173,12 @@ fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
             flags: u32,
         ) -> i32;
     }
-
     let mut source: Vec<u16> = staging.as_os_str().encode_wide().collect();
     source.push(0);
     let mut target: Vec<u16> = destination.as_os_str().encode_wide().collect();
     target.push(0);
     // SAFETY: both pointers reference NUL-terminated wide strings that live for
-    // the duration of the call; flags are documented MoveFileEx values.
+    // the duration of the call; the flag is a documented MoveFileEx value.
     let ok = unsafe {
         MoveFileExW(
             source.as_ptr(),
@@ -157,9 +194,52 @@ fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
 }
 
 #[cfg(not(windows))]
-fn replace_file(staging: &Path, destination: &Path) -> io::Result<()>
+fn rename_replace(staging: &Path, destination: &Path) -> io::Result<()>
 {
     return fs::rename(staging, destination);
+}
+
+#[cfg(windows)]
+fn rename_is_transient(error: &io::Error) -> bool
+{
+    // ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION are the two refusals a
+    // sharing handle produces; both can clear when the other handle closes.
+    return matches!(error.raw_os_error(), Some(5 | 32));
+}
+
+#[cfg(not(windows))]
+fn rename_is_transient(_error: &io::Error) -> bool
+{
+    return false;
+}
+
+#[cfg(windows)]
+fn sync_replaced(_destination: &Path) -> io::Result<()>
+{
+    // The rename above uses MOVEFILE_WRITE_THROUGH, which flushes the renamed
+    // file before returning. Re-opening it immediately can transiently fail
+    // while a scanner holds the new name, and repeating the flush would add no
+    // durability the write-through rename did not already provide.
+    return Ok(());
+}
+
+#[cfg(unix)]
+fn sync_replaced(destination: &Path) -> io::Result<()>
+{
+    let file = fs::File::open(destination)?;
+    file.sync_all()?;
+    if let Some(parent) = destination.parent()
+    {
+        let directory = fs::File::open(parent)?;
+        directory.sync_all()?;
+    }
+    return Ok(());
+}
+
+#[cfg(not(any(windows, unix)))]
+fn sync_replaced(_destination: &Path) -> io::Result<()>
+{
+    return Ok(());
 }
 
 #[cfg(test)]
