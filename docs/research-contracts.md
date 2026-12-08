@@ -107,10 +107,13 @@ the path) in the experiment identity.
 ## Emulator state
 
 PCSX2 is the first supported emulator target. A `.p2s` file is a ZIP container;
-the manager requires the `PCSX2 Savestate Version.id` entry and reports a
-recognized memory entry when present. Other emulator states may be linked as
-opaque machine state with an explicit note. None is interpreted or restored as
-a save file. A state identity is its SHA-256 and format/core, not the filename.
+the manager requires the `PCSX2 Savestate Version.id` entry, reports its recorded
+version, and inventories recognized memory entries and their sizes. A
+manager-derived layout hash over the sorted entry names/sizes identifies the
+container layout for comparison; it is not a core-declared state-format hash.
+Other emulator states may be linked as opaque machine state with an explicit
+note. None is interpreted or restored as a save file. A state identity is its
+SHA-256 and format/core, not the filename.
 
 A complete emulator experiment needs more context than the state blob. The
 manager reads an optional sidecar named `<state-file>.context.json`; a malformed

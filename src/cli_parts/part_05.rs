@@ -1488,6 +1488,18 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             println!("  version marker: {marker}");
         }
+        if let Some(version) = &state.state_version
+        {
+            println!("  state version: {version}");
+        }
+        if let Some(layout) = &state.layout_sha256
+        {
+            println!("  layout: {layout}");
+        }
+        for memory in &state.memory_entries
+        {
+            println!("  memory: {} ({} bytes)", memory.name, memory.bytes);
+        }
         if let Some(context) = &inspection.emulator_context
         {
             println!(

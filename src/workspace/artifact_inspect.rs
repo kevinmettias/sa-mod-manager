@@ -18,6 +18,8 @@
 //! refused, so an artifact cannot quietly claim to be a trace it is not.
 
 use crate::prelude::*;
+use super::content_identity::sha256_bytes;
+use std::io::Read;
 
 /// A trace larger than this is refused before parsing; the bound is a resource
 /// guard, not a claim about how long a legitimate session may be.
@@ -40,6 +42,13 @@ pub(crate) struct InputTraceSummary
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub(crate) struct EmulatorMemoryEntry
+{
+    pub(crate) name: String,
+    pub(crate) bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct EmulatorStateSummary
 {
     pub(crate) bytes: u64,
@@ -54,6 +63,15 @@ pub(crate) struct EmulatorStateSummary
     /// The version marker entry the core writes, when one was found.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) version_marker: Option<String>,
+    /// The marker's recorded value, when readable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) state_version: Option<String>,
+    /// Manager-derived hash of the sorted entry names and sizes. This identifies
+    /// the layout for comparison; it is not a core-declared state-format hash.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) layout_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) memory_entries: Vec<EmulatorMemoryEntry>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -529,16 +547,35 @@ fn container_name(path: &Path) -> Option<String>
     return None;
 }
 
+#[derive(Clone, Debug)]
+struct Pcsx2State
+{
+    entries: usize,
+    marker: String,
+    version: Option<String>,
+    layout_sha256: String,
+    memory_entries: Vec<EmulatorMemoryEntry>,
+}
+
+fn is_emulator_memory_entry(name: &str) -> bool
+{
+    return name == "eeMemory.bin"
+        || name == "iopMemory.bin"
+        || name == "Scratchpad.bin"
+        || name.starts_with("vu") && name.contains("Memory")
+        || name.contains("Memory.bin");
+}
+
 fn inspect_pcsx2_state(
     path: &Path,
     notes: &mut Vec<String>,
-) -> Result<(usize, String), ()>
+) -> Result<Pcsx2State, ()>
 {
     const MARKER: &str = "PCSX2 Savestate Version.id";
     let file = fs::File::open(path).map_err(|err| {
         notes.push(format!("cannot open PCSX2 state: {err}"));
     })?;
-    let archive = zip::ZipArchive::new(file).map_err(|err| {
+    let mut archive = zip::ZipArchive::new(file).map_err(|err| {
         notes.push(format!(
             "PCSX2 `.p2s` is a ZIP container, but this file does not open as one: {err}"
         ));
@@ -551,32 +588,76 @@ fn inspect_pcsx2_state(
         ));
         return Err(());
     }
-    let names = archive
-        .file_names()
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    if !names.iter().any(|name| name == MARKER)
+    let mut version = None;
     {
-        notes.push(format!(
-            "ZIP container has no `{MARKER}` entry, so it is not a PCSX2 save state"
-        ));
-        return Err(());
+        let marker_file = archive.by_name(MARKER).map_err(|_| {
+            notes.push(format!(
+                "ZIP container has no `{MARKER}` entry, so it is not a PCSX2 save state"
+            ));
+        })?;
+        let mut marker_text = String::new();
+        let _ = marker_file.take(256).read_to_string(&mut marker_text);
+        if !marker_text.trim().is_empty()
+        {
+            version = Some(marker_text.trim().to_string());
+        }
     }
-    let has_memory = names.iter().any(|name| {
-        name == "eeMemory.bin" || name == "iopMemory.bin" || name.contains("Memory")
-    });
-    if !has_memory
+    let mut layout = Vec::with_capacity(archive.len());
+    let mut memory_entries = Vec::new();
+    for index in 0..archive.len()
+    {
+        let entry = archive.by_index(index).map_err(|err| {
+            notes.push(format!("cannot inspect PCSX2 ZIP entry {index}: {err}"));
+        })?;
+        let name = entry.name().to_string();
+        let bytes = entry.size();
+        if is_emulator_memory_entry(&name)
+        {
+            memory_entries.push(EmulatorMemoryEntry {
+                name: name.clone(),
+                bytes,
+            });
+        }
+        layout.push((name, bytes));
+    }
+    if memory_entries.is_empty()
     {
         notes.push(
             "PCSX2 state has the version marker but no recognized memory entry"
                 .to_string(),
         );
     }
+    else
+    {
+        notes.push(format!(
+            "PCSX2 memory entries: {}",
+            memory_entries
+                .iter()
+                .map(|entry| format!("{} ({} bytes)", entry.name, entry.bytes))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    layout.sort();
+    let layout_json = serde_json::to_string(
+        &layout
+            .iter()
+            .map(|(name, bytes)| serde_json::json!([name, bytes]))
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_or_default();
+    let layout_sha256 = sha256_bytes(layout_json.as_bytes());
     notes.push(format!(
         "validated PCSX2 ZIP state: {len} entry/entries and version marker `{MARKER}`",
-        len = names.len()
+        len = layout.len()
     ));
-    return Ok((names.len(), MARKER.to_string()));
+    return Ok(Pcsx2State {
+        entries: layout.len(),
+        marker: MARKER.to_string(),
+        version,
+        layout_sha256,
+        memory_entries,
+    });
 }
 
 fn inspect_emulator(
@@ -628,6 +709,9 @@ fn inspect_emulator(
     let mut core = None;
     let mut entries = None;
     let mut version_marker = None;
+    let mut state_version = None;
+    let mut layout_sha256 = None;
+    let mut memory_entries = Vec::new();
     let mut valid = true;
     let pcsx2_shape = format.as_deref() == Some("pcsx2-p2s")
         || inferred.as_deref() == Some("pcsx2-p2s");
@@ -635,11 +719,14 @@ fn inspect_emulator(
     {
         match inspect_pcsx2_state(path, notes)
         {
-            Ok((count, marker)) =>
+            Ok(state) =>
             {
                 core = Some("pcsx2".to_string());
-                entries = Some(count);
-                version_marker = Some(marker);
+                entries = Some(state.entries);
+                version_marker = Some(state.marker);
+                state_version = state.version;
+                layout_sha256 = Some(state.layout_sha256);
+                memory_entries = state.memory_entries;
             }
             Err(()) =>
             {
@@ -660,6 +747,9 @@ fn inspect_emulator(
             core,
             entries,
             version_marker,
+            state_version,
+            layout_sha256,
+            memory_entries,
         }),
     );
 }
@@ -909,6 +999,19 @@ at = "500000000"
         assert_eq!(
             state.version_marker.as_deref(),
             Some("PCSX2 Savestate Version.id")
+        );
+        assert_eq!(state.state_version.as_deref(), Some("2.0"));
+        assert!(
+            state
+                .layout_sha256
+                .as_deref()
+                .is_some_and(|hash| hash.starts_with("sha256:"))
+        );
+        assert!(
+            state
+                .memory_entries
+                .iter()
+                .any(|entry| entry.name == "eeMemory.bin" && entry.bytes == 16)
         );
         assert!(
             report
