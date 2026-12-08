@@ -4996,6 +4996,9 @@ The save-set diff is also in the Health UI: each set's **Revisions** button
 lists revisions with From/To radio selections and **Diff selected** shows the
 added/removed/changed paths. State is cleared when sessions refresh.
 
+Linked artifacts can be unlinked in the UI with a per-artifact `× provider`
+button, and `saves set show` prints each revision's artifacts and hashes.
+
 The Health revision list can also link an artifact: enter provider/format in
 the row header, press **Link…** on a revision, and pick the file. The list
 refreshes to show the provider name.

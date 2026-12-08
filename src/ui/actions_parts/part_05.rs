@@ -948,6 +948,29 @@ impl SanAndreasModUi
         }
     }
 
+    pub(super) fn unlink_artifact_from_ui(
+        &mut self,
+        set: &str,
+        revision: &str,
+        provider: &str,
+        path: &Path,
+    )
+    {
+        match unlink_save_artifact(&self.game_root(), set, revision, provider, path)
+        {
+            Ok(_) =>
+            {
+                self.status = format!("unlinked {provider} artifact from {revision}");
+                self.last_error = None;
+                if let Ok(index) = read_save_set_index(&self.game_root(), set)
+                {
+                    self.save_set_detail = Some(index);
+                }
+            }
+            Err(err) => self.record_error(err),
+        }
+    }
+
     pub(super) fn link_artifact_from_ui(&mut self, set: &str, revision: &str)
     {
         let provider = self.inputs.artifact_provider.trim().to_string();

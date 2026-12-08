@@ -127,6 +127,8 @@ impl SanAndreasModUi
             let mut load_set: Option<String> = None;
             let mut run_diff = false;
             let mut link_artifact: Option<(String, String)> = None;
+            let mut unlink_artifact: Option<(String, String, String, std::path::PathBuf)> =
+                None;
             ui.horizontal(|ui| {
                 if ui
                     .button("Refresh")
@@ -275,6 +277,25 @@ impl SanAndreasModUi
                         {
                             link_artifact = Some((name.clone(), revision.id.clone()));
                         }
+                        for artifact in &revision.linked_artifacts
+                        {
+                            if ui
+                                .small_button(format!("× {}", artifact.provider))
+                                .on_hover_text(format!(
+                                    "Unlink {}\n{}",
+                                    artifact.path,
+                                    artifact.sha256
+                                ))
+                                .clicked()
+                            {
+                                unlink_artifact = Some((
+                                    name.clone(),
+                                    revision.id.clone(),
+                                    artifact.provider.clone(),
+                                    std::path::PathBuf::from(&artifact.path),
+                                ));
+                            }
+                        }
                     });
                 }
                 if ui
@@ -409,6 +430,10 @@ impl SanAndreasModUi
             if let Some((set, revision)) = link_artifact
             {
                 self.link_artifact_from_ui(&set, &revision);
+            }
+            if let Some((set, revision, provider, path)) = unlink_artifact
+            {
+                self.unlink_artifact_from_ui(&set, &revision, &provider, &path);
             }
             if run_diff
                 && let (Some(index), Some(from), Some(to)) = (

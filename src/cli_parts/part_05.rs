@@ -1713,6 +1713,21 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                         .map(|parent| format!(" parent {parent}"))
                         .unwrap_or_default()
                 );
+                if !revision.linked_artifacts.is_empty()
+                {
+                    println!(
+                        "    artifacts: {}",
+                        revision
+                            .linked_artifacts
+                            .iter()
+                            .map(|artifact| format!(
+                                "{} ({})",
+                                artifact.provider, artifact.sha256
+                            ))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    );
+                }
             }
             Ok(())
         }
