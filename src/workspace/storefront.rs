@@ -18,6 +18,12 @@ pub(crate) struct StorefrontEntry
     pub(crate) package_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) package_identity: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) dependencies: Vec<String>,
     pub(crate) already_imported: bool,
     pub(crate) operations: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -98,6 +104,9 @@ pub(crate) fn browse_package_source(
                     },
                     package_id: Some(preview.package_id),
                     package_identity: Some(preview.package_identity),
+                    display_name: preview.display_name,
+                    version: preview.version,
+                    dependencies: preview.dependencies,
                     already_imported,
                     operations: preview.operations.len(),
                     warnings: preview.warnings,
@@ -112,6 +121,9 @@ pub(crate) fn browse_package_source(
                     status: "refused".to_string(),
                     package_id: None,
                     package_identity: None,
+                    display_name: None,
+                    version: None,
+                    dependencies: Vec::new(),
                     already_imported: false,
                     operations: 0,
                     warnings: Vec::new(),

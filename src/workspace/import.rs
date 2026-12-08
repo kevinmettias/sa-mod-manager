@@ -148,6 +148,12 @@ pub(crate) struct ImportOperationPreview
     pub(crate) package_id: String,
     pub(crate) package_identity: String,
     pub(crate) plan_digest: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) dependencies: Vec<String>,
     pub(crate) operations: Vec<ImportOperationSummary>,
     pub(crate) included_options: Vec<String>,
     pub(crate) skipped_options: Vec<String>,
@@ -243,10 +249,32 @@ pub(crate) fn preview_import_operation(
             optional: operation.optional,
         })
         .collect();
+    let metadata = prepared.report.package_metadata.first();
+    let dependencies = prepared
+        .report
+        .package_metadata
+        .iter()
+        .flat_map(|metadata| metadata.dependencies.iter())
+        .map(|dependency| {
+            format!(
+                "{} {}{}",
+                dependency.kind,
+                dependency.id,
+                dependency
+                    .version
+                    .as_deref()
+                    .map(|version| format!(" {version}"))
+                    .unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>();
     return Ok(ImportOperationPreview {
         package_id: prepared.plan.package_id.clone(),
         package_identity,
         plan_digest,
+        display_name: metadata.and_then(|metadata| metadata.name.clone()),
+        version: metadata.and_then(|metadata| metadata.version.clone()),
+        dependencies,
         operations,
         included_options: prepared.plan.included_options.clone(),
         skipped_options: prepared.plan.skipped_options.clone(),

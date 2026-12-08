@@ -1285,9 +1285,14 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
     for entry in &report.entries
     {
         println!(
-            "  {:<12} {:<24} {}{}",
+            "  {:<12} {:<24} {}{}{}",
             entry.status,
             entry.package_id.as_deref().unwrap_or("-"),
+            entry
+                .display_name
+                .as_deref()
+                .map(|name| format!("{name} "))
+                .unwrap_or_default(),
             entry.path,
             if entry.already_imported {
                 " [imported]"
@@ -1295,6 +1300,14 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
                 ""
             }
         );
+        if let Some(version) = &entry.version
+        {
+            println!("    version: {version}");
+        }
+        for dependency in &entry.dependencies
+        {
+            println!("    dependency: {dependency}");
+        }
         if let Some(error) = &entry.error
         {
             println!("    {error}");

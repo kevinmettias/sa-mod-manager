@@ -172,8 +172,9 @@ they do.
 first discovery provider for packages that are *not* installed: it runs the same
 analysis and refusals as import over a local folder of archives or extracted
 packages and reports each entry as `installable`, `needs-review` or `refused`,
-with its package identity and whether that id is already imported. It extracts
-and imports nothing. A network provider can return the same entry shape later.
+with its package identity, display name/version, declared dependencies and
+whether that id is already imported. It extracts and imports nothing. A network
+provider can return the same entry shape later.
 
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime
