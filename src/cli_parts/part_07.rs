@@ -217,6 +217,45 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     match subcommand.as_str()
     {
+        "list" =>
+        {
+            if !positional.is_empty()
+            {
+                return Err(usage_error("operation list takes no positional argument"));
+            }
+            let operations = list_operations(&game_root);
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "operations": operations,
+                }))?;
+                return Ok(());
+            }
+            if operations.is_empty()
+            {
+                println!("no operations recorded");
+                return Ok(());
+            }
+            for operation in &operations
+            {
+                println!(
+                    "{}  {:?}  {}  {} `{}`",
+                    operation.id,
+                    operation.state,
+                    operation.kind,
+                    operation.subject.target,
+                    operation.subject.plan_id
+                );
+                if let Some(proposal) = &operation.proposal
+                {
+                    println!(
+                        "  authorization digest: {}",
+                        proposal.authorization_digest
+                    );
+                }
+            }
+            Ok(())
+        }
         "propose-rollback" => {
             if positional.len() != 1
             {

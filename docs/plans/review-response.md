@@ -129,6 +129,7 @@ sa-mod-manager asset verify <gta3.img>
 sa-mod-manager package browse --query <text>
 sa-mod-manager experiment spec --json
 sa-mod-manager operation propose-update <plan-id> --json
+sa-mod-manager operation list --json
 sa-mod-manager operation propose-rollback <batch-id> --json
 sa-mod-manager operation authorize <op-id> --digest <digest>
 sa-mod-manager update apply <plan-id> --yes --operation <op-id>

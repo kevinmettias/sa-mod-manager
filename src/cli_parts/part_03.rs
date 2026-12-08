@@ -28,6 +28,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  update all [profile] [--scope imported|profile] [--archive id=path]... [--yes] [--dry-run] [--stop-on-error|--continue-on-error] [--json]   Check, plan and apply every available update",
     "  update apply <plan-id> --yes [--operation op-id] [--archive id=path]... [--no-redeploy] [--stop-on-error|--continue-on-error] [--json]   Apply local archives under existing mod ids and record a batch; --operation requires a typed authorization and records execution/verification",
     "  operation propose-update <plan-id> [--json]   Create a typed proposal with an authorization digest over the exact plan",
+    "  operation list [--json]   List recorded operations, newest first, with states and authorization digests",
     "  operation propose-rollback <batch-id> [--json]   Create a typed rollback proposal bound to the exact batch state",
     "  operation authorize <op-id> --digest <digest> [--json]   Authorize the exact proposed plan or batch; changed state refuses",
     "  operation show <op-id> [--json]   Show the operation's inspection/proposal/preview/validation/authorization/execution/verification phases",

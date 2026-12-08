@@ -93,8 +93,11 @@ Consequential package actions expose the same phases to humans and AI:
    recomputes to the same digest.
 7. **Verification** — re-read the durable batch and record the terminal status.
 
-Update apply and batch rollback implement this lifecycle. Installation and
-storefront actions are not yet wrapped; they must not claim it until they do.
+Update apply and batch rollback implement this lifecycle. `operation list`
+enumerates recorded operations newest-first (states, targets, authorization
+digests), so a caller can resume an authorization without knowing a generated
+id. Installation and storefront actions are not yet wrapped; they must not claim
+it until they do.
 
 ## Consumer notes
 

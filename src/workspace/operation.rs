@@ -167,6 +167,49 @@ pub(crate) fn read_operation(
         .map_err(|err| AppError::Usage(format!("invalid operation {}: {err}", path.display())));
 }
 
+/// Every readable operation, newest update first. A damaged record is skipped
+/// with a warning so one bad file cannot hide the others.
+pub(crate) fn list_operations(game_root: &Path) -> Vec<PackageOperation>
+{
+    let Ok(entries) = fs::read_dir(operations_root(game_root))
+    else
+    {
+        return Vec::new();
+    };
+    let mut operations = Vec::new();
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let path = entry.path();
+        if !has_extension_equal_to(&path, "json")
+        {
+            continue;
+        }
+        let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        else
+        {
+            continue;
+        };
+        match serde_json::from_str::<PackageOperation>(&text)
+        {
+            Ok(operation) => operations.push(operation),
+            Err(err) =>
+            {
+                log_warn!(
+                    "skipping unreadable operation record {}: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
+    operations.sort_by(|left, right| {
+        right
+            .updated_unix
+            .cmp(&left.updated_unix)
+            .then_with(|| right.id.cmp(&left.id))
+    });
+    return operations;
+}
+
 /// Digest of every decision-bearing field of an update plan. Recomputing it at
 /// execution time detects a plan edited after it was proposed.
 pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
@@ -972,6 +1015,9 @@ mod tests
         let root = fixture();
         let report = propose_update_operation(&root, "plan-1").expect("propose");
         assert_eq!(report.operation.state, OperationState::PendingAuthorization);
+        let listed = list_operations(&root);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, report.operation.id);
         let proposal = report.operation.proposal.as_ref().expect("proposal");
         assert_eq!(proposal.items.len(), 1);
         assert!(proposal.items_requiring_archive.is_empty());

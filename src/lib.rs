@@ -134,7 +134,7 @@ mod prelude
         UpdateCheckReport,
         UpdatePlan, apply_update_plan, read_update_plan,
         authorize_operation, begin_operation_execution, finish_operation_execution,
-        propose_rollback_operation, propose_update_operation, read_operation,
+        list_operations, propose_rollback_operation, propose_update_operation, read_operation,
         record_operation_verification, require_authorized_rollback,
         require_authorized_update,
         CowBuildOptions, CowBuildProgress, build_environment, build_environment_with_options,
