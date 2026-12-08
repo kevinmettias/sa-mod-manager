@@ -290,8 +290,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
   the same file in the install. Small and commonly rewritten formats
   (executables, loaders, configs, data tables, scripts, logs) are copied, and
   the game executable is never hardlinked. Build or rebuild with `--copy` to
-  copy every base file and get true write isolation; `environment status`
-  reports `write_isolated` and the UI shows the same.
+  copy every base file, or `--clone` to isolate large assets with an NTFS block
+  clone where the volume supports it and copy the rest; both give true write
+  isolation. `environment status` reports `write_isolated` and the UI shows the
+  same.
 - The profile's files are materialized as an overlay in that root, and the
   profile's ModLoader settings are written into the environment's own
   `modloader.ini`.

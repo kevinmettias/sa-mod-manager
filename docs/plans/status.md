@@ -4842,6 +4842,15 @@ Update batches carry a typed `BatchState` with the same terminal-transition
 check for `rolled-back`. The recovery matrix moves to the shared module when
 the vocabulary does.
 
+Environment isolation gained a cheap true-isolation mode:
+`environment build/rebuild --clone` clones large base assets with
+FSCTL_DUPLICATE_EXTENTS_TO_FILE where the volume supports it (independent
+extents, blocks shared until written) and copies where it does not, so no
+hardlink remains and `write_isolated` is true. Stats distinguish cloned files;
+the test builds, writes through the environment, and asserts the base file is
+unchanged. (This machine's NTFS volumes rejected the ioctl, exercising the
+copy fallback; the clone path is used on volumes that support it.)
+
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize

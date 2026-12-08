@@ -1677,6 +1677,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut save_revision: Option<String> = None;
     let mut shared = false;
     let mut copy_mode = false;
+    let mut clone_mode = false;
     let mut hash_links = false;
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
@@ -1690,6 +1691,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
             "--copy" => copy_mode = true,
+            "--clone" => clone_mode = true,
             "--hash-links" => hash_links = true,
             "--save-set" =>
             {
@@ -2056,9 +2058,14 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "build" | "rebuild" => {
+            if copy_mode && clone_mode
+            {
+                return Err(usage_error("--copy and --clone are mutually exclusive"));
+            }
             let options = CowBuildOptions {
-                hardlink: !copy_mode,
+                hardlink: !copy_mode && !clone_mode,
                 hash_links,
+                clone: clone_mode,
             };
             let report = if subcommand == "rebuild"
             {

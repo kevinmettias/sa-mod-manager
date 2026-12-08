@@ -20,10 +20,15 @@ pub(crate) struct CowEntry
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct CowStats
 {
     pub(crate) base_files: usize,
     pub(crate) linked_base_files: usize,
+    /// Files isolated with a block clone (independent extents, shared blocks
+    /// until written).
+    pub(crate) cloned_base_files: usize,
+    pub(crate) cloned_bytes: u64,
     pub(crate) copied_base_files: usize,
     pub(crate) overlay_files: usize,
     pub(crate) copied_bytes: u64,
@@ -189,6 +194,99 @@ fn link_count(_path: &Path) -> Option<u64>
     return None;
 }
 
+/// Clone a file with an NTFS block clone (FSCTL_DUPLICATE_EXTENTS_TO_FILE):
+/// the destination gets its own extents, so later writes are independent, while
+/// the data blocks are shared until modified. Best-effort: false means the
+/// caller copies instead.
+#[cfg(windows)]
+fn clone_file_block(source: &Path, destination: &Path) -> bool
+{
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+
+    #[repr(C)]
+    struct DuplicateExtentsData
+    {
+        file_handle: *mut c_void,
+        source_offset: i64,
+        target_offset: i64,
+        byte_count: i64,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn DeviceIoControl(
+            device: *mut c_void,
+            control: u32,
+            input: *mut c_void,
+            input_bytes: u32,
+            output: *mut c_void,
+            output_bytes: u32,
+            returned: *mut u32,
+            overlapped: *mut c_void,
+        ) -> i32;
+    }
+
+    // CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 209, METHOD_BUFFERED, FILE_WRITE_DATA)
+    const FSCTL_DUPLICATE_EXTENTS_TO_FILE: u32 = 0x0009_8344;
+    let Ok(source_file) = fs::File::open(source) else {
+        return false;
+    };
+    let Ok(destination_file) = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)
+    else {
+        return false;
+    };
+    let Ok(bytes) = source_file.metadata().map(|metadata| metadata.len()) else {
+        let _ = fs::remove_file(destination);
+        return false;
+    };
+    if bytes == 0
+    {
+        return source_file.metadata().is_ok();
+    }
+    if destination_file.set_len(bytes).is_err()
+    {
+        let _ = fs::remove_file(destination);
+        return false;
+    }
+    let mut data = DuplicateExtentsData {
+        file_handle: source_file.as_raw_handle(),
+        source_offset: 0,
+        target_offset: 0,
+        byte_count: bytes as i64,
+    };
+    let mut returned = 0u32;
+    let ok = unsafe {
+        DeviceIoControl(
+            destination_file.as_raw_handle(),
+            FSCTL_DUPLICATE_EXTENTS_TO_FILE,
+            &mut data as *mut DuplicateExtentsData as *mut c_void,
+            std::mem::size_of::<DuplicateExtentsData>() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+        )
+    };
+    drop(destination_file);
+    if ok == 0
+    {
+        let _ = fs::remove_file(destination);
+        return false;
+    }
+    return true;
+}
+
+#[cfg(not(windows))]
+fn clone_file_block(_source: &Path, _destination: &Path) -> bool
+{
+    return false;
+}
+
 /// Only large, immutable game assets are hardlinked. Anything the game or the
 /// manager may rewrite (executables, loaders, configs, data tables, logs) is a
 /// real copy, so an in-place write cannot reach the base install.
@@ -226,6 +324,7 @@ fn place_base_file(
     relative: &Path,
     hardlink: bool,
     hash_links: bool,
+    clone: bool,
 ) -> Result<(&'static str, u64, Option<String>), AppError>
 {
     if let Some(parent) = destination.parent()
@@ -236,6 +335,12 @@ fn place_base_file(
     let metadata = fs::metadata(source)
         .with_context(|| format!("read metadata {}", source.display()))?;
     let bytes = metadata.len();
+    if clone && should_link(relative, bytes) && clone_file_block(source, destination)
+    {
+        // Cloned extents are independent of the base file; a write through the
+        // environment cannot reach the install.
+        return Ok(("clone", bytes, None));
+    }
     if hardlink && should_link(relative, bytes)
     {
         match fs::hard_link(source, destination)
@@ -407,6 +512,10 @@ pub(crate) struct CowBuildOptions
     /// Hash hardlinked base files at build time so verification can detect an
     /// in-place write through the environment (costs a full read of them).
     pub(crate) hash_links: bool,
+    /// Isolate large base assets with an NTFS block clone (separate extents,
+    /// near-zero initial space) instead of a hardlink; falls back to a full
+    /// copy where cloning is unsupported. Implies no hardlinks.
+    pub(crate) clone: bool,
 }
 
 impl Default for CowBuildOptions
@@ -416,6 +525,7 @@ impl Default for CowBuildOptions
         return Self {
             hardlink: true,
             hash_links: false,
+            clone: false,
         };
     }
 }
@@ -453,7 +563,10 @@ pub(crate) fn build_environment_with_options(
     options: CowBuildOptions,
 ) -> Result<CowBuildReport, AppError>
 {
-    let hardlink = options.hardlink;
+    // Cloning isolates large assets without copying them; it rules out
+    // hardlinks for those files.
+    let clone = options.clone;
+    let hardlink = options.hardlink && !clone;
     let hash_links = options.hash_links;
     ensure_state(game_root)?;
     let root = environment_root(game_root, profile_name);
@@ -483,7 +596,7 @@ pub(crate) fn build_environment_with_options(
         environment_root: root.display().to_string(),
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
-        write_isolated: !hardlink,
+        write_isolated: true,
         base: Vec::new(),
         overlay: Vec::new(),
         stats: CowStats::default(),
@@ -509,6 +622,7 @@ pub(crate) fn build_environment_with_options(
             relative,
             hardlink,
             hash_links,
+            clone,
         )?;
         // Record the environment file's own metadata: a copy gets a fresh
         // mtime, a link shares the base inode.
@@ -530,12 +644,20 @@ pub(crate) fn build_environment_with_options(
         {
             manifest.stats.linked_base_files += 1;
         }
+        else if kind == "clone"
+        {
+            manifest.stats.cloned_base_files += 1;
+            manifest.stats.cloned_bytes += bytes;
+        }
         else
         {
             manifest.stats.copied_base_files += 1;
             manifest.stats.copied_bytes += bytes;
         }
     }
+    // Any remaining hardlink means an in-place write through the environment
+    // can reach the install; clones and copies are independent.
+    manifest.write_isolated = manifest.stats.linked_base_files == 0;
     let mut overlay_paths: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
     for placement in &plan.placements
@@ -618,6 +740,17 @@ fn finalize_stats(manifest: &mut CowManifest)
         .iter()
         .filter(|entry| entry.kind == "link")
         .count();
+    let cloned_base_files = manifest
+        .base
+        .iter()
+        .filter(|entry| entry.kind == "clone")
+        .count();
+    let cloned_bytes: u64 = manifest
+        .base
+        .iter()
+        .filter(|entry| entry.kind == "clone")
+        .map(|entry| entry.bytes)
+        .sum();
     let copied_base_files = manifest
         .base
         .iter()
@@ -643,6 +776,8 @@ fn finalize_stats(manifest: &mut CowManifest)
     manifest.stats = CowStats {
         base_files: manifest.base.len(),
         linked_base_files,
+        cloned_base_files,
+        cloned_bytes,
         copied_base_files,
         overlay_files,
         copied_bytes: base_bytes + overlay_bytes,
@@ -742,7 +877,7 @@ pub(crate) fn verify_environment(
     };
     for entry in &manifest.base
     {
-        if entry.kind != "link" && entry.kind != "copy"
+        if entry.kind != "link" && entry.kind != "copy" && entry.kind != "clone"
         {
             continue;
         }
@@ -1073,6 +1208,40 @@ mod tests
     }
 
     #[test]
+    fn clone_mode_isolates_writes_from_the_base()
+    {
+        let root = fixture();
+        let base = root.join("models").join("bar.img");
+        let original = fs::read(&base).expect("read base");
+        let report = build_environment_with_options(
+            &root,
+            "p",
+            CowBuildOptions {
+                hardlink: false,
+                hash_links: false,
+                clone: true,
+            },
+        )
+        .expect("build");
+        assert_eq!(
+            report.stats.linked_base_files, 0,
+            "clone mode must not leave hardlinks"
+        );
+        // Block cloning is used where the volume supports it; otherwise the
+        // asset is copied. Either way the environment must not share an inode.
+        let status = environment_status(&root, "p").expect("status");
+        assert!(status.write_isolated);
+        let environment_file = environment_root(&root, "p")
+            .join("models")
+            .join("bar.img");
+        assert!(environment_file.is_file());
+        // Writing through the environment must not reach the base file.
+        fs::write(&environment_file, vec![9u8; 4096]).expect("write through environment");
+        assert_eq!(fs::read(&base).expect("read base"), original);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn hash_links_records_and_verifies_hardlinked_base_files()
     {
         let root = fixture();
@@ -1082,6 +1251,7 @@ mod tests
             CowBuildOptions {
                 hardlink: true,
                 hash_links: true,
+                clone: false,
             },
         )
         .expect("build");
