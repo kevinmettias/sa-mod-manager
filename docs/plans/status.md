@@ -4851,6 +4851,11 @@ the test builds, writes through the environment, and asserts the base file is
 unchanged. (This machine's NTFS volumes rejected the ioctl, exercising the
 copy fallback; the clone path is used on volumes that support it.)
 
+The update pipeline has an explicit provider registry for the package-lifecycle
+boundary: `update providers [--json]` reports manual/GitHub/Nexus/page with
+direct-download, credential and conditional-GET capabilities, and the checker
+skips an unknown provider kind with a reason instead of falling through.
+
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize

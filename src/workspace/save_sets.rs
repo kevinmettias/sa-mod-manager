@@ -118,6 +118,7 @@ fn save_content_store(game_root: &Path) -> super::content_store::ContentStore
     return super::content_store::ContentStore::new(save_objects_root(game_root));
 }
 
+#[cfg(test)]
 fn save_object_path(game_root: &Path, sha256: &str) -> PathBuf
 {
     return save_content_store(game_root).object_path(sha256);

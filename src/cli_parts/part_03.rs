@@ -20,6 +20,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  mod rollback <id> [--to key] [--yes] [--json]   Restore a captured version (captures the current one first)",
     "  update check [--mod id] [--json]   Check confirmed update sources (or one mod) and report available updates",
     "  update status [--json]           Show the cached update-check results without querying providers",
+    "  update providers [--json]        List update providers and their capabilities (direct download, credential, conditional GET)",
     "  update source <id> [--kind manual|nexus|github|page] [--url URL] [--latest VERSION] [--nexus-game DOMAIN] [--nexus-id N] [--github owner/repo] [--tag PATTERN] [--asset PATTERN] [--pattern TEXT] [--policy auto|notify|pinned|manual] [--clear] [--json]   Set a mod's update source",
     "  update detect <id>|--all [--write] [--json]   Find Nexus/GitHub update sources in a mod's readme; --write stores them unconfirmed",
     "  update confirm <id>|--all [--json]   Confirm a stored update source so checks may query it",

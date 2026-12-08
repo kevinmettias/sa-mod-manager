@@ -196,10 +196,50 @@ fn handle_update_command(arguments: Vec<String>) -> Result<(), AppError>
         "rollback-batch" => handle_update_rollback_batch_command(iter.collect()),
         "gc" => handle_update_gc_command(iter.collect()),
         "auth" => handle_update_auth_command(iter.collect()),
+        "providers" => handle_update_providers_command(iter.collect()),
         other => Err(usage_error(&format!(
-            "unknown update subcommand `{other}`; expected check, status, source, plan, all, apply, rollback-batch, gc or auth"
+            "unknown update subcommand `{other}`; expected check, status, providers, source, plan, all, apply, rollback-batch, gc or auth"
         ))),
     };
+}
+
+/// List the update providers and the capabilities the package lifecycle can
+/// rely on (direct download, credentials, conditional GET).
+fn handle_update_providers_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    for argument in arguments
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            other =>
+            {
+                return Err(usage_error(&format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    let providers = provider_descriptors();
+    if json
+    {
+        print_json_report(&providers)?;
+        return Ok(());
+    }
+    for provider in providers
+    {
+        println!(
+            "{:<8} {:<20} direct_download={} credential={} conditional_get={}",
+            provider.kind,
+            provider.display,
+            provider.direct_download,
+            provider.requires_credential,
+            provider.conditional_get
+        );
+        println!("         {}", provider.notes);
+    }
+    return Ok(());
 }
 
 /// `update auth status|set|clear` manages the Nexus API key. The key value is

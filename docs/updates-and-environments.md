@@ -77,6 +77,10 @@ sa-mod-manager update gc --keep 3
 
 ### Providers
 
+`update providers [--json]` lists the provider kinds and their declared
+capabilities (direct download, credential, conditional GET). An unknown source
+kind is skipped with a reason instead of being guessed at.
+
 - **manual** — compare against `manual_latest_version`.
 - **GitHub** — `/releases/latest`, or the release list filtered by
   `tag_pattern`; prereleases are excluded unless `update_policy.allow_prerelease`

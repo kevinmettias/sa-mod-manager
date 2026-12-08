@@ -266,6 +266,14 @@ fn check_updates_internal(
                 .push(format!("{}: update source not confirmed", config.id));
             continue;
         }
+        if super::update_provider::provider_descriptor(&source.kind).is_none()
+        {
+            report.skipped.push(format!(
+                "{}: unsupported update provider `{}`",
+                config.id, source.kind
+            ));
+            continue;
+        }
         let mut evidence = source.evidence.clone();
         let mut confidence = source.confidence;
         let (latest, page_url, download_url, download_name, download_sha256, download_size) =

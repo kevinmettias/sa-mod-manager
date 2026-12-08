@@ -1,4 +1,67 @@
 use crate::prelude::*;
+
+/// A provider's declared capabilities. The update pipeline and the UI consult
+/// this registry instead of hard-coding what each source kind can do, which is
+/// the package-lifecycle boundary storefront-style consumers need.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub(crate) struct ProviderDescriptor
+{
+    pub(crate) kind: &'static str,
+    pub(crate) display: &'static str,
+    /// The provider can resolve a direct download URL for an update.
+    pub(crate) direct_download: bool,
+    /// The provider requires a credential (Credential Manager or environment).
+    pub(crate) requires_credential: bool,
+    /// The provider uses ETag/Last-Modified conditional requests.
+    pub(crate) conditional_get: bool,
+    pub(crate) notes: &'static str,
+}
+
+const PROVIDERS: &[ProviderDescriptor] = &[
+    ProviderDescriptor {
+        kind: "manual",
+        display: "Manual version",
+        direct_download: false,
+        requires_credential: false,
+        conditional_get: false,
+        notes: "User-entered latest version; the archive is supplied locally.",
+    },
+    ProviderDescriptor {
+        kind: "github",
+        display: "GitHub releases",
+        direct_download: true,
+        requires_credential: false,
+        conditional_get: false,
+        notes: "Release list filtered by tag; asset chosen by pattern.",
+    },
+    ProviderDescriptor {
+        kind: "nexus",
+        display: "Nexus Mods",
+        direct_download: true,
+        requires_credential: true,
+        conditional_get: false,
+        notes: "API v1 with a Credential Manager key; direct links need Premium.",
+    },
+    ProviderDescriptor {
+        kind: "page",
+        display: "Mod page version",
+        direct_download: false,
+        requires_credential: false,
+        conditional_get: true,
+        notes: "HTTPS page scan with a version pattern; confidence is marked low.",
+    },
+];
+
+pub(crate) fn provider_descriptors() -> &'static [ProviderDescriptor]
+{
+    return PROVIDERS;
+}
+
+pub(crate) fn provider_descriptor(kind: &str) -> Option<&'static ProviderDescriptor>
+{
+    let kind = kind.trim().to_ascii_lowercase();
+    return PROVIDERS.iter().find(|provider| provider.kind == kind);
+}
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 
@@ -1071,6 +1134,21 @@ mod tests
         let main = select_nexus_main_file(&files).expect("main");
         assert_eq!(main.name, "main.zip");
         assert_eq!(main.size, Some(20 * 1024));
+    }
+
+    #[test]
+    fn provider_descriptors_cover_every_kind()
+    {
+        for kind in ["manual", "github", "nexus", "page"]
+        {
+            assert!(provider_descriptor(kind).is_some(), "{kind}");
+        }
+        assert!(provider_descriptor(" NEXUS ").is_some());
+        assert!(provider_descriptor("nope").is_none());
+        assert!(provider_descriptor("nexus")
+            .expect("nexus")
+            .requires_credential);
+        assert!(provider_descriptor("page").expect("page").conditional_get);
     }
 
     #[test]
