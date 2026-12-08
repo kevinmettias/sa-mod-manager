@@ -61,6 +61,57 @@ pub(crate) struct UpdateBatchItem
     pub(crate) error: Option<String>,
 }
 
+/// Durable batch states. `rolled-back` is terminal; every other forward
+/// transition (including a re-run of a failed rollback) is allowed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BatchState
+{
+    Running,
+    Applied,
+    PartiallyApplied,
+    Failed,
+    NothingApplied,
+    RolledBack,
+    RollbackIncomplete,
+}
+
+impl BatchState
+{
+    fn parse(value: &str) -> Option<Self>
+    {
+        return match value
+        {
+            "running" => Some(Self::Running),
+            "applied" => Some(Self::Applied),
+            "partially-applied" => Some(Self::PartiallyApplied),
+            "failed" => Some(Self::Failed),
+            "nothing-applied" => Some(Self::NothingApplied),
+            "rolled-back" => Some(Self::RolledBack),
+            "rollback-incomplete" => Some(Self::RollbackIncomplete),
+            _ => None,
+        };
+    }
+
+    fn as_str(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Running => "running",
+            Self::Applied => "applied",
+            Self::PartiallyApplied => "partially-applied",
+            Self::Failed => "failed",
+            Self::NothingApplied => "nothing-applied",
+            Self::RolledBack => "rolled-back",
+            Self::RollbackIncomplete => "rollback-incomplete",
+        };
+    }
+
+    fn can_transition_to(self, next: Self) -> bool
+    {
+        return self != Self::RolledBack || next == Self::RolledBack;
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct UpdateBatch
 {
@@ -82,6 +133,25 @@ pub(crate) struct UpdateBatch
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) environment_root: Option<String>,
     pub(crate) notes: Vec<String>,
+}
+
+impl UpdateBatch
+{
+    /// Move to `next`, refusing to leave the terminal rolled-back state.
+    fn transition(&mut self, next: BatchState) -> Result<(), AppError>
+    {
+        if let Some(current) = BatchState::parse(&self.status)
+            && !current.can_transition_to(next)
+        {
+            return Err(AppError::Tool(format!(
+                "invalid update-batch transition {} -> {}",
+                current.as_str(),
+                next.as_str()
+            )));
+        }
+        self.status = next.as_str().to_string();
+        return Ok(());
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -893,22 +963,23 @@ pub(crate) fn apply_update_plan(
         .iter()
         .filter(|item| item.status.starts_with("applied"))
         .count();
-    batch.status = if failed && applied_count > 0
+    let final_state = if failed && applied_count > 0
     {
-        "partially-applied".to_string()
+        BatchState::PartiallyApplied
     }
     else if failed
     {
-        "failed".to_string()
+        BatchState::Failed
     }
     else if applied_count == 0
     {
-        "nothing-applied".to_string()
+        BatchState::NothingApplied
     }
     else
     {
-        "applied".to_string()
+        BatchState::Applied
     };
+    batch.transition(final_state)?;
     let environment_rebuilt = if redeploy
     {
         redeploy_active_environment(game_root, &applied, &mut batch.notes)
@@ -955,9 +1026,9 @@ pub(crate) fn rollback_update_batch(
             }
         }
     }
-    batch.status = "rolled-back".to_string();
     // The per-mod versions restore sources/configs; the profile bundle restores
     // membership, order, options and any hand edits the batch may have changed.
+    let mut final_state = BatchState::RolledBack;
     if let Some(snapshot) = batch.snapshot.clone()
     {
         if Path::new(&snapshot).is_file()
@@ -976,7 +1047,7 @@ pub(crate) fn rollback_update_batch(
                 )),
                 Err(err) =>
                 {
-                    batch.status = "rollback-incomplete".to_string();
+                    final_state = BatchState::RollbackIncomplete;
                     batch
                         .notes
                         .push(format!("could not restore the profile snapshot: {err}"));
@@ -985,12 +1056,13 @@ pub(crate) fn rollback_update_batch(
         }
         else
         {
-            batch.status = "rollback-incomplete".to_string();
+            final_state = BatchState::RollbackIncomplete;
             batch
                 .notes
                 .push(format!("profile snapshot {snapshot} is missing"));
         }
     }
+    batch.transition(final_state)?;
     let environment_rebuilt = if redeploy
     {
         redeploy_active_environment(game_root, &restored, &mut batch.notes)
@@ -1252,6 +1324,27 @@ mod tests
             "one"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_rolled_back_batch_cannot_transition_again()
+    {
+        let mut batch = UpdateBatch {
+            version: 1,
+            batch_id: "b".to_string(),
+            plan_id: "p".to_string(),
+            created_unix: 1,
+            profile: "default".to_string(),
+            profile_revision: None,
+            items: Vec::new(),
+            status: "rolled-back".to_string(),
+            snapshot: None,
+            environment_root: None,
+            notes: Vec::new(),
+        };
+        assert!(batch.transition(BatchState::Applied).is_err());
+        assert!(batch.transition(BatchState::RolledBack).is_ok());
+        assert_eq!(batch.status, "rolled-back");
     }
 
     #[test]

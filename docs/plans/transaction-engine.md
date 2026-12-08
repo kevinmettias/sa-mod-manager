@@ -69,6 +69,8 @@ covered by tests, so they are the stable base to extract.
 2. **[done]** Add `Journal<T>` (typed, atomic whole-record write/read with a
    lifecycle label) and convert update batches and save sessions to it. The
    batch outline before mutation and the per-item rewrites keep their format.
+   Update batches also carry a typed `BatchState`: every status change goes
+   through `transition()`, and `rolled-back` is terminal (tested).
 3. **[done for save sessions]** A typed save-session state vocabulary is
    implemented: `SessionState` parses every durable state (including the older
    `restored`), maps back to the on-disk string, drives `is_finalized` and the

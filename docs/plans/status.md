@@ -4838,7 +4838,9 @@ update-batch journals now use it (formats and error texts preserved). Step 3
 is done for save sessions: the typed `SessionState` vocabulary drives parse,
 on-disk spelling, `is_finalized`, recovery matching and every state change via
 `transition()`, which refuses to leave the terminal `finalized` state (tested).
-The recovery matrix moves to the shared module when the vocabulary does.
+Update batches carry a typed `BatchState` with the same terminal-transition
+check for `rolled-back`. The recovery matrix moves to the shared module when
+the vocabulary does.
 
 Environment verification gained an opt-in strong identity for hardlinked base
 files: `environment build/rebuild --hash-links` hashes them at build time, so
