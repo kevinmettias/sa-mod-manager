@@ -536,7 +536,7 @@ fn inspect_emulator(
         notes.push(format!(
             "declared format `{}` does not match the `{}` extension; storing the declared format",
             declared.unwrap_or_default(),
-            inferred.unwrap_or_default()
+            inferred.as_deref().unwrap_or_default()
         ));
     }
     let container = container_name(path);
@@ -544,7 +544,9 @@ fn inspect_emulator(
     let mut entries = None;
     let mut version_marker = None;
     let mut valid = true;
-    if format.as_deref() == Some("pcsx2-p2s")
+    let pcsx2_shape = format.as_deref() == Some("pcsx2-p2s")
+        || inferred.as_deref() == Some("pcsx2-p2s");
+    if pcsx2_shape
     {
         match inspect_pcsx2_state(path, notes)
         {
@@ -825,6 +827,11 @@ at = "500000000"
                 .iter()
                 .any(|note| note.contains("does not open as one"))
         );
+        // A caller-declared name cannot bypass the identity the extension
+        // carries: a .p2s is still required to be a PCSX2 container.
+        let report = inspect_artifact("emulator", Some("custom-state"), &fake)
+            .expect("inspect");
+        assert!(!report.valid, "{:?}", report.notes);
 
         let empty = root.join("empty.sav");
         fs::write(&empty, b"").expect("empty");
