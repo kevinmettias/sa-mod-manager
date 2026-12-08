@@ -197,9 +197,12 @@ downloaded, reviewed and imported through the normal analysis path.
 
 `storefront resolve --github owner/repo` or `--nexus DOMAIN MOD-ID` turns a
 search result into concrete release assets or the Nexus main file, including
-available size/hash and whether a page handoff is required. It does not download
-or import; the selected artifact still needs review and normal package
-analysis.
+available size/hash and whether a page handoff is required. `storefront fetch`
+streams the selected GitHub asset, or the Nexus main file when the account has a
+direct link, to a new output file over HTTPS, verifies size/hash when supplied,
+and refuses overwrite. A free Nexus account gets an explicit page-handoff error.
+Neither resolve nor fetch imports; the downloaded artifact must still be
+reviewed and imported through normal package analysis.
 
 ## Consumer notes- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
   shape; associate it with a save revision via `saves set link` or the runtime

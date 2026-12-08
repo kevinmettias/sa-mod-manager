@@ -1240,6 +1240,10 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return handle_storefront_resolve_command(iter.collect());
     }
+    if subcommand == "fetch"
+    {
+        return handle_storefront_fetch_command(iter.collect());
+    }
     if subcommand != "browse"
     {
         return Err(usage_error(&format!(
@@ -1336,6 +1340,107 @@ fn handle_storefront_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("    warning: {warning}");
         }
     }
+    return Ok(());
+}
+
+fn handle_storefront_fetch_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut github: Option<String> = None;
+    let mut nexus: Option<(String, u64)> = None;
+    let mut asset_name: Option<String> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut json = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--asset" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--asset requires a name"));
+                };
+                asset_name = Some(value);
+            }
+            "--output" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--output requires a path"));
+                };
+                output = Some(PathBuf::from(value));
+            }
+            "--github" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--github requires owner/repo"));
+                };
+                github = Some(value);
+            }
+            "--nexus" => {
+                let Some(domain) = iter.next() else {
+                    return Err(usage_error("--nexus requires a game domain"));
+                };
+                let Some(id) = iter.next() else {
+                    return Err(usage_error("--nexus requires a mod id"));
+                };
+                let id = id.parse::<u64>().map_err(|_| {
+                    usage_error("--nexus mod id must be an integer")
+                })?;
+                nexus = Some((domain, id));
+            }
+            other =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+        }
+    }
+    let output = output.ok_or_else(|| {
+        usage_error("storefront fetch needs --output <file>")
+    })?;
+    let report = match (github, nexus)
+    {
+        (Some(repository), None) =>
+        {
+            let (owner, repo) = repository.split_once('/').ok_or_else(|| {
+                usage_error("--github needs owner/repo")
+            })?;
+            fetch_github_asset(owner, repo, asset_name.as_deref(), &output)?
+        }
+        (None, Some((domain, id))) =>
+        {
+            if asset_name.is_some()
+            {
+                return Err(usage_error(
+                    "Nexus fetch selects the main file; --asset is not used",
+                ));
+            }
+            fetch_nexus_asset(&domain, id, &output)?
+        }
+        _ =>
+        {
+            return Err(usage_error(
+                "storefront fetch needs exactly one of --github owner/repo or --nexus domain mod-id",
+            ));
+        }
+    };
+    if json
+    {
+        print_json_report(&report)?;
+        return Ok(());
+    }
+    println!(
+        "downloaded {} from {} to {} ({} bytes, {}{})",
+        report.asset,
+        report.provider,
+        report.output,
+        report.bytes,
+        report.sha256,
+        report
+            .verified
+            .map(|verified| if verified { ", verified" } else { "" })
+            .unwrap_or_default()
+    );
+    println!("review and import it through the normal package path");
     return Ok(());
 }
 

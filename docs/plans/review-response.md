@@ -94,7 +94,7 @@ what is unimplemented versus owner-dependent.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | Deeper catalog-backed storefront integration beyond local browsing plus GitHub/Nexus search (search results are external candidates, not package identities); per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
+| Unimplemented functionality | Deeper catalog-backed storefront integration beyond local browsing, GitHub/Nexus search, resolution and verified fetch (downloaded artifacts still enter the normal review/import path); per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
@@ -135,6 +135,7 @@ sa-mod-manager storefront install <package-directory> <package-id>
 sa-mod-manager storefront search <query>
 sa-mod-manager storefront search --nexus <game-domain> <query>
 sa-mod-manager storefront resolve --github owner/repo
+sa-mod-manager storefront fetch --github owner/repo --output <file>
 sa-mod-manager experiment spec --json
 sa-mod-manager experiment design --file <design.json>
 sa-mod-manager experiment bundle --output <directory>
