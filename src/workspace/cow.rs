@@ -1136,9 +1136,16 @@ pub(crate) fn launch_environment(
     let status = environment_status(game_root, profile_name)?;
     if status.stale
     {
+        let reason = if status.game_version_changed
+        {
+            "the installed game version changed"
+        }
+        else
+        {
+            "the profile changed"
+        };
         return Err(AppError::Usage(format!(
-            "environment for `{}` is stale: the profile changed since it was built; rebuild it before launching",
-            profile_name
+            "environment for `{profile_name}` is stale: {reason} since it was built; rebuild it before launching"
         )));
     }
     let verify = verify_environment(game_root, profile_name)?;
