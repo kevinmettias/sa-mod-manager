@@ -210,7 +210,10 @@ The install engine stays local for now. Stable candidates for reuse later:
   manager keeps its reparse-point check and file selection in
   `src/workspace/content_identity.rs` and delegates hashing and the canonical
   tree digest to the crate.
-- `xvpe-file-system` — containment and atomic copy primitives.
+- `xvpe-file-system` — containment and atomic copy primitives. **Extracted**
+  to `crates/xvpe-file-system` (std only): staged, fsynced, atomic replace on
+  Windows (`MoveFileExW` with write-through) and other platforms (rename). The
+  manager's `reporting/atomic.rs` wrapper adds AppError context.
 - `xvpe-record-log` — append-only provenance (journals, `*.jsonl`).
 - `xvpe-subprocess-execution` — bounded tool invocation (7-Zip).
 

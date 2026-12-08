@@ -4882,8 +4882,10 @@ P2 extraction: `xvpe-content-identity` is now a real workspace crate
 (`crates/xvpe-content-identity`) depending only on serde and sha2. It owns
 `TreeFile`, `PackageTreeManifest`, file/bytes SHA-256 and the canonical
 `tree_digest`; the manager's `content_identity` wrapper keeps its
-reparse-point rejection and error context and delegates the rest. This is the
-first reusable primitive outside the application crate; `xvpe-file-system`,
+reparse-point rejection and error context and delegates the rest.
+`xvpe-file-system` is also a crate now (std only): staged, fsynced atomic
+writes/copies with the Windows `MoveFileExW` write-through replace; the
+manager's `reporting/atomic.rs` wrapper supplies AppError context.
 `xvpe-record-log` and `xvpe-subprocess-execution` remain candidates.
 
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):

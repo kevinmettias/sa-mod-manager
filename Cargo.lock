@@ -2631,6 +2631,7 @@ dependencies = [
  "sha2",
  "ureq",
  "xvpe-content-identity",
+ "xvpe-file-system",
  "zip",
 ]
 
@@ -3952,6 +3953,10 @@ dependencies = [
  "serde",
  "sha2",
 ]
+
+[[package]]
+name = "xvpe-file-system"
+version = "0.1.0"
 
 [[package]]
 name = "yoke"

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/xvpe-content-identity"]
+members = ["crates/xvpe-content-identity", "crates/xvpe-file-system"]
 resolver = "3"
 
 [package]
@@ -29,3 +29,4 @@ sha2 = "0.10"
 ureq = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 xvpe-content-identity = { path = "crates/xvpe-content-identity" }
+xvpe-file-system = { path = "crates/xvpe-file-system" }
