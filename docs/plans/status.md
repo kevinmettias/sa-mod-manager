@@ -4748,3 +4748,37 @@ treating this entry as landed. Remaining are constraints: VFS existing-file
 write isolation (provider limitation), mission-attempt inference/runtime
 checkpoints/replay/semantic editing/emulator states (long-term; representation
 prepared), and the USVFS licensing review (external).
+
+### 2026-12-07 — December 7 review P0/P1 hardening (after `90f0f27`)
+
+Locks: `save.lock` and per-root locks record session, pid and creation time; a
+lock whose journal does not exist yet is stale only when its owner is dead past
+a grace period, closing the prepare-stage race. Root locks record their save
+root, refuse ancestor/child overlaps across sessions, and nested roots are
+refused within one session.
+
+Recovery: managed launches record the game pid on all three backends
+(environment/VFS/native) and recovery refuses while that process is alive. End
+and recovery persist `captured`/`restoring` states; a partial restore is
+finished from the pre-session snapshot without being captured as new progress,
+and a failed materialize is not captured either. Pre-session save snapshots are
+hash-verified before live saves are touched. Session captures use the revision
+actually launched as their parent, not whatever became active meanwhile.
+
+Environments: hardlinked base files are documented and reported as *not* a
+write barrier (`write_isolated` in status, UI and docs); `--copy` builds a fully
+copied, truly isolated root; copied base files carry SHA-256 and verify by hash;
+verification lists unexpected files under the environment root.
+
+Updates: plans bind the reviewed artifact (URL, name, SHA-256, size) and
+applying uses the plan, never the current cache, so a newer check cannot
+substitute a release; batches are journaled with all pending items before any
+mutation and rewritten after each result. Online policy: an online profile with
+enabled mods requires `--acknowledge`/the UI checkbox, and the gate now applies
+to environment and VFS launches as well as native.
+
+Tests 845 unit + 80 smoke; clippy 11 pre-existing warnings. Interruption
+coverage now includes an interrupted update batch (applied items roll back,
+pending ones are untouched), the durable pending outline visible before
+mutation, recovery from a finished capture without recapture, and recovery from
+a failed materialize without inventing progress.

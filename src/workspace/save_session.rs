@@ -2,8 +2,9 @@ use crate::prelude::*;
 use sha2::{Digest, Sha256};
 use super::save_sets::{
     SaveFileManifest, SaveRootManifest, SaveRootSource, capture_save_set,
-    manifest_differences, manifest_for_root, manifest_for_roots, materialize_revision,
-    read_save_set_index, replace_root_from_manifest, revision_exists, write_save_set_index,
+    capture_save_set_with_parent, manifest_differences, manifest_for_root, manifest_for_roots,
+    materialize_revision, read_save_set_index, replace_root_from_manifest, revision_exists,
+    write_save_set_index,
 };
 
 /// One live save root captured before a managed session.
@@ -47,6 +48,10 @@ pub(crate) struct SaveSession
     pub(crate) adapter: Option<String>,
     /// `environment`, `native`, or another backend name.
     pub(crate) backend: String,
+    /// The launched game process, recorded as soon as it is known. Recovery
+    /// refuses to touch saves while this process is still running.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_pid: Option<u32>,
     pub(crate) roots: Vec<SaveSessionRoot>,
     pub(crate) started_unix: u64,
     pub(crate) updated_unix: u64,
@@ -186,8 +191,138 @@ fn new_session_id() -> String
     );
 }
 
-/// An exclusive advisory lock for managed save sessions. The lock file holds
-/// the session id; a stale lock whose session is finalized is cleared.
+/// How long a lock whose session journal does not exist yet is trusted while
+/// its owning process is gone. The prepare stage (journaling pre-session saves)
+/// can be long; a live owner is never considered stale.
+const LOCK_GRACE_SECS: u64 = 600;
+
+#[derive(Debug)]
+struct LockRecord
+{
+    session_id: String,
+    game_root: Option<PathBuf>,
+    save_root: Option<PathBuf>,
+    pid: Option<u32>,
+    created_unix: Option<u64>,
+}
+
+fn lock_text(session_id: &str, game_root: Option<&Path>, save_root: Option<&Path>) -> String
+{
+    let mut text = format!(
+        "session={session_id}\npid={}\ncreated={}\n",
+        std::process::id(),
+        unix_now()
+    );
+    if let Some(root) = game_root
+    {
+        text.push_str(&format!("game_root={}\n", root.display()));
+    }
+    if let Some(root) = save_root
+    {
+        text.push_str(&format!("save_root={}\n", root.display()));
+    }
+    return text;
+}
+
+fn parse_lock(text: &str) -> LockRecord
+{
+    let fields: BTreeMap<&str, &str> = text
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .collect();
+    if let Some(session_id) = fields.get("session")
+    {
+        return LockRecord {
+            session_id: session_id.to_string(),
+            game_root: fields.get("game_root").map(PathBuf::from),
+            save_root: fields.get("save_root").map(PathBuf::from),
+            pid: fields.get("pid").and_then(|value| value.parse::<u32>().ok()),
+            created_unix: fields
+                .get("created")
+                .and_then(|value| value.parse::<u64>().ok()),
+        };
+    }
+    // Legacy formats: the main lock held only the session id; root locks held
+    // the session id and the owning game root on one line each.
+    let mut lines = text.lines();
+    let session_id = lines.next().map(str::trim).unwrap_or("").to_string();
+    let game_root = lines
+        .next()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+    return LockRecord {
+        session_id,
+        game_root,
+        save_root: None,
+        pid: None,
+        created_unix: None,
+    };
+}
+
+#[cfg(windows)]
+fn process_is_alive(pid: u32) -> bool
+{
+    use std::ffi::c_void;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn GetExitCodeProcess(handle: *mut c_void, code: *mut u32) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
+    const STILL_ACTIVE: u32 = 259;
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if handle.is_null()
+    {
+        return false;
+    }
+    let mut code = 0u32;
+    let read = unsafe { GetExitCodeProcess(handle, &mut code) };
+    unsafe
+    {
+        CloseHandle(handle);
+    }
+    return read != 0 && code == STILL_ACTIVE;
+}
+
+#[cfg(not(windows))]
+fn process_is_alive(_pid: u32) -> bool
+{
+    return false;
+}
+
+/// A lock is stale when its session is finalized, or when its journal does not
+/// exist yet and its owning process is gone past the grace period. A live owner
+/// in the prepare stage (lock acquired, journal not yet written) is never
+/// stale, which closes the acquisition race.
+fn lock_is_stale(session_game_root: &Path, record: &LockRecord) -> bool
+{
+    if record.session_id.is_empty()
+    {
+        return true;
+    }
+    if let Ok(session) = read_session(session_game_root, &record.session_id)
+    {
+        return session.state == "finalized";
+    }
+    if let Some(pid) = record.pid
+        && process_is_alive(pid)
+    {
+        return false;
+    }
+    return match record.created_unix
+    {
+        Some(created) => unix_now().saturating_sub(created) > LOCK_GRACE_SECS,
+        None => true,
+    };
+}
+
+/// An exclusive advisory lock for managed save sessions.
 pub(crate) struct SaveSessionLock
 {
     path: PathBuf,
@@ -213,24 +348,21 @@ impl SaveSessionLock
                 Ok(mut file) =>
                 {
                     use std::io::Write;
-                    file.write_all(session_id.as_bytes())?;
+                    file.write_all(lock_text(session_id, None, None).as_bytes())?;
                     file.sync_all()?;
                     return Ok(SaveSessionLock { path, keep: false });
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
                     let existing = fs::read_to_string(&path).unwrap_or_default();
-                    let existing = existing.trim();
-                    let stale = existing.is_empty()
-                        || read_session(game_root, existing)
-                            .map(|session| session.state == "finalized")
-                            .unwrap_or(true);
-                    if stale && attempt == 0
+                    let record = parse_lock(&existing);
+                    if lock_is_stale(game_root, &record) && attempt == 0
                     {
                         fs::remove_file(&path)?;
                         continue;
                     }
                     return Err(AppError::Usage(format!(
-                        "another managed save session is active (`{existing}`); finish or recover it first"
+                        "another managed save session is active (`{}`); finish or recover it first",
+                        record.session_id
                     )));
                 }
                 Err(err) =>
@@ -294,30 +426,64 @@ fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
     return lock_dir.join(format!("{}.lock", &hash[..16]));
 }
 
-/// A lock left by a crashed manager is stale once its session is finalized or
-/// its journal is missing; the next attempt clears it.
-fn root_lock_is_stale(text: &str) -> bool
+/// Canonical, case-folded form of a path for overlap checks.
+fn normalized_root(path: &Path) -> String
 {
-    let mut lines = text.lines();
-    let Some(session_id) = lines
-        .next()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else
+    let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    return canonical
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+}
+
+/// True when one root contains the other (or they are equal). Equality alone is
+/// insufficient: a session on a parent directory and one on a child directory
+/// write the same files.
+fn roots_overlap(left: &str, right: &str) -> bool
+{
+    return left == right
+        || left.starts_with(&format!("{right}/"))
+        || right.starts_with(&format!("{left}/"));
+}
+
+/// A live lock in `lock_dir` whose save root overlaps `root`.
+fn overlapping_root_lock(
+    lock_dir: &Path,
+    root: &Path,
+) -> Option<(PathBuf, String)>
+{
+    let entries = fs::read_dir(lock_dir).ok()?;
+    let current = normalized_root(root);
+    for entry in entries.flatten()
     {
-        return true;
-    };
-    let Some(other_root) = lines
-        .next()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else
-    {
-        return true;
-    };
-    return read_session(Path::new(other_root), session_id)
-        .map(|session| session.state == "finalized")
-        .unwrap_or(true);
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("lock")
+        {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let record = parse_lock(&text);
+        let Some(other_root) = record.save_root.as_deref() else {
+            continue;
+        };
+        let Some(other_game_root) = record.game_root.as_deref() else {
+            continue;
+        };
+        if !roots_overlap(&current, &normalized_root(other_root))
+        {
+            continue;
+        }
+        if lock_is_stale(other_game_root, &record)
+        {
+            continue;
+        }
+        return Some((other_root.to_path_buf(), record.session_id));
+    }
+    return None;
 }
 
 #[derive(Debug)]
@@ -341,8 +507,31 @@ impl SaveRootLocks
             paths: Vec::new(),
             keep: false,
         };
+        let mut accepted: Vec<String> = Vec::new();
         for root in roots
         {
+            let current = normalized_root(root.path);
+            if let Some(conflict) = accepted
+                .iter()
+                .find(|other| roots_overlap(&current, other))
+            {
+                return Err(AppError::Usage(format!(
+                    "save roots `{}` and `{}` overlap; one session cannot manage nested \
+                     save directories",
+                    root.path.display(),
+                    conflict
+                )));
+            }
+            if let Some((other, session)) = overlapping_root_lock(lock_dir, root.path)
+            {
+                return Err(AppError::Usage(format!(
+                    "save root `{}` overlaps `{}` held by managed session `{session}`; finish \
+                     or recover that session first",
+                    root.path.display(),
+                    other.display()
+                )));
+            }
+            accepted.push(current);
             let path = root_lock_path(lock_dir, root.path);
             if locks.paths.contains(&path)
             {
@@ -359,8 +548,9 @@ impl SaveRootLocks
                     Ok(mut file) =>
                     {
                         use std::io::Write;
-                        writeln!(file, "{session_id}")?;
-                        writeln!(file, "{}", game_root.display())?;
+                        file.write_all(
+                            lock_text(session_id, Some(game_root), Some(root.path)).as_bytes(),
+                        )?;
                         file.sync_all()?;
                         acquired = true;
                         break;
@@ -368,16 +558,18 @@ impl SaveRootLocks
                     Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists =>
                     {
                         let existing = fs::read_to_string(&path).unwrap_or_default();
-                        if root_lock_is_stale(&existing) && attempt == 0
+                        let record = parse_lock(&existing);
+                        let session_root = record.game_root.as_deref().unwrap_or(game_root);
+                        if lock_is_stale(session_root, &record) && attempt == 0
                         {
                             fs::remove_file(&path)?;
                             continue;
                         }
-                        let summary = existing.lines().next().unwrap_or("").trim();
                         return Err(AppError::Usage(format!(
-                            "save root `{}` is in use by managed session `{summary}`; finish \
+                            "save root `{}` is in use by managed session `{}`; finish \
                              or recover it first",
-                            root.path.display()
+                            root.path.display(),
+                            record.session_id
                         )));
                     }
                     Err(err) =>
@@ -431,7 +623,7 @@ fn release_root_locks(game_root: &Path, session: &SaveSession)
     {
         let path = root_lock_path(&lock_dir, Path::new(&root.path));
         let existing = fs::read_to_string(&path).unwrap_or_default();
-        if existing.lines().next().map(str::trim) == Some(session.session_id.as_str())
+        if parse_lock(&existing).session_id == session.session_id
         {
             let _ = fs::remove_file(&path);
         }
@@ -778,6 +970,24 @@ pub(crate) fn begin_save_session(
         let manifest = manifest_for_root(root.path, root.label)?;
         let pre = pre_root_directory(game_root, &session_id, index);
         super::save_sets::copy_manifest_files(root.path, &manifest, &pre)?;
+        // Verify the snapshot before touching live saves; a corrupt or partial
+        // backup must never become the restore source.
+        let copied = manifest_for_root(&pre, root.label)?;
+        if copied.files.len() != manifest.files.len()
+            || copied
+                .files
+                .iter()
+                .zip(manifest.files.iter())
+                .any(|(copy, original)| {
+                    copy.path != original.path || copy.sha256 != original.sha256
+                })
+        {
+            return Err(AppError::Tool(format!(
+                "the pre-session save snapshot for `{}` did not verify; live saves were not \
+                 modified",
+                root.path.display()
+            )));
+        }
         session_roots.push(SaveSessionRoot {
             label: root.label.to_string(),
             path: root.path.display().to_string(),
@@ -810,6 +1020,7 @@ pub(crate) fn begin_save_session(
         configuration_revision: profile_configuration_hash(game_root, request.profile),
         adapter: request.adapter.map(str::to_string),
         backend: request.backend.to_string(),
+        game_pid: None,
         roots: session_roots,
         started_unix: now,
         updated_unix: now,
@@ -902,14 +1113,30 @@ pub(crate) struct ManagedRunOutcome<T>
 
 /// Begin a session, run the game launcher, and finalize the session even when
 /// the launch fails. This is the shared body of the CLI and UI managed paths.
+/// Record the launched game process so recovery can refuse to touch saves while
+/// the game is still running. Best-effort: a missing journal is already being
+/// handled by the caller.
+pub(crate) fn record_session_game_pid(game_root: &Path, session_id: &str, pid: u32)
+{
+    let Ok(mut session) = read_session(game_root, session_id) else {
+        return;
+    };
+    session.game_pid = Some(pid);
+    session.updated_unix = unix_now();
+    if let Err(err) = write_session(game_root, &session)
+    {
+        log_warn!("could not record the game process in the save session: {err}");
+    }
+}
+
 pub(crate) fn run_managed_save_session<T>(
     request: BeginSaveSession<'_>,
-    run: impl FnOnce() -> Result<T, AppError>,
+    run: impl FnOnce(&str) -> Result<T, AppError>,
 ) -> Result<ManagedRunOutcome<T>, AppError>
 {
     let game_root = request.game_root;
     let session = begin_save_session(request)?;
-    let run_result = run();
+    let run_result = run(&session.session_id);
     let ended = end_save_session(game_root, Some(&session.session_id), false);
     return Ok(ManagedRunOutcome {
         run: run_result,
@@ -945,13 +1172,14 @@ pub(crate) fn end_save_session(
     let sources = source_roots(&roots);
     let manifests = manifest_for_roots(&sources)?;
 
-    let captured = match capture_save_set(
+    let captured = match capture_save_set_with_parent(
         game_root,
         &session.save_set,
         &sources,
         "managed session end",
         "session",
         true,
+        Some(&session.revision),
     )
     {
         Ok(captured) => captured,
@@ -966,13 +1194,21 @@ pub(crate) fn end_save_session(
             )));
         }
     };
+    // Persist the capture before touching live saves: an interruption during
+    // restoration must be recognized as "progress already captured", not as a
+    // new mixture to capture.
     session.result_revision = Some(captured.id.clone());
+    session.state = "captured".to_string();
     session.updated_unix = unix_now();
+    write_session(game_root, &session)?;
 
     let mut restored_files = 0usize;
     let live_restored = !keep_live;
     if live_restored
     {
+        session.state = "restoring".to_string();
+        session.updated_unix = unix_now();
+        write_session(game_root, &session)?;
         for (index, root) in session.roots.iter().enumerate()
         {
             let manifest = SaveRootManifest {
@@ -1053,6 +1289,23 @@ pub(crate) fn recover_save_sessions(
         {
             continue;
         }
+        // Never rewrite saves underneath a game that is still running: the
+        // journal records the launched process for exactly this check.
+        if let Some(pid) = session.game_pid
+            && process_is_alive(pid)
+        {
+            reports.push(SaveSessionRecovery {
+                session_id: session.session_id.clone(),
+                save_set: session.save_set.clone(),
+                recovered_revision: None,
+                live_restored: false,
+                notes: vec![format!(
+                    "the game process {pid} is still running; exit it before recovering \
+                     this session"
+                )],
+            });
+            continue;
+        }
         let roots: Vec<(String, PathBuf)> = session
             .roots
             .iter()
@@ -1083,23 +1336,50 @@ pub(crate) fn recover_save_sessions(
             continue;
         }
         let actual = manifest_for_roots(&sources)?;
-        if !manifests_equal(&pre_manifests, &actual)
+        // Distinguish game progress from a partial materialize/restore. If the
+        // session already recorded a capture (`captured`/`restoring`), the
+        // current files may be a partially restored mixture; capture nothing
+        // and finish the restore. Only a `materialized` session that ran the
+        // game can have new progress worth capturing.
+        let already_captured = session.result_revision.is_some()
+            && matches!(
+                session.state.as_str(),
+                "captured" | "restoring" | "restore-failed" | "restored"
+            );
+        if already_captured
         {
-            match capture_save_set(
+            report.recovered_revision = session.result_revision.clone();
+            session.notes.push(format!(
+                "progress was already captured as {}; completing the restore",
+                session
+                    .result_revision
+                    .as_deref()
+                    .unwrap_or("(unknown)")
+            ));
+            write_session(game_root, &session)?;
+        }
+        else if session.state == "materialized" && !manifests_equal(&pre_manifests, &actual)
+        {
+            match capture_save_set_with_parent(
                 game_root,
                 &session.save_set,
                 &sources,
                 "recovered from an interrupted session",
                 "recovered",
                 false,
+                Some(&session.revision),
             )
             {
                 Ok(captured) =>
                 {
                     report.recovered_revision = Some(captured.id.clone());
+                    session.result_revision = Some(captured.id.clone());
+                    session.state = "captured".to_string();
+                    session.updated_unix = unix_now();
                     session
                         .notes
                         .push(format!("recovery captured revision {}", captured.id));
+                    write_session(game_root, &session)?;
                 }
                 Err(err) =>
                 {
@@ -1115,6 +1395,18 @@ pub(crate) fn recover_save_sessions(
                 }
             }
         }
+        else if session.state != "materialized"
+        {
+            session.notes.push(format!(
+                "no game progress to capture (session state `{}`); restoring the pre-session \
+                 live set",
+                session.state
+            ));
+            write_session(game_root, &session)?;
+        }
+        session.state = "restoring".to_string();
+        session.updated_unix = unix_now();
+        write_session(game_root, &session)?;
         let mut restored = 0usize;
         let mut restore_error = None;
         for (index, root) in session.roots.iter().enumerate()
@@ -1338,6 +1630,7 @@ mod tests
             configuration_revision: None,
             adapter: None,
             backend: "test".to_string(),
+            game_pid: None,
             roots: vec![SaveSessionRoot {
                 label: "saves".to_string(),
                 path: live.display().to_string(),
@@ -1486,7 +1779,7 @@ mod tests
                 accept_external: false,
                 allow_cloud: true,
             },
-            || -> Result<(), AppError> {
+            |_session_id| -> Result<(), AppError> {
                 fs::write(live.join("GTASAsf1.b"), b"crash-progress").expect("write");
                 Err(AppError::Tool("the game crashed".to_string()))
             },
@@ -1507,6 +1800,241 @@ mod tests
             }),
             "progress written before the crash is captured"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recovery_from_a_prepared_session_restores_without_capturing()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        // A materialize that failed after touching live files; no game ran.
+        fs::write(live.join("GTASAsf1.b"), b"partial-materialize").expect("partial");
+        let mut record = read_session(&root, &session.session_id).expect("read");
+        record.state = "prepared".to_string();
+        write_session(&root, &record).expect("write prepared");
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert!(reports[0].live_restored);
+        assert!(reports[0].recovered_revision.is_none());
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert!(
+            index.revisions.iter().all(|revision| revision.source != "recovered"),
+            "a failed materialize is not captured as game progress"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_session_captures_from_the_revision_it_launched()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
+        // Another capture moves the set's active revision while the game runs.
+        let elsewhere =
+            capture_save_set(&root, "main", &roots, "elsewhere", "live", true).expect("rev2");
+        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let index = read_save_set_index(&root, "main").expect("index");
+        let captured = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == ended.captured_revision)
+            .expect("captured revision");
+        assert_eq!(
+            captured.parent.as_deref(),
+            Some(session.revision.as_str()),
+            "the parent is the launched revision, not whatever became active meanwhile"
+        );
+        assert_ne!(captured.parent.as_deref(), Some(elsewhere.id.as_str()));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn recovery_finishes_a_restore_without_recapturing_the_mixture()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
+        let captured = capture_save_set(
+            &root,
+            "main",
+            &roots,
+            "managed session end",
+            "session",
+            true,
+        )
+        .expect("capture");
+        let mut record = read_session(&root, &session.session_id).expect("read");
+        record.result_revision = Some(captured.id.clone());
+        record.state = "captured".to_string();
+        write_session(&root, &record).expect("stage captured");
+        // A crash during restore left a mixture of captured and pre-session files.
+        fs::write(live.join("GTASAsf1.b"), b"partial").expect("partial restore");
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert_eq!(
+            reports[0].recovered_revision.as_deref(),
+            Some(captured.id.as_str())
+        );
+        assert!(reports[0].live_restored);
+        assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
+        let index = read_save_set_index(&root, "main").expect("index");
+        assert!(
+            index.revisions.iter().all(|revision| revision.source != "recovered"),
+            "the partial restore is not captured as game progress"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_live_owner_is_not_stale_before_its_journal_exists()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-lock-stale-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let live = LockRecord {
+            session_id: "s".to_string(),
+            game_root: Some(root.clone()),
+            save_root: None,
+            pid: Some(std::process::id()),
+            created_unix: Some(0),
+        };
+        assert!(
+            !lock_is_stale(&root, &live),
+            "a live owner in the prepare stage must keep its lock"
+        );
+        let dead = LockRecord {
+            session_id: "s".to_string(),
+            game_root: Some(root.clone()),
+            save_root: None,
+            pid: Some(u32::MAX - 1),
+            created_unix: Some(0),
+        };
+        assert!(lock_is_stale(&root, &dead), "a dead owner past grace is stale");
+        let recent = LockRecord {
+            created_unix: Some(unix_now()),
+            ..dead
+        };
+        assert!(
+            !lock_is_stale(&root, &recent),
+            "a dead owner inside the grace window is still trusted"
+        );
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn nested_save_roots_are_refused_within_one_session()
+    {
+        let base = std::env::temp_dir().join(format!(
+            "sa-mod-manager-overlap-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let parent = base.join("saves");
+        let child = parent.join("episodes");
+        fs::create_dir_all(&child).expect("roots");
+        let lock_dir = base.join("locks");
+        let roots = [
+            SaveRootSource {
+                label: "saves",
+                path: &parent,
+            },
+            SaveRootSource {
+                label: "episodes",
+                path: &child,
+            },
+        ];
+        let error = SaveRootLocks::acquire(&lock_dir, &base.join("game"), "s1", &roots)
+            .expect_err("nested roots must be refused");
+        assert!(format!("{error}").contains("overlap"));
+        fs::remove_dir_all(&base).expect("remove fixture");
+    }
+
+    #[test]
+    fn recovery_refuses_while_the_game_process_is_alive()
+    {
+        let (root, live) = fixture();
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        record_session_game_pid(&root, &session.session_id, std::process::id());
+        let reports = recover_save_sessions(&root).expect("recover");
+        assert_eq!(reports.len(), 1);
+        assert!(
+            reports[0]
+                .notes
+                .iter()
+                .any(|note| note.contains("still running")),
+            "{:?}",
+            reports[0].notes
+        );
+        assert!(!reports[0].live_restored);
+        // The session is untouched and remains recoverable after the game exits.
+        assert!(active_session(&root).is_some());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -1566,8 +2094,12 @@ mod tests
         locks_a.keep();
         let error = SaveRootLocks::acquire(&lock_dir, &root_b, "s2", &roots)
             .expect_err("overlap must be refused");
-        assert!(format!("{error}").contains("in use"));
-        assert!(format!("{error}").contains("s1"));
+        let message = format!("{error}");
+        assert!(
+            message.contains("in use") || message.contains("overlaps"),
+            "{message}"
+        );
+        assert!(message.contains("s1"));
 
         // Finalizing A's session makes the lock stale; B may then proceed.
         write_session(&root_a, &session_record(&root_a, "s1", &live, "finalized"))
@@ -1725,7 +2257,7 @@ mod tests
                 accept_external: false,
                 allow_cloud: true,
             },
-            || -> Result<(), AppError> {
+            |_session_id| -> Result<(), AppError> {
                 Err(AppError::Tool("the environment is missing".to_string()))
             },
         )

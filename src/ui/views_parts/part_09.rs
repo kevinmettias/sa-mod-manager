@@ -389,6 +389,16 @@ impl SanAndreasModUi
                             human_bytes(manifest.stats.copied_bytes)
                         ));
                     }
+                    ui.weak(if status.write_isolated
+                    {
+                        "Write isolation: the environment is fully copied."
+                    }
+                    else
+                    {
+                        "Write isolation: partial — large assets are hardlinked and an \
+                         in-place write can reach the base install; rebuild with --copy for a \
+                         full barrier."
+                    });
                     if status.stale
                     {
                         ui.colored_label(

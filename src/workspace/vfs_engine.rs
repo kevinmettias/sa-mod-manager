@@ -544,7 +544,9 @@ pub(crate) fn launch_profile_via_vfs(
                     "no launch executable was found for `{profile_name}`"
                 ))
             })?;
-    let (arguments, environment) = profile_launch_settings(game_root, profile_name)?;
+    let (mut arguments, environment) = profile_launch_settings(game_root, profile_name)?;
+    let policy = profile_online_policy(game_root, profile_name)?;
+    arguments.extend(online_launch_gate(game_root, profile_name, policy)?);
     let arguments = if arguments.is_empty()
     {
         None
@@ -725,7 +727,17 @@ pub(crate) fn launch_profile_via_vfs(
                     accept_external: options.accept_live,
                     allow_cloud: options.allow_cloud,
                 },
-                || launch(handle),
+                |session_id| {
+                    let pid = api.launch(
+                        handle,
+                        &executable,
+                        arguments.as_deref(),
+                        game_root,
+                    )?;
+                    record_session_game_pid(game_root, session_id, pid);
+                    let exit_code = wait_for_process(pid, u32::MAX)?;
+                    Ok((pid, exit_code))
+                },
             )?;
             let run = outcome.run;
             let ended = outcome.ended;

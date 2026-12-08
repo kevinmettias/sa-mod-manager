@@ -324,6 +324,9 @@ fn handle_profile_launcher_command(arguments: Vec<String>) -> Result<(), AppErro
 
 fn handle_profile_online_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let mut arguments = arguments;
+    let acknowledge = arguments.iter().any(|argument| argument == "--acknowledge");
+    arguments.retain(|argument| argument != "--acknowledge");
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
     let policy_name = cursor.required("single-player, online or unspecified")?;
@@ -332,7 +335,16 @@ fn handle_profile_online_command(arguments: Vec<String>) -> Result<(), AppError>
         OnlinePolicy::from_name(&policy_name).ok_or_else(|| {
             usage_error("policy must be single-player, online or unspecified")
         })?;
-    return set_profile_online_policy(&game_root, &safe_name(&profile), policy);
+    set_profile_online_policy(&game_root, &safe_name(&profile), policy)?;
+    if acknowledge
+    {
+        set_profile_online_risk_acknowledged(
+            &game_root,
+            &safe_name(&profile),
+            policy == OnlinePolicy::Online,
+        )?;
+    }
+    return Ok(());
 }
 
 fn handle_profile_root_command(arguments: Vec<String>) -> Result<(), AppError>

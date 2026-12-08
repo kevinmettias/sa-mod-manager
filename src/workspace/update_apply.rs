@@ -21,6 +21,14 @@ pub(crate) struct UpdatePlanItem
     /// Provider download size, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) download_size: Option<u64>,
+    /// The exact artifact reviewed: applying uses these, never the current
+    /// update cache, so a later check cannot substitute another release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) download_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) download_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) download_sha256: Option<String>,
     /// Evaluation of the current mod against the installed game version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) compatibility: Option<String>,
@@ -154,6 +162,9 @@ fn item_from_check(item: &UpdateCheckItem, is_dependency: bool) -> UpdatePlanIte
         dependency_of: Vec::new(),
         confidence: item.confidence,
         download_size: item.download_size,
+        download_url: item.download_url.clone(),
+        download_name: item.download_name.clone(),
+        download_sha256: item.download_sha256.clone(),
         compatibility: None,
     };
 }
@@ -467,19 +478,16 @@ fn redeploy_active_environment(
     }
 }
 
-/// Fetch the cached provider download for a mod, if one is known. Returns
-/// `None` when the source has no direct URL, so the caller can report a manual
-/// download instead.
-fn cached_download(
+/// Fetch the exact artifact the plan reviewed. The update cache is deliberately
+/// not consulted: a later check that discovers a newer release must not change
+/// what an already-approved plan installs. Returns `None` when the plan has no
+/// direct URL, so the caller reports a manual download instead.
+fn plan_download(
     game_root: &Path,
-    cache: &BTreeMap<String, super::update_check::UpdateCheckItem>,
-    mod_id: &str,
+    item: &UpdatePlanItem,
     progress: Option<&dyn Fn(u64, Option<u64>)>,
 ) -> Result<Option<PathBuf>, AppError>
 {
-    let Some(item) = cache.get(mod_id) else {
-        return Ok(None);
-    };
     let Some(url) = item
         .download_url
         .as_deref()
@@ -498,9 +506,28 @@ fn cached_download(
     let directory = state_directory(game_root)
         .join("downloads")
         .join("updates")
-        .join(safe_name(mod_id));
+        .join(safe_name(&item.mod_id));
     fs::create_dir_all(&directory)?;
     let destination = directory.join(name);
+    // Reuse a previous download only when it matches the plan's identity.
+    if destination.is_file()
+        && let Some(expected) = item.download_sha256.as_deref()
+    {
+        let expected = expected
+            .trim()
+            .strip_prefix("sha256:")
+            .unwrap_or(expected)
+            .to_ascii_lowercase();
+        let actual = sha256_file(&destination).unwrap_or_default();
+        let actual = actual
+            .strip_prefix("sha256:")
+            .unwrap_or(&actual)
+            .to_ascii_lowercase();
+        if actual == expected
+        {
+            return Ok(Some(destination));
+        }
+    }
     match progress
     {
         Some(callback) =>
@@ -600,7 +627,6 @@ pub(crate) fn apply_update_plan(
         excludes: BTreeSet::new(),
         write_manifest: false,
     };
-    let cache = super::update_check::read_update_cache(game_root);
     let mut applied = std::collections::BTreeSet::new();
     let included: Vec<_> = plan.items.iter().filter(|item| item.include).collect();
     /// The dependency item(s) of `mod_id` whose update did not succeed.
@@ -618,6 +644,39 @@ pub(crate) fn apply_update_plan(
             .filter(|id| unavailable.contains(*id))
             .collect();
     }
+    /// Update the pre-recorded batch entry for a planned mod.
+    fn set_batch_item(
+        batch: &mut UpdateBatch,
+        mod_id: &str,
+        status: &str,
+        error: Option<String>,
+        captured_key: Option<String>,
+    )
+    {
+        if let Some(entry) = batch.items.iter_mut().find(|entry| entry.mod_id == mod_id)
+        {
+            entry.status = status.to_string();
+            entry.error = error;
+            if captured_key.is_some()
+            {
+                entry.captured_key = captured_key;
+            }
+        }
+    }
+    // Journal the batch before any download or import: an interruption then
+    // leaves a durable record naming every intended and every applied update.
+    batch.items = included
+        .iter()
+        .map(|item| UpdateBatchItem {
+            mod_id: item.mod_id.clone(),
+            from_version: item.from_version.clone(),
+            to_version: item.to_version.clone(),
+            captured_key: None,
+            status: "pending".to_string(),
+            error: None,
+        })
+        .collect();
+    write_batch(game_root, &batch)?;
     let mut unavailable: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
     let mut stopped_after = 0usize;
@@ -636,14 +695,7 @@ pub(crate) fn apply_update_plan(
     let skip_remaining = |batch: &mut UpdateBatch, from: usize| {
         for remaining in included.iter().skip(from)
         {
-            batch.items.push(UpdateBatchItem {
-                mod_id: remaining.mod_id.clone(),
-                from_version: remaining.from_version.clone(),
-                to_version: remaining.to_version.clone(),
-                captured_key: None,
-                status: "skipped-after-error".to_string(),
-                error: None,
-            });
+            set_batch_item(batch, &remaining.mod_id, "skipped-after-error", None, None);
         }
         return included.len() - from;
     };
@@ -656,17 +708,17 @@ pub(crate) fn apply_update_plan(
             failed_dependencies(&included, &unavailable, &item.mod_id);
         if !failed_dependencies.is_empty()
         {
-            batch.items.push(UpdateBatchItem {
-                mod_id: item.mod_id.clone(),
-                from_version: item.from_version.clone(),
-                to_version: item.to_version.clone(),
-                captured_key: None,
-                status: "skipped-dependency-failed".to_string(),
-                error: Some(format!(
+            set_batch_item(
+                &mut batch,
+                &item.mod_id,
+                "skipped-dependency-failed",
+                Some(format!(
                     "required dependency update failed: {}",
                     failed_dependencies.join(", ")
                 )),
-            });
+                None,
+            );
+            write_batch(game_root, &batch)?;
             unavailable.insert(item.mod_id.clone());
             report(
                 format!("skipped {} (dependency failed)", item.mod_id),
@@ -703,22 +755,23 @@ pub(crate) fn apply_update_plan(
                     index,
                 );
             };
-            match cached_download(game_root, &cache, &item.mod_id, Some(&download_progress))
+            match plan_download(game_root, item, Some(&download_progress))
             {
                 Ok(path) => path,
                 Err(err) => {
-                    batch.items.push(UpdateBatchItem {
-                        mod_id: item.mod_id.clone(),
-                        from_version: item.from_version.clone(),
-                        to_version: item.to_version.clone(),
-                        captured_key: None,
-                        status: "download-failed".to_string(),
-                        error: Some(format!("{err}")),
-                    });
+                    set_batch_item(
+                        &mut batch,
+                        &item.mod_id,
+                        "download-failed",
+                        Some(format!("{err}")),
+                        None,
+                    );
+                    write_batch(game_root, &batch)?;
                     unavailable.insert(item.mod_id.clone());
                     if stop_on_error
                     {
                         stopped_after = skip_remaining(&mut batch, index + 1);
+                        write_batch(game_root, &batch)?;
                         break;
                     }
                     continue;
@@ -726,14 +779,14 @@ pub(crate) fn apply_update_plan(
             }
         };
         let Some(archive) = archive_path else {
-            batch.items.push(UpdateBatchItem {
-                mod_id: item.mod_id.clone(),
-                from_version: item.from_version.clone(),
-                to_version: item.to_version.clone(),
-                captured_key: None,
-                status: "skipped-manual-download".to_string(),
-                error: None,
-            });
+            set_batch_item(
+                &mut batch,
+                &item.mod_id,
+                "skipped-manual-download",
+                None,
+                None,
+            );
+            write_batch(game_root, &batch)?;
             // Not updated, so anything depending on it must not be updated
             // either.
             unavailable.insert(item.mod_id.clone());
@@ -768,29 +821,30 @@ pub(crate) fn apply_update_plan(
                 {
                     "applied-version-write-failed"
                 };
-                batch.items.push(UpdateBatchItem {
-                    mod_id: item.mod_id.clone(),
-                    from_version: item.from_version.clone(),
-                    to_version: item.to_version.clone(),
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    status,
+                    version_result.err().map(|err| format!("{err}")),
                     captured_key,
-                    status: status.to_string(),
-                    error: version_result.err().map(|err| format!("{err}")),
-                });
+                );
+                write_batch(game_root, &batch)?;
                 applied.insert(item.mod_id.clone());
             }
             Err(err) => {
-                batch.items.push(UpdateBatchItem {
-                    mod_id: item.mod_id.clone(),
-                    from_version: item.from_version.clone(),
-                    to_version: item.to_version.clone(),
-                    captured_key: None,
-                    status: "failed".to_string(),
-                    error: Some(format!("{err}")),
-                });
+                set_batch_item(
+                    &mut batch,
+                    &item.mod_id,
+                    "failed",
+                    Some(format!("{err}")),
+                    None,
+                );
+                write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
                 if stop_on_error
                 {
                     stopped_after = skip_remaining(&mut batch, index + 1);
+                    write_batch(game_root, &batch)?;
                     break;
                 }
             }
@@ -799,7 +853,7 @@ pub(crate) fn apply_update_plan(
     let attempted = batch
         .items
         .iter()
-        .filter(|item| item.status != "skipped-after-error")
+        .filter(|item| item.status != "skipped-after-error" && item.status != "pending")
         .count();
     report("finished".to_string(), 0, None, attempted);
     if stopped_after > 0
@@ -1174,6 +1228,175 @@ mod tests
             "one"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_batch_rolls_back_only_applied_items()
+    {
+        let (root, v1, v2) = fixture();
+        let game = root.join("game");
+        let options = CommandOptions {
+            game_root: game.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+            .expect("import v1");
+        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+            .expect("import v2");
+        let captured_key = list_mod_versions(&game, "m")
+            .expect("versions")
+            .into_iter()
+            .find(|entry| entry.reason == "pre-import")
+            .map(|entry| entry.key)
+            .expect("pre-import capture");
+        let batch = UpdateBatch {
+            version: 1,
+            batch_id: "batch-interrupted".to_string(),
+            plan_id: "plan".to_string(),
+            created_unix: 1,
+            profile: "default".to_string(),
+            profile_revision: None,
+            items: vec![
+                UpdateBatchItem {
+                    mod_id: "m".to_string(),
+                    from_version: Some("1.0".to_string()),
+                    to_version: "2.0".to_string(),
+                    captured_key: Some(captured_key),
+                    status: "applied".to_string(),
+                    error: None,
+                },
+                UpdateBatchItem {
+                    mod_id: "n".to_string(),
+                    from_version: Some("1.0".to_string()),
+                    to_version: "2.0".to_string(),
+                    captured_key: None,
+                    status: "pending".to_string(),
+                    error: None,
+                },
+            ],
+            status: "running".to_string(),
+            snapshot: None,
+            environment_root: None,
+            notes: Vec::new(),
+        };
+        write_batch(&game, &batch).expect("write interrupted batch");
+        let rolled =
+            rollback_update_batch(&game, "batch-interrupted", false).expect("rollback");
+        assert_eq!(rolled.batch.status, "rolled-back");
+        assert_eq!(
+            fs::read_to_string(
+                game.join(".sa-mod-manager")
+                    .join("library")
+                    .join("m")
+                    .join("source")
+                    .join("Mod.asi")
+            )
+            .expect("read source"),
+            "one",
+            "the applied item is restored from its captured version"
+        );
+        let pending = rolled
+            .batch
+            .items
+            .iter()
+            .find(|item| item.mod_id == "n")
+            .expect("pending item");
+        assert_eq!(
+            pending.status, "pending",
+            "an item that was never applied is left alone"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_batch_outline_is_durable_before_mutation()
+    {
+        let (root, game) = two_mods_with_pending_updates();
+        let plan =
+            build_update_plan(&game, "default", None, true, false).expect("plan");
+        let mut archives = BTreeMap::new();
+        archives.insert("a".to_string(), root.join("missing-a.zip"));
+        archives.insert("b".to_string(), root.join("missing-b.zip"));
+        let saw_pending = std::cell::RefCell::new(false);
+        let callback = |_: UpdateApplyProgress| {
+            if *saw_pending.borrow()
+            {
+                return;
+            }
+            let directory = state_directory(&game).join("update").join("batches");
+            let Ok(entries) = fs::read_dir(directory) else {
+                return;
+            };
+            for entry in entries.flatten()
+            {
+                let Ok(text) = fs::read_to_string(entry.path()) else {
+                    continue;
+                };
+                let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+                    continue;
+                };
+                let pending = value
+                    .get("items")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .any(|item| item["status"] == "pending")
+                    })
+                    .unwrap_or(false);
+                if pending
+                {
+                    *saw_pending.borrow_mut() = true;
+                }
+            }
+        };
+        let _ = apply_update_plan(
+            &game,
+            &plan.plan_id,
+            &archives,
+            false,
+            false,
+            Some(&callback),
+        )
+        .expect("apply");
+        assert!(
+            *saw_pending.borrow(),
+            "the batch record must already name pending items before downloads/imports run"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn plan_items_bind_the_artifact_identity()
+    {
+        let item = UpdateCheckItem {
+            mod_id: "m".to_string(),
+            current_version: Some("1.0".to_string()),
+            latest_version: "2.0".to_string(),
+            scheme: "numeric".to_string(),
+            relation: "newer".to_string(),
+            status: "update-available".to_string(),
+            source_kind: "github".to_string(),
+            page_url: Some("https://example.invalid/m".to_string()),
+            download_url: Some("https://example.invalid/m.zip".to_string()),
+            download_name: Some("m.zip".to_string()),
+            download_sha256: Some("sha256:abc".to_string()),
+            download_size: Some(10),
+            evidence: None,
+            confidence: Some(1.0),
+            checked_unix: 1,
+        };
+        let planned = item_from_check(&item, false);
+        assert_eq!(
+            planned.download_url.as_deref(),
+            Some("https://example.invalid/m.zip")
+        );
+        assert_eq!(planned.download_sha256.as_deref(), Some("sha256:abc"));
+        assert_eq!(planned.download_name.as_deref(), Some("m.zip"));
+        assert_eq!(planned.download_size, Some(10));
     }
 
     #[test]

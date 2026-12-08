@@ -192,6 +192,7 @@ pub(crate) use modloader_priority::{
 pub(crate) use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
 pub(crate) use cow::{
     CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, build_environment,
+    build_environment_with_mode, rebuild_environment_with_mode,
     delete_environment, environment_status, launch_environment, rebuild_environment,
     verify_environment,
 };
@@ -232,7 +233,9 @@ pub(crate) use update_history::{
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
 pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
 pub(crate) use online_policy::{
-    OnlinePolicy, online_launch_gate, profile_online_policy, set_profile_online_policy,
+    OnlinePolicy, online_launch_gate, profile_online_policy,
+    profile_online_risk_acknowledged, set_profile_online_policy,
+    set_profile_online_risk_acknowledged,
 };
 pub(crate) use option_select::{OptionSelectionReport, set_mod_option};
 pub(crate) use support_bundle::write_support_bundle;
@@ -260,7 +263,7 @@ pub(crate) use profiles::{
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     begin_save_session, end_save_session, list_sessions, preflight_save_session,
-    recover_save_sessions, run_managed_save_session,
+    recover_save_sessions, record_session_game_pid, run_managed_save_session,
 };
 pub(crate) use save_sets::{
     NewSaveSetSource, SaveRootSource, SaveSetSummary, branch_save_set, capture_save_set,

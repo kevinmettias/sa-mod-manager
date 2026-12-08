@@ -70,6 +70,46 @@ pub(crate) fn profile_online_policy(
     });
 }
 
+/// Whether the owner explicitly accepted running this profile's mods online.
+pub(crate) fn profile_online_risk_acknowledged(
+    game_root: &Path,
+    profile_name: &str,
+) -> bool
+{
+    let path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{profile_name}.json"));
+    let Ok(profile) = read_profile_json(&path) else {
+        return false;
+    };
+    return profile
+        .extra
+        .get("online_risk_acknowledged")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+}
+
+pub(crate) fn set_profile_online_risk_acknowledged(
+    game_root: &Path,
+    profile_name: &str,
+    acknowledged: bool,
+) -> Result<(), AppError>
+{
+    let mut profile = load_profile_for_edit(game_root, profile_name)?;
+    if acknowledged
+    {
+        profile.extra.insert(
+            "online_risk_acknowledged".to_string(),
+            serde_json::Value::Bool(true),
+        );
+    }
+    else
+    {
+        profile.extra.remove("online_risk_acknowledged");
+    }
+    return write_profile_json(game_root, &profile);
+}
+
 /// Declare the profile's online policy. `Unspecified` removes the field.
 pub(crate) fn set_profile_online_policy(
     game_root: &Path,
@@ -103,6 +143,27 @@ pub(crate) fn online_launch_gate(
     policy: OnlinePolicy,
 ) -> Result<Vec<String>, AppError>
 {
+    if policy == OnlinePolicy::Online
+    {
+        // An online launch with mods is a risk the owner must accept
+        // explicitly; the manager cannot verify that a modded profile is clean
+        // for the game's online services.
+        let path = state_directory(game_root)
+            .join("profiles")
+            .join(format!("{profile_name}.json"));
+        let profile = read_profile_json(&path)?;
+        let enabled = profile.mods.iter().filter(|entry| entry.enabled).count();
+        if enabled > 0 && !profile_online_risk_acknowledged(game_root, profile_name)
+        {
+            return Err(AppError::Usage(format!(
+                "profile `{profile_name}` is marked online and has {enabled} enabled mod(s); \
+                 online play with mods can violate the game's terms or fail anti-cheat. \
+                 Acknowledge with `profile-online {profile_name} online --acknowledge`, or mark \
+                 the profile single-player.",
+            )));
+        }
+        return Ok(Vec::new());
+    }
     if policy != OnlinePolicy::SinglePlayer
     {
         return Ok(Vec::new());
@@ -198,6 +259,42 @@ mod tests
             reloaded.extra.contains_key("skip_files"),
             "setting the policy must not disturb other profile extras"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn online_launch_with_mods_requires_acknowledgement()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-online-ack-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            r#"{"version":1,"name":"p","mods":[{"id":"m","enabled":true,"load_order":0,"config":"x"}]}"#,
+        )
+        .expect("write profile");
+        let error = online_launch_gate(&root, "p", OnlinePolicy::Online)
+            .expect_err("mods online require acknowledgement");
+        assert!(format!("{error}").contains("acknowledge"));
+        set_profile_online_risk_acknowledged(&root, "p", true).expect("acknowledge");
+        assert!(
+            online_launch_gate(&root, "p", OnlinePolicy::Online)
+                .expect("acknowledged")
+                .is_empty()
+        );
+        // A profile with no enabled mods does not need the acknowledgement.
+        fs::write(
+            state.join("profiles").join("q.json"),
+            r#"{"version":1,"name":"q","mods":[]}"#,
+        )
+        .expect("write clean profile");
+        assert!(online_launch_gate(&root, "q", OnlinePolicy::Online)
+            .expect("clean online")
+            .is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

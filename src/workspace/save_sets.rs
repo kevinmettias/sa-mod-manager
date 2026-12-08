@@ -764,9 +764,29 @@ pub(crate) fn capture_save_set(
     make_active: bool,
 ) -> Result<SaveSetRevision, AppError>
 {
+    return capture_save_set_with_parent(
+        game_root, name, roots, reason, source, make_active, None,
+    );
+}
+
+/// Capture with an explicit parent revision. A managed session passes the
+/// revision it actually launched: the set's active revision may have moved on
+/// while the game ran.
+pub(crate) fn capture_save_set_with_parent(
+    game_root: &Path,
+    name: &str,
+    roots: &[SaveRootSource<'_>],
+    reason: &str,
+    source: &str,
+    make_active: bool,
+    parent_override: Option<&str>,
+) -> Result<SaveSetRevision, AppError>
+{
     let mut index = read_save_set_index(game_root, name)?;
     let manifests = manifest_for_roots(roots)?;
-    let parent = index.active.clone();
+    let parent = parent_override
+        .map(str::to_string)
+        .or_else(|| index.active.clone());
     let revision = revision_from_roots(&manifests, reason, source, parent);
     store_revision(game_root, name, &revision, &manifests, Some(roots), None)?;
     if make_active
@@ -937,10 +957,57 @@ pub(crate) fn materialize_revision(
         )));
     }
     let directory = revision_directory(game_root, name, revision_id);
-    let mut restored = 0usize;
-    for (index, root) in roots.iter().enumerate()
+    // Pair by stable labels, not array position: two roots supplied in a
+    // different order must not receive each other's contents. Unlabeled legacy
+    // revisions fall back to position.
+    let mut by_label: BTreeMap<&str, (usize, &SaveRootManifest)> = BTreeMap::new();
+    let mut labels_complete = true;
+    for (position, manifest) in revision.roots.iter().enumerate()
     {
-        let manifest = &revision.roots[index];
+        if manifest.label.trim().is_empty()
+            || by_label
+                .insert(manifest.label.as_str(), (position, manifest))
+                .is_some()
+        {
+            labels_complete = false;
+            break;
+        }
+    }
+    let unlabeled = revision
+        .roots
+        .iter()
+        .all(|manifest| manifest.label.trim().is_empty());
+    let single_root = revision.roots.len() == 1;
+    if !labels_complete && !unlabeled && !single_root
+    {
+        return Err(AppError::Usage(format!(
+            "revision `{revision_id}` has missing or duplicate root labels; it cannot be \
+             materialized safely"
+        )));
+    }
+    let mut restored = 0usize;
+    for (position, root) in roots.iter().enumerate()
+    {
+        // A single-root revision cannot be swapped, so its label (for example
+        // `imported` from a runtime snapshot) does not have to match the
+        // session's root label.
+        let (index, manifest) = if single_root
+        {
+            (0, &revision.roots[0])
+        }
+        else if labels_complete
+        {
+            *by_label.get(root.label).ok_or_else(|| {
+                AppError::Usage(format!(
+                    "revision `{revision_id}` has no root labelled `{}`",
+                    root.label
+                ))
+            })?
+        }
+        else
+        {
+            (position, &revision.roots[position])
+        };
         let legacy = directory.join("roots").join(index.to_string());
         restored += replace_root_from_sources(root.path, manifest, |file| {
             let object = save_object_path(game_root, &file.sha256);
@@ -1254,6 +1321,49 @@ mod tests
         materialize_revision(&root, "pair", &active.id, &targets).expect("materialize");
         assert_eq!(fs::read(target_first.join("a.save")).expect("read"), b"one");
         assert_eq!(fs::read(target_second.join("b.save")).expect("read"), b"two");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn materialize_pairs_roots_by_label_when_reordered()
+    {
+        let root = fixture();
+        let first = root.join("first");
+        let second = root.join("second");
+        write_save(&first, "a.save", b"one");
+        write_save(&second, "b.save", b"two");
+        let roots = [
+            SaveRootSource {
+                label: "first",
+                path: &first,
+            },
+            SaveRootSource {
+                label: "second",
+                path: &second,
+            },
+        ];
+        create_save_set(&root, "pair", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let index = read_save_set_index(&root, "pair").expect("index");
+        let active = find_revision(&index, None).expect("active");
+
+        let target_first = root.join("target-first");
+        let target_second = root.join("target-second");
+        // Supplied in the opposite order; labels decide the pairing.
+        let targets = [
+            SaveRootSource {
+                label: "second",
+                path: &target_second,
+            },
+            SaveRootSource {
+                label: "first",
+                path: &target_first,
+            },
+        ];
+        materialize_revision(&root, "pair", &active.id, &targets).expect("materialize");
+        assert_eq!(fs::read(target_first.join("a.save")).expect("read"), b"one");
+        assert_eq!(fs::read(target_second.join("b.save")).expect("read"), b"two");
+        assert!(!target_first.join("b.save").exists());
+        assert!(!target_second.join("a.save").exists());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

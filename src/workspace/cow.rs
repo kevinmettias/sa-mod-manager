@@ -40,6 +40,12 @@ pub(crate) struct CowManifest
     /// `profile_manifest_hash` at build time; absent in older manifests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) profile_hash: Option<String>,
+    /// True when the environment was built entirely from copies. Hardlinked
+    /// base files share storage with the install, so an in-place write through
+    /// the environment can reach the base; older manifests compute this from
+    /// `stats.linked_base_files`.
+    #[serde(default)]
+    pub(crate) write_isolated: bool,
     pub(crate) base: Vec<CowEntry>,
     pub(crate) overlay: Vec<CowEntry>,
     pub(crate) stats: CowStats,
@@ -62,6 +68,11 @@ pub(crate) struct CowVerifyReport
     pub(crate) ok: bool,
     pub(crate) missing: Vec<String>,
     pub(crate) changed: Vec<String>,
+    /// Files present under the environment root that the manifest does not
+    /// know about (for example an injected DLL). Reported, not a failure: games
+    /// legitimately create files in their environment.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unexpected: Vec<String>,
     pub(crate) notes: Vec<String>,
 }
 
@@ -83,6 +94,10 @@ pub(crate) struct CowStatus
     /// The profile changed since the environment was built.
     pub(crate) stale: bool,
     pub(crate) environment_root: String,
+    /// False when any base file is hardlinked: the environment is not a
+    /// guaranteed write barrier for the install.
+    #[serde(default)]
+    pub(crate) write_isolated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) manifest: Option<CowManifest>,
 }
@@ -205,7 +220,12 @@ fn should_link(relative: &Path, bytes: u64) -> bool
     );
 }
 
-fn place_base_file(source: &Path, destination: &Path, relative: &Path) -> Result<(&'static str, u64), AppError>
+fn place_base_file(
+    source: &Path,
+    destination: &Path,
+    relative: &Path,
+    hardlink: bool,
+) -> Result<(&'static str, u64, Option<String>), AppError>
 {
     if let Some(parent) = destination.parent()
     {
@@ -215,11 +235,11 @@ fn place_base_file(source: &Path, destination: &Path, relative: &Path) -> Result
     let metadata = fs::metadata(source)
         .with_context(|| format!("read metadata {}", source.display()))?;
     let bytes = metadata.len();
-    if should_link(relative, bytes)
+    if hardlink && should_link(relative, bytes)
     {
         match fs::hard_link(source, destination)
         {
-            Ok(()) => return Ok(("link", bytes)),
+            Ok(()) => return Ok(("link", bytes, None)),
             Err(err) => {
                 log_debug!(
                     "hardlink failed for {} ({err}); copying instead",
@@ -229,7 +249,10 @@ fn place_base_file(source: &Path, destination: &Path, relative: &Path) -> Result
         }
     }
     copy_file_atomic(source, destination)?;
-    return Ok(("copy", bytes));
+    // Copies are ours; record strong identity so verification can detect an
+    // in-place change independent of size/mtime.
+    let sha256 = sha256_file(destination).ok();
+    return Ok(("copy", bytes, sha256));
 }
 
 /// Base ModLoader folders not requested by the profile are left out of the
@@ -373,6 +396,18 @@ pub(crate) fn build_environment(
     profile_name: &str,
 ) -> Result<CowBuildReport, AppError>
 {
+    return build_environment_with_mode(game_root, profile_name, true);
+}
+
+/// Build an environment. `hardlink = false` copies every base file, giving a
+/// true write barrier at the cost of storage and build time; hardlinked files
+/// share their inode with the install.
+pub(crate) fn build_environment_with_mode(
+    game_root: &Path,
+    profile_name: &str,
+    hardlink: bool,
+) -> Result<CowBuildReport, AppError>
+{
     ensure_state(game_root)?;
     let root = environment_root(game_root, profile_name);
     let manifest_path = manifest_path(game_root, profile_name);
@@ -401,6 +436,7 @@ pub(crate) fn build_environment(
         environment_root: root.display().to_string(),
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
+        write_isolated: !hardlink,
         base: Vec::new(),
         overlay: Vec::new(),
         stats: CowStats::default(),
@@ -420,7 +456,8 @@ pub(crate) fn build_environment(
             continue;
         }
         let destination = staging.join(relative);
-        let (kind, bytes) = place_base_file(&source, &destination, relative)?;
+        let (kind, bytes, sha256) =
+            place_base_file(&source, &destination, relative, hardlink)?;
         // Record the environment file's own metadata: a copy gets a fresh
         // mtime, a link shares the base inode.
         let metadata = fs::metadata(&destination)
@@ -433,9 +470,9 @@ pub(crate) fn build_environment(
         {
             None
         };
-        manifest
-            .base
-            .push(base_entry(relative, kind, bytes, &metadata, nlink));
+        let mut entry = base_entry(relative, kind, bytes, &metadata, nlink);
+        entry.sha256 = sha256;
+        manifest.base.push(entry);
         manifest.stats.base_files += 1;
         if kind == "link"
         {
@@ -567,12 +604,21 @@ pub(crate) fn rebuild_environment(
     profile_name: &str,
 ) -> Result<CowBuildReport, AppError>
 {
+    return rebuild_environment_with_mode(game_root, profile_name, true);
+}
+
+pub(crate) fn rebuild_environment_with_mode(
+    game_root: &Path,
+    profile_name: &str,
+    hardlink: bool,
+) -> Result<CowBuildReport, AppError>
+{
     let deployments = deployment_directory(game_root, profile_name);
     if deployments.exists()
     {
         super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     }
-    return build_environment(game_root, profile_name);
+    return build_environment_with_mode(game_root, profile_name, hardlink);
 }
 
 /// Remove an environment into the manager trash. Returns whether one existed.
@@ -618,6 +664,7 @@ pub(crate) fn verify_environment(
         ok: true,
         missing: Vec::new(),
         changed: Vec::new(),
+        unexpected: Vec::new(),
         notes: Vec::new(),
     };
     let Some(manifest) = read_manifest(game_root, profile_name)? else {
@@ -645,6 +692,24 @@ pub(crate) fn verify_environment(
                 continue;
             }
         };
+        // Copies carry a strong hash; a hash mismatch catches an in-place edit
+        // even when size and mtime were preserved. Linked files necessarily
+        // fall back to size/mtime/link-count (hashing the base is too costly).
+        if let Some(expected) = entry.sha256.as_deref()
+        {
+            match sha256_file(&path)
+            {
+                Ok(actual) if actual != expected => {
+                    report.changed.push(entry.path.clone());
+                    continue;
+                }
+                Err(_) => {
+                    report.changed.push(entry.path.clone());
+                    continue;
+                }
+                Ok(_) => {}
+            }
+        }
         if metadata.len() != entry.bytes || modified_unix(&metadata) != entry.modified_unix
         {
             report.changed.push(entry.path.clone());
@@ -680,6 +745,37 @@ pub(crate) fn verify_environment(
             (Some(_), Err(_)) => report.changed.push(entry.path.clone()),
             _ => {}
         }
+    }
+    // Inventory unexpected files, so an injected DLL/ASI cannot disappear from
+    // verification just because it is not in the manifest.
+    let expected: std::collections::BTreeSet<String> = manifest
+        .base
+        .iter()
+        .chain(manifest.overlay.iter())
+        .map(|entry| entry.path.clone())
+        .collect();
+    if let Ok(files) = collect_files_recursive(&root)
+    {
+        for file in files
+        {
+            let Ok(relative) = file.strip_prefix(&root) else {
+                continue;
+            };
+            let relative = relative_string(relative);
+            if !expected.contains(&relative) && report.unexpected.len() < 200 // literal: allow report cap is a local tuning constant
+            {
+                report.unexpected.push(relative);
+            }
+        }
+    }
+    report.unexpected.sort();
+    if !report.unexpected.is_empty()
+    {
+        report.notes.push(format!(
+            "{} unexpected file(s) under the environment root; they are not part of the \
+             manifest",
+            report.unexpected.len()
+        ));
     }
     report.ok = report.missing.is_empty() && report.changed.is_empty();
     return Ok(report);
@@ -717,11 +813,14 @@ pub(crate) fn launch_environment(
         .join("profiles")
         .join(format!("{}.json", safe_name(profile_name)));
     let profile = read_profile_json(&profile_path)?;
+    let mut launch_args = profile.launch_args.clone();
+    let policy = profile_online_policy(game_root, profile_name)?;
+    launch_args.extend(online_launch_gate(game_root, profile_name, policy)?);
     let mut child = launch_game_executable_with_launcher(
         &root,
         profile.variant.as_deref(),
         profile.launch_executable.as_deref(),
-        &profile.launch_args,
+        &launch_args,
         &profile.launch_env,
     )?;
     let pid = child.id();
@@ -762,6 +861,10 @@ pub(crate) fn environment_status(
             None => true,
         })
         .unwrap_or(false);
+    let write_isolated = manifest
+        .as_ref()
+        .map(|manifest| manifest.write_isolated || manifest.stats.linked_base_files == 0)
+        .unwrap_or(false);
     return Ok(CowStatus {
         profile: profile_name.to_string(),
         built: manifest.is_some(),
@@ -769,6 +872,7 @@ pub(crate) fn environment_status(
         environment_root: environment_root(game_root, profile_name)
             .display()
             .to_string(),
+        write_isolated,
         manifest,
     });
 }

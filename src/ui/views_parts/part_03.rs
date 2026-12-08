@@ -619,5 +619,25 @@ impl SanAndreasModUi
                 self.set_profile_online_policy_from_ui(OnlinePolicy::Unspecified);
             }
         });
+        if saved_policy == "online"
+        {
+            let mut acknowledged = profile_online_risk_acknowledged(
+                &self.game_root(),
+                &self.selected_profile,
+            );
+            if ui
+                .checkbox(
+                    &mut acknowledged,
+                    "Acknowledge online play with this profile's mods",
+                )
+                .on_hover_text(
+                    "Online play with mods can violate the game's terms or fail anti-cheat; \
+                     the manager cannot verify a modded profile is clean",
+                )
+                .changed()
+            {
+                self.acknowledge_online_risk_from_ui(acknowledged);
+            }
+        }
     }
 }

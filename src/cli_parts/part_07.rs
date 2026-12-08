@@ -1676,6 +1676,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut from_set: Option<String> = None;
     let mut save_revision: Option<String> = None;
     let mut shared = false;
+    let mut copy_mode = false;
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
@@ -1687,6 +1688,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "--yes" => yes = true,
             "--accept-live" => accept_live = true,
             "--allow-cloud" => allow_cloud = true,
+            "--copy" => copy_mode = true,
             "--save-set" =>
             {
                 explicit_save_set = Some(
@@ -1975,7 +1977,11 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                         accept_external: accept_live,
                         allow_cloud,
                     },
-                    || launch_environment(&game_root, &profile, true),
+                    |session_id| {
+                        let report = launch_environment(&game_root, &profile, true)?;
+                        record_session_game_pid(&game_root, session_id, report.pid);
+                        Ok(report)
+                    },
                 )?;
                 let (report, ended) = match (outcome.run, outcome.ended)
                 {
@@ -2050,11 +2056,11 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
         "build" | "rebuild" => {
             let report = if subcommand == "rebuild"
             {
-                rebuild_environment(&game_root, &profile)?
+                rebuild_environment_with_mode(&game_root, &profile, !copy_mode)?
             }
             else
             {
-                build_environment(&game_root, &profile)?
+                build_environment_with_mode(&game_root, &profile, !copy_mode)?
             };
             if json
             {
@@ -2068,6 +2074,10 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 report.stats.base_files,
                 report.stats.linked_base_files,
                 report.stats.copied_base_files
+            );
+            println!(
+                "write isolation: {}",
+                report.stats.linked_base_files == 0
             );
             println!("overlay files: {}", report.stats.overlay_files);
             println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
@@ -2116,6 +2126,10 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             for path in &report.changed
             {
                 println!("changed: {path}");
+            }
+            for path in &report.unexpected
+            {
+                println!("unexpected: {path}");
             }
             for note in &report.notes
             {

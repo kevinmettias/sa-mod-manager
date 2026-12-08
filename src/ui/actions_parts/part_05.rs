@@ -1508,7 +1508,12 @@ impl SanAndreasModUi
                                 accept_external,
                                 allow_cloud,
                             },
-                            || launch_environment(&game_root, &profile, true),
+                            |session_id| {
+                                let report =
+                                    launch_environment(&game_root, &profile, true)?;
+                                record_session_game_pid(&game_root, session_id, report.pid);
+                                Ok(report)
+                            },
                         )?;
                         Ok(ManagedLaunchReport {
                             launch: outcome.run.map(ManagedLaunchOutcome::Environment),
@@ -1531,7 +1536,7 @@ impl SanAndreasModUi
                                 accept_external,
                                 allow_cloud,
                             },
-                            || {
+                            |session_id| {
                                 let (active, mut child) = materialize_and_launch_profile(
                                     &game_root,
                                     &profile,
@@ -1540,6 +1545,7 @@ impl SanAndreasModUi
                                     native.force,
                                 )?;
                                 let pid = child.id();
+                                record_session_game_pid(&game_root, session_id, pid);
                                 let status = child.wait().with_context(|| {
                                     format!("wait for game process {pid}")
                                 })?;

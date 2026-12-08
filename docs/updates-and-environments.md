@@ -283,16 +283,27 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - An environment lives under `.sa-mod-manager/deployments/<profile>/root` with a
   manifest recording every base file (linked or copied, size, mtime, link count)
   and every overlay file (SHA-256, owning mod).
-- Large base files and assets are hardlinked; small/writable files are copied so
-  a game or tool writing to them cannot change the Steam install. The game
-  executable is never hardlinked.
+- Large base files and assets are hardlinked **by default**, which saves space
+  and build time but is not a write barrier: an in-place write to a hardlinked
+  file through the environment (for example a tool editing an archive) changes
+  the same file in the install. Small and commonly rewritten formats
+  (executables, loaders, configs, data tables, scripts, logs) are copied, and
+  the game executable is never hardlinked. Build or rebuild with `--copy` to
+  copy every base file and get true write isolation; `environment status`
+  reports `write_isolated` and the UI shows the same.
 - The profile's files are materialized as an overlay in that root, and the
   profile's ModLoader settings are written into the environment's own
   `modloader.ini`.
-- `verify` checks every base link and overlay hash. `launch` verifies first and
-  refuses a tampered tree rather than starting it. `rebuild` keeps the previous
-  environment in the manager trash; `delete` moves it there too, so both are
-  restorable with `trash restore`.
+- `verify` checks every base link and overlay hash. Copied base files carry a
+  SHA-256, so an in-place edit is caught even if its size and mtime are
+  preserved; hardlinked files are checked by size, mtime and link count (hashing
+  the base is too costly). Files under the environment root that the manifest
+  does not know about are listed as `unexpected:` — games legitimately create
+  files there, so they are reported rather than failing verification, but an
+  injected DLL/ASI can no longer disappear from the report. `launch` verifies
+  first and refuses a tampered tree rather than starting it. `rebuild` keeps the
+  previous environment in the manager trash; `delete` moves it there too, so
+  both are restorable with `trash restore`.
 - Environment launches are vaulted by default: a profile's bound save set wins,
   otherwise `vault-<profile>` is created from the live saves once and bound.
   `--save-set`, `--new-save-set` (with `--from-live`, `--from-empty` or
