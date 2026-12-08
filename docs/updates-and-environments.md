@@ -198,6 +198,11 @@ Applying a plan:
    match (unmanaged drift), it is **not** rebuilt and the report lists the
    drifted paths, rather than silently discarding them.
 
+Each captured version records a digest of the snapshot it wrote (from the
+per-file hashes, using the same canonical tree hash as imports). Rollback
+rehashes the materialized snapshot before replacing the live source; a damaged
+snapshot is refused with the live source untouched.
+
 `mod rollback` restores one captured version and captures the current one first,
 so a rollback is itself reversible. `update rollback-batch` restores every mod in
 a batch and the pre-update profile bundle (membership, order, options and hand

@@ -4873,6 +4873,11 @@ boundary: `update providers [--json]` reports manual/GitHub/Nexus/page with
 direct-download, credential and conditional-GET capabilities, and the checker
 skips an unknown provider kind with a reason instead of falling through.
 
+Version snapshots now carry their own tree digest (computed from the per-file
+hashes at capture through a shared `tree_digest`), and rollback rehashes the
+materialized snapshot before replacing the live source. A damaged snapshot is
+refused with live files untouched (tested).
+
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize

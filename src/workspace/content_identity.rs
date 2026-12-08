@@ -83,10 +83,22 @@ pub(crate) fn hash_tree(root: &Path) -> Result<PackageTreeManifest, AppError>
             sha256: sha256_file(&file)?,
         });
     }
-    entries.sort_by(|left, right| left.path.cmp(&right.path));
+    let tree_sha256 = tree_digest(&mut entries);
+    return Ok(PackageTreeManifest {
+        files: entries,
+        tree_sha256,
+        total_bytes,
+    });
+}
 
+/// The canonical digest over a set of file entries, sorted by path. Callers
+/// that already have per-file hashes (a snapshot store) reuse this instead of
+/// re-reading the tree.
+pub(crate) fn tree_digest(entries: &mut [TreeFile]) -> String
+{
+    entries.sort_by(|left, right| left.path.cmp(&right.path));
     let mut hasher = Sha256::new();
-    for entry in &entries
+    for entry in entries
     {
         hasher.update(entry.path.as_bytes());
         hasher.update([0]);
@@ -95,11 +107,7 @@ pub(crate) fn hash_tree(root: &Path) -> Result<PackageTreeManifest, AppError>
         hasher.update(entry.sha256.as_bytes());
         hasher.update([b'\n']);
     }
-    return Ok(PackageTreeManifest {
-        files: entries,
-        tree_sha256: format_hash(hasher.finalize()),
-        total_bytes,
-    });
+    return format_hash(hasher.finalize());
 }
 
 fn format_hash(digest: impl AsRef<[u8]>) -> String

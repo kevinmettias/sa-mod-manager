@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use super::content_identity::{TreeFile, tree_digest};
 use super::import::replace_import_source;
 
 /// One captured version of a mod's library source plus the config/import
@@ -13,6 +14,11 @@ pub(crate) struct ModVersionEntry
     pub(crate) release_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) source_tree_sha256: Option<String>,
+    /// The digest of the snapshot this entry captured, computed from the
+    /// per-file hashes as it was written. Restore verifies it before replacing
+    /// the live source, so a damaged snapshot cannot be restored silently.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) snapshot_tree_sha256: Option<String>,
     pub(crate) files: usize,
     pub(crate) bytes: u64,
 }
@@ -97,14 +103,14 @@ fn snapshot_tree(
     game_root: &Path,
     source: &Path,
     target: &Path,
-) -> Result<(usize, u64), AppError>
+) -> Result<(usize, u64, String), AppError>
 {
     fs::create_dir_all(target)?;
     let store = super::content_store::ContentStore::with_hex_names(
         state_directory(game_root).join("backup-store"),
     );
     let files = collect_files_recursive(source)?;
-    let mut count = 0usize;
+    let mut entries = Vec::with_capacity(files.len());
     let mut bytes = 0u64;
     for file in files
     {
@@ -125,10 +131,16 @@ fn snapshot_tree(
         {
             copy_file_atomic(&object, &destination)?;
         }
-        count += 1;
+        entries.push(TreeFile {
+            path: relative.to_string_lossy().replace('\\', "/"),
+            size: length,
+            sha256,
+        });
         bytes += length;
     }
-    return Ok((count, bytes));
+    let count = entries.len();
+    let digest = tree_digest(&mut entries);
+    return Ok((count, bytes, digest));
 }
 
 /// Materialize a captured tree as independent files. Restoring never
@@ -229,7 +241,8 @@ pub(crate) fn capture_current_version(
     );
     let destination = versions.join(&key);
     fs::create_dir_all(&destination)?;
-    let (files, bytes) = snapshot_tree(game_root, &source, &destination.join("source"))?;
+    let (files, bytes, snapshot_tree_sha256) =
+        snapshot_tree(game_root, &source, &destination.join("source"))?;
     if import_json.is_file()
     {
         copy_file_atomic(&import_json, &destination.join("import.json"))?;
@@ -244,6 +257,7 @@ pub(crate) fn capture_current_version(
         reason: reason.to_string(),
         release_version,
         source_tree_sha256,
+        snapshot_tree_sha256: Some(snapshot_tree_sha256),
         files,
         bytes,
     };
@@ -302,6 +316,18 @@ pub(crate) fn restore_mod_version(
         unix_now()
     ));
     let (files, bytes) = restore_tree(&version_source, &staged)?;
+    if let Some(expected) = entry.snapshot_tree_sha256.as_deref()
+    {
+        let actual = hash_tree(&staged)?.tree_sha256;
+        if actual != expected
+        {
+            let _ = fs::remove_dir_all(&staged);
+            return Err(AppError::Tool(format!(
+                "captured version `{key}` is damaged: its snapshot tree hash is {actual}, expected \
+                 {expected}; the live source was left unchanged"
+            )));
+        }
+    }
     replace_import_source(&source, &staged, mod_id)?;
     let version_dir = versions_root(game_root, mod_id).join(&entry.key);
     let version_import = version_dir.join("import.json");
@@ -514,6 +540,32 @@ mod tests
         assert_eq!(
             fs::read(&version_file).expect("read version after restore edit"),
             payload
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_damaged_snapshot_refuses_the_rollback_and_leaves_live_untouched()
+    {
+        let root = fixture();
+        let captured = capture_current_version(&root, "m", "pre-update")
+            .expect("capture")
+            .expect("entry");
+        let live = library_root(&root, "m").join("source").join("data").join("a.dat");
+        fs::write(&live, b"current work").expect("edit live");
+        let version_file = versions_root(&root, "m")
+            .join(&captured.key)
+            .join("source")
+            .join("data")
+            .join("a.dat");
+        fs::write(&version_file, b"damaged").expect("damage snapshot");
+        let error = restore_mod_version(&root, "m", &captured.key)
+            .expect_err("a damaged snapshot must not be restored");
+        assert!(format!("{error}").contains("is damaged"), "{error}");
+        assert_eq!(
+            fs::read(&live).expect("read live"),
+            b"current work",
+            "the live source is unchanged when the snapshot fails verification"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
