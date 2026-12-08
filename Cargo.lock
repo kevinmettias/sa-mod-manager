@@ -2632,6 +2632,7 @@ dependencies = [
  "ureq",
  "xvpe-content-identity",
  "xvpe-file-system",
+ "xvpe-record-log",
  "zip",
 ]
 
@@ -3957,6 +3958,15 @@ dependencies = [
 [[package]]
 name = "xvpe-file-system"
 version = "0.1.0"
+
+[[package]]
+name = "xvpe-record-log"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "xvpe-file-system",
+]
 
 [[package]]
 name = "yoke"

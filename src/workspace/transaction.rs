@@ -11,17 +11,22 @@ use serde::de::DeserializeOwned;
 
 /// A typed, durable journal file. Every transition writes the whole record
 /// atomically, so recovery only ever sees a complete state before or after a
-/// change. Shared by the save-session and update-batch journals.
+/// change. The record primitive lives in the extracted `xvpe-record-log`
+/// crate; this wrapper supplies the manager's error vocabulary and size cap.
 pub(crate) struct Journal
 {
     path: PathBuf,
+    inner: xvpe_record_log::Journal,
 }
 
 impl Journal
 {
     pub(crate) fn new(path: PathBuf) -> Self
     {
-        return Self { path };
+        return Self {
+            inner: xvpe_record_log::Journal::new(path.clone()),
+            path,
+        };
     }
 
     pub(crate) fn read<T: DeserializeOwned>(
@@ -29,15 +34,13 @@ impl Journal
         label: &str,
     ) -> Result<Option<T>, AppError>
     {
-        if !self.path.is_file()
+        return match self.inner.read::<T>(MAX_CONTROL_FILE_BYTES)
         {
-            return Ok(None);
-        }
-        let text = read_capped(&self.path, MAX_CONTROL_FILE_BYTES)
-            .with_context(|| format!("read {label} {}", self.path.display()))?;
-        let value = serde_json::from_str(&text)
-            .map_err(|err| AppError::Usage(format!("invalid {label}: {err}")))?;
-        return Ok(Some(value));
+            Ok(value) => Ok(value),
+            Err(xvpe_record_log::JournalError::Io(err)) => Err(AppError::from(err)
+                .context(format!("read {label} {}", self.path.display()))),
+            Err(err) => Err(AppError::Usage(format!("invalid {label}: {err}"))),
+        };
     }
 
     pub(crate) fn write<T: Serialize>(
@@ -46,14 +49,16 @@ impl Journal
         value: &T,
     ) -> Result<(), AppError>
     {
-        if let Some(parent) = self.path.parent()
+        return match self.inner.write(value)
         {
-            fs::create_dir_all(parent)?;
-        }
-        let text = serde_json::to_string_pretty(value)
-            .map_err(|err| AppError::Tool(format!("serialize {label}: {err}")))?;
-        write_text_atomic(&self.path, &format!("{text}\n"))?;
-        return Ok(());
+            Ok(()) => Ok(()),
+            Err(xvpe_record_log::JournalError::Serialize(err)) => {
+                Err(AppError::Tool(format!("serialize {label}: {err}")))
+            }
+            Err(err) => Err(AppError::from(std::io::Error::other(format!("{err}"))).context(
+                format!("write {label} {}", self.path.display()),
+            )),
+        };
     }
 }
 

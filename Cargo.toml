@@ -1,5 +1,9 @@
 [workspace]
-members = ["crates/xvpe-content-identity", "crates/xvpe-file-system"]
+members = [
+    "crates/xvpe-content-identity",
+    "crates/xvpe-file-system",
+    "crates/xvpe-record-log",
+]
 resolver = "3"
 
 [package]
@@ -30,3 +34,4 @@ ureq = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 xvpe-content-identity = { path = "crates/xvpe-content-identity" }
 xvpe-file-system = { path = "crates/xvpe-file-system" }
+xvpe-record-log = { path = "crates/xvpe-record-log" }

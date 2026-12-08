@@ -4886,7 +4886,10 @@ reparse-point rejection and error context and delegates the rest.
 `xvpe-file-system` is also a crate now (std only): staged, fsynced atomic
 writes/copies with the Windows `MoveFileExW` write-through replace; the
 manager's `reporting/atomic.rs` wrapper supplies AppError context.
-`xvpe-record-log` and `xvpe-subprocess-execution` remain candidates.
+`xvpe-record-log` is the third crate: a typed whole-record journal with
+atomic writes and a caller-supplied size cap; `transaction::Journal` is now a
+thin error-mapping wrapper over it. `xvpe-subprocess-execution` remains the
+last candidate.
 
 P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names

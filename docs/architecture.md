@@ -215,6 +215,10 @@ The install engine stays local for now. Stable candidates for reuse later:
   Windows (`MoveFileExW` with write-through) and other platforms (rename). The
   manager's `reporting/atomic.rs` wrapper adds AppError context.
 - `xvpe-record-log` — append-only provenance (journals, `*.jsonl`).
+  **Extracted** to `crates/xvpe-record-log` (serde + `xvpe-file-system`): a
+  whole-record typed journal with atomic writes, a caller-supplied size cap and
+  explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
+  wrapper maps those errors to its own vocabulary.
 - `xvpe-subprocess-execution` — bounded tool invocation (7-Zip).
 
 The remaining extraction candidates stay local until a second game (GTA IV or
