@@ -102,6 +102,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  experiment [profile] [--output path] [--json]   Write a portable experiment record: profile identity, environment recipe/game version, bound save revision/provider, mod source hashes and a digest",
     "  experiment spec [profile] [--output path] [--json]   Write the experiment specification (requested environment inputs, mods, save revision/artifacts, optional design) separately from observed state and execution",
     "  experiment design [profile] [--file path] [--json]   Show or record the operator-authored hypothesis, intervention, variables, controls, measurements and validity criteria",
+    "  experiment bundle [profile] [--output dir] [--json]   Retain a specification + record + verification manifest bundle, rehashing linked artifacts",
     "  experiment verify <record> [--json]   Compare a saved experiment record with the current environment; exits nonzero on a mismatch",
     "  experiment compare <a> <b> [--json]   Compare two saved experiment records (cross-machine/archived); exits nonzero on a mismatch",
     "  assets [profile] [--family <texture|model>] [--match <pattern>] [--from <mod-id>] [--external] [--json]   List the profile's content targets with their providers (the pick-list for compose); --external lists the game files external-tool steps declare they write",

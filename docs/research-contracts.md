@@ -16,7 +16,9 @@ error. No record carries a machine-specific path in its identity digest.
 
 An experiment record is a snapshot of all four at collection time; the
 specification is available separately so a plan can be reviewed before
-execution.
+execution. `experiment bundle` writes the specification, record and a
+verification manifest together under one directory, rehashing linked artifacts
+and recording the outcome, so a result can be retained and rechecked.
 
 ## Experiment specification (`ExperimentSpecification`)
 
