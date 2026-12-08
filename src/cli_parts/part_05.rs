@@ -2300,6 +2300,28 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
                     "save changes: +{} -{} ~{} ({} unchanged)",
                     diff.added, diff.removed, diff.changed, diff.unchanged
                 );
+                if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+                {
+                    println!(
+                        "progress: money {} -> {}, missions {} -> {}",
+                        before
+                            .money
+                            .map(|money| format!("${money}"))
+                            .unwrap_or_else(|| "?".to_string()),
+                        after
+                            .money
+                            .map(|money| format!("${money}"))
+                            .unwrap_or_else(|| "?".to_string()),
+                        before
+                            .missions
+                            .map(|missions| missions.to_string())
+                            .unwrap_or_else(|| "?".to_string()),
+                        after
+                            .missions
+                            .map(|missions| missions.to_string())
+                            .unwrap_or_else(|| "?".to_string())
+                    );
+                }
             }
             if ended.live_restored
             {

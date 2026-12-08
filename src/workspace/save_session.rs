@@ -185,6 +185,11 @@ pub(crate) struct SaveSessionDiff
     pub(crate) removed: usize,
     pub(crate) changed: usize,
     pub(crate) unchanged: usize,
+    /// Semantic GTA SA state before/after the session, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) from_save: Option<super::save_inspect::SaveMetadata>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) to_save: Option<super::save_inspect::SaveMetadata>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1484,6 +1489,8 @@ fn captured_diff(
         removed: diff.removed_files,
         changed: diff.changed_files,
         unchanged: diff.unchanged_files,
+        from_save: diff.from_save,
+        to_save: diff.to_save,
     });
 }
 
@@ -1934,6 +1941,54 @@ mod tests
             assert!(active_session(&root).is_none(), "{state} is finalized");
             fs::remove_dir_all(&root).expect("remove fixture");
         }
+    }
+
+    #[test]
+    fn session_diff_reports_semantic_progress()
+    {
+        let (root, live) = fixture();
+        fs::write(
+            live.join("GTASAsf1.b"),
+            super::super::save_inspect::sample_save_bytes(100, 5),
+        )
+        .expect("first save");
+        make_set(&root, &live);
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        let session = begin_save_session(BeginSaveSession {
+            game_root: &root,
+            save_set: "main",
+            revision: None,
+            profile: "p",
+            adapter: Some("gta-sa"),
+            backend: "environment",
+            roots: &roots,
+            accept_external: false,
+            allow_cloud: true,
+        })
+        .expect("begin");
+        fs::write(
+            live.join("GTASAsf1.b"),
+            super::super::save_inspect::sample_save_bytes(200, 6),
+        )
+        .expect("progress save");
+        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let diff = ended.save_diff.expect("session diff");
+        assert_eq!(
+            diff.from_save.as_ref().and_then(|save| save.money),
+            Some(100)
+        );
+        assert_eq!(
+            diff.to_save.as_ref().and_then(|save| save.money),
+            Some(200)
+        );
+        assert_eq!(
+            diff.to_save.as_ref().and_then(|save| save.missions),
+            Some(6)
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]

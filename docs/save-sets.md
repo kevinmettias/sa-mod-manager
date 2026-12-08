@@ -228,6 +228,8 @@ stored on the session record, so `saves session list` and the Health session
 history show each session's progress after the fact (including recovered
 sessions). The launched game's exit code is recorded on the session too, so a
 representative play leaves checkable evidence (exit status plus save changes).
+When the launched and captured revisions carry GTA SA metadata, the session
+progress line also shows money and mission-count changes.
 
 Capture is idempotent: the session records the intended revision id before
 writing the revision. If the manager dies between the revision write and the

@@ -4807,6 +4807,10 @@ identity with the local library's `import.json` and reports
 packages are not the environment it reproduces; older bundles without identity
 stay unchecked. Tested for match and mismatch.
 
+Session progress summaries now include semantic GTA SA money and mission
+transitions when the launched/captured revisions have metadata, in the session
+end output, launch status and persisted history. Tested with two valid saves.
+
 Managed sessions record the launched game's exit code (`game_exit_code`) on
 native, environment and VFS backends; `saves session list` and the Health
 history show it alongside the save diff. Together they are checkable gameplay

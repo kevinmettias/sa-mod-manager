@@ -2060,8 +2060,33 @@ impl SanAndreasModUi
                                 .save_diff
                                 .as_ref()
                                 .map(|diff| format!(
-                                    " ({} added, {} changed, {} removed save file(s))",
-                                    diff.added, diff.changed, diff.removed
+                                    " ({} added, {} changed, {} removed save file(s){})",
+                                    diff.added,
+                                    diff.changed,
+                                    diff.removed,
+                                    match (&diff.from_save, &diff.to_save) {
+                                        (Some(before), Some(after)) =>
+                                            format!(
+                                                "; money {} → {}, missions {} → {}",
+                                                before
+                                                    .money
+                                                    .map(|money| format!("${money}"))
+                                                    .unwrap_or_else(|| "?".to_string()),
+                                                after
+                                                    .money
+                                                    .map(|money| format!("${money}"))
+                                                    .unwrap_or_else(|| "?".to_string()),
+                                                before
+                                                    .missions
+                                                    .map(|missions| missions.to_string())
+                                                    .unwrap_or_else(|| "?".to_string()),
+                                                after
+                                                    .missions
+                                                    .map(|missions| missions.to_string())
+                                                    .unwrap_or_else(|| "?".to_string())
+                                            ),
+                                        _ => String::new(),
+                                    }
                                 ))
                                 .unwrap_or_default()
                         ));
