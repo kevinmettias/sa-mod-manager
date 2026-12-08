@@ -343,9 +343,10 @@ rules and OpenIV scaffolding).
 
 ## Archive Portability
 
-See `docs/architecture.md` for the module/strategy seam and state layout, and
+See `docs/architecture.md` for the module/strategy seam and state layout,
 `docs/gta-semantics.md` for SA and GTA IV placement rules (including why `.rpf`
-edits stay manual through OpenIV).
+edits stay manual through OpenIV), and `docs/research-contracts.md` for the
+environment/experiment/execution/evidence and operation JSON contracts.
 
 Native support:
 

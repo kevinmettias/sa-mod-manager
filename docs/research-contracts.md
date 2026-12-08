@@ -1,0 +1,110 @@
+# Research and integration contracts
+
+This page names the records the manager exposes to other tools. All are
+`version: 1` JSON with additive, defaulted fields: a reader must ignore fields
+it does not know and may treat a missing optional field as absent, not as an
+error. No record carries a machine-specific path in its identity digest.
+
+## The four distinct records
+
+| Record | Answers | Produced by |
+|---|---|---|
+| Environment specification | What environment is required: deployment mode, recipe digest, game version, profile manifest hash, mod source identities | `experiment spec`, embedded in an experiment record |
+| Experiment specification | What experiment is requested: the environment inputs plus the save revision and linked artifact hashes | `experiment spec` |
+| Execution record | What actually ran: managed session id, state, backend, game PID/exit code, result revision and diff counts | `experiment` record `execution` section |
+| Evidence | What can be checked afterwards: record/specification digests, artifact SHA-256 values, save metadata, batch/item statuses, verification outcomes | `experiment verify`, operation phases, save-set revisions |
+
+An experiment record is a snapshot of all four at collection time; the
+specification is available separately so a plan can be reviewed before
+execution.
+
+## Experiment specification (`ExperimentSpecification`)
+
+```json
+{
+  "version": 1,
+  "profile": "main",
+  "profile_manifest_hash": "sha256:…",
+  "environment": {
+    "mode": "environment",
+    "recipe_sha256": "sha256:…",
+    "game_version": "1.0-us"
+  },
+  "save": {
+    "name": "main",
+    "revision": "rev-…",
+    "linked_artifacts": [
+      {"provider": "input-lab", "format": "xvpe-input-trace", "sha256": "sha256:…"}
+    ]
+  },
+  "mods": [
+    {"id": "mod-a", "enabled": true, "source_tree_sha256": "sha256:…"}
+  ],
+  "digest": "sha256:…"
+}
+```
+
+The digest covers profile identity, environment inputs, the save selection,
+linked artifact hashes and every mod id/enabled/source hash. It excludes
+timestamps and paths. Two machines with the same inputs produce the same
+specification digest.
+
+## Input recordings
+
+The manager does not define another input format. An `input-lab` or `xvpe`
+artifact is validated as the canonical `xvpe-trainer-capture::InputTrace` wire
+shape:
+
+- TOML or JSON;
+- a `profile` (string or tagged variant);
+- `arrivals`, each with a `token` and an `at` stamp;
+- optional `sticks`, `triggers`, `pointers` and `clicks`;
+- `at` is the whole nanosecond count (`xvpe-serialization` writes `Duration`
+  that way; its TOML backend writes the 128-bit value as a decimal string).
+  JSON numbers and `{secs,nanos}` are accepted for tooling that already emits
+  them;
+- each stream is chronological, stick axes are in `-1..=1`, trigger depth in
+  `0..=1`, and pointer positions are finite.
+
+The artifact stays where the owning tool keeps it. The manager records its
+provider, format, path and SHA-256 on a save revision, and includes the hash (not
+the path) in the experiment identity.
+
+## Emulator state
+
+PCSX2 is the first supported emulator target. A `.p2s` file is a ZIP container;
+the manager requires the `PCSX2 Savestate Version.id` entry and reports a
+recognized memory entry when present. Other emulator states may be linked as
+opaque machine state with an explicit note. None is interpreted or restored as
+a save file. A state identity is its SHA-256 and format/core, not the filename.
+
+## Operation lifecycle
+
+Consequential package actions expose the same phases to humans and AI:
+
+1. **Inspection** — read the durable plan or batch.
+2. **Proposal** — list the exact items and artifacts, with a digest over every
+   decision-bearing field.
+3. **Preview** — the reviewed plan itself; applying never re-resolves versions.
+4. **Validation** — name items lacking an immutable digest or restorable
+   version.
+5. **Authorization** — an explicit digest, refused if the target changed.
+6. **Execution** — only from an authorized operation whose target still
+   recomputes to the same digest.
+7. **Verification** — re-read the durable batch and record the terminal status.
+
+Update apply and batch rollback implement this lifecycle. Installation and
+storefront actions are not yet wrapped; they must not claim it until they do.
+
+## Consumer notes
+
+- **Input Lab / Game Research Harness**: emit the canonical InputTrace wire
+  shape; associate it with a save revision via `saves set link` or the runtime
+  bridge, then export an experiment specification before running.
+- **KWB**: the operation proposal follows KWB's preview-bound-to-exact-snapshot
+  pattern: a changed proposal is a different proposal, and apply compares the
+  identity it was handed.
+- **Nomos**: a conformance/standards toolchain, not a runtime contract; the
+  operation/experiment JSON is the interface.
+- **Study Lab**: consume the specification digest and evidence hashes; do not
+  infer machine paths from records.
