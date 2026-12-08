@@ -1,8 +1,11 @@
 # Canonical XVPE integration
 
-This page records the contract-by-contract comparison behind the decision to
-keep the manager's shared primitives project-local, and what can be contributed
-back to XVPE without waiting for a published dependency.
+This page records the contract-by-contract comparison behind the current
+project-local primitives. The adopted target boundary is broader: XVPE owns all
+generic infrastructure and the product host; this repository retains only
+game/developer/publisher adapters. See `docs/plans/xvpe-migration.md` for the
+gated migration plan and licensing prerequisite. Until that gate is recorded,
+the local crates remain and no XVPE dependency edge is added.
 
 ## Local versus canonical
 
