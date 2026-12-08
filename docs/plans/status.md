@@ -4989,6 +4989,12 @@ write isolation, recipe digest, game version and staleness, and are attention
 when the environment is missing, stale, hardlink-based or lacks a recipe.
 Tested with a pure decision test and the gate fixture.
 
+Isolated builds now preflight free space: with a real block-clone probe on the
+destination volume, a build that will copy reserves the base install's size
+(plus 256 MiB) and refuses up front with a `--hardlink` hint; clone-capable
+volumes only need the reserve. `disk_space_shortfall` is tested, including
+saturating arithmetic.
+
 A failed environment build now drops its partial staging tree immediately via
 an RAII guard (disarmed only after the successful rename), so a disk-full copy
 does not leave a large half-built directory; tested at the guard level.

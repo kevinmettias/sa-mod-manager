@@ -313,6 +313,77 @@ fn clone_file_block(_source: &Path, _destination: &Path) -> bool
     return false;
 }
 
+/// Bytes still needed before an isolated build is allowed to start. A copy
+/// needs the base install's size; a supported block clone needs almost nothing,
+/// but a small reserve keeps room for the staging manifest and logs. A
+/// `None` means the volume cannot be inspected (the build proceeds and the OS
+/// reports a real failure).
+fn disk_space_shortfall(required: u64, available: u64) -> Option<(u64, u64)>
+{
+    const RESERVE: u64 = 256 * 1024 * 1024;
+    let needed = required.saturating_add(RESERVE);
+    return (available < needed).then_some((needed, available));
+}
+
+#[cfg(windows)]
+fn free_space_bytes(path: &Path) -> Option<u64>
+{
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system"
+    {
+        fn GetDiskFreeSpaceExW(
+            directory: *const u16,
+            available: *mut u64,
+            total: *mut u64,
+            total_free: *mut u64,
+        ) -> i32;
+    }
+
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    wide.push(0);
+    let mut available = 0u64;
+    let mut total = 0u64;
+    let mut total_free = 0u64;
+    // SAFETY: the path is NUL-terminated and the three output pointers reference
+    // live u64 values for the duration of the call.
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut total_free)
+    };
+    if ok == 0
+    {
+        return None;
+    }
+    return Some(available);
+}
+
+#[cfg(not(windows))]
+fn free_space_bytes(_path: &Path) -> Option<u64>
+{
+    return None;
+}
+
+/// Whether this volume supports a block clone, probed with two small files in
+/// the build destination. False means large assets will be copied, so the
+/// disk-space preflight must reserve their full size.
+fn clone_supported(directory: &Path) -> bool
+{
+    let source = directory.join(".clone-probe-source");
+    let destination = directory.join(".clone-probe-destination");
+    let payload = vec![0u8; 64 * 1024];
+    if fs::write(&source, &payload).is_err() || fs::write(&destination, &payload).is_err()
+    {
+        let _ = fs::remove_file(&source);
+        let _ = fs::remove_file(&destination);
+        return false;
+    }
+    let supported = clone_file_block(&source, &destination);
+    let _ = fs::remove_file(&source);
+    let _ = fs::remove_file(&destination);
+    return supported;
+}
+
 /// Only large, immutable game assets are hardlinked. Anything the game or the
 /// manager may rewrite (executables, loaders, configs, data tables, logs) is a
 /// real copy, so an in-place write cannot reach the base install.
@@ -694,6 +765,29 @@ pub(crate) fn build_environment_with_options_and_progress(
         };
         return !skip_base_modloader(relative);
     });
+    if !hardlink
+    {
+        let base_bytes: u64 = base_files
+            .iter()
+            .filter_map(|file| fs::metadata(file).ok())
+            .map(|metadata| metadata.len())
+            .sum();
+        let clone_available = clone && clone_supported(&staging);
+        let required = if clone_available { 0 } else { base_bytes };
+        if let Some(available) = free_space_bytes(&deployments)
+            && let Some((needed, available)) = disk_space_shortfall(required, available)
+        {
+            // The staging guard removes the probe/staging files on return.
+            return Err(AppError::Usage(format!(
+                "not enough free space to build an isolated environment: about {} is needed, {} is \
+                 free on the volume holding {}; free space or build with --hardlink (shared \
+                 storage, not a write barrier)",
+                human_bytes(needed),
+                human_bytes(available),
+                deployments.display()
+            )));
+        }
+    }
     let total_files = base_files.len() + plan.placements.len() + 1;
     let mut done_files = 0usize;
     let report_progress = |phase: &str, done: usize| {
@@ -1687,6 +1781,21 @@ mod tests
         assert!(!verify.ok);
         assert!(verify.changed.iter().any(|path| path.ends_with("bar.img")));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn disk_space_shortfall_reserves_room_and_reports_both_sides()
+    {
+        assert!(disk_space_shortfall(0, 300 * 1024 * 1024).is_none());
+        let (needed, available) = disk_space_shortfall(0, 10 * 1024 * 1024)
+            .expect("the reserve alone can fail");
+        assert_eq!(needed, 256 * 1024 * 1024);
+        assert_eq!(available, 10 * 1024 * 1024);
+        assert!(
+            disk_space_shortfall(u64::MAX, 0).is_some(),
+            "saturating arithmetic does not wrap to a false pass"
+        );
+        assert!(free_space_bytes(&env::temp_dir()).is_some());
     }
 
     #[test]
