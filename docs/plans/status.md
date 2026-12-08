@@ -4807,3 +4807,11 @@ clean up, an active managed ModLoader profile, unmanaged folders matching
 `improved_streaming`/`real_skybox`/`sa_urbanize` (adopt candidates), two absent
 optional dependencies, and one missing in-place package source. No game was
 launched in this pass; gameplay validation remains the open evidence gap.
+
+The completion gate's online rung now records enabled-mod count, whether the
+online mod risk is acknowledged, and whether a built environment is
+write-isolated; online with mods and no acknowledgement is `attention`, matching
+the launch refusal. `docs/plans/coverage.md` has a 2026-12-07 live GTA SA
+snapshot measured with `report gate` and `preflight` (0 blockers on every real
+profile; plan-reproduction numbers remain the 2026-12-03 fixture sweep). Tests
+849 unit + 80 smoke.
