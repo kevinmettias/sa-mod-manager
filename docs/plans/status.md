@@ -4952,6 +4952,10 @@ machine (checksum ok, v1.00 version dword, name “Ryder”, money and mission
 fields plausible); a synthetic fixture covers the parser. Writing stays out of
 scope.
 
+Experiment digests remain compatible with records written before linked
+artifacts existed: the artifact list enters the canonical form only when
+non-empty, and comparisons name “linked save artifacts differ” when they do.
+
 The experiment record's save-set section now includes the active revision's
 semantic GTA SA save state (slot/name/money/missions); it is informational and
 derived from the revision content, so the identity digest keeps using the

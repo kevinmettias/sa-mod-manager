@@ -219,17 +219,32 @@ fn experiment_digest(record: &ExperimentRecord) -> Result<String, AppError>
             "recipe_sha256": record.environment.recipe_sha256,
             "game_version": record.environment.game_version,
         },
-        "save_set": record.save_set.as_ref().map(|set| serde_json::json!({
-            "name": set.name,
-            "active_revision": set.active_revision,
-            "capture_provider": set.capture_provider,
-            "capture_format": set.capture_format,
-            "linked_artifacts": set.linked_artifacts.iter().map(|artifact| serde_json::json!({
-                "provider": artifact.provider,
-                "format": artifact.format,
-                "sha256": artifact.sha256,
-            })).collect::<Vec<_>>(),
-        })),
+        "save_set": record.save_set.as_ref().map(|set| {
+            let mut value = serde_json::json!({
+                "name": set.name,
+                "active_revision": set.active_revision,
+                "capture_provider": set.capture_provider,
+                "capture_format": set.capture_format,
+            });
+            // Added after the first experiment records were written; keeping
+            // the key out when empty preserves their digests.
+            if !set.linked_artifacts.is_empty()
+            {
+                value.as_object_mut().expect("object").insert(
+                    "linked_artifacts".to_string(),
+                    serde_json::json!(set
+                        .linked_artifacts
+                        .iter()
+                        .map(|artifact| serde_json::json!({
+                            "provider": artifact.provider,
+                            "format": artifact.format,
+                            "sha256": artifact.sha256,
+                        }))
+                        .collect::<Vec<_>>()),
+                );
+            }
+            value
+        }),
         "mods": record.mods.iter().map(|entry| serde_json::json!({
             "id": entry.id,
             "enabled": entry.enabled,
@@ -332,6 +347,26 @@ fn compare_records(
         }
         _ =>
         {}
+    }
+    if let (Some(left), Some(right)) = (&expected.save_set, &actual.save_set)
+    {
+        let artifacts = |set: &ExperimentSaveSet| {
+            set.linked_artifacts
+                .iter()
+                .map(|artifact| {
+                    format!(
+                        "{}:{}:{}",
+                        artifact.provider,
+                        artifact.format.as_deref().unwrap_or("-"),
+                        artifact.sha256
+                    )
+                })
+                .collect::<BTreeSet<_>>()
+        };
+        if artifacts(left) != artifacts(right)
+        {
+            notes.push("linked save artifacts differ".to_string());
+        }
     }
     let before = experiment_mod_map(expected);
     let after = experiment_mod_map(actual);
