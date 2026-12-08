@@ -76,6 +76,7 @@ mod readme_scan;
 mod review_queue;
 mod rules;
 mod run_plan;
+mod runtime_bridge;
 mod save_inspect;
 mod save_session;
 mod save_sets;
@@ -293,6 +294,9 @@ pub(crate) use profiles::{
     set_profile_folder_priority, set_profile_ignore_file, set_profile_skip_file,
     set_profile_winner,
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
+};
+pub(crate) use runtime_bridge::{
+    ingest_runtime_response, request_runtime_capture, runtime_bridge_status,
 };
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};
 pub(crate) use save_session::{

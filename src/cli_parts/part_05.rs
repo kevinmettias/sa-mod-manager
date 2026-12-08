@@ -1490,6 +1490,152 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut iter = arguments.into_iter();
+    let subcommand = iter.next().ok_or_else(|| {
+        usage_error("saves runtime needs status, request or ingest")
+    })?;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut reason = "runtime bridge capture".to_string();
+    let mut make_active = false;
+    let mut json = false;
+    let mut positional = Vec::new();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--active" => make_active = true,
+            "--reason" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--reason requires text"));
+                };
+                reason = value;
+            }
+            "--profile" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("--profile requires a name"));
+                };
+                profile = Some(safe_name(&value));
+            }
+            GAME_FLAG => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
+                };
+                game_root = PathBuf::from(value);
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!(
+                    "unexpected argument `{other}`"
+                )));
+            }
+            other => positional.push(other.to_string()),
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    match subcommand.as_str()
+    {
+        "status" => {
+            if !positional.is_empty()
+            {
+                return Err(usage_error("saves runtime status takes no positional argument"));
+            }
+            let status = runtime_bridge_status(&game_root, Some(&profile));
+            if json
+            {
+                print_json_report(&status)?;
+                return Ok(());
+            }
+            println!("bridge: {}", status.path);
+            println!(
+                "present: {}; valid: {}; alive: {}; stale: {}; active: {}",
+                status.present, status.valid, status.alive, status.stale, status.active
+            );
+            if let Some(adapter) = &status.adapter
+            {
+                println!(
+                    "adapter: {adapter}; pid: {}; heartbeat age: {}",
+                    status.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "?".to_string()),
+                    status
+                        .heartbeat_age_secs
+                        .map(|age| format!("{age}s"))
+                        .unwrap_or_else(|| "?".to_string())
+                );
+            }
+            if !status.capabilities.is_empty()
+            {
+                println!("capabilities: {}", status.capabilities.join(", "));
+            }
+            for note in &status.notes
+            {
+                println!("  {note}");
+            }
+            Ok(())
+        }
+        "request" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error(
+                    "saves runtime request needs one save-set name",
+                ));
+            }
+            let report = request_runtime_capture(
+                &game_root,
+                &profile,
+                &positional[0],
+                &reason,
+                make_active,
+            )?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!("runtime capture request: {}", report.request.id);
+            println!("request file: {}", report.path);
+            println!("staging directory: {}", report.request.artifact_root);
+            println!(
+                "the bridge must write its response to the runtime responses directory"
+            );
+            Ok(())
+        }
+        "ingest" => {
+            if positional.len() != 1
+            {
+                return Err(usage_error("saves runtime ingest needs one request id"));
+            }
+            let report = ingest_runtime_response(&game_root, &positional[0])?;
+            if json
+            {
+                print_json_report(&report)?;
+                return Ok(());
+            }
+            println!(
+                "ingested runtime capture {} as revision {}{}",
+                report.request_id,
+                report.revision,
+                if report.made_active { " (active)" } else { "" }
+            );
+            println!(
+                "artifact: {} ({}); format: {}",
+                report.artifact_root,
+                report.sha256,
+                report.format.as_deref().unwrap_or("unspecified")
+            );
+            Ok(())
+        }
+        other =>
+        {
+            Err(usage_error(&format!(
+                "unknown saves runtime subcommand `{other}`; expected status, request or ingest"
+            )))
+        }
+    }
+}
+
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Save sets and managed sessions have their own flag grammar; dispatch them
@@ -1507,6 +1653,10 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
         if first == "artifact"
         {
             return handle_save_artifact_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "runtime"
+        {
+            return handle_save_runtime_command(arguments.into_iter().skip(1).collect());
         }
         if first == "set"
         {

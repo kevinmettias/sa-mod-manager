@@ -151,6 +151,7 @@ mod prelude
         SaveSetDiff, SaveSetIndex,
         ImportSaveRevision,
         default_vault_name, ensure_environment_vault,
+        ingest_runtime_response, request_runtime_capture, runtime_bridge_status,
         inspect_img_archive, extract_img_entry, replace_img_entry,
         inspect_artifact,
         inspect_save_file, open_save_document, import_save_revision,

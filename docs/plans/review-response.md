@@ -40,7 +40,7 @@ repository.
 | P1 | Refresh real-game coverage | `docs/plans/coverage.md` 2026-12-08 read-only sweep across SA profiles and every installed game; doctor/gate have no false positives from the new checks |
 | P2 | Consolidate content storage, history, provenance | `ContentStore` backs save sets, deployment backups and version snapshots; `report provenance`; version-history reconciliation |
 | P2 | Extract infrastructure toward XVPE | Project-local `crates/sa-mod-manager-{content-identity,file-system,record-log,subprocess-execution}`; architecture guard test; JSON embedding API; library target. Renamed away from canonical `xvpe-*` names because XVPE's contracts differ; see `docs/architecture.md` XVPE boundary |
-| P3 | Runtime bridge and experiment contracts | Capture-provider registry (save-file/runtime/emulator/input-lab/xvpe), import/bind/restore refusals, linked external artifacts, portable experiment records with machine-independent digest, `experiment verify/compare` |
+| P3 | Runtime bridge and experiment contracts | Capture-provider registry, import/bind/restore refusals, format-validated linked artifacts, experiment specification vs record vs execution/attempts, `experiment verify/compare`, and a tested `saves runtime status/request/ingest` bridge protocol with PID+creation-time and heartbeat validation, manager-owned staging and tree-hash verification |
 
 ## Section 11 assessment, with evidence and caveats
 
@@ -84,19 +84,26 @@ repository.
   now records checkable evidence (exit code, save diff, semantic money/mission
   progress) but representative plays must be run by the owner.
 
-## Remaining work requiring owner or external input
+## Remaining work and why it remains
 
-- Representative gameplay sessions and live housekeeping findings.
+| Category | Item |
+|---|---|
+| Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
+| Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
+| Unimplemented functionality | Network storefront discovery; extending the typed operation lifecycle from updates to install/rollback/storefront actions; per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization research. |
+| Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
+
+Specific open items:
+
 - Storefront browsing across network providers (the local library/update index
   now browses) and broader AI operation coverage; the typed
   inspection/proposal/preview/validation/authorization/execution/verification
   lifecycle now exists for update plans (`operation propose-update`,
   `operation authorize`, `update apply --operation`), and remains to be extended
   to installation/rollback/storefront actions.
-- Nomos/KWB contract investigation and integration; Input Lab/XVPE-native
-  runtime integration still needs those projects to expose a stable import
-  surface (the manager now validates the canonical InputTrace wire shape).
-- USVFS licensing review and existing-file write isolation.
+- Input Lab/XVPE-native runtime integration needs those projects to expose a
+  stable import surface (the manager now validates the canonical InputTrace wire
+  shape); the manager-side game runtime bridge now exists for a hook to use.
 
 ## Verification commands
 
@@ -119,4 +126,5 @@ sa-mod-manager operation propose-update <plan-id> --json
 sa-mod-manager operation authorize <op-id> --digest <digest>
 sa-mod-manager update apply <plan-id> --yes --operation <op-id>
 sa-mod-manager operation show <op-id>
+sa-mod-manager saves runtime status --json
 ```

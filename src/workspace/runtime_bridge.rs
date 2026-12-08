@@ -1,0 +1,592 @@
+//! The game runtime bridge contract.
+//!
+//! A runtime hook is a separate process that can capture live in-game state the
+//! manager cannot see by itself. This module defines the file protocol between
+//! that hook and the manager: a heartbeat manifest, a request naming a staging
+//! directory the manager controls, and a response that must name that exact
+//! directory. The manager validates the process identity and heartbeat before
+//! trusting a bridge, hashes the captured tree, and imports it as a runtime
+//! revision; the hook never gets to name an arbitrary path the manager reads.
+//!
+//! This is the contract and its manager side. Shipping an actual in-game hook
+//! remains a per-game integration.
+
+use crate::prelude::*;
+use super::transaction::process_is_alive_with_identity;
+#[cfg(test)]
+use super::transaction::process_start_ticks;
+
+const BRIDGE_VERSION: u32 = 1;
+/// A heartbeat older than this means the hook is not running or is wedged.
+pub(crate) const BRIDGE_STALE_SECS: u64 = 30;
+const REQUIRED_CAPTURE_CAPABILITY: &str = "save-capture";
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RuntimeBridgeManifest
+{
+    pub(crate) version: u32,
+    /// Adapter id the hook instruments (`gta-sa`, `gta-iv`, ...).
+    pub(crate) adapter: String,
+    pub(crate) pid: u32,
+    /// Process creation timestamp, so a recycled PID is not trusted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pid_start: Option<u64>,
+    pub(crate) started_unix: u64,
+    pub(crate) heartbeat_unix: u64,
+    #[serde(default)]
+    pub(crate) capabilities: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) save_roots: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct RuntimeBridgeStatus
+{
+    pub(crate) path: String,
+    pub(crate) present: bool,
+    pub(crate) valid: bool,
+    pub(crate) alive: bool,
+    pub(crate) stale: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) adapter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pid: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) heartbeat_age_secs: Option<u64>,
+    pub(crate) capabilities: Vec<String>,
+    /// The bridge may serve a capture request for this profile right now.
+    pub(crate) active: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+fn runtime_root(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("runtime");
+}
+
+fn bridge_path(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("bridge.json");
+}
+
+fn requests_root(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("requests");
+}
+
+fn responses_root(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("responses");
+}
+
+fn artifacts_root(game_root: &Path) -> PathBuf
+{
+    return runtime_root(game_root).join("artifacts");
+}
+
+fn request_path(game_root: &Path, id: &str) -> PathBuf
+{
+    return requests_root(game_root).join(format!("{}.json", safe_name(id)));
+}
+
+fn response_path(game_root: &Path, id: &str) -> PathBuf
+{
+    return responses_root(game_root).join(format!("{}.json", safe_name(id)));
+}
+
+/// Read and validate the bridge manifest. A missing manifest is a normal state,
+/// not an error; malformed content makes `valid` false with a note.
+pub(crate) fn runtime_bridge_status(
+    game_root: &Path,
+    expected_profile: Option<&str>,
+) -> RuntimeBridgeStatus
+{
+    let path = bridge_path(game_root);
+    let mut status = RuntimeBridgeStatus {
+        path: path.display().to_string(),
+        present: false,
+        valid: false,
+        alive: false,
+        stale: false,
+        adapter: None,
+        pid: None,
+        heartbeat_age_secs: None,
+        capabilities: Vec::new(),
+        active: false,
+        notes: Vec::new(),
+    };
+    let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+    else
+    {
+        status.notes.push(
+            "no runtime bridge manifest; a hook has not registered for this game root"
+                .to_string(),
+        );
+        return status;
+    };
+    status.present = true;
+    let manifest: RuntimeBridgeManifest = match serde_json::from_str(&text)
+    {
+        Ok(manifest) => manifest,
+        Err(err) =>
+        {
+            status.notes.push(format!("bridge manifest is invalid: {err}"));
+            return status;
+        }
+    };
+    status.adapter = Some(manifest.adapter.clone());
+    status.pid = Some(manifest.pid);
+    status.capabilities = manifest.capabilities.clone();
+    if manifest.version != BRIDGE_VERSION
+    {
+        status.notes.push(format!(
+            "bridge manifest version {} is not supported (expected {BRIDGE_VERSION})",
+            manifest.version
+        ));
+        return status;
+    }
+    if manifest.pid_start.is_none()
+    {
+        status
+            .notes
+            .push("bridge manifest records no process creation time".to_string());
+    }
+    status.alive = process_is_alive_with_identity(manifest.pid, manifest.pid_start);
+    if !status.alive
+    {
+        status
+            .notes
+            .push("the bridge process is not running or its identity changed".to_string());
+    }
+    let now = unix_now();
+    status.heartbeat_age_secs = Some(now.saturating_sub(manifest.heartbeat_unix));
+    status.stale = now.saturating_sub(manifest.heartbeat_unix) > BRIDGE_STALE_SECS;
+    if manifest.heartbeat_unix > now.saturating_add(BRIDGE_STALE_SECS)
+    {
+        status
+            .notes
+            .push("bridge heartbeat is in the future; clock or manifest is suspect".to_string());
+        status.stale = true;
+    }
+    if status.stale
+    {
+        status.notes.push(format!(
+            "bridge heartbeat is older than {BRIDGE_STALE_SECS} seconds"
+        ));
+    }
+    if !manifest
+        .capabilities
+        .iter()
+        .any(|capability| capability == REQUIRED_CAPTURE_CAPABILITY)
+    {
+        status.notes.push(format!(
+            "bridge does not declare the `{REQUIRED_CAPTURE_CAPABILITY}` capability"
+        ));
+    }
+    let adapter_matches = discover_install_at(game_root)
+        .map(|install| install.adapter.as_str() == manifest.adapter)
+        .unwrap_or(true);
+    if !adapter_matches
+    {
+        status.notes.push(format!(
+            "bridge adapter `{}` does not match the detected install",
+            manifest.adapter
+        ));
+    }
+    let profile_matches = expected_profile
+        .map(|expected| manifest.profile.as_deref() == Some(expected))
+        .unwrap_or(true);
+    if !profile_matches
+    {
+        status.notes.push(format!(
+            "bridge is registered for profile `{}`, not the requested profile",
+            manifest.profile.as_deref().unwrap_or("(none)")
+        ));
+    }
+    status.valid = true;
+    status.active = status.alive
+        && !status.stale
+        && adapter_matches
+        && profile_matches
+        && manifest
+            .capabilities
+            .iter()
+            .any(|capability| capability == REQUIRED_CAPTURE_CAPABILITY);
+    return status;
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RuntimeCaptureRequest
+{
+    pub(crate) version: u32,
+    pub(crate) id: String,
+    pub(crate) created_unix: u64,
+    pub(crate) profile: String,
+    pub(crate) save_set: String,
+    pub(crate) reason: String,
+    /// The only directory the manager will read a response's artifact from.
+    pub(crate) artifact_root: String,
+    pub(crate) make_active: bool,
+    #[serde(default)]
+    pub(crate) capabilities: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct RuntimeCaptureRequestReport
+{
+    pub(crate) request: RuntimeCaptureRequest,
+    pub(crate) path: String,
+}
+
+/// Ask an active bridge to capture the live save state into a manager-owned
+/// staging directory.
+pub(crate) fn request_runtime_capture(
+    game_root: &Path,
+    profile: &str,
+    save_set: &str,
+    reason: &str,
+    make_active: bool,
+) -> Result<RuntimeCaptureRequestReport, AppError>
+{
+    let status = runtime_bridge_status(game_root, Some(profile));
+    if !status.active
+    {
+        return Err(AppError::Usage(format!(
+            "runtime bridge is not active for profile `{profile}`: {}",
+            if status.notes.is_empty()
+            {
+                "no usable bridge".to_string()
+            }
+            else
+            {
+                status.notes.join("; ")
+            }
+        )));
+    }
+    let id = format!("req-{}-{}", std::process::id(), unix_now());
+    let artifact_root = artifacts_root(game_root).join(safe_name(&id));
+    fs::create_dir_all(&artifact_root)?;
+    let request = RuntimeCaptureRequest {
+        version: BRIDGE_VERSION,
+        id: id.clone(),
+        created_unix: unix_now(),
+        profile: profile.to_string(),
+        save_set: save_set.to_string(),
+        reason: reason.to_string(),
+        artifact_root: artifact_root.display().to_string(),
+        make_active,
+        capabilities: vec![REQUIRED_CAPTURE_CAPABILITY.to_string()],
+    };
+    fs::create_dir_all(requests_root(game_root))?;
+    let path = request_path(game_root, &id);
+    let text = serde_json::to_string_pretty(&request)
+        .map_err(|err| AppError::Tool(format!("serialize runtime request: {err}")))?;
+    write_text_atomic(&path, &format!("{text}\n"))?;
+    return Ok(RuntimeCaptureRequestReport {
+        request,
+        path: path.display().to_string(),
+    });
+}
+
+pub(crate) fn read_runtime_request(
+    game_root: &Path,
+    id: &str,
+) -> Result<RuntimeCaptureRequest, AppError>
+{
+    let path = request_path(game_root, id);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read runtime request {}", path.display()))?;
+    return serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid runtime request: {err}")));
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RuntimeCaptureResponse
+{
+    pub(crate) version: u32,
+    pub(crate) request_id: String,
+    /// `ok` or `error`.
+    pub(crate) status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) artifact_root: Option<String>,
+    #[serde(default)]
+    pub(crate) format: Option<String>,
+    #[serde(default)]
+    pub(crate) sha256: Option<String>,
+    pub(crate) captured_unix: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) error: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct RuntimeCaptureIngestReport
+{
+    pub(crate) request_id: String,
+    pub(crate) revision: String,
+    pub(crate) artifact_root: String,
+    pub(crate) sha256: String,
+    pub(crate) format: Option<String>,
+    pub(crate) made_active: bool,
+}
+
+/// Consume a bridge response and import its staging tree as a runtime revision.
+/// The response must name the request's own staging directory; a path anywhere
+/// else is refused rather than read.
+pub(crate) fn ingest_runtime_response(
+    game_root: &Path,
+    request_id: &str,
+) -> Result<RuntimeCaptureIngestReport, AppError>
+{
+    let request = read_runtime_request(game_root, request_id)?;
+    let path = response_path(game_root, request_id);
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
+        .with_context(|| format!("read runtime response {}", path.display()))?;
+    let response: RuntimeCaptureResponse = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid runtime response: {err}")))?;
+    if response.version != BRIDGE_VERSION
+    {
+        return Err(AppError::Usage(format!(
+            "runtime response version {} is not supported",
+            response.version
+        )));
+    }
+    if response.request_id != request.id
+    {
+        return Err(AppError::Usage(format!(
+            "runtime response names `{}`, not request `{request_id}`",
+            response.request_id
+        )));
+    }
+    if response.status != "ok"
+    {
+        return Err(AppError::Tool(format!(
+            "runtime bridge capture failed: {}",
+            response
+                .error
+                .as_deref()
+                .unwrap_or("no error detail supplied")
+        )));
+    }
+    let artifact = response.artifact_root.as_deref().ok_or_else(|| {
+        AppError::Usage("runtime response does not name an artifact directory".to_string())
+    })?;
+    let expected = fs::canonicalize(&request.artifact_root).map_err(|err| {
+        AppError::Usage(format!(
+            "request staging directory {} is unreadable: {err}",
+            request.artifact_root
+        ))
+    })?;
+    let actual = fs::canonicalize(artifact).map_err(|err| {
+        AppError::Usage(format!("runtime artifact directory is unreadable: {err}"))
+    })?;
+    if actual != expected
+    {
+        return Err(AppError::Usage(format!(
+            "runtime response artifact `{}` is not the request's staging directory `{}`; refusing to read it",
+            actual.display(),
+            expected.display()
+        )));
+    }
+    if !actual.is_dir()
+    {
+        return Err(AppError::Usage(
+            "runtime artifact is not a directory of captured files".to_string(),
+        ));
+    }
+    let tree = hash_tree(&actual)?;
+    if let Some(expected_hash) = response
+        .sha256
+        .as_deref()
+        .map(str::trim)
+        .filter(|hash| !hash.is_empty())
+        && expected_hash != tree.tree_sha256
+    {
+        return Err(AppError::Usage(format!(
+            "runtime artifact hash {expected_hash} does not match the captured tree {}",
+            tree.tree_sha256
+        )));
+    }
+    let revision = import_save_revision(ImportSaveRevision {
+        game_root,
+        save_set: &request.save_set,
+        source_root: &actual,
+        reason: &request.reason,
+        source_label: "runtime-bridge",
+        label: Some(&request.reason),
+        tags: &["runtime".to_string()],
+        provider: Some("runtime"),
+        format: response.format.as_deref(),
+        make_active: request.make_active,
+    })?;
+    return Ok(RuntimeCaptureIngestReport {
+        request_id: request.id,
+        revision: revision.id,
+        artifact_root: actual.display().to_string(),
+        sha256: tree.tree_sha256,
+        format: response.format,
+        made_active: request.make_active,
+    });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture() -> PathBuf
+    {
+        static NEXT: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-runtime-bridge-{}-{}-{unique}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root).join("runtime")).expect("runtime");
+        return root;
+    }
+
+    fn write_bridge(root: &Path, heartbeat_unix: u64, capabilities: &[&str])
+    {
+        let manifest = serde_json::json!({
+            "version": 1,
+            "adapter": "gta-sa",
+            "pid": std::process::id(),
+            "pid_start": process_start_ticks(std::process::id()),
+            "started_unix": unix_now(),
+            "heartbeat_unix": heartbeat_unix,
+            "capabilities": capabilities,
+            "profile": "p",
+            "save_roots": ["live"],
+        });
+        fs::write(
+            bridge_path(root),
+            serde_json::to_string_pretty(&manifest).expect("manifest"),
+        )
+        .expect("write bridge");
+    }
+
+    #[test]
+    fn refuses_a_stale_or_incapable_bridge()
+    {
+        let root = fixture();
+        let missing = runtime_bridge_status(&root, Some("p"));
+        assert!(!missing.present && !missing.active);
+        write_bridge(&root, unix_now(), &["telemetry"]);
+        let status = runtime_bridge_status(&root, Some("p"));
+        assert!(status.valid && status.alive && !status.stale);
+        assert!(!status.active);
+        assert!(
+            status
+                .notes
+                .iter()
+                .any(|note| note.contains("save-capture")),
+            "{:?}",
+            status.notes
+        );
+        assert!(
+            request_runtime_capture(&root, "p", "main", "test", false).is_err()
+        );
+
+        write_bridge(
+            &root,
+            unix_now().saturating_sub(BRIDGE_STALE_SECS + 1),
+            &["save-capture"],
+        );
+        let status = runtime_bridge_status(&root, Some("p"));
+        assert!(status.stale && !status.active);
+        assert!(
+            request_runtime_capture(&root, "p", "main", "test", false).is_err()
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn requests_and_ingests_a_runtime_capture_from_its_own_staging_directory()
+    {
+        let root = fixture();
+        write_bridge(&root, unix_now(), &["save-capture"]);
+        let live = root.join("live");
+        fs::create_dir_all(&live).expect("live");
+        fs::write(
+            live.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(9_000, 3),
+        )
+        .expect("save");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("set");
+
+        let report =
+            request_runtime_capture(&root, "p", "main", "after mission", true)
+                .expect("request");
+        let staging = PathBuf::from(&report.request.artifact_root);
+        fs::write(
+            staging.join("GTASAsf2.b"),
+            super::super::save_inspect::sample_save_bytes(9_500, 4),
+        )
+        .expect("captured save");
+        let tree = hash_tree(&staging).expect("hash");
+        let response = serde_json::json!({
+            "version": 1,
+            "request_id": report.request.id,
+            "status": "ok",
+            "artifact_root": staging,
+            "format": "runtime-save-tree",
+            "sha256": tree.tree_sha256,
+            "captured_unix": unix_now(),
+        });
+        fs::create_dir_all(responses_root(&root)).expect("responses");
+        fs::write(
+            response_path(&root, &report.request.id),
+            serde_json::to_string_pretty(&response).expect("response"),
+        )
+        .expect("write response");
+
+        let ingested = ingest_runtime_response(&root, &report.request.id).expect("ingest");
+        assert!(ingested.made_active);
+        assert_eq!(ingested.format.as_deref(), Some("runtime-save-tree"));
+        let index = read_save_set_index(&root, "main").expect("index");
+        let revision = index
+            .revisions
+            .iter()
+            .find(|revision| revision.id == ingested.revision)
+            .expect("revision");
+        assert_eq!(revision.capture_provider.as_deref(), Some("runtime"));
+        assert_eq!(
+            revision.capture_format.as_deref(),
+            Some("runtime-save-tree")
+        );
+        assert_eq!(index.active.as_deref(), Some(ingested.revision.as_str()));
+
+        // A response may not redirect the manager to an arbitrary directory.
+        let report =
+            request_runtime_capture(&root, "p", "main", "again", false)
+                .expect("request");
+        fs::create_dir_all(root.join("elsewhere")).expect("elsewhere");
+        let response = serde_json::json!({
+            "version": 1,
+            "request_id": report.request.id,
+            "status": "ok",
+            "artifact_root": root.join("elsewhere"),
+            "captured_unix": unix_now(),
+        });
+        fs::write(
+            response_path(&root, &report.request.id),
+            serde_json::to_string_pretty(&response).expect("response"),
+        )
+        .expect("write response");
+        let error = ingest_runtime_response(&root, &report.request.id)
+            .expect_err("arbitrary path");
+        assert!(format!("{error}").contains("not the request's staging directory"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

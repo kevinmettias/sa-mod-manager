@@ -198,6 +198,33 @@ revision whose provider does not represent file state (`emulator`, `input-lab`,
 kept in history without being mistaken for a save. This is the ingestion path
 future runtime integrations use; no game-specific event source is built in.
 
+## Runtime bridge
+
+A game runtime hook can integrate through `.sa-mod-manager/runtime/bridge.json`
+without the manager sharing its process:
+
+```json
+{"version":1,"adapter":"gta-sa","pid":1234,"pid_start":456789,
+ "started_unix":0,"heartbeat_unix":0,"capabilities":["save-capture"],
+ "profile":"main","save_roots":["live"]}
+```
+
+The manager validates the schema version, the game adapter, the process PID
+*and* creation time, and a heartbeat no older than 30 seconds.
+`saves runtime status` reports each check; an absent hook is a normal state, not
+an error. `saves runtime request <set> --profile <name> --reason <text>` refuses
+unless the bridge is active and declares `save-capture`; it creates a
+manager-owned staging directory and writes a request naming it. The hook writes
+`runtime/responses/<request-id>.json` with `status: "ok"`, the *same* staging
+directory, an optional format and SHA-256. `saves runtime ingest <request-id>`
+refuses a response that names any other directory, verifies the tree hash (when
+supplied), and imports the staging tree as a `runtime` revision; `--active`
+makes it the set's active revision.
+
+The bridge contract is implemented and tested with simulated hook files. A
+shipping in-game hook is a per-game integration that needs the game running;
+the manager side does not pretend to have one.
+
 In the UI, Health → **Save sets and sessions** can create a set from the current
 live saves, bind a set to the selected profile, capture live saves into the
 bound set, and unbind. An isolated launch runs in a background worker: a bound
