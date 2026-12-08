@@ -314,7 +314,10 @@ sa-mod-manager environment delete vanilla-fixes --yes
 - The profile's files are materialized as an overlay in that root, and the
   profile's ModLoader settings are written into the environment's own
   `modloader.ini`.
-- `verify` checks every base link and overlay hash. Copied base files carry a
+- `verify` checks every base link and overlay hash, reports the manifest's
+  `recipe_sha256` and game version, and with `--recipe <digest>` fails unless
+  the environment's recipe matches that expected digest (bare hex or
+  `sha256:` spelling). Copied base files carry a
   SHA-256, so an in-place edit is caught even if its size and mtime are
   preserved; hardlinked files are checked by size, mtime and link count, or by
   a recorded hash when the environment was built with `--hash-links` (which

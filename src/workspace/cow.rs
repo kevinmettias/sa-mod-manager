@@ -86,6 +86,12 @@ pub(crate) struct CowVerifyReport
     pub(crate) profile: String,
     pub(crate) environment_root: String,
     pub(crate) ok: bool,
+    /// The manifest's recipe digest, so a caller can compare this environment
+    /// with another build or a recorded expectation.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) recipe_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_version: Option<String>,
     pub(crate) missing: Vec<String>,
     pub(crate) changed: Vec<String>,
     /// Files present under the environment root that the manifest does not
@@ -1005,6 +1011,8 @@ pub(crate) fn verify_environment(
         profile: profile_name.to_string(),
         environment_root: root.display().to_string(),
         ok: true,
+        recipe_sha256: String::new(),
+        game_version: None,
         missing: Vec::new(),
         changed: Vec::new(),
         unexpected: Vec::new(),
@@ -1015,6 +1023,8 @@ pub(crate) fn verify_environment(
         report.notes.push("environment manifest is missing".to_string());
         return Ok(report);
     };
+    report.recipe_sha256 = manifest.recipe_sha256.clone();
+    report.game_version = manifest.game_version.clone();
     for entry in &manifest.base
     {
         if entry.kind != "link" && entry.kind != "copy" && entry.kind != "clone"
@@ -1354,6 +1364,7 @@ mod tests
         }
         let verify = verify_environment(&root, "p").expect("verify");
         assert!(verify.ok, "{verify:?}");
+        assert_eq!(verify.recipe_sha256, report.recipe_sha256);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

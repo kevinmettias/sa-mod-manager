@@ -34,7 +34,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  overwrites [profile] [--json]     Per-mod effective overwrite state (overrides / overridden / both, full or partial)",
     "  environment build <profile> [--copy|--clone] [--hash-links] [--json]   Build an environment (--copy copies every base file; --clone isolates large assets with NTFS block clones and copies the rest; --hash-links records hardlink hashes)",
     "  environment status <profile> [--json]  Show the environment manifest and size",
-    "  environment verify <profile> [--json]  Check the environment against its manifest",
+    "  environment verify <profile> [--recipe <sha256>] [--json]  Check the environment against its manifest; --recipe also requires a matching recipe digest",
     "  environment launch <profile> [--shared|--save-set <set>|--new-save-set <set> [--from-live|--from-empty|--from-set <set> [--revision <id>]]] [--save-root <path>]... [--no-wait] [--accept-live] [--allow-cloud] [--json]   Launch the isolated environment; by default the bound set or the first-use vault is managed transactionally (--shared disables managed saves)",
     "  environment rebuild <profile> [--copy|--clone] [--hash-links] [--json]  Rebuild the environment (previous one goes to trash; --copy/--clone disable hardlinks, --hash-links records their hashes)",
     "  environment delete <profile> --yes [--json]   Move the environment to trash",

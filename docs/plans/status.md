@@ -4963,6 +4963,10 @@ a manifest with no root; a retry discards it instead of refusing forever, and
 stale staging folders older than an hour are removed (staging names include the
 process id). Tested by planting an orphan manifest and building.
 
+Environment verification now reports the recipe digest and game version it
+verified, and `environment verify --recipe <digest>` fails on a mismatch, so a
+recorded recipe can be asserted on another machine or in CI.
+
 Reproducibility: the environment manifest now carries a `recipe_sha256`, a
 stable digest over the profile hash, base layout (path/size) and each overlay
 file's SHA-256 and owning mod. It deliberately excludes build mode,

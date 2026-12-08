@@ -1719,6 +1719,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut copy_mode = false;
     let mut clone_mode = false;
     let mut hash_links = false;
+    let mut expect_recipe: Option<String> = None;
     let mut save_roots: Vec<PathBuf> = Vec::new();
     let mut game_root = default_game_root_path();
     while let Some(argument) = iter.next()
@@ -1726,6 +1727,12 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            "--recipe" => {
+                expect_recipe = Some(
+                    iter.next()
+                        .ok_or_else(|| usage_error("--recipe requires a digest"))?,
+                );
+            }
             "--no-wait" => wait = false,
             "--yes" => yes = true,
             "--accept-live" => accept_live = true,
@@ -2175,6 +2182,28 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
         }
         "verify" => {
             let report = verify_environment(&game_root, &profile)?;
+            if let Some(expected) = expect_recipe.as_deref()
+            {
+                let normalized = |digest: &str| {
+                    digest
+                        .trim()
+                        .trim_start_matches("sha256:")
+                        .to_ascii_lowercase()
+                };
+                if report.recipe_sha256.is_empty()
+                {
+                    return Err(usage_error(
+                        "the environment manifest has no recipe digest; rebuild it first",
+                    ));
+                }
+                if normalized(expected) != normalized(&report.recipe_sha256)
+                {
+                    return Err(AppError::Tool(format!(
+                        "environment recipe mismatch: expected {expected}, found {}",
+                        report.recipe_sha256
+                    )));
+                }
+            }
             if json
             {
                 print_json_report(&report)?;
@@ -2182,6 +2211,14 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             println!("environment: {}", report.environment_root);
             println!("ok: {}", report.ok);
+            if !report.recipe_sha256.is_empty()
+            {
+                println!("recipe: {}", report.recipe_sha256);
+            }
+            if let Some(version) = report.game_version.as_deref()
+            {
+                println!("game version: {version}");
+            }
             for path in &report.missing
             {
                 println!("missing: {path}");
