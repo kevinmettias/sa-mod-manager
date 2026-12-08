@@ -3,7 +3,9 @@
 This is the Phase 0 module inventory for the repo split: XVPE owns generic
 infrastructure and the product host; this repository retains only game,
 developer and publisher logic. It is a classification, not a committed file
-move. The licensing gate in `docs/plans/xvpe-migration.md` must close first.
+move. The full implementation plan is in `docs/plans/xvpe-migration-plan.md`;
+licensing is deferred for the private phase, while cross-repository access and
+the adapter contract are the current Gate 0 decisions.
 
 ## This repository keeps
 

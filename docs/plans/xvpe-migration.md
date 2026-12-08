@@ -21,7 +21,8 @@ moved into `src/platform/process.rs` and its local workspace member was removed.
 
 This is a repository split, not a four-crate rename. The product host is an
 XVPE application; this repository becomes an adapter library consumed by it.
-See `docs/plans/xvpe-boundary-inventory.md` for the module classification.
+See `docs/plans/xvpe-boundary-inventory.md` for the module classification and
+`docs/plans/xvpe-migration-plan.md` for the full phased implementation plan.
 
 ## Gates
 
