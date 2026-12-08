@@ -4917,7 +4917,8 @@ materialized snapshot before replacing the live source. A damaged snapshot is
 refused with live files untouched (tested).
 
 Game Research Harness artifact: `experiment [profile] [--output path] [--json]`
-(also available as **Export experiment record** in the Health tab)
+(also available as **Export experiment record** / **Verify experiment record**
+in the Health tab)
 writes one portable record tying together profile manifest identity, deployment
 mode, environment built/stale/isolation/recipe/game version, the bound save set
 with its active revision and capture provider (so runtime/emulator/input-lab

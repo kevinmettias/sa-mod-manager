@@ -393,6 +393,14 @@ impl SanAndreasModUi
                             manifest.stats.overlay_files,
                             human_bytes(manifest.stats.copied_bytes)
                         ));
+                        if !manifest.recipe_sha256.is_empty()
+                        {
+                            ui.weak(format!("recipe: {}", manifest.recipe_sha256));
+                        }
+                        if let Some(version) = manifest.game_version.as_deref()
+                        {
+                            ui.weak(format!("game version: {version}"));
+                        }
                     }
                     ui.weak(if status.write_isolated
                     {

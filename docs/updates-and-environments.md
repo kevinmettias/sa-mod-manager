@@ -365,8 +365,9 @@ sa-mod-manager environment delete vanilla-fixes --yes
   digest.
 - In the UI, the Play tab's **Environment** section builds, verifies, launches
   and deletes an isolated environment for the selected profile; it reports
-  whether the built environment is a full write barrier and shows live file
-  progress while a large copy or clone runs in the background.
+  whether the built environment is a full write barrier, shows its recipe
+  digest and game version, and reports live file progress while a large copy or
+  clone runs in the background.
 - The per-profile mode is stored as `deployment` in the profile's extra fields
   (`native`, `environment` or `vfs`). `environment mode <profile>
   [native|environment|vfs]` shows or sets it; Play follows it, building the

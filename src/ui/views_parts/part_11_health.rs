@@ -95,6 +95,15 @@ impl SanAndreasModUi
             {
                 self.export_experiment_record();
             }
+            if ui
+                .button("Verify experiment record")
+                .on_hover_text(
+                    "Compare a saved record with the environment currently on disk",
+                )
+                .clicked()
+            {
+                self.verify_experiment_record_from_ui();
+            }
         });
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();
