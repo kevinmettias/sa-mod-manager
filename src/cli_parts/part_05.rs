@@ -1821,10 +1821,12 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 return Ok(());
             }
             println!(
-                "save objects: {} total, {} byte(s) unreferenced, {} removed{}",
+                "save objects: {} total, {} byte(s) unreferenced, {} removed; orphan revision \
+                 directories removed: {}{}",
                 report.objects,
                 report.bytes,
                 report.removed,
+                report.orphan_revisions,
                 if report.dry_run { " (dry run)" } else { "" }
             );
             Ok(())

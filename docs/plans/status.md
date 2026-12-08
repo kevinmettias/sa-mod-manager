@@ -5038,6 +5038,11 @@ Support bundles include `experiment.json` (best-effort) alongside state,
 doctor, gate and environment, so a diagnosis carries the reproducibility
 digest. Test and README updated.
 
+`saves set gc` also collects revision directories with no index entry (an
+interrupted capture) once their newest file is older than a day, leaving fresh
+directories for a live writer; the report includes the orphan count. Tested
+with an aged orphan and an indexed revision.
+
 `gc` now sweeps atomic-write debris: `*.staging-*` files under the manager
 state older than the transient window are collected (fresh ones are left for a
 live writer), without following directory links. Tested with aged and fresh

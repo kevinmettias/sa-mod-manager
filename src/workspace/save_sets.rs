@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use std::time::{Duration, SystemTime};
 
 /// A save set is an independently managed save progression. It is deliberately
 /// not tied to a mod profile: several profiles may bind the same set, and one
@@ -1310,7 +1311,46 @@ pub(crate) struct SaveObjectGcReport
     pub(crate) objects: usize,
     pub(crate) bytes: u64,
     pub(crate) removed: usize,
+    /// Revision directories with no entry in the set index (for example a
+    /// capture interrupted before the index update).
+    #[serde(default)]
+    pub(crate) orphan_revisions: usize,
     pub(crate) dry_run: bool,
+}
+
+fn tree_bytes(path: &Path) -> u64
+{
+    return collect_files_recursive(path)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|file| fs::metadata(file).ok())
+        .map(|metadata| metadata.len())
+        .sum();
+}
+
+/// True when every file under `path` (or the directory itself when empty) is
+/// older than `age`. An in-progress capture has fresh files and is kept.
+fn tree_is_stale(path: &Path, age: Duration) -> bool
+{
+    let mut newest = None;
+    for file in collect_files_recursive(path).unwrap_or_default()
+    {
+        if let Ok(modified) = fs::metadata(&file).and_then(|metadata| metadata.modified())
+        {
+            newest = Some(newest.map_or(modified, |current: SystemTime| {
+                current.max(modified)
+            }));
+        }
+    }
+    let reference = newest.or_else(|| {
+        fs::metadata(path)
+            .and_then(|metadata| metadata.modified())
+            .ok()
+    });
+    return reference
+        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+        .map(|elapsed| elapsed >= age)
+        .unwrap_or(false);
 }
 
 /// Remove objects no revision references, moving them to the manager trash.
@@ -1320,6 +1360,8 @@ pub(crate) fn prune_save_objects(
 ) -> Result<SaveObjectGcReport, AppError>
 {
     let mut used = BTreeSet::new();
+    let mut orphan_revisions = Vec::new();
+    const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
     if let Ok(entries) = fs::read_dir(save_sets_root(game_root))
     {
         for entry in entries.flatten()
@@ -1337,14 +1379,35 @@ pub(crate) fn prune_save_objects(
             let Ok(index) = serde_json::from_str::<SaveSetIndex>(&text) else {
                 continue;
             };
-            for revision in index.revisions
+            let indexed: BTreeSet<String> = index
+                .revisions
+                .iter()
+                .map(|revision| revision.id.clone())
+                .collect();
+            for revision in &index.revisions
             {
-                for manifest in revision.roots
+                for manifest in &revision.roots
                 {
-                    for file in manifest.files
+                    for file in &manifest.files
                     {
                         // Object file names are `safe_name(sha256)`.
                         used.insert(safe_name(&file.sha256));
+                    }
+                }
+            }
+            // A revision directory without an index entry was written by an
+            // interrupted capture. Keep fresh ones for a live writer.
+            if let Ok(revision_dirs) = fs::read_dir(path.join("revisions"))
+            {
+                for revision_dir in revision_dirs.flatten()
+                {
+                    let revision_path = revision_dir.path();
+                    let name = revision_dir.file_name().to_string_lossy().to_string();
+                    if revision_path.is_dir()
+                        && !indexed.contains(&name)
+                        && tree_is_stale(&revision_path, ORPHAN_AGE)
+                    {
+                        orphan_revisions.push(revision_path);
                     }
                 }
             }
@@ -1377,6 +1440,11 @@ pub(crate) fn prune_save_objects(
             unused.push(path);
         }
     }
+    let orphan_bytes: u64 = orphan_revisions
+        .iter()
+        .map(|path| tree_bytes(path))
+        .sum();
+    bytes += orphan_bytes;
     let removed = if dry_run || unused.is_empty()
     {
         0
@@ -1386,10 +1454,21 @@ pub(crate) fn prune_save_objects(
         super::trash::move_paths_to_trash(game_root, "save-objects", &unused)?;
         unused.len()
     };
+    let orphan_revisions_removed = if dry_run || orphan_revisions.is_empty()
+    {
+        0
+    }
+    else
+    {
+        let count = orphan_revisions.len();
+        super::trash::move_paths_to_trash(game_root, "save-revisions", &orphan_revisions)?;
+        count
+    };
     return Ok(SaveObjectGcReport {
         objects,
         bytes,
         removed,
+        orphan_revisions: orphan_revisions_removed,
         dry_run,
     });
 }
@@ -1832,6 +1911,41 @@ mod tests
             fs::read(target.join("GTASAsf1.b")).expect("live save"),
             b"live save",
             "the save root is untouched"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn gc_moves_an_unindexed_old_revision_directory_to_trash()
+    {
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"one");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+        let orphan = revision_directory(&root, "main", "interrupted-capture");
+        fs::create_dir_all(orphan.join("roots").join("0")).expect("orphan dir");
+        let file = orphan.join("roots").join("0").join("GTASAsf9.b");
+        fs::write(&file, b"partial").expect("orphan file");
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .expect("open orphan")
+            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .expect("age orphan");
+        let indexed = read_save_set_index(&root, "main").expect("index").revisions[0]
+            .id
+            .clone();
+
+        let report = prune_save_objects(&root, false).expect("prune");
+        assert_eq!(report.orphan_revisions, 1);
+        assert!(!orphan.exists());
+        assert!(
+            revision_directory(&root, "main", &indexed).exists(),
+            "an indexed revision is never touched"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }

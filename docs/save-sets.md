@@ -33,7 +33,9 @@ carry a user milestone `label` and `tags` (`saves set label`). File content is
 stored once by SHA-256 in the shared object store, so identical saves across
 revisions and sets are deduplicated; a revision written by an older build keeps
 its `roots/` copies and is still materialized. `saves set gc [--dry-run]` moves
-unreferenced objects to the manager trash. Materializing a revision verifies
+unreferenced objects to the manager trash, and also moves revision directories
+that have no index entry (an interrupted capture) once their files are older
+than a day; fresh ones may belong to a live writer. Materializing a revision verifies
 every source object against its manifest hash *before* deleting or writing
 anything in the target root, so a corrupt or missing object refuses the restore
 with the live saves untouched. Labels are user-authored metadata for
