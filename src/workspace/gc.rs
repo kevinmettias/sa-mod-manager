@@ -366,7 +366,7 @@ fn journals_by_age(state: &Path) -> Result<Vec<(PathBuf, String, u64)>, AppError
             journals.push((modified, path, txid.to_string()));
         }
     }
-    journals.sort_by(|left, right| right.0.cmp(&left.0));
+    journals.sort_by_key(|entry| std::cmp::Reverse(entry.0));
     return Ok(journals
         .into_iter()
         .map(|(modified, path, txid)| (path, txid, to_unix(modified)))

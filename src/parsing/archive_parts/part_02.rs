@@ -5,7 +5,7 @@ impl ExtractBudget
     {
         return self.remaining_entries
             // atomic-ordering: allow: the budget counter is the shared state; it publishes no payload
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
                 value.checked_sub(1)
             })
             .map(|_| ())
@@ -16,7 +16,7 @@ impl ExtractBudget
     {
         return self.remaining_bytes
             // atomic-ordering: allow: the byte budget is only an atomic allowance counter
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
                 value.checked_sub(count)
             })
             .map(|_| ())
@@ -42,13 +42,13 @@ impl ExtractBudget
     {
         self.remaining_bytes
             // atomic-ordering: allow: charging adjusts only the budget counter, with no payload
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
                 Some(value.saturating_sub(bytes))
             })
             .ok();
         self.remaining_entries
             // atomic-ordering: allow: charging adjusts only the entry counter, with no payload
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
                 Some(value.saturating_sub(entries))
             })
             .ok();

@@ -4984,6 +4984,10 @@ and `pub fn run()`, while `src/main.rs` is a two-line binary wrapper. Integratio
 tests and future hosts can use the library entry point. All tests and the CLI
 smoke suite pass unchanged.
 
+The warning backlog is cleared: atomic `fetch_update` calls use `try_update`,
+UTF-16 decoding uses `as_chunks`, and the three descending sorts use
+`Reverse` keys. `cargo clippy --all-targets` is now zero-warning.
+
 Internal architecture is now guarded: `tests/architecture.rs` fails if engine
 modules (workspace/planning/parsing/model) import the UI or CLI, or if an
 extracted crate depends on the application. Documented in

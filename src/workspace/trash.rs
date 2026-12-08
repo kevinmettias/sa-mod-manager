@@ -211,7 +211,7 @@ pub(crate) fn list_trash(game_root: &Path) -> Result<Vec<TrashBatch>, AppError>
             bytes,
         });
     }
-    batches.sort_by(|left, right| right.created_unix.cmp(&left.created_unix));
+    batches.sort_by_key(|batch| std::cmp::Reverse(batch.created_unix));
     return Ok(batches);
 }
 

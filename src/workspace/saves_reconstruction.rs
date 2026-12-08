@@ -245,7 +245,7 @@ pub(crate) fn list_save_snapshots(backup_dir: &Path) -> Vec<SaveSnapshotSummary>
             })
         })
         .collect();
-    snapshots.sort_by(|left, right| right.created_unix.cmp(&left.created_unix));
+    snapshots.sort_by_key(|snapshot| std::cmp::Reverse(snapshot.created_unix));
     return snapshots;
 }
 
