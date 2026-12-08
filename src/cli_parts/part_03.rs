@@ -104,6 +104,7 @@ const COMMAND_USAGE_LINES: &[&str] = &[
     "  storefront search <query> [--nexus DOMAIN] [--limit N] [--json]   Search GitHub, or Nexus Mods with --nexus <game-domain>, as external package candidates (not verified installable; HTTPS only)",
     "  storefront resolve --github owner/repo|--nexus DOMAIN MOD-ID [--json]   Resolve a search result to release assets or the Nexus main file without downloading it",
     "  storefront fetch --github owner/repo [--asset NAME]|--nexus DOMAIN MOD-ID --output FILE [--json]   Download a resolved asset with size/hash verification when available; import remains a separate reviewed step",
+    "  runtime-hook --adapter NAME --pid N --save-root PATH... [--profile name] [--once] [--heartbeat-secs N]   Run the cooperative external game hook: heartbeat, capture requests into manager staging, no injection",
     "  dev-link <folder> --profile <name> --target <game-relative path> [--source <subpath>] [--id name] [--json]   Register a working folder as an in-place local package and add it to a profile (edits are picked up on the next run; nothing is copied to the library)",
     "  dev-status [profile] [--refresh] [--json]   List in-place packages (dev links, adopted folders) with current file counts, file-level drift since link and profile state; --refresh re-baselines after a deploy",
     "  dev-unlink <id> [--profile <name>] [--json]   Stop using a dev folder: remove it from one profile, or from every profile plus the local package/config (moved to trash; the source folder is never touched)",

@@ -94,7 +94,7 @@ what is unimplemented versus owner-dependent.
 |---|---|
 | Genuinely unavailable dependency | A published XVPE contract/backend for InputTrace, replay or emulation that does not pull in an application shell. Canonical `InputTrace` is in an app crate; the manager validates its wire shape instead. KWB and Nomos expose no runtime API to call (KWB's preview pattern informed the operation digest). |
 | Owner authorization | Representative gameplay sessions; live housekeeping mutations; USVFS licensing and the resulting write-isolation decision. |
-| Unimplemented functionality | Deeper catalog-backed storefront integration beyond local browsing, GitHub/Nexus search, resolution and verified fetch (downloaded artifacts still enter the normal review/import path); per-game runtime hooks (the manager-side protocol exists and is tested, but no game is instrumented yet); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
+| Unimplemented functionality | Deeper catalog-backed storefront integration beyond local browsing, GitHub/Nexus search, resolution and verified fetch (downloaded artifacts still enter the normal review/import path); in-game runtime instrumentation (a cooperative external `runtime-hook` companion now serves save-capture requests without injection); engine-modernization implementation (research scope is documented in `docs/plans/engine-modernization.md`). |
 | Deliberately deferred | RPF/VPP editing (OpenIV/tool territory); a full mission-attempt model (labelled revisions and experiment attempts exist); anti-cheat bypass or network blocking (refused by design). |
 
 Specific open items:
@@ -108,7 +108,9 @@ Specific open items:
   workspace-only and changing content-identity semantics is a data migration.
 - Input Lab/XVPE-native runtime execution needs those projects to expose a stable
   import surface; the manager validates the canonical InputTrace wire shape and
-  provides the manager-side runtime bridge for a hook to use.
+  provides both the runtime bridge and a cooperative external `runtime-hook`
+  companion for persistent save capture. In-game/machine-state instrumentation
+  remains unimplemented.
 - Engine modernization is research-scoped in `docs/plans/engine-modernization.md`;
   no renderer/engine replacement is claimed.
 
@@ -154,4 +156,5 @@ sa-mod-manager update apply <plan-id> --yes --operation <op-id>
 sa-mod-manager update rollback-batch <batch-id> --yes --operation <op-id>
 sa-mod-manager operation show <op-id>
 sa-mod-manager saves runtime status --json
+sa-mod-manager runtime-hook --adapter gta-sa --pid <pid> --save-root <path> --once
 ```

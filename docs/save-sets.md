@@ -232,8 +232,12 @@ supplied), and imports the staging tree as a `runtime` revision; `--active`
 makes it the set's active revision.
 
 The bridge contract is implemented and tested with simulated hook files. A
-shipping in-game hook is a per-game integration that needs the game running;
-the manager side does not pretend to have one.
+cooperative external companion is available as `runtime-hook`: started beside a
+game process with the adapter, PID, profile and one or more save roots, it writes
+the heartbeat manifest, processes capture requests into the manager-owned
+staging directory, copies the configured persistent save roots, hashes the tree
+and writes the response. It does not inject into or alter the game. In-game
+instrumentation or guest machine-state capture remains per-game work.
 
 In the UI, Health → **Save sets and sessions** can create a set from the current
 live saves, bind a set to the selected profile, capture live saves into the
