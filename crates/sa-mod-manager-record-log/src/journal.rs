@@ -1,0 +1,59 @@
+//! A typed journal file, written atomically as a whole record.
+
+use serde::{Serialize, de::DeserializeOwned};
+use std::path::PathBuf;
+
+use crate::JournalError;
+
+/// A typed journal file.
+pub struct Journal
+{
+    path: PathBuf,
+}
+
+impl Journal
+{
+    pub fn new(path: PathBuf) -> Self
+    {
+        return Self { path };
+    }
+
+    /// Read the record, or `None` when the journal does not exist yet.
+    pub fn read<T: DeserializeOwned>(
+        &self,
+        max_bytes: u64,
+    ) -> Result<Option<T>, JournalError>
+    {
+        if !self.path.is_file()
+        {
+            return Ok(None);
+        }
+        let length = std::fs::metadata(&self.path)
+            .map_err(JournalError::Io)?
+            .len();
+        if length > max_bytes
+        {
+            return Err(JournalError::Invalid(format!(
+                "journal {} is {length} bytes, above the {max_bytes}-byte cap",
+                self.path.display()
+            )));
+        }
+        let text = std::fs::read_to_string(&self.path).map_err(JournalError::Io)?;
+        let value = serde_json::from_str(&text)
+            .map_err(|err| JournalError::Invalid(err.to_string()))?;
+        return Ok(Some(value));
+    }
+
+    /// Write the whole record atomically, with a trailing newline.
+    pub fn write<T: Serialize>(&self, value: &T) -> Result<(), JournalError>
+    {
+        if let Some(parent) = self.path.parent()
+        {
+            std::fs::create_dir_all(parent).map_err(JournalError::Io)?;
+        }
+        let text = serde_json::to_string_pretty(value)
+            .map_err(|err| JournalError::Serialize(err.to_string()))?;
+        return sa_mod_manager_file_system::write_text_atomic(&self.path, &format!("{text}\n"))
+            .map_err(JournalError::Io);
+    }
+}

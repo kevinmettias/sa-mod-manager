@@ -5,34 +5,19 @@
 //! security checks (reparse-point rejection, which files count) stay in the
 //! caller, so the same identity rules can be used against any tree.
 
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 
+mod package_tree_manifest;
+mod tree_file;
+
+pub use package_tree_manifest::PackageTreeManifest;
+pub use tree_file::TreeFile;
+
 /// Read files in fixed-size chunks so a multi-gigabyte archive never lands in
 /// memory.
 const HASH_BUFFER_BYTES: usize = 64 * 1024;
-
-/// One file's stable identity inside a package tree.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TreeFile
-{
-    pub path: String,
-    pub size: u64,
-    pub sha256: String,
-}
-
-/// A deterministic manifest of every file under a package source. `tree_sha256`
-/// covers the relative path, size and content hash of each file in sorted order,
-/// so it changes when a file is added, removed, renamed, resized or edited.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PackageTreeManifest
-{
-    pub files: Vec<TreeFile>,
-    pub tree_sha256: String,
-    pub total_bytes: u64,
-}
 
 /// SHA-256 of a file, formatted as `sha256:<lowercase hex>`.
 pub fn sha256_file(path: &Path) -> std::io::Result<String>
