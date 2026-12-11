@@ -798,21 +798,14 @@ fn add_declared_metadata_constraints(
     {
         for dependency in &metadata.dependencies
         {
-            let dependency_loads_first = match dependency.kind.as_str()
-            {
-                "after" => true,
-                "before" => false,
-                _ => continue,
-            };
-            let matched = match_mods(matchable, &dependency.id);
-            let (before_id, after_id) = if dependency_loads_first
-            {
-                (dependency.id.clone(), entry.id.clone())
-            }
+            let Some(dependency_loads_first) = declared_dependency_order(&dependency.kind)
             else
             {
-                (entry.id.clone(), dependency.id.clone())
+                continue;
             };
+            let matched = match_mods(matchable, &dependency.id);
+            let (before_id, after_id) =
+                declared_pair(dependency_loads_first, &dependency.id, &entry.id);
             if matched.is_empty()
             {
                 reports.push(ConstraintReport {
@@ -831,14 +824,8 @@ fn add_declared_metadata_constraints(
             }
             for other in matched
             {
-                let (before, after) = if dependency_loads_first
-                {
-                    (other.clone(), entry.id.clone())
-                }
-                else
-                {
-                    (entry.id.clone(), other.clone())
-                };
+                let (before, after) =
+                    declared_pair(dependency_loads_first, &other, &entry.id);
                 let constraint = LoadOrderConstraint {
                     id: format!("{}:{}:{}:{}", metadata.format, entry.id, dependency.id, other),
                     before,
@@ -855,6 +842,27 @@ fn add_declared_metadata_constraints(
             }
         }
     }
+}
+
+/// Whether a declared `after`/`before` dependency puts the other mod first.
+fn declared_dependency_order(kind: &str) -> Option<bool>
+{
+    return match kind
+    {
+        "after" => Some(true),
+        "before" => Some(false),
+        _ => None,
+    };
+}
+
+/// The ordered pair for a declared dependency.
+fn declared_pair(loads_first: bool, other: &str, entry_id: &str) -> (String, String)
+{
+    if loads_first
+    {
+        return (other.to_string(), entry_id.to_string());
+    }
+    return (entry_id.to_string(), other.to_string());
 }
 
 fn add_catalog_constraints(

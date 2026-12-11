@@ -179,16 +179,9 @@ fn game_executable_path_for_variant_impl(
             }
             None => install.variants.iter().collect(),
         };
-        for candidate in &selected
+        if let Some(path) = first_existing_executable(&install_root, &selected)
         {
-            for name in &candidate.executables
-            {
-                let path = install_root.join(name);
-                if path.exists()
-                {
-                    return Ok(Some(path));
-                }
-            }
+            return Ok(Some(path));
         }
         if variant.is_some()
         {
@@ -199,15 +192,40 @@ fn game_executable_path_for_variant_impl(
             )));
         }
     }
-    for name in ["gta_sa.exe", "gta-sa.exe"]
+    return Ok(first_executable_named(
+        game_root,
+        &["gta_sa.exe".to_string(), "gta-sa.exe".to_string()],
+    ));
+}
+
+/// The first executable one of the candidate variants names under `root`.
+fn first_existing_executable(
+    root: &Path,
+    candidates: &[&GameVariant],
+) -> Option<PathBuf>
+{
+    for candidate in candidates
     {
-        let candidate = game_root.join(name);
-        if candidate.exists()
+        if let Some(path) = first_executable_named(root, &candidate.executables)
         {
-            return Ok(Some(candidate));
+            return Some(path);
         }
     }
-    return Ok(None);
+    return None;
+}
+
+/// The first of `names` that exists under `root`.
+fn first_executable_named(root: &Path, names: &[String]) -> Option<PathBuf>
+{
+    for name in names
+    {
+        let path = root.join(name);
+        if path.exists()
+        {
+            return Some(path);
+        }
+    }
+    return None;
 }
 
 /// Best-effort check for whether a process id is currently alive.

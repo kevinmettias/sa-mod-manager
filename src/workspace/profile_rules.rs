@@ -11,6 +11,16 @@ use super::load_order::{
 /// same matcher as catalog/readme/LOOT sources (id, display name, install
 /// roots), so a rule can name what the user sees in the manager. An empty
 /// match is reported rather than silently dropped.
+/// The report status for a rule whose two sides name the same mod.
+fn same_mod_status(before: &str, after: &str) -> &'static str
+{
+    if before == after
+    {
+        return LOAD_ORDER_STATUS_SAME_MOD;
+    }
+    return "";
+}
+
 pub(crate) fn add_profile_rule_constraints(
     rules: &[ProfileOrderRule],
     matchable: &[MatchableMod],
@@ -63,14 +73,7 @@ pub(crate) fn add_profile_rule_constraints(
                     evidence: evidence.clone(),
                     source: source.clone(),
                 };
-                let status = if before_id == after_id
-                {
-                    LOAD_ORDER_STATUS_SAME_MOD
-                }
-                else
-                {
-                    ""
-                };
+                let status = same_mod_status(before_id, after_id);
                 reports.push(report_for_constraint(&constraint, status));
                 constraints.push(constraint);
             }
