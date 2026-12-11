@@ -1,4 +1,11 @@
-﻿
+/// Fixture values: the ModLoader ordering under judgment is what these name.
+const FIRST_LOAD_ORDER: i32 = 100;
+const SECOND_LOAD_ORDER: i32 = 200;
+const THIRD_LOAD_ORDER: i32 = 300;
+const SAMPLE_ORDER_LEN: usize = 3;
+/// A CRLF check compares adjacent bytes.
+const PAIR_WINDOW: usize = 2;
+
     #[test]
     fn priority_solver_puts_proper_fixes_after_rosa()
     {
@@ -21,7 +28,7 @@
                 .expect("folder is present")
         };
         assert!(position("Proper Fixes") > position("RoSA Project Evolved"));
-        assert_eq!(order.len(), 3);
+        assert_eq!(order.len(), SAMPLE_ORDER_LEN);
     }
 
     #[test]
@@ -82,8 +89,8 @@
         write_profile_entries(
             &game_root,
             &[
-                test_profile_entry("late", TestModState::Enabled, 200, &late_config), // literal: allow test fixture value is the specimen under judgment
-                test_profile_entry("early", TestModState::Enabled, 100, &early_config), // literal: allow test fixture value is the specimen under judgment
+                test_profile_entry("late", TestModState::Enabled, SECOND_LOAD_ORDER, &late_config),
+                test_profile_entry("early", TestModState::Enabled, FIRST_LOAD_ORDER, &early_config),
             ],
         );
 
@@ -147,7 +154,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("one", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("one", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         materialize_profile_for_run_preflighted_with_force(&game_root, "default", true, false)
@@ -206,9 +213,9 @@
         write_profile_entries(
             &game_root,
             &[
-                test_profile_entry("on", TestModState::Enabled, 100, &on_config), // literal: allow test fixture value is the specimen under judgment
+                test_profile_entry("on", TestModState::Enabled, FIRST_LOAD_ORDER, &on_config),
                 // Disabled: its folder should be ignored, not materialized.
-                test_profile_entry("off", TestModState::Disabled, 200, &off_config), // literal: allow test fixture value is the specimen under judgment
+                test_profile_entry("off", TestModState::Disabled, SECOND_LOAD_ORDER, &off_config),
             ],
         );
         // A persistent install can leave a disabled mod's folder behind; that is
@@ -258,7 +265,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("on", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("on", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
         fs::create_dir_all(game_root.join("modloader").join("Carros \u{c7}")).expect("create fixture");
         let ini_path = game_root.join("modloader").join("modloader.ini");
@@ -273,7 +280,7 @@
         let bytes = fs::read(&ini_path).expect("read ini");
         let contains = |needle: &[u8]| bytes.windows(needle.len()).any(|window| window == needle);
         assert!(contains(b"Profile = Mine\r\n"), "keeps its CRLF lines: {}", String::from_utf8_lossy(&bytes));
-        assert!(!bytes.windows(2).any(|pair| pair[1] == b'\n' && pair[0] != b'\r'), "no bare LF");
+        assert!(!bytes.windows(PAIR_WINDOW).any(|pair| pair[1] == b'\n' && pair[0] != b'\r'), "no bare LF");
         assert!(contains(b"[Profiles.Mine.IgnoreMods]"), "{}", String::from_utf8_lossy(&bytes));
         assert!(contains(b"Carros \xC7"), "the name keeps its code page bytes");
         assert!(contains(b"[Profiles.SAMM_default.Priority]"), "{}", String::from_utf8_lossy(&bytes));
@@ -305,7 +312,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("off", TestModState::Disabled, 100, &off_config)],
+            &[test_profile_entry("off", TestModState::Disabled, FIRST_LOAD_ORDER, &off_config)],
         );
         fs::create_dir_all(game_root.join("modloader").join("off_mod")).expect("create fixture");
 
@@ -375,7 +382,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("cleo_only", TestModState::Enabled, 100, &config)], // literal: allow test fixture value is the specimen under judgment
+            &[test_profile_entry("cleo_only", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
@@ -421,7 +428,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         let error = materialize_profile_for_run(&game_root, "default")
@@ -493,7 +500,7 @@
         fs::write(&config, text.to_string()).expect("write fixture");
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         materialize_profile_for_run(&game_root, "default").expect("materialize the profile");
@@ -534,7 +541,7 @@
         );
         write_profile_entries(
             game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
         return config;
     }
@@ -549,8 +556,8 @@
         let game_root = test_root("run_winner_scope");
         let mut entries = Vec::new();
         for (id, load_order, files) in [
-            ("a", 100, vec![("x.dat", "from a"), ("only_a.dat", "only a")]),
-            ("b", 200, vec![("x.dat", "from b")]),
+            ("a", FIRST_LOAD_ORDER, vec![("x.dat", "from a"), ("only_a.dat", "only a")]),
+            ("b", SECOND_LOAD_ORDER, vec![("x.dat", "from b")]),
         ]
         {
             let source = game_root.join("sources").join(id);
@@ -577,7 +584,7 @@
         }
         // b loads last, so load order alone would also pick b for x.dat; put
         // a last to show the rule, not the order, decides the shared file.
-        entries[0].load_order = 300;
+        entries[0].load_order = THIRD_LOAD_ORDER;
         let mut extra = BTreeMap::new();
         extra.insert(
             "winners".to_string(),
@@ -619,8 +626,8 @@
             let game_root = test_root(&format!("run_winner_left_out_{label}"));
             let mut entries = Vec::new();
             for (id, load_order, state) in [
-                ("a", 100, Some(TestModState::Enabled)),
-                ("b", 200, b_state),
+                ("a", FIRST_LOAD_ORDER, Some(TestModState::Enabled)),
+                ("b", SECOND_LOAD_ORDER, b_state),
             ]
             {
                 let source = game_root.join("sources").join(id);
@@ -724,8 +731,8 @@
         let profile = ProfileJson {
             name: "default".to_string(),
             mods: vec![
-                test_profile_entry("b", TestModState::Enabled, 100, &b_config),
-                test_profile_entry("a", TestModState::Enabled, 200, &a_config),
+                test_profile_entry("b", TestModState::Enabled, FIRST_LOAD_ORDER, &b_config),
+                test_profile_entry("a", TestModState::Enabled, SECOND_LOAD_ORDER, &a_config),
             ],
             extra,
             ..Default::default()
@@ -874,7 +881,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         let first = materialize_profile_for_run(&game_root, "default").expect("first run");
@@ -902,8 +909,8 @@
         write_profile_entries(
             game_root,
             &[
-                test_profile_entry("first", TestModState::Enabled, 100, first_config), // literal: allow domain threshold is documented by the surrounding code
-                test_profile_entry("second", TestModState::Enabled, 200, second_config), // literal: allow domain threshold is documented by the surrounding code
+                test_profile_entry("first", TestModState::Enabled, FIRST_LOAD_ORDER, first_config),
+                test_profile_entry("second", TestModState::Enabled, SECOND_LOAD_ORDER, second_config),
             ],
         );
     }
