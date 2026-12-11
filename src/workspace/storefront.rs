@@ -8,6 +8,13 @@
 
 use crate::prelude::*;
 
+/// A search asks for at most this many results.
+const MAX_SEARCH_RESULTS: usize = 50;
+const SEARCH_TIMEOUT_SECS: u64 = 30;
+/// A catalog download may take ten minutes.
+const CATALOG_DOWNLOAD_TIMEOUT_SECS: u64 = 60 * 10;
+const COPY_BUFFER_BYTES: usize = 1024 * 1024;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct StorefrontEntry
 {
@@ -374,14 +381,14 @@ pub(crate) fn search_github_packages(
             "storefront search needs a non-empty query".to_string(),
         ));
     }
-    let limit = limit.clamp(1, 50);
+    let limit = limit.clamp(1, MAX_SEARCH_RESULTS);
     let url = format!(
         "https://api.github.com/search/repositories?q={}&per_page={limit}&sort=stars&order=desc",
         percent_encode(query)
     );
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout_connect(std::time::Duration::from_secs(SEARCH_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(SEARCH_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -488,14 +495,14 @@ pub(crate) fn search_nexus_packages(
             "Nexus search needs an API key; store one with `config nexus-key set` or the environment".to_string(),
         ));
     };
-    let limit = limit.clamp(1, 50);
+    let limit = limit.clamp(1, MAX_SEARCH_RESULTS);
     let url = format!(
         "https://api.nexusmods.com/v1/games/{domain}/mods/search.json?search={}&page=1",
         percent_encode(query)
     );
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout_connect(std::time::Duration::from_secs(SEARCH_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(SEARCH_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -740,8 +747,8 @@ fn download_to_file(
         unix_now()
     ));
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(60 * 10))
+        .timeout_connect(std::time::Duration::from_secs(SEARCH_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(CATALOG_DOWNLOAD_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -779,7 +786,7 @@ fn download_to_file(
         let mut writer = std::io::BufWriter::new(file);
         let mut hasher = sha2::Sha256::new();
         let mut bytes = 0u64;
-        let mut buffer = vec![0u8; 1024 * 1024];
+        let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
         loop
         {
             use std::io::Read;
@@ -1069,6 +1076,17 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the storefront response under judgment is what these name.
+    const SAMPLE_STARS: u64 = 5;
+    const SAMPLE_NEW_STARS: u64 = 6;
+    const SAMPLE_SIZE: u64 = 10;
+    const SAMPLE_NEXUS_MOD_ID: u64 = 2474;
+    const SAMPLE_DOWNLOADS: u64 = 123456;
+    const SAMPLE_SEARCH_LIMIT: usize = 10;
+    const SAMPLE_GITHUB_STARS: u64 = 42;
+    const SAMPLE_LARGER_STARS: u64 = 999;
+    const SAMPLE_ENTRY_COUNT: usize = 2;
+
     #[test]
     fn persists_and_merges_external_catalog_entries()
     {
@@ -1084,18 +1102,18 @@ mod tests
             url: "https://github.com/example/mod".to_string(),
             version: None,
             author: None,
-            stars: 5,
+            stars: SAMPLE_STARS,
             downloads: 0,
             updated_at: None,
             license: Some("MIT".to_string()),
         };
         save_external_catalog(&root, std::slice::from_ref(&entry)).expect("save");
         let mut changed = entry.clone();
-        changed.stars = 6;
+        changed.stars = SAMPLE_NEW_STARS;
         save_external_catalog(&root, &[changed]).expect("merge");
         let catalog = read_storefront_catalog(&root).expect("read");
         assert_eq!(catalog.entries.len(), 1);
-        assert_eq!(catalog.entries[0].stars, 6);
+        assert_eq!(catalog.entries[0].stars, SAMPLE_NEW_STARS);
         assert_eq!(catalog.entries[0].license.as_deref(), Some("MIT"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1106,7 +1124,7 @@ mod tests
         let one = [StorefrontAsset {
             name: "mod.zip".to_string(),
             url: "https://example.invalid/mod.zip".to_string(),
-            size: Some(10),
+            size: Some(SAMPLE_SIZE),
             sha256: None,
         }];
         assert_eq!(
@@ -1136,20 +1154,20 @@ mod tests
     {
         let value = serde_json::json!([
             {
-                "mod_id": 2474,
+                "mod_id": SAMPLE_NEXUS_MOD_ID,
                 "name": "Mod Loader",
                 "summary": "Load mods without replacing files",
                 "version": "0.3.7",
                 "author": "Link2012",
-                "downloads": 123456,
+                "downloads": SAMPLE_DOWNLOADS,
                 "updated_time": "2026-12-01T00:00:00Z"
             }
         ]);
-        let entries = parse_nexus_search(&value, "gtasanandreas", 10);
+        let entries = parse_nexus_search(&value, "gtasanandreas", SAMPLE_SEARCH_LIMIT);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].provider, "nexus");
         assert_eq!(entries[0].version.as_deref(), Some("0.3.7"));
-        assert_eq!(entries[0].downloads, 123456);
+        assert_eq!(entries[0].downloads, SAMPLE_DOWNLOADS);
         assert!(
             entries[0]
                 .url
@@ -1166,21 +1184,21 @@ mod tests
                     "full_name": "example/mod",
                     "description": "a mod repository",
                     "html_url": "https://github.com/example/mod",
-                    "stargazers_count": 42,
+                    "stargazers_count": SAMPLE_GITHUB_STARS,
                     "updated_at": "2026-12-01T00:00:00Z",
                     "license": {"spdx_id": "MIT"}
                 },
                 {
                     "full_name": "unsafe/http",
                     "html_url": "http://example.invalid/mod",
-                    "stargazers_count": 999
+                    "stargazers_count": SAMPLE_LARGER_STARS
                 }
             ]
         });
-        let entries = parse_github_search(&value, 10);
+        let entries = parse_github_search(&value, SAMPLE_SEARCH_LIMIT);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].name, "example/mod");
-        assert_eq!(entries[0].stars, 42);
+        assert_eq!(entries[0].stars, SAMPLE_GITHUB_STARS);
         assert_eq!(entries[0].license.as_deref(), Some("MIT"));
         assert!(entries[0].url.starts_with("https://"));
     }
@@ -1207,7 +1225,7 @@ mod tests
         fs::write(source.join("README.txt"), b"not a package").expect("readme");
 
         let report = browse_package_source(&game_root, &source, None).expect("browse");
-        assert_eq!(report.entries.len(), 2);
+        assert_eq!(report.entries.len(), SAMPLE_ENTRY_COUNT);
         assert_eq!(report.installable, 1);
         assert_eq!(report.refused, 1);
         let demo = report
