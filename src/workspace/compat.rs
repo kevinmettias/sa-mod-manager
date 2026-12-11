@@ -1,5 +1,37 @@
 use crate::prelude::*;
 
+/// A file is only a conflict when at least two providers claim it.
+const MIN_PROVIDERS_FOR_CONFLICT: usize = 2;
+/// How many differing files a finding lists before truncating evidence.
+const CONFLICT_EVIDENCE_LIMIT: usize = 5;
+/// How many archives a layer-order finding samples.
+const ARCHIVE_SAMPLE_LIMIT: usize = 3;
+/// ModLoader's highest priority number.
+const MAX_MODLOADER_PRIORITY: i32 = 100;
+
+/// Fixture values shared by the test modules: the profile data under judgment
+/// is what these name.
+#[cfg(test)]
+const SAMPLE_FILE_COUNT: usize = 2;
+#[cfg(test)]
+const SAMPLE_PAIR_COUNT: usize = 3;
+#[cfg(test)]
+const SAMPLE_SHARED: usize = 4;
+#[cfg(test)]
+const SAMPLE_UNDECIDED: usize = 3;
+#[cfg(test)]
+const SAMPLE_LOAD_ORDER: i32 = 100;
+#[cfg(test)]
+const SAMPLE_SECOND_LOAD_ORDER: i32 = 90;
+#[cfg(test)]
+const SAMPLE_FIRST_LOAD_ORDER: i32 = 10;
+#[cfg(test)]
+const SAMPLE_NEXT_LOAD_ORDER: i32 = 20;
+#[cfg(test)]
+const SAMPLE_FIRST_MATCHING_LINE: usize = 2;
+#[cfg(test)]
+const SAMPLE_NEXT_MATCHING_LINE: usize = 3;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct CompatFix
 {
@@ -234,7 +266,7 @@ pub(crate) fn apply_compat_fixes(
             };
             let state = state_directory(game_root);
             let mut overrides = read_modloader_overrides(&state, profile_name);
-            overrides.insert(above.to_string(), 100); // literal: allow max ModLoader priority
+            overrides.insert(above.to_string(), MAX_MODLOADER_PRIORITY);
             overrides.insert(below.to_string(), 1);
             write_modloader_overrides(&state, profile_name, &overrides)?;
             fixed.push(format!(
@@ -441,7 +473,7 @@ pub(crate) fn collect_profile_conflict_report(
     let mut conflicts = Vec::new();
     for entry in &index.entries
     {
-        if entry.providers.len() < 2
+        if entry.providers.len() < MIN_PROVIDERS_FOR_CONFLICT
         {
             continue;
         }
@@ -623,7 +655,7 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
     {
         let sample: Vec<String> = copied
             .iter()
-            .take(5)
+            .take(CONFLICT_EVIDENCE_LIMIT)
             .map(|conflict| match conflict.winner.as_str() {
                 "" => format!("{} (winner undecided)", conflict.target),
                 winner => format!("{} (winner {winner})", conflict.target),
@@ -643,7 +675,7 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
     {
         let sample: Vec<&str> = protected
             .iter()
-            .take(5)
+            .take(CONFLICT_EVIDENCE_LIMIT)
             .map(|conflict| conflict.target.as_str())
             .collect();
         warnings.push(format!(
@@ -1002,7 +1034,7 @@ pub(crate) fn collect_conflict_differences(
     let mut without_line_review = 0;
     for entry in &index.entries
     {
-        if entry.providers.len() < 2
+        if entry.providers.len() < MIN_PROVIDERS_FOR_CONFLICT
         {
             continue;
         }
@@ -1180,7 +1212,7 @@ fn bootstrap_collisions_from(per_mod: &[(String, Vec<String>)]) -> Vec<Bootstrap
     }
     let mut collisions: Vec<BootstrapCollision> = owners
         .into_values()
-        .filter(|(_, providers)| providers.len() >= 2)
+        .filter(|(_, providers)| providers.len() >= MIN_PROVIDERS_FOR_CONFLICT)
         .map(|(target, providers)| BootstrapCollision {
             target,
             providers,
@@ -1251,7 +1283,7 @@ fn manual_step_collisions_from(mods: &[(String, &[ManualPayload])]) -> Vec<Manua
     }
     let mut collisions: Vec<ManualStepCollision> = owners
         .into_values()
-        .filter(|(_, ids)| ids.len() >= 2)
+        .filter(|(_, ids)| ids.len() >= MIN_PROVIDERS_FOR_CONFLICT)
         .map(|(path, ids)| ManualStepCollision {
             path,
             providers: ids.into_iter().collect(),
@@ -1521,7 +1553,7 @@ fn manual_step_targets_from(
     }
     let mut shared: Vec<ManualStepTarget> = owners
         .into_values()
-        .filter(|(_, ids)| include_single_provider || ids.len() >= 2)
+        .filter(|(_, ids)| include_single_provider || ids.len() >= MIN_PROVIDERS_FOR_CONFLICT)
         .map(|(target, ids)| ManualStepTarget {
             target,
             providers: ids.into_iter().collect(),
@@ -2102,7 +2134,7 @@ pub(crate) fn collect_saints_row_warnings(
     {
         archives.sort();
         archives.dedup();
-        let sample: Vec<String> = archives.iter().take(3).cloned().collect();
+        let sample: Vec<String> = archives.iter().take(ARCHIVE_SAMPLE_LIMIT).cloned().collect();
         warnings.push(format!(
             "{} vanilla .vpp_pc archive(s) are replaced wholesale ({}); each is backed up first and changes are all-or-nothing",
             archives.len(),
@@ -2218,7 +2250,7 @@ pub(crate) fn collect_gta_v_warnings(
     let layered = layered_overlay_conflicts(&targets);
     if !layered.is_empty()
     {
-        let sample: Vec<String> = layered.iter().take(3).cloned().collect();
+        let sample: Vec<String> = layered.iter().take(ARCHIVE_SAMPLE_LIMIT).cloned().collect();
         warnings.push(format!(
             "{} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {})",
             layered.len(),
@@ -2341,7 +2373,7 @@ pub(crate) fn collect_gta_iv_warnings(
     let layered = layered_overlay_conflicts(&targets);
     if !layered.is_empty()
     {
-        let sample: Vec<String> = layered.iter().take(3).cloned().collect();
+        let sample: Vec<String> = layered.iter().take(ARCHIVE_SAMPLE_LIMIT).cloned().collect();
         warnings.push(format!(
             "{} file(s) exist both in the base tree and under update/; the update/ overlay wins at runtime (examples: {})",
             layered.len(),
@@ -2560,6 +2592,7 @@ mod tests
 {
     use super::*;
 
+
     #[test]
     fn shared_external_tool_paths_are_reported_as_collisions()
     {
@@ -2659,7 +2692,7 @@ mod tests
             ("solo".to_string(), vec!["d3d9.dll".to_string()]),
         ];
         let mut collisions = bootstrap_collisions_from(&per_mod);
-        assert_eq!(collisions.len(), 2, "a single-provider file is not a collision");
+        assert_eq!(collisions.len(), SAMPLE_FILE_COUNT, "a single-provider file is not a collision");
         assert_eq!(collisions[0].target, "vorbisFile.dll");
         assert_eq!(
             collisions[0].providers,
@@ -2816,7 +2849,7 @@ mod tests
             "new",
         );
 
-        assert_eq!(differences.len(), 2);
+        assert_eq!(differences.len(), SAMPLE_FILE_COUNT);
         assert_eq!(differences[0].role, "winner");
         assert_eq!(differences[0].mod_id, "new");
         let loser = &differences[1];
@@ -2859,14 +2892,14 @@ mod tests
             conflict("", &["a", "b"]),
         ]);
 
-        assert_eq!(summary.len(), 2);
+        assert_eq!(summary.len(), SAMPLE_FILE_COUNT);
         // The mod that only loses sorts first: it is the ordering candidate.
         assert_eq!(summary[0].mod_id, "b");
         assert_eq!(summary[0].wins, 0);
-        assert_eq!(summary[0].losses, 2);
+        assert_eq!(summary[0].losses, SAMPLE_FILE_COUNT);
         assert_eq!(summary[0].undecided, 1);
         assert_eq!(summary[1].mod_id, "a");
-        assert_eq!(summary[1].wins, 2);
+        assert_eq!(summary[1].wins, SAMPLE_FILE_COUNT);
         assert_eq!(summary[1].losses, 0);
         assert_eq!(summary[1].undecided, 1);
 
@@ -2876,10 +2909,10 @@ mod tests
             conflict("c", &["a", "b", "c"]),
             conflict("", &["a", "b"]),
         ]);
-        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs.len(), SAMPLE_PAIR_COUNT);
         assert_eq!(pairs[0].winner, "a");
         assert_eq!(pairs[0].loser, "b");
-        assert_eq!(pairs[0].files, 2);
+        assert_eq!(pairs[0].files, SAMPLE_FILE_COUNT);
         assert_eq!(pairs[1].winner, "c");
         assert_eq!(pairs[1].loser, "a");
         assert_eq!(pairs[1].files, 1);
@@ -2892,7 +2925,7 @@ mod tests
             overridden("b", &["a", "b"]),
         ]);
         assert_eq!(pairs.len(), 1);
-        assert_eq!(pairs[0].files, 2);
+        assert_eq!(pairs[0].files, SAMPLE_FILE_COUNT);
         let summary = summarize_conflicts(&[overridden("b", &["a", "b"])]);
         assert_eq!(summary[0].mod_id, "a");
         assert_eq!(summary[0].losses, 1);
@@ -2905,8 +2938,8 @@ mod tests
     {
         let report = StepSuggestionReport {
             profile: "p".to_string(),
-            shared: 4,
-            undecided: 3,
+            shared: SAMPLE_SHARED,
+            undecided: SAMPLE_UNDECIDED,
             suggestions: vec![
                 StepSuggestion {
                     target: "update/update.rpf::one".to_string(),
@@ -2926,12 +2959,12 @@ mod tests
             ],
         };
         let summary = summarize_step_suggestions(&report);
-        assert_eq!(summary.shared, 4);
+        assert_eq!(summary.shared, SAMPLE_SHARED);
         assert_eq!(summary.decided, 1);
-        assert_eq!(summary.undecided, 3);
-        assert_eq!(summary.suggested_providers.len(), 2);
+        assert_eq!(summary.undecided, SAMPLE_UNDECIDED);
+        assert_eq!(summary.suggested_providers.len(), SAMPLE_FILE_COUNT);
         assert_eq!(summary.suggested_providers[0].mod_id, "b");
-        assert_eq!(summary.suggested_providers[0].targets, 2);
+        assert_eq!(summary.suggested_providers[0].targets, SAMPLE_FILE_COUNT);
         assert_eq!(summary.suggested_providers[1].mod_id, "c");
         assert_eq!(summary.suggested_providers[1].targets, 1);
     }
@@ -3039,7 +3072,7 @@ mod tests
             "new",
         );
 
-        assert_eq!(differences.len(), 2);
+        assert_eq!(differences.len(), SAMPLE_FILE_COUNT);
         let loser = &differences[1];
         assert_eq!(loser.comparison, "identical");
         assert!(loser.winner_lines.is_empty());
@@ -3398,8 +3431,8 @@ mod tests
             "version": 1,
             "name": "p",
             "mods": [
-                {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": 100, "config": "immersive/mod.json"},
-                {"id": "rosa_evolved_june", "enabled": true, "load_order": 90, "config": "rosa/mod.json"}
+                {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": SAMPLE_LOAD_ORDER, "config": "immersive/mod.json"},
+                {"id": "rosa_evolved_june", "enabled": true, "load_order": SAMPLE_SECOND_LOAD_ORDER, "config": "rosa/mod.json"}
             ]
         });
         fs::write(
@@ -3475,7 +3508,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": 100 * (index + 1),
+                "load_order": SAMPLE_LOAD_ORDER * (index as i32 + 1),
                 "config": config.display().to_string()
             }));
         }
@@ -3590,8 +3623,8 @@ mod tests
                 "version": 1,
                 "name": "p",
                 "mods": [
-                    {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": 100, "config": "immersive/mod.json"},
-                    {"id": "rosa_evolved_june", "enabled": true, "load_order": 90, "config": "rosa/mod.json"}
+                    {"id": "immersive_weapons_pack-1", "enabled": true, "load_order": SAMPLE_LOAD_ORDER, "config": "immersive/mod.json"},
+                    {"id": "rosa_evolved_june", "enabled": true, "load_order": SAMPLE_SECOND_LOAD_ORDER, "config": "rosa/mod.json"}
                 ]
             }))
             .expect("serialize"),
@@ -3681,7 +3714,7 @@ mod tests
                     serde_json::json!({
                         "id": id,
                         "enabled": true,
-                        "load_order": 100,
+                        "load_order": SAMPLE_LOAD_ORDER,
                         "config": format!("{id}/mod.json"),
                     })
                 })
@@ -4208,13 +4241,13 @@ mod patch_template_tests
                 comparison: "text".to_string(),
                 winner_lines: vec![
                     LineAt {
-                        line: 2,
+                        line: SAMPLE_FIRST_MATCHING_LINE,
                         text: "APC 13000 4.5".to_string(),
                         section: None,
                         ambiguous_key: false,
                     },
                     LineAt {
-                        line: 3,
+                        line: SAMPLE_NEXT_MATCHING_LINE,
                         text: "Volume=0.5".to_string(),
                         section: Some("Handling".to_string()),
                         ambiguous_key: false,
@@ -4222,13 +4255,13 @@ mod patch_template_tests
                 ],
                 loser_lines: vec![
                     LineAt {
-                        line: 2,
+                        line: SAMPLE_FIRST_MATCHING_LINE,
                         text: "APC 13000 2.5".to_string(),
                         section: None,
                         ambiguous_key: false,
                     },
                     LineAt {
-                        line: 3,
+                        line: SAMPLE_NEXT_MATCHING_LINE,
                         text: "Volume=0.8".to_string(),
                         section: Some("Handling".to_string()),
                         ambiguous_key: false,
@@ -4240,7 +4273,7 @@ mod patch_template_tests
         let operations = document["patches"]["data/x.dat"]
             .as_array()
             .expect("operations array");
-        assert_eq!(operations.len(), 2);
+        assert_eq!(operations.len(), SAMPLE_FILE_COUNT);
         assert!(operations.iter().any(|operation| {
             operation["key"] == "APC" && operation["value"] == "13000 2.5"
         }));
@@ -4437,7 +4470,7 @@ mod manual_step_target_tests
         let shared = manual_step_targets_from(&per_mod, false);
         assert_eq!(shared.len(), 1);
         let everything = manual_step_targets_from(&per_mod, true);
-        assert_eq!(everything.len(), 2);
+        assert_eq!(everything.len(), SAMPLE_FILE_COUNT);
         assert_eq!(shared.len(), 1);
         assert_eq!(
             shared[0].providers,
@@ -4497,8 +4530,8 @@ mod manual_step_target_tests
             "version": 1,
             "name": "p",
             "mods": [
-                {"id": "alpha", "enabled": true, "load_order": 10, "config": configs[0].display().to_string()},
-                {"id": "beta", "enabled": true, "load_order": 20, "config": configs[1].display().to_string()},
+                {"id": "alpha", "enabled": true, "load_order": SAMPLE_FIRST_LOAD_ORDER, "config": configs[0].display().to_string()},
+                {"id": "beta", "enabled": true, "load_order": SAMPLE_NEXT_LOAD_ORDER, "config": configs[1].display().to_string()},
             ]
         });
         let profiles = state_directory(&root).join("profiles");
@@ -4645,9 +4678,9 @@ mod shadowed_mod_tests
         let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None);
         assert_eq!(shadowed.len(), 1, "only `old` wins nothing: {shadowed:?}");
         assert_eq!(shadowed[0].mod_id, "old");
-        assert_eq!(shadowed[0].provided, 2, "documentation does not count");
+        assert_eq!(shadowed[0].provided, SAMPLE_FILE_COUNT, "documentation does not count");
         assert_eq!(shadowed[0].winner, "new");
-        assert_eq!(shadowed[0].won_by_winner, 2);
+        assert_eq!(shadowed[0].won_by_winner, SAMPLE_FILE_COUNT);
     }
 
     #[test]
