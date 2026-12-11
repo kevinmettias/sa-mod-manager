@@ -2,7 +2,6 @@ use crate::prelude::*;
 
 /// A managed profile folder is named `<prefix>_<profile>`; the prefix is five
 /// bytes and the path has a root plus one component.
-const MIN_PROFILE_PARTS: usize = 2;
 const MANAGED_PREFIX_BYTES: usize = 5;
 
 /// Stale manager-owned `[Profiles.SAMM_*]` sections and an active profile that
@@ -31,7 +30,7 @@ fn managed_section(line: &str) -> Option<&str>
     {
         return None;
     }
-    return Some(&profile[MANAGED_PREFIX_BYTES..]);
+    return Some(profile);
 }
 
 /// The profile a `Profile = samm_<name>` line activates.
@@ -76,11 +75,12 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
     for line in text.lines()
     {
         let trimmed = line.trim();
-        if let Some(profile) = managed_section(trimmed)
+        if let Some(section) = managed_section(trimmed)
         {
+            let profile = &section[MANAGED_PREFIX_BYTES..];
             if !existing.contains(profile)
             {
-                removed.insert(profile.to_string());
+                removed.insert(section.to_string());
                 skipping = true;
                 continue;
             }
