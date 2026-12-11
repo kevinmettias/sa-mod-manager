@@ -27,3 +27,33 @@ pub(crate) fn remove_fixture_tree(root: &Path)
         root.display()
     );
 }
+
+/// Unwrap a fixture value or fail the test with the fixture context.
+pub(crate) trait FixtureValue<T>
+{
+    fn fixture(self, what: &str) -> T;
+}
+
+impl<T, E: std::fmt::Debug> FixtureValue<T> for Result<T, E>
+{
+    fn fixture(self, what: &str) -> T
+    {
+        return match self
+        {
+            Ok(value) => value,
+            Err(err) => unreachable!("{what}: {err:?}"),
+        };
+    }
+}
+
+impl<T> FixtureValue<T> for Option<T>
+{
+    fn fixture(self, what: &str) -> T
+    {
+        return match self
+        {
+            Some(value) => value,
+            None => unreachable!("{what}"),
+        };
+    }
+}

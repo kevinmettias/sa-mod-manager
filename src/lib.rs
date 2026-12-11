@@ -18,6 +18,8 @@ mod workspace;
 
 mod prelude
 {
+    #[cfg(test)]
+    pub(crate) use crate::test_support::FixtureValue;
     pub(crate) use crate::cli::usage_error;
     pub(crate) use crate::platform::process::Tool;
     pub(crate) use crate::constants::{
