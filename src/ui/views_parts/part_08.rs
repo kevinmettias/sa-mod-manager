@@ -56,6 +56,12 @@ fn mod_details_analysis_notes(ui: &mut egui::Ui, notes: &[String])
         });
 }
 
+struct StepChoice
+{
+    provider: Option<String>,
+    cleared: bool,
+}
+
 impl SanAndreasModUi
 {
     /// The per-mod info window (MO2's Mod Info dialog): Files / Conflicts / Install
@@ -884,8 +890,9 @@ impl SanAndreasModUi
                             format!(" (also: {})", others.join(", "))
                         };
                         ui.monospace(format!("{}{also}{decision}", target.target));
-                        let (provider, cleared) =
-                            Self::mod_details_step_choice_row(ui, target);
+                        let choice = Self::mod_details_step_choice_row(ui, target);
+                        let provider = choice.provider;
+                        let cleared = choice.cleared;
                         if provider.is_some()
                         {
                             apply_click =
@@ -918,13 +925,13 @@ impl SanAndreasModUi
     fn mod_details_step_choice_row(
         ui: &mut egui::Ui,
         target: &ManualStepTarget,
-    ) -> (Option<String>, bool)
+    ) -> StepChoice
     {
         // Only a target several mods write can have a choice; a
         // single-provider row is information, not a conflict.
         if target.providers.len() < 2
         {
-            return (None, false);
+            return StepChoice { provider: None, cleared: false };
         }
         let mut provider_clicked: Option<String> = None;
         let mut clear_clicked = false;
@@ -952,7 +959,7 @@ impl SanAndreasModUi
                 }
             }
         });
-        return (provider_clicked, clear_clicked);
+        return StepChoice { provider: provider_clicked, cleared: clear_clicked };
     }
 
     /// The mod's content targets in the selected profile: tick any to build a
