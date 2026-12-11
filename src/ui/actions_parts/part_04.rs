@@ -51,9 +51,9 @@ impl SanAndreasModUi
             Ok(path) => {
                 self.last_error = None;
                 self.status = format!("approved review for {mod_id}");
-                self.analysis_summary = Some(format!(
+                self.summaries.analysis = Some(format!(
                     "{}; review approved ({})",
-                    self.analysis_summary.take().unwrap_or_default(),
+                    self.summaries.analysis.take().unwrap_or_default(),
                     path.display()
                 ));
                 self.refresh();
@@ -69,7 +69,7 @@ impl SanAndreasModUi
             Ok(report) => self.after_analysis_success(report),
             Err(err) => {
                 self.readme_proposals.clear();
-                self.analysis_summary = None;
+                self.summaries.analysis = None;
                 self.record_error(err);
             }
         }
@@ -86,7 +86,7 @@ impl SanAndreasModUi
         {
             format!(", {} nested archives", report.nested.len())
         };
-        self.analysis_summary = Some(format!(
+        self.summaries.analysis = Some(format!(
             "{} entries, {} install candidates, {} readmes, {} readme proposals, {} risks{}",
             report.entries.len(),
             report.install_candidates.len(),

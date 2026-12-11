@@ -281,7 +281,7 @@ impl SanAndreasModUi
             self.request_native_managed_launch(ctx, save_set);
             return;
         }
-        let activate = self.activate_profile;
+        let activate = self.profile_panel.activate;
         let force = self.force_preflight;
         let variant = self.inputs.variant.trim().to_string();
         // Materialize (extract + copy) can be slow; run it off the UI thread.

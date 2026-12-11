@@ -95,7 +95,7 @@ impl SanAndreasModUi
         {
             self.reconstruct_from_save_input();
         }
-        if let Some(summary) = self.reconstruction_summary.clone()
+        if let Some(summary) = self.summaries.reconstruction.clone()
         {
             ui.monospace(summary);
         }

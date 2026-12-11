@@ -344,65 +344,35 @@ pub(super) struct SanAndreasModUi
     pub(super) recovery_focus_applied: bool,
     pub(super) last_pending_watch: Instant,
     pub(super) readme_proposals: Vec<ReadmeProposal>,
-    pub(super) analysis_summary: Option<String>,
+    /// One-line results for the panels that report an outcome.
+    pub(super) summaries: PanelSummaries,
     pub(super) mod_root_edits: BTreeMap<String, ModInstallRootJson>,
     pub(super) telemetry: TelemetrySummary,
     pub(super) telemetry_search: String,
     pub(super) last_error: Option<String>,
-    /// Last Steam launch-prompt install/status message shown on the Game page.
-    pub(super) steam_intercept_summary: Option<String>,
     pub(super) pending_confirm: Option<PendingConfirm>,
-    /// A built update plan awaiting the review modal's Apply.
-    pub(super) pending_update_plan: Option<UpdatePlan>,
-    pub(super) pending_update_title: String,
+    /// Update checks, the review modal's plan, and rollback batches.
+    pub(super) update: UpdatePanelState,
     /// The selected profile's copy-on-write environment status, cached by
     /// profile name so it is read on tab entry and after each build.
     pub(super) environment: Option<(String, CowStatus)>,
-    pub(super) env_verify_summary: Option<String>,
     /// Live file progress for an environment build or rebuild in the worker.
     pub(super) environment_progress:
         Option<std::sync::Arc<std::sync::Mutex<Option<CowBuildProgress>>>>,
-    /// Captured versions to keep per mod when pruning update state.
-    pub(super) update_keep_versions: usize,
-    /// Editable update-check settings; written to the user config and applied on
-    /// the next manager start.
-    pub(super) update_scope_choice: String,
-    pub(super) update_on_start_choice: bool,
-    pub(super) update_interval_choice: u64,
-    pub(super) update_stop_on_error_choice: bool,
     /// Nexus API key entered in the Health tab; cleared after a successful save.
     pub(super) nexus_key_input: String,
-    /// Live download/import progress for an update apply running in the worker.
-    pub(super) update_progress:
-        Option<std::sync::Arc<std::sync::Mutex<Option<UpdateApplyProgress>>>>,
-    /// The last check result per mod, for the Health tab's library-wide view.
-    pub(super) update_status: Option<BTreeMap<String, UpdateCheckItem>>,
-    /// The newest update batch, offered as a one-click rollback.
-    pub(super) last_update_batch: Option<UpdateBatch>,
-    /// Recent batches, newest first, for per-batch rollback.
-    pub(super) update_batches: Vec<UpdateBatch>,
-    /// When the last update check was started, for the configured interval.
-    pub(super) last_update_check: Option<Instant>,
-    pub(super) auto_update_check_started: bool,
-    /// A managed environment launch awaiting confirmation.
-    pub(super) pending_managed_launch: Option<ManagedLaunchRequest>,
+    /// Managed and VFS launches: the pending request, the off-thread runs, and
+    /// the last outcome.
+    pub(super) launch: LaunchState,
     /// First-use choice for a profile whose default vault does not exist yet.
     pub(super) pending_vault_choice: Option<PendingVaultChoice>,
     /// Save sets, sessions, policy and the selected launch set.
     pub(super) save_panel: SavePanelState,
-    /// A managed environment launch running off the UI thread.
-    pub(super) managed_launch:
-        Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
-    /// A VFS launch running off the UI thread (it blocks until the game exits).
-    pub(super) vfs_launch:
-        Option<std::sync::mpsc::Receiver<Result<VfsLaunchReport, AppError>>>,
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,
     /// Allow this launch to use a cloud-synced save root.
     pub(super) allow_cloud: bool,
-    /// The most recent managed-launch outcome, for the status bar.
-    pub(super) last_managed_launch: Option<String>,
     /// The last completion-gate measurement for the selected profile.
     pub(super) completion_gate: Option<CompletionGateReport>,
     pub(super) task: Option<BackgroundTask>,
@@ -412,7 +382,7 @@ pub(super) struct SanAndreasModUi
 
     /// In-progress per-profile install-root target edits, keyed by
     /// `<mod-id>#<root-source>` (mirrors `mod_root_edits`).
-    pub(super) profile_root_target_edits: BTreeMap<String, String>,
+    pub(super) profile_panel: ProfilePanelState,
     /// Cached content/conflict index and active filter state for the selected profile.
     pub(super) content: UiContentView,
     /// ModLoader's own per-folder priorities, read alongside a content scan.
@@ -433,27 +403,17 @@ pub(super) struct SanAndreasModUi
     pub(super) doctor_show_suppressed: bool,
     /// Dependency id awaiting a second click before an explicit fetch.
     pub(super) pending_fetch: Option<String>,
-    /// Last preflight result, shown in the Play panel.
-    pub(super) preflight_summary: Option<String>,
     /// Whether that result blocked the run (drives the summary's colour).
     pub(super) preflight_blocked: bool,
-    /// Last save-reconstruction result, shown in the Saves panel.
-    pub(super) reconstruction_summary: Option<String>,
     /// Last preset diff preview for the Play panel's remix form.
     pub(super) preset_diff: Option<PresetProfileDifference>,
     /// The profile's key=value configs, loaded on request by the remix form.
-    pub(super) profile_configs: Option<Vec<ProfileConfig>>,
     /// The selected profile's per-mod conflict report (pairs and shared
     /// external-tool targets), loaded on request by the center panel's order
     /// tools (never recomputed per frame).
     pub(super) conflict_report: Option<ModConflictReport>,
-    /// Last baseline create/diff result, shown in Health.
-    pub(super) baseline_summary: Option<String>,
-    /// Last plan-run preview, shown in the Play panel.
-    pub(super) run_plan_summary: Option<String>,
     /// Whether the next UI launch writes the managed ModLoader profile into
     /// `modloader.ini` (equivalent to `prepare-run --activate`).
-    pub(super) activate_profile: bool,
     /// Run even when preflight finds blockers; each override is journaled
     /// (equivalent to `prepare-run --force`).
     pub(super) force_preflight: bool,
@@ -479,10 +439,6 @@ pub(super) struct SanAndreasModUi
     /// Provider presentation metadata (hosted/local names, summaries, pictures).
     pub(super) display_records: BTreeMap<String, ModDisplayRecord>,
     pub(super) thumbnails: ThumbnailCache,
-    /// Edit buffers for the selected profile's display title/description.
-    pub(super) profile_title_edit: String,
-    pub(super) profile_description_edit: String,
-    pub(super) profile_display_loaded_for: String,
     /// Per-profile ModLoader priority overrides (folder → priority; 0 = disabled
     /// in ModLoader), applied to modloader.ini on demand.
     pub(super) modloader_overrides: BTreeMap<String, i32>,
@@ -503,6 +459,88 @@ pub(super) struct SanAndreasModUi
     pub(super) mod_info: Option<ModDetailsView>,
     window_size: [f32; 2], // literal: allow UI tuning threshold is local to this control
     prefs_signature: String,
+}
+
+/// Managed and VFS launches: a request awaiting confirmation, the off-thread
+/// receivers, and the last managed-launch outcome shown in the status bar.
+pub(super) struct LaunchState
+{
+    /// A managed environment launch awaiting confirmation.
+    pub(super) pending_managed: Option<ManagedLaunchRequest>,
+    /// A managed environment launch running off the UI thread.
+    pub(super) managed: Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
+    /// A VFS launch running off the UI thread (it blocks until the game exits).
+    pub(super) vfs: Option<std::sync::mpsc::Receiver<Result<VfsLaunchReport, AppError>>>,
+    /// The most recent managed-launch outcome, for the status bar.
+    pub(super) last_outcome: Option<String>,
+}
+
+/// Profile-editing state that is not the active selection itself: the
+/// per-profile install-root target edits, the profile's configs for the remix
+/// form, whether the next launch activates the profile, and the display
+/// title/description edit buffers.
+pub(super) struct ProfilePanelState
+{
+    /// In-progress per-profile install-root target edits, keyed by
+    /// `<mod-id>#<root-source>` (mirrors `mod_root_edits`).
+    pub(super) root_target_edits: BTreeMap<String, String>,
+    /// The profile's key=value configs, loaded on request by the remix form.
+    pub(super) configs: Option<Vec<ProfileConfig>>,
+    /// Whether the next UI launch writes the managed ModLoader profile into
+    /// `modloader.ini` (equivalent to `prepare-run --activate`).
+    pub(super) activate: bool,
+    /// Edit buffers for the selected profile's display title/description.
+    pub(super) title_edit: String,
+    pub(super) description_edit: String,
+    pub(super) display_loaded_for: String,
+}
+
+/// The one-line outcome each panel shows: analysis, the Steam launch prompt,
+/// environment verification, preflight, save reconstruction, baseline, and the
+/// plan-run preview.
+pub(super) struct PanelSummaries
+{
+    pub(super) analysis: Option<String>,
+    /// Last Steam launch-prompt install/status message shown on the Game page.
+    pub(super) steam_intercept: Option<String>,
+    pub(super) environment_verify: Option<String>,
+    /// Last preflight result, shown in the Play panel.
+    pub(super) preflight: Option<String>,
+    /// Last save-reconstruction result, shown in the Saves panel.
+    pub(super) reconstruction: Option<String>,
+    /// Last baseline create/diff result, shown in Health.
+    pub(super) baseline: Option<String>,
+    /// Last plan-run preview, shown in the Play panel.
+    pub(super) run_plan: Option<String>,
+}
+
+/// Update-check settings and results: the editable policy choices, the review
+/// modal's built plan, the live apply progress, the per-mod check status, and
+/// the rollback batches.
+pub(super) struct UpdatePanelState
+{
+    /// A built update plan awaiting the review modal's Apply.
+    pub(super) plan: Option<UpdatePlan>,
+    pub(super) plan_title: String,
+    /// Captured versions to keep per mod when pruning update state.
+    pub(super) keep_versions: usize,
+    /// Editable update-check settings; written to the user config and applied on
+    /// the next manager start.
+    pub(super) scope: String,
+    pub(super) on_start: bool,
+    pub(super) interval_minutes: u64,
+    pub(super) stop_on_error: bool,
+    /// Live download/import progress for an update apply running in the worker.
+    pub(super) progress: Option<std::sync::Arc<std::sync::Mutex<Option<UpdateApplyProgress>>>>,
+    /// The last check result per mod, for the Health tab's library-wide view.
+    pub(super) status: Option<BTreeMap<String, UpdateCheckItem>>,
+    /// The newest update batch, offered as a one-click rollback.
+    pub(super) last_batch: Option<UpdateBatch>,
+    /// Recent batches, newest first, for per-batch rollback.
+    pub(super) batches: Vec<UpdateBatch>,
+    /// When the last update check was started, for the configured interval.
+    pub(super) last_check: Option<Instant>,
+    pub(super) auto_check_started: bool,
 }
 
 /// Everything the Saves panel and save-set launch path hold: the set chosen for

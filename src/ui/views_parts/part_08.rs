@@ -1409,7 +1409,7 @@ impl SanAndreasModUi
         });
         ui.separator();
         ui.label("Supported: folders, .zip, .wrap, .7z, .rar.");
-        if self.analysis_summary.is_none()
+        if self.summaries.analysis.is_none()
         {
             ui.label("Use Review package to inspect files, readmes, and proposed install roots before committing it to the library.");
         }
@@ -1423,7 +1423,7 @@ impl SanAndreasModUi
     {
         ui.separator();
         ui.heading("Readme Review");
-        if let Some(summary) = &self.analysis_summary
+        if let Some(summary) = &self.summaries.analysis
         {
             ui.label(summary);
         }

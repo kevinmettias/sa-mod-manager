@@ -523,7 +523,7 @@ impl SanAndreasModUi
         {
             self.refresh_doctor();
         }
-        if self.tab == UiTab::Health && self.update_status.is_none()
+        if self.tab == UiTab::Health && self.update.status.is_none()
         {
             self.refresh_update_status();
         }
@@ -607,7 +607,7 @@ impl SanAndreasModUi
             {
                 ui.add(egui::Spinner::new());
                 ui.strong(format!("{label}…"));
-                if let Some(slot) = &self.update_progress
+                if let Some(slot) = &self.update.progress
                     && let Ok(guard) = slot.lock()
                     && let Some(progress) = guard.as_ref()
                 {
@@ -782,7 +782,7 @@ impl SanAndreasModUi
     /// outside the manager. Accepting preserves them as an external revision.
     pub(super) fn managed_launch_modal(&mut self, ctx: &egui::Context)
     {
-        let Some(request) = self.pending_managed_launch.as_ref() else {
+        let Some(request) = self.launch.pending_managed.as_ref() else {
             return;
         };
         let changes = request.external_changes.clone();
@@ -825,13 +825,13 @@ impl SanAndreasModUi
         {
             Some(true) =>
             {
-                if let Some(mut request) = self.pending_managed_launch.take()
+                if let Some(mut request) = self.launch.pending_managed.take()
                 {
                     request.accept_external = true;
                     self.start_managed_launch(ctx, request);
                 }
             }
-            Some(false) => self.pending_managed_launch = None,
+            Some(false) => self.launch.pending_managed = None,
             None => {}
         }
     }
@@ -894,17 +894,17 @@ impl SanAndreasModUi
     /// to the plan file because applying re-reads it.
     pub(super) fn update_plan_modal(&mut self, ctx: &egui::Context)
     {
-        let Some(mut plan) = self.pending_update_plan.take() else {
+        let Some(mut plan) = self.update.plan.take() else {
             return;
         };
         let skipped = plan.skipped.clone();
-        let title = if self.pending_update_title.trim().is_empty()
+        let title = if self.update.plan_title.trim().is_empty()
         {
             "Update".to_string()
         }
         else
         {
-            self.pending_update_title.clone()
+            self.update.plan_title.clone()
         };
         let count = plan.items.iter().filter(|item| item.include).count();
         let mut decided: Option<bool> = None;
@@ -1001,12 +1001,12 @@ impl SanAndreasModUi
                 {
                     Ok(_) =>
                     {
-                        self.pending_update_plan = Some(plan);
+                        self.update.plan = Some(plan);
                         self.apply_pending_update_plan(ctx);
                     }
                     Err(err) =>
                     {
-                        self.pending_update_plan = Some(plan);
+                        self.update.plan = Some(plan);
                         self.record_error(err);
                     }
                 }
@@ -1014,7 +1014,7 @@ impl SanAndreasModUi
             Some(false) => {}
             None =>
             {
-                self.pending_update_plan = Some(plan);
+                self.update.plan = Some(plan);
             }
         }
     }

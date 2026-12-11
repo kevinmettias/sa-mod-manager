@@ -290,8 +290,8 @@ impl SanAndreasModUi
     pub(super) fn save_profile_display(&mut self)
     {
         let profile = self.selected_profile.clone();
-        let title = self.profile_title_edit.clone();
-        let description = self.profile_description_edit.clone();
+        let title = self.profile_panel.title_edit.clone();
+        let description = self.profile_panel.description_edit.clone();
         match set_profile_display(
             &self.game_root(),
             &profile,
@@ -860,7 +860,7 @@ impl SanAndreasModUi
             {
                 self.last_error = None;
                 self.status = format!("{} config(s) in {profile}", configs.len());
-                self.profile_configs = Some(configs);
+                self.profile_panel.configs = Some(configs);
             }
             Err(err) => self.record_error(err),
         }
@@ -1302,7 +1302,7 @@ impl SanAndreasModUi
                     ));
                 }
                 self.last_error = None;
-                self.run_plan_summary = Some(text);
+                self.summaries.run_plan = Some(text);
             }
             Err(err) => self.record_error(err),
         }
@@ -1317,7 +1317,7 @@ impl SanAndreasModUi
         {
             Ok((path, count)) => {
                 self.last_error = None;
-                self.baseline_summary =
+                self.summaries.baseline =
                     Some(format!("baseline captured: {count} file(s) ({})", path.display()));
                 self.status = "baseline captured".to_string();
             }
@@ -1348,10 +1348,10 @@ impl SanAndreasModUi
                 {
                     text.push_str(&format!("\nmissing {path}"));
                 }
-                self.baseline_summary = Some(text);
+                self.summaries.baseline = Some(text);
             }
             Ok(None) => {
-                self.baseline_summary = Some("no baseline yet".to_string());
+                self.summaries.baseline = Some("no baseline yet".to_string());
             }
             Err(err) => self.record_error(err),
         }
@@ -1453,10 +1453,10 @@ impl SanAndreasModUi
                 }
                 self.last_error = None;
                 self.preflight_blocked = blocked;
-                self.preflight_summary = Some(text);
+                self.summaries.preflight = Some(text);
             }
             Err(err) => {
-                self.preflight_summary = None;
+                self.summaries.preflight = None;
                 self.preflight_blocked = false;
                 self.record_error(err);
             }
@@ -1525,10 +1525,10 @@ impl SanAndreasModUi
                     ));
                 }
                 self.last_error = None;
-                self.reconstruction_summary = Some(text);
+                self.summaries.reconstruction = Some(text);
             }
             Err(err) => {
-                self.reconstruction_summary = None;
+                self.summaries.reconstruction = None;
                 self.record_error(err);
             }
         }

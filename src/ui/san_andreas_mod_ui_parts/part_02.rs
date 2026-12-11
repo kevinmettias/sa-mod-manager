@@ -75,7 +75,15 @@ impl SanAndreasModUi
             recovery_focus_applied: false,
             last_pending_watch: Instant::now(),
             readme_proposals: Vec::new(),
-            analysis_summary: None,
+            summaries: PanelSummaries {
+                analysis: None,
+                steam_intercept: None,
+                environment_verify: None,
+                preflight: None,
+                reconstruction: None,
+                baseline: None,
+                run_plan: None,
+            },
             mod_root_edits: BTreeMap::new(),
             telemetry: TelemetrySummary::default(),
             telemetry_search: String::new(),
@@ -88,28 +96,33 @@ impl SanAndreasModUi
                 mod_user_category: None,
             },
             last_error: None,
-            steam_intercept_summary: None,
             pending_confirm: None,
-            pending_update_plan: None,
-            pending_update_title: String::new(),
+            update: UpdatePanelState {
+                plan: None,
+                plan_title: String::new(),
+                keep_versions: 3,
+                scope: crate::settings::update_check_scope().to_string(),
+                on_start: crate::settings::update_check_on_start(),
+                interval_minutes: crate::settings::update_check_interval()
+                    .map(|interval| interval.as_secs() / 60)
+                    .unwrap_or(0),
+                stop_on_error: crate::settings::update_stop_on_error(),
+                progress: None,
+                status: None,
+                last_batch: None,
+                batches: Vec::new(),
+                last_check: None,
+                auto_check_started: false,
+            },
             environment: None,
-            env_verify_summary: None,
             environment_progress: None,
-            update_keep_versions: 3,
-            update_scope_choice: crate::settings::update_check_scope().to_string(),
-            update_on_start_choice: crate::settings::update_check_on_start(),
-            update_interval_choice: crate::settings::update_check_interval()
-                .map(|interval| interval.as_secs() / 60)
-                .unwrap_or(0),
-            update_stop_on_error_choice: crate::settings::update_stop_on_error(),
             nexus_key_input: String::new(),
-            update_progress: None,
-            update_status: None,
-            last_update_batch: None,
-            update_batches: Vec::new(),
-            last_update_check: None,
-            auto_update_check_started: false,
-            pending_managed_launch: None,
+            launch: LaunchState {
+                pending_managed: None,
+                managed: None,
+                vfs: None,
+                last_outcome: None,
+            },
             pending_vault_choice: None,
             save_panel: SavePanelState {
                 launch: LaunchSaveSet::default(),
@@ -127,15 +140,19 @@ impl SanAndreasModUi
                 provenance: Vec::new(),
                 last_pref_save: Instant::now(),
             },
-            managed_launch: None,
-            vfs_launch: None,
             vfs_accept_writes: false,
             allow_cloud: false,
-            last_managed_launch: None,
             completion_gate: None,
             task: None,
             dark_mode: preferences.dark_mode,
-            profile_root_target_edits: BTreeMap::new(),
+            profile_panel: ProfilePanelState {
+                root_target_edits: BTreeMap::new(),
+                configs: None,
+                activate: false,
+                title_edit: String::new(),
+                description_edit: String::new(),
+                display_loaded_for: String::new(),
+            },
             content: UiContentView {
                 index: None,
                 overwrite: None,
@@ -152,15 +169,9 @@ impl SanAndreasModUi
             doctor: None,
             doctor_show_suppressed: false,
             pending_fetch: None,
-            preflight_summary: None,
             preflight_blocked: false,
-            reconstruction_summary: None,
             preset_diff: None,
-            profile_configs: None,
             conflict_report: None,
-            baseline_summary: None,
-            run_plan_summary: None,
-            activate_profile: false,
             force_preflight: false,
             adopt_report: None,
             bootstrap_report: None,
@@ -173,9 +184,6 @@ impl SanAndreasModUi
             mod_meta: BTreeMap::new(),
             display_records: BTreeMap::new(),
             thumbnails: ThumbnailCache::default(),
-            profile_title_edit: String::new(),
-            profile_description_edit: String::new(),
-            profile_display_loaded_for: String::new(),
             modloader_overrides: BTreeMap::new(),
             separators: Vec::new(),
             collapsed_separators: BTreeSet::new(),
@@ -338,7 +346,7 @@ impl SanAndreasModUi
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
         self.display_records = read_display_meta(&state_directory(&self.game_root()));
         self.thumbnails.retain_existing();
-        if self.profile_display_loaded_for != self.selected_profile
+        if self.profile_panel.display_loaded_for != self.selected_profile
         {
             let display = self
                 .state
@@ -346,9 +354,9 @@ impl SanAndreasModUi
                 .get(&self.selected_profile)
                 .cloned()
                 .unwrap_or_default();
-            self.profile_title_edit = display.title.unwrap_or_default();
-            self.profile_description_edit = display.description.unwrap_or_default();
-            self.profile_display_loaded_for = self.selected_profile.clone();
+            self.profile_panel.title_edit = display.title.unwrap_or_default();
+            self.profile_panel.description_edit = display.description.unwrap_or_default();
+            self.profile_panel.display_loaded_for = self.selected_profile.clone();
         }
         self.separators =
             read_separators(&state_directory(&self.game_root()), &self.selected_profile);

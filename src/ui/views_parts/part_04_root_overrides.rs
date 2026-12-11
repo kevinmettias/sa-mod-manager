@@ -60,7 +60,7 @@
         let mut save_target = None;
         // Borrow the edit buffer up front so the closure never touches `self`.
         let target_buf = self
-            .profile_root_target_edits
+            .profile_panel.root_target_edits
             .entry(key.clone())
             .or_insert(effective_target);
         ui.horizontal(|ui| {
@@ -90,7 +90,7 @@
         if let Some(target) = save_target
         {
             self.save_profile_root_target(ProfileRootTargetEdit { mod_id, source: &root.source, target: &target });
-            self.profile_root_target_edits.remove(&key);
+            self.profile_panel.root_target_edits.remove(&key);
         }
     }
 }

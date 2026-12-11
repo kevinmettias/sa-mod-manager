@@ -125,7 +125,7 @@ impl SanAndreasModUi
                 self.remove_steam_launch_prompt();
             }
         });
-        if let Some(summary) = &self.steam_intercept_summary
+        if let Some(summary) = &self.summaries.steam_intercept
         {
             ui.weak(summary);
         }

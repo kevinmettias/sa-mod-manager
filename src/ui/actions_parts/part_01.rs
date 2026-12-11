@@ -101,7 +101,7 @@ impl SanAndreasModUi
     pub(super) fn clear_readme_review(&mut self)
     {
         self.readme_proposals.clear();
-        self.analysis_summary = None;
+        self.summaries.analysis = None;
     }
 
     /// Route a path dropped onto the window: a real GTA install folder fills the

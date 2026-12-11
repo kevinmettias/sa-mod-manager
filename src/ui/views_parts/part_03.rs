@@ -484,7 +484,7 @@ impl SanAndreasModUi
                 ui.label("Title");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.profile_title_edit)
+                    egui::TextEdit::singleline(&mut self.profile_panel.title_edit)
                         .hint_text("shown instead of the profile id"),
                 );
                 if ui
@@ -502,7 +502,7 @@ impl SanAndreasModUi
                 ui.label("Description");
                 ui.add_sized(
                     [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.profile_description_edit)
+                    egui::TextEdit::singleline(&mut self.profile_panel.description_edit)
                         .hint_text("what this profile is for"),
                 );
             });

@@ -328,10 +328,10 @@ impl SanAndreasModUi
     /// is inert unless the config opts in.
     pub(super) fn maybe_auto_check_updates(&mut self, ctx: &egui::Context)
     {
-        if !self.auto_update_check_started
+        if !self.update.auto_check_started
         {
-            self.auto_update_check_started = true;
-            self.last_update_check = Some(Instant::now());
+            self.update.auto_check_started = true;
+            self.update.last_check = Some(Instant::now());
             if crate::settings::update_check_on_start()
             {
                 self.check_updates_now(ctx);
@@ -346,12 +346,12 @@ impl SanAndreasModUi
             return;
         };
         let due = self
-            .last_update_check
+            .update.last_check
             .map(|last| last.elapsed() >= interval)
             .unwrap_or(true);
         if due
         {
-            self.last_update_check = Some(Instant::now());
+            self.update.last_check = Some(Instant::now());
             self.check_updates_now(ctx);
         }
     }
@@ -569,14 +569,14 @@ impl SanAndreasModUi
 
     pub(super) fn refresh_update_status(&mut self)
     {
-        self.update_status = Some(read_update_cache(&self.game_root()));
-        self.update_batches = list_update_batches(&self.game_root()).unwrap_or_default();
-        self.last_update_batch = self.update_batches.first().cloned();
+        self.update.status = Some(read_update_cache(&self.game_root()));
+        self.update.batches = list_update_batches(&self.game_root()).unwrap_or_default();
+        self.update.last_batch = self.update.batches.first().cloned();
     }
 
     pub(super) fn request_rollback_update_batch(&mut self)
     {
-        let Some(batch) = self.last_update_batch.as_ref() else {
+        let Some(batch) = self.update.last_batch.as_ref() else {
             self.status = "no update batch to roll back".to_string();
             return;
         };
@@ -587,11 +587,11 @@ impl SanAndreasModUi
     pub(super) fn request_rollback_batch_id(&mut self, batch_id: &str)
     {
         let Some(batch) = self
-            .update_batches
+            .update.batches
             .iter()
             .find(|batch| batch.batch_id == batch_id)
             .or_else(|| {
-                self.last_update_batch
+                self.update.last_batch
                     .as_ref()
                     .filter(|batch| batch.batch_id == batch_id)
             })
@@ -702,15 +702,15 @@ impl SanAndreasModUi
         {
             Ok(plan) if plan.items.is_empty() =>
             {
-                self.pending_update_plan = None;
+                self.update.plan = None;
                 self.status =
                     "no updates available for this profile; run Check updates first".to_string();
             }
             Ok(plan) =>
             {
                 self.status = format!("update plan: {} mod(s) ready for review", plan.items.len());
-                self.pending_update_title = "Update all".to_string();
-                self.pending_update_plan = Some(plan);
+                self.update.plan_title = "Update all".to_string();
+                self.update.plan = Some(plan);
             }
             Err(err) => self.record_error(err),
         }
@@ -729,7 +729,7 @@ impl SanAndreasModUi
         {
             Ok(plan) if plan.items.is_empty() =>
             {
-                self.pending_update_plan = None;
+                self.update.plan = None;
                 self.status = format!(
                     "no update is available for {mod_id}; run Check updates first"
                 );
@@ -737,8 +737,8 @@ impl SanAndreasModUi
             Ok(plan) =>
             {
                 self.status = format!("update plan: {} mod(s) ready for review", plan.items.len());
-                self.pending_update_title = format!("Update {mod_id}");
-                self.pending_update_plan = Some(plan);
+                self.update.plan_title = format!("Update {mod_id}");
+                self.update.plan = Some(plan);
             }
             Err(err) => self.record_error(err),
         }
@@ -746,12 +746,12 @@ impl SanAndreasModUi
 
     pub(super) fn apply_pending_update_plan(&mut self, ctx: &egui::Context)
     {
-        let Some(plan) = self.pending_update_plan.take() else {
+        let Some(plan) = self.update.plan.take() else {
             return;
         };
         if self.is_busy()
         {
-            self.pending_update_plan = Some(plan);
+            self.update.plan = Some(plan);
             return;
         }
         let game_root = self.game_root();
@@ -760,7 +760,7 @@ impl SanAndreasModUi
             None::<UpdateApplyProgress>,
         ));
         let worker_progress = progress.clone();
-        self.update_progress = Some(progress);
+        self.update.progress = Some(progress);
         self.spawn_task(ctx, "applying updates", move || {
             let callback = |update: UpdateApplyProgress| {
                 if let Ok(mut slot) = worker_progress.lock()
@@ -784,7 +784,7 @@ impl SanAndreasModUi
         result: Result<UpdateApplyReport, AppError>,
     )
     {
-        self.update_progress = None;
+        self.update.progress = None;
         match result
         {
             Ok(report) =>
@@ -809,7 +809,7 @@ impl SanAndreasModUi
                     .items
                     .iter()
                     .find_map(|item| item.error.clone());
-                self.last_update_batch = Some(report.batch.clone());
+                self.update.last_batch = Some(report.batch.clone());
                 if let Err(err) = self.reload_state()
                 {
                     self.record_error(err);
@@ -854,10 +854,10 @@ impl SanAndreasModUi
     pub(super) fn save_update_check_settings(&mut self)
     {
         let updates = serde_json::json!({
-            "update_check_scope": self.update_scope_choice,
-            "update_check_on_start": self.update_on_start_choice,
-            "update_check_interval_minutes": self.update_interval_choice,
-            "update_stop_on_error": self.update_stop_on_error_choice,
+            "update_check_scope": self.update.scope,
+            "update_check_on_start": self.update.on_start,
+            "update_check_interval_minutes": self.update.interval_minutes,
+            "update_stop_on_error": self.update.stop_on_error,
         });
         match update_user_config(updates)
         {
@@ -1478,7 +1478,7 @@ impl SanAndreasModUi
         ctx: &egui::Context,
     ) -> bool
     {
-        if self.managed_launch.is_some()
+        if self.launch.managed.is_some()
         {
             self.status = "a managed environment launch is already running".to_string();
             return true;
@@ -1561,7 +1561,7 @@ impl SanAndreasModUi
         save_set: String,
     ) -> bool
     {
-        if self.managed_launch.is_some()
+        if self.launch.managed.is_some()
         {
             self.status = "a managed launch is already running".to_string();
             return true;
@@ -1593,7 +1593,7 @@ impl SanAndreasModUi
             Some(variant.to_string())
         };
         let native = NativeLaunchSettings {
-            activate: self.activate_profile,
+            activate: self.profile_panel.activate,
             force: self.force_preflight,
             variant,
         };
@@ -1764,7 +1764,7 @@ impl SanAndreasModUi
         }
         else
         {
-            self.pending_managed_launch = Some(request);
+            self.launch.pending_managed = Some(request);
         }
         return true;
     }
@@ -1943,7 +1943,7 @@ impl SanAndreasModUi
             let _ = sender.send(result);
             ctx.request_repaint();
         });
-        self.managed_launch = Some(receiver);
+        self.launch.managed = Some(receiver);
         let mut status = format!(
             "launching {status_subject} with managed saves ({save_set_label})…"
         );
@@ -1958,7 +1958,7 @@ impl SanAndreasModUi
     /// worker thread; the provider blocks until the game exits.
     pub(super) fn start_vfs_launch(&mut self, ctx: &egui::Context)
     {
-        if self.vfs_launch.is_some()
+        if self.launch.vfs.is_some()
         {
             self.status = "a VFS launch is already running".to_string();
             return;
@@ -2050,13 +2050,13 @@ impl SanAndreasModUi
             let _ = sender.send(result);
             ctx.request_repaint();
         });
-        self.vfs_launch = Some(receiver);
+        self.launch.vfs = Some(receiver);
         self.status = format!("launching {profile} through the VFS provider…");
     }
 
     pub(super) fn poll_vfs_launch(&mut self)
     {
-        let Some(receiver) = self.vfs_launch.take() else {
+        let Some(receiver) = self.launch.vfs.take() else {
             return;
         };
         match receiver.try_recv()
@@ -2098,7 +2098,7 @@ impl SanAndreasModUi
             Ok(Err(err)) => self.record_error(err),
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
-                self.vfs_launch = Some(receiver);
+                self.launch.vfs = Some(receiver);
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) =>
             {
@@ -2111,7 +2111,7 @@ impl SanAndreasModUi
 
     pub(super) fn poll_managed_launch(&mut self)
     {
-        let Some(receiver) = self.managed_launch.take() else {
+        let Some(receiver) = self.launch.managed.take() else {
             return;
         };
         match receiver.try_recv()
@@ -2194,7 +2194,7 @@ impl SanAndreasModUi
                     status.push_str(&format!("; warning: {warning}"));
                 }
                 let failed = report.launch.is_err() || report.ended.is_err();
-                self.last_managed_launch = Some(status.clone());
+                self.launch.last_outcome = Some(status.clone());
                 if failed
                 {
                     self.record_error(AppError::Tool(status));
@@ -2213,7 +2213,7 @@ impl SanAndreasModUi
             Ok(Err(err)) => self.record_error(err),
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
-                self.managed_launch = Some(receiver);
+                self.launch.managed = Some(receiver);
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) =>
             {
@@ -2263,7 +2263,7 @@ impl SanAndreasModUi
         {
             "building environment"
         };
-        self.env_verify_summary = None;
+        self.summaries.environment_verify = None;
         let progress = std::sync::Arc::new(std::sync::Mutex::new(
             None::<CowBuildProgress>,
         ));
@@ -2352,7 +2352,7 @@ impl SanAndreasModUi
                     )
                 };
                 self.status = summary.clone();
-                self.env_verify_summary = Some(summary);
+                self.summaries.environment_verify = Some(summary);
                 self.last_error = if report.ok
                 {
                     None
@@ -2532,7 +2532,7 @@ impl SanAndreasModUi
     {
         match prune_update_state(
             &self.game_root(),
-            self.update_keep_versions,
+            self.update.keep_versions,
             50,
             dry_run,
         )
@@ -3218,7 +3218,7 @@ impl SanAndreasModUi
             Ok(report) =>
             {
                 self.last_error = None;
-                self.steam_intercept_summary = Some(format!(
+                self.summaries.steam_intercept = Some(format!(
                     "Steam prompt installed for {} supported app(s); {} changed{}",
                     report.targets.len(),
                     report.changed,
@@ -3261,7 +3261,7 @@ impl SanAndreasModUi
             Ok(report) =>
             {
                 self.last_error = None;
-                self.steam_intercept_summary = Some(format!(
+                self.summaries.steam_intercept = Some(format!(
                     "Steam prompt removed for {} supported app(s); {} restored",
                     report.targets.len(),
                     report.changed
@@ -3298,7 +3298,7 @@ impl SanAndreasModUi
             Ok(report) =>
             {
                 self.last_error = None;
-                self.steam_intercept_summary = Some(format!(
+                self.summaries.steam_intercept = Some(format!(
                     "{} supported app(s); Steam {}; {} already wrapped",
                     report.targets.len(),
                     if report.steam_running { "is running" } else { "is closed" },

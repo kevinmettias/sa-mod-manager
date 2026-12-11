@@ -362,13 +362,13 @@ impl SanAndreasModUi
                     self.request_delete_environment();
                 }
             });
-            if let Some(summary) = &self.env_verify_summary
+            if let Some(summary) = &self.summaries.environment_verify
             {
                 ui.monospace(summary);
             }
         });
         ui.checkbox(
-            &mut self.activate_profile,
+            &mut self.profile_panel.activate,
             "Activate managed ModLoader profile for this launch",
         )
         .on_hover_text(
@@ -402,7 +402,7 @@ impl SanAndreasModUi
         {
             self.check_preflight();
         }
-        if let Some(summary) = self.preflight_summary.clone()
+        if let Some(summary) = self.summaries.preflight.clone()
         {
             if self.preflight_blocked
             {
@@ -413,7 +413,7 @@ impl SanAndreasModUi
                 ui.monospace(summary);
             }
         }
-        if let Some(summary) = self.run_plan_summary.clone()
+        if let Some(summary) = self.summaries.run_plan.clone()
         {
             ui.monospace(summary);
         }
@@ -661,12 +661,12 @@ impl SanAndreasModUi
                 {
                     self.load_profile_configs();
                 }
-                if let Some(configs) = self.profile_configs.as_ref()
+                if let Some(configs) = self.profile_panel.configs.as_ref()
                 {
                     ui.weak(format!("{} config(s) listed", configs.len()));
                 }
             });
-            if let Some(configs) = self.profile_configs.as_ref()
+            if let Some(configs) = self.profile_panel.configs.as_ref()
             {
                 let rows: Vec<(String, String, usize)> = configs
                     .iter()

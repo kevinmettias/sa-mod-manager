@@ -74,7 +74,7 @@ impl SanAndreasModUi
             {
                 self.check_baseline_now();
             }
-            if let Some(summary) = self.baseline_summary.clone()
+            if let Some(summary) = self.summaries.baseline.clone()
             {
                 ui.monospace(summary);
             }
@@ -249,7 +249,7 @@ impl SanAndreasModUi
         ui.collapsing("Update retention", |ui| {
             ui.horizontal(|ui| {
                 ui.label("Keep versions per mod");
-                ui.add(egui::DragValue::new(&mut self.update_keep_versions).range(0..=50));
+                ui.add(egui::DragValue::new(&mut self.update.keep_versions).range(0..=50));
                 if ui
                     .button("Check")
                     .on_hover_text("Report what would be pruned; writes nothing")
@@ -966,7 +966,7 @@ impl SanAndreasModUi
                     self.request_detect_all_update_sources();
                 }
                 let has_batch = self
-                    .last_update_batch
+                    .update.last_batch
                     .as_ref()
                     .map(|batch| batch.items.iter().any(|item| item.status.starts_with("applied")))
                     .unwrap_or(false);
@@ -982,10 +982,10 @@ impl SanAndreasModUi
             });
             ui.horizontal(|ui| {
                 ui.label("Check scope");
-                let previous = self.update_scope_choice.clone();
+                let previous = self.update.scope.clone();
                 egui::ComboBox::from_id_salt("update_scope")
                     .selected_text(
-                        if self.update_scope_choice == "profile"
+                        if self.update.scope == "profile"
                         {
                             "Active profile"
                         }
@@ -996,24 +996,24 @@ impl SanAndreasModUi
                     )
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
-                            &mut self.update_scope_choice,
+                            &mut self.update.scope,
                             "library".to_string(),
                             "Whole imported library",
                         );
                         ui.selectable_value(
-                            &mut self.update_scope_choice,
+                            &mut self.update.scope,
                             "profile".to_string(),
                             "Active profile",
                         );
                     });
-                if self.update_scope_choice != previous
+                if self.update.scope != previous
                 {
                     self.save_update_check_settings();
                 }
             });
             if ui
                 .checkbox(
-                    &mut self.update_on_start_choice,
+                    &mut self.update.on_start,
                     "Check when the manager starts",
                 )
                 .changed()
@@ -1022,7 +1022,7 @@ impl SanAndreasModUi
             }
             if ui
                 .add(
-                    egui::DragValue::new(&mut self.update_interval_choice)
+                    egui::DragValue::new(&mut self.update.interval_minutes)
                         .range(0..=10080) // literal: allow UI tuning threshold is local to this control
                         .suffix(" min between automatic checks"),
                 )
@@ -1032,7 +1032,7 @@ impl SanAndreasModUi
             }
             if ui
                 .checkbox(
-                    &mut self.update_stop_on_error_choice,
+                    &mut self.update.stop_on_error,
                     "Update all stops at the first failure",
                 )
                 .changed()
@@ -1082,17 +1082,17 @@ impl SanAndreasModUi
                     self.clear_nexus_key_from_ui();
                 }
             });
-            if !self.update_batches.is_empty()
+            if !self.update.batches.is_empty()
             {
                 egui::CollapsingHeader::new(format!(
                     "Recent batches ({})",
-                    self.update_batches.len()
+                    self.update.batches.len()
                 ))
                 .id_salt("update_batches")
                 .default_open(false)
                 .show(ui, |ui| {
                     let mut rollback: Option<String> = None;
-                    for batch in self.update_batches.iter().take(20)
+                    for batch in self.update.batches.iter().take(20)
                     {
                         ui.horizontal(|ui| {
                             ui.monospace(batch.batch_id.as_str());
@@ -1124,7 +1124,7 @@ impl SanAndreasModUi
                     }
                 });
             }
-            let Some(cache) = self.update_status.as_ref() else {
+            let Some(cache) = self.update.status.as_ref() else {
                 ui.weak("No update check has run yet.");
                 return;
             };
