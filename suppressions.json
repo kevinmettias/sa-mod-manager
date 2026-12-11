@@ -42,6 +42,14 @@
       "reason": "fixture and two_mods_with_pending_updates are test helpers returning the scratch paths they created; each tuple is one fixture setup, not a public result whose positions a caller can confuse.",
       "owner": "kmett",
       "expires": "2027-05-31"
+    },
+    {
+      "check": "check-field-grouping",
+      "path": "src/workspace/cow.rs",
+      "message": "ByHandleFileInformation",
+      "reason": "ByHandleFileInformation mirrors the Win32 BY_HANDLE_FILE_INFORMATION structure field for field; grouping the six FILETIME halves into sub-structs would change the layout passed to GetFileInformationByHandle and break the call.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
     }
   ]
 }
