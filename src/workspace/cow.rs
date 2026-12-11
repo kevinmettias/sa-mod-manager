@@ -1811,13 +1811,13 @@ pub(crate) fn launch_environment_with_pid_hook(
     let mut launch_args = profile.launch_args.clone();
     let policy = profile_online_policy(game_root, profile_name)?;
     launch_args.extend(online_launch_gate(game_root, profile_name, policy)?);
-    let mut child = launch_game_executable_with_launcher(
-        &root,
-        profile.variant.as_deref(),
-        profile.launch_executable.as_deref(),
-        &launch_args,
-        &profile.launch_env,
-    )?;
+    let mut child = launch_game_executable_with_launcher(GameLaunch {
+        game_root: &root,
+        variant: profile.variant.as_deref(),
+        launcher: profile.launch_executable.as_deref(),
+        args: &launch_args,
+        env: &profile.launch_env,
+    })?;
     let pid = child.id();
     if let Err(err) = on_spawn(pid)
     {

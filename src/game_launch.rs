@@ -3,14 +3,28 @@
 /// Launch with an explicit launcher preference (profile > CLI > config is
 /// resolved by the caller). The launcher may be an absolute path or a name under
 /// the install/game root, e.g. `PlayGTAIV.exe`.
+/// One game launch: the install root, the variant and launcher to use, and the
+/// arguments and environment to pass.
+pub(crate) struct GameLaunch<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) variant: Option<&'a str>,
+    pub(crate) launcher: Option<&'a str>,
+    pub(crate) args: &'a [String],
+    pub(crate) env: &'a BTreeMap<String, String>,
+}
+
 pub(crate) fn launch_game_executable_with_launcher(
-    game_root: &Path,
-    variant: Option<&str>,
-    launcher: Option<&str>,
-    args: &[String],
-    env: &BTreeMap<String, String>,
+    request: GameLaunch<'_>,
 ) -> Result<std::process::Child, AppError>
 {
+    let GameLaunch {
+        game_root,
+        variant,
+        launcher,
+        args,
+        env,
+    } = request;
     let executable = game_executable_path_for_launch(game_root, variant, launcher)?.ok_or_else(|| {
         AppError::Usage(format!(
             "game executable not found under {}",

@@ -140,14 +140,28 @@ fn image_name_score(path: &Path) -> u32
 /// Cache a normalized PNG thumbnail under `state/cache/thumbnails`. The file
 /// name embeds a short content hash, so replacing a source image cannot leave a
 /// stale texture behind.
+/// One thumbnail to cache: where the cache lives, the mod it belongs to, the
+/// image bytes, and where they came from.
+pub(crate) struct ThumbnailRequest<'a>
+{
+    pub(crate) state_root: &'a Path,
+    pub(crate) mod_id: &'a str,
+    pub(crate) bytes: &'a [u8],
+    pub(crate) origin_url: Option<&'a str>,
+    pub(crate) source: &'a str,
+}
+
 pub(crate) fn cache_thumbnail(
-    state_root: &Path,
-    mod_id: &str,
-    bytes: &[u8],
-    origin_url: Option<&str>,
-    source: &str,
+    request: ThumbnailRequest<'_>,
 ) -> Result<DisplayThumbnail, AppError>
 {
+    let ThumbnailRequest {
+        state_root,
+        mod_id,
+        bytes,
+        origin_url,
+        source,
+    } = request;
     if bytes.len() as u64 > MAX_THUMBNAIL_SOURCE_BYTES
     {
         return Err(AppError::Usage(format!(
@@ -213,7 +227,13 @@ pub(crate) fn cache_thumbnail_from_file(
     }
     let bytes = fs::read(source_path)
         .with_context(|| format!("read thumbnail source {}", source_path.display()))?;
-    let mut thumbnail = cache_thumbnail(state_root, mod_id, &bytes, None, source)?;
+    let mut thumbnail = cache_thumbnail(ThumbnailRequest {
+        state_root,
+        mod_id,
+        bytes: &bytes,
+        origin_url: None,
+        source,
+    })?;
     thumbnail.source_path = Some(source_path.display().to_string());
     return Ok(thumbnail);
 }
@@ -305,7 +325,13 @@ mod tests
     fn rejects_corrupt_images()
     {
         let root = fixture("corrupt");
-        let error = cache_thumbnail(&root, "bad", b"not an image", None, "package")
+        let error = cache_thumbnail(ThumbnailRequest {
+            state_root: &root,
+            mod_id: "bad",
+            bytes: b"not an image",
+            origin_url: None,
+            source: "package",
+        })
             .expect_err("corrupt image");
         assert!(error.to_string().contains("image"));
         fs::remove_dir_all(&root).expect("remove fixture");

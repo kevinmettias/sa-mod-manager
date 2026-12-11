@@ -297,13 +297,13 @@ fn materialize_and_launch_profile(
         log_warn!("save snapshot failed (continuing): {err}");
     }
     let started_unix = unix_now();
-    return match launch_game_executable_with_launcher(
+    return match launch_game_executable_with_launcher(GameLaunch {
         game_root,
-        variant.as_deref(),
-        launcher.as_deref(),
-        &launch_args,
-        &launch_env,
-    )
+        variant: variant.as_deref(),
+        launcher: launcher.as_deref(),
+        args: &launch_args,
+        env: &launch_env,
+    })
     {
         Ok(child) => {
             // The game is running: never drop its handle (and the run lock)

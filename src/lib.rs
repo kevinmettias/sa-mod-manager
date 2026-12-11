@@ -33,7 +33,7 @@ mod prelude
     pub(crate) use crate::game_launch::{
         ensure_gta_install, game_executable_path, game_executable_path_for_launch,
         game_executable_path_for_variant,
-        launch_external_tool_from_arguments, launch_game_executable_with_launcher,
+        launch_external_tool_from_arguments, launch_game_executable_with_launcher, GameLaunch,
     };
     pub(crate) use crate::logging::{log_debug, log_error, log_info, log_warn};
     pub(crate) use crate::model::{
