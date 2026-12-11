@@ -450,6 +450,38 @@
     }
 
     #[test]
+    fn a_run_refuses_while_an_interrupted_install_awaits_recovery()
+    {
+        // A crashed permanent install leaves install.lock and a half-applied
+        // game folder. A run over it would back up half-installed files as
+        // originals, and recovering the install would then conflict with it.
+        let game_root = test_root("run_over_interrupted_install");
+        single_payload_mod(&game_root, &[("a.txt", b"a")]);
+        let journal = game_root
+            .join(".sa-mod-manager")
+            .join("journals")
+            .join("tx-dead.journal");
+        fs::create_dir_all(journal.parent().expect("parent")).expect("create fixture");
+        fs::write(&journal, "version=1\n").expect("write fixture");
+        fs::write(
+            game_root.join(".sa-mod-manager").join("install.lock"),
+            format!(
+                "version=1\ntxid=tx-dead\njournal={}\npid={}\n",
+                escape_value(&journal.display().to_string()),
+                u32::MAX
+            ),
+        )
+        .expect("write the interrupted install's lock");
+
+        let error = materialize_profile_for_run(&game_root, "default")
+            .expect_err("a run waits for the interrupted install to be recovered")
+            .to_string();
+        assert!(error.contains("recover"), "the refusal names the way out: {error}");
+        assert!(!game_root.join("modloader").join("m").exists(), "nothing was materialized");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn cleanup_keeps_a_folder_that_existed_before_the_run()
     {
         // Rollback removed every empty parent of a removed file up to the game

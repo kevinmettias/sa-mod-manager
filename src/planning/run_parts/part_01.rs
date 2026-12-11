@@ -355,6 +355,17 @@ fn materialize_profile_for_run_inner(
 {
     ensure_gta_install(game_root)?;
     ensure_state(game_root)?;
+    // A crashed permanent install leaves a half-applied folder and its lock.
+    // A run over it would back up half-installed files as originals, and
+    // recovering the install would then conflict with the run.
+    if let Some(interrupted) = super::install_lock::interrupted_install(game_root)?
+    {
+        return Err(AppError::Usage(format!(
+            "a permanent install ({}) was interrupted and is not yet recovered; run `recover --game {}` before starting a run",
+            interrupted.txid,
+            game_root.display()
+        )));
+    }
     let profile = read_enabled_profile(game_root, profile_name)?;
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;

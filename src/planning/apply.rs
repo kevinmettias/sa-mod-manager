@@ -18,6 +18,10 @@ pub(crate) fn apply_install_plan_with_overrides(
     {
         return Err(usage_error("install plan has no operations"));
     }
+    // A live run's files are in the game folder while it holds the run lock;
+    // an install now would back them up as originals. Holding the lock for the
+    // whole install also keeps a run from starting over a half-applied one.
+    let _run_lock = super::run_lock::acquire_run_lock(&plan.game_root)?;
 
     let install_state = create_install_state(package, plan)?;
     // Claim the game folder before the destructive copy loop: blocks a second
@@ -190,4 +194,52 @@ fn recover_failed_install(
             game_root.display()
         ))),
     };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_permanent_install_waits_for_a_live_run()
+    {
+        // A run's files are in the game while it holds the run lock. An
+        // install now would back them up as "originals": the run's cleanup
+        // then conflicts, and undoing the install restores mod files.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-install-during-run-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("Pack");
+        fs::create_dir_all(package.join("modloader").join("pack")).expect("create fixture");
+        fs::write(package.join("modloader").join("pack").join("a.dff"), b"a").expect("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let report = crate::planning::analyze_package(&package, &game_root).expect("analyze");
+        let plan = crate::planning::build_install_plan(&report, &options);
+
+        let run = crate::planning::acquire_run_lock(&game_root).expect("a run is live");
+        let refused = apply_install_plan_with_overrides(&package, &plan, &[]);
+        assert!(refused.is_err(), "the install waits for the run");
+        assert!(!game_root.join("modloader").exists(), "nothing was installed");
+        drop(run);
+
+        apply_install_plan_with_overrides(&package, &plan, &[]).expect("install once the run ends");
+        let installed = collect_files_recursive(&game_root.join("modloader")).expect("list modloader");
+        assert!(
+            installed.iter().any(|file| file.file_name().is_some_and(|name| name == "a.dff")),
+            "the install proceeds once the run has ended: {installed:?}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }
