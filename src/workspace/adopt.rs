@@ -799,7 +799,7 @@ pub(crate) fn apply_adopt(
         let load_order = priorities
             .as_ref()
             .map(|priorities| priorities.for_folder(&candidate.folder))
-            .unwrap_or((BASE_LOAD_ORDER + index as i32) as i32);
+            .unwrap_or(BASE_LOAD_ORDER + index as i32);
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
