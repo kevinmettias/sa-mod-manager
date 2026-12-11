@@ -376,7 +376,13 @@ impl SanAndreasModUi
         };
         let game_root = self.game_root();
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| import_profile_bundle(&game_root, &path, None, false, false));
+            .and_then(|_lock| import_profile_bundle(BundleImportRequest {
+        game_root: &game_root,
+        bundle_path: &path,
+        name_override: None,
+        force: false,
+        activate: false,
+    }));
         match result
         {
             Ok(import) => {

@@ -899,23 +899,37 @@ fn locate_launch_option(
     parse_vdf_object(
         &tokens,
         &mut index,
-        &mut root_path,
-        &target,
-        &apps_path,
-        &mut location,
+        VdfLocationContext {
+            path: &mut root_path,
+            target: &target,
+            apps_path: &apps_path,
+            location: &mut location,
+        },
     )?;
     return Ok(location);
+}
+
+/// The VDF path being walked and the location it records into.
+struct VdfLocationContext<'a>
+{
+    path: &'a mut Vec<String>,
+    target: &'a [String],
+    apps_path: &'a [String],
+    location: &'a mut LaunchOptionLocation,
 }
 
 fn parse_vdf_object(
     tokens: &[VdfToken],
     index: &mut usize,
-    path: &mut Vec<String>,
-    target: &[String],
-    apps_path: &[String],
-    location: &mut LaunchOptionLocation,
+    context: VdfLocationContext<'_>,
 ) -> Result<(), AppError>
 {
+    let VdfLocationContext {
+        path,
+        target,
+        apps_path,
+        location,
+    } = context;
     let Some(open) = tokens.get(*index) else {
         return Err(AppError::Usage("truncated Steam config".to_string()));
     };
@@ -958,7 +972,16 @@ fn parse_vdf_object(
             {
                 location.app_open = Some(next.start);
             }
-            parse_vdf_object(tokens, index, path, target, apps_path, location)?;
+            parse_vdf_object(
+                tokens,
+                index,
+                VdfLocationContext {
+                    path,
+                    target,
+                    apps_path,
+                    location,
+                },
+            )?;
             path.pop();
             continue;
         }

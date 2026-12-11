@@ -281,7 +281,7 @@ mod prelude
         discovery_roots,
         mark_instance_used,
         load_profile_for_edit, print_last_run, profile_launch_executable,
-        profile_launch_settings, profile_variant, launch_variant, export_profile_bundle, import_profile_bundle, set_profile_launch_executable,
+        profile_launch_settings, profile_variant, launch_variant, export_profile_bundle, import_profile_bundle, BundleImportRequest, set_profile_launch_executable,
         set_profile_variant,
         register_installs, unregister_instance, resolve_instance_root, preflight_profile, preflight_profile_verified,
         browse_packages,

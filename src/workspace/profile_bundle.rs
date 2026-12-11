@@ -179,14 +179,27 @@ pub(crate) fn export_profile_bundle(
 }
 
 /// Import a bundle into the target game root.
+/// A bundle import: which file, at which install, and how to name/force/activate it.
+pub(crate) struct BundleImportRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) bundle_path: &'a Path,
+    pub(crate) name_override: Option<&'a str>,
+    pub(crate) force: bool,
+    pub(crate) activate: bool,
+}
+
 pub(crate) fn import_profile_bundle(
-    game_root: &Path,
-    bundle_path: &Path,
-    name_override: Option<&str>,
-    force: bool,
-    activate: bool,
+    request: BundleImportRequest<'_>,
 ) -> Result<ProfileBundleImport, AppError>
 {
+    let BundleImportRequest {
+        game_root,
+        bundle_path,
+        name_override,
+        force,
+        activate,
+    } = request;
     return import_bundle(
         game_root,
         ProfileBundleRequest {
@@ -556,13 +569,13 @@ mod tests
         fs::remove_file(state.join("mods").join("probe").join("mod.json"))
             .expect("remove config");
 
-        let import = import_profile_bundle(
-            &root,
-            Path::new(&export.path),
-            Some("restored"),
-            false,
-            false,
-        )
+        let import = import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("restored"),
+        force: false,
+        activate: false,
+    })
         .expect("import");
         assert_eq!(import.profile, "restored");
         assert_eq!(import.imported_mods, 1);
@@ -632,13 +645,13 @@ mod tests
             r#"{"version":1,"id":"probe","package":"x","file_count":2,"total_bytes":9,"source_tree_sha256":"sha256:different"}"#,
         )
         .expect("change identity");
-        let import = import_profile_bundle(
-            &root,
-            Path::new(&export.path),
-            Some("restored"),
-            false,
-            false,
-        )
+        let import = import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("restored"),
+        force: false,
+        activate: false,
+    })
         .expect("import");
         assert_eq!(import.content_mismatches, vec!["probe".to_string()]);
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -682,13 +695,13 @@ mod tests
         fs::remove_file(state.join("mods").join("probe").join("mod.json"))
             .expect("remove config");
 
-        let import = import_profile_bundle(
-            &root,
-            Path::new(&export.path),
-            Some("relinked"),
-            false,
-            false,
-        )
+        let import = import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("relinked"),
+        force: false,
+        activate: false,
+    })
         .expect("import");
         assert_eq!(import.imported_mods, 1);
         assert_eq!(import.in_place_sources, 1);
@@ -740,7 +753,13 @@ mod tests
             .expect("write overrides");
 
         let export = export_profile_bundle(&root, "portable", None).expect("export");
-        import_profile_bundle(&root, Path::new(&export.path), Some("restored"), false, false)
+        import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("restored"),
+        force: false,
+        activate: false,
+    })
             .expect("import");
 
         assert_eq!(read_modloader_overrides(&state, "restored").get("skygfx"), Some(&0));
@@ -772,7 +791,13 @@ mod tests
         .expect("write separators");
 
         let export = export_profile_bundle(&root, "source", None).expect("export");
-        import_profile_bundle(&root, Path::new(&export.path), Some("target"), true, false)
+        import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("target"),
+        force: true,
+        activate: false,
+    })
             .expect("import");
 
         assert!(read_modloader_overrides(&state, "target").is_empty(), "no stale overrides");
@@ -800,7 +825,13 @@ mod tests
             .remove("modloader_priority");
         fs::write(&export.path, bundle.to_string()).expect("write older bundle");
 
-        import_profile_bundle(&root, Path::new(&export.path), Some("portable"), true, false)
+        import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("portable"),
+        force: true,
+        activate: false,
+    })
             .expect("import");
 
         assert_eq!(read_modloader_overrides(&state, "portable").get("skygfx"), Some(&0));
@@ -819,7 +850,13 @@ mod tests
             .expect("acknowledge");
         let export = export_profile_bundle(&root, "portable", None).expect("export");
 
-        import_profile_bundle(&root, Path::new(&export.path), Some("shared"), false, false)
+        import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("shared"),
+        force: false,
+        activate: false,
+    })
             .expect("import");
         assert!(
             !crate::workspace::profile_online_risk_acknowledged(&root, "shared"),
@@ -891,7 +928,13 @@ mod tests
         fs::remove_file(state.join("profiles").join("portable.json")).expect("remove profile");
         fs::remove_file(&config_path).expect("remove config");
 
-        let import = import_profile_bundle(root, Path::new(&export.path), Some(imported_as), false, false)
+        let import = import_profile_bundle(BundleImportRequest {
+        game_root: root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some(imported_as),
+        force: false,
+        activate: false,
+    })
             .expect("import");
         let written: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&config_path).expect("read config")).expect("parse config");
@@ -961,7 +1004,13 @@ mod tests
         let export = export_profile_bundle(&root, "copy", None).expect("export");
         fs::remove_file(profiles.join("copy.json")).expect("remove the copy");
 
-        let import = import_profile_bundle(&root, Path::new(&export.path), None, false, false)
+        let import = import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: None,
+        force: false,
+        activate: false,
+    })
             .expect("the copy imports as itself");
 
         assert_eq!(import.profile, "copy");
@@ -1013,7 +1062,13 @@ mod tests
         .expect("write profile");
 
         let export = export_profile_bundle(&root, "portable", None).expect("export");
-        import_profile_bundle(&root, Path::new(&export.path), Some("restored"), false, false)
+        import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&export.path),
+        name_override: Some("restored"),
+        force: false,
+        activate: false,
+    })
             .expect("import");
 
         let restored = load_profile_for_edit(&root, "restored").expect("read profile");

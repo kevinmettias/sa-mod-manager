@@ -628,14 +628,21 @@ mod tests
     }
 
     /// One mod config with Fabric metadata declaring `depends`/`breaks`.
-    fn write_mod(root: &Path, id: &str, metadata_id: &str, depends: &[&str], breaks: &[&str])
+    /// The dependency lists a fixture mod declares.
+    struct ModLinks<'a>
+    {
+        depends: &'a [&'a str],
+        breaks: &'a [&'a str],
+    }
+
+    fn write_mod(root: &Path, id: &str, metadata_id: &str, links: ModLinks<'_>)
     {
         let fixture = DeclaredFixture {
             metadata_id,
             format: "fabric",
-            depends,
+            depends: links.depends,
             versioned_depends: &[],
-            breaks,
+            breaks: links.breaks,
         };
         write_mod_fixture(root, id, &fixture);
     }
@@ -729,15 +736,9 @@ mod tests
     {
         let root = fixture_root();
         // The app names its dependency by ecosystem id, not by library id.
-        write_mod(
-            &root,
-            "app",
-            "app",
-            &["librarymod", "fabricloader", "absentmod"],
-            &["rivalmod"],
-        );
-        write_mod(&root, "library", "librarymod", &[], &[]);
-        write_mod(&root, "rival", "rivalmod", &[], &[]);
+        write_mod(&root, "app", "app", ModLinks { depends: &["librarymod", "fabricloader", "absentmod"], breaks: &["rivalmod"] });
+        write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
+        write_mod(&root, "rival", "rivalmod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", true);
         write_profile_row(&root, "library", false);
         write_profile_row(&root, "rival", true);
@@ -809,7 +810,7 @@ mod tests
             breaks: &[],
         };
         write_mod_fixture(&root, "app", &fixture);
-        write_mod(&root, "library", "librarymod", &[], &[]);
+        write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", true);
         write_profile_row(&root, "library", true);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
@@ -855,8 +856,8 @@ mod tests
             breaks: &[],
         };
         write_mod_fixture(&root, "app", &fixture);
-        write_mod(&root, "alpha", "librarymod", &[], &[]);
-        write_mod(&root, "zeta", "librarymod", &[], &[]);
+        write_mod(&root, "alpha", "librarymod", ModLinks { depends: &[], breaks: &[] });
+        write_mod(&root, "zeta", "librarymod", ModLinks { depends: &[], breaks: &[] });
         let zeta = state_directory(&root).join("mods").join("zeta").join("mod.json");
         let mut config: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&zeta).expect("read")).expect("parse");
@@ -889,7 +890,7 @@ mod tests
             breaks: &[],
         };
         write_mod_fixture(&root, "app", &fixture);
-        write_mod(&root, "library", "librarymod", &[], &[]);
+        write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", true);
         write_profile_row(&root, "library", false);
         let requirements = collect_declared_requirements(&root, "test").expect("collect");
@@ -916,11 +917,11 @@ mod tests
     fn provider_selection_is_deterministic_when_two_mods_declare_it()
     {
         let root = fixture_root();
-        write_mod(&root, "app", "app", &["librarymod"], &[]);
+        write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });
         // Create the higher id first: directory order would pick zeta, the
         // sorted rule must pick alpha both for the report and for --satisfy.
-        write_mod(&root, "zeta", "librarymod", &[], &[]);
-        write_mod(&root, "alpha", "librarymod", &[], &[]);
+        write_mod(&root, "zeta", "librarymod", ModLinks { depends: &[], breaks: &[] });
+        write_mod(&root, "alpha", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", true);
         write_profile_row(&root, "zeta", false);
         write_profile_row(&root, "alpha", false);
@@ -956,9 +957,9 @@ mod tests
         for (rival_breaks, library_breaks) in [(&["librarymod"][..], &[][..]), (&[][..], &["rivalmod"][..])]
         {
             let root = fixture_root();
-            write_mod(&root, "app", "app", &["librarymod"], &[]);
-            write_mod(&root, "library", "librarymod", &[], library_breaks);
-            write_mod(&root, "rival", "rivalmod", &[], rival_breaks);
+            write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });
+            write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: library_breaks });
+            write_mod(&root, "rival", "rivalmod", ModLinks { depends: &[], breaks: rival_breaks });
             write_profile_row(&root, "app", true);
             write_profile_row(&root, "library", false);
             write_profile_row(&root, "rival", true);
@@ -1046,8 +1047,8 @@ mod tests
     fn satisfy_enables_the_imported_provider_once()
     {
         let root = fixture_root();
-        write_mod(&root, "app", "app", &["librarymod"], &[]);
-        write_mod(&root, "library", "librarymod", &[], &[]);
+        write_mod(&root, "app", "app", ModLinks { depends: &["librarymod"], breaks: &[] });
+        write_mod(&root, "library", "librarymod", ModLinks { depends: &[], breaks: &[] });
         write_profile_row(&root, "app", true);
         write_profile_row(&root, "library", false);
         let report = satisfy_declared_dependencies(&root, "test").expect("satisfy");

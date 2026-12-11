@@ -307,7 +307,7 @@ pub(crate) use update_history::{
 };
 pub(crate) use package_browse::browse_packages;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
-pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle};
+pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle, BundleImportRequest};
 pub(crate) use online_policy::{
     OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
     profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,

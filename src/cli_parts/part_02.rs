@@ -719,13 +719,13 @@ fn handle_profile_import_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let bundle = bundle.ok_or_else(|| usage_error("profile-import needs a bundle path"))?;
     let _run_lock = acquire_run_lock(&game_root)?;
-    let result = import_profile_bundle(
-        &game_root,
-        Path::new(&bundle),
-        name.as_deref(),
+    let result = import_profile_bundle(BundleImportRequest {
+        game_root: &game_root,
+        bundle_path: Path::new(&bundle),
+        name_override: name.as_deref(),
         force,
         activate,
-    )?;
+    })?;
     println!("profile: {}", result.profile);
     println!(
         "imported mods: {}, kept existing: {}, in-place sources kept: {}, missing library source: {}",
