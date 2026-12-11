@@ -174,6 +174,12 @@ fn collect_run_plan_with_options(
             plan.missing_sources.push(format!("{} (config)", entry.id));
             continue;
         };
+        // A mod disabled in its own mod.json deploys nothing on a run (see
+        // mod_config_deploys); one awaiting review is counted below.
+        if !config.enabled
+        {
+            continue;
+        }
         let source_root = config
             .source_root
             .clone()
