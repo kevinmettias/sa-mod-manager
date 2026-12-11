@@ -107,16 +107,23 @@ pub(crate) fn prepare_run(
     };
     // Hold the run lock across materialization *and* the managed launch, so a
     // second prepare/cleanup cannot touch the game folder while the game runs.
+    // Read the launch settings before copying anything, like the launch target:
+    // a failure once the mods are in place would leave the folder modded.
+    let launch_settings = if options.launch
+    {
+        Some(profile_launch_settings(game_root, profile_name)?)
+    }
+    else
+    {
+        None
+    };
     let _run_lock = acquire_run_lock(game_root)?;
     let journal_path = materialize_profile_for_run_inner(
         game_root,
         profile_name,
         options.activate,
+        &preflight.overrides,
     )?;
-    if !preflight.overrides.is_empty()
-    {
-        append_preflight_overrides(&journal_path, &preflight.overrides)?;
-    }
     // Capture the saves now: preflight passed, materialization succeeded, and the
     // game has not started, so the snapshot reflects the state the game will
     // resume from and a failed prepare cannot consume retention.
@@ -141,7 +148,7 @@ pub(crate) fn prepare_run(
             launch_args: Vec::new(),
         });
     }
-    let (mut launch_args, launch_env) = profile_launch_settings(game_root, profile_name)?;
+    let (mut launch_args, launch_env) = launch_settings.unwrap_or_default();
     launch_args.extend(options.offline_launch_args);
     // Activate the manager-owned ModLoader profile written during materialize so
     // ModLoader applies this profile's per-folder priority natively for the run —
@@ -325,32 +332,36 @@ pub(crate) fn materialize_profile_for_run_preflighted_with_force(
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
-    let journal_path = materialize_profile_for_run_inner(game_root, profile_name, activate)?;
-    if !preflight.overrides.is_empty()
-    {
-        append_preflight_overrides(&journal_path, &preflight.overrides)?;
-    }
-    return Ok(journal_path);
+    return materialize_profile_for_run_inner(game_root, profile_name, activate, &preflight.overrides);
 }
 
-fn append_preflight_overrides(journal_path: &Path, overrides: &[String]) -> Result<(), AppError>
+#[cfg(test)]
+thread_local! {
+    /// Test-only: fail the step that follows the mod copies, standing in for
+    /// an I/O error there (a full disk while journaling, a lost handle).
+    static FAIL_AFTER_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A no-op outside tests; see [`FAIL_AFTER_COPY`].
+fn after_copy_failpoint() -> Result<(), AppError>
 {
-    let mut journal = fs::OpenOptions::new()
-        .append(true)
-        .open(journal_path)
-        .with_context(|| format!("open journal {}", journal_path.display()))?;
-    for reason in overrides
+    #[cfg(test)]
+    if FAIL_AFTER_COPY.with(std::cell::Cell::get)
     {
-        writeln!(journal, "preflight_override={}", escape_value(reason))?;
+        return Err(AppError::Tool("injected failure after the mod copies".to_string()));
     }
-    journal.sync_all()?;
     return Ok(());
 }
 
+/// Materialize the profile into a journaled run. Every step that can fail once
+/// copying has begun rolls the run back, so an error never leaves the game
+/// folder modded without a cleaned-up journal; `overrides` (preflight blockers
+/// forced through) are recorded with the header, before anything is copied.
 fn materialize_profile_for_run_inner(
     game_root: &Path,
     profile_name: &str,
     activate: bool,
+    overrides: &[String],
 ) -> Result<PathBuf, AppError>
 {
     ensure_gta_install(game_root)?;
@@ -370,6 +381,10 @@ fn materialize_profile_for_run_inner(
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;
     write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name })?;
+    for reason in overrides
+    {
+        writeln!(journal, "preflight_override={}", escape_value(reason))?;
+    }
     // Record what this profile contained so a later run can be diffed against it.
     match profile_manifest_hash(game_root, profile_name)
     {
@@ -446,7 +461,15 @@ fn materialize_profile_for_run_inner(
         }
     }
 
-    sync_journal(&mut journal)?;
+    if let Err(err) = sync_journal(&mut journal).and_then(|()| after_copy_failpoint())
+    {
+        return Err(rollback_failed_materialization(
+            game_root,
+            &run_state.journal_path,
+            journal,
+            err,
+        ));
+    }
     if let Err(err) = super::hash_cache::flush_hash_cache(game_root)
     {
         log_warn!("could not persist the hash cache: {err}");

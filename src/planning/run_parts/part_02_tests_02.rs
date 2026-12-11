@@ -450,6 +450,32 @@
     }
 
     #[test]
+    fn a_failure_after_the_mods_are_copied_rolls_the_run_back()
+    {
+        // Steps after the copies (journaling preflight overrides, the final
+        // journal sync, reading launch settings) returned their error as is:
+        // the game folder stayed modded and nothing said which journal undoes
+        // it. Any failure once copying has begun must roll the run back.
+        let game_root = test_root("run_fail_after_copy");
+        single_payload_mod(&game_root, &[("a.txt", b"modded")]);
+        let deployed = game_root.join("modloader").join("m").join("a.txt");
+        fs::create_dir_all(deployed.parent().expect("parent")).expect("create fixture");
+        fs::write(&deployed, b"original").expect("write fixture");
+
+        super::FAIL_AFTER_COPY.with(|flag| flag.set(true));
+        let result = materialize_profile_for_run(&game_root, "default");
+        super::FAIL_AFTER_COPY.with(|flag| flag.set(false));
+
+        assert!(result.is_err(), "the injected failure is reported");
+        assert_eq!(
+            fs::read(&deployed).expect("read"),
+            b"original",
+            "the game folder is restored"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_run_refuses_while_an_interrupted_install_awaits_recovery()
     {
         // A crashed permanent install leaves install.lock and a half-applied
