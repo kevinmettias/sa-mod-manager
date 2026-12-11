@@ -1,4 +1,19 @@
 use crate::prelude::*;
+
+/// Detection confidence per source shape, highest first.
+const CONFIDENCE_NEXUS_URL: f32 = 0.8;
+const CONFIDENCE_GITHUB_URL: f32 = 0.7;
+const CONFIDENCE_EMBEDDED_ID: f32 = 0.55;
+/// Token-length windows for matching a mod against a repo or readme.
+const MIN_STEM_CHARS: usize = 4;
+const MIN_MATCH_CHARS: usize = 5;
+const MIN_TOKEN_CHARS: usize = 3;
+const MAX_TOKEN_CHARS: usize = 6;
+/// How much of a matching line an explanation quotes.
+const MAX_SNIPPET_CHARS: usize = 160;
+/// A plausible Nexus mod id is a year-like number in this window.
+const MIN_NEXUS_YEAR: u64 = 1950;
+const MAX_NEXUS_YEAR: u64 = 2100;
 use crate::planning::external_download_url;
 
 /// A provider source found in a mod's readme or analysis notes. It is written
@@ -60,7 +75,7 @@ fn nexus_source(url: &str) -> Option<ModUpdateSource>
         nexus_game: Some(domain.to_string()),
         nexus_mod_id: Some(mod_id),
         confirmed: false,
-        confidence: Some(0.8),
+        confidence: Some(CONFIDENCE_NEXUS_URL),
         ..Default::default()
     });
 }
@@ -121,7 +136,7 @@ fn github_source(url: &str) -> Option<ModUpdateSource>
         github_owner: Some(owner.to_string()),
         github_repo: Some(repo.to_string()),
         confirmed: false,
-        confidence: Some(0.7),
+        confidence: Some(CONFIDENCE_GITHUB_URL),
         ..Default::default()
     });
 }
@@ -141,11 +156,11 @@ fn mod_tokens(config: &ModConfigJson) -> BTreeSet<String>
         for token in text.split(|character: char| !character.is_ascii_alphanumeric())
         {
             let token = token.to_ascii_lowercase();
-            if token.len() >= 4 && !STOPWORDS.contains(&token.as_str())
+            if token.len() >= MIN_STEM_CHARS && !STOPWORDS.contains(&token.as_str())
             {
                 tokens.insert(token.clone());
                 if let Some(stem) = token.strip_suffix("mod")
-                    && stem.len() >= 4
+                    && stem.len() >= MIN_STEM_CHARS
                 {
                     tokens.insert(stem.to_string());
                 }
@@ -159,7 +174,7 @@ fn github_matches_mod(tokens: &BTreeSet<String>, owner: &str, repo: &str) -> boo
 {
     let candidate = format!("{owner}{repo}").to_ascii_lowercase();
     return tokens.iter().any(|token| {
-        token.len() >= 5 && (candidate.contains(token.as_str()) || candidate == *token)
+        token.len() >= MIN_MATCH_CHARS && (candidate.contains(token.as_str()) || candidate == *token)
     });
 }
 
@@ -171,7 +186,7 @@ fn nexus_id_conflicts(config: &ModConfigJson, nexus_id: u64) -> bool
     let ids: Vec<u64> = config
         .id
         .split(|character: char| !character.is_ascii_digit())
-        .filter(|token| (3..=6).contains(&token.len()))
+        .filter(|token| (MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()))
         .filter_map(|token| token.parse().ok())
         .collect();
     return !ids.is_empty() && !ids.contains(&nexus_id);
@@ -206,7 +221,7 @@ fn readme_urls(source_root: &Path) -> Vec<(String, String, String)>
             };
             if seen.insert(url.clone())
             {
-                let line = line.trim().chars().take(160).collect::<String>();
+                let line = line.trim().chars().take(MAX_SNIPPET_CHARS).collect::<String>();
                 urls.push((url, evidence.clone(), line));
             }
         }
@@ -220,14 +235,14 @@ fn embedded_nexus_id(mod_id: &str) -> Option<u64>
 {
     for token in mod_id.split(|character: char| !character.is_ascii_digit())
     {
-        if !(3..=6).contains(&token.len()) || token.starts_with('0')
+        if !(MIN_TOKEN_CHARS..=MAX_TOKEN_CHARS).contains(&token.len()) || token.starts_with('0')
         {
             continue;
         }
         let Ok(id) = token.parse::<u64>() else {
             continue;
         };
-        if (1950..=2100).contains(&id)
+        if (MIN_NEXUS_YEAR..=MAX_NEXUS_YEAR).contains(&id)
         {
             continue;
         }
@@ -263,7 +278,7 @@ fn detect_candidate(
                 urls.push((
                     url,
                     "analysis note".to_string(),
-                    line.trim().chars().take(160).collect::<String>(),
+                    line.trim().chars().take(MAX_SNIPPET_CHARS).collect::<String>(),
                 ));
             }
         }
@@ -317,7 +332,7 @@ fn detect_candidate(
             nexus_game: Some(domain.to_string()),
             nexus_mod_id: Some(id),
             confirmed: false,
-            confidence: Some(0.55),
+            confidence: Some(CONFIDENCE_EMBEDDED_ID),
             ..Default::default()
         };
         return Some((
@@ -414,6 +429,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the update source under judgment is what these name.
+    const SAMPLE_NEXUS_ID: u64 = 11153;
+    const SAMPLE_EMBEDDED_ID: u64 = 233008;
+    const SAMPLE_SMALL_ID: u64 = 2952;
+    const SAMPLE_STORED_ID: u64 = 2222;
+
     #[test]
     fn classifies_nexus_and_github_urls()
     {
@@ -421,7 +442,7 @@ mod tests
             .expect("nexus");
         assert_eq!(nexus.kind, "nexus");
         assert_eq!(nexus.nexus_game.as_deref(), Some("gtasanandreas"));
-        assert_eq!(nexus.nexus_mod_id, Some(11153));
+        assert_eq!(nexus.nexus_mod_id, Some(SAMPLE_NEXUS_ID));
         assert!(!nexus.confirmed);
 
         let github = github_source("https://github.com/BurntSushi/ripgrep/releases/tag/14.1.1")
@@ -457,11 +478,11 @@ mod tests
         assert!(!github_matches_mod(&tokens, "sbabbi", "tinympl"));
         assert_eq!(
             embedded_nexus_id("233008-prop-vehicles-project-gtasa_manual"),
-            Some(233008)
+            Some(SAMPLE_EMBEDDED_ID)
         );
         assert_eq!(
             embedded_nexus_id("storyline_improvement-2952-v1-1766614258"),
-            Some(2952)
+            Some(SAMPLE_SMALL_ID)
         );
         assert_eq!(embedded_nexus_id("1527714240_sa_directx_2.0-final"), None);
         assert_eq!(embedded_nexus_id("mod-2024-release"), None);
@@ -508,7 +529,7 @@ mod tests
         let stored_source = stored.update_source.expect("stored source");
         assert_eq!(stored_source.kind, "nexus");
         assert!(!stored_source.confirmed);
-        assert_eq!(stored_source.nexus_mod_id, Some(2222));
+        assert_eq!(stored_source.nexus_mod_id, Some(SAMPLE_STORED_ID));
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
