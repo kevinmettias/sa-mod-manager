@@ -34,13 +34,17 @@ XVPE now has these pushed increments:
   neutral record (name, author, version, description, screenshot, homepage) for
   Fluffy `modinfo.ini`, Fabric `fabric.mod.json` and Forge/NeoForge
   `mods.toml`, refusing a malformed known format and treating an unknown
-  format as no answer. `pack.mcmeta` and archive traversal remain.
+  format as no answer. `pack.mcmeta` remains.
+- `crates/mechanisms/storage/xvpe-archive-path` holds the archive
+  extraction-path preflight: traversal and absolute names refused, Windows
+  device names/trailing dots/colons refused, and case-colliding entries refused
+  before anything is extracted. Archive listing and extraction remain.
 
-The latest XVPE commit is `c184124f334efb4ece97d22d251802e72af30154`. `cargo
+The latest XVPE commit is `6236db19afc8960b21a08b7c23dd905277162d2c`. `cargo
 test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal
--p xvpe-package-import` (41 tests) and the matching clippy gate pass; the
-`xvpe-file-system` family tests and its clippy gate pass as well. No pin or
-dependency edge exists in this repository yet.
+-p xvpe-package-import -p xvpe-archive-path` (48 tests) and the matching clippy
+gate pass; the `xvpe-file-system` family tests and its clippy gate pass as
+well. No pin or dependency edge exists in this repository yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
