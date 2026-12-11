@@ -22,7 +22,7 @@ impl SanAndreasModUi
                 self.record_saves_now();
             }
         });
-        let Some(policy) = &self.save_policy else {
+        let Some(policy) = &self.save_panel.policy else {
             ui.label("No save policy resolved yet.");
             return;
         };
@@ -102,17 +102,17 @@ impl SanAndreasModUi
         ui.separator();
         ui.heading("Snapshots");
         ui.checkbox(
-            &mut self.force_save_restore,
+            &mut self.save_panel.force_restore,
             "Allow overwriting newer saves",
         )
         .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
-        if self.save_snapshots.is_empty()
+        if self.save_panel.snapshots.is_empty()
         {
             ui.label("No save snapshots yet.");
         }
         else
         {
-            for snapshot in self.save_snapshots.clone()
+            for snapshot in self.save_panel.snapshots.clone()
             {
                 ui.horizontal(|ui| {
                     ui.monospace(format!(
@@ -132,7 +132,7 @@ impl SanAndreasModUi
         ui.separator();
         ui.separator();
         ui.heading("Save slots");
-        if self.save_files.is_empty()
+        if self.save_panel.files.is_empty()
         {
             ui.label("No GTASAsf*.b saves found.");
         }
@@ -147,7 +147,7 @@ impl SanAndreasModUi
                     ui.label("Bytes");
                     ui.label("Modified");
                     ui.end_row();
-                    for save in &self.save_files
+                    for save in &self.save_panel.files
                     {
                         ui.monospace(&save.name);
                         ui.monospace(
@@ -163,13 +163,13 @@ impl SanAndreasModUi
         }
         ui.separator();
         ui.heading("Provenance");
-        if self.save_provenance.is_empty()
+        if self.save_panel.provenance.is_empty()
         {
             ui.label("No save provenance recorded yet.");
         }
         else
         {
-            for record in self.save_provenance.iter().rev().take(10)
+            for record in self.save_panel.provenance.iter().rev().take(10)
             {
                 ui.monospace(record.to_string());
             }

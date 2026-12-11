@@ -964,7 +964,7 @@ impl SanAndreasModUi
                 self.last_error = None;
                 if let Ok(index) = read_save_set_index(&self.game_root(), set)
                 {
-                    self.save_set_detail = Some(index);
+                    self.save_panel.detail = Some(index);
                 }
             }
             Err(err) => self.record_error(err),
@@ -1007,10 +1007,10 @@ impl SanAndreasModUi
                     revision.id, revision.file_count
                 );
                 self.last_error = None;
-                self.save_diff_report = None;
+                self.save_panel.diff_report = None;
                 if let Ok(index) = read_save_set_index(&self.game_root(), set)
                 {
-                    self.save_set_detail = Some(index);
+                    self.save_panel.detail = Some(index);
                 }
             }
             Err(err) => self.record_error(err),
@@ -1051,7 +1051,7 @@ impl SanAndreasModUi
                 self.last_error = None;
                 if let Ok(index) = read_save_set_index(&self.game_root(), set)
                 {
-                    self.save_set_detail = Some(index);
+                    self.save_panel.detail = Some(index);
                 }
             }
             Err(err) => self.record_error(err),
@@ -1249,19 +1249,20 @@ impl SanAndreasModUi
 
     pub(super) fn refresh_save_sessions(&mut self)
     {
-        self.save_sessions = list_sessions(&self.game_root());
-        self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
-        self.save_set_detail = None;
-        self.save_diff_from = None;
-        self.save_diff_to = None;
-        self.save_diff_report = None;
-        self.save_sessions_checked = true;
+        self.save_panel.sessions = list_sessions(&self.game_root());
+        self.save_panel.sets = list_save_sets(&self.game_root()).unwrap_or_default();
+        self.save_panel.detail = None;
+        self.save_panel.diff_from = None;
+        self.save_panel.diff_to = None;
+        self.save_panel.diff_report = None;
+        self.save_panel.sessions_checked = true;
     }
 
     pub(super) fn request_recover_save_sessions(&mut self)
     {
         let active = self
-            .save_sessions
+            .save_panel
+            .sessions
             .iter()
             .filter(|session| session.state != "finalized")
             .count();
@@ -1290,7 +1291,7 @@ impl SanAndreasModUi
                 self.status =
                     format!("recovered {} save session(s)", reports.len());
                 self.last_error = None;
-                self.save_sessions_checked = false;
+                self.save_panel.sessions_checked = false;
                 self.refresh_save_sessions();
                 if let Err(err) = self.reload_state()
                 {
@@ -1341,7 +1342,7 @@ impl SanAndreasModUi
                     created.name, created.revisions
                 );
                 self.last_error = None;
-                self.save_sessions_checked = false;
+                self.save_panel.sessions_checked = false;
                 self.refresh_save_sessions();
             }
             Err(err) => self.record_error(err),
@@ -1361,7 +1362,7 @@ impl SanAndreasModUi
                 {
                     self.record_error(err);
                 }
-                self.save_sessions_checked = false;
+                self.save_panel.sessions_checked = false;
                 self.refresh_save_sessions();
             }
             Err(err) => self.record_error(err),
@@ -1425,7 +1426,7 @@ impl SanAndreasModUi
                     captured.id
                 );
                 self.last_error = None;
-                self.save_sessions_checked = false;
+                self.save_panel.sessions_checked = false;
                 self.refresh_save_sessions();
             }
             Err(err) => self.record_error(err),
@@ -1500,7 +1501,7 @@ impl SanAndreasModUi
                 return false;
             }
         };
-        match self.launch_save_set.clone()
+        match self.save_panel.launch.clone()
         {
             LaunchSaveSet::Shared =>
             {
@@ -1990,7 +1991,7 @@ impl SanAndreasModUi
         }
         // First use of the default vault: ask before creating it, matching the
         // environment launch path. A bound set or an existing vault proceeds.
-        if self.launch_save_set == LaunchSaveSet::Default
+        if self.save_panel.launch == LaunchSaveSet::Default
             && self.selected_profile_save_set().is_none()
             && !save_set_exists(
                 &self.game_root(),
@@ -2024,7 +2025,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         let launch_profile = profile.clone();
-        let (manage_saves, vfs_save_set) = match self.launch_save_set.clone()
+        let (manage_saves, vfs_save_set) = match self.save_panel.launch.clone()
         {
             LaunchSaveSet::Default => (true, None),
             LaunchSaveSet::Shared => (false, None),
@@ -2693,8 +2694,8 @@ impl SanAndreasModUi
             Some(root) => scan_saves_for_adapter(root, policy.adapter).unwrap_or_default(),
             None => Vec::new(),
         };
-        self.save_policy = Some(policy.clone());
-        self.save_snapshots = list_save_snapshots(&policy.backup_dir);
+        self.save_panel.policy = Some(policy.clone());
+        self.save_panel.snapshots = list_save_snapshots(&policy.backup_dir);
         self.inputs.save.mode = policy.mode.label().to_string();
         self.inputs.save.root_input = policy
             .save_root
@@ -2703,8 +2704,8 @@ impl SanAndreasModUi
             .unwrap_or_default();
         self.inputs.save.backup_dir_input = policy.backup_dir.display().to_string();
         self.inputs.save.retention_input = policy.retention.to_string();
-        self.save_files = saves;
-        self.save_provenance = save_history(&game_root);
+        self.save_panel.files = saves;
+        self.save_panel.provenance = save_history(&game_root);
     }
 
     pub(super) fn save_profile_save_policy_from_ui(&mut self)
@@ -2782,12 +2783,12 @@ impl SanAndreasModUi
 
     pub(super) fn restore_save_snapshot_now(&mut self, snapshot: &str)
     {
-        let Some(policy) = self.save_policy.clone() else {
+        let Some(policy) = self.save_panel.policy.clone() else {
             self.status = "resolve a save policy first".to_string();
             return;
         };
         let game_root = self.game_root();
-        let force = self.force_save_restore;
+        let force = self.save_panel.force_restore;
         let result = acquire_run_lock(&game_root)
             .and_then(|_lock| restore_save_snapshot(&game_root, &policy, snapshot, force));
         match result
@@ -2891,7 +2892,7 @@ impl SanAndreasModUi
         self.refresh_saves();
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        let Some(policy) = self.save_policy.clone() else {
+        let Some(policy) = self.save_panel.policy.clone() else {
             return;
         };
         match snapshot_saves(&game_root, &profile, &policy, "manual-ui")

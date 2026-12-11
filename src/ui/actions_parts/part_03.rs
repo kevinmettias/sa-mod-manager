@@ -1399,7 +1399,7 @@ impl SanAndreasModUi
 
     pub(super) fn record_saves_now(&mut self)
     {
-        let Some(policy) = self.save_policy.clone() else {
+        let Some(policy) = self.save_panel.policy.clone() else {
             self.status = "resolve a save policy first".to_string();
             return;
         };
@@ -1484,7 +1484,7 @@ impl SanAndreasModUi
     {
         let typed = self.inputs.save.query.trim().to_string();
         let query = if typed.is_empty() {
-            self.save_files
+            self.save_panel.files
                 .first()
                 .map(|save| save.path.clone())
                 .unwrap_or_default()

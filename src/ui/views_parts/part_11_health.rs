@@ -537,16 +537,16 @@ impl SanAndreasModUi
     fn health_save_sets_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.collapsing("Save sets and sessions", |ui| {
-            let sets = self.save_sets.clone();
-            let sessions = self.save_sessions.clone();
-            let revisions = self.save_set_detail.as_ref().map(|index| {
+            let sets = self.save_panel.sets.clone();
+            let sessions = self.save_panel.sessions.clone();
+            let revisions = self.save_panel.detail.as_ref().map(|index| {
                 (
                     index.name.clone(),
                     index.revisions.clone(),
                     index.active.clone(),
                 )
             });
-            let diff_report = self.save_diff_report.clone();
+            let diff_report = self.save_panel.diff_report.clone();
             let bound_set = self.selected_profile_save_set();
             let selected_profile = self.selected_profile.clone();
             let mut refresh = false;
@@ -675,8 +675,8 @@ impl SanAndreasModUi
                 for revision in revisions
                 {
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut self.save_diff_from, Some(revision.id.clone()), "");
-                        ui.radio_value(&mut self.save_diff_to, Some(revision.id.clone()), "");
+                        ui.radio_value(&mut self.save_panel.diff_from, Some(revision.id.clone()), "");
+                        ui.radio_value(&mut self.save_panel.diff_to, Some(revision.id.clone()), "");
                         ui.label(format!(
                             "{} {} [{}] {}{}{}{}",
                             revision.id,
@@ -757,7 +757,7 @@ impl SanAndreasModUi
                 }
                 if ui
                     .add_enabled(
-                        self.save_diff_from.is_some() && self.save_diff_to.is_some(),
+                        self.save_panel.diff_from.is_some() && self.save_panel.diff_to.is_some(),
                         egui::Button::new("Diff selected"),
                     )
                     .on_hover_text("Compare the two selected revisions' save manifests")
@@ -897,14 +897,14 @@ impl SanAndreasModUi
                 {
                     Ok(index) =>
                     {
-                        self.save_diff_from =
+                        self.save_panel.diff_from =
                             index.revisions.first().map(|revision| revision.id.clone());
-                        self.save_diff_to = index
+                        self.save_panel.diff_to = index
                             .active
                             .clone()
                             .or_else(|| index.revisions.last().map(|revision| revision.id.clone()));
-                        self.save_set_detail = Some(index);
-                        self.save_diff_report = None;
+                        self.save_panel.detail = Some(index);
+                        self.save_panel.diff_report = None;
                         self.last_error = None;
                     }
                     Err(err) => self.record_error(err),
@@ -924,14 +924,14 @@ impl SanAndreasModUi
             }
             if run_diff
                 && let (Some(index), Some(from), Some(to)) = (
-                    self.save_set_detail.as_ref(),
-                    self.save_diff_from.as_deref(),
-                    self.save_diff_to.as_deref(),
+                    self.save_panel.detail.as_ref(),
+                    self.save_panel.diff_from.as_deref(),
+                    self.save_panel.diff_to.as_deref(),
                 )
             {
                 match diff_save_revisions(&self.game_root(), &index.name, from, to)
                 {
-                    Ok(diff) => self.save_diff_report = Some(diff),
+                    Ok(diff) => self.save_panel.diff_report = Some(diff),
                     Err(err) => self.record_error(err),
                 }
             }

@@ -111,19 +111,27 @@ impl SanAndreasModUi
             auto_update_check_started: false,
             pending_managed_launch: None,
             pending_vault_choice: None,
-            launch_save_set: LaunchSaveSet::default(),
+            save_panel: SavePanelState {
+                launch: LaunchSaveSet::default(),
+                sessions: Vec::new(),
+                sets: Vec::new(),
+                detail: None,
+                diff_from: None,
+                diff_to: None,
+                diff_report: None,
+                sessions_checked: false,
+                policy: None,
+                files: Vec::new(),
+                snapshots: Vec::new(),
+                force_restore: false,
+                provenance: Vec::new(),
+                last_pref_save: Instant::now(),
+            },
             managed_launch: None,
             vfs_launch: None,
             vfs_accept_writes: false,
             allow_cloud: false,
             last_managed_launch: None,
-            save_sessions: Vec::new(),
-            save_sets: Vec::new(),
-            save_set_detail: None,
-            save_diff_from: None,
-            save_diff_to: None,
-            save_diff_report: None,
-            save_sessions_checked: false,
             completion_gate: None,
             task: None,
             dark_mode: preferences.dark_mode,
@@ -154,11 +162,6 @@ impl SanAndreasModUi
             run_plan_summary: None,
             activate_profile: false,
             force_preflight: false,
-            save_policy: None,
-            save_files: Vec::new(),
-            save_snapshots: Vec::new(),
-            force_save_restore: false,
-            save_provenance: Vec::new(),
             adopt_report: None,
             bootstrap_report: None,
             trash_batches: Vec::new(),
@@ -184,7 +187,6 @@ impl SanAndreasModUi
             new_tool_args: String::new(),
             mod_info: None,
             window_size: preferences.window_size(),
-            last_pref_save: Instant::now(),
             prefs_signature: String::new(),
         };
         ui.refresh();
@@ -332,7 +334,7 @@ impl SanAndreasModUi
         self.executables = read_executables(&state_directory(&self.game_root()));
         // Save-set names feed the per-launch picker; re-read with the rest of
         // the profile state so an external create/branch shows up.
-        self.save_sets = list_save_sets(&self.game_root()).unwrap_or_default();
+        self.save_panel.sets = list_save_sets(&self.game_root()).unwrap_or_default();
         self.mod_meta = read_mod_meta(&state_directory(&self.game_root()));
         self.display_records = read_display_meta(&state_directory(&self.game_root()));
         self.thumbnails.retain_existing();
@@ -632,13 +634,13 @@ impl SanAndreasModUi
     {
         let size = ctx.input(|input| input.screen_rect().size());
         self.window_size = [size.x, size.y];
-        if self.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
+        if self.save_panel.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
         {
             return;
         }
         let preferences = self.current_preferences();
         let signature = preferences.signature();
-        self.last_pref_save = Instant::now();
+        self.save_panel.last_pref_save = Instant::now();
         if signature == self.prefs_signature
         {
             return;

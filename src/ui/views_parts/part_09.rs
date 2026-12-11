@@ -909,8 +909,8 @@ impl SanAndreasModUi
         ui.horizontal(|ui| {
             ui.label("Saves");
             let names: Vec<String> =
-                self.save_sets.iter().map(|set| set.name.clone()).collect();
-            let current = match &self.launch_save_set
+                self.save_panel.sets.iter().map(|set| set.name.clone()).collect();
+            let current = match &self.save_panel.launch
             {
                 LaunchSaveSet::Default => "Default vault".to_string(),
                 LaunchSaveSet::Shared => "Shared (unmanaged)".to_string(),
@@ -921,31 +921,31 @@ impl SanAndreasModUi
                 .show_ui(ui, |ui| {
                     if ui
                         .selectable_label(
-                            matches!(&self.launch_save_set, LaunchSaveSet::Default),
+                            matches!(&self.save_panel.launch, LaunchSaveSet::Default),
                             "Default vault (first use prompts)",
                         )
                         .clicked()
                     {
-                        self.launch_save_set = LaunchSaveSet::Default;
+                        self.save_panel.launch = LaunchSaveSet::Default;
                     }
                     if ui
                         .selectable_label(
-                            matches!(&self.launch_save_set, LaunchSaveSet::Shared),
+                            matches!(&self.save_panel.launch, LaunchSaveSet::Shared),
                             "Shared (no managed saves)",
                         )
                         .clicked()
                     {
-                        self.launch_save_set = LaunchSaveSet::Shared;
+                        self.save_panel.launch = LaunchSaveSet::Shared;
                     }
                     for name in names
                     {
                         let selected = matches!(
-                            &self.launch_save_set,
+                            &self.save_panel.launch,
                             LaunchSaveSet::Named(current) if current == &name
                         );
                         if ui.selectable_label(selected, &name).clicked()
                         {
-                            self.launch_save_set = LaunchSaveSet::Named(name.clone());
+                            self.save_panel.launch = LaunchSaveSet::Named(name.clone());
                         }
                     }
                 });

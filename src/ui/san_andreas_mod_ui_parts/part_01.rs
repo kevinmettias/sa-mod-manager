@@ -388,8 +388,8 @@ pub(super) struct SanAndreasModUi
     pub(super) pending_managed_launch: Option<ManagedLaunchRequest>,
     /// First-use choice for a profile whose default vault does not exist yet.
     pub(super) pending_vault_choice: Option<PendingVaultChoice>,
-    /// Save set chosen for the next environment/VFS launch (per run).
-    pub(super) launch_save_set: LaunchSaveSet,
+    /// Save sets, sessions, policy and the selected launch set.
+    pub(super) save_panel: SavePanelState,
     /// A managed environment launch running off the UI thread.
     pub(super) managed_launch:
         Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
@@ -403,15 +403,6 @@ pub(super) struct SanAndreasModUi
     pub(super) allow_cloud: bool,
     /// The most recent managed-launch outcome, for the status bar.
     pub(super) last_managed_launch: Option<String>,
-    /// Recent save sessions and sets for the Health tab.
-    pub(super) save_sessions: Vec<SaveSession>,
-    pub(super) save_sets: Vec<SaveSetSummary>,
-    /// The revision list shown when a set's Revisions button is used.
-    pub(super) save_set_detail: Option<SaveSetIndex>,
-    pub(super) save_diff_from: Option<String>,
-    pub(super) save_diff_to: Option<String>,
-    pub(super) save_diff_report: Option<SaveSetDiff>,
-    pub(super) save_sessions_checked: bool,
     /// The last completion-gate measurement for the selected profile.
     pub(super) completion_gate: Option<CompletionGateReport>,
     pub(super) task: Option<BackgroundTask>,
@@ -466,13 +457,6 @@ pub(super) struct SanAndreasModUi
     /// Run even when preflight finds blockers; each override is journaled
     /// (equivalent to `prepare-run --force`).
     pub(super) force_preflight: bool,
-    /// Save policy and discovered slots for the Saves tab.
-    pub(super) save_policy: Option<ResolvedSavePolicy>,
-    pub(super) save_files: Vec<SaveFile>,
-    pub(super) save_snapshots: Vec<SaveSnapshotSummary>,
-    /// Allow `saves restore` to replace a save newer than the snapshot.
-    pub(super) force_save_restore: bool,
-    pub(super) save_provenance: Vec<serde_json::Value>,
     /// Read-only discovery of the installed game for the Import tab.
     pub(super) adopt_report: Option<AdoptReport>,
     /// On-demand runtime-layer verification for the Health tab.
@@ -518,8 +502,34 @@ pub(super) struct SanAndreasModUi
     /// The per-mod info window, when open (MO2's Mod Info dialog).
     pub(super) mod_info: Option<ModDetailsView>,
     window_size: [f32; 2], // literal: allow UI tuning threshold is local to this control
-    last_pref_save: Instant,
     prefs_signature: String,
+}
+
+/// Everything the Saves panel and save-set launch path hold: the set chosen for
+/// the next run, recent sessions and sets, the revision/diff views, the live
+/// save policy and discovered save files and snapshots, and the per-frame
+/// preference-save clock.
+pub(super) struct SavePanelState
+{
+    /// Save set chosen for the next environment/VFS launch (per run).
+    pub(super) launch: LaunchSaveSet,
+    /// Recent save sessions and sets for the Health tab.
+    pub(super) sessions: Vec<SaveSession>,
+    pub(super) sets: Vec<SaveSetSummary>,
+    /// The revision list shown when a set's Revisions button is used.
+    pub(super) detail: Option<SaveSetIndex>,
+    pub(super) diff_from: Option<String>,
+    pub(super) diff_to: Option<String>,
+    pub(super) diff_report: Option<SaveSetDiff>,
+    pub(super) sessions_checked: bool,
+    /// Save policy and discovered slots for the Saves tab.
+    pub(super) policy: Option<ResolvedSavePolicy>,
+    pub(super) files: Vec<SaveFile>,
+    pub(super) snapshots: Vec<SaveSnapshotSummary>,
+    /// Allow `saves restore` to replace a save newer than the snapshot.
+    pub(super) force_restore: bool,
+    pub(super) provenance: Vec<serde_json::Value>,
+    pub(super) last_pref_save: Instant,
 }
 
 /// A destructive action awaiting user confirmation in a modal dialog.

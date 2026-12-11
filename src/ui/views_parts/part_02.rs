@@ -527,11 +527,11 @@ impl SanAndreasModUi
         {
             self.refresh_update_status();
         }
-        if self.tab == UiTab::Health && !self.save_sessions_checked
+        if self.tab == UiTab::Health && !self.save_panel.sessions_checked
         {
             self.refresh_save_sessions();
         }
-        if self.tab == UiTab::Saves && self.save_policy.is_none()
+        if self.tab == UiTab::Saves && self.save_panel.policy.is_none()
         {
             self.refresh_saves();
         }

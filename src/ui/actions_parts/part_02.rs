@@ -276,7 +276,7 @@ impl SanAndreasModUi
         }
         // Native launches are shared by default; choosing a set in the Saves
         // picker opts this launch into a managed session.
-        if let LaunchSaveSet::Named(save_set) = self.launch_save_set.clone()
+        if let LaunchSaveSet::Named(save_set) = self.save_panel.launch.clone()
         {
             self.request_native_managed_launch(ctx, save_set);
             return;
