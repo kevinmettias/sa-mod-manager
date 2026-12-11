@@ -1,5 +1,17 @@
 use crate::prelude::*;
 
+/// A TES4 plugin opens with its magic, data size and flags before records.
+const U32_BYTES: usize = 4;
+const TES4_MAGIC_BYTES: usize = 4;
+const TES4_HEADER_BYTES: usize = 24;
+const TES4_DATA_SIZE_AT: usize = 4;
+const TES4_FLAGS_AT: usize = 8;
+const TES4_COMPRESSED_FLAG: u32 = 0x0004_0000;
+const TES4_RECORD_HEADER_BYTES: usize = 6;
+const TES4_FIELD_SIZE_AT: usize = 4;
+/// A quoted TOML value is wrapped in a matching pair of quotes.
+const QUOTE_PAIR_BYTES: usize = 2;
+
 const MAX_METADATA_BYTES: usize = 256 * 1024;
 const MAX_PLUGIN_HEADER_BYTES: usize = 1024 * 1024;
 const MAX_BETHESDA_PLUGINS: usize = 32;
@@ -43,27 +55,33 @@ pub(crate) fn declares_requirement(format: &str, dependency: &DeclaredDependency
 /// declaration (this plugin loads after that file).
 fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
 {
-    if bytes.len() < 24 || &bytes[0..4] != b"TES4"
+    if bytes.len() < TES4_HEADER_BYTES || &bytes[0..TES4_MAGIC_BYTES] != b"TES4"
     {
         return None;
     }
-    let data_size = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let flags = u32::from_le_bytes(bytes[8..12].try_into().ok()?);
+    let data_size = u32::from_le_bytes(bytes[TES4_DATA_SIZE_AT..TES4_FLAGS_AT].try_into().ok()?) as usize;
+    let flags = u32::from_le_bytes(bytes[TES4_FLAGS_AT..TES4_FLAGS_AT + U32_BYTES].try_into().ok()?);
     // Compressed header data (rare) is not decoded here; report nothing rather
     // than guessing at the master list.
-    if flags & 0x0004_0000 != 0
+    if flags & TES4_COMPRESSED_FLAG != 0
     {
         return None;
     }
-    let mut offset = 24usize;
-    let end = 24usize.saturating_add(data_size).min(bytes.len());
+    let mut offset = TES4_HEADER_BYTES;
+    let end = TES4_HEADER_BYTES
+        .saturating_add(data_size)
+        .min(bytes.len());
     let mut masters = Vec::new();
     let mut version = None;
-    while offset + 6 <= end
+    while offset + TES4_RECORD_HEADER_BYTES <= end
     {
-        let kind = &bytes[offset..offset + 4];
-        let size = u16::from_le_bytes([bytes[offset + 4], bytes[offset + 5]]) as usize;
-        let start = offset + 6;
+        let kind = &bytes[offset..offset + U32_BYTES];
+        let size = u16::from_le_bytes(
+            bytes[offset + TES4_FIELD_SIZE_AT..offset + TES4_RECORD_HEADER_BYTES]
+                .try_into()
+                .ok()?,
+        ) as usize;
+        let start = offset + TES4_RECORD_HEADER_BYTES;
         let Some(data) = bytes.get(start..start.saturating_add(size)) else {
             break;
         };
@@ -78,9 +96,9 @@ fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<PackageMetadata>
                 masters.push(name);
             }
         }
-        else if kind == b"HEDR" && data.len() >= 4
+        else if kind == b"HEDR" && data.len() >= U32_BYTES
         {
-            let value = f32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+            let value = f32::from_le_bytes(data[..U32_BYTES].try_into().ok()?);
             version = Some(format!("{value}"));
         }
         offset = start.saturating_add(size);
@@ -590,7 +608,7 @@ fn toml_list_text(value: &str) -> Option<String>
 fn unquote_toml(value: &str) -> String
 {
     let trimmed = value.trim();
-    if trimmed.len() >= 2
+    if trimmed.len() >= QUOTE_PAIR_BYTES
         && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
             || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
     {
@@ -603,6 +621,11 @@ fn unquote_toml(value: &str) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the plugin under judgment is what these name.
+    const SAMPLE_HEIGHT: f32 = 1.7;
+    const SAMPLE_HEDR_PADDING_BYTES: usize = 8;
+    const SAMPLE_HEADER_PADDING_BYTES: usize = 12;
 
     #[test]
     fn platform_dependencies_follow_the_metadata_ecosystem()
@@ -620,7 +643,7 @@ mod tests
         assert!(ecosystem_platform_dependencies("unknown").is_empty());
     }
 
-    fn subrecord(kind: &[u8; 4], data: &[u8]) -> Vec<u8>
+    fn subrecord(kind: &[u8; U32_BYTES], data: &[u8]) -> Vec<u8>
     {
         let mut bytes = kind.to_vec();
         bytes.extend_from_slice(&(data.len() as u16).to_le_bytes());
@@ -631,8 +654,8 @@ mod tests
     fn bethesda_plugin(masters: &[&str]) -> Vec<u8>
     {
         let mut data = Vec::new();
-        let mut hedr = 1.7f32.to_le_bytes().to_vec();
-        hedr.extend_from_slice(&[0u8; 8]);
+        let mut hedr = SAMPLE_HEIGHT.to_le_bytes().to_vec();
+        hedr.extend_from_slice(&[0u8; SAMPLE_HEDR_PADDING_BYTES]);
         data.extend(subrecord(b"HEDR", &hedr));
         for master in masters
         {
@@ -643,7 +666,7 @@ mod tests
         let mut header = b"TES4".to_vec();
         header.extend_from_slice(&(data.len() as u32).to_le_bytes());
         header.extend_from_slice(&0u32.to_le_bytes());
-        header.extend_from_slice(&[0u8; 12]);
+        header.extend_from_slice(&[0u8; SAMPLE_HEADER_PADDING_BYTES]);
         header.extend_from_slice(&data);
         return header;
     }
