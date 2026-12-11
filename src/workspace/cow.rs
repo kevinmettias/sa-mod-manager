@@ -535,14 +535,15 @@ fn place_base_file(
 
 /// Base ModLoader folders not requested by the profile are left out of the
 /// environment; the profile's overlay supplies its own folders. `.data`,
-/// `.profiles` and files directly under `modloader` (the ini) are kept.
+/// `.profiles` and files directly under `modloader` (the ini) are kept. Names
+/// compare as the file system does, so a `ModLoader` folder is the same one.
 fn skip_base_modloader(relative: &Path) -> bool
 {
     let mut parts = relative.components();
     let Some(first) = parts.next() else {
         return false;
     };
-    if first.as_os_str() != "modloader"
+    if !first.as_os_str().to_string_lossy().eq_ignore_ascii_case("modloader")
     {
         return false;
     }
@@ -550,7 +551,7 @@ fn skip_base_modloader(relative: &Path) -> bool
         return false;
     };
     let name = second.as_os_str().to_string_lossy();
-    if name == ".data" || name == ".profiles"
+    if name.eq_ignore_ascii_case(".data") || name.eq_ignore_ascii_case(".profiles")
     {
         return false;
     }
@@ -2204,6 +2205,33 @@ mod tests
             "a game update invalidates the environment even with the same profile"
         );
         assert_eq!(report.profile, "p");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_base_modloader_folder_in_another_case_is_still_left_out()
+    {
+        // An environment leaves out the base install's ModLoader mod folders,
+        // supplying only the profile's. The check matched `modloader` exactly,
+        // so an install whose folder is `ModLoader` leaked every base mod
+        // folder into the environment, where ModLoader loaded them.
+        let root = fixture();
+        fs::rename(root.join("modloader"), root.join("modloader-renaming")).expect("rename");
+        fs::rename(root.join("modloader-renaming"), root.join("ModLoader")).expect("rename");
+        fs::create_dir_all(root.join("ModLoader").join("stray")).expect("create base mod");
+        fs::write(root.join("ModLoader").join("stray").join("a.dff"), b"a").expect("write base mod");
+
+        build_environment(&root, "p").expect("build");
+
+        let environment = environment_root(&root, "p");
+        assert!(
+            !environment.join("ModLoader").join("stray").join("a.dff").exists(),
+            "the base mod folder is left out"
+        );
+        assert!(
+            environment.join("ModLoader").join("modloader.ini").is_file(),
+            "the ini directly under it is kept"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
