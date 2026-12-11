@@ -680,6 +680,10 @@ fn unique_import_staging_path(library_root: &Path, package_id: &str) -> PathBuf
     return library_root.join(format!("{base}-fallback"));
 }
 
+/// Swap in a staged source with no control files to restore: a test helper
+/// for the swap itself. Production callers use [`PendingSourceSwap`] so a
+/// later failure can put the previous source and control files back.
+#[cfg(test)]
 pub(crate) fn replace_import_source(
     source_root: &Path,
     staged_source: &Path,
@@ -697,7 +701,7 @@ pub(crate) fn replace_import_source(
 /// swap (re-analysis, the manifest or mod.json write) left the new files
 /// beside the old roots, and a run deployed them by roots that do not
 /// describe them.
-struct PendingSourceSwap
+pub(crate) struct PendingSourceSwap
 {
     source_root: PathBuf,
     replaced: Option<PathBuf>,
@@ -706,7 +710,7 @@ struct PendingSourceSwap
 
 impl PendingSourceSwap
 {
-    fn begin(
+    pub(crate) fn begin(
         source_root: &Path,
         staged_source: &Path,
         package_id: &str,
@@ -751,7 +755,7 @@ impl PendingSourceSwap
 
     /// The import finished: the previous source is no longer needed. Failing
     /// to delete it leaves a `.replaced-source-*` directory gc sweeps.
-    fn commit(self)
+    pub(crate) fn commit(self)
     {
         if let Some(replaced) = &self.replaced
             && let Err(err) = remove_directory_if_exists(replaced)
@@ -761,7 +765,7 @@ impl PendingSourceSwap
     }
 
     /// Put back the previous source and control files.
-    fn abandon(self) -> Result<(), AppError>
+    pub(crate) fn abandon(self) -> Result<(), AppError>
     {
         let previous_source = PreviousSourceState::from_exists(self.replaced.is_some());
         let replaced = self.replaced.clone().unwrap_or_default();

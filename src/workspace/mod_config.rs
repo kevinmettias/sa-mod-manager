@@ -193,6 +193,19 @@ fn root_map(
         .unwrap_or_default();
 }
 
+/// The mod.json a version rollback writes: the captured version's
+/// package-derived fields (roots, options, release version) with the user's
+/// current decisions (review, update source, enabled, requires...) kept, as
+/// an import of that version would keep them. Roots are refreshed from the
+/// captured copy because they describe the captured source.
+pub(crate) fn merge_restored_mod_config(
+    current: &serde_json::Value,
+    captured: serde_json::Value,
+) -> serde_json::Value
+{
+    return merge_mod_config(current, captured, true).0;
+}
+
 fn merge_mod_config(
     existing: &serde_json::Value,
     generated: serde_json::Value,

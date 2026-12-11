@@ -2,7 +2,7 @@ use crate::prelude::*;
 use super::content_identity::{TreeFile, tree_digest};
 use super::snapshot_age::{tree_bytes, tree_is_stale};
 use std::time::Duration;
-use super::import::replace_import_source;
+use super::import::PendingSourceSwap;
 
 /// One captured version of a mod's library source plus the config/import
 /// metadata that belonged to it.
@@ -330,23 +330,60 @@ pub(crate) fn restore_mod_version(
             )));
         }
     }
-    replace_import_source(&source, &staged, mod_id)?;
     let version_dir = versions_root(game_root, mod_id).join(&entry.key);
     let version_import = version_dir.join("import.json");
-    if version_import.is_file()
-    {
-        copy_file_atomic(&version_import, &library.join("import.json"))?;
-    }
     let version_config = version_dir.join("mod.json");
     let config_path = state_directory(game_root)
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
-    if version_config.is_file()
+    // Two-phase like an import: until import.json and mod.json describe the
+    // restored source, the previous source and both control files are kept,
+    // and a failure puts all of them back.
+    let swap = PendingSourceSwap::begin(
+        &source,
+        &staged,
+        mod_id,
+        &[library.join("import.json"), config_path.clone()],
+    )?;
+    let finished = (|| -> Result<(), AppError> {
+        if version_import.is_file()
+        {
+            copy_file_atomic(&version_import, &library.join("import.json"))?;
+        }
+        if version_config.is_file()
+        {
+            let text = fs::read_to_string(&version_config)
+                .with_context(|| format!("read captured config {}", version_config.display()))?;
+            let captured: serde_json::Value = serde_json::from_str(&text).map_err(|err| {
+                AppError::Tool(format!("captured config {} is invalid: {err}", version_config.display()))
+            })?;
+            // The captured package, with the decisions made since kept.
+            let restored = match fs::read_to_string(&config_path)
+                .ok()
+                .and_then(|current| serde_json::from_str::<serde_json::Value>(&current).ok())
+            {
+                Some(current) => super::mod_config::merge_restored_mod_config(&current, captured),
+                None => captured,
+            };
+            let text = serde_json::to_string_pretty(&restored)
+                .map_err(|err| AppError::Tool(format!("serialize restored mod json: {err}")))?;
+            write_text_atomic(&config_path, &format!("{text}\n"))?;
+        }
+        return Ok(());
+    })();
+    match finished
     {
-        let bytes = fs::read(&version_config)
-            .with_context(|| format!("read captured config {}", version_config.display()))?;
-        write_bytes_atomic(&config_path, &bytes)?;
+        Ok(()) => swap.commit(),
+        Err(err) => {
+            if let Err(restore) = swap.abandon()
+            {
+                return Err(err.context(format!(
+                    "the rollback failed and restoring the previous source of `{mod_id}` also failed ({restore})"
+                )));
+            }
+            return Err(err);
+        }
     }
     return Ok(ModRollbackReport {
         mod_id: mod_id.to_string(),
@@ -607,6 +644,38 @@ mod tests
         assert_eq!(config.release_version.as_deref(), Some("1.0"));
         let versions = list_mod_versions(&root, "m").expect("list");
         assert!(versions.len() >= 2);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restoring_a_version_keeps_the_users_later_decisions()
+    {
+        // A rollback restores the captured package (source, roots, release
+        // version) but replaced mod.json wholesale, dropping decisions made
+        // since: an approved review blocked again, a confirmed update source
+        // vanished from update checks. Import keeps these; so must a rollback.
+        let root = fixture();
+        let captured = capture_current_version(&root, "m", "pre-import")
+            .expect("capture")
+            .expect("entry");
+        let config_path = state_directory(&root).join("mods").join("m").join("mod.json");
+        let mut current: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&config_path).expect("read")).expect("parse");
+        current["review"] = serde_json::json!("approved");
+        current["update_source"] = serde_json::json!({"kind": "manual", "confirmed": true});
+        current["release_version"] = serde_json::json!("2.0");
+        fs::write(&config_path, current.to_string()).expect("write later decisions");
+
+        restore_mod_version(&root, "m", &captured.key).expect("restore");
+
+        let restored: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&config_path).expect("read")).expect("parse");
+        assert_eq!(restored["release_version"], "1.0", "the captured version comes back");
+        assert_eq!(restored["review"], "approved", "the approval made since is kept");
+        assert_eq!(
+            restored["update_source"]["kind"], "manual",
+            "the update source confirmed since is kept"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
