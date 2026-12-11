@@ -757,6 +757,122 @@ pub(crate) enum NewSaveSetSource<'a>
     FromSet { set: &'a str, revision: Option<&'a str> },
 }
 
+/// Create the first revision of a set from the live save folders.
+fn create_live_revision(
+    game_root: &Path,
+    name: &str,
+    roots: &[SaveRootSource<'_>],
+    index: &mut SaveSetIndex,
+) -> Result<(), AppError>
+{
+        let manifests = manifest_for_roots(roots)?;
+    let mut revision = revision_from_roots(
+        &manifests,
+        "created from live saves",
+        "live",
+        None,
+    );
+    revision.save_metadata = save_metadata_from_roots(roots);
+    store_revision(
+        &name,
+        &RevisionStore {
+            game_root,
+            revision: &revision,
+            manifests: &manifests,
+            sources: Some(roots),
+            copy_from: None,
+        },
+    )?;
+    index.active = Some(revision.id.clone());
+    index.revisions.push(revision);
+    index.last_live = Some(manifests);
+
+    return Ok(());
+}
+
+/// Create the first revision of a set with empty roots.
+fn create_empty_revision(
+    game_root: &Path,
+    name: &str,
+    roots: &[SaveRootSource<'_>],
+    index: &mut SaveSetIndex,
+) -> Result<(), AppError>
+{
+        let manifests = roots
+        .iter()
+        .map(|root| SaveRootManifest {
+            label: root.label.to_string(),
+            files: Vec::new(),
+            total_bytes: 0,
+        })
+        .collect::<Vec<_>>();
+    let revision = revision_from_roots(
+        &manifests,
+        "created empty",
+        "empty",
+        None,
+    );
+    store_revision(
+        &name,
+        &RevisionStore {
+            game_root,
+            revision: &revision,
+            manifests: &manifests,
+            sources: Some(roots),
+            copy_from: None,
+        },
+    )?;
+    index.active = Some(revision.id.clone());
+    index.revisions.push(revision);
+    // The live folder holds someone else's (shared) saves, never this
+    // set's; there is no last-live state to compare yet, as for a
+    // branched set. Recording the empty manifest made every shared save
+    // read as a change made outside the manager.
+    index.last_live = None;
+
+    return Ok(());
+}
+
+/// Branch a new set's first revision from another set's revision.
+fn create_branched_revision(
+    game_root: &Path,
+    name: &str,
+    source: (&str, Option<&str>),
+    index: &mut SaveSetIndex,
+) -> Result<(), AppError>
+{
+    let (set, revision) = source;
+        let source_index = read_save_set_index(game_root, set)?;
+    let Some(source_revision) = find_revision(&source_index, revision) else {
+        return Err(AppError::Usage(format!(
+            "save set `{set}` has no revision `{}`",
+            revision.unwrap_or("(active)")
+        )));
+    };
+    let source_directory = revision_directory(game_root, set, &source_revision.id);
+    let mut branched = source_revision.clone();
+    branched.id = revision_id();
+    branched.captured_unix = unix_now();
+    branched.reason = format!("branched from {set}/{}", source_revision.id);
+    branched.source = "branch".to_string();
+    branched.parent = Some(source_revision.id.clone());
+    branched.label = None;
+    branched.tags.clear();
+    store_revision(
+        &name,
+        &RevisionStore {
+            game_root,
+            revision: &branched,
+            manifests: &branched.roots,
+            sources: None,
+            copy_from: Some(&source_directory),
+        },
+    )?;
+    index.active = Some(branched.id.clone());
+    index.revisions.push(branched);
+    return Ok(());
+}
+
 pub(crate) fn create_save_set(
     game_root: &Path,
     name: &str,
@@ -795,94 +911,17 @@ pub(crate) fn create_save_set(
         NewSaveSetSource::Live(roots) =>
         {
             origin = "live";
-            let manifests = manifest_for_roots(roots)?;
-            let mut revision = revision_from_roots(
-                &manifests,
-                "created from live saves",
-                "live",
-                None,
-            );
-            revision.save_metadata = save_metadata_from_roots(roots);
-            store_revision(
-                &name,
-                &RevisionStore {
-                    game_root,
-                    revision: &revision,
-                    manifests: &manifests,
-                    sources: Some(roots),
-                    copy_from: None,
-                },
-            )?;
-            index.active = Some(revision.id.clone());
-            index.revisions.push(revision);
-            index.last_live = Some(manifests);
+            create_live_revision(game_root, &name, roots, &mut index)?;
         }
         NewSaveSetSource::Empty(roots) =>
         {
             origin = "empty";
-            let manifests = roots
-                .iter()
-                .map(|root| SaveRootManifest {
-                    label: root.label.to_string(),
-                    files: Vec::new(),
-                    total_bytes: 0,
-                })
-                .collect::<Vec<_>>();
-            let revision = revision_from_roots(
-                &manifests,
-                "created empty",
-                "empty",
-                None,
-            );
-            store_revision(
-                &name,
-                &RevisionStore {
-                    game_root,
-                    revision: &revision,
-                    manifests: &manifests,
-                    sources: Some(roots),
-                    copy_from: None,
-                },
-            )?;
-            index.active = Some(revision.id.clone());
-            index.revisions.push(revision);
-            // The live folder holds someone else's (shared) saves, never this
-            // set's; there is no last-live state to compare yet, as for a
-            // branched set. Recording the empty manifest made every shared save
-            // read as a change made outside the manager.
-            index.last_live = None;
+            create_empty_revision(game_root, &name, roots, &mut index)?;
         }
         NewSaveSetSource::FromSet { set, revision } =>
         {
             origin = "branch";
-            let source_index = read_save_set_index(game_root, set)?;
-            let Some(source_revision) = find_revision(&source_index, revision) else {
-                return Err(AppError::Usage(format!(
-                    "save set `{set}` has no revision `{}`",
-                    revision.unwrap_or("(active)")
-                )));
-            };
-            let source_directory = revision_directory(game_root, set, &source_revision.id);
-            let mut branched = source_revision.clone();
-            branched.id = revision_id();
-            branched.captured_unix = unix_now();
-            branched.reason = format!("branched from {set}/{}", source_revision.id);
-            branched.source = "branch".to_string();
-            branched.parent = Some(source_revision.id.clone());
-            branched.label = None;
-            branched.tags.clear();
-            store_revision(
-                &name,
-                &RevisionStore {
-                    game_root,
-                    revision: &branched,
-                    manifests: &branched.roots,
-                    sources: None,
-                    copy_from: Some(&source_directory),
-                },
-            )?;
-            index.active = Some(branched.id.clone());
-            index.revisions.push(branched);
+            create_branched_revision(game_root, &name, (set, revision), &mut index)?;
         }
     }
     index.version = 1;
@@ -1968,6 +2007,46 @@ pub(crate) fn profile_save_set(profile: &ProfileJson) -> Option<String>
         .filter(|name| !name.trim().is_empty());
 }
 
+/// Bind a profile to a save set, refusing one whose active revision is
+/// machine state rather than save files.
+fn bind_profile_save_set(
+    profile: &mut ProfileJson,
+    game_root: &Path,
+    set: &str,
+) -> Result<(), AppError>
+{
+    let name = safe_name(set);
+    // A set whose active revision is machine state (emulator/XVPE/
+    // input-lab) cannot be materialized into a save root. Refuse the
+    // binding instead of letting the next launch fail.
+    let index = read_save_set_index(game_root, &name)?;
+    if let Some(active) = index.active.as_deref()
+        && let Some(revision) =
+            index.revisions.iter().find(|revision| revision.id == active)
+    {
+        let provider = revision
+            .capture_provider
+            .as_deref()
+            .unwrap_or("save-file");
+        if let Some(descriptor) =
+            super::capture_bridge::capture_provider_descriptor(provider)
+            && !descriptor.file_state
+        {
+            return Err(AppError::Usage(format!(
+                "save set `{name}` active revision `{active}` was captured by `{}` and \
+                 does not represent save files; it cannot be bound as a play set. \
+                 Branch or capture a save-file revision and make it active first.",
+                descriptor.kind
+            )));
+        }
+    }
+    profile.extra.insert(
+        "save_set".to_string(),
+        serde_json::Value::String(name),
+    );
+    return Ok(());
+}
+
 pub(crate) fn set_profile_save_set(
     game_root: &Path,
     profile_name: &str,
@@ -1979,35 +2058,7 @@ pub(crate) fn set_profile_save_set(
     {
         Some(set) =>
         {
-            let name = safe_name(set);
-            // A set whose active revision is machine state (emulator/XVPE/
-            // input-lab) cannot be materialized into a save root. Refuse the
-            // binding instead of letting the next launch fail.
-            let index = read_save_set_index(game_root, &name)?;
-            if let Some(active) = index.active.as_deref()
-                && let Some(revision) =
-                    index.revisions.iter().find(|revision| revision.id == active)
-            {
-                let provider = revision
-                    .capture_provider
-                    .as_deref()
-                    .unwrap_or("save-file");
-                if let Some(descriptor) =
-                    super::capture_bridge::capture_provider_descriptor(provider)
-                    && !descriptor.file_state
-                {
-                    return Err(AppError::Usage(format!(
-                        "save set `{name}` active revision `{active}` was captured by `{}` and \
-                         does not represent save files; it cannot be bound as a play set. \
-                         Branch or capture a save-file revision and make it active first.",
-                        descriptor.kind
-                    )));
-                }
-            }
-            profile.extra.insert(
-                "save_set".to_string(),
-                serde_json::Value::String(name),
-            );
+            bind_profile_save_set(&mut profile, game_root, set)?;
         }
         None =>
         {
