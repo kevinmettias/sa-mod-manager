@@ -511,7 +511,8 @@ fn read_plan(game_root: &Path, plan_id: &str) -> Result<UpdatePlan, AppError>
 
 fn write_batch(game_root: &Path, batch: &UpdateBatch) -> Result<(), AppError>
 {
-    return Journal::new(batch_path(game_root, &batch.batch_id))
+    let batch_path_value = batch_path(game_root, &batch.batch_id);
+    return Journal::new(batch_path_value)
         .write("update batch", batch);
 }
 
@@ -2418,7 +2419,8 @@ mod tests
             NEXT_PLAN.load(std::sync::atomic::Ordering::Relaxed)
         );
         fs::create_dir_all(plans_root(&game)).expect("create plans");
-        fs::write(plan_path(&game, &taken), "another process's plan").expect("write plan");
+        let plan_path_value = plan_path(&game, &taken);
+        fs::write(plan_path_value, "another process's plan").expect("write plan");
 
         let plan = build_update_plan(UpdatePlanRequest {
         game_root: &game,

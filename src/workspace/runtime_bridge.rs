@@ -867,8 +867,9 @@ mod tests
             "captured_unix": unix_now(),
         });
         fs::create_dir_all(responses_root(&root)).expect("responses");
+            let response_path_value_2 = response_path(&root, &report.request.id);
         fs::write(
-            response_path(&root, &report.request.id),
+            response_path_value_2,
             serde_json::to_string_pretty(&response).expect("response"),
         )
         .expect("write response");
@@ -907,8 +908,9 @@ mod tests
             "artifact_root": root.join("elsewhere"),
             "captured_unix": unix_now(),
         });
+            let response_path_value = response_path(&root, &report.request.id);
         fs::write(
-            response_path(&root, &report.request.id),
+            response_path_value,
             serde_json::to_string_pretty(&response).expect("response"),
         )
         .expect("write response");

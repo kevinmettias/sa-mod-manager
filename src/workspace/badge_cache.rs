@@ -65,7 +65,8 @@ pub(crate) fn badge_revision(game_root: &Path, profile: &str) -> Option<String>
             }
         }
     }
-    if let Ok(bytes) = fs::read(overrides_path(game_root, profile))
+    let overrides_path_value = overrides_path(game_root, profile);
+    if let Ok(bytes) = fs::read(overrides_path_value)
     {
         hasher.update(&bytes);
     }

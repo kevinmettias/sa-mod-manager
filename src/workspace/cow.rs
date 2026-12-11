@@ -2498,8 +2498,9 @@ mod tests
             sha256: Some("sha256:deadbeef".to_string()),
             mod_id: None,
         });
+            let manifest_path_value_3 = manifest_path(&root, "p");
         fs::write(
-            manifest_path(&root, "p"),
+            manifest_path_value_3,
             serde_json::to_string_pretty(&manifest).expect("serialize manifest"),
         )
         .expect("write manifest");
@@ -2837,7 +2838,8 @@ mod tests
         fs::remove_file(&profile).expect("make the rebuild fail");
         let _ = rebuild_environment(&root, "p");
         // What a build that fails after creating its folder leaves behind.
-        fs::create_dir_all(deployment_directory(&root, "p")).expect("leftover folder");
+        let deployment_directory_value_2 = deployment_directory(&root, "p");
+        fs::create_dir_all(deployment_directory_value_2).expect("leftover folder");
         fs::write(&profile, saved).expect("restore the profile");
 
         rebuild_environment(&root, "p").expect("rebuild");
@@ -2863,14 +2865,17 @@ mod tests
         build_environment(&root, "p").expect("build");
         fs::write(environment_root(&root, "p").join("written-by-game.txt"), b"keep")
             .expect("game writes into the environment");
-        let manifest = fs::read(manifest_path(&root, "p")).expect("read manifest");
+        let manifest_path_value_2 = manifest_path(&root, "p");
+        let manifest = fs::read(manifest_path_value_2).expect("read manifest");
         let profile = state_directory(&root).join("profiles").join("p.json");
         let saved = fs::read(&profile).expect("read profile");
         fs::remove_file(&profile).expect("make the rebuild fail");
         let _ = rebuild_environment(&root, "p");
         // What a build interrupted between its manifest and its rename leaves.
-        fs::create_dir_all(deployment_directory(&root, "p")).expect("leftover folder");
-        fs::write(manifest_path(&root, "p"), manifest).expect("leftover manifest");
+        let deployment_directory_value = deployment_directory(&root, "p");
+        fs::create_dir_all(deployment_directory_value).expect("leftover folder");
+        let manifest_path_value = manifest_path(&root, "p");
+        fs::write(manifest_path_value, manifest).expect("leftover manifest");
         fs::write(&profile, saved).expect("restore the profile");
 
         assert!(

@@ -2454,7 +2454,8 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         self.spawn_task(ctx, "verifying environment", move || {
-            TaskResult::EnvironmentVerified(verify_environment(&game_root, &profile))
+            let verify_environment_value = verify_environment(&game_root, &profile);
+            TaskResult::EnvironmentVerified(verify_environment_value)
         });
     }
 
@@ -2569,10 +2570,11 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         self.spawn_task(ctx, "importing Vortex downloads", move || {
-            TaskResult::VortexImported(import_vortex_downloads(
+            let import_vortex_downloads_value = import_vortex_downloads(
                 &game_root,
                 &VortexImportOptions::default(),
-            ))
+            );
+            TaskResult::VortexImported(import_vortex_downloads_value)
         });
     }
 
@@ -2586,7 +2588,7 @@ impl SanAndreasModUi
             {
                 return TaskResult::DisplayRefreshed(Err(err));
             }
-            TaskResult::DisplayRefreshed(refresh_display_metadata(
+            let refresh_display_metadata_value_2 = refresh_display_metadata(
                 &game_root,
                 None,
                 DisplayRefreshOptions {
@@ -2594,7 +2596,8 @@ impl SanAndreasModUi
                     require_confirmed: true,
                     force: false,
                 },
-            ))
+            );
+            TaskResult::DisplayRefreshed(refresh_display_metadata_value_2)
         });
     }
 
@@ -2605,7 +2608,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let ids = vec![mod_id.to_string()];
         self.spawn_task(ctx, "refreshing mod metadata", move || {
-            TaskResult::DisplayRefreshed(refresh_display_metadata(
+            let refresh_display_metadata_value = refresh_display_metadata(
                 &game_root,
                 Some(&ids),
                 DisplayRefreshOptions {
@@ -2613,7 +2616,8 @@ impl SanAndreasModUi
                     require_confirmed: false,
                     force: true,
                 },
-            ))
+            );
+            TaskResult::DisplayRefreshed(refresh_display_metadata_value)
         });
     }
 

@@ -280,7 +280,8 @@ fn session_directory(game_root: &Path, session_id: &str) -> PathBuf
 
 fn write_session(game_root: &Path, session: &SaveSession) -> Result<(), AppError>
 {
-    return Journal::new(session_path(game_root, &session.session_id))
+    let session_path_value_2 = session_path(game_root, &session.session_id);
+    return Journal::new(session_path_value_2)
         .write("save session", session);
 }
 
@@ -289,7 +290,8 @@ pub(crate) fn read_session(
     session_id: &str,
 ) -> Result<SaveSession, AppError>
 {
-    return Journal::new(session_path(game_root, session_id))
+    let session_path_value = session_path(game_root, session_id);
+    return Journal::new(session_path_value)
         .read("save session")?
         .ok_or_else(|| {
             AppError::Usage(format!("save session {session_id} was not found"))
@@ -1500,7 +1502,8 @@ pub(crate) fn recover_save_sessions(
         {
             for index in 0..session.roots.len()
             {
-                fs::create_dir_all(pre_root_directory(game_root, &session.session_id, index))?;
+                let pre_root_directory_value = pre_root_directory(game_root, &session.session_id, index);
+                fs::create_dir_all(pre_root_directory_value)?;
             }
         }
         if !pre_directory.is_dir()
