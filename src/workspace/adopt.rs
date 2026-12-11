@@ -832,10 +832,16 @@ pub(crate) fn apply_adopt(
     });
 }
 
+struct LocalPackageRoot
+{
+    target: String,
+    kind: &'static str,
+}
+
 /// Where an adopted live folder should materialize. It is an identity root (the
 /// source already is the destination), so a run skips identical files instead
 /// of copying them.
-fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> (String, &'static str)
+fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> LocalPackageRoot
 {
     let kind = if !identity
     {
@@ -850,7 +856,7 @@ fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> (String, &'
             _ => "direct_managed",
         }
     };
-    return (live_folder(candidate, identity), kind);
+    return LocalPackageRoot { target: live_folder(candidate, identity), kind };
 }
 
 /// The game-relative folder an adoption candidate lives in. Identity adapters
@@ -909,7 +915,9 @@ fn create_local_package(
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
     let identity = adapter_uses_identity_roots(game_root);
-    let (target, kind) = local_package_root(candidate, identity);
+    let package_root = local_package_root(candidate, identity);
+    let target = package_root.target;
+    let kind = package_root.kind;
     // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
     let shape = if identity { "mixed" } else { "modloader-folder" };
     let config = serde_json::json!({
