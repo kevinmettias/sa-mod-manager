@@ -285,6 +285,37 @@ fn compatibility_label(status: GameCompatStatus) -> String
     .to_string();
 }
 
+/// Add a mod's required dependencies to the selected update items.
+fn add_required_dependencies(
+    game_root: &Path,
+    mod_id: &str,
+    available: &BTreeMap<String, UpdateCheckItem>,
+    selected: &mut BTreeMap<String, UpdatePlanItem>,
+)
+{
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(safe_name(mod_id))
+        .join("mod.json");
+    let Ok(config) = read_mod_config_json(&config_path) else {
+        return;
+    };
+    for dependency in super::update_check::required_dependency_ids(&config)
+    {
+        let Some(dependency_item) = available.get(&dependency) else {
+            continue;
+        };
+        let entry = selected
+            .entry(dependency.clone())
+            .or_insert_with(|| item_from_check(dependency_item, true));
+        entry.is_dependency = true;
+        if !entry.dependency_of.contains(&mod_id.to_string())
+        {
+            entry.dependency_of.push(mod_id.to_string());
+        }
+    }
+}
+
 /// Build a reviewable update plan from confirmed manual sources. A single-mod
 /// plan includes its out-of-date dependencies unless disabled; a library-wide
 /// plan includes every mod with an available update.
@@ -349,27 +380,7 @@ pub(crate) fn build_update_plan(
         selected.insert(mod_id.to_string(), item_from_check(item, false));
         if include_dependencies
         {
-            let config_path = state_directory(game_root)
-                .join("mods")
-                .join(safe_name(mod_id))
-                .join("mod.json");
-            if let Ok(config) = read_mod_config_json(&config_path)
-            {
-                for dependency in super::update_check::required_dependency_ids(&config)
-                {
-                    let Some(dependency_item) = available.get(&dependency) else {
-                        continue;
-                    };
-                    let entry = selected
-                        .entry(dependency.clone())
-                        .or_insert_with(|| item_from_check(dependency_item, true));
-                    entry.is_dependency = true;
-                    if !entry.dependency_of.contains(&mod_id.to_string())
-                    {
-                        entry.dependency_of.push(mod_id.to_string());
-                    }
-                }
-            }
+            add_required_dependencies(game_root, mod_id, &available, &mut selected);
         }
     }
     else
