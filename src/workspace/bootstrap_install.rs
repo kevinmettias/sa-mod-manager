@@ -865,6 +865,39 @@ mod tests
     }
 
     #[test]
+    fn a_read_only_source_file_can_still_be_uninstalled()
+    {
+        // Archives (7z, rar) and copied folders can carry the read-only
+        // attribute. Deploying such a file must not leave a destination the
+        // manager can no longer remove or restore its original over.
+        let (root, source) = fixture("read-only-source");
+        fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
+        fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
+        fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
+        for name in ["loader.asi", "d3d9.dll"]
+        {
+            let path = source.join(name);
+            let mut permissions = fs::metadata(&path).expect("read fixture").permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&path, permissions).expect("mark fixture read-only");
+        }
+
+        install_bootstrap(&root, "m", false).expect("install");
+        assert_eq!(fs::read(root.join("loader.asi")).expect("read dest"), b"loader");
+        let uninstall = uninstall_bootstrap(&root, "m", false)
+            .expect("the manager can undo its own deployment of a read-only source");
+
+        assert!(!root.join("loader.asi").exists(), "the new file is removed");
+        assert_eq!(
+            fs::read(root.join("d3d9.dll")).expect("read restored"),
+            b"original",
+            "the overwritten original is restored"
+        );
+        assert_eq!(uninstall.actions.len(), 2);
+        remove_fixture_tree(&root);
+    }
+
+    #[test]
     fn refuses_to_remove_a_file_changed_after_install()
     {
         let (root, source) = fixture("changed");

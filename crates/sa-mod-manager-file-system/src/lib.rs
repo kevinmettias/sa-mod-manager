@@ -132,14 +132,30 @@ fn copy_and_sync(source: &Path, staging: &Path) -> io::Result<()>
         )
     })?;
     output.sync_all()?;
-    // `fs::copy` carries permission bits; keep them so a read-only source is
-    // not silently made writable by staging through create().
+    carry_permissions(source, staging);
+    return Ok(());
+}
+
+/// Unix mode bits (an executable script, a private 0600 file) are carried as
+/// `fs::copy` would carry them.
+#[cfg(not(windows))]
+fn carry_permissions(source: &Path, staging: &Path)
+{
     if let Ok(metadata) = fs::metadata(source)
     {
         let _ = fs::set_permissions(staging, metadata.permissions());
     }
-    return Ok(());
 }
+
+/// On Windows the only permission `std` exposes is the read-only attribute,
+/// and it is deliberately not carried. `MoveFileEx` and `DeleteFile` refuse a
+/// read-only target, so a copy that inherited the attribute from an archive or
+/// a copied folder could never again be replaced (a redeploy, the restore of
+/// an original) or removed (an undo) by the manager that wrote it. A copy is
+/// the caller's file; a read-only file the user marked stays a refusal, because
+/// the replace onto it still fails.
+#[cfg(windows)]
+fn carry_permissions(_source: &Path, _staging: &Path) {}
 
 fn replace_staging(staging: &Path, destination: &Path) -> io::Result<()>
 {
@@ -318,6 +334,41 @@ mod tests
             .filter(|entry| entry.file_name().to_string_lossy().contains(".staging-"))
             .collect();
         assert!(leftovers.is_empty(), "no staging file should remain");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_copy_of_a_read_only_source_stays_replaceable_and_removable()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-read-only-copy-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let source = root.join("source.asi");
+        fs::write(&source, b"payload").expect("write source");
+        let mut permissions = fs::metadata(&source).expect("read source").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&source, permissions).expect("mark source read-only");
+        let destination = root.join("deployed.asi");
+
+        copy_file_atomic(&source, &destination).expect("copy a read-only source");
+        assert_eq!(fs::read(&destination).expect("read copy"), b"payload");
+        // The copy belongs to the caller: a later atomic replace (redeploy,
+        // restore of an original) and a removal (undo) must both succeed.
+        write_text_atomic(&destination, "replaced").expect("replace the copy");
+        assert_eq!(fs::read_to_string(&destination).expect("read back"), "replaced");
+        copy_file_atomic(&source, &destination).expect("copy again");
+        fs::remove_file(&destination).expect("remove the copy");
+
+        let mut permissions = fs::metadata(&source).expect("read source").permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&source, permissions).expect("clear fixture read-only");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
