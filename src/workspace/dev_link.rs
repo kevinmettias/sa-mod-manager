@@ -240,7 +240,9 @@ fn local_package_status(
         .to_string();
     let source_path = Path::new(&source);
     let source_exists = source_path.is_dir();
-    let (current_files, current_bytes) = folder_file_totals(source_path);
+    let totals = folder_file_totals(source_path);
+    let current_files = totals.files;
+    let current_bytes = totals.bytes;
     let drift = if source_exists
     {
         manifest
@@ -373,14 +375,20 @@ fn manifest_string_field(manifest: &serde_json::Value, key: &str) -> String
         .to_string();
 }
 
-fn folder_file_totals(path: &Path) -> (usize, u64)
+struct FolderFileTotals
+{
+    files: usize,
+    bytes: u64,
+}
+
+fn folder_file_totals(path: &Path) -> FolderFileTotals
 {
     if !path.is_dir()
     {
-        return (0, 0);
+        return FolderFileTotals { files: 0, bytes: 0 };
     }
     let Ok(files) = collect_files_recursive(path) else {
-        return (0, 0);
+        return FolderFileTotals { files: 0, bytes: 0 };
     };
     let mut count = 0usize;
     let mut bytes = 0u64;
@@ -391,7 +399,7 @@ fn folder_file_totals(path: &Path) -> (usize, u64)
             .map(|metadata| metadata.len())
             .unwrap_or(0);
     }
-    return (count, bytes);
+    return FolderFileTotals { files: count, bytes };
 }
 
 /// Re-baseline one local package after a deploy: counts, bytes and fingerprints
@@ -428,7 +436,9 @@ pub(crate) fn refresh_local_package(game_root: &Path, package_id: &str) -> Resul
             "local package {package_id} source is missing: {source}"
         )));
     }
-    let (files, bytes) = folder_file_totals(source_path);
+    let totals = folder_file_totals(source_path);
+    let files = totals.files;
+    let bytes = totals.bytes;
     let Some(object) = manifest.as_object_mut() else
     {
         return Err(AppError::Usage(

@@ -55,8 +55,8 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
     }
     else
     {
-        let (root, source) = resolved_default_game_root();
-        (root, source.to_string())
+        let resolved = resolved_default_game_root();
+        (resolved.path, resolved.source.to_string())
     };
     // No universal default scan location exists, so an unconfigured mod-roots list
     // is empty rather than a personal path; `scan` asks for one when it is.
@@ -296,7 +296,7 @@ mod tests
         // default: with nothing configured, the game root is auto-detected (or the
         // working directory), i.e. exactly what `resolved_default_game_root` returns.
         let s = resolve_settings(SettingsFile::default(), empty_environment());
-        assert_eq!(s.game_root, resolved_default_game_root().0);
+        assert_eq!(s.game_root, resolved_default_game_root().path);
 
         // config overrides default
         let file = SettingsFile {

@@ -339,24 +339,30 @@ pub(crate) fn configured_compat_rules() -> Option<PathBuf>
     return settings().compatibility_rules.clone();
 }
 
+struct DefaultGameRoot
+{
+    path: PathBuf,
+    source: &'static str,
+}
+
 /// The fallback game root when nothing was explicitly configured: the last
 /// registered game instance, then the install found by walking up from our own
 /// executable/working directory, then the working directory. Running the manager
 /// from inside the game folder is no longer required.
-fn resolved_default_game_root() -> (PathBuf, &'static str)
+fn resolved_default_game_root() -> DefaultGameRoot
 {
     if let Some(root) = crate::workspace::last_used_instance_root()
     {
-        return (root, "instance");
+        return DefaultGameRoot { path: root, source: "instance" };
     }
     if let Some(root) = detect_game_root()
     {
-        return (root, "detected");
+        return DefaultGameRoot { path: root, source: "detected" };
     }
-    return (
-        env::current_dir().unwrap_or_default(),
-        "cwd",
-    );
+    return DefaultGameRoot {
+        path: env::current_dir().unwrap_or_default(),
+        source: "cwd",
+    };
 }
 
 fn detect_game_root() -> Option<PathBuf>
