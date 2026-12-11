@@ -808,7 +808,11 @@ pub(crate) fn create_save_set(
             store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
             index.active = Some(revision.id.clone());
             index.revisions.push(revision);
-            index.last_live = Some(manifests);
+            // The live folder holds someone else's (shared) saves, never this
+            // set's; there is no last-live state to compare yet, as for a
+            // branched set. Recording the empty manifest made every shared save
+            // read as a change made outside the manager.
+            index.last_live = None;
         }
         NewSaveSetSource::FromSet { set, revision } =>
         {
