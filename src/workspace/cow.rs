@@ -46,6 +46,11 @@ pub(crate) struct CowManifest
     /// `profile_manifest_hash` at build time; absent in older manifests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) profile_hash: Option<String>,
+    /// `profile_inputs_revision` at build time: every profile, mod config and
+    /// ModLoader priority edit a run honours changes it. Absent in older
+    /// manifests, which are judged by `profile_hash` alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) inputs_revision: Option<String>,
     /// The installed game version record the environment was built against.
     /// A later change marks the environment stale; absent in older manifests
     /// and when no version has been recorded yet.
@@ -887,6 +892,7 @@ fn build_environment_with_options_and_progress_locked(
         environment_root: root.display().to_string(),
         created_unix: unix_now(),
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
+        inputs_revision: super::integrity::profile_inputs_revision(game_root, profile_name).ok(),
         game_version: current_game_version(game_root),
         write_isolated: true,
         recipe_sha256: String::new(),
@@ -1838,6 +1844,17 @@ pub(crate) fn environment_status(
             None => true,
         })
         .unwrap_or(false);
+    // Skips, winners, root overrides, patches, a mod's own config and the
+    // ModLoader priorities change what a run deploys without changing the
+    // profile hash above.
+    let inputs_changed = manifest
+        .as_ref()
+        .and_then(|manifest| manifest.inputs_revision.as_deref())
+        .is_some_and(|expected| {
+            return super::integrity::profile_inputs_revision(game_root, profile_name)
+                .map(|current| current != expected)
+                .unwrap_or(false);
+        });
     let now_version = current_game_version(game_root);
     let game_version_changed = manifest
         .as_ref()
@@ -1849,7 +1866,7 @@ pub(crate) fn environment_status(
                 .map(|(built, current)| built != current)
         })
         .unwrap_or(false);
-    let stale = profile_stale || game_version_changed;
+    let stale = profile_stale || inputs_changed || game_version_changed;
     let write_isolated = manifest
         .as_ref()
         .map(|manifest| manifest.write_isolated || manifest.stats.linked_base_files == 0)
@@ -2061,6 +2078,58 @@ mod tests
         );
         assert_eq!(report.profile, "p");
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn every_edit_a_run_honours_marks_the_environment_stale()
+    {
+        // Staleness compared only enabled ids, order, config paths and tree
+        // hashes. A skip, a winner, a mod's own config or the ModLoader
+        // priorities changed what a run deploys while the environment still
+        // read as current, so Play launched the old files.
+        let edits: Vec<(&str, Box<dyn Fn(&Path)>)> = vec![
+            (
+                "skip a file",
+                Box::new(|root: &Path| {
+                    crate::workspace::set_profile_skip_file(root, "p", "mod.dat", true).expect("skip");
+                }),
+            ),
+            (
+                "choose a winner",
+                Box::new(|root: &Path| {
+                    crate::workspace::set_profile_winner(root, "p", "data/mod.dat", Some("m")).expect("winner");
+                }),
+            ),
+            (
+                "turn the mod's config off",
+                Box::new(|root: &Path| {
+                    let path = state_directory(root).join("mods").join("m").join("mod.json");
+                    let text = fs::read_to_string(&path).expect("read config");
+                    fs::write(&path, text.replace(r#""enabled":true,"install_roots""#, r#""enabled":false,"install_roots""#))
+                        .expect("write config");
+                }),
+            ),
+            (
+                "set a ModLoader priority",
+                Box::new(|root: &Path| {
+                    crate::workspace::write_modloader_overrides(
+                        &state_directory(root),
+                        "p",
+                        &BTreeMap::from([("m".to_string(), 0)]),
+                    )
+                    .expect("write overrides");
+                }),
+            ),
+        ];
+        for (edit, apply) in edits
+        {
+            let root = fixture();
+            build_environment(&root, "p").expect("build");
+            assert!(!environment_status(&root, "p").expect("status").stale, "{edit}: fresh build");
+            apply(&root);
+            assert!(environment_status(&root, "p").expect("status").stale, "{edit}: marks it stale");
+            fs::remove_dir_all(&root).expect("remove fixture");
+        }
     }
 
     #[test]
