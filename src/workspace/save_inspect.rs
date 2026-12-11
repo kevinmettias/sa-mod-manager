@@ -11,12 +11,38 @@
 use crate::prelude::*;
 
 const SA_SAVE_BYTES: usize = 0x31800;
+/// A file up to four times the canonical size is judged (and rejected) rather
+/// than read as a different format.
+const SA_SAVE_MAX_BYTES: usize = 4 * SA_SAVE_BYTES;
 const SA_CHECKSUM_OFFSET: usize = 0x317FC;
 const SA_NAME_BYTES: usize = 100;
 const SA_MONEY_MAX: i64 = 999_999_999;
+/// A little-endian `u32` field is four bytes.
+const U32_BYTES: usize = 4;
+/// Every payload is framed by the five-byte `BLOCK` marker.
+const BLOCK_MARKER_BYTES: usize = 5;
+const BLOCK_MARKER: &[u8; BLOCK_MARKER_BYTES] = b"BLOCK";
 const BLOCK_0_BYTES: usize = 0x138;
-const BLOCK_1_MARKER: usize = 5 + BLOCK_0_BYTES;
+const BLOCK_1_MARKER: usize = BLOCK_MARKER_BYTES + BLOCK_0_BYTES;
+/// The player-info block (money) is block 15 in the documented framing.
+const BLOCK_15_INDEX: usize = 15;
 const BLOCK_15_SIZE: u32 = 0x28;
+/// Block 15's payload opens with its size dword and then the money value.
+const BLOCK_15_HEADER_BYTES: usize = 2 * U32_BYTES;
+const BLOCK_15_PAYLOAD_BYTES: usize = 0x2C;
+/// Blocks between the header block (0) and the player-info block (15).
+const FIRST_EMPTY_BLOCK_INDEX: usize = 2;
+/// Script section offsets the format documents for the two editable fields.
+const SCRIPT_GLOBAL_AREA_BYTES: usize = 0x0900;
+const ON_MISSION_ADDRESS_OFFSET: usize = 0x0578;
+const ON_MISSION_ADDRESS_END: usize = ON_MISSION_ADDRESS_OFFSET + U32_BYTES;
+const MISSION_COUNT_OFFSET: usize = 0x08FA;
+const MISSION_COUNT_END: usize = MISSION_COUNT_OFFSET + U32_BYTES;
+/// Blocks 2..14 carry an empty eight-byte payload in the canonical framing.
+const EMPTY_BLOCK_PAYLOAD_BYTES: usize = 8;
+/// Fixed marker count a canonical save carries (header, script, 13 empties,
+/// player info).
+const CANONICAL_BLOCK_COUNT: usize = 16;
 
 /// The semantic fields worth carrying on a save revision.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -57,20 +83,21 @@ pub(crate) struct SaSaveInfo
 
 fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
 {
-    let slice = bytes.get(offset..offset + 4)?;
-    return Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]));
+    let slice = bytes.get(offset..offset + U32_BYTES)?;
+    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
+    return Some(u32::from_le_bytes(array));
 }
 
 fn block_payload_offsets(bytes: &[u8]) -> Vec<usize>
 {
     let mut offsets = Vec::new();
     let mut index = 0usize;
-    while index + 5 <= bytes.len()
+    while index + BLOCK_MARKER_BYTES <= bytes.len()
     {
-        if &bytes[index..index + 5] == b"BLOCK"
+        if &bytes[index..index + BLOCK_MARKER_BYTES] == BLOCK_MARKER
         {
-            offsets.push(index + 5);
-            index += 5;
+            offsets.push(index + BLOCK_MARKER_BYTES);
+            index += BLOCK_MARKER_BYTES;
         }
         else
         {
@@ -91,7 +118,7 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 {
     let bytes = fs::read(path)
         .with_context(|| format!("read save file {}", path.display()))?;
-    if bytes.len() > 4 * SA_SAVE_BYTES
+    if bytes.len() > SA_SAVE_MAX_BYTES
     {
         return Err(AppError::Usage(format!(
             "{} is {} bytes, too large for a GTA SA save",
@@ -140,8 +167,8 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
         .and_then(|start| u32_at(&bytes, *start))
         .unwrap_or_default();
     let save_name = payloads.first().map(|start| {
-        let end = (*start + 4 + 100).min(bytes.len());
-        let raw = &bytes[(*start + 4).min(end)..end];
+        let end = (*start + U32_BYTES + SA_NAME_BYTES).min(bytes.len());
+        let raw = &bytes[(*start + U32_BYTES).min(end)..end];
         let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
         String::from_utf8_lossy(&raw[..end]).trim().to_string()
     });
@@ -154,14 +181,14 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     {
         if let Some(global_bytes) = u32_at(&bytes, *block_1)
         {
-            let section = *block_1 + 4 + global_bytes as usize;
-            mission_count = u32_at(&bytes, section + 0x08FA);
-            on_mission_address = u32_at(&bytes, section + 0x0578);
+            let section = *block_1 + U32_BYTES + global_bytes as usize;
+            mission_count = u32_at(&bytes, section + MISSION_COUNT_OFFSET);
+            on_mission_address = u32_at(&bytes, section + ON_MISSION_ADDRESS_OFFSET);
         }
     }
 
     // Block 15 is the dedicated player-info block. Its first dword is 0x28.
-    let block_15 = payloads.get(15).copied().or_else(|| {
+    let block_15 = payloads.get(BLOCK_15_INDEX).copied().or_else(|| {
         payloads
             .iter()
             .copied()
@@ -176,7 +203,7 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
             return None;
         }
         confidence.push("block 15 internal size dword is 0x28".to_string());
-        let value = u32_at(&bytes, start + 4)? as i32;
+        let value = u32_at(&bytes, start + U32_BYTES)? as i32;
         return Some(i64::from(value));
     });
 
@@ -202,20 +229,20 @@ pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 /// whose payload starts with its size dword.
 fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
 {
-    if bytes.len() != SA_SAVE_BYTES || &bytes[..5] != b"BLOCK"
+    if bytes.len() != SA_SAVE_BYTES || &bytes[..BLOCK_MARKER_BYTES] != BLOCK_MARKER
     {
         return Err(AppError::Usage(
             "save does not begin with a BLOCK-framed header".to_string(),
         ));
     }
-    if &bytes[BLOCK_1_MARKER..BLOCK_1_MARKER + 5] != b"BLOCK"
+    if &bytes[BLOCK_1_MARKER..BLOCK_1_MARKER + BLOCK_MARKER_BYTES] != BLOCK_MARKER
     {
         return Err(AppError::Usage(format!(
             "block 1 marker is not at its fixed position {BLOCK_1_MARKER:#x}; refusing to infer offsets from marker scans"
         )));
     }
-    let block_0_payload = 5;
-    let name_offset = block_0_payload + 4;
+    let block_0_payload = BLOCK_MARKER_BYTES;
+    let name_offset = block_0_payload + U32_BYTES;
     if name_offset + SA_NAME_BYTES > BLOCK_1_MARKER
     {
         return Err(AppError::Usage(
@@ -229,13 +256,13 @@ fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
         .filter(|start| {
             *start > BLOCK_1_MARKER
                 && u32_at(bytes, *start) == Some(BLOCK_15_SIZE)
-                && *start + 8 <= SA_CHECKSUM_OFFSET
+                && *start + BLOCK_15_HEADER_BYTES <= SA_CHECKSUM_OFFSET
         })
         .collect::<Vec<_>>();
     candidates.sort_unstable();
     candidates.dedup();
     let preferred = payloads
-        .get(15)
+        .get(BLOCK_15_INDEX)
         .copied()
         .filter(|start| candidates.contains(start));
     let money_block = match preferred
@@ -248,7 +275,7 @@ fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
                 0 => Err(AppError::Usage(
                     "save has no player-info block to edit".to_string(),
                 )),
-                1 => Ok((name_offset, candidates[0] + 4)),
+                1 => Ok((name_offset, candidates[0] + U32_BYTES)),
                 count =>
                 {
                     Err(AppError::Usage(format!(
@@ -258,7 +285,7 @@ fn strict_edit_offsets(bytes: &[u8]) -> Result<(usize, usize), AppError>
             };
         }
     };
-    return Ok((name_offset, money_block + 4));
+    return Ok((name_offset, money_block + U32_BYTES));
 }
 
 /// A checksum-valid GTA SA save opened for bounded semantic edits. The bytes
@@ -296,7 +323,7 @@ fn additive_checksum(bytes: &[u8]) -> u32
 fn rewrite_checksum(bytes: &mut [u8])
 {
     let sum = additive_checksum(bytes);
-    bytes[SA_CHECKSUM_OFFSET..SA_CHECKSUM_OFFSET + 4].copy_from_slice(&sum.to_le_bytes());
+    bytes[SA_CHECKSUM_OFFSET..SA_CHECKSUM_OFFSET + U32_BYTES].copy_from_slice(&sum.to_le_bytes());
 }
 
 /// Open a save only if the untouched document re-serializes byte for byte and
@@ -425,7 +452,7 @@ impl SaSaveDocument
         let value = i32::try_from(money).map_err(|_| {
             AppError::Usage(format!("money {money} does not fit the save's 32-bit field"))
         })?;
-        self.bytes[self.money_offset..self.money_offset + 4]
+        self.bytes[self.money_offset..self.money_offset + U32_BYTES]
             .copy_from_slice(&value.to_le_bytes());
         return Ok(());
     }
@@ -584,30 +611,30 @@ pub(crate) fn sample_save_bytes(money: i32, missions: u32) -> Vec<u8>
 {
     let mut bytes = vec![0u8; SA_SAVE_BYTES];
     let write_block = |bytes: &mut Vec<u8>, offset: usize, payload: &[u8]| {
-        bytes[offset..offset + 5].copy_from_slice(b"BLOCK");
-        let start = offset + 5;
+        bytes[offset..offset + BLOCK_MARKER_BYTES].copy_from_slice(b"BLOCK");
+        let start = offset + BLOCK_MARKER_BYTES;
         bytes[start..start + payload.len()].copy_from_slice(payload);
         return start;
     };
     let mut header = vec![0u8; BLOCK_0_BYTES];
-    header[..4].copy_from_slice(&1u32.to_le_bytes());
-    header[4..8].copy_from_slice(b"TEST");
+    header[..U32_BYTES].copy_from_slice(&1u32.to_le_bytes());
+    header[U32_BYTES..BLOCK_15_HEADER_BYTES].copy_from_slice(b"TEST");
     write_block(&mut bytes, 0, &header);
-    let block_1 = 5 + BLOCK_0_BYTES;
-    let mut script = vec![0u8; 4 + 0x0900];
-    script[..4].copy_from_slice(&0u32.to_le_bytes());
-    script[4 + 0x0578..4 + 0x057C].copy_from_slice(&0u32.to_le_bytes());
-    script[4 + 0x08FA..4 + 0x08FE].copy_from_slice(&missions.to_le_bytes());
+    let block_1 = BLOCK_1_MARKER;
+    let mut script = vec![0u8; U32_BYTES + SCRIPT_GLOBAL_AREA_BYTES];
+    script[..U32_BYTES].copy_from_slice(&0u32.to_le_bytes());
+    script[U32_BYTES + ON_MISSION_ADDRESS_OFFSET..U32_BYTES + ON_MISSION_ADDRESS_END].copy_from_slice(&0u32.to_le_bytes());
+    script[U32_BYTES + MISSION_COUNT_OFFSET..U32_BYTES + MISSION_COUNT_END].copy_from_slice(&missions.to_le_bytes());
     write_block(&mut bytes, block_1, &script);
-    let mut offset = block_1 + 5 + script.len();
-    for _ in 2..15
+    let mut offset = block_1 + BLOCK_MARKER_BYTES + script.len();
+    for _ in FIRST_EMPTY_BLOCK_INDEX..BLOCK_15_INDEX
     {
-        write_block(&mut bytes, offset, &[0u8; 8]);
-        offset += 5 + 8;
+        write_block(&mut bytes, offset, &[0u8; EMPTY_BLOCK_PAYLOAD_BYTES]);
+        offset += BLOCK_MARKER_BYTES + EMPTY_BLOCK_PAYLOAD_BYTES;
     }
-    let mut player = vec![0u8; 0x2C];
-    player[..4].copy_from_slice(&BLOCK_15_SIZE.to_le_bytes());
-    player[4..8].copy_from_slice(&money.to_le_bytes());
+    let mut player = vec![0u8; BLOCK_15_PAYLOAD_BYTES];
+    player[..U32_BYTES].copy_from_slice(&BLOCK_15_SIZE.to_le_bytes());
+    player[U32_BYTES..BLOCK_15_HEADER_BYTES].copy_from_slice(&money.to_le_bytes());
     write_block(&mut bytes, offset, &player);
     let sum = bytes[..SA_CHECKSUM_OFFSET]
         .iter()
@@ -621,37 +648,47 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the save under judgment is what these name.
+    const SAMPLE_MONEY: i32 = 123_456;
+    const SAMPLE_MISSIONS: u32 = 41;
+    const EDITED_MONEY: i32 = 654_321;
+    const BROKEN_MONEY: i32 = 1_000;
+    const BROKEN_MISSIONS: u32 = 1;
+    const SAMPLE_SLOT: u8 = 2;
+    /// The name and money edits the fixture makes.
+    const EXPECTED_EDIT_CHANGES: usize = 2;
+
     fn sample_save(money: i32, missions: u32) -> Vec<u8>
     {
         let mut bytes = vec![0u8; SA_SAVE_BYTES];
         let mut write_block = |offset: usize, payload: &[u8]| {
-            bytes[offset..offset + 5].copy_from_slice(b"BLOCK");
-            let start = offset + 5;
+            bytes[offset..offset + BLOCK_MARKER_BYTES].copy_from_slice(b"BLOCK");
+            let start = offset + BLOCK_MARKER_BYTES;
             bytes[start..start + payload.len()].copy_from_slice(payload);
             return start;
         };
         // Block 0: version + name.
         let mut header = vec![0u8; BLOCK_0_BYTES];
-        header[..4].copy_from_slice(&1u32.to_le_bytes());
-        header[4..8].copy_from_slice(b"TEST");
+        header[..U32_BYTES].copy_from_slice(&1u32.to_le_bytes());
+        header[U32_BYTES..BLOCK_15_HEADER_BYTES].copy_from_slice(b"TEST");
         write_block(0, &header);
         // Block 1: no globals, then the script section fields.
-        let block_1 = 5 + BLOCK_0_BYTES;
-        let mut script = vec![0u8; 4 + 0x0900];
-        script[..4].copy_from_slice(&0u32.to_le_bytes());
-        script[4 + 0x0578..4 + 0x057C].copy_from_slice(&0u32.to_le_bytes());
-        script[4 + 0x08FA..4 + 0x08FE].copy_from_slice(&missions.to_le_bytes());
+        let block_1 = BLOCK_1_MARKER;
+        let mut script = vec![0u8; U32_BYTES + SCRIPT_GLOBAL_AREA_BYTES];
+        script[..U32_BYTES].copy_from_slice(&0u32.to_le_bytes());
+        script[U32_BYTES + ON_MISSION_ADDRESS_OFFSET..U32_BYTES + ON_MISSION_ADDRESS_END].copy_from_slice(&0u32.to_le_bytes());
+        script[U32_BYTES + MISSION_COUNT_OFFSET..U32_BYTES + MISSION_COUNT_END].copy_from_slice(&missions.to_le_bytes());
         write_block(block_1, &script);
         // Blocks 2..14 get a minimal marker; block 15 carries money.
-        let mut offset = block_1 + 5 + script.len();
-        for _ in 2..15
+        let mut offset = block_1 + BLOCK_MARKER_BYTES + script.len();
+        for _ in FIRST_EMPTY_BLOCK_INDEX..BLOCK_15_INDEX
         {
-            write_block(offset, &[0u8; 8]);
-            offset += 5 + 8;
+            write_block(offset, &[0u8; EMPTY_BLOCK_PAYLOAD_BYTES]);
+            offset += BLOCK_MARKER_BYTES + EMPTY_BLOCK_PAYLOAD_BYTES;
         }
-        let mut player = vec![0u8; 0x2C];
-        player[..4].copy_from_slice(&BLOCK_15_SIZE.to_le_bytes());
-        player[4..8].copy_from_slice(&money.to_le_bytes());
+        let mut player = vec![0u8; BLOCK_15_PAYLOAD_BYTES];
+        player[..U32_BYTES].copy_from_slice(&BLOCK_15_SIZE.to_le_bytes());
+        player[U32_BYTES..BLOCK_15_HEADER_BYTES].copy_from_slice(&money.to_le_bytes());
         write_block(offset, &player);
         let sum = bytes[..SA_CHECKSUM_OFFSET]
             .iter()
@@ -670,12 +707,12 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("fixture");
         let source = root.join("GTASAsf2.b");
-        let original = sample_save(123_456, 41);
+        let original = sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS);
         fs::write(&source, &original).expect("write save");
 
         let mut document = open_save_document(&source).expect("open");
         assert_eq!(document.name(), "TEST");
-        assert_eq!(document.money(), 123_456);
+        assert_eq!(document.money(), i64::from(SAMPLE_MONEY));
         assert_eq!(
             document.to_bytes(),
             original,
@@ -684,10 +721,10 @@ mod tests
         assert!(document.write_derived(&root.join("unchanged.b")).is_err());
 
         document.set_name("After the heist").expect("name");
-        document.set_money(654_321).expect("money");
+        document.set_money(i64::from(EDITED_MONEY)).expect("money");
         let output = root.join("GTASAsf3.b");
         let report = document.write_derived(&output).expect("write derived");
-        assert_eq!(report.changes.len(), 2);
+        assert_eq!(report.changes.len(), EXPECTED_EDIT_CHANGES);
         assert_eq!(
             fs::read(&source).expect("source"),
             original,
@@ -696,14 +733,14 @@ mod tests
         let derived = inspect_save_file(&output).expect("inspect derived");
         assert!(derived.checksum_ok);
         assert_eq!(derived.save_name.as_deref(), Some("After the heist"));
-        assert_eq!(derived.money, Some(654_321));
-        assert_eq!(derived.mission_count, Some(41));
+        assert_eq!(derived.money, Some(i64::from(EDITED_MONEY)));
+        assert_eq!(derived.mission_count, Some(SAMPLE_MISSIONS));
         assert_ne!(report.source_sha256, report.output_sha256);
 
         // A second write to the same derived path refuses to clobber it.
         assert!(document.write_derived(&output).is_err());
         // Bounded field edits.
-        assert!(document.set_name(&"x".repeat(100)).is_err());
+        assert!(document.set_name(&"x".repeat(SA_NAME_BYTES)).is_err());
         assert!(document.set_name("bad\nname").is_err());
         assert!(document.set_money(-1).is_err());
         assert!(document.set_money(SA_MONEY_MAX + 1).is_err());
@@ -714,7 +751,7 @@ mod tests
 
         // Editing refuses a save whose fixed block-1 framing is wrong, even if
         // a marker scan could still find a later player-info candidate.
-        let mut broken = sample_save(1_000, 1);
+        let mut broken = sample_save(BROKEN_MONEY, BROKEN_MISSIONS);
         broken[BLOCK_1_MARKER] = b'X';
         rewrite_checksum(&mut broken);
         let broken_path = root.join("broken.b");
@@ -734,15 +771,15 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("fixture");
         let path = root.join("GTASAsf2.b");
-        fs::write(&path, sample_save(123_456, 41)).expect("write save");
+        fs::write(&path, sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS)).expect("write save");
         let info = inspect_save_file(&path).expect("inspect");
         assert!(info.checksum_ok);
-        assert_eq!(info.slot, Some(2));
+        assert_eq!(info.slot, Some(SAMPLE_SLOT));
         assert_eq!(info.version, 1);
         assert_eq!(info.save_name.as_deref(), Some("TEST"));
-        assert_eq!(info.money, Some(123_456));
-        assert_eq!(info.mission_count, Some(41));
-        assert!(info.block_markers >= 16);
+        assert_eq!(info.money, Some(i64::from(SAMPLE_MONEY)));
+        assert_eq!(info.mission_count, Some(SAMPLE_MISSIONS));
+        assert!(info.block_markers >= CANONICAL_BLOCK_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
