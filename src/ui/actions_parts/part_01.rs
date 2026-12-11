@@ -573,6 +573,11 @@ impl SanAndreasModUi
             let Some(item) = mods_by_id.get(entry.id.as_str()) else {
                 continue;
             };
+            // A mod the run skips copies nothing: no provider, no winner.
+            if !crate::planning::mod_config_deploys(&item.config)
+            {
+                continue;
+            }
             // Prefer the extracted library files; fall back to a folder package.
             // An archive that was never imported has no readable tree to index.
             let source_root = item

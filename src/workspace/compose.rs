@@ -563,6 +563,11 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
     for entry in profile.mods
     {
         let config = read_mod_config_json(&entry.config)?;
+        // A mod the run skips copies nothing: it provides no config.
+        if !crate::planning::mod_config_deploys(&config)
+        {
+            continue;
+        }
         let roots = effective_install_roots(&config.install_roots, &entry.root_overrides);
         let source_root = config
             .source_root
@@ -582,6 +587,73 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_mod_the_run_skips_provides_no_config()
+    {
+        use crate::prelude::unix_now;
+        use std::env;
+
+        // A mod still awaiting review (or disabled in its own mod.json) copies
+        // nothing, but the config list counted it as a provider, and as the
+        // winner whose settings were read, when it came last.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-compose-deploys-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mut entries = Vec::new();
+        for (index, (id, review)) in [("early", "auto"), ("late", "needs-review")].into_iter().enumerate()
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
+                .expect("write fixture");
+            let config = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::write(
+                &config,
+                serde_json::json!({
+                    "version": 1,
+                    "id": id,
+                    "package": "x",
+                    "source_root": source.display().to_string(),
+                    "enabled": true,
+                    "review": review,
+                    "install_roots": [{"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}]
+                })
+                .to_string(),
+            )
+            .expect("write fixture");
+            entries.push(serde_json::json!({
+                "id": id,
+                "enabled": true,
+                "load_order": 100 * (index + 1),
+                "config": config.display().to_string()
+            }));
+        }
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({"version": 1, "name": "p", "mods": entries}).to_string(),
+        )
+        .expect("write fixture");
+
+        let configs = list_profile_configs(
+            &root,
+            "p",
+            ConfigFilter {
+                pattern: None,
+                from_mod: None,
+            },
+        )
+        .expect("configs");
+
+        assert_eq!(configs.len(), 1);
+        assert_eq!(configs[0].providers, vec!["early".to_string()]);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn a_plan_round_trips_through_its_document()
