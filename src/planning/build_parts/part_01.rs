@@ -1468,7 +1468,13 @@ fn resolve_readme_target(game_root: &Path, package_id: &str, target: &str) -> Re
     {
         game_root.join(path)
     };
-    return Ok(overlay_readme_target(game_root, package_id, target, target_kind, target_root));
+    return Ok(overlay_readme_target(OverlayReadmeTarget {
+        game_root,
+        package_id,
+        target,
+        target_kind,
+        target_root,
+    }));
 }
 /// Order a plan for apply: required operations before optional ones, then by
 /// target kind. The sort is stable and has no further key, so operations that
@@ -1493,14 +1499,27 @@ struct ReadmeTarget
 /// A ModLoader game keeps a readme's copy of a game asset folder in its
 /// virtual tree: `models/` becomes `modloader/<package>/models/`, never a copy
 /// over the vanilla game files.
-fn overlay_readme_target(
-    game_root: &Path,
-    package_id: &str,
-    target: &str,
+/// A readme-declared target to resolve against the adapter's overlay rules.
+struct OverlayReadmeTarget<'a>
+{
+    game_root: &'a Path,
+    package_id: &'a str,
+    target: &'a str,
     target_kind: TargetKind,
     target_root: PathBuf,
+}
+
+fn overlay_readme_target(
+    request: OverlayReadmeTarget<'_>,
 ) -> ReadmeTarget
 {
+    let OverlayReadmeTarget {
+        game_root,
+        package_id,
+        target,
+        target_kind,
+        target_root,
+    } = request;
     let adapter = plan_adapter(game_root);
     if target_kind != TargetKind::DirectManaged || !adapter.modloader_overlay_target(target)
     {

@@ -966,17 +966,36 @@ fn classify_package_entry(
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
     classify_risk(&lower, &mut state.risks);
-    classify_install_candidate(entry, &path, roots, state, adapter);
+    classify_install_candidate(
+        CandidateView {
+            entry,
+            path: &path,
+            adapter,
+        },
+        roots,
+        state,
+    );
+}
+
+/// One entry being classified, with the adapter context.
+struct CandidateView<'a>
+{
+    entry: &'a PackageEntry,
+    path: &'a str,
+    adapter: Option<GameAdapterId>,
 }
 
 fn classify_install_candidate(
-    entry: &PackageEntry,
-    path: &str,
+    candidate: CandidateView<'_>,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
-    adapter: Option<GameAdapterId>,
 )
 {
+    let CandidateView {
+        entry,
+        path,
+        adapter,
+    } = candidate;
     // Example/template/docs folders carry reference material, not payload; a
     // readme root or detector must not install them.
     if is_documentation_path(path)

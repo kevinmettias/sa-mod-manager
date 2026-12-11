@@ -175,13 +175,13 @@ pub(crate) fn prepare_run(
     let started_unix = unix_now();
     // The variant and launcher were resolved and validated before materializing.
     let (launch_variant, launch_launcher) = launch_target.unwrap_or_default();
-    let status_result = launch_game_and_wait_from_arguments(
+    let status_result = launch_game_and_wait_from_arguments(GameLaunch {
         game_root,
-        &launch_args,
-        &launch_env,
-        launch_variant.as_deref(),
-        launch_launcher.as_deref(),
-    );
+        variant: launch_variant.as_deref(),
+        launcher: launch_launcher.as_deref(),
+        args: &launch_args,
+        env: &launch_env,
+    });
     // Record how the launch actually went before rolling the run back, so a
     // failed launch is distinguishable from a real play session in telemetry.
     let outcome_context = RunOutcomeContext {
@@ -238,13 +238,16 @@ struct RunOutcomeContext<'a>
     started_unix: u64,
 }
 fn launch_game_and_wait_from_arguments(
-    game_root: &Path,
-    args: &[String],
-    env: &BTreeMap<String, String>,
-    variant: Option<&str>,
-    launcher: Option<&str>,
+    request: GameLaunch<'_>,
 ) -> Result<ExitStatus, AppError>
 {
+    let GameLaunch {
+        game_root,
+        variant,
+        launcher,
+        args,
+        env,
+    } = request;
     let exe = game_executable(game_root, variant, launcher)?;
     let status = Command::new(&exe)
         .current_dir(game_root)
@@ -910,9 +913,11 @@ fn apply_profile_mod_for_run(
             &root,
             &staging_root,
             &mut run_context,
-            skip_files,
-            winners,
-            &entry.id,
+            RunRootScope {
+                skip_files,
+                winners,
+                mod_id: &entry.id,
+            },
         )?;
     }
     return Ok(());
@@ -937,15 +942,26 @@ fn staging_root_for_mod_config(
     };
 }
 
+/// The per-run rules one install root is applied under.
+struct RunRootScope<'a>
+{
+    skip_files: &'a [String],
+    winners: &'a WinnerRules<'a>,
+    mod_id: &'a str,
+}
+
 fn apply_run_install_root(
     root: &ModInstallRootJson,
     staging_root: &Path,
     context: &mut RunInstallContext,
-    skip_files: &[String],
-    winners: &WinnerRules<'_>,
-    mod_id: &str,
+    scope: RunRootScope<'_>,
 ) -> Result<(), AppError>
 {
+    let RunRootScope {
+        skip_files,
+        winners,
+        mod_id,
+    } = scope;
     if root.kind.eq_ignore_ascii_case("bootstrap")
     {
         write_blocked_bootstrap(context.journal, BlockedBootstrapEntry { source: &root.source, target: &root.target })?;
