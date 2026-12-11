@@ -73,13 +73,7 @@ impl SanAndreasModUi
         {
             match self.cleanup_journal(&journal)
             {
-                Ok(()) => {
-                    self.pending_journal = None;
-                    // Cleanup is done; release the session-long run lock.
-                    self.active_run = None;
-                    self.refresh_pending_runs();
-                    self.status = "game exited; cleaned temporary files".to_string();
-                }
+                Ok(())=> self.record_cleanup_after_exit(),
                 Err(err) => {
                     self.refresh_pending_runs();
                     self.status = format!("game exited; automatic cleanup failed: {err}");
@@ -385,43 +379,159 @@ impl SanAndreasModUi
     }));
         match result
         {
-            Ok(import) => {
-                self.last_error = None;
-                let missing = if import.missing_library.is_empty()
-                {
-                    String::new()
-                }
-                else
-                {
-                    format!(
-                        "; {} mod source(s) missing, re-import those packages",
-                        import.missing_library.len()
-                    )
-                };
-                let mismatched = if import.content_mismatches.is_empty()
-                {
-                    String::new()
-                }
-                else
-                {
-                    format!(
-                        "; {} source(s) differ from the bundle's recorded identity",
-                        import.content_mismatches.len()
-                    )
-                };
-                self.status = format!(
-                    "imported profile {} ({} mod config(s), {} kept){}{}",
-                    import.profile,
-                    import.imported_mods,
-                    import.kept_existing,
-                    missing,
-                    mismatched
-                );
-                self.selected_profile = import.profile;
-                self.refresh();
-            }
+            Ok(import)=> self.show_bundle_import(import),
             Err(err) => self.record_error(err),
         }
+    }
+
+    /// Release the run context once the exit cleanup has succeeded.
+    fn record_cleanup_after_exit(&mut self)
+    {
+            self.pending_journal = None;
+            // Cleanup is done; release the session-long run lock.
+            self.active_run = None;
+            self.refresh_pending_runs();
+            self.status = "game exited; cleaned temporary files".to_string();
+        
+    }
+
+    /// Show what a portable profile import brought in and what needs attention.
+    fn show_bundle_import(&mut self, import: ProfileBundleImport)
+    {
+        self.last_error = None;
+        let missing = if import.missing_library.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            format!(
+                "; {} mod source(s) missing, re-import those packages",
+                import.missing_library.len()
+            )
+        };
+        let mismatched = if import.content_mismatches.is_empty()
+        {
+            String::new()
+        }
+        else
+        {
+            format!(
+                "; {} source(s) differ from the bundle's recorded identity",
+                import.content_mismatches.len()
+            )
+        };
+        self.status = format!(
+            "imported profile {} ({} mod config(s), {} kept){}{}",
+            import.profile,
+            import.imported_mods,
+            import.kept_existing,
+            missing,
+            mismatched
+        );
+        self.selected_profile = import.profile;
+        self.refresh();
+    
+    }
+
+    /// Show the removed mod and refresh the library and trash views.
+    fn show_mod_removal(&mut self, removal: ModRemoval)
+    {
+        self.last_error = None;
+        self.status = format!(
+            "removed {}{}",
+            removal.id,
+            if removal.trash_batches.is_empty() {
+                String::new()
+            } else {
+                " (restorable from trash)".to_string()
+            }
+        );
+        self.refresh();
+        self.refresh_trash();
+    
+    }
+
+    /// Record the new per-file winner and refresh the list.
+    fn show_winner_set(&mut self, profile: &str, pattern: &str, winner: &str)
+    {
+        self.inputs.winner_pattern.clear();
+        self.inputs.winner_mod.clear();
+        self.last_error = None;
+        self.status = format!("{profile}: winner {pattern} = {winner}");
+        self.refresh();
+    
+    }
+
+    /// Show the kept setting patch and refresh the editor.
+    fn show_patch_kept(&mut self, profile: &str, target: &str, key: &str, section: Option<&str>)
+    {
+        self.last_error = None;
+        let scope = section
+            .map(|section| format!("[{section}] {key}"))
+            .unwrap_or_else(|| key.to_string());
+        self.status = format!("{profile}: kept `{scope}` in {target}");
+        self.refresh();
+    
+    }
+
+    /// Show a created profile and select it.
+    fn show_profile_created(&mut self, name: String, variant_id: &str)
+    {
+        self.last_error = None;
+        self.status = format!("created profile {name} bound to variant {variant_id}");
+        self.inputs.profiles.new.clear();
+        self.inputs.variant = variant_id.to_string();
+        self.selected_profile = name;
+        self.refresh();
+    
+    }
+
+    /// Show that a per-file winner was cleared.
+    fn show_winner_cleared(&mut self, profile: &str, pattern: &str)
+    {
+        self.last_error = None;
+        self.status = format!("{profile}: winner cleared for {pattern}");
+        self.refresh();
+    
+    }
+
+    /// Show a newly ignored pattern and refresh the list.
+    fn show_ignore_added(&mut self, profile: &str, pattern: &str)
+    {
+        self.inputs.ignore_pattern.clear();
+        self.last_error = None;
+        self.status = format!("{profile}: ignore {pattern}");
+        self.refresh();
+    
+    }
+
+    /// Show that an ignore pattern was removed.
+    fn show_ignore_removed(&mut self, profile: &str, pattern: &str)
+    {
+        self.last_error = None;
+        self.status = format!("{profile}: no longer ignore {pattern}");
+        self.refresh();
+    
+    }
+
+    /// Show a newly skipped pattern and refresh the list.
+    fn show_skip_added(&mut self, profile: &str, pattern: &str)
+    {
+        self.inputs.skip_pattern.clear();
+        self.last_error = None;
+        self.status = format!("{profile}: skip {pattern}");
+        self.refresh();
+    
+    }
+
+    /// Show that a skip pattern was removed.
+    fn show_skip_removed(&mut self, profile: &str, pattern: &str)
+    {
+        self.last_error = None;
+        self.status = format!("{profile}: no longer skip {pattern}");
+        self.refresh();
+    
     }
 
     pub(super) fn rename_selected_profile(&mut self)
@@ -706,20 +816,7 @@ impl SanAndreasModUi
             .and_then(|_lock| remove_mod(&game_root, mod_id, LibraryRetention::Discard));
         match result
         {
-            Ok(removal) => {
-                self.last_error = None;
-                self.status = format!(
-                    "removed {}{}",
-                    removal.id,
-                    if removal.trash_batches.is_empty() {
-                        String::new()
-                    } else {
-                        " (restorable from trash)".to_string()
-                    }
-                );
-                self.refresh();
-                self.refresh_trash();
-            }
+            Ok(removal)=> self.show_mod_removal(removal),
             Err(err) => self.record_error(err),
         }
     }
@@ -738,13 +835,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_winner(&game_root, &profile, &pattern, Some(&winner))
         {
-            Ok(()) => {
-                self.inputs.winner_pattern.clear();
-                self.inputs.winner_mod.clear();
-                self.last_error = None;
-                self.status = format!("{profile}: winner {pattern} = {winner}");
-                self.refresh();
-            }
+            Ok(())=> self.show_winner_set(&profile, &pattern, &winner),
             Err(err) => self.record_error(err),
         }
     }
@@ -1118,15 +1209,7 @@ impl SanAndreasModUi
         let document = single_value_patch_document(target, &key, &value, section);
         match merge_patch_document(&game_root, &profile, &document, PatchMerge::Merge)
         {
-            Ok(_) =>
-            {
-                self.last_error = None;
-                let scope = section
-                    .map(|section| format!("[{section}] {key}"))
-                    .unwrap_or_else(|| key.clone());
-                self.status = format!("{profile}: kept `{scope}` in {target}");
-                self.refresh();
-            }
+            Ok(_)=> self.show_patch_kept(&profile, target, &key, section),
             Err(err) => self.record_error(err),
         }
     }
@@ -1186,14 +1269,7 @@ impl SanAndreasModUi
         });
         match result
         {
-            Ok(()) => {
-                self.last_error = None;
-                self.status = format!("created profile {name} bound to variant {variant_id}");
-                self.inputs.profiles.new.clear();
-                self.inputs.variant = variant_id.to_string();
-                self.selected_profile = name;
-                self.refresh();
-            }
+            Ok(())=> self.show_profile_created(name, variant_id),
             Err(err) => self.record_error(err),
         }
     }
@@ -1204,11 +1280,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_winner(&game_root, &profile, pattern, None)
         {
-            Ok(()) => {
-                self.last_error = None;
-                self.status = format!("{profile}: winner cleared for {pattern}");
-                self.refresh();
-            }
+            Ok(())=> self.show_winner_cleared(&profile, pattern),
             Err(err) => self.record_error(err),
         }
     }
@@ -1225,12 +1297,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_ignore_file(&game_root, &profile, &pattern, ProfileModActivation::Enabled)
         {
-            Ok(()) => {
-                self.inputs.ignore_pattern.clear();
-                self.last_error = None;
-                self.status = format!("{profile}: ignore {pattern}");
-                self.refresh();
-            }
+            Ok(())=> self.show_ignore_added(&profile, &pattern),
             Err(err) => self.record_error(err),
         }
     }
@@ -1241,11 +1308,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_ignore_file(&game_root, &profile, pattern, ProfileModActivation::Disabled)
         {
-            Ok(()) => {
-                self.last_error = None;
-                self.status = format!("{profile}: no longer ignore {pattern}");
-                self.refresh();
-            }
+            Ok(())=> self.show_ignore_removed(&profile, pattern),
             Err(err) => self.record_error(err),
         }
     }
@@ -1262,12 +1325,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_skip_file(&game_root, &profile, &pattern, ProfileModActivation::Enabled)
         {
-            Ok(()) => {
-                self.inputs.skip_pattern.clear();
-                self.last_error = None;
-                self.status = format!("{profile}: skip {pattern}");
-                self.refresh();
-            }
+            Ok(())=> self.show_skip_added(&profile, &pattern),
             Err(err) => self.record_error(err),
         }
     }
@@ -1278,11 +1336,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_skip_file(&game_root, &profile, pattern, ProfileModActivation::Disabled)
         {
-            Ok(()) => {
-                self.last_error = None;
-                self.status = format!("{profile}: no longer skip {pattern}");
-                self.refresh();
-            }
+            Ok(())=> self.show_skip_removed(&profile, pattern),
             Err(err) => self.record_error(err),
         }
     }

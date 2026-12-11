@@ -245,7 +245,7 @@ pub(crate) use vortex::{
     import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
     vortex_status,
 };
-pub(crate) use mod_remove::{LibraryRetention, plan_mod_removal, remove_mod};
+pub(crate) use mod_remove::{LibraryRetention, ModRemoval, plan_mod_removal, remove_mod};
 pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
@@ -309,7 +309,7 @@ pub(crate) use update_history::{
 };
 pub(crate) use package_browse::browse_packages;
 pub(crate) use preflight::{preflight_profile, preflight_profile_verified};
-pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle, BundleImportRequest};
+pub(crate) use profile_bundle::{export_profile_bundle, import_profile_bundle, BundleImportRequest, ProfileBundleImport};
 pub(crate) use online_policy::{
     OnlinePolicy, OnlineReadiness, online_launch_gate, profile_online_policy,
     profile_online_readiness, profile_online_risk_acknowledged, set_profile_online_policy,
