@@ -1,4 +1,11 @@
-﻿
+/// Thumbnail size and panel-rows used by the mod-details window.
+const THUMBNAIL_WIDTH: f32 = 220.0;
+const THUMBNAIL_HEIGHT: f32 = 150.0;
+const MOD_CONFIG_ROWS: usize = 6;
+const MIN_PROVIDERS: usize = 2;
+const CONFIDENCE_PERCENT: f32 = 100.0;
+const HALF: f32 = 2.0;
+
 /// Option groups the import detected: the content is installed only when a
 /// group is chosen at import, so the mod's roots alone can look incomplete.
 fn mod_details_option_groups(ui: &mut egui::Ui, options: &[String])
@@ -277,7 +284,7 @@ impl SanAndreasModUi
             {
                 ui.add(egui::Image::new(egui::load::SizedTexture::new(
                     texture,
-                    egui::vec2(220.0, 150.0),
+                    egui::vec2(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
                 )));
             }
             ui.vertical(|ui| {
@@ -319,7 +326,7 @@ impl SanAndreasModUi
         });
         ui.separator();
         egui::ScrollArea::vertical()
-            .max_height(MOD_CONFIG_PANEL_HEIGHT / 2.0)
+            .max_height(MOD_CONFIG_PANEL_HEIGHT / HALF)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if let Some(description) = display.description.as_deref()
@@ -359,7 +366,7 @@ impl SanAndreasModUi
             ui.label("Description");
             ui.add(
                 egui::TextEdit::multiline(&mut description)
-                    .desired_rows(6)
+                    .desired_rows(MOD_CONFIG_ROWS)
                     .desired_width(f32::INFINITY),
             );
             if ui.button("Save").clicked()
@@ -929,7 +936,7 @@ impl SanAndreasModUi
     {
         // Only a target several mods write can have a choice; a
         // single-provider row is information, not a conflict.
-        if target.providers.len() < 2
+        if target.providers.len() < MIN_PROVIDERS
         {
             return StepChoice { provider: None, cleared: false };
         }
@@ -1298,7 +1305,7 @@ impl SanAndreasModUi
                         ui.monospace(format!(
                             "{} -> {matched} ({:.0}%) {} files",
                             candidate.folder,
-                            candidate.confidence * 100.0,
+                            candidate.confidence * CONFIDENCE_PERCENT,
                             candidate.files
                         ));
                     }

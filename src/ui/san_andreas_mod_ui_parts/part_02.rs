@@ -1,4 +1,11 @@
-﻿
+/// UI defaults and panel dimensions for the main window.
+const DEFAULT_KEEP_VERSIONS: usize = 3;
+const SECS_PER_MINUTE: u64 = 60;
+const TOOLBAR_HEIGHT: f32 = 34.0;
+const LEFT_PANEL_WIDTH: f32 = 190.0;
+const CENTER_PANEL_WIDTH: f32 = 560.0;
+const EVENT_HISTORY_LIMIT: usize = 200;
+
 impl SanAndreasModUi
 {
     pub(super) fn new(game_root: PathBuf, preferences: UiPreferences) -> Self
@@ -100,11 +107,11 @@ impl SanAndreasModUi
             update: UpdatePanelState {
                 plan: None,
                 plan_title: String::new(),
-                keep_versions: 3,
+                keep_versions: DEFAULT_KEEP_VERSIONS,
                 scope: crate::settings::update_check_scope().to_string(),
                 on_start: crate::settings::update_check_on_start(),
                 interval_minutes: crate::settings::update_check_interval()
-                    .map(|interval| interval.as_secs() / 60)
+                    .map(|interval| interval.as_secs() / SECS_PER_MINUTE)
                     .unwrap_or(0),
                 stop_on_error: crate::settings::update_stop_on_error(),
                 progress: None,
@@ -690,15 +697,15 @@ impl eframe::App for SanAndreasModUi
         egui::TopBottomPanel::top("toolbar").show(context, |ui| self.toolbar(ui));
         self.error_banner(context);
         egui::TopBottomPanel::bottom("status")
-            .exact_height(34.0) // literal: allow UI tuning threshold is local to this control
+            .exact_height(TOOLBAR_HEIGHT)
             .show(context, |ui| self.status_bar(ui));
         egui::SidePanel::left("filters")
             .resizable(true)
-            .default_width(190.0) // literal: allow UI tuning threshold is local to this control
+            .default_width(LEFT_PANEL_WIDTH)
             .show(context, |ui| self.filters_panel(ui));
         egui::SidePanel::right("detail")
             .resizable(true)
-            .default_width(560.0) // literal: allow UI tuning threshold is local to this control
+            .default_width(CENTER_PANEL_WIDTH)
             .show(context, |ui| self.detail_panel(ui));
         egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
         self.mod_details_window(context);
@@ -733,7 +740,7 @@ fn load_telemetry_summary(
             .cmp(&left.created_unix)
             .then_with(|| left.title.cmp(&right.title))
     });
-    summary.recent_events.truncate(200); // literal: allow UI tuning threshold is local to this control
+    summary.recent_events.truncate(EVENT_HISTORY_LIMIT);
     summary.mod_history.sort_by(|left, right| {
         right.last_seen_unix
             .cmp(&left.last_seen_unix)
