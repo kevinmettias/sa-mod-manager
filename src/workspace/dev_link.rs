@@ -58,11 +58,17 @@ fn relative_source_subpath(value: &str) -> Result<String, AppError>
 /// without re-importing and nothing is duplicated into the library.
 pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkReport, AppError>
 {
-    if !request.source.is_dir()
+    // Recorded absolute: a relative path would resolve against the current
+    // folder of whatever process deploys the link later (the UI, the shim).
+    let source_path = std::path::absolute(request.source).map_err(|err| {
+        AppError::Usage(format!("resolve dev source {}: {err}", request.source.display()))
+    })?;
+    let source_path = source_path.as_path();
+    if !source_path.is_dir()
     {
         return Err(AppError::Usage(format!(
             "dev source {} is not a folder",
-            request.source.display()
+            source_path.display()
         )));
     }
     relative_target_path(request.target)?;
@@ -90,23 +96,23 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         id = format!("{base}_{suffix}");
         suffix += 1;
     }
-    let files = collect_files_recursive(request.source)?
+    let files = collect_files_recursive(source_path)?
         .iter()
         .filter(|file| file.is_file())
         .count();
-    let bytes: u64 = collect_files_recursive(request.source)?
+    let bytes: u64 = collect_files_recursive(source_path)?
         .iter()
         .filter_map(|file| fs::metadata(file).ok())
         .map(|metadata| metadata.len())
         .sum();
     let manifest_dir = state.join("local-packages").join(&id);
     fs::create_dir_all(&manifest_dir)?;
-    let fingerprints = folder_fingerprints(request.source);
+    let fingerprints = folder_fingerprints(source_path);
     let manifest = serde_json::json!({
         "version": 1,
         "id": id,
         "name": name,
-        "source": request.source.display().to_string(),
+        "source": source_path.display().to_string(),
         "target": normalize_path(request.target),
         "kind": "dev",
         "files": files,
@@ -124,8 +130,8 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
         "version": 1,
         "id": id,
         "name": name,
-        "package": request.source.display().to_string(),
-        "source_root": request.source.display().to_string(),
+        "package": source_path.display().to_string(),
+        "source_root": source_path.display().to_string(),
         "enabled": true,
         "shape": "mixed",
         "review": "auto",
@@ -145,7 +151,7 @@ pub(crate) fn link_dev_folder(request: DevLinkRequest<'_>) -> Result<DevLinkRepo
     return Ok(DevLinkReport {
         id,
         profile: request.profile.to_string(),
-        source: request.source.display().to_string(),
+        source: source_path.display().to_string(),
         target: normalize_path(request.target),
         files,
         bytes,
@@ -844,6 +850,44 @@ mod tests
             "refresh makes the current files the baseline"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_relative_dev_source_is_recorded_as_an_absolute_path()
+    {
+        // The source was recorded as typed. A relative path then resolved
+        // against the current folder of whatever process deployed it later
+        // (the UI, the Steam shim, another shell), so the dev mod silently
+        // went missing from runs.
+        let stamp = format!("{}-{}", std::process::id(), unix_now());
+        let top = PathBuf::from("target").join(format!("dev-link-relative-{stamp}"));
+        let relative = top.join("MyMod");
+        fs::create_dir_all(relative.join("scripts")).expect("create source");
+        fs::write(relative.join("scripts").join("a.cs"), b"abc").expect("write source");
+        let root = env::temp_dir().join(format!("sa-mod-manager-dev-relative-{stamp}"));
+
+        let report = link_dev_folder(DevLinkRequest {
+            game_root: &root,
+            profile: "dev",
+            source: &relative,
+            target: "CLEO",
+            id: None,
+            source_subpath: None,
+        })
+        .expect("link dev folder");
+
+        assert!(Path::new(&report.source).is_absolute(), "{}", report.source);
+        let config = crate::prelude::read_mod_config_json(
+            &state_directory(&root).join("mods").join(&report.id).join("mod.json"),
+        )
+        .expect("read config");
+        assert!(
+            config.source_root.as_ref().is_some_and(|source| source.is_absolute()),
+            "{:?}",
+            config.source_root
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&top).expect("remove source fixture");
     }
 
     #[test]
