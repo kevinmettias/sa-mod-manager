@@ -124,8 +124,9 @@ E2E and downgrade.
 1. Licensing/attribution is deferred until a public release; it is not a
    private-phase blocker.
 2. Private cross-repository access and CI `XVPE_DEPLOY_KEY` are not configured.
-3. XVPE local checkout is ahead of `origin/dev` with unrelated staged work; pin
-   only a pushed SHA.
+3. Resolved 2026-12-10: XVPE `origin/dev` is a clean pushed
+   `cdee2b3a8cc3016308ac772bdf413cadd417f79e`; pin that SHA. The v0
+   `xvpe-game-adapter` contract is landed and still needs review.
 4. Canonical subprocess lacks no-window and raw-streaming surfaces.
 5. Canonical record-log is append-only; state journals must not be converted.
 6. The adapter contract and host location need owner approval before code moves.

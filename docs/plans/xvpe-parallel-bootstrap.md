@@ -26,12 +26,14 @@ or dependency edge exists yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
-- XVPE local `HEAD` `69c5c51f2818b26810e20991d0db6e02b88925a9` is ahead of
-  `origin/dev` `5de7bad7d72114d08bc89014d115eeb4799f6b1e`; the checkout has 30
-  changed/staged entries from concurrent work. It is not a pin candidate.
-- XVPE has generic `xvpe-file-system`, `xvpe-record-log` and
-  `xvpe-content-identity` contracts but no game-adapter contract yet.
-- No `XVPE_DEPLOY_KEY` is visible to this session.
+- XVPE `origin/dev` is `cdee2b3a8cc3016308ac772bdf413cadd417f79e`, a clean
+  pushed commit. The former local-ahead state is resolved and this SHA is a pin
+  candidate.
+- XVPE now has the first `xvpe-game-adapter` contract crate and its
+  conformance suite, alongside the generic `xvpe-file-system`,
+  `xvpe-record-log` and `xvpe-content-identity` contracts.
+- No `XVPE_DEPLOY_KEY` is visible to this session, so the dependency edge
+  remains uncommitted.
 - Licensing/attribution remains deferred for the private phase.
 
 ## Parallel work split
