@@ -273,7 +273,7 @@ impl SanAndreasModUi
         // Only follow the picker to the new profile when it was actually created.
         if self.last_error.is_none()
         {
-            self.selected_profile = profile_name;
+            self.select_profile_after_action(profile_name);
         }
         self.inputs.new_profile.clear();
         self.note_name_normalization(note);
@@ -328,7 +328,7 @@ impl SanAndreasModUi
         });
         if self.last_error.is_none()
         {
-            self.selected_profile = dest;
+            self.select_profile_after_action(dest);
         }
         self.inputs.copy_profile.clear();
         self.note_name_normalization(note);
@@ -429,7 +429,7 @@ impl SanAndreasModUi
         });
         if self.last_error.is_none()
         {
-            self.selected_profile = new_name;
+            self.select_profile_after_action(new_name);
         }
         self.inputs.rename_profile.clear();
         self.note_name_normalization(note);
@@ -459,7 +459,7 @@ impl SanAndreasModUi
         // Fall back to `default` only if the delete actually happened.
         if self.last_error.is_none()
         {
-            self.selected_profile = "default".to_string();
+            self.select_profile_after_action("default".to_string());
         }
     }
 
