@@ -222,6 +222,90 @@ impl SanAndreasModUi
     
     }
 
+    /// Show a save snapshot imported from the Health tab.
+    fn show_save_revision_imported(&mut self, provider: &str, set: &str, revision: &SaveSetRevision)
+    {
+        self.status = format!(
+            "imported {provider} snapshot as revision {} ({} file(s))",
+            revision.id, revision.file_count
+        );
+        self.last_error = None;
+        self.save_panel.diff_report = None;
+        if let Ok(index) = read_save_set_index(&self.game_root(), set)
+        {
+            self.save_panel.detail = Some(index);
+        }
+    
+    }
+
+    /// Show how many interrupted save sessions recovery completed.
+    fn show_sessions_recovered(&mut self, reports: &[SaveSessionRecovery])
+    {
+        self.status =
+            format!("recovered {} save session(s)", reports.len());
+        self.last_error = None;
+        self.save_panel.sessions_checked = false;
+        self.refresh_save_sessions();
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    
+    }
+
+    /// Show a save set created from the live saves.
+    fn show_save_set_created(&mut self, created: &SaveSetSummary)
+    {
+        self.inputs.save.new_set.clear();
+        self.status = format!(
+            "created save set {} ({} revision(s))",
+            created.name, created.revisions
+        );
+        self.last_error = None;
+        self.save_panel.sessions_checked = false;
+        self.refresh_save_sessions();
+    
+    }
+
+    /// Show that a profile was bound to a save set.
+    fn show_save_set_bound(&mut self, profile: &str, set: &str)
+    {
+        self.status = format!("{profile} is bound to save set {set}");
+        self.last_error = None;
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+        self.save_panel.sessions_checked = false;
+        self.refresh_save_sessions();
+    
+    }
+
+    /// Show that a profile no longer binds a save set.
+    fn show_save_set_unbound(&mut self, profile: &str)
+    {
+        self.status = format!("{profile} no longer binds a save set");
+        self.last_error = None;
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    
+    }
+
+    /// Show a manual capture into the bound save set.
+    fn show_save_set_captured(&mut self, set: &str, captured: &SaveSetRevision)
+    {
+        self.status = format!(
+            "captured {} into save set {set}",
+            captured.id
+        );
+        self.last_error = None;
+        self.save_panel.sessions_checked = false;
+        self.refresh_save_sessions();
+    
+    }
+
     pub(super) fn solve_load_order(&mut self)
     {
         let game_root = self.game_root();
@@ -1108,19 +1192,7 @@ impl SanAndreasModUi
             make_active: true,
         })
         {
-            Ok(revision) =>
-            {
-                self.status = format!(
-                    "imported {provider} snapshot as revision {} ({} file(s))",
-                    revision.id, revision.file_count
-                );
-                self.last_error = None;
-                self.save_panel.diff_report = None;
-                if let Ok(index) = read_save_set_index(&self.game_root(), set)
-                {
-                    self.save_panel.detail = Some(index);
-                }
-            }
+            Ok(revision)=> self.show_save_revision_imported(&provider, set, &revision),
             Err(err) => self.record_error(err),
         }
     }
@@ -1398,18 +1470,7 @@ impl SanAndreasModUi
     {
         match recover_save_sessions(&self.game_root())
         {
-            Ok(reports) =>
-            {
-                self.status =
-                    format!("recovered {} save session(s)", reports.len());
-                self.last_error = None;
-                self.save_panel.sessions_checked = false;
-                self.refresh_save_sessions();
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-            }
+            Ok(reports)=> self.show_sessions_recovered(&reports),
             Err(err) => self.record_error(err),
         }
     }
@@ -1446,17 +1507,7 @@ impl SanAndreasModUi
             NewSaveSetSource::Live(&sources),
         )
         {
-            Ok(created) =>
-            {
-                self.inputs.save.new_set.clear();
-                self.status = format!(
-                    "created save set {} ({} revision(s))",
-                    created.name, created.revisions
-                );
-                self.last_error = None;
-                self.save_panel.sessions_checked = false;
-                self.refresh_save_sessions();
-            }
+            Ok(created)=> self.show_save_set_created(&created),
             Err(err) => self.record_error(err),
         }
     }
@@ -1466,17 +1517,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_save_set(&self.game_root(), &profile, Some(set))
         {
-            Ok(()) =>
-            {
-                self.status = format!("{profile} is bound to save set {set}");
-                self.last_error = None;
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-                self.save_panel.sessions_checked = false;
-                self.refresh_save_sessions();
-            }
+            Ok(())=> self.show_save_set_bound(&profile, set),
             Err(err) => self.record_error(err),
         }
     }
@@ -1486,15 +1527,7 @@ impl SanAndreasModUi
         let profile = self.selected_profile.clone();
         match set_profile_save_set(&self.game_root(), &profile, None)
         {
-            Ok(()) =>
-            {
-                self.status = format!("{profile} no longer binds a save set");
-                self.last_error = None;
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-            }
+            Ok(())=> self.show_save_set_unbound(&profile),
             Err(err) => self.record_error(err),
         }
     }
@@ -1532,16 +1565,7 @@ impl SanAndreasModUi
             options: CaptureOptions::default(),
         })
         {
-            Ok(captured) =>
-            {
-                self.status = format!(
-                    "captured {} into save set {set}",
-                    captured.id
-                );
-                self.last_error = None;
-                self.save_panel.sessions_checked = false;
-                self.refresh_save_sessions();
-            }
+            Ok(captured)=> self.show_save_set_captured(&set, &captured),
             Err(err) => self.record_error(err),
         }
     }

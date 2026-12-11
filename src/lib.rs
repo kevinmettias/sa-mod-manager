@@ -136,7 +136,7 @@ mod prelude
         VortexDownload, VortexImportOptions, VortexImportReport,
         import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
         vortex_status,
-        SaveSession, SaveSessionEnd, SaveSetSummary, preflight_save_session, SessionPreflight,
+        SaveSession, SaveSessionEnd, SaveSessionRecovery, SaveSetRevision, SaveSetSummary, preflight_save_session, SessionPreflight,
         record_session_game_exit, record_session_game_pid, run_managed_save_session,
         BadgeCacheFile, ModOverwriteState, badge_revision, load_badge_cache,
         store_badge_cache,
