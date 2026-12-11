@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// A retention window is expressed in days.
+const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 use std::time::{Duration, SystemTime};
 
 /// Downloaded update artifacts are re-fetchable from the plan's URL, so old
@@ -77,7 +80,7 @@ fn prune_downloads(
     {
         return Ok((0, 0));
     };
-    let age = Duration::from_secs(DOWNLOAD_RETENTION_DAYS * 24 * 60 * 60);
+    let age = Duration::from_secs(DOWNLOAD_RETENTION_DAYS * SECONDS_PER_DAY);
     let mut bytes = 0u64;
     let mut old = Vec::new();
     for mod_entry in entries.flatten()
@@ -128,6 +131,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the retained update state under judgment is what these name.
+    const SAMPLE_COUNT: usize = 3;
+    const SAMPLE_REMOVED: usize = 2;
+    const SAMPLE_KEEP_VERSIONS: usize = 10;
+    const SAMPLE_KEEP_PLANS: usize = 10;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
@@ -147,7 +156,7 @@ mod tests
             .join("source");
         fs::create_dir_all(&source).expect("create source");
         fs::write(source.join("a.dat"), b"one").expect("write source");
-        for index in 0..3
+        for index in 0..SAMPLE_COUNT
         {
             super::super::update_history::capture_current_version(
                 &root,
@@ -160,15 +169,15 @@ mod tests
         let batches = state_directory(&root).join("update").join("batches");
         fs::create_dir_all(&plans).expect("create plans");
         fs::create_dir_all(&batches).expect("create batches");
-        for index in 0..3
+        for index in 0..SAMPLE_COUNT
         {
             fs::write(plans.join(format!("p{index}.json")), b"{}").expect("write plan");
             fs::write(batches.join(format!("b{index}.json")), b"{}").expect("write batch");
         }
         let report = prune_update_state(&root, 1, 1, false).expect("prune");
-        assert_eq!(report.removed.versions, 2);
-        assert_eq!(report.removed.plans, 2);
-        assert_eq!(report.removed.batches, 2);
+        assert_eq!(report.removed.versions, SAMPLE_REMOVED);
+        assert_eq!(report.removed.plans, SAMPLE_REMOVED);
+        assert_eq!(report.removed.batches, SAMPLE_REMOVED);
         assert!(report.bytes_freed > 0);
         assert!(state_directory(&root).join("trash").is_dir());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -196,10 +205,10 @@ mod tests
             .open(&old)
             .expect("open old")
             .set_modified(
-                SystemTime::now() - Duration::from_secs((DOWNLOAD_RETENTION_DAYS + 1) * 24 * 60 * 60),
+                SystemTime::now() - Duration::from_secs((DOWNLOAD_RETENTION_DAYS + 1) * SECONDS_PER_DAY),
             )
             .expect("age old");
-        let report = prune_update_state(&root, 10, 10, false).expect("prune");
+        let report = prune_update_state(&root, SAMPLE_KEEP_VERSIONS, SAMPLE_KEEP_PLANS, false).expect("prune");
         assert_eq!(report.removed.downloads, 1);
         assert!(!old.exists());
         assert!(fresh.exists(), "a recent download is kept");
