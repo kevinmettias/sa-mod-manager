@@ -78,6 +78,27 @@ pub(crate) fn collect_run_plan_with_identity(
     check_identical: bool,
 ) -> Result<RunPlan, AppError>
 {
+    return collect_run_plan_with_options(game_root, profile_name, check_identical, false);
+}
+
+/// The same preview with runtime-layer files included: a loader proxy DLL or
+/// the game executable is a planned copy. Only an environment build calls
+/// this; an ordinary run must never write one into the live base.
+pub(crate) fn collect_run_plan_including_runtime(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<RunPlan, AppError>
+{
+    return collect_run_plan_with_options(game_root, profile_name, false, true);
+}
+
+fn collect_run_plan_with_options(
+    game_root: &Path,
+    profile_name: &str,
+    check_identical: bool,
+    include_runtime: bool,
+) -> Result<RunPlan, AppError>
+{
     let path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
@@ -199,7 +220,7 @@ pub(crate) fn collect_run_plan_with_identity(
                 plan.review_blocked_files += planned_files.len();
                 planned_files.clear();
             }
-            else if root.kind.eq_ignore_ascii_case("bootstrap")
+            else if root.kind.eq_ignore_ascii_case("bootstrap") && !include_runtime
             {
                 plan.runtime_files += planned_files.len();
                 planned_files.clear();
@@ -210,7 +231,7 @@ pub(crate) fn collect_run_plan_with_identity(
                     let relative = install_root_relative(file, &source, single_file);
                     let destination =
                         install_root_destination(file, &source, &target_root, single_file);
-                    if is_runtime_layer_file(file)
+                    if is_runtime_layer_file(file) && !include_runtime
                     {
                         plan.runtime_files += 1;
                         return false;
@@ -612,6 +633,15 @@ mod tests
         assert_eq!(plan.save_files, 1, "the SA save beside the script");
         assert_eq!(plan.review_blocked_files, 1, "the needs-review package");
         assert!(plan.overwrites.is_empty());
+
+        let environment = collect_run_plan_including_runtime(&root, "p").expect("environment plan");
+        assert_eq!(
+            environment.total_files, 3,
+            "an environment materializes the runtime DLLs as well as the ordinary script"
+        );
+        assert_eq!(environment.runtime_files, 0, "nothing runtime is skipped in an environment");
+        assert_eq!(environment.save_files, 1, "a save file is still never materialized");
+        assert_eq!(environment.review_blocked_files, 1, "a needs-review package is still blocked");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

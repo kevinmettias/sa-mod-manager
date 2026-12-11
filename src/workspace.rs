@@ -375,7 +375,9 @@ pub(crate) use saves_reconstruction::{
 pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
-pub(crate) use run_plan::{collect_run_plan, collect_run_plan_with_identity};
+pub(crate) use run_plan::{
+    collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
+};
 pub(crate) use rules::priority_constraints;
 pub(crate) use provenance::{collect_provenance_report, render_provenance_markdown};
 pub(crate) use state_report::{collect_state_report, render_state_report_markdown};

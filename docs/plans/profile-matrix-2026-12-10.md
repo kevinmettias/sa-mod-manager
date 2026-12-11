@@ -33,26 +33,54 @@ profiles and remain available in `stress-fixture`.
 Manual OpenIV and manual-placement steps remain recorded per mod. Profiles
 carry them, but a file-copy run cannot perform them.
 
+The derived `steam-original-various-fixes` package was removed on 2026-12-10.
+`steam-original` now uses the real Various Fixes v2.4 package
+(`valentyn-l/GTAIV.EFLC.Various.Fixes`) with its own IV, TBoGT and TLaD roots,
+alongside the real FusionFix and Console Visuals GitHub downloads. FusionFix and
+Console Visuals now carry hosted page links; the Other mods with reliable
+Nexus/GitHub identities have sources, and the rest keep local provenance rather
+than a guessed URL.
+
 ## Saints Row 2
+
+The synthetic `SaintsRow2-FullModPack` repack was retired on 2026-12-10. Its
+contents were split into the real upstream mods so each is visible and
+controllable in the load order: Juiced Patch v9.3.2 (GitHub), DXVK 2.4
+(GitHub), Gentlemen of the Row v1.9.2 (Nexus 43) and No-IntroFix (Nexus 30).
+Juiced's patched `SR2_pc.exe` is carried by the Juiced Patch mod with its input
+and output hashes recorded, because the game executable cannot come from a host
+page.
 
 | Profile | Mods | Purpose |
 |---|---|---|
-| `juiced` | 1 | Prebuilt standard patch (`patch.vpp_pc`, `preload.tbl`, `preload_anim.tbl`) only. |
-| `vanilla-fixes` | 2 | Prebuilt patch plus No-IntroFix. |
-| `gotr` | 3 | Prebuilt patch, Gentlemen of the Row, No-IntroFix. |
-| `fullmodpack` | 3 | Prebuilt patch, SaintsRow2-FullModPack, No-IntroFix. |
-| `stress-fixture` | 4 | Existing all-imports profile, including the female standalone. |
+| `juiced` | 2 | Juiced Patch plus DXVK 2.4. |
+| `vanilla-fixes` | 3 | Juiced plus DXVK plus No-IntroFix. |
+| `gotr` | 2 | Gentlemen of the Row plus No-IntroFix; GOTR supplies the patch archives. |
+| `full` | 4 | The original live set: Juiced, DXVK, GOTR, No-IntroFix, each separate. Environment built and verified; active profile. |
+| `stress-fixture` | 5 | All real mods, including the female standalone. Its environment predates this split and must be rebuilt before launch. |
 
-Gentlemen of the Row and FullModPack both replace `patch.vpp_pc`,
-`preload.tbl`, and `preload_anim.tbl`; they are separate profiles rather than
-one combined profile. The female standalone is left in `stress-fixture` until
-one of its 21 option combinations is selected.
-
-All four new profiles are declared single-player.
+`gotr` and `full` differ only by Juiced and DXVK: `full` is the running setup,
+`gotr` is the content mod by itself. There is no profile that references the
+retired repack.
 
 ## San Andreas
 
-Existing ladder retained:
+Existing ladder retained, with real-archive swaps on 2026-12-10:
+
+- Adopted live folders for Gravity Fix, Ladders, Real Traffic Fix, Throw Rotate
+  Fix, Weapon Recoil Auto, Spread Fix, SkyGfx, Ped Run Fix, Prop Vehicles and
+  Missing Lampposts were replaced by imports of their real archives. MixSets
+  now uses the real archive package with the EN options enabled, and
+  `local_rosa_project_evolved` in `stress-fixture` was replaced by the real
+  `rosa_evolved_june` import.
+- `EarShotMod`, `LivelyTrailers` and `VehDeform` remain adopted folders because
+  their source archives are missing or password-protected; each still deploys
+  from its manager library copy, and preflight names the missing original
+  package.
+- Nexus-linked mods (HD CJ 2483, Immersive Weapons 2888, NextGen Weapon Sounds
+  2937, Storyline Improvement 2952, Mod Loader 2474, Remastered CJ 504884,
+  Prop Vehicles 233008, Missing Lampposts 256142) now carry their Nexus page
+  in `update_source`.
 
 | Profile | Mods | Purpose |
 |---|---|---|

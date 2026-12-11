@@ -261,7 +261,7 @@ mod prelude
         print_dependencies, OivExportRequest, inspect_oiv_package, oiv_target_label,
         write_catalog_template,
         run_gc, run_gc_with,
-        collect_run_plan, collect_run_plan_with_identity,
+        collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,
         plan_mod_removal, remove_mod, export_wrap,
         GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,

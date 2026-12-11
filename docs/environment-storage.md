@@ -21,6 +21,13 @@ moves the old environment into `trash/` before the new one is built, and nothing
 purged those batches. Two 18.8 GB redeploys therefore add two 18.8 GB trash
 entries; three older 4.7 GB entries were also still present.
 
+An environment materializes runtime-layer files too — proxy DLLs such as
+`d3d9.dll` and the game executable — from the profile's approved roots, because
+the isolated copy is the protection. An ordinary native run still skips those
+files so it cannot write a loader or executable into the live base. The
+environment manifest hashes them like any other overlay file, so verification
+covers them.
+
 ## Trash rule now in force
 
 - `environment_trash_keep` (default `1`) keeps only the newest previous

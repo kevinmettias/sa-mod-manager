@@ -851,7 +851,7 @@ fn build_environment_with_options_and_progress_locked(
         path: staging.clone(),
         armed: true,
     };
-    let plan = collect_run_plan(game_root, profile_name)?;
+    let plan = collect_run_plan_including_runtime(game_root, profile_name)?;
     let state = state_directory(game_root);
     let mut manifest = CowManifest {
         version: 1,
