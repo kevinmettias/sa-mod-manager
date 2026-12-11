@@ -21,7 +21,20 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
             path.display()
         )));
     }
-    let name = raw.name.unwrap_or_else(|| profile_name_from_path(path));
+    // A profile stored in a game's `profiles/` directory is identified by its
+    // file: listings show the file stem, and every edit is written back by
+    // name. A declared name that differs (a copied profile keeps the original's
+    // name; a dropped-in file can declare a path) would send the edit to
+    // another profile or outside the directory. A portable profile file
+    // elsewhere keeps the name it declares.
+    let name = if is_stored_profile_path(path)
+    {
+        profile_name_from_path(path)
+    }
+    else
+    {
+        raw.name.unwrap_or_else(|| profile_name_from_path(path))
+    };
     // An explicit `game_root` makes a profile portable; otherwise derive it from
     // the profile's location under `<game>/.sa-mod-manager/profiles/`. The explicit
     // value is retained so it round-trips through a manager edit.
@@ -104,6 +117,20 @@ fn profile_name_from_path(path: &Path) -> String
         .and_then(OsStr::to_str)
         .unwrap_or("default")
         .to_string();
+}
+
+/// Whether `path` is `<game>/.sa-mod-manager/profiles/<name>.json`.
+fn is_stored_profile_path(path: &Path) -> bool
+{
+    let parent = path.parent();
+    let in_profiles = parent
+        .and_then(Path::file_name)
+        .is_some_and(|name| name.eq_ignore_ascii_case("profiles"));
+    let in_state = parent
+        .and_then(Path::parent)
+        .and_then(Path::file_name)
+        .is_some_and(|name| name.eq_ignore_ascii_case(".sa-mod-manager"));
+    return in_profiles && in_state;
 }
 
 fn game_root_from_profile_path(path: &Path) -> PathBuf

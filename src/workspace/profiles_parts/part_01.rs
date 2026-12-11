@@ -88,6 +88,19 @@ pub(crate) fn create_profile(game_root: &Path, name: &str) -> Result<(), AppErro
 
 pub(crate) fn write_profile_json(game_root: &Path, profile: &ProfileJson) -> Result<(), AppError>
 {
+    // The name becomes the file name; one that is not a plain file name (a
+    // path, `..`, a drive) would move the write outside profiles/.
+    let name = profile.name.as_str();
+    let plain = !name.trim().is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', ':', '\0']);
+    if !plain
+    {
+        return Err(AppError::Usage(format!(
+            "refusing to write a profile named `{name}`: a profile name must be a plain file name"
+        )));
+    }
     ensure_state(game_root)?;
     let path = state_directory(game_root)
         .join("profiles")
