@@ -37,6 +37,7 @@
         let mods = vec![
             IndexedMod {
                 id: "a".to_string(),
+                skip_files: Vec::new(),
                 source_root: a.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot {
                     source: "EarShot.dll",
@@ -46,6 +47,7 @@
             },
             IndexedMod {
                 id: "b".to_string(),
+                skip_files: Vec::new(),
                 source_root: b.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot {
                     source: "d3d9.dll",
@@ -86,6 +88,7 @@
                 write_file(&source_root.join("payload").join("handling.cfg"), id);
                 return IndexedMod {
                     id: id.to_string(),
+                    skip_files: Vec::new(),
                     source_root,
                     roots: vec![install_root_fixture(TestInstallRoot { source: "payload", target, kind: "direct" })],
                 };
@@ -116,11 +119,13 @@
         let mods = vec![
             IndexedMod {
                 id: "early".to_string(),
+                skip_files: Vec::new(),
                 source_root: early.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "payload", target: "data", kind: "direct" })],
             },
             IndexedMod {
                 id: "late".to_string(),
+                skip_files: Vec::new(),
                 source_root: late.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "payload", target: "data", kind: "direct" })],
             },
@@ -155,11 +160,13 @@
         let mods = vec![
             IndexedMod {
                 id: "early".to_string(),
+                skip_files: Vec::new(),
                 source_root: early.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "p", target: "data", kind: "direct" })],
             },
             IndexedMod {
                 id: "late".to_string(),
+                skip_files: Vec::new(),
                 source_root: late.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "p", target: "data", kind: "direct" })],
             },
@@ -194,11 +201,13 @@
         let mods = vec![
             IndexedMod {
                 id: "a".to_string(),
+                skip_files: Vec::new(),
                 source_root: a.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "Data", target: ".", kind: "direct" })],
             },
             IndexedMod {
                 id: "b".to_string(),
+                skip_files: Vec::new(),
                 source_root: b.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "data", target: ".", kind: "direct" })],
             },
@@ -233,11 +242,13 @@
         let mods = vec![
             IndexedMod {
                 id: "a".to_string(),
+                skip_files: Vec::new(),
                 source_root: a.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "s", target: "CLEO/cleo_saves", kind: "cleo_saves" })],
             },
             IndexedMod {
                 id: "b".to_string(),
+                skip_files: Vec::new(),
                 source_root: b.clone(),
                 roots: vec![install_root_fixture(TestInstallRoot { source: "s", target: "CLEO/cleo_saves", kind: "cleo_saves" })],
             },
@@ -429,6 +440,7 @@ Beta = 5
 
         let mods = vec![IndexedMod {
             id: "mod".to_string(),
+            skip_files: Vec::new(),
             source_root: m.clone(),
             roots: vec![
                 install_root_fixture(TestInstallRoot { source: "cleo", target: "cleo", kind: "cleo" }),
@@ -560,6 +572,7 @@ Beta = 5
             write_file(&source.join("data").join("shared.cfg"), "shared");
             mods.push(IndexedMod {
                 id: format!("mod{index:03}"),
+                skip_files: Vec::new(),
                 source_root: source,
                 roots: vec![install_root_fixture(TestInstallRoot {
                     source: ".",

@@ -402,7 +402,7 @@ fn materialize_profile_for_run_inner(
         Err(err) => log_warn!("could not hash profile manifest: {err}"),
     }
 
-    let skip_files = extract_profile_list(&profile.extra, "skip_files");
+    let skip_files = profile_skip_files(&profile);
     let winners = extract_profile_winners(&profile.extra);
     let winner_provides =
         winner_provided_destinations(&profile.mods, game_root, &winners, &skip_files);
@@ -764,6 +764,13 @@ fn extract_profile_winners(
                 .collect()
         })
         .unwrap_or_default();
+}
+
+/// The profile's `skip_files` patterns, as a run reads them: files no run
+/// copies, whichever mod ships them.
+pub(crate) fn profile_skip_files(profile: &ProfileJson) -> Vec<String>
+{
+    return extract_profile_list(&profile.extra, "skip_files");
 }
 
 /// Read a string array such as `skip_files` from the profile's unmodeled map.

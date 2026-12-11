@@ -323,6 +323,9 @@ pub(crate) struct IndexedMod
     pub(crate) id: String,
     pub(crate) source_root: PathBuf,
     pub(crate) roots: Vec<ModInstallRootJson>,
+    /// The profile's `skip_files` patterns: files a run keeps out, matched
+    /// against each file's name and root-relative path, as the run does.
+    pub(crate) skip_files: Vec<String>,
 }
 
 /// One materialized target path and every enabled mod that writes it, listed in
@@ -465,6 +468,16 @@ fn index_content_file(
         return;
     };
     if is_runtime_save_target(&target)
+    {
+        return;
+    }
+    // A file the profile skips is never copied: it provides and wins nothing.
+    let relative = crate::planning::install_root_relative(
+        file,
+        context.source_abs,
+        file == context.source_abs,
+    );
+    if crate::planning::should_skip_file(&context.indexed.skip_files, &relative)
     {
         return;
     }

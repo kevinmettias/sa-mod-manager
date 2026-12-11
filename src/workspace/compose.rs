@@ -558,6 +558,7 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
             .cmp(&right.load_order)
             .then_with(|| left.id.cmp(&right.id))
     });
+    let skip_files = crate::planning::profile_skip_files(&profile);
     let mut indexed = Vec::new();
     for entry in profile.mods
     {
@@ -569,6 +570,7 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
             .unwrap_or_else(|| config.package.clone());
         indexed.push(IndexedMod {
             id: config.id,
+            skip_files: skip_files.clone(),
             source_root,
             roots,
         });

@@ -559,6 +559,13 @@ impl SanAndreasModUi
             .map(|item| (item.config.id.as_str(), item))
             .collect();
 
+        let skip_files = self
+            .state
+            .selected_profile
+            .as_ref()
+            .filter(|profile| profile.name == self.selected_profile)
+            .map(crate::planning::profile_skip_files)
+            .unwrap_or_default();
         let mut indexed = Vec::new();
         let mut archive_only = Vec::new();
         for entry in entries.iter().filter(|entry| entry.enabled)
@@ -586,6 +593,7 @@ impl SanAndreasModUi
             let roots = effective_install_roots(&item.config.install_roots, &entry.root_overrides);
             indexed.push(IndexedMod {
                 id: entry.id.clone(),
+                skip_files: skip_files.clone(),
                 source_root,
                 roots,
             });
