@@ -1,4 +1,10 @@
-﻿macro_rules! readme_insight {
+/// Matching heuristics shared by the analysis parts.
+const MATCH_MIN_WORD_CHARS: usize = 2;
+const MATCH_MIN_WORDS: usize = 2;
+const MATCH_MIN_MEMBERS: usize = 2;
+const MATCH_MIN_PATH_PARTS: usize = 2;
+const MATCH_MIN_EVIDENCE_CHARS: usize = 5;
+macro_rules! readme_insight {
     ($kind:expr, $title:expr, $detail:expr, $meta:expr $(,)?) => {
         build_readme_insight(
             $kind,
@@ -487,12 +493,12 @@ fn readme_install_option_paths(
     }
     let words: BTreeSet<&str> = line
         .split(|character: char| !character.is_ascii_alphanumeric())
-        .filter(|word| word.len() >= 2)
+        .filter(|word| word.len() >= MATCH_MIN_WORD_CHARS)
         .collect();
     let mut paths = Vec::new();
     for (_, matched) in readme_matched_option_folders(entries, &words, known)
     {
-        if matched.len() >= 2
+        if matched.len() >= MATCH_MIN_WORDS
         {
             paths.extend(matched);
         }
@@ -866,7 +872,7 @@ fn mark_manual_payload_choice_groups(report: &mut PackageReport)
     }
     for ((parent, extension, _), members) in groups
     {
-        if members.len() < 2
+        if members.len() < MATCH_MIN_MEMBERS
         {
             continue;
         }
@@ -917,9 +923,9 @@ fn payload_evidence_keys(path: &str) -> Vec<String>
     {
         keys.push((*name).to_string());
     }
-    if parts.len() >= 2
+    if parts.len() >= MATCH_MIN_PATH_PARTS
     {
-        let parent = parts[parts.len() - 2];
+        let parent = parts[parts.len() - MATCH_MIN_PATH_PARTS];
         // Generic folder names would match almost any readme sentence. Only a
         // distinctive (multi-word or separated) parent is evidence: `textures`
         // appears in ordinary prose ("HD blood textures"), `Fivem Files` does
@@ -928,7 +934,7 @@ fn payload_evidence_keys(path: &str) -> Vec<String>
             "files", "file", "data", "folder", "mods", "add-on", "addon", "replace",
         ];
         let is_distinctive = parent.contains(' ') || parent.contains('-') || parent.contains('_');
-        let is_evidence_folder = parent.len() >= 5 && is_distinctive && !generic.contains(&parent);
+        let is_evidence_folder = parent.len() >= MATCH_MIN_EVIDENCE_CHARS && is_distinctive && !generic.contains(&parent);
         if is_evidence_folder
         {
             keys.push(parent.to_string());
@@ -1302,7 +1308,7 @@ fn add_readme_choice_insights(report: &PackageReport, insights: &mut Vec<ReadmeI
     }
     for ((parent, extension), members) in groups
     {
-        if members.len() < 2 || extension.is_empty()
+        if members.len() < MATCH_MIN_MEMBERS || extension.is_empty()
         {
             continue;
         }

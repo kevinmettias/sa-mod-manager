@@ -1,4 +1,12 @@
-﻿fn normalize_readme_line(line: &str) -> String
+/// Matching heuristics shared by the analysis parts.
+const MATCH_PAIR_INDEX: usize = 2;
+const MATCH_MIN_STEM_CHARS: usize = 2;
+const MATCH_MIN_EXTENSION_CHARS: usize = 2;
+const MATCH_MAX_EXTENSION_CHARS: usize = 5;
+const MATCH_WINDOW_BEFORE_CHARS: usize = 80;
+const MATCH_MAX_TARGET_CHARS: usize = 60;
+const MATCH_MIN_CHILDREN: usize = 2;
+fn normalize_readme_line(line: &str) -> String
 {
     // A URL is a link, never an install path: its words ("modloader",
     // "dlcpacks") must not be read as a destination. Strip whole URL tokens
@@ -534,7 +542,7 @@ pub(crate) fn quoted_file_names_in_text(text: &str) -> Vec<String>
         .split(['"', '\u{201c}', '\u{201d}', '\''])
         .enumerate()
     {
-        if index % 2 == 0
+        if index % MATCH_PAIR_INDEX == 0
         {
             continue;
         }
@@ -546,9 +554,9 @@ pub(crate) fn quoted_file_names_in_text(text: &str) -> Vec<String>
         let Some((stem, extension)) = lower.rsplit_once('.') else {
             continue;
         };
-        let plausible = stem.len() >= 2
-            && extension.len() >= 2
-            && extension.len() <= 5
+        let plausible = stem.len() >= MATCH_MIN_STEM_CHARS
+            && extension.len() >= MATCH_MIN_EXTENSION_CHARS
+            && extension.len() <= MATCH_MAX_EXTENSION_CHARS
             && extension
                 .chars()
                 .all(|character| character.is_ascii_alphabetic());
@@ -694,7 +702,7 @@ fn has_negated_requirement(line: &str) -> bool
     let Some(needed_at) = line.find("needed") else {
         return false;
     };
-    let window_start = needed_at.saturating_sub(80);
+    let window_start = needed_at.saturating_sub(MATCH_WINDOW_BEFORE_CHARS);
     let window = &line[window_start..needed_at];
     let before_is_negated = window.contains(" no ")
         || window.ends_with("no ")
@@ -925,7 +933,7 @@ fn order_target_from_line(line: &str, markers: &[&str]) -> Option<String>
             .unwrap_or("")
             .trim()
             .trim_matches(['\'', '"']);
-        if target.is_empty() || target.len() > 60
+        if target.is_empty() || target.len() > MATCH_MAX_TARGET_CHARS
         {
             continue;
         }
@@ -1228,7 +1236,7 @@ fn split_translation_container_candidates(
         };
         let container = normalize_path(&candidate.source_root);
         let children = translation_language_folders(entries, &container);
-        if children.len() < 2
+        if children.len() < MATCH_MIN_CHILDREN
         {
             roots.insert(key, candidate);
             continue;

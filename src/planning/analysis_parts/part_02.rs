@@ -1,4 +1,9 @@
-﻿
+/// Matching heuristics shared by the analysis parts.
+const MATCH_MIN_ITEMS: usize = 2;
+const MATCH_MIN_FOLDERS: usize = 2;
+const MATCH_CONFIDENCE_STEP: f32 = 0.01;
+const MATCH_LAST_WORDS: usize = 2;
+
 fn add_language_insights(report: &PackageReport, insights: &mut Vec<ReadmeInsight>)
 {
     for document in &report.readme_documents
@@ -465,7 +470,7 @@ fn readme_multi_folder_instructions(
             MultiSource::File(path) => push_named_file(&mut items, path),
         }
     }
-    if items.len() < 2
+    if items.len() < MATCH_MIN_ITEMS
     {
         return Vec::new();
     }
@@ -730,11 +735,11 @@ fn listed_folder_source(
             );
         })
         .collect::<Vec<_>>();
-    matches.sort_by(|left, right| {
-        left.0
-            .cmp(&right.0)
-            .then_with(|| left.1.cmp(&right.1))
-            .then_with(|| left.2.cmp(&right.2))
+    matches.sort_by(|(left_group, left_len, left_path), (right_group, right_len, right_path)| {
+        left_group
+            .cmp(right_group)
+            .then_with(|| left_len.cmp(right_len))
+            .then_with(|| left_path.cmp(right_path))
     });
     return matches.into_iter().next().map(|(_, _, candidate)| candidate);
 }
@@ -947,7 +952,7 @@ fn readme_instruction_from_line(
     // called. If that expansion could not resolve every named folder, keep the
     // line for review with no source or target rather than guessing one.
     let listed_folders = asset_folders_named_in_line(lower);
-    if listed_folders.len() >= 2
+    if listed_folders.len() >= MATCH_MIN_FOLDERS
     {
         return Some(readme_instruction(
             &instruction_context,
@@ -1118,7 +1123,7 @@ fn readme_instruction_from_line(
     // Deletion guidance is not a copy destination; keep it out of auto.
     if ["delete", "remove", "apagar", "borrar", "eliminar"].iter().any(|word| lower.contains(word))
     {
-        confidence.value = confidence.value.min(crate::settings::readme_auto_confidence() - 0.01);
+        confidence.value = confidence.value.min(crate::settings::readme_auto_confidence() - MATCH_CONFIDENCE_STEP);
         confidence.reasons.push("deletion guidance".to_string());
     }
     let action = if conditional_source.is_some()
@@ -1127,7 +1132,7 @@ fn readme_instruction_from_line(
         // profile can decide whether it holds.
         confidence.value = confidence
             .value
-            .min(crate::settings::readme_auto_confidence() - 0.01);
+            .min(crate::settings::readme_auto_confidence() - MATCH_CONFIDENCE_STEP);
         confidence
             .reasons
             .push("conditional install: include the source explicitly".to_string());
@@ -1334,7 +1339,7 @@ fn is_after_destination_preposition(before: &str) -> bool
     // a possessive or article may sit between the preposition and the name.
     const DESTINATION: [&str; 6] = ["to", "into", "in", "at", "inside", "within"];
     let words: Vec<&str> = before.split_whitespace().collect();
-    return words.iter().rev().take(2).any(|word| DESTINATION.contains(word));
+    return words.iter().rev().take(MATCH_LAST_WORDS).any(|word| DESTINATION.contains(word));
 }
 
 /// Character ranges of each quoted span, between its quote characters.
