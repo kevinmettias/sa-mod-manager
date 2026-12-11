@@ -402,11 +402,16 @@ pub(crate) fn destination_winner_allows(
         {
             return true;
         }
-        let provides = policy
-            .winner_provides
-            .and_then(|provides| provides.get(&winner.to_lowercase()))
-            .map(|destinations| destinations.contains(&key))
-            .unwrap_or(true);
+        // Without the winners' files the claim stands. With them, a winner the
+        // run does not deploy (disabled, awaiting review, removed from the
+        // profile) is absent and provides nothing, so load order decides.
+        let provides = match policy.winner_provides
+        {
+            None => true,
+            Some(provides) => provides
+                .get(&winner.to_lowercase())
+                .is_some_and(|destinations| destinations.contains(&key)),
+        };
         return !provides;
     });
 }

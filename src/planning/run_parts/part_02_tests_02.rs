@@ -519,6 +519,74 @@
     }
 
     #[test]
+    fn a_winner_rule_naming_a_mod_the_run_leaves_out_decides_nothing()
+    {
+        // The run only knew the files of the mods it deploys, and a claimed
+        // winner it did not know counted as providing everything: with `b`
+        // disabled or removed, `a`'s copy of x.dat was suppressed and nobody
+        // installed it, while preflight said load order would decide.
+        for (label, b_state) in [("disabled", Some(TestModState::Disabled)), ("removed", None)]
+        {
+            let game_root = test_root(&format!("run_winner_left_out_{label}"));
+            let mut entries = Vec::new();
+            for (id, load_order, state) in [
+                ("a", 100, Some(TestModState::Enabled)),
+                ("b", 200, b_state),
+            ]
+            {
+                let source = game_root.join("sources").join(id);
+                fs::create_dir_all(source.join("payload")).expect("create fixture");
+                fs::write(source.join("payload").join("x.dat"), format!("from {id}"))
+                    .expect("write fixture");
+                let config = game_root
+                    .join(".sa-mod-manager")
+                    .join("mods")
+                    .join(id)
+                    .join("mod.json");
+                write_test_mod_config(
+                    &config,
+                    id,
+                    &source,
+                    TestModConfigRoot {
+                        source: "payload",
+                        target: "modloader/shared",
+                    },
+                );
+                if let Some(state) = state
+                {
+                    entries.push(test_profile_entry(id, state, load_order, &config));
+                }
+            }
+            let mut extra = BTreeMap::new();
+            extra.insert(
+                "winners".to_string(),
+                serde_json::json!({"modloader/shared/*.dat": "b"}),
+            );
+            let profile = ProfileJson {
+                name: "default".to_string(),
+                mods: entries,
+                extra,
+                ..Default::default()
+            };
+            write_profile_json_file(
+                &game_root.join(".sa-mod-manager").join("profiles").join("default.json"),
+                &game_root,
+                &profile,
+            )
+            .expect("write profile");
+
+            materialize_profile_for_run(&game_root, "default").expect("run");
+
+            assert_eq!(
+                fs::read_to_string(game_root.join("modloader").join("shared").join("x.dat"))
+                    .unwrap_or_else(|_| panic!("x.dat is installed with b {label}")),
+                "from a"
+            );
+            remove_directory_if_exists(&game_root).expect("remove fixture");
+        }
+    }
+
+    #[test]
     fn a_failure_after_the_mods_are_copied_rolls_the_run_back()
     {
         // Steps after the copies (journaling preflight overrides, the final
