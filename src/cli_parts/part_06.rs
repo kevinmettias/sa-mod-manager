@@ -1,3 +1,15 @@
+/// CLI defaults and list bounds.
+const TWO_PATHS: usize = 2;
+const BITS_64: u32 = 64;
+const BITS_32: u32 = 32;
+const DEFAULT_HEARTBEAT_SECS: u64 = 5;
+const DEFAULT_LIST_LIMIT: usize = 10;
+const MAX_LIST_LIMIT: usize = 50;
+const PATH_LIST_LIMIT: usize = 20;
+/// Test index vocabulary.
+const SECOND_ARGUMENT_INDEX: usize = 2;
+const FOURTH_ARGUMENT_INDEX: usize = 4;
+
 fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut game_root = default_game_root_path();
@@ -1104,7 +1116,7 @@ fn handle_experiment_compare_command(arguments: Vec<String>) -> Result<(), AppEr
             other => paths.push(PathBuf::from(other)),
         }
     }
-    if paths.len() != 2
+    if paths.len() != TWO_PATHS
     {
         return Err(usage_error("experiment compare needs two record paths"));
     }
@@ -1265,7 +1277,7 @@ fn handle_engine_command(arguments: Vec<String>) -> Result<(), AppError>
         "engine image: {} ({}, {} bit{})",
         report.image.path,
         report.image.machine,
-        if report.image.is_64_bit { 64 } else { 32 },
+        if report.image.is_64_bit { BITS_64 } else { BITS_32 },
         if report.image.large_address_aware {
             ", large-address-aware"
         } else {
@@ -1302,7 +1314,7 @@ fn handle_runtime_hook_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut pid: Option<u32> = None;
     let mut save_roots = Vec::new();
     let mut once = false;
-    let mut heartbeat_secs = 5u64;
+    let mut heartbeat_secs = DEFAULT_HEARTBEAT_SECS;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -1913,7 +1925,7 @@ fn handle_storefront_catalog_command(arguments: Vec<String>) -> Result<(), AppEr
 fn handle_storefront_search_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut query: Option<String> = None;
-    let mut limit = 10usize;
+    let mut limit = DEFAULT_LIST_LIMIT;
     let mut nexus_domain: Option<String> = None;
     let mut game_root = default_game_root_path();
     let mut save = false;
@@ -2162,7 +2174,7 @@ fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let mut path: Option<PathBuf> = None;
     let mut json = false;
-    let mut limit = 50usize;
+    let mut limit = MAX_LIST_LIMIT;
     let mut filter: Option<String> = None;
     while let Some(argument) = iter.next()
     {
@@ -2816,13 +2828,13 @@ fn handle_dev_status_command(arguments: Vec<String>) -> Result<(), AppError>
 /// Print at most a readable number of drifted paths per category.
 fn print_drift_paths(label: &str, paths: &[String])
 {
-    for path in paths.iter().take(20)
+    for path in paths.iter().take(PATH_LIST_LIMIT)
     {
         println!("      {label}: {path}");
     }
-    if paths.len() > 20
+    if paths.len() > PATH_LIST_LIMIT
     {
-        println!("      {label}: … and {} more", paths.len() - 20);
+        println!("      {label}: … and {} more", paths.len() - PATH_LIST_LIMIT);
     }
 }
 
@@ -3601,8 +3613,8 @@ mod usage_coverage_tests
             r"D:\not-a-game".to_string(),
         ];
         super::normalize_game_flag_values(&mut arguments);
-        assert_eq!(arguments[2], inner.display().to_string());
-        assert_eq!(arguments[4], r"D:\not-a-game", "a non-install is left as given");
+        assert_eq!(arguments[super::SECOND_ARGUMENT_INDEX], inner.display().to_string());
+        assert_eq!(arguments[super::FOURTH_ARGUMENT_INDEX], r"D:\not-a-game", "a non-install is left as given");
         fs::remove_dir_all(&wrapper).expect("remove fixture");
     }
 
