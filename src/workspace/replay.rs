@@ -7,6 +7,15 @@
 //! stable digest.
 
 use crate::prelude::*;
+
+/// On-disk event-kind codes.
+const EVENT_KIND_TRIGGER: u8 = 2;
+const EVENT_KIND_POINTER: u8 = 3;
+const EVENT_KIND_CLICK: u8 = 4;
+const BYTES_PER_MIB: u64 = 1024 * 1024;
+const NANOS_PER_MILLI: u128 = 1_000_000;
+/// `sha256:` plus a 64-character hex digest.
+const SHA256_LABELED_HEX_BYTES: usize = 71;
 use sha2::{Digest, Sha256};
 use super::artifact_inspect::{
     duration_nanos, trace_value_from_bytes, validate_trace_value,
@@ -37,9 +46,9 @@ impl ReplayEventKind
         {
             Self::Arrival { .. } => 0,
             Self::Stick { .. } => 1,
-            Self::Trigger { .. } => 2,
-            Self::Pointer { .. } => 3,
-            Self::Click { .. } => 4,
+            Self::Trigger { .. } => EVENT_KIND_TRIGGER,
+            Self::Pointer { .. } => EVENT_KIND_POINTER,
+            Self::Click { .. } => EVENT_KIND_CLICK,
         };
     }
 
@@ -224,7 +233,7 @@ pub(crate) fn read_replay_trace(path: &Path) -> Result<ReplayTrace, AppError>
         return Err(AppError::Usage(format!(
             "trace {} is larger than the {} MiB replay bound",
             path.display(),
-            MAX_REPLAY_TRACE_BYTES / (1024 * 1024)
+            MAX_REPLAY_TRACE_BYTES / BYTES_PER_MIB
         )));
     }
     let bytes = fs::read(path).with_context(|| format!("read trace {}", path.display()))?;
@@ -262,7 +271,7 @@ pub(crate) fn read_replay_trace(path: &Path) -> Result<ReplayTrace, AppError>
         path: path.display().to_string(),
         profile: summary.profile,
         events,
-        duration_millis: (duration_nanos / 1_000_000) as u64,
+        duration_millis: (duration_nanos / NANOS_PER_MILLI) as u64,
         digest,
     });
 }
@@ -411,7 +420,7 @@ fn replay_digest(profile: &str, events: &[ReplayEvent]) -> String
         hasher.update(b"\n");
     }
     let digest = hasher.finalize();
-    let mut hex = String::with_capacity(71);
+    let mut hex = String::with_capacity(SHA256_LABELED_HEX_BYTES);
     hex.push_str("sha256:");
     for byte in digest
     {
@@ -523,6 +532,16 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the replay under judgment is what these name.
+    const SAMPLE_EVENT_COUNT: usize = 6;
+    const SAMPLE_DURATION_MILLIS: u64 = 2500;
+    const SAMPLE_STATE_EVENTS: usize = 8;
+    const SAMPLE_HORIZONTAL: f64 = 0.5;
+    const SAMPLE_VERTICAL: f64 = -0.25;
+    const SAMPLE_TRIGGER: f64 = 0.8;
+    const SAMPLE_POINT_X: f64 = 10.0;
+    const SAMPLE_POINT_Y: f64 = 20.0;
+
     #[test]
     fn orders_interleaved_streams_and_produces_a_stable_digest()
     {
@@ -544,13 +563,13 @@ mod tests
         )
         .expect("write trace");
         let replay = read_replay_trace(&trace).expect("read replay");
-        assert_eq!(replay.events.len(), 6);
+        assert_eq!(replay.events.len(), SAMPLE_EVENT_COUNT);
         let labels: Vec<&str> = replay.events.iter().map(|event| event.kind.label()).collect();
         assert_eq!(
             labels,
             ["arrival", "trigger", "stick", "pointer", "arrival", "click"]
         );
-        assert_eq!(replay.duration_millis, 2500);
+        assert_eq!(replay.duration_millis, SAMPLE_DURATION_MILLIS);
         let again = read_replay_trace(&trace).expect("read again");
         assert_eq!(replay.digest, again.digest);
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -597,18 +616,18 @@ mod tests
 
         let state = simulate_replay(&replay).expect("simulate");
 
-        assert_eq!(state.events, 8);
+        assert_eq!(state.events, SAMPLE_STATE_EVENTS);
         assert!(!state.held.contains("Jump"), "a released button is not held");
         assert!(state.held.contains("Fire"), "a pressed button stays held");
         assert_eq!(
             state.sticks.get("Left"),
             Some(&ReplayStick {
-                horizontal: 0.5,
-                vertical: -0.25
+                horizontal: SAMPLE_HORIZONTAL,
+                vertical: SAMPLE_VERTICAL
             })
         );
-        assert_eq!(state.triggers.get("RightTrigger"), Some(&0.8));
-        assert_eq!(state.pointer, Some(ReplayPoint { x: 10.0, y: 20.0 }));
+        assert_eq!(state.triggers.get("RightTrigger"), Some(&SAMPLE_TRIGGER));
+        assert_eq!(state.pointer, Some(ReplayPoint { x: SAMPLE_POINT_X, y: SAMPLE_POINT_Y }));
         assert_eq!(state.clicks, 1);
         assert_eq!(
             state.unresolved_arrivals, 1,
