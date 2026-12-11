@@ -7,6 +7,30 @@
 
 use crate::prelude::*;
 
+const U16_BYTES: usize = 2;
+const U32_BYTES: usize = 4;
+const U64_BYTES: usize = 8;
+/// The DOS header points at the PE header from this offset.
+const PE_HEADER_OFFSET_AT: usize = 0x3c;
+/// COFF fields, relative to the PE signature.
+const COFF_TIMESTAMP_AT: usize = 4;
+const COFF_CHARACTERISTICS_AT: usize = 18;
+const COFF_OPTIONAL_AT: usize = 20;
+const PE32_MAGIC: u16 = 0x10b;
+const PE32_PLUS_MAGIC: u16 = 0x20b;
+const PE32_IMAGE_BASE_AT: usize = 28;
+const PE32_PLUS_IMAGE_BASE_AT: usize = 24;
+const OPTIONAL_MAJOR_LINKER_AT: usize = 48;
+const OPTIONAL_MINOR_LINKER_AT: usize = 50;
+const OPTIONAL_SUBSYSTEM_AT: usize = 68;
+/// The COFF characteristics bit marking a large-address-aware image.
+const CHARACTERISTICS_LARGE_ADDRESS_AWARE: u16 = 0x0020;
+const MACHINE_X86: u16 = 0x014c;
+const MACHINE_X86_64: u16 = 0x8664;
+const MACHINE_ARM64: u16 = 0xaa64;
+const SUBSYSTEM_WINDOWS_GUI: u16 = 2;
+const SUBSYSTEM_WINDOWS_CONSOLE: u16 = 3;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct EngineImage
 {
@@ -38,31 +62,32 @@ pub(crate) struct EngineReport
 
 fn u16_at(bytes: &[u8], offset: usize) -> Option<u16>
 {
-    let slice = bytes.get(offset..offset + 2)?;
-    return Some(u16::from_le_bytes([slice[0], slice[1]]));
+    let slice = bytes.get(offset..offset + U16_BYTES)?;
+    let array = <[u8; U16_BYTES]>::try_from(slice).ok()?;
+    return Some(u16::from_le_bytes(array));
 }
 
 fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
 {
-    let slice = bytes.get(offset..offset + 4)?;
-    return Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]));
+    let slice = bytes.get(offset..offset + U32_BYTES)?;
+    let array = <[u8; U32_BYTES]>::try_from(slice).ok()?;
+    return Some(u32::from_le_bytes(array));
 }
 
 fn u64_at(bytes: &[u8], offset: usize) -> Option<u64>
 {
-    let slice = bytes.get(offset..offset + 8)?;
-    return Some(u64::from_le_bytes([
-        slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
-    ]));
+    let slice = bytes.get(offset..offset + U64_BYTES)?;
+    let array = <[u8; U64_BYTES]>::try_from(slice).ok()?;
+    return Some(u64::from_le_bytes(array));
 }
 
 fn machine_name(machine: u16) -> String
 {
     return match machine
     {
-        0x014c => "x86".to_string(),
-        0x8664 => "x86-64".to_string(),
-        0xaa64 => "arm64".to_string(),
+        MACHINE_X86 => "x86".to_string(),
+        MACHINE_X86_64 => "x86-64".to_string(),
+        MACHINE_ARM64 => "arm64".to_string(),
         other => format!("unknown-{other:#06x}"),
     };
 }
@@ -71,51 +96,51 @@ fn subsystem_name(subsystem: u16) -> String
 {
     return match subsystem
     {
-        2 => "windows-gui".to_string(),
-        3 => "windows-console".to_string(),
+        SUBSYSTEM_WINDOWS_GUI => "windows-gui".to_string(),
+        SUBSYSTEM_WINDOWS_CONSOLE => "windows-console".to_string(),
         other => format!("subsystem-{other}"),
     };
 }
 
 fn inspect_pe(bytes: &[u8], path: &Path, file_bytes: u64) -> Result<EngineImage, AppError>
 {
-    if bytes.get(..2) != Some(b"MZ")
+    if bytes.get(..U16_BYTES) != Some(b"MZ")
     {
         return Err(AppError::Usage(format!(
             "{} is not a PE image (no MZ header)",
             path.display()
         )));
     }
-    let pe_offset = u32_at(bytes, 0x3c).ok_or_else(|| {
+    let pe_offset = u32_at(bytes, PE_HEADER_OFFSET_AT).ok_or_else(|| {
         AppError::Usage(format!("{} has no PE header offset", path.display()))
     })? as usize;
-    if bytes.get(pe_offset..pe_offset + 4) != Some(b"PE\0\0")
+    if bytes.get(pe_offset..pe_offset + U32_BYTES) != Some(b"PE\0\0")
     {
         return Err(AppError::Usage(format!(
             "{} has no PE signature",
             path.display()
         )));
     }
-    let coff = pe_offset + 4;
+    let coff = pe_offset + U32_BYTES;
     let machine = u16_at(bytes, coff).ok_or_else(|| {
         AppError::Usage(format!("{} has a truncated COFF header", path.display()))
     })?;
-    let timestamp = u32_at(bytes, coff + 4).unwrap_or(0);
-    let characteristics = u16_at(bytes, coff + 18).unwrap_or(0);
-    let optional = coff + 20;
+    let timestamp = u32_at(bytes, coff + COFF_TIMESTAMP_AT).unwrap_or(0);
+    let characteristics = u16_at(bytes, coff + COFF_CHARACTERISTICS_AT).unwrap_or(0);
+    let optional = coff + COFF_OPTIONAL_AT;
     let magic = u16_at(bytes, optional).ok_or_else(|| {
         AppError::Usage(format!("{} has no optional header", path.display()))
     })?;
     let (is_64_bit, image_base) = match magic
     {
-        0x10b =>
+        PE32_MAGIC =>
         {
-            let base = u32_at(bytes, optional + 28).unwrap_or(0);
+            let base = u32_at(bytes, optional + PE32_IMAGE_BASE_AT).unwrap_or(0);
             (false, format!("{base:#010x}"))
         }
-        0x20b =>
+        PE32_PLUS_MAGIC =>
         {
-            let base = u64_at(bytes, optional + 24).unwrap_or(0);
+            let base = u64_at(bytes, optional + PE32_PLUS_IMAGE_BASE_AT).unwrap_or(0);
             (true, format!("{base:#018x}"))
         }
         other =>
@@ -126,15 +151,15 @@ fn inspect_pe(bytes: &[u8], path: &Path, file_bytes: u64) -> Result<EngineImage,
             )));
         }
     };
-    let subsystem = u16_at(bytes, optional + 68).unwrap_or(0);
-    let major = u16_at(bytes, optional + 48).unwrap_or(0);
-    let minor = u16_at(bytes, optional + 50).unwrap_or(0);
+    let subsystem = u16_at(bytes, optional + OPTIONAL_SUBSYSTEM_AT).unwrap_or(0);
+    let major = u16_at(bytes, optional + OPTIONAL_MAJOR_LINKER_AT).unwrap_or(0);
+    let minor = u16_at(bytes, optional + OPTIONAL_MINOR_LINKER_AT).unwrap_or(0);
     return Ok(EngineImage {
         path: path.display().to_string(),
         bytes: file_bytes,
         machine: machine_name(machine),
         is_64_bit,
-        large_address_aware: characteristics & 0x0020 != 0,
+        large_address_aware: characteristics & CHARACTERISTICS_LARGE_ADDRESS_AWARE != 0,
         subsystem: subsystem_name(subsystem),
         subsystem_version: format!("{major}.{minor}"),
         image_base,
@@ -238,33 +263,46 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the image under judgment is what these name.
+    const SAMPLE_IMAGE_BYTES: usize = 0x400;
+    const SAMPLE_PE_OFFSET: u32 = 0x80;
+    const SAMPLE_PE_HEADER: usize = 0x80;
+    const SAMPLE_LINKER_MAJOR: u16 = 5;
+    const SAMPLE_LINKER_MINOR: u16 = 1;
+    const SAMPLE_IMAGE_BASE_64: u64 = 0x1_4000_0000;
+    const SAMPLE_IMAGE_BASE_32: u32 = 0x0040_0000;
+
     fn synthetic_pe(is_64_bit: bool, laa: bool) -> Vec<u8>
     {
-        let mut bytes = vec![0u8; 0x400];
-        bytes[..2].copy_from_slice(b"MZ");
-        bytes[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
-        bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
-        let coff = 0x84;
-        bytes[coff..coff + 2]
-            .copy_from_slice(&(if is_64_bit { 0x8664u16 } else { 0x014cu16 }).to_le_bytes());
-        bytes[coff + 18..coff + 20]
-            .copy_from_slice(&(if laa { 0x0020u16 } else { 0u16 }).to_le_bytes());
-        let optional = coff + 20;
+        let mut bytes = vec![0u8; SAMPLE_IMAGE_BYTES];
+        bytes[..U16_BYTES].copy_from_slice(b"MZ");
+        bytes[PE_HEADER_OFFSET_AT..PE_HEADER_OFFSET_AT + U32_BYTES]
+            .copy_from_slice(&SAMPLE_PE_OFFSET.to_le_bytes());
+        bytes[SAMPLE_PE_HEADER..SAMPLE_PE_HEADER + U32_BYTES].copy_from_slice(b"PE\0\0");
+        let coff = SAMPLE_PE_HEADER + U32_BYTES;
+        bytes[coff..coff + U16_BYTES]
+            .copy_from_slice(&(if is_64_bit { MACHINE_X86_64 } else { MACHINE_X86 }).to_le_bytes());
+        bytes[coff + COFF_CHARACTERISTICS_AT..coff + COFF_OPTIONAL_AT]
+            .copy_from_slice(&(if laa { CHARACTERISTICS_LARGE_ADDRESS_AWARE } else { 0u16 }).to_le_bytes());
+        let optional = coff + COFF_OPTIONAL_AT;
         if is_64_bit
         {
-            bytes[optional..optional + 2].copy_from_slice(&0x20bu16.to_le_bytes());
-            bytes[optional + 24..optional + 32]
-                .copy_from_slice(&0x140000000u64.to_le_bytes());
+            bytes[optional..optional + U16_BYTES].copy_from_slice(&PE32_PLUS_MAGIC.to_le_bytes());
+            bytes[optional + PE32_PLUS_IMAGE_BASE_AT..optional + PE32_PLUS_IMAGE_BASE_AT + U64_BYTES]
+                .copy_from_slice(&SAMPLE_IMAGE_BASE_64.to_le_bytes());
         }
         else
         {
-            bytes[optional..optional + 2].copy_from_slice(&0x10bu16.to_le_bytes());
-            bytes[optional + 28..optional + 32]
-                .copy_from_slice(&0x00400000u32.to_le_bytes());
+            bytes[optional..optional + U16_BYTES].copy_from_slice(&PE32_MAGIC.to_le_bytes());
+            bytes[optional + PE32_IMAGE_BASE_AT..optional + PE32_IMAGE_BASE_AT + U32_BYTES]
+                .copy_from_slice(&SAMPLE_IMAGE_BASE_32.to_le_bytes());
         }
-        bytes[optional + 48..optional + 50].copy_from_slice(&5u16.to_le_bytes());
-        bytes[optional + 50..optional + 52].copy_from_slice(&1u16.to_le_bytes());
-        bytes[optional + 68..optional + 70].copy_from_slice(&2u16.to_le_bytes());
+        bytes[optional + OPTIONAL_MAJOR_LINKER_AT..optional + OPTIONAL_MINOR_LINKER_AT]
+            .copy_from_slice(&SAMPLE_LINKER_MAJOR.to_le_bytes());
+        bytes[optional + OPTIONAL_MINOR_LINKER_AT..optional + OPTIONAL_MINOR_LINKER_AT + U16_BYTES]
+            .copy_from_slice(&SAMPLE_LINKER_MINOR.to_le_bytes());
+        bytes[optional + OPTIONAL_SUBSYSTEM_AT..optional + OPTIONAL_SUBSYSTEM_AT + U16_BYTES]
+            .copy_from_slice(&SUBSYSTEM_WINDOWS_GUI.to_le_bytes());
         return bytes;
     }
 
