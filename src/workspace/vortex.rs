@@ -121,6 +121,22 @@ pub(crate) fn vortex_status() -> VortexStatus
     };
 }
 
+/// Whether the Vortex downloads listing includes site-extension archives.
+#[derive(Clone, Copy)]
+enum ExtensionFilter
+{
+    Include,
+    Exclude,
+}
+
+impl ExtensionFilter
+{
+    fn includes(self) -> bool
+    {
+        return matches!(self, ExtensionFilter::Include);
+    }
+}
+
 /// Enumerate archives in the Vortex downloads tree. `site` holds Vortex
 /// extensions, not game mods, and is skipped unless explicitly requested.
 pub(crate) fn list_vortex_downloads(
@@ -132,14 +148,25 @@ pub(crate) fn list_vortex_downloads(
     {
         return Ok(Vec::new());
     };
-    return list_vortex_downloads_from(&root, include_extensions);
+    return list_vortex_downloads_from(
+        &root,
+        if include_extensions
+        {
+            ExtensionFilter::Include
+        }
+        else
+        {
+            ExtensionFilter::Exclude
+        },
+    );
 }
 
 fn list_vortex_downloads_from(
     root: &Path,
-    include_extensions: bool,
+    extensions: ExtensionFilter,
 ) -> Result<Vec<VortexDownload>, AppError>
 {
+    let include_extensions = extensions.includes();
     if !root.is_dir()
     {
         return Ok(Vec::new());
@@ -421,7 +448,17 @@ fn import_vortex_downloads_from(
             )
         })?;
     let downloads: Vec<VortexDownload> =
-        list_vortex_downloads_from(downloads_root, options.include_extensions)?
+        list_vortex_downloads_from(
+            downloads_root,
+            if options.include_extensions
+            {
+                ExtensionFilter::Include
+            }
+            else
+            {
+                ExtensionFilter::Exclude
+            },
+        )?
         .into_iter()
         .filter(|download| vortex_game_matches(&download.game_id, &wanted_game))
         .filter(|download| {
@@ -719,12 +756,12 @@ mod tests
         fs::write(root.join("downloads").join("site").join("Extension 12 1 2026.zip"), b"zip")
             .expect("write extension");
         let downloads =
-            list_vortex_downloads_from(&root.join("downloads"), false).expect("list");
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Exclude).expect("list");
         assert_eq!(downloads.len(), 1);
         assert_eq!(downloads[0].game_id, "gta4");
         assert_eq!(downloads[0].nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
         let with_extensions =
-            list_vortex_downloads_from(&root.join("downloads"), true).expect("list extensions");
+            list_vortex_downloads_from(&root.join("downloads"), ExtensionFilter::Include).expect("list extensions");
         assert_eq!(with_extensions.len(), SAMPLE_DOWNLOAD_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }

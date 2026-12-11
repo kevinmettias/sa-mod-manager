@@ -174,7 +174,7 @@ pub(crate) fn install_steam_intercept(
     request: &SteamInterceptRequest<'_>,
 ) -> Result<SteamInterceptReport, AppError>
 {
-    return run_steam_intercept(request, true);
+    return run_steam_intercept(request, InterceptAction::Install);
 }
 
 /// Remove the wrapper, restoring each app's recorded previous value.
@@ -182,7 +182,7 @@ pub(crate) fn remove_steam_intercept(
     request: &SteamInterceptRequest<'_>,
 ) -> Result<SteamInterceptReport, AppError>
 {
-    return run_steam_intercept(request, false);
+    return run_steam_intercept(request, InterceptAction::Remove);
 }
 
 /// Read the current state without writing anything.
@@ -227,11 +227,28 @@ pub(crate) fn status_steam_intercept(
     });
 }
 
+/// Whether the launch prompt is being installed or removed.
+#[derive(Clone, Copy)]
+enum InterceptAction
+{
+    Install,
+    Remove,
+}
+
+impl InterceptAction
+{
+    fn is_install(self) -> bool
+    {
+        return matches!(self, InterceptAction::Install);
+    }
+}
+
 fn run_steam_intercept(
     request: &SteamInterceptRequest<'_>,
-    install: bool,
+    action: InterceptAction,
 ) -> Result<SteamInterceptReport, AppError>
 {
+    let install = action.is_install();
     let paths = resolve_steam_paths(request)?;
     let running = steam_process_running();
     if install && running && request.localconfig.is_none()

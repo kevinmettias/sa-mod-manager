@@ -246,7 +246,18 @@ pub(crate) fn preflight_profile_verified(
         {
             continue;
         }
-        if let Some(drift) = super::integrity::verify_library(game_root, &config, verify_tree)?
+        if let Some(drift) = super::integrity::verify_library(
+            game_root,
+            &config,
+            if verify_tree
+            {
+                HashDepth::Full
+            }
+            else
+            {
+                HashDepth::Quick
+            },
+        )?
             && drift.is_drifted()
         {
             outcome.blockers.push(format!(

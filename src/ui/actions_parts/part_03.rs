@@ -692,7 +692,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| remove_mod(&game_root, mod_id, false));
+            .and_then(|_lock| remove_mod(&game_root, mod_id, LibraryRetention::Discard));
         match result
         {
             Ok(removal) => {

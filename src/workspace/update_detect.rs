@@ -356,9 +356,10 @@ fn detect_candidate(
 pub(crate) fn detect_update_sources(
     game_root: &Path,
     mod_id: Option<&str>,
-    write: bool,
+    write: DryRun,
 ) -> Result<UpdateDetectReport, AppError>
 {
+    let write = !write.is_check();
     ensure_state(game_root)?;
     let mods_root = state_directory(game_root).join("mods");
     let mut configs: Vec<(String, PathBuf)> = Vec::new();
@@ -527,7 +528,7 @@ mod tests
         )
         .expect("write config");
 
-        let report = detect_update_sources(&root, Some("m"), true).expect("detect");
+        let report = detect_update_sources(&root, Some("m"), DryRun::Apply).expect("detect");
         assert_eq!(report.candidates.len(), 1);
         assert_eq!(report.candidates[0].source.kind, "nexus");
         assert!(!report.candidates[0].source.confirmed);

@@ -432,7 +432,7 @@ impl SanAndreasModUi
     pub(super) fn detect_update_source_now(&mut self, mod_id: &str)
     {
         let game_root = self.game_root();
-        match detect_update_sources(&game_root, Some(mod_id), true)
+        match detect_update_sources(&game_root, Some(mod_id), DryRun::Apply)
         {
             Ok(report) if report.candidates.is_empty() =>
             {
@@ -550,7 +550,7 @@ impl SanAndreasModUi
     pub(super) fn detect_all_update_sources_now(&mut self)
     {
         let game_root = self.game_root();
-        match detect_update_sources(&game_root, None, true)
+        match detect_update_sources(&game_root, None, DryRun::Apply)
         {
             Ok(report) =>
             {

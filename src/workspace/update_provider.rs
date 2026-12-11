@@ -216,12 +216,28 @@ pub(crate) fn parse_github_releases(value: &serde_json::Value) -> Vec<GitHubRele
         .unwrap_or_default();
 }
 
+/// Whether prerelease GitHub versions may satisfy a release match.
+#[derive(Clone, Copy)]
+pub(crate) enum PrereleaseAllowance
+{
+    Allow,
+    StableOnly,
+}
+
+impl PrereleaseAllowance
+{
+    fn allows(self) -> bool
+    {
+        return matches!(self, PrereleaseAllowance::Allow);
+    }
+}
+
 /// Pick the newest release whose tag contains `tag_pattern` (case-insensitive).
 /// GitHub returns releases newest first, so the first match wins.
 pub(crate) fn select_github_release<'a>(
     releases: &'a [GitHubRelease],
     tag_pattern: Option<&str>,
-    allow_prerelease: bool,
+    prerelease: PrereleaseAllowance,
 ) -> Option<&'a GitHubRelease>
 {
     let pattern = tag_pattern
@@ -229,7 +245,7 @@ pub(crate) fn select_github_release<'a>(
         .filter(|pattern| !pattern.is_empty())
         .map(str::to_ascii_lowercase);
     return releases.iter().find(|release| {
-        if release.prerelease && !allow_prerelease
+        if release.prerelease && !prerelease.allows()
         {
             return false;
         }
@@ -245,19 +261,19 @@ pub(crate) fn fetch_github_release_matching(
     owner: &str,
     repo: &str,
     tag_pattern: Option<&str>,
-    allow_prerelease: bool,
+    prerelease: PrereleaseAllowance,
 ) -> Result<GitHubRelease, AppError>
 {
     if tag_pattern
         .map(str::trim)
         .filter(|pattern| !pattern.is_empty())
         .is_none()
-        && !allow_prerelease
+        && !prerelease.allows()
     {
         return fetch_github_release(owner, repo);
     }
     let releases = parse_github_releases(&github_get_json(owner, repo, "releases?per_page=30")?);
-    return select_github_release(&releases, tag_pattern, allow_prerelease)
+    return select_github_release(&releases, tag_pattern, prerelease)
         .cloned()
         .ok_or_else(|| {
             AppError::Usage(match tag_pattern
@@ -1349,26 +1365,26 @@ mod tests
         ]));
         assert_eq!(releases.len(), SAMPLE_RELEASE_COUNT);
         assert_eq!(
-            select_github_release(&releases, Some("android"), false)
+            select_github_release(&releases, Some("android"), PrereleaseAllowance::StableOnly)
                 .map(|release| release.tag.as_str()),
             Some("android-v1.0.0")
         );
         assert_eq!(
-            select_github_release(&releases, None, false)
+            select_github_release(&releases, None, PrereleaseAllowance::StableOnly)
                 .map(|release| release.tag.as_str()),
             Some("desktop-v2.0.0")
         );
-        assert!(select_github_release(&releases, Some("ios"), false).is_none());
+        assert!(select_github_release(&releases, Some("ios"), PrereleaseAllowance::StableOnly).is_none());
         let pre = parse_github_releases(&serde_json::json!([
             { "tag_name": "v2.0.0-rc1", "prerelease": true, "assets": [] },
             { "tag_name": "v1.9.0", "assets": [] }
         ]));
         assert_eq!(
-            select_github_release(&pre, None, false).map(|release| release.tag.as_str()),
+            select_github_release(&pre, None, PrereleaseAllowance::StableOnly).map(|release| release.tag.as_str()),
             Some("v1.9.0")
         );
         assert_eq!(
-            select_github_release(&pre, None, true).map(|release| release.tag.as_str()),
+            select_github_release(&pre, None, PrereleaseAllowance::Allow).map(|release| release.tag.as_str()),
             Some("v2.0.0-rc1")
         );
     }

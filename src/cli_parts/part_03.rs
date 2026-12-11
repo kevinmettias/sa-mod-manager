@@ -437,7 +437,19 @@ fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if !import_loot.is_empty()
     {
-        let report = import_loot_order(&game_root, &profile, &import_loot, apply)?;
+        let report = import_loot_order(
+            &game_root,
+            &profile,
+            &import_loot,
+            if apply
+            {
+                DryRun::Apply
+            }
+            else
+            {
+                DryRun::Check
+            },
+        )?;
         if json
         {
             let text = serde_json::to_string_pretty(&report)

@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, BTreeSet, DeployEvidence, Path, SavePolicyOverrides, Serialize,
+    AppError, BTreeSet, DeployEvidence, HashDepth, Path, SavePolicyOverrides, Serialize,
     collect_declared_requirements, collect_bootstrap_plan,
     collect_cross_kind_collisions, collect_profile_conflict_report, latest_deploy_evidence,
     profile_manifest_hash, read_deploy_history,
@@ -249,7 +249,7 @@ fn collect_corpus_item(
             missing.push(config.id.clone());
             continue;
         }
-        match crate::prelude::verify_library(game_root, &config, false)
+        match crate::prelude::verify_library(game_root, &config, HashDepth::Quick)
         {
             Ok(Some(drift)) if drift.is_drifted() => drifted.push(drift.summary()),
             Ok(Some(_)) => checked += 1,

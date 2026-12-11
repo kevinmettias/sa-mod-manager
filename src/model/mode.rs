@@ -18,3 +18,19 @@ impl DryRun
         return if value { DryRun::Check } else { DryRun::Apply };
     }
 }
+
+/// How thoroughly a library or environment comparison hashes content.
+#[derive(Clone, Copy)]
+pub(crate) enum HashDepth
+{
+    Full,
+    Quick,
+}
+
+impl HashDepth
+{
+    pub(crate) fn is_full(self) -> bool
+    {
+        return matches!(self, HashDepth::Full);
+    }
+}

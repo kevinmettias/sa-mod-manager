@@ -341,7 +341,14 @@ fn check_updates_internal(
                         owner,
                         repo,
                         source.tag_pattern.as_deref(),
-                        allow_prerelease,
+                        if allow_prerelease
+                        {
+                            super::update_provider::PrereleaseAllowance::Allow
+                        }
+                        else
+                        {
+                            super::update_provider::PrereleaseAllowance::StableOnly
+                        },
                     ) {
                         Ok(release) => release,
                         Err(err) => {

@@ -39,7 +39,7 @@ mod prelude
     pub(crate) use crate::model::{
         AppError, AppErrorKind, ArchiveEntryFields, CandidateDetection, CandidateMetadata,
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
-        CopyJournalContext, DisplayThumbnail, DryRun, EffectiveDisplay, EntryClassificationState,
+        CopyJournalContext, DisplayThumbnail, DryRun, HashDepth, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,
         InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
         ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
@@ -268,7 +268,7 @@ mod prelude
         run_gc, run_gc_with,
         collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
         DEFAULT_GC_KEEP, GcOptions, list_trash, restore_trash, empty_trash, TrashBatch,
-        plan_mod_removal, remove_mod, export_wrap,
+        LibraryRetention, plan_mod_removal, remove_mod, export_wrap,
         GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
         detect_cleo_runtime,
         detect_game_version, ensure_state, evaluate_all_game_compat,

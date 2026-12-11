@@ -21,7 +21,7 @@ pub(crate) use install::{
     CompletedPlanParts, CopyJournalContext, InstallApplyState, InstallOperation, InstallPlan,
     PlanBuildCollections, PlanBuildContext, RunApplyState, RunInstallContext, TargetKind,
 };
-pub(crate) use mode::DryRun;
+pub(crate) use mode::{DryRun, HashDepth};
 pub(crate) use package::{
     ArchiveEntryFields, DeclaredDependency, EntryClassificationState, ManifestInstallRoot,
     ManualPayload, PackageMetadata,

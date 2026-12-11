@@ -55,9 +55,10 @@ impl LibraryDrift
 pub(crate) fn verify_library(
     game_root: &Path,
     config: &ModConfigJson,
-    full_hash: bool,
+    depth: HashDepth,
 ) -> Result<Option<LibraryDrift>, AppError>
 {
+    let full_hash = depth.is_full();
     let Some(source_root) = &config.source_root else {
         return Ok(None);
     };
@@ -261,13 +262,13 @@ mod tests
             game_compatibility: None,
         };
 
-        let clean = verify_library(&root, &config, true)
+        let clean = verify_library(&root, &config, HashDepth::Full)
             .expect("verify")
             .expect("manifest exists");
         assert!(!clean.is_drifted());
 
         fs::write(source.join("extra.bin"), b"more").expect("write fixture");
-        let drifted = verify_library(&root, &config, true)
+        let drifted = verify_library(&root, &config, HashDepth::Full)
             .expect("verify")
             .expect("manifest exists");
         assert!(drifted.is_drifted());

@@ -196,9 +196,10 @@ pub(crate) fn import_loot_order(
     game_root: &Path,
     profile_name: &str,
     paths: &[PathBuf],
-    apply: bool,
+    apply: DryRun,
 ) -> Result<LootImportReport, AppError>
 {
+    let apply = !apply.is_check();
     let mut rules = LootRules::default();
     let mut evidence = Vec::new();
     for path in paths

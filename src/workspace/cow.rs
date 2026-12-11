@@ -1565,7 +1565,7 @@ pub(crate) fn verify_environment(
     profile_name: &str,
 ) -> Result<CowVerifyReport, AppError>
 {
-    return verify_environment_with(game_root, profile_name, true);
+    return verify_environment_with(game_root, profile_name, HashDepth::Full);
 }
 
 /// Launch-time verification checks existence, size and mtime without re-reading
@@ -1576,15 +1576,16 @@ pub(crate) fn verify_environment_fast(
     profile_name: &str,
 ) -> Result<CowVerifyReport, AppError>
 {
-    return verify_environment_with(game_root, profile_name, false);
+    return verify_environment_with(game_root, profile_name, HashDepth::Quick);
 }
 
 fn verify_environment_with(
     game_root: &Path,
     profile_name: &str,
-    full_hash: bool,
+    depth: HashDepth,
 ) -> Result<CowVerifyReport, AppError>
 {
+    let full_hash = depth.is_full();
     let root = environment_root(game_root, profile_name);
     let mut report = CowVerifyReport {
         profile: profile_name.to_string(),

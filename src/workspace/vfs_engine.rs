@@ -355,17 +355,33 @@ fn safe_relative(target: &str) -> bool
             .any(|component| matches!(component, std::path::Component::ParentDir));
 }
 
+/// Whether a launch manages save sets at all.
+#[derive(Clone, Copy)]
+enum SaveManagement
+{
+    Managed,
+    Unmanaged,
+}
+
+impl SaveManagement
+{
+    fn is_managed(self) -> bool
+    {
+        return matches!(self, SaveManagement::Managed);
+    }
+}
+
 /// Per-run save-set precedence: an unmanaged launch has none, an explicit
 /// selection wins, otherwise the profile binding applies (and the caller may
 /// then create the default vault).
 #[cfg(windows)]
 fn pick_save_set(
-    manage_saves: bool,
+    saves: SaveManagement,
     requested: Option<&str>,
     bound: Option<String>,
 ) -> Option<String>
 {
-    if !manage_saves
+    if !saves.is_managed()
     {
         return None;
     }
@@ -652,7 +668,18 @@ pub(crate) fn launch_profile_via_vfs(
         None
     };
     let mut save_set =
-        pick_save_set(options.manage_saves, options.save_set.as_deref(), bound);
+        pick_save_set(
+            if options.manage_saves
+            {
+                SaveManagement::Managed
+            }
+            else
+            {
+                SaveManagement::Unmanaged
+            },
+            options.save_set.as_deref(),
+            bound,
+        );
     if let Some(name) = save_set.as_deref()
         && !save_set_exists(game_root, name)
     {
@@ -919,16 +946,16 @@ mod tests
     #[test]
     fn save_set_precedence_is_shared_then_explicit_then_bound()
     {
-        assert_eq!(pick_save_set(false, Some("explicit"), Some("bound".to_string())), None);
+        assert_eq!(pick_save_set(SaveManagement::Unmanaged, Some("explicit"), Some("bound".to_string())), None);
         assert_eq!(
-            pick_save_set(true, Some("explicit"), Some("bound".to_string())).as_deref(),
+            pick_save_set(SaveManagement::Managed, Some("explicit"), Some("bound".to_string())).as_deref(),
             Some("explicit")
         );
         assert_eq!(
-            pick_save_set(true, None, Some("bound".to_string())).as_deref(),
+            pick_save_set(SaveManagement::Managed, None, Some("bound".to_string())).as_deref(),
             Some("bound")
         );
-        assert_eq!(pick_save_set(true, None, None), None);
+        assert_eq!(pick_save_set(SaveManagement::Managed, None, None), None);
     }
 
     #[test]

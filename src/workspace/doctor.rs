@@ -2596,7 +2596,7 @@ fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
         let Ok(config) = read_mod_config_json(&config_path) else {
             continue;
         };
-        let Ok(Some(drift)) = super::integrity::verify_library(game_root, &config, false) else {
+        let Ok(Some(drift)) = super::integrity::verify_library(game_root, &config, HashDepth::Quick) else {
             continue;
         };
         if drift.is_drifted()

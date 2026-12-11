@@ -575,7 +575,18 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
         ));
     }
     let _run_lock = acquire_run_lock(&game_root)?;
-    let removal = remove_mod(&game_root, &id, keep_library)?;
+    let removal = remove_mod(
+        &game_root,
+        &id,
+        if keep_library
+        {
+            LibraryRetention::Keep
+        }
+        else
+        {
+            LibraryRetention::Discard
+        },
+    )?;
     println!("removed mod: {}", removal.id);
     return Ok(());
 }
@@ -724,7 +735,7 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
             let state =
                 state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
             let report =
-                launch_emulator_state(&game_root, &state, profile.as_deref(), dry_run)?;
+                launch_emulator_state(&game_root, &state, profile.as_deref(), DryRun::from_dry_run(dry_run))?;
             if json
             {
                 print_json_report(&report)?;

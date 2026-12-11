@@ -242,9 +242,10 @@ pub(crate) fn launch_emulator_state(
     game_root: &Path,
     state: &Path,
     profile_id: Option<&str>,
-    dry_run: bool,
+    dry_run: DryRun,
 ) -> Result<EmulatorLaunchReport, AppError>
 {
+    let dry_run = dry_run.is_check();
     let state_root = state_directory(game_root);
     let profiles = read_emulator_profiles(&state_root);
     if profiles.is_empty()
@@ -468,7 +469,7 @@ mod tests
         zip.start_file("eeMemory.bin", options).expect("memory");
         zip.write_all(b"memory").expect("memory body");
         zip.finish().expect("finish state");
-        let report = launch_emulator_state(&root, &state, None, true).expect("dry run");
+        let report = launch_emulator_state(&root, &state, None, DryRun::Check).expect("dry run");
         assert!(report.state_loaded);
         assert_eq!(report.arguments[0], "-state");
         assert_eq!(report.arguments[1], state.display().to_string());
@@ -513,7 +514,7 @@ mod tests
         zip.write_all(b"memory").expect("memory body");
         zip.finish().expect("finish state");
 
-        let report = launch_emulator_state(&root, &state, None, false).expect("spawn the emulator");
+        let report = launch_emulator_state(&root, &state, None, DryRun::Apply).expect("spawn the emulator");
 
         assert!(!report.dry_run);
         assert!(report.pid.is_some(), "a spawned emulator has a process id");
@@ -566,7 +567,7 @@ mod tests
         .expect("register");
         let state = root.join("slot.p2s");
         fs::write(&state, b"not a pcsx2 zip").expect("write state");
-        let error = launch_emulator_state(&root, &state, None, true)
+        let error = launch_emulator_state(&root, &state, None, DryRun::Check)
             .expect_err("opaque state is refused");
         assert!(error.to_string().contains("not a validated emulator state"));
         fs::remove_dir_all(&root).expect("remove fixture");

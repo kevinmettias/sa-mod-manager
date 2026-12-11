@@ -244,7 +244,7 @@ pub(crate) use vortex::{
     import_vortex_downloads, list_vortex_downloads, vortex_game_for_root, vortex_game_matches,
     vortex_status,
 };
-pub(crate) use mod_remove::{plan_mod_removal, remove_mod};
+pub(crate) use mod_remove::{LibraryRetention, plan_mod_removal, remove_mod};
 pub(crate) use modloader_cleanup::prune_stale_managed_profiles;
 pub(crate) use modloader_priority::{
     apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,

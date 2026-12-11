@@ -90,14 +90,31 @@ pub(crate) fn plan_mod_removal(game_root: &Path, mod_id: &str) -> Result<ModRemo
     return Ok(removal);
 }
 
+/// Whether removal leaves the mod's extracted library source in place.
+#[derive(Clone, Copy)]
+pub(crate) enum LibraryRetention
+{
+    Keep,
+    Discard,
+}
+
+impl LibraryRetention
+{
+    fn keeps(self) -> bool
+    {
+        return matches!(self, LibraryRetention::Keep);
+    }
+}
+
 /// Remove the mod's library/config folders and drop it from every profile.
 /// `keep_library` leaves the extracted source in place (re-import is cheap).
 pub(crate) fn remove_mod(
     game_root: &Path,
     mod_id: &str,
-    keep_library: bool,
+    keep_library: LibraryRetention,
 ) -> Result<ModRemoval, AppError>
 {
+    let keep_library = keep_library.keeps();
     let mut removal = plan_mod_removal(game_root, mod_id)?;
     let state = state_directory(game_root);
     let profiles_dir = state.join("profiles");
@@ -257,7 +274,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let removal = remove_mod(&root, "probe", false).expect("remove");
+        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).expect("remove");
         assert_eq!(removal.profiles, vec!["keep".to_string()]);
         assert!(!state.join("mods").join("probe").exists());
         assert!(!state.join("library").join("probe").exists());
@@ -310,7 +327,7 @@ mod tests
         };
         crate::workspace::write_separators(&state, "keep", &[separator]).expect("write separators");
 
-        remove_mod(&root, "a", false).expect("remove");
+        remove_mod(&root, "a", LibraryRetention::Discard).expect("remove");
 
         let separators = crate::workspace::read_separators(&state, "keep");
         let mut shown = read_profile_json(&state.join("profiles").join("keep.json"))
@@ -370,7 +387,7 @@ mod tests
         }
         crate::workspace::write_mod_meta(&state, &meta).expect("write mod notes");
 
-        let removal = remove_mod(&root, "probe", false).expect("remove");
+        let removal = remove_mod(&root, "probe", LibraryRetention::Discard).expect("remove");
 
         let records = crate::workspace::read_display_meta(&state);
         let meta = crate::workspace::read_mod_meta(&state);

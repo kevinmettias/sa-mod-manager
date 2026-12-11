@@ -883,7 +883,18 @@ fn handle_update_detect_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return Err(usage_error("update detect needs a mod id or --all"));
     }
-    let report = detect_update_sources(&game_root, id.as_deref(), write)?;
+    let report = detect_update_sources(
+        &game_root,
+        id.as_deref(),
+        if write
+        {
+            DryRun::Apply
+        }
+        else
+        {
+            DryRun::Check
+        },
+    )?;
     if json
     {
         print_json_report(&report)?;
