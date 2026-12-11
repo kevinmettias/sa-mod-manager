@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use super::update_check::{check_updates, UpdateCheckItem};
+use super::update_check::{DownloadInfo, UpdateCheckItem, check_updates};
 use super::transaction::Journal;
 use super::update_history::restore_mod_version;
 
@@ -19,17 +19,10 @@ pub(crate) struct UpdatePlanItem
     /// Source confidence of the update check that produced this item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) confidence: Option<f32>,
-    /// Provider download size, when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) download_size: Option<u64>,
     /// The exact artifact reviewed: applying uses these, never the current
     /// update cache, so a later check cannot substitute another release.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) download_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) download_name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) download_sha256: Option<String>,
+    #[serde(flatten)]
+    pub(crate) download: DownloadInfo,
     /// Evaluation of the current mod against the installed game version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) compatibility: Option<String>,
@@ -270,10 +263,7 @@ fn item_from_check(item: &UpdateCheckItem, is_dependency: bool) -> UpdatePlanIte
         is_dependency,
         dependency_of: Vec::new(),
         confidence: item.confidence,
-        download_size: item.download_size,
-        download_url: item.download_url.clone(),
-        download_name: item.download_name.clone(),
-        download_sha256: item.download_sha256.clone(),
+        download: item.download.clone(),
         compatibility: None,
     };
 }
@@ -408,14 +398,14 @@ pub(crate) fn build_update_plan(
             ));
         }
     }
-    let download_bytes: u64 = items.iter().filter_map(|item| item.download_size).sum();
+    let download_bytes: u64 = items.iter().filter_map(|item| item.download.size).sum();
     if download_bytes > 0
     {
         notes.push(format!("provider downloads: {}", human_bytes(download_bytes)));
     }
     let manual_downloads = items
         .iter()
-        .filter(|item| item.download_size.is_none())
+        .filter(|item| item.download.size.is_none())
         .count();
     if manual_downloads > 0
     {
@@ -602,7 +592,7 @@ fn plan_download(
 ) -> Result<Option<PathBuf>, AppError>
 {
     let Some(url) = item
-        .download_url
+        .download.url
         .as_deref()
         .map(str::trim)
         .filter(|url| !url.is_empty())
@@ -610,7 +600,7 @@ fn plan_download(
         return Ok(None);
     };
     let name = item
-        .download_name
+        .download.name
         .as_deref()
         .and_then(|name| std::path::Path::new(name).file_name())
         .and_then(|name| name.to_str())
@@ -624,7 +614,7 @@ fn plan_download(
     let destination = directory.join(name);
     // Reuse a previous download only when it matches the plan's identity.
     if destination.is_file()
-        && let Some(expected) = item.download_sha256.as_deref()
+        && let Some(expected) = item.download.sha256.as_deref()
     {
         let expected = expected
             .trim()
@@ -651,7 +641,7 @@ fn plan_download(
             super::update_provider::download_asset_with_progress(
                 url,
                 &destination,
-                item.download_sha256.as_deref(),
+                item.download.sha256.as_deref(),
                 4 * 1024 * 1024 * 1024,
                 &mut on_bytes,
             )?;
@@ -661,7 +651,7 @@ fn plan_download(
             super::update_provider::download_asset(
                 url,
                 &destination,
-                item.download_sha256.as_deref(),
+                item.download.sha256.as_deref(),
                 4 * 1024 * 1024 * 1024,
             )?;
         }
@@ -893,7 +883,7 @@ pub(crate) fn apply_update_plan(
                     continue;
                 }
             };
-            if let Some(expected) = item.download_sha256.as_deref()
+            if let Some(expected) = item.download.sha256.as_deref()
                 && normalized(&actual) != normalized(expected)
             {
                 set_batch_item(
@@ -924,7 +914,7 @@ pub(crate) fn apply_update_plan(
             // A URL is not an immutable artifact identity. Without a SHA-256
             // the plan cannot authorize the bytes it would install.
             if item
-                .download_sha256
+                .download.sha256
                 .as_deref()
                 .map(str::trim)
                 .filter(|hash| !hash.is_empty())
@@ -963,7 +953,7 @@ pub(crate) fn apply_update_plan(
             {
                 Ok(path) => {
                     authorized_sha256 = item
-                        .download_sha256
+                        .download.sha256
                         .clone()
                         .expect("the plan's digest was checked above");
                     path
@@ -1963,22 +1953,24 @@ mod tests
             status: "update-available".to_string(),
             source_kind: "github".to_string(),
             page_url: Some("https://example.invalid/m".to_string()),
-            download_url: Some("https://example.invalid/m.zip".to_string()),
-            download_name: Some("m.zip".to_string()),
-            download_sha256: Some("sha256:abc".to_string()),
-            download_size: Some(10),
+            download: DownloadInfo {
+                url: Some("https://example.invalid/m.zip".to_string()),
+                name: Some("m.zip".to_string()),
+                sha256: Some("sha256:abc".to_string()),
+                size: Some(10),
+            },
             evidence: None,
             confidence: Some(1.0),
             checked_unix: 1,
         };
         let planned = item_from_check(&item, false);
         assert_eq!(
-            planned.download_url.as_deref(),
+            planned.download.url.as_deref(),
             Some("https://example.invalid/m.zip")
         );
-        assert_eq!(planned.download_sha256.as_deref(), Some("sha256:abc"));
-        assert_eq!(planned.download_name.as_deref(), Some("m.zip"));
-        assert_eq!(planned.download_size, Some(10));
+        assert_eq!(planned.download.sha256.as_deref(), Some("sha256:abc"));
+        assert_eq!(planned.download.name.as_deref(), Some("m.zip"));
+        assert_eq!(planned.download.size, Some(10));
     }
 
     #[test]

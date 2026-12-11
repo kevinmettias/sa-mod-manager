@@ -939,7 +939,7 @@ impl SanAndreasModUi
                             {
                                 ui.weak("dependency");
                             }
-                            if let Some(size) = item.download_size
+                            if let Some(size) = item.download.size
                             {
                                 ui.weak(human_bytes(size));
                             }

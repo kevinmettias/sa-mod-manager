@@ -14,6 +14,7 @@ use crate::prelude::*;
 use super::content_identity::sha256_bytes;
 #[cfg(test)]
 use super::update_apply::UpdatePlanItem;
+use super::update_check::DownloadInfo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -251,10 +252,10 @@ pub(crate) fn update_plan_digest(plan: &UpdatePlan) -> Result<String, AppError>
             "include": item.include,
             "is_dependency": item.is_dependency,
             "dependency_of": item.dependency_of,
-            "download_url": item.download_url,
-            "download_name": item.download_name,
-            "download_sha256": item.download_sha256,
-            "download_size": item.download_size,
+            "download_url": item.download.url,
+            "download_name": item.download.name,
+            "download_sha256": item.download.sha256,
+            "download_size": item.download.size,
             "compatibility": item.compatibility,
         })).collect::<Vec<_>>(),
         "skipped": plan.skipped,
@@ -344,7 +345,7 @@ pub(crate) fn propose_update_operation(
             source_kind: item.source_kind.clone(),
             include: item.include,
             dependency_of: item.dependency_of.clone(),
-            download_sha256: item.download_sha256.clone(),
+            download_sha256: item.download.sha256.clone(),
             compatibility: item.compatibility.clone(),
         })
         .collect::<Vec<_>>();
@@ -1640,10 +1641,12 @@ mod tests
                 is_dependency: false,
                 dependency_of: Vec::new(),
                 confidence: Some(1.0),
-                download_size: Some(10),
-                download_url: Some("https://example.invalid/alpha.zip".to_string()),
-                download_name: Some("alpha.zip".to_string()),
-                download_sha256: Some("sha256:abc".to_string()),
+                download: DownloadInfo {
+                    size: Some(10),
+                    url: Some("https://example.invalid/alpha.zip".to_string()),
+                    name: Some("alpha.zip".to_string()),
+                    sha256: Some("sha256:abc".to_string()),
+                },
                 compatibility: None,
             }],
             skipped: vec!["beta: no source".to_string()],
@@ -1968,7 +1971,7 @@ mod tests
 
         // Editing the plan after authorization invalidates the permission.
         let mut plan = read_update_plan(&root, "plan-1").expect("plan");
-        plan.items[0].download_sha256 = Some("sha256:other".to_string());
+        plan.items[0].download.sha256 = Some("sha256:other".to_string());
         write_update_plan(&root, &plan).expect("tamper plan");
         let error = require_authorized_update(&root, &report.operation.id, "plan-1")
             .expect_err("tampered plan");

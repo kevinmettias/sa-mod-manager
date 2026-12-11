@@ -1715,7 +1715,7 @@ fn print_update_plan_text(plan: &UpdatePlan)
         {
             println!("    page: {page}");
         }
-        if let Some(size) = item.download_size
+        if let Some(size) = item.download.size
         {
             println!("    size: {}", human_bytes(size));
         }

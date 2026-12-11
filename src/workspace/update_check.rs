@@ -1,5 +1,18 @@
 use crate::prelude::*;
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct DownloadInfo
+{
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) size: Option<u64>,
+}
+
 /// One mod's update-check result. `relation` is the raw version comparison;
 /// `status` is the user-facing classification.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -15,14 +28,8 @@ pub(crate) struct UpdateCheckItem
     pub(crate) source_kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) page_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) download_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) download_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) download_sha256: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) download_size: Option<u64>,
+    #[serde(flatten)]
+    pub(crate) download: DownloadInfo,
     /// Why the provider believes this is the version (release, file, or page
     /// scan evidence).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -494,10 +501,12 @@ fn check_updates_internal(
             status: status_label(current, relation).to_string(),
             source_kind: source.kind.clone(),
             page_url,
-            download_url,
-            download_name,
-            download_sha256,
-            download_size,
+            download: DownloadInfo {
+                url: download_url,
+                name: download_name,
+                sha256: download_sha256,
+                size: download_size,
+            },
             evidence,
             confidence,
             checked_unix,
