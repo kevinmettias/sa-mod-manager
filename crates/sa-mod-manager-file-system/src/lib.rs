@@ -10,6 +10,15 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// A Windows drive-qualified path begins with `X:`; MAX_PATH bounds the rest.
+const DRIVE_PREFIX_CHARS: usize = 2;
+const MIN_DRIVE_PATH_CHARS: usize = 3;
+const MAX_PATH_CHARS: usize = 260;
+const MAX_DIRECTORY_NAME_CHARS: usize = 245;
+/// Win32 errors that mean a file is temporarily unusable.
+const ERROR_ACCESS_DENIED: i32 = 5;
+const ERROR_SHARING_VIOLATION: i32 = 32;
+
 /// Windows file APIs stop at `MAX_PATH` unless the path carries the
 /// extended-length prefix. Game environments nest mod payloads several
 /// directories deep, so an ordinary 250-character destination plus the
@@ -35,12 +44,12 @@ fn extended_path(path: &Path) -> PathBuf
     if wide.starts_with(&[b'\\' as u16, b'\\' as u16])
     {
         let mut name = OsString::from("\\\\?\\UNC\\");
-        name.push(OsString::from_wide(&wide[2..]));
+        name.push(OsString::from_wide(&wide[DRIVE_PREFIX_CHARS..]));
         return PathBuf::from(name);
     }
-    let absolute_drive = wide.len() >= 3
+    let absolute_drive = wide.len() >= MIN_DRIVE_PATH_CHARS
         && wide[1] == b':' as u16
-        && (wide[2] == b'\\' as u16 || wide[2] == b'/' as u16);
+        && (wide[DRIVE_PREFIX_CHARS] == b'\\' as u16 || wide[DRIVE_PREFIX_CHARS] == b'/' as u16);
     if absolute_drive
     {
         let mut name = OsString::from("\\\\?\\");
@@ -269,7 +278,7 @@ fn rename_is_transient(error: &io::Error) -> bool
 {
     // ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION are the two refusals a
     // sharing handle produces; both can clear when the other handle closes.
-    return matches!(error.raw_os_error(), Some(5 | 32));
+    return matches!(error.raw_os_error(), Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION));
 }
 
 #[cfg(not(windows))]
@@ -388,13 +397,13 @@ mod tests
         // created normally; the destination plus the staging suffix crosses it.
         let filename = "config-file.ini";
         let root_len = root.as_os_str().len();
-        let directory_len = 245 - 1 - filename.len();
+        let directory_len = MAX_DIRECTORY_NAME_CHARS - 1 - filename.len();
         let padding = directory_len.saturating_sub(root_len + 1);
         let directory = root.join("d".repeat(padding));
         fs::create_dir_all(&directory).expect("create long fixture directory");
         let destination = directory.join(filename);
         assert!(
-            destination.as_os_str().len() < 260,
+            destination.as_os_str().len() < MAX_PATH_CHARS,
             "the destination is a legal path length"
         );
         write_text_atomic(&destination, "first").expect("write a long destination");
