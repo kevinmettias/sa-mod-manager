@@ -1731,13 +1731,10 @@ fn verify_environment_with(
                 continue;
             };
             let relative = relative_string(relative);
-            if !expected.contains(&entry_key(&relative)) && report.unexpected.len() < UNEXPECTED_ENTRY_LIMIT
+            if !expected.contains(&entry_key(&relative))
+                && report.unexpected.len() < UNEXPECTED_ENTRY_LIMIT
             {
-                if is_unsafe_runtime_file(&relative)
-                {
-                    report.unsafe_unexpected.push(relative.clone());
-                }
-                report.unexpected.push(relative);
+                note_unexpected_file(relative, &mut report);
             }
         }
     }
@@ -1772,6 +1769,16 @@ fn verify_environment_with(
         );
     }
     return Ok(report);
+}
+
+/// Record one unexpected environment file, flagging executable/runtime ones.
+fn note_unexpected_file(relative: String, report: &mut CowVerifyReport)
+{
+    if is_unsafe_runtime_file(&relative)
+    {
+        report.unsafe_unexpected.push(relative.clone());
+    }
+    report.unexpected.push(relative);
 }
 
 /// Launch the environment's own executable. The environment must verify first,

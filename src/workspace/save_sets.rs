@@ -1777,7 +1777,6 @@ pub(crate) fn prune_save_objects(
 {
     let mut used = BTreeSet::new();
     let mut orphan_revisions = Vec::new();
-    const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
     if let Ok(entries) = fs::read_dir(save_sets_root(game_root))
     {
         for entry in entries.flatten()
@@ -1806,69 +1805,19 @@ pub(crate) fn prune_save_objects(
                 .iter()
                 .map(|revision| revision.id.clone())
                 .collect();
-            for revision in &index.revisions
-            {
-                for manifest in &revision.roots
-                {
-                    for file in &manifest.files
-                    {
-                        // Object file names are `safe_name(sha256)`.
-                        used.insert(safe_name(&file.sha256));
-                    }
-                }
-            }
-            // A revision directory without an index entry was written by an
-            // interrupted capture. Keep fresh ones for a live writer.
-            if let Ok(revision_dirs) = fs::read_dir(path.join("revisions"))
-            {
-                for revision_dir in revision_dirs.flatten()
-                {
-                    let revision_path = revision_dir.path();
-                    let name = revision_dir.file_name().to_string_lossy().to_string();
-                    if revision_path.is_dir()
-                        && !indexed.contains(&name)
-                        && tree_is_stale(&revision_path, ORPHAN_AGE)
-                    {
-                        orphan_revisions.push(revision_path);
-                    }
-                }
-            }
+            collect_set_object_usage(
+                SetObjectUsage {
+                    set_path: &path,
+                    index: &index,
+                    indexed: &indexed,
+                },
+                &mut used,
+                &mut orphan_revisions,
+            );
         }
     }
     let objects_root = save_objects_root(game_root);
-    let mut objects = 0usize;
-    let mut bytes = 0u64;
-    let mut unused = Vec::new();
-    if let Ok(entries) = fs::read_dir(&objects_root)
-    {
-        for entry in entries.flatten()
-        {
-            let path = entry.path();
-            if !path.is_file()
-            {
-                continue;
-            }
-            objects += 1;
-            let name = path
-                .file_name()
-                .and_then(OsStr::to_str)
-                .unwrap_or("")
-                .to_string();
-            if used.contains(&name)
-            {
-                continue;
-            }
-            // A capture stores its objects before its revision reaches the
-            // index; like a fresh orphan revision directory, a fresh object
-            // may belong to a live writer and is kept until it is stale.
-            if !tree_is_stale(&path, ORPHAN_AGE)
-            {
-                continue;
-            }
-            bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
-            unused.push(path);
-        }
-    }
+    let (objects, mut bytes, unused) = collect_unused_objects(&objects_root, &used);
     let orphan_bytes: u64 = orphan_revisions
         .iter()
         .map(|path| tree_bytes(path))
@@ -1900,6 +1849,101 @@ pub(crate) fn prune_save_objects(
         orphan_revisions: orphan_revisions_removed,
         dry_run,
     });
+}
+
+/// Record the object hashes one save set uses and its stale orphan revisions.
+/// A save-set object or revision directory is an orphan after one day.
+const ORPHAN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// One save set's index and the object/revision state being collected.
+struct SetObjectUsage<'a>
+{
+    set_path: &'a Path,
+    index: &'a SaveSetIndex,
+    indexed: &'a BTreeSet<String>,
+}
+
+fn collect_set_object_usage(
+    set: SetObjectUsage<'_>,
+    used: &mut BTreeSet<String>,
+    orphan_revisions: &mut Vec<PathBuf>,
+)
+{
+    let SetObjectUsage {
+        set_path,
+        index,
+        indexed,
+    } = set;
+    for revision in &index.revisions
+    {
+        for manifest in &revision.roots
+        {
+            for file in &manifest.files
+            {
+                // Object file names are `safe_name(sha256)`.
+                used.insert(safe_name(&file.sha256));
+            }
+        }
+    }
+    // A revision directory without an index entry was written by an
+    // interrupted capture. Keep fresh ones for a live writer.
+    let Ok(revision_dirs) = fs::read_dir(set_path.join("revisions")) else {
+        return;
+    };
+    for revision_dir in revision_dirs.flatten()
+    {
+        let revision_path = revision_dir.path();
+        let name = revision_dir.file_name().to_string_lossy().to_string();
+        if revision_path.is_dir()
+            && !indexed.contains(&name)
+            && tree_is_stale(&revision_path, ORPHAN_AGE)
+        {
+            orphan_revisions.push(revision_path);
+        }
+    }
+}
+
+/// The unused, stale object files under the save object store.
+fn collect_unused_objects(
+    objects_root: &Path,
+    used: &BTreeSet<String>,
+) -> (usize, u64, Vec<PathBuf>)
+{
+    let mut objects = 0usize;
+    let mut bytes = 0u64;
+    let mut unused = Vec::new();
+    let Ok(entries) = fs::read_dir(objects_root) else {
+        return (objects, bytes, unused);
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        if !path.is_file()
+        {
+            continue;
+        }
+        objects += 1;
+        let name = path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("")
+            .to_string();
+        if used.contains(&name)
+        {
+            continue;
+        }
+        // A capture stores its objects before its revision reaches the index;
+        // a fresh object may belong to a live writer.
+        if !tree_is_stale(&path, ORPHAN_AGE)
+        {
+            continue;
+        }
+        bytes += fs::metadata(&path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        unused.push(path);
+    }
+    return (objects, bytes, unused);
 }
 
 pub(crate) fn profile_save_set(profile: &ProfileJson) -> Option<String>
