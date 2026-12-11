@@ -727,6 +727,60 @@ enum VdfTokenKind
     Bare,
 }
 
+/// Read one quoted VDF string, leaving `index` just past its closing quote.
+fn read_vdf_string(
+    bytes: &[u8],
+    text: &str,
+    index: &mut usize,
+) -> Result<String, AppError>
+{
+    *index += 1;
+    let mut value = String::new();
+    while *index < bytes.len()
+    {
+        match bytes[*index]
+        {
+            b'"' => break,
+            b'\\' =>
+            {
+                *index += 1;
+                let escaped = *bytes.get(*index).ok_or_else(|| {
+                    AppError::Usage("unterminated escape in Steam config".to_string())
+                })?;
+                value.push(match escaped
+                {
+                    b'n' => '\n',
+                    b't' => '\t',
+                    b'r' => '\r',
+                    b'\\' => '\\',
+                    b'"' => '"',
+                    other => other as char,
+                });
+                *index += 1;
+            }
+            _ =>
+            {
+                let character = text[*index..]
+                    .chars()
+                    .next()
+                    .ok_or_else(|| {
+                        AppError::Usage("invalid UTF-8 in Steam config".to_string())
+                    })?;
+                value.push(character);
+                *index += character.len_utf8();
+            }
+        }
+    }
+    if *index >= bytes.len() || bytes[*index] != b'"'
+    {
+        return Err(AppError::Usage(
+            "unterminated string in Steam config".to_string(),
+        ));
+    }
+    *index += 1;
+    return Ok(value);
+}
+
 fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
 {
     let bytes = text.as_bytes();
@@ -767,53 +821,7 @@ fn tokenize_vdf(text: &str) -> Result<Vec<VdfToken>, AppError>
             b'"' =>
             {
                 let start = index;
-                index += 1;
-                let mut value = String::new();
-                while index < bytes.len()
-                {
-                    match bytes[index]
-                    {
-                        b'"' => break,
-                        b'\\' =>
-                        {
-                            index += 1;
-                            let escaped = *bytes.get(index).ok_or_else(|| {
-                                AppError::Usage("unterminated escape in Steam config".to_string())
-                            })?;
-                            value.push(match escaped
-                            {
-                                b'n' => '\n',
-                                b't' => '\t',
-                                b'r' => '\r',
-                                b'\\' => '\\',
-                                b'"' => '"',
-                                other => other as char,
-                            });
-                            index += 1;
-                        }
-                        other =>
-                        {
-                            let character = text[index..]
-                                .chars()
-                                .next()
-                                .ok_or_else(|| {
-                                    AppError::Usage(
-                                        "invalid UTF-8 in Steam config".to_string(),
-                                    )
-                                })?;
-                            value.push(character);
-                            index += character.len_utf8();
-                            let _ = other;
-                        }
-                    }
-                }
-                if index >= bytes.len() || bytes[index] != b'"'
-                {
-                    return Err(AppError::Usage(
-                        "unterminated string in Steam config".to_string(),
-                    ));
-                }
-                index += 1;
+                let value = read_vdf_string(bytes, text, &mut index)?;
                 tokens.push(VdfToken {
                     kind: VdfTokenKind::Str,
                     start,
