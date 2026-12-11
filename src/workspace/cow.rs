@@ -69,6 +69,12 @@ pub(crate) struct CowManifest
     /// and when no version has been recorded yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) game_version: Option<String>,
+    /// The recorded game's update generation at build time. The manager bumps
+    /// it on every change it counts as a game update, including an exe or a
+    /// Steam revalidation the version label above does not show. Absent in
+    /// older manifests, which are judged by the label alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) game_generation: Option<u64>,
     /// True when the environment was built entirely from copies. Hardlinked
     /// base files share storage with the install, so an in-place write through
     /// the environment can reach the base; older manifests compute this from
@@ -968,6 +974,7 @@ fn build_environment_with_options_and_progress_locked(
         profile_hash: profile_manifest_hash(game_root, profile_name).ok(),
         inputs_revision: super::integrity::profile_inputs_revision(game_root, profile_name).ok(),
         game_version: current_game_version(game_root),
+        game_generation: current_game_generation(game_root),
         write_isolated: true,
         recipe_sha256: String::new(),
         base: Vec::new(),
@@ -1887,6 +1894,14 @@ fn is_volatile_environment_file(path: &str) -> bool
 /// Identify the installed game version for the environment manifest. Only a
 /// change between two recorded values counts, matching the game-update rule
 /// used for mods.
+fn current_game_generation(game_root: &Path) -> Option<u64>
+{
+    return super::game_compat::read_game_version_info(game_root)
+        .ok()
+        .flatten()
+        .map(|info| info.generation);
+}
+
 fn current_game_version(game_root: &Path) -> Option<String>
 {
     let info = super::game_compat::read_game_version_info(game_root)
@@ -1943,7 +1958,12 @@ pub(crate) fn environment_status(
                 .zip(now_version.as_deref())
                 .map(|(built, current)| built != current)
         })
-        .unwrap_or(false);
+        .unwrap_or(false)
+        || manifest
+            .as_ref()
+            .and_then(|manifest| manifest.game_generation)
+            .zip(current_game_generation(game_root))
+            .is_some_and(|(built, current)| built != current);
     let stale = profile_stale || inputs_changed || game_version_changed;
     let write_isolated = manifest
         .as_ref()
@@ -2130,6 +2150,33 @@ mod tests
             ),
         )
         .expect("write version record");
+    }
+
+    #[test]
+    fn a_game_update_the_version_label_does_not_show_marks_the_environment_stale()
+    {
+        // A patch to an install outside Steam changes the exe but not the
+        // display label, and has no build id. The manager counts it as a game
+        // update (a new generation), but the environment's version key did
+        // not change, so it kept running its copy of the old game.
+        let root = fixture();
+        let path = state_directory(&root).join("game").join("version.json");
+        fs::create_dir_all(path.parent().expect("version parent")).expect("game dir");
+        let record = |fingerprint: &str, generation: u64| {
+            return format!(
+                r#"{{"version":1,"adapter":"gta-sa","variant":"sa-1.0","display":"1.0 US","detected_unix":1,"generation":{generation},"exe_fingerprint":"{fingerprint}","evidence":[]}}"#
+            );
+        };
+        fs::write(&path, record("gta_sa.exe:1:1", 1)).expect("write version record");
+        build_environment(&root, "p").expect("build");
+        assert!(!environment_status(&root, "p").expect("status").stale);
+
+        fs::write(&path, record("gta_sa.exe:2:2", 2)).expect("record the update");
+
+        let status = environment_status(&root, "p").expect("status after update");
+        assert!(status.game_version_changed, "the game was updated");
+        assert!(status.stale);
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     #[test]
