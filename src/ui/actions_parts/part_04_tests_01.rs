@@ -122,6 +122,46 @@
     }
 
     #[test]
+    fn play_rolls_back_when_the_pending_run_record_cannot_be_written()
+    {
+        // Play materializes the profile, then records the pending run that
+        // lets a later session clean it up. A failed record write returned the
+        // error as is: the game folder stayed modded with no record and no
+        // rollback. (pending-runs/ is a plain file here, so the write fails.)
+        let game_root = test_root("play_record_failure");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("create fixture");
+        fs::write(source.join("payload").join("m.txt"), b"m").expect("write fixture");
+        let config = game_root.join(".sa-mod-manager").join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config.parent().expect("parent")).expect("create fixture");
+        let mod_json = serde_json::json!({
+            "version": 1, "id": "m", "package": source.display().to_string(),
+            "source_root": source.display().to_string(), "enabled": true,
+            "install_roots": [{"source": "payload", "target": "modloader/m", "kind": "modloader", "enabled": true}]
+        });
+        fs::write(&config, mod_json.to_string()).expect("write config");
+        let profile = serde_json::json!({
+            "version": 1, "name": "default",
+            "mods": [{"id": "m", "enabled": true, "load_order": 100, "config": config.display().to_string()}]
+        });
+        let profiles = game_root.join(".sa-mod-manager").join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        fs::write(profiles.join("default.json"), profile.to_string()).expect("write profile");
+        fs::write(game_root.join(".sa-mod-manager").join("pending-runs"), b"not a directory")
+            .expect("block the pending-run records");
+
+        let result = super::materialize_and_launch_profile(&game_root, "default", false, None, false);
+
+        assert!(result.is_err(), "the record failure is reported");
+        assert!(
+            !game_root.join("modloader").join("m").join("m.txt").exists(),
+            "the materialized profile is rolled back"
+        );
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn the_pending_run_watcher_waits_for_a_run_another_process_holds()
     {
         // The watcher rolled stale runs back without the run lock, so it could

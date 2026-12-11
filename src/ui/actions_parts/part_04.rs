@@ -254,6 +254,20 @@ fn materialize_and_launch_profile(
     let journal = materialize_profile_for_run_preflighted_with_force(
         game_root, profile, activate, force,
     )?;
+    // Record the pending run first, before anything slower: it is how a later
+    // session finds and cleans this run if this one dies. Without it the
+    // materialization must not stay in the game folder untracked.
+    if let Err(record_error) = remember_pending_run(game_root, &journal, None)
+    {
+        return Err(match rollback_journal(&journal, game_root)
+        {
+            Ok(()) => record_error.context("record the pending run; the profile was rolled back"),
+            Err(rollback_error) => AppError::Usage(format!(
+                "could not record the pending run ({record_error}) and the rollback also failed: {rollback_error}; journal: {}",
+                journal.display()
+            )),
+        });
+    }
     if let Err(err) = record_deploy_event(game_root, "prepared", profile, &journal)
     {
         log_warn!("could not record deploy history: {err}");
@@ -267,7 +281,6 @@ fn materialize_and_launch_profile(
         log_warn!("save snapshot failed (continuing): {err}");
     }
     let started_unix = unix_now();
-    remember_pending_run(game_root, &journal, None)?;
     return match launch_game_executable_with_launcher(
         game_root,
         variant.as_deref(),
@@ -277,7 +290,14 @@ fn materialize_and_launch_profile(
     )
     {
         Ok(child) => {
-            remember_pending_run(game_root, &journal, Some(child.id()))?;
+            // The game is running: never drop its handle (and the run lock)
+            // over a failed record update. The record without a pid remains,
+            // and this session keeps watching the child, which is what keeps
+            // Clean from rolling back under the game.
+            if let Err(err) = remember_pending_run(game_root, &journal, Some(child.id()))
+            {
+                log_warn!("could not record the game's pid for the pending run: {err}");
+            }
             let active = ActiveRun {
                 txid: txid_from_journal(&journal),
                 journal,
