@@ -48,9 +48,9 @@ fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     match subcommand.as_str()
     {
-        "list" => print_trash_list(&game_root, json),
-        "restore" => restore_trash_command(&game_root, restore_batch, force),
-        "empty" => empty_trash_command(&game_root, days, yes),
+        "list" => print_trash_list(&game_root, OutputMode::from_json(json)),
+        "restore" => restore_trash_command(&game_root, restore_batch, ForceMode::from_force(force)),
+        "empty" => empty_trash_command(&game_root, days, Confirmation::from_yes(yes)),
         other => Err(usage_error(&format!(
             "unknown trash subcommand `{other}`; expected list, restore, or empty"
         ))),

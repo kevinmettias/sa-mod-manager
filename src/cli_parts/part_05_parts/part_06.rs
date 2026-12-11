@@ -273,14 +273,14 @@ fn handle_save_artifact_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 /// Report the runtime bridge's handshake state.
-fn save_runtime_status(game_root: &Path, json: bool, profile: &str, positional: &[String]) -> Result<(), AppError>
+fn save_runtime_status(game_root: &Path, json: OutputMode, profile: &str, positional: &[String]) -> Result<(), AppError>
 {
     if !positional.is_empty()
     {
         return Err(usage_error("saves runtime status takes no positional argument"));
     }
     let status = runtime_bridge_status(game_root, Some(profile));
-    if json
+    if json.is_json()
     {
         print_json_report(&status)?;
         return Ok(());
@@ -361,14 +361,14 @@ fn save_runtime_request(options: SaveRuntimeRequestOptions<'_>) -> Result<(), Ap
 }
 
 /// Ingest the bridge's response as a save-set revision.
-fn save_runtime_ingest(game_root: &Path, json: bool, positional: &[String]) -> Result<(), AppError>
+fn save_runtime_ingest(game_root: &Path, json: OutputMode, positional: &[String]) -> Result<(), AppError>
 {
     if positional.len() != 1
     {
         return Err(usage_error("saves runtime ingest needs one request id"));
     }
     let report = ingest_runtime_response(game_root, &positional[0])?;
-    if json
+    if json.is_json()
     {
         print_json_report(&report)?;
         return Ok(());
@@ -437,7 +437,7 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
     match subcommand.as_str()
     {
-        "status" => save_runtime_status(&game_root, json, &profile, &positional),
+        "status" => save_runtime_status(&game_root, OutputMode::from_json(json), &profile, &positional),
 
         "request" => save_runtime_request(SaveRuntimeRequestOptions {
             game_root: &game_root,
@@ -448,7 +448,7 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
             positional: &positional,
         }),
 
-        "ingest" => save_runtime_ingest(&game_root, json, &positional),
+        "ingest" => save_runtime_ingest(&game_root, OutputMode::from_json(json), &positional),
 
         other =>
         {

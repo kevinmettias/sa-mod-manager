@@ -132,11 +132,11 @@ fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 /// Report emulator profiles and detected cores.
-fn print_emulator_status(game_root: &Path, json: bool) -> Result<(), AppError>
+fn print_emulator_status(game_root: &Path, json: OutputMode) -> Result<(), AppError>
 {
     let profiles = read_emulator_profiles(&state_directory(game_root));
     let detected = detect_emulators();
-    if json
+    if json.is_json()
     {
         print_json_report(&serde_json::json!({
             "profiles": profiles,
@@ -296,7 +296,7 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "status" => print_emulator_status(&game_root, json),
+        "status" => print_emulator_status(&game_root, OutputMode::from_json(json)),
 
         "register" =>
         {
@@ -342,14 +342,31 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+/// Whether the Vortex listing includes site-extension archives.
+#[derive(Clone, Copy)]
+enum ExtensionScope
+{
+    Include,
+    GameOnly,
+}
+
+impl ExtensionScope
+{
+    fn includes(self) -> bool
+    {
+        return matches!(self, ExtensionScope::Include);
+    }
+}
+
 /// List Vortex downloads, optionally filtered to one game bucket.
 fn print_vortex_downloads(
     game_root: &Path,
-    json: bool,
-    include_extensions: bool,
+    json: OutputMode,
+    extensions: ExtensionScope,
     vortex_game: Option<String>,
 ) -> Result<(), AppError>
 {
+    let include_extensions = extensions.includes();
     let downloads = list_vortex_downloads(include_extensions)?;
     let wanted = vortex_game
         .clone()
@@ -362,7 +379,7 @@ fn print_vortex_downloads(
                 .is_none_or(|wanted| vortex_game_matches(&download.game_id, wanted))
         })
         .collect();
-    if json
+    if json.is_json()
     {
         print_json_report(&downloads)?;
     }

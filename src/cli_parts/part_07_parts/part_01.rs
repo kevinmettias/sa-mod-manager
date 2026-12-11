@@ -318,7 +318,7 @@ fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppEr
 fn report_patch_applied(
     game_root: &Path,
     operation_id: &str,
-    json: bool,
+    json: OutputMode,
     applied: usize,
 ) -> Result<(), AppError>
 {
@@ -346,7 +346,7 @@ VerificationRecord {
             {
                 log_warn!("could not record patch verification: {err}");
             }
-            if json
+            if json.is_json()
             {
                 print_json_report(&serde_json::json!({
                     "operation": operation_id,
@@ -375,7 +375,12 @@ fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppErro
             let result = apply_patch_operation(&game_root, operation_id);
             match result
             {
-                Ok(applied) => report_patch_applied(&game_root, operation_id, json, applied),
+                Ok(applied) => report_patch_applied(
+                    &game_root,
+                    operation_id,
+                    OutputMode::from_json(json),
+                    applied,
+                ),
 
                 Err(err) =>
                 {

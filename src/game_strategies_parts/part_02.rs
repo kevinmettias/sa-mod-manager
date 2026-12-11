@@ -215,7 +215,10 @@ mod strategy_boundary_tests
         ("ui/actions_parts/part_05.rs", "ui/actions_parts/part_05.rs"),
     ];
 
-    /// Read a module's source and every file it pulls in with , so
+    /// How deep an `include!` chain the source scan follows.
+    const MAX_INCLUDE_DEPTH: usize = 8;
+
+    /// Read a module's source and every file it pulls in with `include!`, so
     /// the scan follows a module after it is split into parts.
     fn read_source_tree(root: &std::path::Path, relative: &str) -> String
     {
@@ -224,7 +227,7 @@ mod strategy_boundary_tests
 
     fn read_source_file(path: &std::path::Path, depth: usize) -> String
     {
-        if depth > 8
+        if depth > MAX_INCLUDE_DEPTH
         {
             return String::new();
         }
@@ -254,7 +257,8 @@ mod strategy_boundary_tests
                 continue;
             };
             let directory = path.parent().unwrap_or(std::path::Path::new("."));
-            combined.push_str(&read_source_file(&directory.join(child_name), depth + 1));
+            let included = read_source_file(&directory.join(child_name), depth + 1);
+            combined.push_str(&included);
         }
         return combined;
     }

@@ -1,11 +1,31 @@
+/// Whether the fetch button is being armed or confirmed.
+#[derive(Clone, Copy)]
+enum FetchConfirmation
+{
+    Arm,
+    Download,
+}
+
+impl FetchConfirmation
+{
+    fn is_armed(self) -> bool
+    {
+        return matches!(self, FetchConfirmation::Arm);
+    }
+}
+
 
 impl SanAndreasModUi
 {
 
     /// The two-click fetch confirmation: the first click arms the second.
-    fn confirm_dependency_fetch(&mut self, status: &DependencyStatus, confirming: bool)
+    fn confirm_dependency_fetch(
+        &mut self,
+        status: &DependencyStatus,
+        confirmation: FetchConfirmation,
+    )
     {
-        if !confirming
+        if confirmation.is_armed()
         {
             self.pending_fetch = Some(status.id.clone());
             self.status = format!("click Confirm fetch to download {}", status.name);

@@ -27,7 +27,17 @@ impl SanAndreasModUi
             .on_hover_text("Downloads only after a second click; HTTPS and SHA-256 verified")
             .clicked()
         {
-            self.confirm_dependency_fetch(status, confirming);
+            self.confirm_dependency_fetch(
+                status,
+                if confirming
+                {
+                    FetchConfirmation::Download
+                }
+                else
+                {
+                    FetchConfirmation::Arm
+                },
+            );
         }
     }
 }

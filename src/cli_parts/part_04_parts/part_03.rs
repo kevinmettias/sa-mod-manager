@@ -155,14 +155,14 @@ fn print_save_profile_record(record: &SaveProfileRecord) -> Result<(), AppError>
 }
 
 /// Print the current baseline difference, as JSON or a human list.
-fn print_baseline_diff(game_root: &Path, json: bool) -> Result<(), AppError>
+fn print_baseline_diff(game_root: &Path, json: OutputMode) -> Result<(), AppError>
 {
 
     let Some(diff) = diff_baseline(game_root)? else {
         println!("no baseline yet; run `baseline create`");
         return Ok(());
     };
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&diff)
             .map_err(|err| AppError::Tool(format!("serialize baseline diff: {err}")))?;
@@ -189,10 +189,10 @@ fn print_baseline_diff(game_root: &Path, json: bool) -> Result<(), AppError>
 }
 
 /// List the manager trash batches, as JSON or a human list.
-fn print_trash_list(game_root: &Path, json: bool) -> Result<(), AppError>
+fn print_trash_list(game_root: &Path, json: OutputMode) -> Result<(), AppError>
 {
     let batches = list_trash(game_root)?;
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&batches)
             .map_err(|err| AppError::Tool(format!("serialize trash: {err}")))?;
@@ -225,12 +225,12 @@ fn print_trash_list(game_root: &Path, json: bool) -> Result<(), AppError>
 fn restore_trash_command(
     game_root: &Path,
     batch: Option<String>,
-    force: bool,
+    force: ForceMode,
 ) -> Result<(), AppError>
 {
     let batch = batch.ok_or_else(|| usage_error("trash restore needs a batch name"))?;
     let _lock = acquire_run_lock(game_root)?;
-    let restored = restore_trash(game_root, &batch, ForceMode::from_force(force))?;
+    let restored = restore_trash(game_root, &batch, force)?;
     println!("restored {restored} item(s) from {batch}");
     return Ok(());
 }
@@ -238,10 +238,10 @@ fn restore_trash_command(
 fn empty_trash_command(
     game_root: &Path,
     days: Option<u64>,
-    confirmed: bool,
+    confirmed: Confirmation,
 ) -> Result<(), AppError>
 {
-    if !confirmed
+    if !confirmed.is_confirmed()
     {
         return Err(usage_error("trash empty is permanent; re-run with --yes"));
     }
@@ -422,7 +422,7 @@ fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("baseline: {} ({count} file(s))", path.display());
             Ok(())
         }
-        "diff" => print_baseline_diff(&game_root, json),
+        "diff" => print_baseline_diff(&game_root, OutputMode::from_json(json)),
 
         other => Err(usage_error(&format!(
             "unknown baseline subcommand `{other}`; expected create or diff"

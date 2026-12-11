@@ -70,7 +70,19 @@ fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
-        "list" => print_vortex_downloads(&game_root, json, include_extensions, vortex_game),
+        "list" => print_vortex_downloads(
+            &game_root,
+            OutputMode::from_json(json),
+            if include_extensions
+            {
+                ExtensionScope::Include
+            }
+            else
+            {
+                ExtensionScope::GameOnly
+            },
+            vortex_game,
+        ),
 
         "import" =>
         {
