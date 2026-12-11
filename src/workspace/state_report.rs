@@ -364,6 +364,16 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the state report under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 10;
+    const SAMPLE_MANUAL_STEPS: usize = 2;
+    const SAMPLE_OPTION_GROUPS: usize = 3;
+    const SAMPLE_PRIORITY: i32 = 50;
+    const SAMPLE_CONFLICTS: usize = 4;
+    const SAMPLE_DOCUMENTATION_CONFLICTS: usize = 2;
+    const SAMPLE_PATCH_TARGETS: usize = 2;
+    const SAMPLE_PATCH_OPERATIONS: usize = 5;
+
     #[test]
     fn non_sa_adapters_omit_sa_catalog_sections()
     {
@@ -395,14 +405,14 @@ mod tests
             mods: vec![StateMod {
                 id: "example".to_string(),
                 enabled: true,
-                load_order: 10,
+                load_order: SAMPLE_LOAD_ORDER,
                 targets: vec!["source -> modloader/example".to_string()],
                 package_metadata: Vec::new(),
-                manual_steps: 2,
-                option_groups: 3,
+                manual_steps: SAMPLE_MANUAL_STEPS,
+                option_groups: SAMPLE_OPTION_GROUPS,
                 readme_constraints: 1,
             }],
-            priorities: BTreeMap::from([("Example".to_string(), 50)]),
+            priorities: BTreeMap::from([("Example".to_string(), SAMPLE_PRIORITY)]),
             bootstrap_errors: 0,
             bootstrap_warnings: 1,
             latest_journal: None,
@@ -414,11 +424,11 @@ mod tests
             doctor_infos: 0,
             preflight_blockers: Vec::new(),
             preflight_warnings: Vec::new(),
-            conflicts: 4,
+            conflicts: SAMPLE_CONFLICTS,
             protected_conflicts: 1,
-            documentation_conflicts: 2,
-            patch_targets: 2,
-            patch_operations: 5,
+            documentation_conflicts: SAMPLE_DOCUMENTATION_CONFLICTS,
+            patch_targets: SAMPLE_PATCH_TARGETS,
+            patch_operations: SAMPLE_PATCH_OPERATIONS,
             dependencies: Vec::new(),
             baseline: None,
             trash_batches: 0,
