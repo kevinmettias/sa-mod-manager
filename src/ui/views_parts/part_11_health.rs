@@ -123,6 +123,419 @@ impl SanAndreasModUi
                 self.inspect_img_from_ui();
             }
         });
+        self.health_save_sets_panel(ui);
+        ui.collapsing("Completion gate", |ui| {
+            if ui
+                .button("Measure gate")
+                .on_hover_text(
+                    "Measure the review's completion rungs for the selected profile \
+                     (same as `report gate`)",
+                )
+                .clicked()
+            {
+                self.refresh_completion_gate();
+            }
+            let report = self.completion_gate.clone();
+            let Some(report) = report
+            else
+            {
+                ui.weak("Not measured for this profile yet.");
+                return;
+            };
+            ui.weak(format!(
+                "{} ok, {} attention, {} blocked, {} manual, {} unknown",
+                report.summary.ok,
+                report.summary.attention,
+                report.summary.blocked,
+                report.summary.manual,
+                report.summary.unknown
+            ));
+            if report.profile != self.selected_profile
+            {
+                ui.weak(format!(
+                    "Measured for {}; measure again for the selected profile.",
+                    report.profile
+                ));
+                return;
+            }
+            for item in &report.items
+            {
+                let warn = matches!(item.status.label(), "attention" | "blocked");
+                let text = format!("[{}] {}: {}", item.status.label(), item.id, item.detail);
+                if warn
+                {
+                    ui.colored_label(ui.visuals().warn_fg_color, text);
+                }
+                else
+                {
+                    ui.label(text);
+                }
+            }
+        });
+        ui.collapsing("Development links", |ui| {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
+                        .hint_text("target, e.g. modloader/MyMod")
+                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
+                );
+                if ui
+                    .button("Link folder…")
+                    .on_hover_text(
+                        "Register a working folder as an in-place package in this profile; edits \
+                         are copied on the next run",
+                    )
+                    .clicked()
+                {
+                    self.link_dev_folder_from_ui();
+                }
+            });
+            let profile = self.selected_profile.clone();
+            let packages =
+                collect_local_packages(&self.game_root(), &profile).unwrap_or_default();
+            if packages.is_empty()
+            {
+                ui.weak("No in-place/dev packages for this profile.");
+            }
+            for package in &packages
+            {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{} [{}] {} → {}",
+                        package.id,
+                        package.kind,
+                        package.source,
+                        package.target.as_deref().unwrap_or("(live folder)")
+                    ));
+                    if ui
+                        .small_button("Refresh baseline")
+                        .on_hover_text(
+                            "Re-record this folder's counts/fingerprints after a deploy",
+                        )
+                        .clicked()
+                    {
+                        self.refresh_dev_package_now(&package.id);
+                    }
+                    if ui
+                        .small_button("Unlink")
+                        .on_hover_text(
+                            "Remove from every profile; package/config go to trash, source is kept",
+                        )
+                        .clicked()
+                    {
+                        self.request_unlink_dev_package(&package.id);
+                    }
+                });
+                if let Some(drift) = &package.drift
+                {
+                    let total = drift.changed.len() + drift.added.len() + drift.removed.len();
+                    ui.weak(if total == 0
+                    {
+                        "files unchanged since link".to_string()
+                    }
+                    else
+                    {
+                        format!(
+                            "drift: {} changed, {} added, {} removed",
+                            drift.changed.len(),
+                            drift.added.len(),
+                            drift.removed.len()
+                        )
+                    });
+                }
+            }
+        });
+        self.health_update_status_panel(ui);
+        ui.collapsing("Update retention", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Keep versions per mod");
+                ui.add(egui::DragValue::new(&mut self.update_keep_versions).range(0..=50));
+                if ui
+                    .button("Check")
+                    .on_hover_text("Report what would be pruned; writes nothing")
+                    .clicked()
+                {
+                    self.prune_updates(true);
+                }
+                if ui
+                    .button("Prune to trash")
+                    .on_hover_text(
+                        "Move older captured versions and update plans/batches to the manager trash",
+                    )
+                    .clicked()
+                {
+                    self.prune_updates(false);
+                }
+            });
+            ui.weak(
+                "Pruning is reversible with `trash restore`; the current version of each mod is \
+                 always kept.",
+            );
+        });
+        if let Some(report) = &self.bootstrap_report
+        {
+            ui.collapsing("Bootstrap components", |ui| {
+                for check in &report.checks
+                {
+                    let status = if check.ok {
+                        "ok"
+                    } else if check.required {
+                        "MISSING"
+                    } else {
+                        "warn"
+                    };
+                    ui.monospace(format!("[{status}] {}: {}", check.label, check.detail));
+                }
+            });
+        }
+        // Body runs only while the section is open, so the catalog check is not
+        // repeated every frame.
+        ui.collapsing("Dependencies (SA catalog)", |ui| {
+            let is_sa = discover_install_at(&self.game_root())
+                .map(|install| install.adapter.has_sa_runtime_mechanics())
+                .unwrap_or(false);
+            if !is_sa
+            {
+                ui.weak("The dependency catalog covers GTA SA only.");
+                return;
+            }
+            for status in collect_dependency_status(&self.game_root())
+            {
+                let state = if status.found { "present" } else { "missing" };
+                let label = format!(
+                    "[{state}] {}{}",
+                    status.name,
+                    if status.optional { " (optional)" } else { "" }
+                );
+                ui.monospace(label);
+                if !status.found
+                {
+                    if status.has_source
+                    {
+                        let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
+                        let label = if confirming { "Confirm fetch" } else { "Fetch" };
+                        if ui.button(label).on_hover_text(
+                            "Downloads only after a second click; HTTPS and SHA-256 verified",
+                        ).clicked()
+                        {
+                            if confirming
+                            {
+                                self.pending_fetch = None;
+                                let game_root = self.game_root();
+                                match fetch_dependency(&game_root, &status.id, true, false, None, None)
+                                {
+                                    Ok(path) => {
+                                        self.last_error = None;
+                                        self.status = format!("fetched {}", path.display());
+                                    }
+                                    Err(err) => self.record_error(err),
+                                }
+                            }
+                            else
+                            {
+                                self.pending_fetch = Some(status.id.clone());
+                                self.status = format!(
+                                    "click Confirm fetch to download {}",
+                                    status.name
+                                );
+                            }
+                        }
+                    }
+                    else
+                    {
+                        ui.weak("no fetch source configured in the dependency catalog");
+                    }
+                }
+            }
+        });
+        ui.collapsing("Trash", |ui| {
+            if !self.trash_checked
+            {
+                self.refresh_trash();
+            }
+            ui.label(
+                "Removed mods, old journals/backups and stale ModLoader sections move to a \
+                 restorable trash batch instead of being deleted.",
+            );
+            ui.horizontal(|ui| {
+                if ui.button("Refresh").clicked()
+                {
+                    self.refresh_trash();
+                }
+                ui.checkbox(&mut self.force_trash_restore, "Replace files that exist now")
+                    .on_hover_text(
+                        "Without this, a restore refuses before moving anything when an original \
+                         path already exists.",
+                    );
+            });
+            if self.trash_batches.is_empty()
+            {
+                ui.weak("Trash is empty.");
+                return;
+            }
+            let mut restore: Option<String> = None;
+            for batch in self.trash_batches.iter().take(TRASH_VISIBLE_BATCHES)
+            {
+                ui.horizontal(|ui| {
+                    ui.monospace(&batch.name);
+                    ui.weak(format!(
+                        "{} item(s), {} — {}",
+                        batch.entries.len(),
+                        human_bytes(batch.bytes),
+                        human_datetime(batch.created_unix)
+                    ));
+                    if ui.small_button("restore").clicked()
+                    {
+                        restore = Some(batch.name.clone());
+                    }
+                });
+            }
+            if self.trash_batches.len() > TRASH_VISIBLE_BATCHES
+            {
+                ui.weak(format!(
+                    "{} more batch(es) not shown",
+                    self.trash_batches.len() - TRASH_VISIBLE_BATCHES
+                ));
+            }
+            if let Some(name) = restore
+            {
+                self.request_restore_trash(&name);
+            }
+            if ui
+                .button("Empty all trash")
+                .on_hover_text("Permanently delete every trash batch; cannot be undone")
+                .clicked()
+            {
+                self.request_empty_trash();
+            }
+        });
+        ui.collapsing("State backups", |ui| {
+            if !self.state_backups_checked
+            {
+                self.refresh_state_backups();
+            }
+            ui.label(
+                "Verified snapshots of profiles, mod configs, settings and metadata. Game files \
+                 and the mod library keep their own journals, trash, environment and version \
+                 backups.",
+            );
+            ui.weak(format!(
+                "Automatic snapshots: {}; keep {} (config: state_backup_mode/state_backup_keep)",
+                crate::settings::state_backup_mode(),
+                crate::settings::state_backup_keep()
+            ));
+            ui.horizontal(|ui| {
+                if ui.button("Create now").clicked()
+                {
+                    self.create_state_backup_now();
+                }
+                if ui.button("Refresh").clicked()
+                {
+                    self.refresh_state_backups();
+                }
+                if ui.button("Verify").clicked()
+                {
+                    self.verify_state_backup_selected();
+                }
+                if ui.button("Prune").clicked()
+                {
+                    self.prune_state_backups_now();
+                }
+            });
+            if self.state_backups.is_empty()
+            {
+                ui.weak("No state backups yet.");
+                return;
+            }
+            let mut restore: Option<String> = None;
+            for backup in self.state_backups.iter().take(20)
+            {
+                ui.horizontal(|ui| {
+                    let selected = self.state_backup_selected == backup.id;
+                    if ui.selectable_label(selected, &backup.id).clicked()
+                    {
+                        self.state_backup_selected = backup.id.clone();
+                    }
+                    ui.weak(format!(
+                        "{} file(s), {} — {}{}",
+                        backup.files,
+                        human_bytes(backup.bytes),
+                        backup.reason,
+                        if backup.in_progress { " [incomplete]" } else { "" }
+                    ));
+                    if ui.small_button("restore").clicked()
+                    {
+                        restore = Some(backup.id.clone());
+                    }
+                });
+                if let Some(error) = &backup.error
+                {
+                    ui.weak(format!("error: {error}"));
+                }
+            }
+            if let Some(id) = restore
+            {
+                self.request_restore_state_backup(&id);
+            }
+        });
+        let Some(report) = &self.doctor else {
+            ui.label("No doctor report yet.");
+            return;
+        };
+        ui.label(format!(
+            "{} error(s), {} warning(s), {} info(s)",
+            report.summary.errors, report.summary.warnings, report.summary.infos
+        ));
+        ui.label(format!("Profile: {}", report.profile));
+        if let Some(activated) = &report.activated_profile
+        {
+            ui.label(format!("Activated ModLoader profile: {activated}"));
+        }
+        ui.separator();
+        let mut shown = 0usize;
+        for finding in &report.findings
+        {
+            if finding.suppressed && !self.doctor_show_suppressed
+            {
+                continue;
+            }
+            shown += 1;
+            let title = format!("[{}] {}", finding.severity.label(), finding.title);
+            ui.collapsing(title, |ui| {
+                ui.label(&finding.detail);
+                for evidence in &finding.evidence
+                {
+                    ui.label(evidence);
+                }
+                if let Some(fix) = &finding.suggested_fix
+                {
+                    ui.colored_label(ui.visuals().warn_fg_color, fix);
+                }
+            });
+        }
+        if shown == 0
+        {
+            ui.label("No findings.");
+        }
+        ui.separator();
+        if let Some(journal) = &report.latest_journal
+        {
+            ui.label(format!("Latest journal: {journal}"));
+        }
+        if let Some(last_run) = &report.last_run
+        {
+            ui.label(format!(
+                "Last run: {} ({}, exit {:?}, {} ms)",
+                last_run.txid,
+                last_run.result,
+                last_run.exit_code,
+                last_run.duration_ms.unwrap_or(0)
+            ));
+        }
+    }
+
+    fn health_save_sets_panel(&mut self, ui: &mut egui::Ui)
+    {
         ui.collapsing("Save sets and sessions", |ui| {
             let sets = self.save_sets.clone();
             let sessions = self.save_sessions.clone();
@@ -523,127 +936,10 @@ impl SanAndreasModUi
                 }
             }
         });
-        ui.collapsing("Completion gate", |ui| {
-            if ui
-                .button("Measure gate")
-                .on_hover_text(
-                    "Measure the review's completion rungs for the selected profile \
-                     (same as `report gate`)",
-                )
-                .clicked()
-            {
-                self.refresh_completion_gate();
-            }
-            let report = self.completion_gate.clone();
-            let Some(report) = report
-            else
-            {
-                ui.weak("Not measured for this profile yet.");
-                return;
-            };
-            ui.weak(format!(
-                "{} ok, {} attention, {} blocked, {} manual, {} unknown",
-                report.summary.ok,
-                report.summary.attention,
-                report.summary.blocked,
-                report.summary.manual,
-                report.summary.unknown
-            ));
-            if report.profile != self.selected_profile
-            {
-                ui.weak(format!(
-                    "Measured for {}; measure again for the selected profile.",
-                    report.profile
-                ));
-                return;
-            }
-            for item in &report.items
-            {
-                let warn = matches!(item.status.label(), "attention" | "blocked");
-                let text = format!("[{}] {}: {}", item.status.label(), item.id, item.detail);
-                if warn
-                {
-                    ui.colored_label(ui.visuals().warn_fg_color, text);
-                }
-                else
-                {
-                    ui.label(text);
-                }
-            }
-        });
-        ui.collapsing("Development links", |ui| {
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
-                        .hint_text("target, e.g. modloader/MyMod")
-                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
-                );
-                if ui
-                    .button("Link folder…")
-                    .on_hover_text(
-                        "Register a working folder as an in-place package in this profile; edits \
-                         are copied on the next run",
-                    )
-                    .clicked()
-                {
-                    self.link_dev_folder_from_ui();
-                }
-            });
-            let profile = self.selected_profile.clone();
-            let packages =
-                collect_local_packages(&self.game_root(), &profile).unwrap_or_default();
-            if packages.is_empty()
-            {
-                ui.weak("No in-place/dev packages for this profile.");
-            }
-            for package in &packages
-            {
-                ui.horizontal(|ui| {
-                    ui.label(format!(
-                        "{} [{}] {} → {}",
-                        package.id,
-                        package.kind,
-                        package.source,
-                        package.target.as_deref().unwrap_or("(live folder)")
-                    ));
-                    if ui
-                        .small_button("Refresh baseline")
-                        .on_hover_text(
-                            "Re-record this folder's counts/fingerprints after a deploy",
-                        )
-                        .clicked()
-                    {
-                        self.refresh_dev_package_now(&package.id);
-                    }
-                    if ui
-                        .small_button("Unlink")
-                        .on_hover_text(
-                            "Remove from every profile; package/config go to trash, source is kept",
-                        )
-                        .clicked()
-                    {
-                        self.request_unlink_dev_package(&package.id);
-                    }
-                });
-                if let Some(drift) = &package.drift
-                {
-                    let total = drift.changed.len() + drift.added.len() + drift.removed.len();
-                    ui.weak(if total == 0
-                    {
-                        "files unchanged since link".to_string()
-                    }
-                    else
-                    {
-                        format!(
-                            "drift: {} changed, {} added, {} removed",
-                            drift.changed.len(),
-                            drift.added.len(),
-                            drift.removed.len()
-                        )
-                    });
-                }
-            }
-        });
+    }
+
+    fn health_update_status_panel(&mut self, ui: &mut egui::Ui)
+    {
         ui.collapsing("Update status (library)", |ui| {
             ui.horizontal(|ui| {
                 if ui
@@ -863,291 +1159,5 @@ impl SanAndreasModUi
                 }
             }
         });
-        ui.collapsing("Update retention", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Keep versions per mod");
-                ui.add(egui::DragValue::new(&mut self.update_keep_versions).range(0..=50));
-                if ui
-                    .button("Check")
-                    .on_hover_text("Report what would be pruned; writes nothing")
-                    .clicked()
-                {
-                    self.prune_updates(true);
-                }
-                if ui
-                    .button("Prune to trash")
-                    .on_hover_text(
-                        "Move older captured versions and update plans/batches to the manager trash",
-                    )
-                    .clicked()
-                {
-                    self.prune_updates(false);
-                }
-            });
-            ui.weak(
-                "Pruning is reversible with `trash restore`; the current version of each mod is \
-                 always kept.",
-            );
-        });
-        if let Some(report) = &self.bootstrap_report
-        {
-            ui.collapsing("Bootstrap components", |ui| {
-                for check in &report.checks
-                {
-                    let status = if check.ok {
-                        "ok"
-                    } else if check.required {
-                        "MISSING"
-                    } else {
-                        "warn"
-                    };
-                    ui.monospace(format!("[{status}] {}: {}", check.label, check.detail));
-                }
-            });
-        }
-        // Body runs only while the section is open, so the catalog check is not
-        // repeated every frame.
-        ui.collapsing("Dependencies (SA catalog)", |ui| {
-            let is_sa = discover_install_at(&self.game_root())
-                .map(|install| install.adapter.has_sa_runtime_mechanics())
-                .unwrap_or(false);
-            if !is_sa
-            {
-                ui.weak("The dependency catalog covers GTA SA only.");
-                return;
-            }
-            for status in collect_dependency_status(&self.game_root())
-            {
-                let state = if status.found { "present" } else { "missing" };
-                let label = format!(
-                    "[{state}] {}{}",
-                    status.name,
-                    if status.optional { " (optional)" } else { "" }
-                );
-                ui.monospace(label);
-                if !status.found
-                {
-                    if status.has_source
-                    {
-                        let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
-                        let label = if confirming { "Confirm fetch" } else { "Fetch" };
-                        if ui.button(label).on_hover_text(
-                            "Downloads only after a second click; HTTPS and SHA-256 verified",
-                        ).clicked()
-                        {
-                            if confirming
-                            {
-                                self.pending_fetch = None;
-                                let game_root = self.game_root();
-                                match fetch_dependency(&game_root, &status.id, true, false, None, None)
-                                {
-                                    Ok(path) => {
-                                        self.last_error = None;
-                                        self.status = format!("fetched {}", path.display());
-                                    }
-                                    Err(err) => self.record_error(err),
-                                }
-                            }
-                            else
-                            {
-                                self.pending_fetch = Some(status.id.clone());
-                                self.status = format!(
-                                    "click Confirm fetch to download {}",
-                                    status.name
-                                );
-                            }
-                        }
-                    }
-                    else
-                    {
-                        ui.weak("no fetch source configured in the dependency catalog");
-                    }
-                }
-            }
-        });
-        ui.collapsing("Trash", |ui| {
-            if !self.trash_checked
-            {
-                self.refresh_trash();
-            }
-            ui.label(
-                "Removed mods, old journals/backups and stale ModLoader sections move to a \
-                 restorable trash batch instead of being deleted.",
-            );
-            ui.horizontal(|ui| {
-                if ui.button("Refresh").clicked()
-                {
-                    self.refresh_trash();
-                }
-                ui.checkbox(&mut self.force_trash_restore, "Replace files that exist now")
-                    .on_hover_text(
-                        "Without this, a restore refuses before moving anything when an original \
-                         path already exists.",
-                    );
-            });
-            if self.trash_batches.is_empty()
-            {
-                ui.weak("Trash is empty.");
-                return;
-            }
-            let mut restore: Option<String> = None;
-            for batch in self.trash_batches.iter().take(TRASH_VISIBLE_BATCHES)
-            {
-                ui.horizontal(|ui| {
-                    ui.monospace(&batch.name);
-                    ui.weak(format!(
-                        "{} item(s), {} — {}",
-                        batch.entries.len(),
-                        human_bytes(batch.bytes),
-                        human_datetime(batch.created_unix)
-                    ));
-                    if ui.small_button("restore").clicked()
-                    {
-                        restore = Some(batch.name.clone());
-                    }
-                });
-            }
-            if self.trash_batches.len() > TRASH_VISIBLE_BATCHES
-            {
-                ui.weak(format!(
-                    "{} more batch(es) not shown",
-                    self.trash_batches.len() - TRASH_VISIBLE_BATCHES
-                ));
-            }
-            if let Some(name) = restore
-            {
-                self.request_restore_trash(&name);
-            }
-            if ui
-                .button("Empty all trash")
-                .on_hover_text("Permanently delete every trash batch; cannot be undone")
-                .clicked()
-            {
-                self.request_empty_trash();
-            }
-        });
-        ui.collapsing("State backups", |ui| {
-            if !self.state_backups_checked
-            {
-                self.refresh_state_backups();
-            }
-            ui.label(
-                "Verified snapshots of profiles, mod configs, settings and metadata. Game files \
-                 and the mod library keep their own journals, trash, environment and version \
-                 backups.",
-            );
-            ui.weak(format!(
-                "Automatic snapshots: {}; keep {} (config: state_backup_mode/state_backup_keep)",
-                crate::settings::state_backup_mode(),
-                crate::settings::state_backup_keep()
-            ));
-            ui.horizontal(|ui| {
-                if ui.button("Create now").clicked()
-                {
-                    self.create_state_backup_now();
-                }
-                if ui.button("Refresh").clicked()
-                {
-                    self.refresh_state_backups();
-                }
-                if ui.button("Verify").clicked()
-                {
-                    self.verify_state_backup_selected();
-                }
-                if ui.button("Prune").clicked()
-                {
-                    self.prune_state_backups_now();
-                }
-            });
-            if self.state_backups.is_empty()
-            {
-                ui.weak("No state backups yet.");
-                return;
-            }
-            let mut restore: Option<String> = None;
-            for backup in self.state_backups.iter().take(20)
-            {
-                ui.horizontal(|ui| {
-                    let selected = self.state_backup_selected == backup.id;
-                    if ui.selectable_label(selected, &backup.id).clicked()
-                    {
-                        self.state_backup_selected = backup.id.clone();
-                    }
-                    ui.weak(format!(
-                        "{} file(s), {} — {}{}",
-                        backup.files,
-                        human_bytes(backup.bytes),
-                        backup.reason,
-                        if backup.in_progress { " [incomplete]" } else { "" }
-                    ));
-                    if ui.small_button("restore").clicked()
-                    {
-                        restore = Some(backup.id.clone());
-                    }
-                });
-                if let Some(error) = &backup.error
-                {
-                    ui.weak(format!("error: {error}"));
-                }
-            }
-            if let Some(id) = restore
-            {
-                self.request_restore_state_backup(&id);
-            }
-        });
-        let Some(report) = &self.doctor else {
-            ui.label("No doctor report yet.");
-            return;
-        };
-        ui.label(format!(
-            "{} error(s), {} warning(s), {} info(s)",
-            report.summary.errors, report.summary.warnings, report.summary.infos
-        ));
-        ui.label(format!("Profile: {}", report.profile));
-        if let Some(activated) = &report.activated_profile
-        {
-            ui.label(format!("Activated ModLoader profile: {activated}"));
-        }
-        ui.separator();
-        let mut shown = 0usize;
-        for finding in &report.findings
-        {
-            if finding.suppressed && !self.doctor_show_suppressed
-            {
-                continue;
-            }
-            shown += 1;
-            let title = format!("[{}] {}", finding.severity.label(), finding.title);
-            ui.collapsing(title, |ui| {
-                ui.label(&finding.detail);
-                for evidence in &finding.evidence
-                {
-                    ui.label(evidence);
-                }
-                if let Some(fix) = &finding.suggested_fix
-                {
-                    ui.colored_label(ui.visuals().warn_fg_color, fix);
-                }
-            });
-        }
-        if shown == 0
-        {
-            ui.label("No findings.");
-        }
-        ui.separator();
-        if let Some(journal) = &report.latest_journal
-        {
-            ui.label(format!("Latest journal: {journal}"));
-        }
-        if let Some(last_run) = &report.last_run
-        {
-            ui.label(format!(
-                "Last run: {} ({}, exit {:?}, {} ms)",
-                last_run.txid,
-                last_run.result,
-                last_run.exit_code,
-                last_run.duration_ms.unwrap_or(0)
-            ));
-        }
     }
 }
