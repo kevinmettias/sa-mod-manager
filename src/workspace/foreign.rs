@@ -2,7 +2,7 @@
 #[cfg(test)]
 const SAMPLE_TWO: usize = 2;
 use crate::prelude::{
-    AppError, PackageMetadata, analyze_package, load_profile_for_edit, read_mod_config_json,
+    AppError, DryRun, PackageMetadata, analyze_package, load_profile_for_edit, read_mod_config_json,
     write_profile_json,
 };
 use crate::workspace::{MatchableMod, match_mods, matchable_for};
@@ -98,9 +98,10 @@ pub(crate) fn activate_profile_from_foreign(
     game_root: &Path,
     profile_name: &str,
     installed_path: &Path,
-    apply: bool,
+    apply: DryRun,
 ) -> Result<ForeignActivationReport, AppError>
 {
+    let apply = !apply.is_check();
     let foreign_mods = read_installed_ini(installed_path)?;
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
     let matchable: Vec<MatchableMod> = profile

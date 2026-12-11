@@ -1,5 +1,5 @@
 ﻿use crate::prelude::{
-    AppError, BTreeMap, Path, PathBuf, Serialize, collect_files_recursive, destination_is_identical,
+    AppError, BTreeMap, Path, PathBuf, RootShape, Serialize, collect_files_recursive, destination_is_identical,
     effective_install_roots, install_root_destination, is_runtime_layer_file, path_from_package_root,
     read_mod_config_json,
 };
@@ -140,7 +140,7 @@ fn planned_bootstrap_destination(target: BootstrapTarget<'_>) -> (PathBuf, Strin
     if !runtime_file
     {
         return (
-            install_root_destination(file, source, target_root, single_file),
+            install_root_destination(file, source, target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree }),
             "bootstrap root".to_string(),
         );
     }

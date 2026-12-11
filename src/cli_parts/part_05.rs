@@ -3479,7 +3479,18 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "end" => {
-            let ended = end_save_session(&game_root, session_id.as_deref(), keep_live)?;
+            let ended = end_save_session(
+                &game_root,
+                session_id.as_deref(),
+                if keep_live
+                {
+                    LiveSaves::Keep
+                }
+                else
+                {
+                    LiveSaves::Restore
+                },
+            )?;
             if json
             {
                 print_json_report(&ended)?;

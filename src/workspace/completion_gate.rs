@@ -1279,7 +1279,9 @@ mod tests
     const SAMPLE_ITEM_COUNT: usize = 14;
     const SAMPLE_MANUAL_COUNT: usize = 3;
     const SAMPLE_ENTRY_COUNT: usize = 7;
-    use crate::prelude::{ProfileJson, ProfileModEntry, record_deploy_event, write_profile_json};
+    use crate::prelude::{
+        ProfileJson, ProfileModActivation, ProfileModEntry, record_deploy_event, write_profile_json,
+    };
     use std::collections::BTreeMap;
     use std::env;
     use std::fs;
@@ -1316,7 +1318,7 @@ mod tests
         collect_online_item(&root, "p", &mut items).expect("collect");
         assert_eq!(items[0].status, GateStatus::Attention);
         assert!(items[0].detail.contains("not acknowledged"));
-        crate::prelude::set_profile_online_risk_acknowledged(&root, "p", true)
+        crate::prelude::set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled)
             .expect("acknowledge");
         let mut items = Vec::new();
         collect_online_item(&root, "p", &mut items).expect("collect");

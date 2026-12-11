@@ -1250,19 +1250,36 @@ pub(crate) fn run_managed_save_session<T>(
     let game_root = request.game_root;
     let session = begin_save_session(request)?;
     let run_result = run(&session.session_id);
-    let ended = end_save_session(game_root, Some(&session.session_id), false);
+    let ended = end_save_session(game_root, Some(&session.session_id), LiveSaves::Restore);
     return Ok(ManagedRunOutcome {
         run: run_result,
         ended,
     });
 }
 
+/// Whether ending a session leaves the live saves in place or restores them.
+#[derive(Clone, Copy)]
+pub(crate) enum LiveSaves
+{
+    Keep,
+    Restore,
+}
+
+impl LiveSaves
+{
+    fn keeps(self) -> bool
+    {
+        return matches!(self, LiveSaves::Keep);
+    }
+}
+
 pub(crate) fn end_save_session(
     game_root: &Path,
     session_id: Option<&str>,
-    keep_live: bool,
+    live: LiveSaves,
 ) -> Result<SaveSessionEnd, AppError>
 {
+    let keep_live = live.keeps();
     let session_id = match session_id
     {
         Some(id) => id.to_string(),
@@ -1754,7 +1771,7 @@ mod tests
         fs::write(live.join("GTASAsf1.b"), b"progress").expect("game progress");
         record_session_game_exit(&root, &session.session_id, Some(0));
 
-        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         assert!(ended.live_restored);
         assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
         let diff = ended.save_diff.expect("session diff");
@@ -1862,7 +1879,7 @@ mod tests
             .revisions
             .iter()
             .any(|revision| revision.source == "external"));
-        end_save_session(&root, Some(&session.session_id), false).expect("end");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2047,7 +2064,7 @@ mod tests
             allow_cloud: true,
         })
         .expect("begin");
-        end_save_session(&root, Some(&session.session_id), false).expect("end");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
 
         let unchanged = preflight_save_session(SessionPreflight {
         game_root: &root,
@@ -2117,7 +2134,7 @@ mod tests
         // The game progresses in both roots.
         fs::write(live.join("GTASAsf1.b"), b"main-progress").expect("main");
         fs::write(episodes.join("SLOT1.b"), b"episode-progress").expect("episode");
-        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         assert!(ended.live_restored);
         // Both roots are restored to the pre-session state.
         assert_eq!(fs::read(live.join("GTASAsf1.b")).expect("read"), b"pre");
@@ -2305,7 +2322,7 @@ mod tests
             super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS),
         )
         .expect("progress save");
-        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         let diff = ended.save_diff.expect("session diff");
         assert_eq!(
             diff.from_save.as_ref().and_then(|save| save.money),
@@ -2345,7 +2362,7 @@ mod tests
         .expect("begin");
         record_session_game_pid(&root, &session.session_id, std::process::id())
             .expect("record live pid");
-        let error = end_save_session(&root, Some(&session.session_id), false)
+        let error = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore)
             .expect_err("ending must not touch saves while the game runs");
         assert!(
             format!("{error}").contains("still running"),
@@ -2527,7 +2544,7 @@ mod tests
         record.state = "prepared".to_string();
         write_session(&root, &record).expect("write prepared");
 
-        let refused = end_save_session(&root, Some(&session.session_id), false);
+        let refused = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore);
         assert!(
             refused.as_ref().is_err_and(|err| err.to_string().contains("recover")),
             "end refuses and names recover: {:?}",
@@ -2576,7 +2593,7 @@ mod tests
             make_active: true,
             options: CaptureOptions::default(),
         }).expect("rev2");
-        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         let index = read_save_set_index(&root, "main").expect("index");
         let captured = index
             .revisions
@@ -2735,7 +2752,7 @@ mod tests
         .expect("begin");
         let lock_path = root_lock_path(&root_lock_directory(&root), &live);
         assert!(lock_path.is_file(), "begin holds the root lock");
-        end_save_session(&root, Some(&session.session_id), false).expect("end");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         assert!(!lock_path.is_file(), "end releases the root lock");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -2818,7 +2835,7 @@ mod tests
         })
         .expect_err("second session");
         assert!(format!("{error}").contains("active"));
-        end_save_session(&root, Some(&first.session_id), false).expect("end first");
+        end_save_session(&root, Some(&first.session_id), LiveSaves::Restore).expect("end first");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2846,7 +2863,7 @@ mod tests
         // Simulate a lost pre-session snapshot file.
         let pre = pre_root_directory(&root, &session.session_id, 0);
         fs::remove_file(pre.join("GTASAsf1.b")).expect("remove pre snapshot");
-        let error = end_save_session(&root, Some(&session.session_id), false)
+        let error = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore)
             .expect_err("restore failure");
         assert!(format!("{error}").contains("restored"));
         let stored = read_session(&root, &session.session_id).expect("session");
@@ -2885,7 +2902,7 @@ mod tests
         })
         .expect("first");
         let first_hash = first.revisions.configuration.clone().expect("hash");
-        end_save_session(&root, Some(&first.session_id), false).expect("end");
+        end_save_session(&root, Some(&first.session_id), LiveSaves::Restore).expect("end");
 
         fs::write(
             &profile_path,
@@ -2906,7 +2923,7 @@ mod tests
         .expect("second");
         let second_hash = second.revisions.configuration.clone().expect("hash");
         assert_ne!(first_hash, second_hash);
-        end_save_session(&root, Some(&second.session_id), false).expect("end second");
+        end_save_session(&root, Some(&second.session_id), LiveSaves::Restore).expect("end second");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2996,7 +3013,7 @@ mod tests
         // The game deletes one save and writes a new one during the session.
         fs::remove_file(live.join("GTASAsf1.b")).expect("delete");
         fs::write(live.join("GTASAsf3.b"), b"new").expect("new");
-        let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
         assert!(ended.live_restored);
 
         let index = read_save_set_index(&root, "main").expect("index");
@@ -3098,7 +3115,7 @@ mod tests
             allow_cloud: true,
         })
         .expect("begin");
-        end_save_session(&root, Some(&session.session_id), false).expect("end");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Restore).expect("end");
 
         let same =
             preflight_save_session(SessionPreflight {

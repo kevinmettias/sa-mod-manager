@@ -74,7 +74,7 @@ fn record_plan_placements(
     } = scope;
     for file in files
     {
-        let destination = install_root_destination(file, source, target_root, single_file);
+        let destination = install_root_destination(file, source, target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
         plan.placements.push(RunPlanPlacement {
             mod_id: mod_id.to_string(),
             source: file.clone(),
@@ -157,9 +157,24 @@ fn source_files_for_preview(
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
 /// files claimed by more than one root (later load order wins).
+/// What detail a run preview computes beyond the planned operations.
+#[derive(Clone, Copy)]
+pub(crate) struct PlanDetail
+{
+    pub(crate) check_identical: bool,
+    pub(crate) include_runtime: bool,
+}
+
 pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<RunPlan, AppError>
 {
-    return collect_run_plan_with_identity(game_root, profile_name, false);
+    return collect_run_plan_with_identity(
+        game_root,
+        profile_name,
+        PlanDetail {
+            check_identical: false,
+            include_runtime: false,
+        },
+    );
 }
 
 /// The same preview, optionally hashing each destination to report what the
@@ -167,10 +182,10 @@ pub(crate) fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<R
 pub(crate) fn collect_run_plan_with_identity(
     game_root: &Path,
     profile_name: &str,
-    check_identical: bool,
+    detail: PlanDetail,
 ) -> Result<RunPlan, AppError>
 {
-    return collect_run_plan_with_options(game_root, profile_name, check_identical, false);
+    return collect_run_plan_with_options(game_root, profile_name, detail);
 }
 
 /// The same preview with runtime-layer files included: a loader proxy DLL or
@@ -181,16 +196,24 @@ pub(crate) fn collect_run_plan_including_runtime(
     profile_name: &str,
 ) -> Result<RunPlan, AppError>
 {
-    return collect_run_plan_with_options(game_root, profile_name, false, true);
+    return collect_run_plan_with_options(
+        game_root,
+        profile_name,
+        PlanDetail {
+            check_identical: false,
+            include_runtime: true,
+        },
+    );
 }
 
 fn collect_run_plan_with_options(
     game_root: &Path,
     profile_name: &str,
-    check_identical: bool,
-    include_runtime: bool,
+    detail: PlanDetail,
 ) -> Result<RunPlan, AppError>
 {
+    let check_identical = detail.check_identical;
+    let include_runtime = detail.include_runtime;
     let path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
@@ -313,9 +336,9 @@ fn collect_run_plan_with_options(
             else
             {
                 planned_files.retain(|file| {
-                    let relative = install_root_relative(file, &source, single_file);
+                    let relative = install_root_relative(file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree });
                     let destination =
-                        install_root_destination(file, &source, &target_root, single_file);
+                        install_root_destination(file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
                     if is_runtime_layer_file(file) && !include_runtime
                     {
                         plan.files.runtime += 1;
@@ -425,12 +448,7 @@ fn classify_plan_destinations(
     let mut remaining = Vec::with_capacity(files.len());
     for file in files
     {
-        let destination = install_root_destination(
-            &file,
-            check.source,
-            check.target_root,
-            check.single_file,
-        );
+        let destination = install_root_destination(&file, check.source, check.target_root, if check.single_file { RootShape::SingleFile } else { RootShape::Tree });
         if destination_is_identical(&file, &destination, check.game_root).unwrap_or(false)
         {
             plan.files.identical += 1;
@@ -767,7 +785,14 @@ mod tests
         assert_eq!(plain.files.existing, 0);
 
         let checked =
-            collect_run_plan_with_identity(&root, "p", true).expect("identity plan");
+            collect_run_plan_with_identity(
+                &root,
+                "p",
+                PlanDetail {
+                    check_identical: true,
+                    include_runtime: false,
+                },
+            ).expect("identity plan");
         assert_eq!(checked.files.identical, 1, "same.txt is skipped by a run");
         assert_eq!(checked.files.existing, 1, "changed.txt replaces existing bytes");
         assert_eq!(checked.files.total, SAMPLE_TWO, "the identical file is not a copy");

@@ -282,7 +282,7 @@ pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
     UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
     build_update_plan, UpdatePlanRequest, UpdateApplyRequest,
-    list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
+    Redeployment, list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
 };
 pub(crate) use operation::{
     apply_patch_operation, authorize_operation, begin_operation_execution,
@@ -353,7 +353,7 @@ pub(crate) use runtime_bridge::{
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
-    begin_save_session, end_save_session, list_sessions, preflight_save_session,
+    LiveSaves, begin_save_session, end_save_session, list_sessions, preflight_save_session,
     SessionPreflight,
     recover_save_sessions, record_session_game_exit, record_session_game_pid,
     run_managed_save_session,
@@ -384,7 +384,7 @@ pub(crate) use scan::scan_roots;
 pub(crate) use separators::{Separator, read_separators, write_separators};
 pub(crate) use state::{ensure_state, init_state};
 pub(crate) use run_plan::{
-    collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
+    PlanDetail, collect_run_plan, collect_run_plan_including_runtime, collect_run_plan_with_identity,
 };
 pub(crate) use rules::priority_constraints;
 pub(crate) use provenance::{collect_provenance_report, render_provenance_markdown};

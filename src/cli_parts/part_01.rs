@@ -1418,7 +1418,14 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let plan = collect_run_plan_with_identity(&game_root, &profile, check_identical)?;
+    let plan = collect_run_plan_with_identity(
+        &game_root,
+        &profile,
+        PlanDetail {
+            check_identical,
+            include_runtime: false,
+        },
+    )?;
     if json
     {
         let text = serde_json::to_string_pretty(&plan)

@@ -491,7 +491,14 @@ fn handle_profile_online_command(arguments: Vec<String>) -> Result<(), AppError>
         set_profile_online_risk_acknowledged(
             &game_root,
             &safe_name(&profile),
-            policy == OnlinePolicy::Online,
+            if policy == OnlinePolicy::Online
+            {
+                ProfileModActivation::Enabled
+            }
+            else
+            {
+                ProfileModActivation::Disabled
+            },
         )?;
     }
     return Ok(());
@@ -1266,7 +1273,19 @@ fn foreign_apply_command(request: ForeignApplyRequest) -> Result<(), AppError>
     let profile = request
         .profile
         .unwrap_or_else(|| read_active_profile(&game_root));
-    let report = activate_profile_from_foreign(&game_root, &profile, &request.path, request.apply)?;
+    let report = activate_profile_from_foreign(
+        &game_root,
+        &profile,
+        &request.path,
+        if request.apply
+        {
+            DryRun::Apply
+        }
+        else
+        {
+            DryRun::Check
+        },
+    )?;
     return foreign_apply_report(&report, OutputMode::from_json(request.json));
 }
 

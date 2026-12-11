@@ -5,6 +5,21 @@ const PROGRESS_BAR_WIDTH: f32 = 120.0;
 /// rest; a 160-file profile can have dozens of distinct pairs.
 const CONFLICT_PAIR_ROWS_SHOWN: usize = 20;
 
+/// Whether a provider row already has a recorded choice.
+enum ChoiceDecision
+{
+    Recorded,
+    Pending,
+}
+
+impl ChoiceDecision
+{
+    fn is_recorded(self) -> bool
+    {
+        return matches!(self, ChoiceDecision::Recorded);
+    }
+}
+
 impl SanAndreasModUi
 {
     /// The left filters column (MO2's Categories/filters pane): narrows the mod
@@ -381,7 +396,14 @@ impl SanAndreasModUi
                         Self::clear_choice_button(
                             ui,
                             &collision.target,
-                            collision.chosen.is_some(),
+                            if collision.chosen.is_some()
+                            {
+                                ChoiceDecision::Recorded
+                            }
+                            else
+                            {
+                                ChoiceDecision::Pending
+                            },
                             &mut clear_choice,
                         );
                     }
@@ -413,7 +435,14 @@ impl SanAndreasModUi
                         Self::clear_choice_button(
                             ui,
                             &collision.target,
-                            collision.chosen.is_some(),
+                            if collision.chosen.is_some()
+                            {
+                                ChoiceDecision::Recorded
+                            }
+                            else
+                            {
+                                ChoiceDecision::Pending
+                            },
                             &mut clear_choice,
                         );
                     }
@@ -502,11 +531,11 @@ impl SanAndreasModUi
     fn clear_choice_button(
         ui: &mut egui::Ui,
         target: &str,
-        decided: bool,
+        decision: ChoiceDecision,
         clear: &mut Option<String>,
     )
     {
-        if !decided
+        if !decision.is_recorded()
         {
             return;
         }
@@ -887,7 +916,17 @@ impl SanAndreasModUi
         }
         else if let Some(inherit) = decision
         {
-            self.resolve_vault_choice(ctx, inherit);
+            self.resolve_vault_choice(
+                ctx,
+                if inherit
+                {
+                    crate::ui::actions::VaultStart::InheritLive
+                }
+                else
+                {
+                    crate::ui::actions::VaultStart::Empty
+                },
+            );
         }
     }
 

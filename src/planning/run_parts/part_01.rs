@@ -823,11 +823,11 @@ fn root_winner_destinations(
         {
             continue;
         }
-        if should_skip_file(skip_files, &install_root_relative(&file, &source, single_file))
+        if should_skip_file(skip_files, &install_root_relative(&file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree }))
         {
             continue;
         }
-        let destination = install_root_destination(&file, &source, &target_root, single_file);
+        let destination = install_root_destination(&file, &source, &target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
         destinations.insert(winner_destination_key(&destination, game_root));
     }
     return destinations;

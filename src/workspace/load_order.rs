@@ -760,20 +760,36 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
     return ReadmeOrderEdges { constraints, reports };
 }
 
+/// Which side of a readme ordering statement the entry takes.
+#[derive(Clone, Copy)]
+enum RelativeOrder
+{
+    EntryAfter,
+    EntryBefore,
+}
+
+impl RelativeOrder
+{
+    fn entry_loads_after(self) -> bool
+    {
+        return matches!(self, RelativeOrder::EntryAfter);
+    }
+}
+
 /// `after` means the named mod loads first; `before` means this mod does.
-fn readme_order_direction(kind: &str) -> Option<bool>
+fn readme_order_direction(kind: &str) -> Option<RelativeOrder>
 {
     return match kind
     {
-        "after" => Some(true),
-        "before" => Some(false),
+        "after" => Some(RelativeOrder::EntryAfter),
+        "before" => Some(RelativeOrder::EntryBefore),
         _ => None,
     };
 }
 
-fn readme_order_pair(entry_id: &str, other: &str, entry_loads_after: bool) -> Oriented
+fn readme_order_pair(entry_id: &str, other: &str, order: RelativeOrder) -> Oriented
 {
-    if entry_loads_after
+    if order.entry_loads_after()
     {
         return Oriented { before: other.to_string(), after: entry_id.to_string() };
     }

@@ -24,9 +24,9 @@ type SharedJournal<'journal_file> = Mutex<&'journal_file mut fs::File>;
 /// mirrors the file's relative path, while a single-file root keeps its file
 /// name in the target directory. `single_file` is decided once per root so the
 /// copy hot loop does not re-stat the source for every file.
-pub(crate) fn install_root_relative(file: &Path, source: &Path, single_file: bool) -> PathBuf
+pub(crate) fn install_root_relative(file: &Path, source: &Path, shape: RootShape) -> PathBuf
 {
-    if single_file
+    if shape.is_single_file()
     {
         return file.file_name().map(PathBuf::from).unwrap_or_default();
     }
@@ -37,7 +37,7 @@ pub(crate) fn install_root_destination(
     file: &Path,
     source: &Path,
     target_root: &Path,
-    single_file: bool,
+    single_file: RootShape,
 ) -> PathBuf
 {
     return target_root.join(install_root_relative(file, source, single_file));
@@ -181,7 +181,7 @@ fn apply_single_file_with_journal(
             source_abs.display()
         ))
     })?;
-    let dest = install_root_destination(source_abs, source_abs, target_root, true);
+    let dest = install_root_destination(source_abs, source_abs, target_root, RootShape::SingleFile);
     if let Some(kind) = protected_file_kind(source_abs, context.game_root)
     {
         writeln!(
@@ -754,7 +754,7 @@ fn write_and_hash(content: &[u8], dest: &Path) -> Result<String, AppError>
 
 fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> Result<(), AppError>
 {
-    let relative_path = install_root_relative(file, context.source_abs, false);
+    let relative_path = install_root_relative(file, context.source_abs, RootShape::Tree);
     // The destination directory was created and validated by
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.

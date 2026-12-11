@@ -10,6 +10,21 @@ struct ManagedLaunchTarget
     native: Option<NativeLaunchSettings>,
 }
 
+/// Whether a first-use vault copies the live saves or starts empty.
+pub(crate) enum VaultStart
+{
+    InheritLive,
+    Empty,
+}
+
+impl VaultStart
+{
+    fn inherits_live(self) -> bool
+    {
+        return matches!(self, VaultStart::InheritLive);
+    }
+}
+
 /// Record the outcome of a managed native run. A blocking managed launch does
 /// not populate `game_child`, so the worker writes the outcome before cleanup.
 fn record_native_run_outcome(
@@ -640,7 +655,7 @@ impl SanAndreasModUi
     pub(super) fn rollback_update_batch_now(&mut self, batch_id: &str)
     {
         let game_root = self.game_root();
-        match rollback_update_batch(&game_root, batch_id, true)
+        match rollback_update_batch(&game_root, batch_id, Redeployment::Redeploy)
         {
             Ok(report) =>
             {
@@ -1685,14 +1700,15 @@ impl SanAndreasModUi
     }
 
     /// Resolve a first-use vault choice and start the managed launch.
-    /// `inherit_live` captures the current live saves as revision 1; otherwise
-    /// the vault starts empty.
+    /// `VaultStart::InheritLive` captures the current live saves as revision 1;
+    /// otherwise the vault starts empty.
     pub(super) fn resolve_vault_choice(
         &mut self,
         ctx: &egui::Context,
-        inherit_live: bool,
+        start: VaultStart,
     )
     {
+        let inherit_live = start.inherits_live();
         let Some(choice) = self.pending_vault_choice.take() else {
             return;
         };

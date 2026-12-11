@@ -71,3 +71,19 @@ impl Activation
         return matches!(self, Activation::Activate);
     }
 }
+
+/// Whether an install root maps one file or a whole tree.
+#[derive(Clone, Copy)]
+pub(crate) enum RootShape
+{
+    SingleFile,
+    Tree,
+}
+
+impl RootShape
+{
+    pub(crate) fn is_single_file(self) -> bool
+    {
+        return matches!(self, RootShape::SingleFile);
+    }
+}

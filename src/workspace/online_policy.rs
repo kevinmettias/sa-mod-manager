@@ -1,4 +1,5 @@
 use crate::prelude::{
+    ProfileModActivation,
     AppError, Deserialize, GameAdapterId, Serialize, discover_install_at,
     load_profile_for_edit, read_profile_json, state_directory, write_profile_json,
 };
@@ -92,9 +93,10 @@ pub(crate) fn profile_online_risk_acknowledged(
 pub(crate) fn set_profile_online_risk_acknowledged(
     game_root: &Path,
     profile_name: &str,
-    acknowledged: bool,
+    acknowledged: ProfileModActivation,
 ) -> Result<(), AppError>
 {
+    let acknowledged = acknowledged.is_enabled();
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
     if acknowledged
     {
@@ -272,9 +274,32 @@ pub(crate) fn online_launch_gate(
     return resolve_offline_arguments(
         profile_name,
         adapter,
-        adapter.has_online_services(),
+        if adapter.has_online_services()
+        {
+            OnlineServices::Present
+        }
+        else
+        {
+            OnlineServices::Absent
+        },
         adapter.verified_offline_launch_arguments(),
     );
+}
+
+/// Whether the adapter's game connects to online services.
+#[derive(Clone, Copy)]
+pub(crate) enum OnlineServices
+{
+    Present,
+    Absent,
+}
+
+impl OnlineServices
+{
+    fn are_present(self) -> bool
+    {
+        return matches!(self, OnlineServices::Present);
+    }
 }
 
 /// Pure gate decision, so every policy/adapter combination is testable without
@@ -282,10 +307,11 @@ pub(crate) fn online_launch_gate(
 pub(crate) fn resolve_offline_arguments(
     profile_name: &str,
     adapter: GameAdapterId,
-    has_online_services: bool,
+    services: OnlineServices,
     verified_arguments: &[&str],
 ) -> Result<Vec<String>, AppError>
 {
+    let has_online_services = services.are_present();
     if !has_online_services
     {
         return Ok(Vec::new());
@@ -373,7 +399,7 @@ mod tests
         let error = online_launch_gate(&root, "p", OnlinePolicy::Online)
             .expect_err("mods online require acknowledgement");
         assert!(format!("{error}").contains("acknowledge"));
-        set_profile_online_risk_acknowledged(&root, "p", true).expect("acknowledge");
+        set_profile_online_risk_acknowledged(&root, "p", ProfileModActivation::Enabled).expect("acknowledge");
         assert!(
             online_launch_gate(&root, "p", OnlinePolicy::Online)
                 .expect("acknowledged")
@@ -413,7 +439,7 @@ mod tests
     fn single_player_refuses_when_no_offline_launch_is_verified()
     {
         let error =
-            resolve_offline_arguments("p", GameAdapterId::GtaIv, true, &[])
+            resolve_offline_arguments("p", GameAdapterId::GtaIv, OnlineServices::Present, &[])
                 .expect_err("an unverified offline launch is refused");
         let message = error.to_string();
         assert!(message.contains("single-player"), "{message}");
@@ -424,7 +450,7 @@ mod tests
     fn single_player_uses_the_verified_arguments()
     {
         let arguments =
-            resolve_offline_arguments("p", GameAdapterId::GtaV, true, &["-scofflineonly"])
+            resolve_offline_arguments("p", GameAdapterId::GtaV, OnlineServices::Present, &["-scofflineonly"])
                 .expect("verified offline arguments");
         assert_eq!(arguments, vec!["-scofflineonly".to_string()]);
     }
@@ -433,7 +459,7 @@ mod tests
     fn games_without_online_services_need_no_arguments()
     {
         let arguments =
-            resolve_offline_arguments("p", GameAdapterId::GtaSa, false, &[]).expect("allowed");
+            resolve_offline_arguments("p", GameAdapterId::GtaSa, OnlineServices::Absent, &[]).expect("allowed");
         assert!(arguments.is_empty());
     }
 }

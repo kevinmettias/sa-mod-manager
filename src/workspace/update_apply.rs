@@ -1281,12 +1281,29 @@ pub(crate) fn apply_update_plan(
     });
 }
 
+/// Whether a rollback also rebuilds the active profile's environment.
+#[derive(Clone, Copy)]
+pub(crate) enum Redeployment
+{
+    Redeploy,
+    Skip,
+}
+
+impl Redeployment
+{
+    fn redeploys(self) -> bool
+    {
+        return matches!(self, Redeployment::Redeploy);
+    }
+}
+
 pub(crate) fn rollback_update_batch(
     game_root: &Path,
     batch_id: &str,
-    redeploy: bool,
+    redeploy: Redeployment,
 ) -> Result<UpdateRollbackReport, AppError>
 {
+    let redeploy = redeploy.redeploys();
     // Restoring library sources and the profile writes the same files an
     // import or deployment reads; serialize with them.
     let _run_lock = acquire_run_lock(game_root)?;
@@ -1810,7 +1827,7 @@ mod tests
             notes: Vec::new(),
         };
         write_batch(&game, &batch).expect("write interrupted rollback");
-        let rolled = rollback_update_batch(&game, "batch-rollback-interrupted", false)
+        let rolled = rollback_update_batch(&game, "batch-rollback-interrupted", Redeployment::Skip)
             .expect("resume rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         let restored_item = rolled
@@ -1824,7 +1841,7 @@ mod tests
             "already-restored progress is kept, not repeated"
         );
         // Re-running a completed rollback is a no-op rather than rescanning.
-        let again = rollback_update_batch(&game, "batch-rollback-interrupted", false)
+        let again = rollback_update_batch(&game, "batch-rollback-interrupted", Redeployment::Skip)
             .expect("second rollback");
         assert_eq!(again.batch.status, "rolled-back");
         assert!(again.environment_rebuilt.is_none());
@@ -1901,7 +1918,7 @@ mod tests
         };
         write_batch(&game, &batch).expect("write interrupted batch");
         let rolled =
-            rollback_update_batch(&game, "batch-interrupted", false).expect("rollback");
+            rollback_update_batch(&game, "batch-interrupted", Redeployment::Skip).expect("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert_eq!(
             fs::read_to_string(
@@ -1998,7 +2015,7 @@ mod tests
         };
         write_batch(&game, &batch).expect("write batch");
         let rolled =
-            rollback_update_batch(&game, "batch-rollback-statuses", false).expect("rollback");
+            rollback_update_batch(&game, "batch-rollback-statuses", Redeployment::Skip).expect("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert!(rolled
             .batch
@@ -2071,7 +2088,7 @@ mod tests
             notes: Vec::new(),
         };
         write_batch(&game, &batch).expect("write batch");
-        let rolled = rollback_update_batch(&game, "batch-no-key", false).expect("rollback");
+        let rolled = rollback_update_batch(&game, "batch-no-key", Redeployment::Skip).expect("rollback");
         assert_eq!(rolled.batch.status, "rollback-incomplete");
         assert_eq!(rolled.batch.items[0].status, "rollback-unavailable");
         assert!(
@@ -2241,7 +2258,7 @@ mod tests
             format!("{error}").contains("another run is already in progress"),
             "{error}"
         );
-        let error = rollback_update_batch(&game, "unused", false)
+        let error = rollback_update_batch(&game, "unused", Redeployment::Skip)
             .expect_err("rollback is a writer too");
         assert!(
             format!("{error}").contains("another run is already in progress"),
@@ -2374,7 +2391,7 @@ mod tests
     })
             .expect("apply");
 
-        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).expect("rollback");
 
         assert_eq!(rolled.batch.status, "rolled-back", "{:?}", rolled.batch.items);
         assert!(
@@ -2501,7 +2518,7 @@ mod tests
         )
         .expect("damage the captured version");
 
-        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).expect("rollback");
 
         assert_eq!(rolled.batch.items[0].status, "rollback-failed");
         assert_eq!(
@@ -2634,7 +2651,7 @@ mod tests
             .expect("read source"),
             "two"
         );
-        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
+        let rolled = rollback_update_batch(&game, &applied.batch.batch_id, Redeployment::Skip).expect("rollback");
         assert_eq!(rolled.batch.status, "rolled-back");
         assert!(
             rolled

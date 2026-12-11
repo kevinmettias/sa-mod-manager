@@ -2211,7 +2211,18 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
         require_authorized_rollback(&game_root, operation_id, &batch_id)?;
         begin_operation_execution(&game_root, operation_id)?;
     }
-    let result = rollback_update_batch(&game_root, &batch_id, redeploy);
+    let result = rollback_update_batch(
+        &game_root,
+        &batch_id,
+        if redeploy
+        {
+            Redeployment::Redeploy
+        }
+        else
+        {
+            Redeployment::Skip
+        },
+    );
     let report = match result
     {
         Ok(report) => report,

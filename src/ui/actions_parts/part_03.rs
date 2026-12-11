@@ -519,7 +519,18 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match set_profile_online_risk_acknowledged(&game_root, &profile, acknowledged)
+        match set_profile_online_risk_acknowledged(
+            &game_root,
+            &profile,
+            if acknowledged
+            {
+                ProfileModActivation::Enabled
+            }
+            else
+            {
+                ProfileModActivation::Disabled
+            },
+        )
         {
             Ok(()) =>
             {

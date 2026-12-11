@@ -234,7 +234,17 @@ pub(crate) fn discover_save_root_for_variant(
     let prefer_eflc = adapter
         .map(|adapter| adapter.save_folder_prefers_eflc(variant))
         .unwrap_or(false);
-    let candidates = ordered_save_candidates(adapter, prefer_eflc);
+    let candidates = ordered_save_candidates(
+        adapter,
+        if prefer_eflc
+        {
+            EflcPreference::Prefer
+        }
+        else
+        {
+            EflcPreference::Ignore
+        },
+    );
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
         .filter(|candidate| candidate.is_dir())
@@ -270,8 +280,25 @@ pub(crate) fn discover_save_root_for_variant(
     ));
 }
 
-fn ordered_save_candidates(adapter: Option<GameAdapterId>, prefer_eflc: bool) -> Vec<PathBuf>
+/// Whether the EFLC save folder is preferred when both exist.
+#[derive(Clone, Copy)]
+enum EflcPreference
 {
+    Prefer,
+    Ignore,
+}
+
+impl EflcPreference
+{
+    fn prefers(self) -> bool
+    {
+        return matches!(self, EflcPreference::Prefer);
+    }
+}
+
+fn ordered_save_candidates(adapter: Option<GameAdapterId>, eflc: EflcPreference) -> Vec<PathBuf>
+{
+    let prefer_eflc = eflc.prefers();
     let mut candidates = save_root_candidates(adapter);
     if prefer_eflc
     {
@@ -1050,7 +1077,7 @@ mod tests
     #[test]
     fn save_candidates_are_deduplicated()
     {
-        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaV), false);
+        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaV), EflcPreference::Ignore);
         if candidates.is_empty()
         {
             return;
@@ -1072,7 +1099,7 @@ mod tests
     #[test]
     fn eflc_variant_prefers_the_eflc_save_folder()
     {
-        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaIv), true);
+        let candidates = ordered_save_candidates(Some(GameAdapterId::GtaIv), EflcPreference::Prefer);
         if candidates.is_empty()
         {
             // No USERPROFILE on this platform; nothing to order.
@@ -1082,7 +1109,7 @@ mod tests
             .to_string_lossy()
             .to_ascii_lowercase()
             .ends_with("eflc"));
-        let default = ordered_save_candidates(Some(GameAdapterId::GtaIv), false);
+        let default = ordered_save_candidates(Some(GameAdapterId::GtaIv), EflcPreference::Ignore);
         assert!(default[0]
             .to_string_lossy()
             .to_ascii_lowercase()

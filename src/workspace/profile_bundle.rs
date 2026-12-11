@@ -846,7 +846,7 @@ mod tests
         // launched online with mods without its new owner ever being asked.
         let root = bundle_root("online-consent");
         write_empty_profile(&root, "portable");
-        crate::workspace::set_profile_online_risk_acknowledged(&root, "portable", true)
+        crate::workspace::set_profile_online_risk_acknowledged(&root, "portable", ProfileModActivation::Enabled)
             .expect("acknowledge");
         let export = export_profile_bundle(&root, "portable", None).expect("export");
 
