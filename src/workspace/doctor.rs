@@ -1011,7 +1011,9 @@ fn collect_adapter_doctor_report(game_root: &Path) -> Result<DoctorReport, AppEr
     collect_cleo_findings(game_root, &mut findings);
     collect_modloader_log_findings(game_root, &mut findings);
     let activated_profile = collect_modloader_ini_findings(game_root, &mut findings);
-    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    let run = collect_run_findings(game_root, &mut findings);
+    let latest_journal = run.latest_journal;
+    let last_run = run.last_run;
     collect_dependency_findings(game_root, &mut findings);
     collect_baseline_findings(game_root, &mut findings);
     collect_modloader_stale_findings(game_root, &mut findings);
@@ -1617,7 +1619,9 @@ fn collect_saints_row_doctor(game_root: &Path, install: &GameInstall) -> DoctorR
             .push(&mut findings);
         }
     }
-    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    let run = collect_run_findings(game_root, &mut findings);
+    let latest_journal = run.latest_journal;
+    let last_run = run.last_run;
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
@@ -1856,7 +1860,9 @@ fn collect_gta_v_doctor(game_root: &Path, _install: &GameInstall) -> DoctorRepor
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
-    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    let run = collect_run_findings(game_root, &mut findings);
+    let latest_journal = run.latest_journal;
+    let last_run = run.last_run;
     let script_hook_logs: Vec<&str> = GameAdapterId::GtaV
         .runtime_log_files()
         .iter()
@@ -2048,7 +2054,9 @@ fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> DoctorRepor
     collect_winner_findings(game_root, &mut findings);
     collect_step_choice_findings(game_root, &mut findings);
     collect_launch_target_findings(game_root, &mut findings);
-    let (latest_journal, last_run) = collect_run_findings(game_root, &mut findings);
+    let run = collect_run_findings(game_root, &mut findings);
+    let latest_journal = run.latest_journal;
+    let last_run = run.last_run;
     collect_profile_source_findings(game_root, &mut findings);
     collect_save_findings(game_root, &mut findings);
     return DoctorReport::new(
@@ -3212,10 +3220,16 @@ fn collect_modloader_ini_findings(
     return Some(active);
 }
 
+struct RunFindings
+{
+    latest_journal: Option<String>,
+    last_run: Option<RunOutcome>,
+}
+
 fn collect_run_findings(
     game_root: &Path,
     findings: &mut Vec<Finding>,
-) -> (Option<String>, Option<RunOutcome>)
+) -> RunFindings
 {
     let state = state_directory(game_root);
     if let Ok(Some(lock)) = interrupted_install(game_root)
@@ -3233,7 +3247,7 @@ fn collect_run_findings(
     }
     let journal = latest_journal(&state.join("journals"));
     let Some(journal) = journal else {
-        return (None, None);
+        return RunFindings { latest_journal: None, last_run: None };
     };
     let journal_text = journal.display().to_string();
     let outcome = read_run_outcome_for_journal(&state, &journal);
@@ -3295,7 +3309,7 @@ fn collect_run_findings(
             .push(findings);
         }
     }
-    return (Some(journal_text), outcome);
+    return RunFindings { latest_journal: Some(journal_text), last_run: outcome };
 }
 
 fn latest_journal(directory: &Path) -> Option<PathBuf>
