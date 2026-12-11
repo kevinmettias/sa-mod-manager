@@ -3508,6 +3508,20 @@ fn display_option(value: &str) -> String
 mod usage_coverage_tests
 {
     #[test]
+    fn an_update_archive_is_matched_to_its_mod_whatever_the_id_spelling()
+    {
+        // Mod ids are normalised names (`skygfx`); `--archive SkyGFX=…` was
+        // stored as typed, matched no item, and the update was reported as
+        // skipped-unverified with the archive the user supplied unused.
+        let archives = super::parse_archives(&["SkyGFX=C:/downloads/SkyGFX-4.2.zip".to_string()])
+            .expect("parse");
+        assert_eq!(
+            archives.get("skygfx"),
+            Some(&std::path::PathBuf::from("C:/downloads/SkyGFX-4.2.zip"))
+        );
+    }
+
+    #[test]
     fn every_game_flag_names_the_folder_the_game_runs_from()
     {
         use crate::prelude::*;

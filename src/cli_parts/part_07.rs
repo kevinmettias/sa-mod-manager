@@ -1866,7 +1866,8 @@ fn parse_archives(values: &[String]) -> Result<BTreeMap<String, PathBuf>, AppErr
         let (mod_id, path) = value
             .split_once('=')
             .ok_or_else(|| usage_error("--archive needs MOD-ID=PATH"))?;
-        archives.insert(mod_id.to_string(), PathBuf::from(path));
+        // Keyed like the plan's items: by the mod's normalised id.
+        archives.insert(safe_name(mod_id.trim()), PathBuf::from(path));
     }
     return Ok(archives);
 }
