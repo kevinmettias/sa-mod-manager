@@ -205,7 +205,10 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     // Atomic writes leave a sibling `.<name>.staging-<pid>-<n>` file when the
     // process dies between create and rename. After the transient window they
     // are debris, wherever they sit under the manager state.
-    collect_stale_staging_files(&state, staging_age, &mut report);
+    // Trash is already collected (re-trashing its debris would keep it
+    // forever), and staging/ folders are taken whole above.
+    let not_debris = [super::trash::trash_root(game_root), staging_root.clone()];
+    collect_stale_staging_files(&state, &not_debris, staging_age, &mut report);
     let library_root = state.join("library");
     if let Ok(entries) = fs::read_dir(&library_root)
     {
@@ -448,10 +451,15 @@ fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
     return Ok(protected);
 }
 
-/// Find `*.staging-*` debris files under the manager state. Directory entries
-/// are walked without following links, so a junction cannot pull the sweep out
-/// of the state tree.
-fn collect_stale_staging_files(directory: &Path, age: Duration, report: &mut GcReport)
+/// Find `*.staging-*` debris files under the manager state, outside the
+/// `skip` folders. Directory entries are walked without following links, so a
+/// junction cannot pull the sweep out of the state tree.
+fn collect_stale_staging_files(
+    directory: &Path,
+    skip: &[PathBuf],
+    age: Duration,
+    report: &mut GcReport,
+)
 {
     let Ok(entries) = fs::read_dir(directory)
     else
@@ -468,7 +476,10 @@ fn collect_stale_staging_files(directory: &Path, age: Duration, report: &mut GcR
         let path = entry.path();
         if file_type.is_dir()
         {
-            collect_stale_staging_files(&path, age, report);
+            if !skip.contains(&path)
+            {
+                collect_stale_staging_files(&path, skip, age, report);
+            }
             continue;
         }
         if !file_type.is_file()
@@ -664,6 +675,79 @@ mod tests
             !report.staging.iter().any(|path| path == &fresh),
             "a fresh staging file may belong to a live writer"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    /// Make a file or folder look two days old.
+    fn backdate(path: &Path)
+    {
+        let mut options = fs::File::options();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES, with backup semantics so a folder opens.
+            options.access_mode(0x100).custom_flags(0x0200_0000); // literal: allow Win32 access and flag bits
+        }
+        #[cfg(not(windows))]
+        {
+            options.read(true);
+        }
+        options
+            .open(path)
+            .expect("open for backdating")
+            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .expect("backdate");
+    }
+
+    #[test]
+    fn debris_inside_a_stale_staging_folder_is_collected_with_the_folder()
+    {
+        // The debris walk also descended into staging/, so a stale folder and
+        // a stale `*.staging-*` file inside it were both listed. Trashing the
+        // folder moved the file with it, the file's own move then failed, and
+        // gc stopped half-way with a batch recording a file it never moved.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-staging-nested-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let folder = state_directory(&root).join("staging").join("old-import");
+        fs::create_dir_all(&folder).expect("create fixture");
+        let debris = folder.join("x.json.staging-1-0");
+        fs::write(&debris, b"partial").expect("write fixture");
+        backdate(&debris);
+        backdate(&folder);
+
+        let report = run_gc_with(&root, &GcOptions::default()).expect("gc completes");
+
+        assert_eq!(report.staging, vec![folder.clone()]);
+        assert!(!folder.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn trashed_debris_is_not_collected_again()
+    {
+        // Debris already in trash/ still matched `*.staging-*` and was old, so
+        // every gc moved it into a fresh batch: it never expired, and the
+        // batch it left could no longer restore it.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gc-staging-trash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        let debris = profiles.join("p.json.staging-1-0");
+        fs::write(&debris, b"partial").expect("write fixture");
+        backdate(&debris);
+        let first = run_gc_with(&root, &GcOptions::default()).expect("first gc");
+        assert_eq!(first.staging, vec![debris]);
+
+        let second = run_gc_with(&root, &GcOptions::default()).expect("second gc");
+
+        assert!(second.staging.is_empty(), "{:?}", second.staging);
+        assert!(second.trash_batches.is_empty(), "{:?}", second.trash_batches);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
