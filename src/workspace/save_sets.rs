@@ -166,7 +166,18 @@ fn ensure_save_object(
     sha256: &str,
 ) -> Result<(), AppError>
 {
-    save_content_store(game_root).ensure(source, sha256)?;
+    let object = save_content_store(game_root).ensure(source, sha256)?;
+    // Object GC spares an unreferenced object while it is fresh, because a
+    // capture stores objects before its revision reaches the index. A reused
+    // object kept its old time; mark it used now so GC running alongside the
+    // capture cannot collect it.
+    if let Err(err) = fs::File::options()
+        .write(true)
+        .open(&object)
+        .and_then(|file| file.set_modified(std::time::SystemTime::now()))
+    {
+        log_warn!("could not mark save object {} as in use: {err}", object.display());
+    }
     return Ok(());
 }
 
@@ -1765,6 +1776,13 @@ pub(crate) fn prune_save_objects(
             {
                 continue;
             }
+            // A capture stores its objects before its revision reaches the
+            // index; like a fresh orphan revision directory, a fresh object
+            // may belong to a live writer and is kept until it is stale.
+            if !tree_is_stale(&path, ORPHAN_AGE)
+            {
+                continue;
+            }
             bytes += fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
             unused.push(path);
         }
@@ -2098,9 +2116,16 @@ mod tests
             .count();
         assert_eq!(object_count, 1);
 
-        // An unreferenced object is reported and removed; the used one stays.
+        // An unreferenced object older than the grace period is reported and
+        // removed; the used one stays.
         let orphan = save_object_path(&root, "deadbeef");
         fs::write(&orphan, b"orphan").expect("orphan");
+        fs::File::options()
+            .write(true)
+            .open(&orphan)
+            .expect("open orphan")
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .expect("age orphan");
         let dry = prune_save_objects(&root, true).expect("dry run");
         assert_eq!(dry.removed, 0);
         assert_eq!(dry.objects, 2);
@@ -2111,6 +2136,48 @@ mod tests
             .expect("objects")
             .count();
         assert_eq!(remaining, 1);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn object_gc_keeps_the_objects_of_a_capture_still_in_flight()
+    {
+        // A capture stores its objects before its revision reaches the index.
+        // GC treated every object no indexed revision names as unused, so one
+        // running alongside a session end trashed the new objects and the
+        // revision committed pointing at missing files. Fresh orphan revision
+        // directories were already kept for a live writer; their objects must
+        // be too, including an old object the capture reuses.
+        let root = fixture();
+        let live = root.join("live");
+        write_save(&live, "GTASAsf1.b", b"indexed");
+        let roots = [SaveRootSource {
+            label: "saves",
+            path: &live,
+        }];
+        create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
+
+        let fresh_source = root.join("in-flight.b");
+        fs::write(&fresh_source, b"new progress").expect("write source");
+        let fresh_hash = sha256_file(&fresh_source).expect("hash");
+        ensure_save_object(&root, &fresh_source, &fresh_hash).expect("store a fresh object");
+
+        let reused_source = root.join("reused.b");
+        fs::write(&reused_source, b"older content").expect("write source");
+        let reused_hash = sha256_file(&reused_source).expect("hash");
+        ensure_save_object(&root, &reused_source, &reused_hash).expect("store");
+        fs::File::options()
+            .write(true)
+            .open(save_object_path(&root, &reused_hash))
+            .expect("open object")
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .expect("age the object");
+        ensure_save_object(&root, &reused_source, &reused_hash).expect("the capture reuses it");
+
+        prune_save_objects(&root, false).expect("gc alongside the capture");
+
+        assert!(save_object_path(&root, &fresh_hash).is_file(), "the fresh object is kept");
+        assert!(save_object_path(&root, &reused_hash).is_file(), "the reused object is kept");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
