@@ -261,6 +261,12 @@ enum LootRelation
     Required,
 }
 
+struct Oriented
+{
+    before: String,
+    after: String,
+}
+
 impl LootRelation
 {
     fn label(self) -> &'static str
@@ -274,15 +280,15 @@ impl LootRelation
     }
 
     /// `(before, after)` for this relation between a target and its subject.
-    fn orient(self, target: &str, subject: &str) -> (String, String)
+    fn orient(self, target: &str, subject: &str) -> Oriented
     {
         return if matches!(self, Self::Before)
         {
-            (subject.to_string(), target.to_string())
+            Oriented { before: subject.to_string(), after: target.to_string() }
         }
         else
         {
-            (target.to_string(), subject.to_string())
+            Oriented { before: target.to_string(), after: subject.to_string() }
         };
     }
 }
@@ -366,9 +372,10 @@ impl<'a> LootEdges<'a>
         }
     }
 
-    fn push_edge(&mut self, rule: LootRuleRef<'_>, edge: (String, String))
+    fn push_edge(&mut self, rule: LootRuleRef<'_>, edge: Oriented)
     {
-        let (before, after) = edge;
+        let before = edge.before;
+        let after = edge.after;
         if !self.seen_edges.insert((before.clone(), after.clone()))
         {
             return;
@@ -398,7 +405,9 @@ impl<'a> LootEdges<'a>
 
     fn push_missing(&mut self, subject: &str, relation: LootRelation, target: &str)
     {
-        let (before, after) = relation.orient(target, subject);
+        let oriented = relation.orient(target, subject);
+        let before = oriented.before;
+        let after = oriented.after;
         let status = match relation
         {
             LootRelation::Required => "missing-requirement",
