@@ -707,10 +707,16 @@ fn experiment_mod_map(
         .collect();
 }
 
+struct RecordComparison
+{
+    matches: bool,
+    notes: Vec<String>,
+}
+
 fn compare_records(
     expected: &ExperimentRecord,
     actual: &ExperimentRecord,
-) -> (bool, Vec<String>)
+) -> RecordComparison
 {
     let mut notes = Vec::new();
     if expected.profile_manifest_hash != actual.profile_manifest_hash
@@ -822,7 +828,7 @@ fn compare_records(
             notes.push(format!("mod {id} is new"));
         }
     }
-    return (expected.digest == actual.digest, notes);
+    return RecordComparison { matches: expected.digest == actual.digest, notes };
 }
 
 pub(crate) fn verify_experiment(
@@ -832,7 +838,9 @@ pub(crate) fn verify_experiment(
 {
     let expected = read_experiment_record(record_path)?;
     let actual = collect_experiment_record(game_root, &expected.profile)?;
-    let (mut matches, mut notes) = compare_records(&expected, &actual);
+    let comparison = compare_records(&expected, &actual);
+    let mut matches = comparison.matches;
+    let mut notes = comparison.notes;
     // The digest covers the hashes recorded at link time, not the current
     // artifact contents. Verify the files/directories themselves as well.
     if let Some(set) = &expected.save_set
@@ -906,7 +914,9 @@ pub(crate) fn compare_experiment_files(
 {
     let a = read_experiment_record(a_path)?;
     let b = read_experiment_record(b_path)?;
-    let (matches, notes) = compare_records(&a, &b);
+    let comparison = compare_records(&a, &b);
+    let matches = comparison.matches;
+    let notes = comparison.notes;
     return Ok(ExperimentComparison {
         a: a_path.display().to_string(),
         b: b_path.display().to_string(),
