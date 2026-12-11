@@ -175,6 +175,7 @@ mod prelude
         RuntimeHookConfig, RuntimeCaptureSpec, ingest_runtime_response, request_runtime_capture,
         run_runtime_hook, runtime_bridge_status,
         acquire_github_package, acquire_nexus_package, browse_package_source,
+        GithubAcquire, NexusAcquire,
         fetch_github_asset, fetch_nexus_asset, install_storefront_package,
         read_storefront_catalog, resolve_github_package, resolve_nexus_package,
         save_external_catalog, search_github_packages, search_nexus_packages,

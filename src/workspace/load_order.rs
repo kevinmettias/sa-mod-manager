@@ -77,10 +77,14 @@ pub(crate) fn plan_load_order_with(
 
     add_mod_config_constraints(
         game_root,
-        &references,
-        &matchable,
-        &mut constraints,
-        &mut reports,
+        ModConfigSources {
+            enabled: &references,
+            matchable: &matchable,
+        },
+        ConstraintSink {
+            constraints: &mut constraints,
+            reports: &mut reports,
+        },
     );
     add_catalog_constraints(game_root, &matchable, &mut constraints, &mut reports);
     let profile_path = state_directory(game_root)
@@ -592,14 +596,30 @@ pub(crate) fn apply_load_order(
     return plan_load_order(game_root, profile_name);
 }
 
+/// The mods a constraint pass reads and the edges/reports it writes.
+struct ModConfigSources<'a>
+{
+    enabled: &'a [&'a ProfileModEntry],
+    matchable: &'a [MatchableMod],
+}
+
+struct ConstraintSink<'a>
+{
+    constraints: &'a mut Vec<LoadOrderConstraint>,
+    reports: &'a mut Vec<ConstraintReport>,
+}
+
 fn add_mod_config_constraints(
     game_root: &Path,
-    enabled: &[&ProfileModEntry],
-    matchable: &[MatchableMod],
-    constraints: &mut Vec<LoadOrderConstraint>,
-    reports: &mut Vec<ConstraintReport>,
+    sources: ModConfigSources<'_>,
+    sink: ConstraintSink<'_>,
 )
 {
+    let ModConfigSources { enabled, matchable } = sources;
+    let ConstraintSink {
+        constraints,
+        reports,
+    } = sink;
     for entry in enabled
     {
         let config_path = state_directory(game_root)
@@ -650,7 +670,17 @@ fn add_mod_config_constraints(
         });
         constraints.extend(readme_edges.constraints);
         reports.extend(readme_edges.reports);
-        add_declared_metadata_constraints(entry, &config, matchable, constraints, reports);
+        add_declared_metadata_constraints(
+            MetadataSource {
+                entry,
+                config: &config,
+                matchable,
+            },
+            ConstraintSink {
+                constraints,
+                reports,
+            },
+        );
     }
 }
 
@@ -742,14 +772,28 @@ fn readme_order_pair(entry_id: &str, other: &str, entry_loads_after: bool) -> Or
 
 /// Forge/NeoForge `ordering = BEFORE|AFTER` declarations become the same
 /// ordering edges as a hand-written rule; their evidence is the metadata file.
+/// One mod's metadata to turn into ordering edges.
+struct MetadataSource<'a>
+{
+    entry: &'a ProfileModEntry,
+    config: &'a ModConfigJson,
+    matchable: &'a [MatchableMod],
+}
+
 fn add_declared_metadata_constraints(
-    entry: &ProfileModEntry,
-    config: &ModConfigJson,
-    matchable: &[MatchableMod],
-    constraints: &mut Vec<LoadOrderConstraint>,
-    reports: &mut Vec<ConstraintReport>,
+    source: MetadataSource<'_>,
+    sink: ConstraintSink<'_>,
 )
 {
+    let MetadataSource {
+        entry,
+        config,
+        matchable,
+    } = source;
+    let ConstraintSink {
+        constraints,
+        reports,
+    } = sink;
     for metadata in &config.package_metadata
     {
         for dependency in &metadata.dependencies

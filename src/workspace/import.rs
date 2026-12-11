@@ -542,7 +542,13 @@ fn import_package_with_options_as_inner(
         {
             (report, plan)
         };
-        write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
+        write_import_manifest(ImportManifestRequest {
+            package,
+            library_root: &library_root,
+            report: &report,
+            plan: &plan,
+            source_root: &source_root,
+        })?;
         write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
         return Ok((report, plan));
     })();
@@ -876,14 +882,27 @@ fn restore_previous_source(
     return Ok(());
 }
 
+/// The analyzed import written into the mod library.
+struct ImportManifestRequest<'a>
+{
+    package: &'a Path,
+    library_root: &'a Path,
+    report: &'a PackageReport,
+    plan: &'a InstallPlan,
+    source_root: &'a Path,
+}
+
 fn write_import_manifest(
-    package: &Path,
-    library_root: &Path,
-    report: &PackageReport,
-    plan: &InstallPlan,
-    source_root: &Path,
+    request: ImportManifestRequest<'_>,
 ) -> Result<(), AppError>
 {
+    let ImportManifestRequest {
+        package,
+        library_root,
+        report,
+        plan,
+        source_root,
+    } = request;
     fs::create_dir_all(library_root)?;
     let import_manifest = library_root.join("import.json");
     let tree = hash_tree(source_root)?;

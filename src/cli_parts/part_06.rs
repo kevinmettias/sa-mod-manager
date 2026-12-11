@@ -1603,14 +1603,14 @@ fn handle_storefront_acquire_command(arguments: Vec<String>) -> Result<(), AppEr
             let (owner, repo) = repository.split_once('/').ok_or_else(|| {
                 usage_error("--github needs owner/repo")
             })?;
-            acquire_github_package(
-                &game_root,
+            acquire_github_package(GithubAcquire {
+                game_root: &game_root,
                 owner,
                 repo,
-                asset_name.as_deref(),
-                &output,
-                as_id.as_deref(),
-            )?
+                asset_name: asset_name.as_deref(),
+                output: &output,
+                as_id: as_id.as_deref(),
+            })?
         }
         (None, Some((domain, id))) =>
         {
@@ -1620,13 +1620,13 @@ fn handle_storefront_acquire_command(arguments: Vec<String>) -> Result<(), AppEr
                     "Nexus acquire selects the main file; --asset is not used",
                 ));
             }
-            acquire_nexus_package(
-                &game_root,
-                &domain,
-                id,
-                &output,
-                as_id.as_deref(),
-            )?
+            acquire_nexus_package(NexusAcquire {
+                game_root: &game_root,
+                domain: &domain,
+                mod_id: id,
+                output: &output,
+                as_id: as_id.as_deref(),
+            })?
         }
         _ =>
         {

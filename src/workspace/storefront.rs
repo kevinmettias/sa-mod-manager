@@ -963,28 +963,55 @@ fn proposal_for_fetched(
 /// Fetch a GitHub asset and immediately create a typed import proposal. The
 /// download is still unverified as a package until import analysis runs; the
 /// proposal records that analysis and requires explicit authorization.
+/// A GitHub asset to fetch and propose as an import.
+pub(crate) struct GithubAcquire<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) owner: &'a str,
+    pub(crate) repo: &'a str,
+    pub(crate) asset_name: Option<&'a str>,
+    pub(crate) output: &'a Path,
+    pub(crate) as_id: Option<&'a str>,
+}
+
 pub(crate) fn acquire_github_package(
-    game_root: &Path,
-    owner: &str,
-    repo: &str,
-    asset_name: Option<&str>,
-    output: &Path,
-    as_id: Option<&str>,
+    request: GithubAcquire<'_>,
 ) -> Result<StorefrontAcquireReport, AppError>
 {
+    let GithubAcquire {
+        game_root,
+        owner,
+        repo,
+        asset_name,
+        output,
+        as_id,
+    } = request;
     let fetch = fetch_github_asset(owner, repo, asset_name, output)?;
     return proposal_for_fetched(game_root, fetch, as_id);
 }
 
 /// Fetch a Nexus main file and immediately create a typed import proposal.
+/// A Nexus main file to fetch and propose as an import.
+pub(crate) struct NexusAcquire<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) domain: &'a str,
+    pub(crate) mod_id: u64,
+    pub(crate) output: &'a Path,
+    pub(crate) as_id: Option<&'a str>,
+}
+
 pub(crate) fn acquire_nexus_package(
-    game_root: &Path,
-    domain: &str,
-    mod_id: u64,
-    output: &Path,
-    as_id: Option<&str>,
+    request: NexusAcquire<'_>,
 ) -> Result<StorefrontAcquireReport, AppError>
 {
+    let NexusAcquire {
+        game_root,
+        domain,
+        mod_id,
+        output,
+        as_id,
+    } = request;
     let fetch = fetch_nexus_asset(domain, mod_id, output)?;
     return proposal_for_fetched(game_root, fetch, as_id);
 }

@@ -437,7 +437,16 @@ pub(crate) fn fetch_dependency(
         fs::remove_file(&final_path)?;
     }
     fs::rename(&partial, &final_path)?;
-    record_fetch(game_root, &dependency.id, &url, &actual, total, &final_path)?;
+    record_fetch(
+        game_root,
+        FetchRecord {
+            id: &dependency.id,
+            url: &url,
+            sha256: &actual,
+            bytes: total,
+            path: &final_path,
+        },
+    )?;
     println!("fetched: {}", final_path.display());
     println!("sha256 : {actual}");
     return Ok(final_path);
@@ -479,15 +488,28 @@ fn download_file_name(url: &str, id: &str) -> String
     };
 }
 
+/// A fetched dependency's provenance record.
+struct FetchRecord<'a>
+{
+    id: &'a str,
+    url: &'a str,
+    sha256: &'a str,
+    bytes: u64,
+    path: &'a Path,
+}
+
 fn record_fetch(
     game_root: &Path,
-    id: &str,
-    url: &str,
-    sha256: &str,
-    bytes: u64,
-    path: &Path,
+    record: FetchRecord<'_>,
 ) -> Result<(), AppError>
 {
+    let FetchRecord {
+        id,
+        url,
+        sha256,
+        bytes,
+        path,
+    } = record;
     let provenance = state_directory(game_root).join("provenance");
     fs::create_dir_all(&provenance)?;
     let record = serde_json::json!({

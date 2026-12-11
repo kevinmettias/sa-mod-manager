@@ -496,13 +496,13 @@ fn import_vortex_downloads_from(
             Ok(()) =>
             {
                 let mod_id = target_id;
-                let display_result = apply_vortex_display(
+                let display_result = apply_vortex_display(VortexDisplayRequest {
                     game_root,
-                    &mod_id,
-                    &download,
-                    domain.as_deref(),
-                    options.fetch_metadata,
-                );
+                    mod_id: &mod_id,
+                    download: &download,
+                    domain: domain.as_deref(),
+                    fetch_metadata: options.fetch_metadata,
+                });
                 report.entries.push(VortexImportEntry {
                     file: download.file_name,
                     game_id: download.game_id,
@@ -550,14 +550,27 @@ fn existing_package_paths(game_root: &Path) -> BTreeSet<String>
     return paths;
 }
 
-fn apply_vortex_display(
-    game_root: &Path,
-    mod_id: &str,
-    download: &VortexDownload,
-    domain: Option<&str>,
+/// A Vortex download whose hosted presentation should be filled in.
+struct VortexDisplayRequest<'a>
+{
+    game_root: &'a Path,
+    mod_id: &'a str,
+    download: &'a VortexDownload,
+    domain: Option<&'a str>,
     fetch_metadata: bool,
+}
+
+fn apply_vortex_display(
+    request: VortexDisplayRequest<'_>,
 ) -> Result<(), AppError>
 {
+    let VortexDisplayRequest {
+        game_root,
+        mod_id,
+        download,
+        domain,
+        fetch_metadata,
+    } = request;
     let state_root = state_directory(game_root);
     let config_path = state_root.join("mods").join(mod_id).join("mod.json");
     let config = read_mod_config_json(&config_path)?;
