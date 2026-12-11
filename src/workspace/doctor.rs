@@ -4691,7 +4691,7 @@ mod tests
         });
         fs::write(state.join("mods").join("m").join("mod.json"), config.to_string())
             .expect("write fixture");
-        crate::workspace::install_bootstrap(&root, "m", false).expect("install");
+        crate::workspace::install_bootstrap(&root, "m", DryRun::Apply).expect("install");
 
         let mut findings = Vec::new();
         collect_bootstrap_install_findings(&root, &mut findings);

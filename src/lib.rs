@@ -39,7 +39,7 @@ mod prelude
     pub(crate) use crate::model::{
         AppError, AppErrorKind, ArchiveEntryFields, CandidateDetection, CandidateMetadata,
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
-        CopyJournalContext, DisplayThumbnail, EffectiveDisplay, EntryClassificationState,
+        CopyJournalContext, DisplayThumbnail, DryRun, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,
         InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
         ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,

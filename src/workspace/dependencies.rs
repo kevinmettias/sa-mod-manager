@@ -544,9 +544,12 @@ fn record_fetch(
     return Ok(());
 }
 
-pub(crate) fn print_dependencies(statuses: &[DependencyStatus], json: bool) -> Result<(), AppError>
+pub(crate) fn print_dependencies(
+    statuses: &[DependencyStatus],
+    json: crate::cli::OutputMode,
+) -> Result<(), AppError>
 {
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(statuses)
             .map_err(|err| AppError::Tool(format!("serialize dependencies: {err}")))?;

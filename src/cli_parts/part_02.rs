@@ -25,7 +25,7 @@ impl Toggle
 
 /// Whether a CLI report is printed for humans or as JSON.
 #[derive(Clone, Copy)]
-enum OutputMode
+pub(crate) enum OutputMode
 {
     Human,
     Json,
@@ -33,7 +33,7 @@ enum OutputMode
 
 impl OutputMode
 {
-    fn is_json(self) -> bool
+    pub(crate) fn is_json(self) -> bool
     {
         return matches!(self, OutputMode::Json);
     }
@@ -1412,13 +1412,13 @@ fn print_foreign_paths(label: &str, paths: &[String])
 
 /// Print or serialize the per-game Special K log inventory.
 fn special_k_logs_report(
-    json: bool,
+    json: OutputMode,
     special_k_root: &Path,
     instances: &[SteamInstanceNames],
 ) -> Result<(), AppError>
 {
     let games = collect_special_k_logs(special_k_root, instances)?;
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&games)
             .map_err(|err| AppError::Tool(format!("serialize Special K logs: {err}")))?;
@@ -1513,11 +1513,31 @@ fn looks_like_app_id(selector: &str) -> bool
 }
 
 
+/// Which way a bootstrap command runs.
+#[derive(Clone, Copy)]
+enum BootstrapAction
+{
+    Install,
+    Uninstall,
+}
+
+impl BootstrapAction
+{
+    fn is_uninstall(self) -> bool
+    {
+        return matches!(self, BootstrapAction::Uninstall);
+    }
+}
+
 /// Install or uninstall one mod's bootstrap roots as a reversible runtime
 /// layer. Individual runtime files inside ordinary roots are not installed
 /// here; this command is for a provider the user chose.
-fn handle_bootstrap_install_command(arguments: Vec<String>, uninstall: bool) -> Result<(), AppError>
+fn handle_bootstrap_install_command(
+    arguments: Vec<String>,
+    action: BootstrapAction,
+) -> Result<(), AppError>
 {
+    let uninstall = action.is_uninstall();
     let mut dry_run = false;
     let mut json = false;
     let mut game_root = default_game_root_path();
@@ -1557,11 +1577,11 @@ fn handle_bootstrap_install_command(arguments: Vec<String>, uninstall: bool) -> 
     };
     let report = if uninstall
     {
-        uninstall_bootstrap(&game_root, &mod_id, dry_run)?
+        uninstall_bootstrap(&game_root, &mod_id, DryRun::from_dry_run(dry_run))?
     }
     else
     {
-        install_bootstrap(&game_root, &mod_id, dry_run)?
+        install_bootstrap(&game_root, &mod_id, DryRun::from_dry_run(dry_run))?
     };
     if json
     {

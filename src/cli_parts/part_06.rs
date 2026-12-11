@@ -3009,7 +3009,7 @@ fn handle_special_k_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     if subcommand == "logs"
     {
-        return special_k_logs_report(json, &special_k_root, &instances);
+        return special_k_logs_report(OutputMode::from_json(json), &special_k_root, &instances);
     }
     let status = collect_special_k_status(&special_k_root, &instances)?;
     if json
@@ -3094,7 +3094,7 @@ fn handle_steam_command(arguments: Vec<String>) -> Result<(), AppError>
                     "steam workshop needs an app id or registered instance id",
                 ));
             };
-            steam_workshop_report(json, &selector, library.as_deref())
+            steam_workshop_report(OutputMode::from_json(json), &selector, library.as_deref())
         }
         _ => Err(usage_error("steam supports `status`, `libraries` and `workshop`")),
     };
@@ -3260,7 +3260,7 @@ fn steam_libraries_report(json: bool) -> Result<(), AppError>
 /// either from a registered instance id or from a numeric app id plus
 /// `--library`.
 fn steam_workshop_report(
-    json: bool,
+    json: OutputMode,
     selector: &str,
     library_override: Option<&Path>,
 ) -> Result<(), AppError>
@@ -3339,7 +3339,7 @@ fn steam_workshop_report(
         .or_else(|| candidates.into_iter().next())
         .ok_or_else(|| usage_error("no Steam library known; pass --library <path>"))?;
     let inventory = collect_workshop_inventory(&library, &app_id)?;
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&inventory)
             .map_err(|err| AppError::Tool(format!("serialize workshop inventory: {err}")))?;

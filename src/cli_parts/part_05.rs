@@ -1275,13 +1275,13 @@ fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError>
         if satisfy
         {
             let report = satisfy_declared_dependencies(&game_root, &profile_name)?;
-            return print_satisfy_report(&report, json);
+            return print_satisfy_report(&report, OutputMode::from_json(json));
         }
         let requirements = collect_declared_requirements(&game_root, &profile_name)?;
-        return print_declared_requirements(&profile_name, &requirements, json);
+        return print_declared_requirements(&profile_name, &requirements, OutputMode::from_json(json));
     }
     let statuses = collect_dependency_status(&game_root);
-    return print_dependencies(&statuses, json);
+    return print_dependencies(&statuses, OutputMode::from_json(json));
 }
 
 const CROSS_KIND_ROWS_SHOWN: usize = 20;
@@ -1404,10 +1404,10 @@ fn print_mod_conflict_summary(profile: &str, report: &ModConflictReport)
 fn print_declared_requirements(
     profile: &str,
     requirements: &[DeclaredRequirement],
-    json: bool,
+    json: OutputMode,
 ) -> Result<(), AppError>
 {
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(requirements)
             .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
@@ -1438,9 +1438,9 @@ fn print_declared_requirements(
     return Ok(());
 }
 
-fn print_satisfy_report(report: &DeclaredSatisfyReport, json: bool) -> Result<(), AppError>
+fn print_satisfy_report(report: &DeclaredSatisfyReport, json: OutputMode) -> Result<(), AppError>
 {
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(report)
             .map_err(|err| AppError::Tool(format!("serialize declared dependencies: {err}")))?;
@@ -2881,7 +2881,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             let name = positional
                 .first()
                 .ok_or_else(|| usage_error("saves set show needs a name"))?;
-            return show_save_set(&game_root, name, json);
+            return show_save_set(&game_root, name, OutputMode::from_json(json));
         }
         "link" => {
             if positional.len() != TWO_ARGUMENTS
@@ -3245,10 +3245,10 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 /// Print one save set's revisions, as JSON or as the human report.
-fn show_save_set(game_root: &std::path::Path, name: &str, json: bool) -> Result<(), AppError>
+fn show_save_set(game_root: &std::path::Path, name: &str, json: OutputMode) -> Result<(), AppError>
 {
     let index = read_save_set_index(game_root, name)?;
-    if json
+    if json.is_json()
     {
         print_json_report(&index)?;
         return Ok(());

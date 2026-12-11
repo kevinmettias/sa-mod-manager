@@ -291,8 +291,12 @@ fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<(), AppErro
         "games" => handle_games_command(arguments),
         "steam" => handle_steam_command(arguments),
         "bootstrap-plan" => handle_bootstrap_plan_command(arguments),
-        "bootstrap-install" => handle_bootstrap_install_command(arguments, false),
-        "bootstrap-uninstall" => handle_bootstrap_install_command(arguments, true),
+        "bootstrap-install" => {
+            handle_bootstrap_install_command(arguments, BootstrapAction::Install)
+        }
+        "bootstrap-uninstall" => {
+            handle_bootstrap_install_command(arguments, BootstrapAction::Uninstall)
+        }
         "bootstrap-status" => handle_bootstrap_status_command(arguments),
         "support-bundle" => handle_support_bundle_command(arguments),
         "sk" => handle_special_k_command(arguments),

@@ -2657,7 +2657,12 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "delete" => {
-            return delete_environment_command(&game_root, &profile, json, yes);
+            return delete_environment_command(
+                &game_root,
+                &profile,
+                OutputMode::from_json(json),
+                Confirmation::from_yes(yes),
+            );
         }
         "launch" => {
             if shared && (explicit_save_set.is_some() || new_save_set.is_some())
@@ -3111,22 +3116,43 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+/// Whether a destructive command was explicitly confirmed with `--yes`.
+#[derive(Clone, Copy)]
+enum Confirmation
+{
+    Confirmed,
+    Unconfirmed,
+}
+
+impl Confirmation
+{
+    fn from_yes(value: bool) -> Self
+    {
+        return if value { Confirmation::Confirmed } else { Confirmation::Unconfirmed };
+    }
+
+    fn is_confirmed(self) -> bool
+    {
+        return matches!(self, Confirmation::Confirmed);
+    }
+}
+
 /// Move one environment to trash, reporting whether it existed.
 fn delete_environment_command(
     game_root: &std::path::Path,
     profile: &str,
-    json: bool,
-    yes: bool,
+    json: OutputMode,
+    confirmation: Confirmation,
 ) -> Result<(), AppError>
 {
-    if !yes
+    if !confirmation.is_confirmed()
     {
         return Err(usage_error(
             "environment delete moves the environment to trash; re-run with --yes",
         ));
     }
     let removed = delete_environment(game_root, profile)?;
-    if json
+    if json.is_json()
     {
         let value = serde_json::json!({
             "profile": profile,

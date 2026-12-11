@@ -2,6 +2,7 @@
 mod config;
 mod display;
 mod install;
+mod mode;
 mod package;
 mod profile;
 mod rules;
@@ -20,6 +21,7 @@ pub(crate) use install::{
     CompletedPlanParts, CopyJournalContext, InstallApplyState, InstallOperation, InstallPlan,
     PlanBuildCollections, PlanBuildContext, RunApplyState, RunInstallContext, TargetKind,
 };
+pub(crate) use mode::DryRun;
 pub(crate) use package::{
     ArchiveEntryFields, DeclaredDependency, EntryClassificationState, ManifestInstallRoot,
     ManualPayload, PackageMetadata,

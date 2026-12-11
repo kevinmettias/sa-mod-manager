@@ -637,8 +637,8 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "inspect" => handle_preset_inspect(&positional, json),
-        "diff" => handle_preset_diff(&positional, json),
+        "inspect" => handle_preset_inspect(&positional, OutputMode::from_json(json)),
+        "diff" => handle_preset_diff(&positional, OutputMode::from_json(json)),
         "mix" => handle_preset_mix(
             &positional,
             PresetMixRequest {
@@ -696,7 +696,7 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
-fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
+fn handle_preset_diff(positional: &[String], json: OutputMode) -> Result<(), AppError>
 {
     if positional.len() < MIN_POSITIONALS
     {
@@ -705,7 +705,7 @@ fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
     let base_text = read_preset_document(Path::new(&positional[0]))?.text;
     let overlay = inspect_preset(Path::new(&positional[1]))?;
     let differences = diff_presets(&base_text, &overlay);
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&differences)
             .map_err(|err| AppError::Tool(format!("serialize preset diff: {err}")))?;
@@ -800,13 +800,13 @@ fn handle_preset_export(
     return Ok(());
 }
 
-fn handle_preset_inspect(positional: &[String], json: bool) -> Result<(), AppError>
+fn handle_preset_inspect(positional: &[String], json: OutputMode) -> Result<(), AppError>
 {
     let path = positional
         .first()
         .ok_or_else(|| usage_error("preset inspect needs a file"))?;
     let entries = inspect_preset(Path::new(path))?;
-    if json
+    if json.is_json()
     {
         let text = serde_json::to_string_pretty(&entries)
             .map_err(|err| AppError::Tool(format!("serialize preset: {err}")))?;
