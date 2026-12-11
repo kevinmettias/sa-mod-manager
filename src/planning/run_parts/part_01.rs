@@ -824,7 +824,8 @@ fn root_winner_destinations(
         {
             continue;
         }
-        if should_skip_file(skip_files, &install_root_relative(&file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree }))
+        let install_root_relative_value = install_root_relative(&file, &source, if single_file { RootShape::SingleFile } else { RootShape::Tree });
+        if should_skip_file(skip_files, &install_root_relative_value)
         {
             continue;
         }

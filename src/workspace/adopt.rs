@@ -625,7 +625,8 @@ fn adopt_existing_matched(
 ) -> Result<Option<()>, AppError>
 {
     let path = state.join("mods").join(id).join("mod.json");
-    let overrides = identity_root_overrides(&path, &live_folder(candidate, roots))?;
+    let live_folder_value = live_folder(candidate, roots);
+    let overrides = identity_root_overrides(&path, &live_folder_value)?;
     if overrides.is_empty()
     {
         return Ok(None);

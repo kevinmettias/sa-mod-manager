@@ -26,7 +26,8 @@ pub(crate) fn print_root_drift(plan: &InstallPlan, option_groups: &[String], gam
         println!("roots: stored mod.json could not be read; not compared");
         return;
     };
-    let drift = root_drift(&stored_root_pairs(&config), &planned_root_pairs(plan, game_root));
+    let planned_root_pairs_value = planned_root_pairs(plan, game_root);
+    let drift = root_drift(&stored_root_pairs(&config), &planned_root_pairs_value);
     if drift.is_empty()
     {
         println!("roots: match the stored config");

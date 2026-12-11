@@ -778,7 +778,8 @@ mod tests
         ));
         fs::create_dir_all(&root).expect("fixture");
         let path = root.join("GTASAsf2.b");
-        fs::write(&path, sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS)).expect("write save");
+        let sample_save_value = sample_save(SAMPLE_MONEY, SAMPLE_MISSIONS);
+        fs::write(&path, sample_save_value).expect("write save");
         let info = inspect_save_file(&path).expect("inspect");
         assert!(info.checksum_ok);
         assert_eq!(info.slot, Some(SAMPLE_SLOT));

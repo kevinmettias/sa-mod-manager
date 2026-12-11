@@ -2278,11 +2278,13 @@ mod tests
                 r#"{{"version":1,"adapter":"gta-sa","variant":"sa-1.0","display":"1.0 US","detected_unix":1,"generation":{generation},"exe_fingerprint":"{fingerprint}","evidence":[]}}"#
             );
         };
-        fs::write(&path, record("gta_sa.exe:1:1", 1)).expect("write version record");
+        let record_value_2 = record("gta_sa.exe:1:1", 1);
+        fs::write(&path, record_value_2).expect("write version record");
         build_environment(&root, "p").expect("build");
         assert!(!environment_status(&root, "p").expect("status").stale);
 
-        fs::write(&path, record("gta_sa.exe:2:2", SAMPLE_RECORD_SECS)).expect("record the update");
+        let record_value = record("gta_sa.exe:2:2", SAMPLE_RECORD_SECS);
+        fs::write(&path, record_value).expect("record the update");
 
         let status = environment_status(&root, "p").expect("status after update");
         assert!(status.game_version_changed, "the game was updated");

@@ -192,7 +192,8 @@ fn modloader_folder_priorities(
     let mut folder_priorities = BTreeMap::new();
     for (rank, folder) in ordered_folders.iter().enumerate()
     {
-        folder_priorities.insert(folder.clone(), spread_priority(rank, count, limit));
+        let spread_priority_value = spread_priority(rank, count, limit);
+        folder_priorities.insert(folder.clone(), spread_priority_value);
     }
     return Ok(folder_priorities);
 }

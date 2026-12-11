@@ -365,7 +365,8 @@ impl SaveSessionLock
         }
         for attempt in 0..LOCK_RETRY_ATTEMPTS
         {
-            match create_lock_file(&path, &lock_text(session_id, None, None))
+            let lock_text_value_3 = lock_text(session_id, None, None);
+            match create_lock_file(&path, &lock_text_value_3)
             {
                 Ok(true) => return Ok(SaveSessionLock { path, keep: false }),
                 Ok(false) =>
@@ -468,7 +469,8 @@ fn acquire_root_guard(
     let path = lock_dir.join(".acquire.guard");
     for attempt in 0..ROOT_LOCK_ATTEMPTS
     {
-        match create_lock_file(&path, &lock_text(session_id, Some(game_root), None))
+        let lock_text_value_2 = lock_text(session_id, Some(game_root), None);
+        match create_lock_file(&path, &lock_text_value_2)
         {
             Ok(true) => return Ok(RootAcquireGuard { path }),
             Ok(false) =>
@@ -526,9 +528,10 @@ fn acquire_lock_file(acquire: LockAcquire<'_>, attempt: usize) -> Result<bool, A
         game_root,
         session_id,
     } = acquire;
+        let lock_text_value = lock_text(session_id, Some(game_root), Some(root_path));
     let created = create_lock_file(
         path,
-        &lock_text(session_id, Some(game_root), Some(root_path)),
+        &lock_text_value,
     );
     match created
     {
@@ -1387,9 +1390,10 @@ pub(crate) fn end_save_session(
                 files: root.pre_files.clone(),
                 total_bytes: root.pre_bytes,
             };
+                let pre_root_directory_value_2 = pre_root_directory(game_root, &session_id, index);
             match replace_root_from_manifest(
                 Path::new(&root.path),
-                &pre_root_directory(game_root, &session_id, index),
+                &pre_root_directory_value_2,
                 &manifest,
             )
             {
@@ -1625,9 +1629,10 @@ pub(crate) fn recover_save_sessions(
         for (index, root) in session.roots.iter().enumerate()
         {
             let manifest = &pre_manifests[index];
+                let pre_root_directory_value = pre_root_directory(game_root, &session.session_id, index);
             match replace_root_from_manifest(
                 Path::new(&root.path),
-                &pre_root_directory(game_root, &session.session_id, index),
+                &pre_root_directory_value,
                 manifest,
             )
             {

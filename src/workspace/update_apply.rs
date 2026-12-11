@@ -393,7 +393,8 @@ pub(crate) fn build_update_plan(
                 "mod `{mod_id}` has no available confirmed update; run `update check`"
             )));
         };
-        selected.insert(mod_id.to_string(), item_from_check(item, UpdateItemOrigin::Direct));
+        let item_from_check_value_2 = item_from_check(item, UpdateItemOrigin::Direct);
+        selected.insert(mod_id.to_string(), item_from_check_value_2);
         if include_dependencies
         {
             add_required_dependencies(game_root, mod_id, &available, &mut selected);
@@ -403,7 +404,8 @@ pub(crate) fn build_update_plan(
     {
         for (id, item) in &available
         {
-            selected.insert(id.clone(), item_from_check(item, UpdateItemOrigin::Direct));
+            let item_from_check_value = item_from_check(item, UpdateItemOrigin::Direct);
+            selected.insert(id.clone(), item_from_check_value);
         }
     }
     // Dependencies first, then stable by id.

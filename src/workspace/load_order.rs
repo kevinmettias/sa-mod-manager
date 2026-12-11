@@ -644,9 +644,10 @@ fn add_mod_config_constraints(
                     evidence: config_path.display().to_string(),
                     source: LOAD_ORDER_CONSTRAINT_MOD_CONFIG.to_string(),
                 };
+                    let constraint_status_value = constraint_status(before, &entry.id);
                 let report_for_constraint_value_2 = report_for_constraint(
                     &constraint,
-                    constraint_status(before, &entry.id),
+                    constraint_status_value,
                 );
                 reports.push(report_for_constraint_value_2);
                 constraints.push(constraint);

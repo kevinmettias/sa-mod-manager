@@ -508,9 +508,10 @@ impl SanAndreasModUi
                 let Some(item) = mods_by_id.get(entry.id.as_str()) else {
                     continue;
                 };
+                    let evaluate_mod_game_compat_value_2 = evaluate_mod_game_compat(&item.config, &info);
                 states.insert(
                     entry.id.clone(),
-                    evaluate_mod_game_compat(&item.config, &info),
+                    evaluate_mod_game_compat_value_2,
                 );
             }
             states
@@ -638,9 +639,10 @@ impl SanAndreasModUi
                 let Some(item) = mods_by_id.get(entry.id.as_str()) else {
                     continue;
                 };
+                    let evaluate_mod_game_compat_value = evaluate_mod_game_compat(&item.config, &refresh.info);
                 states.insert(
                     entry.id.clone(),
-                    evaluate_mod_game_compat(&item.config, &refresh.info),
+                    evaluate_mod_game_compat_value,
                 );
             }
             states

@@ -162,11 +162,13 @@ fn check_profile_compat_with(
         match rule.kind.as_str()
         {
             "conflict" => {
-                let rule_finding_value_5 = rule_finding(&rule, rule_evidence(&rule, &ids));
+                let rule_evidence_value_2 = rule_evidence(&rule, &ids);
+                let rule_finding_value_5 = rule_finding(&rule, rule_evidence_value_2);
                 findings.push(rule_finding_value_5);
             }
             "warning" => {
-                let rule_finding_value_4 = rule_finding(&rule, rule_evidence(&rule, &ids));
+                let rule_evidence_value = rule_evidence(&rule, &ids);
+                let rule_finding_value_4 = rule_finding(&rule, rule_evidence_value);
                 findings.push(rule_finding_value_4);
             }
             "ignore_file" => {

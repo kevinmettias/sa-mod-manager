@@ -86,7 +86,8 @@ fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<()
             }
             else
             {
-                fs::rename(&staging, unique_child(&parent, &stem))?;
+                let unique_child_value = unique_child(&parent, &stem);
+                fs::rename(&staging, unique_child_value)?;
             }
         }
     }
