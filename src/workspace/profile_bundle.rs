@@ -168,7 +168,7 @@ pub(crate) fn import_profile_bundle(
     activate: bool,
 ) -> Result<ProfileBundleImport, AppError>
 {
-    return import_profile_bundle_keeping(
+    return import_bundle(
         game_root,
         ProfileBundleRequest {
             bundle_path,
@@ -177,7 +177,17 @@ pub(crate) fn import_profile_bundle(
             activate,
         },
         &BTreeSet::new(),
+        BundleOrigin::Shared,
     );
+}
+
+/// Whose profile a bundle holds: one shared by someone, or the owner's own
+/// snapshot restored after a failed update.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BundleOrigin
+{
+    Shared,
+    OwnSnapshot,
 }
 
 pub(crate) struct ProfileBundleRequest<'a>
@@ -195,6 +205,16 @@ pub(crate) fn import_profile_bundle_keeping(
     game_root: &Path,
     request: ProfileBundleRequest<'_>,
     keep_configs: &BTreeSet<String>,
+) -> Result<ProfileBundleImport, AppError>
+{
+    return import_bundle(game_root, request, keep_configs, BundleOrigin::OwnSnapshot);
+}
+
+fn import_bundle(
+    game_root: &Path,
+    request: ProfileBundleRequest<'_>,
+    keep_configs: &BTreeSet<String>,
+    origin: BundleOrigin,
 ) -> Result<ProfileBundleImport, AppError>
 {
     let bundle_path = request.bundle_path;
@@ -369,6 +389,13 @@ pub(crate) fn import_profile_bundle_keeping(
     profile.mods.retain(|entry| config_paths.contains_key(&entry.id));
     profile.name = name.clone();
     profile.game_root_override = None;
+    if origin == BundleOrigin::Shared
+    {
+        // Accepting the risk of running mods online is the owner's own
+        // decision, as the game root is the owner's own install: the
+        // exporter's acceptance does not travel with their profile.
+        profile.extra.remove("online_risk_acknowledged");
+    }
     write_profile_json(game_root, &profile)?;
     let separators: Vec<Separator> = bundle
         .get("separators")
@@ -731,6 +758,41 @@ mod tests
             .expect("import");
 
         assert_eq!(read_modloader_overrides(&state, "portable").get("skygfx"), Some(&0));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_imported_bundle_never_carries_its_exporters_online_consent()
+    {
+        // Running a modded game online is a risk only its owner can accept.
+        // The bundle carried the exporter's acceptance, so a shared profile
+        // launched online with mods without its new owner ever being asked.
+        let root = bundle_root("online-consent");
+        write_empty_profile(&root, "portable");
+        crate::workspace::set_profile_online_risk_acknowledged(&root, "portable", true)
+            .expect("acknowledge");
+        let export = export_profile_bundle(&root, "portable", None).expect("export");
+
+        import_profile_bundle(&root, Path::new(&export.path), Some("shared"), false, false)
+            .expect("import");
+        assert!(
+            !crate::workspace::profile_online_risk_acknowledged(&root, "shared"),
+            "the importer has not accepted the risk"
+        );
+
+        // Restoring the owner's own pre-update snapshot keeps their consent.
+        import_profile_bundle_keeping(
+            &root,
+            ProfileBundleRequest {
+                bundle_path: Path::new(&export.path),
+                name_override: Some("portable"),
+                force: true,
+                activate: false,
+            },
+            &BTreeSet::new(),
+        )
+        .expect("restore snapshot");
+        assert!(crate::workspace::profile_online_risk_acknowledged(&root, "portable"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
