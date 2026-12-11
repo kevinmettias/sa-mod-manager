@@ -129,7 +129,8 @@ impl ModLoaderPriorities
     }
 }
 
-/// Read and parse `<game_root>/modloader/modloader.ini`, if present.
+/// Read and parse `<game_root>/modloader/modloader.ini`, if present, as the
+/// game applies it when launched normally: for the active ModLoader profile.
 pub(crate) fn read_modloader_priorities(game_root: &Path) -> Option<ModLoaderPriorities>
 {
     let path = game_root.join("modloader").join("modloader.ini");
@@ -137,48 +138,155 @@ pub(crate) fn read_modloader_priorities(game_root: &Path) -> Option<ModLoaderPri
     return Some(parse_modloader_priorities(&text));
 }
 
-/// Parse ModLoader's priority config. Tolerant of the format's variations: any
-/// section whose name contains "priority" contributes `folder = number` entries;
-/// a `DefaultPriority` key (anywhere) or a `default` key in the priority section
-/// sets the fallback (ModLoader's built-in default is 50).
+/// The priorities a manager profile's runs see: those of its managed ModLoader
+/// profile (`SAMM_<profile>`, activated with `-modprof`) once a run wrote one,
+/// otherwise those of the active ModLoader profile.
+pub(crate) fn read_modloader_priorities_for_profile(
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<ModLoaderPriorities>
+{
+    let path = game_root.join("modloader").join("modloader.ini");
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).ok()?;
+    let managed = modloader_managed_profile_name(profile_name);
+    let prefix = format!("profiles.{}.", managed.to_ascii_lowercase());
+    let written = ini_sections(&text)
+        .iter()
+        .any(|section| section.name.to_ascii_lowercase().starts_with(&prefix));
+    let profile = if written { managed } else { modloader_active_profile(&text) };
+    return Some(parse_modloader_priorities_for(&text, &profile));
+}
+
+/// Parse ModLoader's priority config for the active profile (`[Folder.Config]
+/// Profile`, `Default` when unset). See [`parse_modloader_priorities_for`].
 pub(crate) fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
+{
+    return parse_modloader_priorities_for(text, &modloader_active_profile(text));
+}
+
+/// Parse ModLoader's priority config as it applies to `profile`. Every
+/// ModLoader profile carries its own `[Profiles.<name>.Priority]`, and other
+/// profiles' sections apply nowhere. The profile's own section overrides those
+/// of the profiles its `Parents` names (nearest first), which override any
+/// priority section outside a profile (older layouts such as
+/// `[Config.Priority]`). A `DefaultPriority` key (anywhere) or a `default` key
+/// in an applying priority section sets the fallback (ModLoader's built-in
+/// default is 50).
+pub(crate) fn parse_modloader_priorities_for(text: &str, profile: &str) -> ModLoaderPriorities
 {
     let mut priorities = ModLoaderPriorities {
         default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
         by_folder: BTreeMap::new(),
     };
-    let mut in_priority_section = false;
-    for raw in text.lines()
+    let sections = ini_sections(text);
+    for section in &sections
     {
-        // Strip inline `;` comments and surrounding whitespace.
-        let line = raw.split(';').next().unwrap_or("").trim();
-        if line.is_empty()
+        for (key, value) in &section.entries
         {
-            continue;
-        }
-        if let Some(section) = line.strip_prefix('[').and_then(|section_text| section_text.strip_suffix(']'))
-        {
-            in_priority_section = section.trim().to_ascii_lowercase().contains("priority");
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let (key, value) = (key.trim(), value.trim());
-        if key.eq_ignore_ascii_case("defaultpriority")
-        {
-            if let Ok(number) = value.parse::<i32>()
+            if key.eq_ignore_ascii_case("defaultpriority")
+                && let Ok(number) = value.parse::<i32>()
             {
                 priorities.default = number;
             }
-            continue;
         }
-        if in_priority_section
+    }
+    for section in &sections
+    {
+        let name = section.name.to_ascii_lowercase();
+        if name.contains("priority") && !name.starts_with("profiles.")
         {
-            apply_modloader_priority_value(ModLoaderPriorityEntry { key, value }, &mut priorities);
+            apply_priority_section(section, &mut priorities);
+        }
+    }
+    for name in modloader_profile_chain(&sections, profile).iter().rev()
+    {
+        let wanted = format!("Profiles.{name}.Priority");
+        for section in sections
+            .iter()
+            .filter(|section| section.name.eq_ignore_ascii_case(&wanted))
+        {
+            apply_priority_section(section, &mut priorities);
         }
     }
     return priorities;
+}
+
+/// `profile` followed by the profiles it inherits through `Parents` in its
+/// `[Profiles.<name>.Config]`, nearest first. `$None` and other `$` values
+/// name no profile; a cycle stops at the first repeat.
+fn modloader_profile_chain(sections: &[IniSection], profile: &str) -> Vec<String>
+{
+    let mut chain: Vec<String> = Vec::new();
+    let mut pending = vec![profile.trim().to_string()];
+    while let Some(name) = pending.pop()
+    {
+        if name.is_empty()
+            || name.starts_with('$')
+            || chain.iter().any(|seen| seen.eq_ignore_ascii_case(&name))
+        {
+            continue;
+        }
+        let config = format!("Profiles.{name}.Config");
+        let parents: Vec<String> = sections
+            .iter()
+            .filter(|section| section.name.eq_ignore_ascii_case(&config))
+            .flat_map(|section| section.entries.iter())
+            .filter(|(key, _)| key.eq_ignore_ascii_case("parents"))
+            .flat_map(|(_, value)| value.split(','))
+            .map(|parent| parent.trim().to_string())
+            .collect();
+        chain.push(name);
+        // Depth-first, earlier parents nearer: push them last so they pop first.
+        pending.extend(parents.into_iter().rev());
+    }
+    return chain;
+}
+
+fn apply_priority_section(section: &IniSection, priorities: &mut ModLoaderPriorities)
+{
+    for (key, value) in &section.entries
+    {
+        if !key.eq_ignore_ascii_case("defaultpriority")
+        {
+            apply_modloader_priority_value(ModLoaderPriorityEntry { key, value }, priorities);
+        }
+    }
+}
+
+/// One `[name]` section of an ini with its `key = value` lines, inline `;`
+/// comments stripped.
+struct IniSection
+{
+    name: String,
+    entries: Vec<(String, String)>,
+}
+
+fn ini_sections(text: &str) -> Vec<IniSection>
+{
+    let mut sections: Vec<IniSection> = vec![IniSection {
+        name: String::new(),
+        entries: Vec::new(),
+    }];
+    for raw in text.lines()
+    {
+        let line = raw.split(';').next().unwrap_or("").trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|text| text.strip_suffix(']'))
+        {
+            sections.push(IniSection {
+                name: name.trim().to_string(),
+                entries: Vec::new(),
+            });
+            continue;
+        }
+        if let Some((key, value)) = line.split_once('=')
+            && let Some(section) = sections.last_mut()
+        {
+            section
+                .entries
+                .push((key.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    return sections;
 }
 
 struct ModLoaderPriorityEntry<'a>

@@ -174,7 +174,8 @@ pub(crate) fn check_profile_compat(
                 let Some(below) = rule.below.as_deref() else {
                     continue;
                 };
-                if let Some(priorities) = read_modloader_priorities(game_root)
+                if let Some(priorities) =
+                    crate::planning::read_modloader_priorities_for_profile(game_root, profile_name)
                 {
                     let above_priority = priorities
                         .by_folder
@@ -3626,7 +3627,7 @@ pub(crate) fn explain_target_with_diff(
 {
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
-    let priorities = read_modloader_priorities(game_root);
+    let priorities = crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
     let adapter = discover_install_at(game_root).map(|install| install.adapter);
     let normalized = normalize_path(query.trim()).to_ascii_lowercase();

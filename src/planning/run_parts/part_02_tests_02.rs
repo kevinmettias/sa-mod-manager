@@ -90,8 +90,9 @@
         let journal = materialize_profile_for_run(&game_root, "default").expect("the test fixture is created before this assertion reads it");
 
         let ini = fs::read_to_string(game_root.join("modloader").join("modloader.ini")).expect("the test fixture is created before this assertion reads it");
-        // Later load order -> higher ModLoader priority (wins at runtime).
-        let priorities = crate::planning::read_modloader_priorities(&game_root).expect("the test fixture is created before this assertion reads it");
+        // Later load order -> higher ModLoader priority (wins at runtime, where
+        // the run's -modprof profile applies, not the untouched active one).
+        let priorities = crate::planning::read_modloader_priorities_for_profile(&game_root, "default").expect("the test fixture is created before this assertion reads it");
         assert!(
             priorities.for_folder("late_mod") > priorities.for_folder("early_mod"),
             "later mod must get higher ModLoader priority; ini was:\n{ini}"

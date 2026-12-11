@@ -1,4 +1,4 @@
-﻿    use super::{EXPECTED_GROUP_ENTRY_COUNT, EXPECTED_HANDLING_FILE_COUNT, EXPECTED_LOG_ERROR_COUNT, MODLOADER_BUILTIN_DEFAULT_PRIORITY, MODLOADER_PRIORITY_PAIR_COUNT, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_DEFAULT_PRIORITY, MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LIMIT, MODLOADER_TEST_LOW_PRIORITY, MODLOADER_TEST_MID_PRIORITY, MODLOADER_TEST_EXTENDED_LIMIT, ModLoaderManagedProfileRender, asi_view, build_content_index, cleo_view, group_entries, is_mergeable_game_resource_file, modloader_conflicts, modloader_folder_from_target, modloader_virtual_asset, modloader_active_profile, modloader_managed_profile_name, modloader_priority_limit, parse_modloader_log, parse_modloader_priorities, per_mod_flags, render_modloader_managed_profile, render_modloader_priority_ini, set_folder_config_profile, spread_priority};
+﻿    use super::{EXPECTED_GROUP_ENTRY_COUNT, EXPECTED_HANDLING_FILE_COUNT, EXPECTED_LOG_ERROR_COUNT, MODLOADER_BUILTIN_DEFAULT_PRIORITY, MODLOADER_PRIORITY_PAIR_COUNT, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_DEFAULT_PRIORITY, MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LIMIT, MODLOADER_TEST_LOW_PRIORITY, MODLOADER_TEST_MID_PRIORITY, MODLOADER_TEST_EXTENDED_LIMIT, ModLoaderManagedProfileRender, asi_view, build_content_index, cleo_view, group_entries, is_mergeable_game_resource_file, modloader_conflicts, modloader_folder_from_target, modloader_virtual_asset, modloader_active_profile, modloader_managed_profile_name, modloader_priority_limit, parse_modloader_log, parse_modloader_priorities, parse_modloader_priorities_for, per_mod_flags, render_modloader_managed_profile, render_modloader_priority_ini, set_folder_config_profile, spread_priority};
     use crate::prelude::*;
 
     struct TestInstallRoot<'a>
@@ -308,6 +308,43 @@ HD_Roads=30   ; inline comment
             priorities.for_folder("SomethingElse"),
             MODLOADER_TEST_DEFAULT_PRIORITY
         );
+    }
+
+    #[test]
+    fn modloader_priorities_follow_one_profile_and_its_parents()
+    {
+        // Every manager profile leaves its own `SAMM_<profile>` section. All
+        // priority sections were merged, so the last one in the file decided
+        // every folder for every profile, and for the game's active profile.
+        let ini = "\
+[Folder.Config]
+Profile = Default
+
+[Profiles.Default.Priority]
+Alpha = 10
+
+[Profiles.SAMM_a.Config]
+Parents = Default
+
+[Profiles.SAMM_a.Priority]
+Beta = 80
+
+[Profiles.SAMM_b.Config]
+Parents = Default
+
+[Profiles.SAMM_b.Priority]
+Alpha = 90
+Beta = 5
+";
+        let active = parse_modloader_priorities(ini);
+        assert_eq!(active.for_folder("alpha"), 10);
+        assert_eq!(active.for_folder("beta"), MODLOADER_BUILTIN_DEFAULT_PRIORITY);
+
+        let managed = parse_modloader_priorities_for(ini, "SAMM_a");
+        assert_eq!(managed.for_folder("alpha"), 10, "inherited from Default");
+        assert_eq!(managed.for_folder("beta"), 80);
+        let other = parse_modloader_priorities_for(ini, "SAMM_b");
+        assert_eq!(other.for_folder("alpha"), 90, "the profile overrides its parent");
     }
 
     #[test]

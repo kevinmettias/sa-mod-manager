@@ -3175,7 +3175,9 @@ fn collect_modloader_ini_findings(
         .fix("Launch with `-modprof SAMM_<profile>` or run `prepare-run --activate`.")
         .push(findings);
     }
-    if let Some(priorities) = read_modloader_priorities(game_root)
+    // The game runs the manager profile's ModLoader profile (`-modprof`).
+    if let Some(priorities) =
+        crate::planning::read_modloader_priorities_for_profile(game_root, &manager_profile)
     {
         let proper = priorities.by_folder.get("proper fixes");
         let rosa = priorities.by_folder.get("rosa project evolved");
