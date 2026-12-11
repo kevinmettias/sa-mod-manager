@@ -120,20 +120,27 @@ pub(crate) fn preflight_profile_verified(
             {
                 "is not in this profile"
             };
-            outcome.blockers.push(format!(
-                "winner `{pattern}` names `{winner}`, which {reason}; no mod would copy that file"
+            // A run lets a claim decide only among a file's providers, so this
+            // rule decides nothing and its files go by load order: worth a
+            // warning (likely a typo or a stale rule), not a blocked run.
+            outcome.warnings.push(format!(
+                "winner `{pattern}` names `{winner}`, which {reason}; the rule decides nothing and its files go by load order"
             ));
         }
-        // Index-based checks: a pattern whose winner provides none of the files
-        // it matches, or two patterns that disagree on one target, also leaves
-        // files uncopied. Tolerate an unreadable config here the same way the
-        // loop below does.
+        // Index-based check: two patterns naming different providers of one
+        // target suppress each other, leaving it uncopied. Tolerate an
+        // unreadable config here the same way the loop below does.
         match super::compat::winner_override_problems(game_root, profile_name)
         {
             Ok(problems) => outcome.blockers.extend(problems),
             Err(err) => outcome.warnings.push(format!(
                 "winner overrides could not be checked against profile content: {err}"
             )),
+        }
+        // Rules naming a present mod that lacks their files decide nothing.
+        if let Ok(idle) = super::compat::idle_winner_rules(game_root, profile_name)
+        {
+            outcome.warnings.extend(idle);
         }
     }
     let dependencies = super::dependencies::collect_dependency_status(game_root);
@@ -1257,7 +1264,7 @@ mod tests
     }
 
     #[test]
-    fn winner_naming_a_missing_mod_blocks_the_run()
+    fn winner_naming_a_missing_mod_warns_without_blocking_the_run()
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-preflight-winner-{}-{}",
@@ -1286,15 +1293,15 @@ mod tests
         )
         .expect("write fixture");
 
-        let blocked = preflight_profile(&root, "w", false).expect("preflight runs");
-        assert!(blocked.is_blocked());
-        assert!(blocked
-            .blockers
+        // A run lets a winner decide only among a file's providers, so a rule
+        // naming a missing mod decides nothing: the file goes by load order.
+        // That is worth a warning (a typo, a stale rule), not a blocked run.
+        let report = preflight_profile(&root, "w", false).expect("preflight runs");
+        assert!(!report.is_blocked(), "{:?}", report.blockers);
+        assert!(report
+            .warnings
             .iter()
             .any(|line| line.contains("winner") && line.contains("missing")));
-
-        let forced = preflight_profile(&root, "w", true).expect("preflight runs");
-        assert!(!forced.is_blocked());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -383,12 +383,25 @@ pub(crate) fn profile_winner_map(
     return Ok(winners);
 }
 
+/// The claims that decide a target, as the run applies them: only a claim
+/// whose named mod provides the target counts. A claim by a mod that lacks it
+/// decides nothing (the run never suppresses a copy for it).
+fn effective_claims<'a>(providers: &[String], claims: &'a [String]) -> Vec<&'a String>
+{
+    return claims
+        .iter()
+        .filter(|claim| providers.iter().any(|provider| provider.eq_ignore_ascii_case(claim)))
+        .collect();
+}
+
 /// The mod that actually materializes a target once `winners` claims are
-/// applied. No claims fall back to load order; agreeing claims must name a
-/// provider; disagreeing claims (or a claim no provider satisfies) leave
-/// nothing to copy, so the winner is `None`.
+/// applied, exactly as a run applies them. With no effective claim (none, or
+/// only claims by mods that do not provide the target) load order decides;
+/// agreeing claims name the winner; disagreeing effective claims suppress
+/// each other, so nothing is copied and the winner is `None`.
 pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>
 {
+    let claims = effective_claims(providers, claims);
     let Some(first) = claims.first() else {
         return providers.last().cloned();
     };
@@ -1942,9 +1955,51 @@ fn apply_step_choices(targets: &mut [ManualStepTarget], choices: &BTreeMap<Strin
     }
 }
 
+/// `winners` patterns that decide nothing: the named mod provides none of the
+/// files the pattern matches, so a run leaves them to load order. Harmless to a
+/// run, but usually a typo or a rule left behind after a mod changed.
+pub(crate) fn idle_winner_rules(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Vec<String>, AppError>
+{
+    let winners = profile_winner_map(game_root, profile_name)?;
+    if winners.is_empty()
+    {
+        return Ok(Vec::new());
+    }
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(&mods);
+    let mut idle = Vec::new();
+    for (pattern, winner) in &winners
+    {
+        let matched: Vec<_> = index
+            .entries
+            .iter()
+            .filter(|entry| winner_pattern_matches(pattern, &entry.target))
+            .collect();
+        let provides_any = matched.iter().any(|entry| {
+            entry
+                .providers
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(winner))
+        });
+        if !matched.is_empty() && !provides_any
+        {
+            idle.push(format!(
+                "winner `{pattern}` names `{winner}`, which provides none of the {} file(s) it matches; the rule decides nothing and they go by load order",
+                matched.len()
+            ));
+        }
+    }
+    return Ok(idle);
+}
+
 /// Problems with a profile's `winners` overrides that would silently stop a file
-/// from being copied: a pattern naming a mod that provides none of the files it
-/// matches, or two patterns that disagree on the same target.
+/// from being copied. A run lets a claim decide only among a file's providers,
+/// so a pattern naming a mod that lacks a file leaves that file to load order
+/// (it is copied); what does stop a copy is two patterns naming different
+/// providers of the same target, which suppress each other.
 pub(crate) fn winner_override_problems(
     game_root: &Path,
     profile_name: &str,
@@ -1958,36 +2013,15 @@ pub(crate) fn winner_override_problems(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(&mods);
     let mut problems = Vec::new();
-    for (pattern, winner) in &winners
-    {
-        let matched: Vec<_> = index
-            .entries
-            .iter()
-            .filter(|entry| winner_pattern_matches(pattern, &entry.target))
-            .collect();
-        if matched.is_empty()
-        {
-            continue;
-        }
-        let provides_any = matched.iter().any(|entry| {
-            entry
-                .providers
-                .iter()
-                .any(|id| id.eq_ignore_ascii_case(winner))
-        });
-        if !provides_any
-        {
-            problems.push(format!(
-                "winner `{pattern}` names `{winner}`, which provides none of the {} file(s) it matches; no mod would copy them",
-                matched.len()
-            ));
-        }
-    }
     const MAX_DISAGREEMENTS: usize = 3;
     let mut disagreements = 0usize;
     for entry in &index.entries
     {
-        let claims = winner_claims(&winners, &entry.target);
+        let all_claims = winner_claims(&winners, &entry.target);
+        let claims: Vec<String> = effective_claims(&entry.providers, &all_claims)
+            .into_iter()
+            .cloned()
+            .collect();
         let Some(first) = claims.first() else {
             continue;
         };
@@ -2670,8 +2704,19 @@ mod tests
             pick_effective_winner(&providers, &["EARLIER".to_string()]).as_deref(),
             Some("earlier")
         );
-        // A claim no provider satisfies, or two disagreeing claims, copies nothing.
-        assert_eq!(pick_effective_winner(&providers, &["missing".to_string()]), None);
+        // A claim by a mod that does not provide the target decides nothing,
+        // as in a run: load order picks the winner.
+        assert_eq!(
+            pick_effective_winner(&providers, &["missing".to_string()]).as_deref(),
+            Some("later")
+        );
+        assert_eq!(
+            pick_effective_winner(&providers, &["missing".to_string(), "earlier".to_string()])
+                .as_deref(),
+            Some("earlier"),
+            "only the providing claim counts"
+        );
+        // Two providers claimed by disagreeing patterns suppress each other.
         assert_eq!(
             pick_effective_winner(
                 &providers,

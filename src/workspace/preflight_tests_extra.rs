@@ -168,3 +168,73 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+/// A mod whose library source holds `files`, deployed to `data/`.
+fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -> ProfileModEntry
+{
+    let state = state_directory(root);
+    let source = state.join("library").join(id).join("source");
+    fs::create_dir_all(source.join("payload")).expect("create fixture");
+    for file in files
+    {
+        fs::write(source.join("payload").join(file), id).expect("write fixture");
+    }
+    let config_path = state.join("mods").join(id).join("mod.json");
+    fs::create_dir_all(config_path.parent().expect("config parent")).expect("create fixture");
+    fs::write(
+        &config_path,
+        format!(
+            r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":true,"install_roots":[{{"source":"payload","target":"data","kind":"game","enabled":true,"optional":false}}]}}"#,
+            source.display().to_string().replace('\\', "\\\\")
+        ),
+    )
+    .expect("write fixture");
+    return ProfileModEntry {
+        id: id.to_string(),
+        enabled: true,
+        load_order,
+        config: config_path,
+        root_overrides: std::collections::BTreeMap::new(),
+    };
+}
+
+#[test]
+fn a_winner_rule_is_judged_like_the_run_applies_it()
+{
+    // A run lets a winner rule decide only among a file's providers: a rule
+    // naming a mod that lacks the file decides nothing and the file goes by
+    // load order. Preflight still blocked such profiles ("provides none ...
+    // no mod would copy them", "winner patterns disagree") for runs that
+    // copy every file.
+    for winners in [
+        serde_json::json!({"data/*.cfg": "b"}),
+        serde_json::json!({"data/*": "a", "*.cfg": "b"}),
+    ]
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-winner-scope-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            winners.as_object().map(|map| map.len()).unwrap_or(0)
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(data_mod(&root, "a", &["handling.cfg"], 100));
+        profile.mods.push(data_mod(&root, "c", &["handling.cfg"], 200));
+        profile.mods.push(data_mod(&root, "b", &["carcols.dat"], 300));
+        profile.extra.insert("winners".to_string(), winners.clone());
+        write_profile_json(&root, &profile).expect("write profile");
+
+        let report = preflight_profile(&root, "p", false).expect("preflight");
+        assert!(
+            !report.blockers.iter().any(|line| line.contains("winner")),
+            "{winners}: the run copies every file, so nothing blocks it: {:?}",
+            report.blockers
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

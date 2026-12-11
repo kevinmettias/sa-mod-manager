@@ -2691,29 +2691,49 @@ fn collect_gta_iv_log_findings(game_root: &Path, findings: &mut Vec<Finding>)
     collect_scripthook_log_findings(game_root, &names, "gta-iv", findings);
 }
 
-/// Report `winners` overrides that would stop a destination from being copied
-/// (a pattern naming no provider, or two patterns that disagree). Preflight
-/// blocks these at run time; doctor surfaces them before the user tries to play.
+/// Report `winners` overrides that stop a destination from being copied (two
+/// patterns naming different providers of it), which preflight blocks at run
+/// time, and patterns that decide nothing (their mod provides none of the files
+/// they match, so those go by load order), which are likely stale or mistyped.
 fn collect_winner_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let profile = read_active_profile(game_root);
-    let Ok(problems) = super::compat::winner_override_problems(game_root, &profile) else {
-        return;
-    };
-    for (index, problem) in problems.into_iter().enumerate()
+    let fix = "Clear or correct the winner (`profile-unwinner`, or the Play panel's Per-file winners).";
+    if let Ok(problems) = super::compat::winner_override_problems(game_root, &profile)
     {
-        FindingDraft::new(
-            "winners",
-            &format!("winners.{index}"),
-            Severity::Error,
-            &problem,
-        )
-        .detail(format!(
-            "Per-file winners in profile `{profile}` decide which mod copies a destination; \
-             a pattern that matches no provider, or two patterns that disagree, copy nothing."
-        ))
-        .fix("Clear or correct the winner (`profile-unwinner`, or the Play panel's Per-file winners).")
-        .push(findings);
+        for (index, problem) in problems.into_iter().enumerate()
+        {
+            FindingDraft::new(
+                "winners",
+                &format!("winners.{index}"),
+                Severity::Error,
+                &problem,
+            )
+            .detail(format!(
+                "Per-file winners in profile `{profile}` decide which of a destination's \
+                 providers copies it; two patterns naming different providers copy nothing."
+            ))
+            .fix(fix)
+            .push(findings);
+        }
+    }
+    if let Ok(idle) = super::compat::idle_winner_rules(game_root, &profile)
+    {
+        for (index, rule) in idle.into_iter().enumerate()
+        {
+            FindingDraft::new(
+                "winners",
+                &format!("winners.idle.{index}"),
+                Severity::Warning,
+                &rule,
+            )
+            .detail(format!(
+                "A winner decides only among a destination's providers; this pattern in \
+                 profile `{profile}` names a mod that provides none of its files."
+            ))
+            .fix(fix)
+            .push(findings);
+        }
     }
 }
 
