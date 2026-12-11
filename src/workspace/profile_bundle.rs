@@ -52,7 +52,11 @@ fn mod_source_identity(
     }));
 }
 
-/// The in-place source a bundle config names, when that path still exists.
+/// The in-place source a bundle config names (a dev link or adopted folder),
+/// when that folder still exists. A file is not one: a library mod's `package`
+/// is its download archive, which a run cannot read as a source tree. Nor is a
+/// folder in any install's library: another install's library belongs to that
+/// install, whose updates and removals would change this one.
 fn bundled_source_path(
     object: &serde_json::Map<String, serde_json::Value>,
 ) -> Option<PathBuf>
@@ -63,12 +67,23 @@ fn bundled_source_path(
             continue;
         };
         let path = PathBuf::from(value);
-        if path.exists()
+        if path.is_dir() && !is_in_a_manager_library(&path)
         {
             return Some(path);
         }
     }
     return None;
+}
+
+fn is_in_a_manager_library(path: &Path) -> bool
+{
+    let names: Vec<String> = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_ascii_lowercase())
+        .collect();
+    return names
+        .windows(2)
+        .any(|pair| pair[0] == ".sa-mod-manager" && pair[1] == "library");
 }
 
 /// Export a profile plus its mod configs (not sources) as a portable JSON
@@ -358,6 +373,21 @@ fn import_bundle(
         }
         else
         {
+            // A source path that exists but is no in-place source (another
+            // install's library, an archive) must not stand in for this
+            // mod's: a run would read it. Name this install's library, where
+            // a re-import puts the source.
+            let bundled_source_exists = object
+                .get("source_root")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| Path::new(value).exists());
+            if bundled_source_exists
+            {
+                object.insert(
+                    "source_root".to_string(),
+                    serde_json::Value::String(local_source.display().to_string()),
+                );
+            }
             missing_library.push(id.clone());
         }
         let config_path = state.join("mods").join(&id).join("mod.json");
@@ -793,6 +823,90 @@ mod tests
         )
         .expect("restore snapshot");
         assert!(crate::workspace::profile_online_risk_acknowledged(&root, "portable"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    /// Export a profile holding one mod `probe` whose config names `package`
+    /// and `source_root`, remove both, import the bundle again, and return the
+    /// import with the `source_root` it wrote.
+    fn round_trip_probe(
+        root: &Path,
+        package: &Path,
+        source_root: &Path,
+        imported_as: &str,
+    ) -> (ProfileBundleImport, Option<String>)
+    {
+        let state = state_directory(root);
+        let config_path = state.join("mods").join("probe").join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config dir")).expect("create fixture");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "probe",
+                "package": package,
+                "source_root": source_root,
+                "enabled": true,
+                "install_roots": [{"source": ".", "target": "CLEO", "kind": "cleo"}],
+            })
+            .to_string(),
+        )
+        .expect("write fixture");
+        let mut profile = ProfileJson {
+            name: "portable".to_string(),
+            ..Default::default()
+        };
+        profile.mods.push(ProfileModEntry {
+            id: "probe".to_string(),
+            enabled: true,
+            load_order: 100,
+            config: config_path.clone(),
+            root_overrides: BTreeMap::new(),
+        });
+        write_profile_json(root, &profile).expect("write profile");
+        let export = export_profile_bundle(root, "portable", None).expect("export");
+        fs::remove_file(state.join("profiles").join("portable.json")).expect("remove profile");
+        fs::remove_file(&config_path).expect("remove config");
+
+        let import = import_profile_bundle(root, Path::new(&export.path), Some(imported_as), false, false)
+            .expect("import");
+        let written: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&config_path).expect("read config")).expect("parse config");
+        let source_root = written
+            .get("source_root")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        return (import, source_root);
+    }
+
+    #[test]
+    fn a_library_mod_without_its_source_is_reported_missing_not_bound_elsewhere()
+    {
+        // A library mod whose extracted source is gone was bound to whatever
+        // its config named that still existed: its download archive, which a
+        // run cannot read as a folder, or another install's library, which
+        // that install's updates and removals then changed under this one.
+        let root = bundle_root("missing-source");
+        let archive = root.join("downloads").join("SkyGfx.zip");
+        fs::create_dir_all(archive.parent().expect("downloads")).expect("create downloads");
+        fs::write(&archive, b"zip").expect("write archive");
+        let gone = state_directory(&root).join("library").join("probe").join("source");
+        let (import, source_root) = round_trip_probe(&root, &archive, &gone, "from-archive");
+        assert_eq!(import.missing_library, vec!["probe".to_string()], "the archive");
+        assert_eq!(import.in_place_sources, 0);
+        assert_ne!(source_root.as_deref(), Some(archive.display().to_string().as_str()));
+
+        let other_library = root
+            .join("other-install")
+            .join(".sa-mod-manager")
+            .join("library")
+            .join("probe")
+            .join("source");
+        fs::create_dir_all(&other_library).expect("create the other install's library");
+        let (import, source_root) = round_trip_probe(&root, &archive, &other_library, "from-other-library");
+        assert_eq!(import.missing_library, vec!["probe".to_string()], "another install's library");
+        assert_eq!(import.in_place_sources, 0);
+        assert_ne!(source_root.as_deref(), Some(other_library.display().to_string().as_str()));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
