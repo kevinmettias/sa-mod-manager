@@ -315,11 +315,12 @@ mod tests
                 {
                     continue;
                 }
-                constraints.push(constraint(
+                let constraint_value_3 = constraint(
                     &format!("e{before}-{after}"),
                     &ordered[before],
                     &ordered[after],
-                ));
+                );
+                constraints.push(constraint_value_3);
             }
         }
         return constraints;
@@ -366,18 +367,20 @@ mod tests
         let mut constraints = Vec::new();
         for index in 0..NODE_COUNT - 1
         {
-            constraints.push(constraint(
+            let constraint_value_2 = constraint(
                 &format!("chain{index}"),
                 &ordered[index],
                 &ordered[index + 1],
-            ));
+            );
+            constraints.push(constraint_value_2);
             if index + THIRD_OFFSET < NODE_COUNT
             {
-                constraints.push(constraint(
+                let constraint_value = constraint(
                     &format!("skip{index}"),
                     &ordered[index],
                     &ordered[index + THIRD_OFFSET],
-                ));
+                );
+                constraints.push(constraint_value);
             }
         }
         let started = std::time::Instant::now();

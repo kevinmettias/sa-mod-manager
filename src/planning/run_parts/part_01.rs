@@ -766,14 +766,15 @@ pub(crate) fn winner_provided_destinations(
             {
                 continue;
             }
-            destinations.extend(root_winner_destinations(
+            let root_winner_destinations_value = root_winner_destinations(
                 &root,
                 WinnerRootScan {
                     source_root: &source_root,
                     game_root,
                     skip_files,
                 },
-            ));
+            );
+            destinations.extend(root_winner_destinations_value);
         }
         provided.insert(id, WinnerFiles::Known(destinations));
     }

@@ -394,9 +394,10 @@ pub(crate) fn fetch_nexus_mod_metadata(
         .https_only(true)
         .build();
     let url = format!("https://api.nexusmods.com/v1/games/{domain}/mods/{mod_id}.json");
-    return Ok(parse_nexus_mod_metadata(&nexus_get_json(
+    let nexus_get_json_value = nexus_get_json(
         &agent, &url, api_key,
-    )?));
+    );
+    return Ok(parse_nexus_mod_metadata(&nexus_get_json_value?));
 }
 
 fn string_field(value: &serde_json::Value, key: &str) -> Option<String>

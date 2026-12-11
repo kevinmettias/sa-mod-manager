@@ -420,7 +420,7 @@ pub(crate) fn propose_update_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    operation.phases.push(phase(
+    let phase_value_27 = phase(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!(
@@ -431,8 +431,9 @@ pub(crate) fn propose_update_operation(
             format!("{} item(s) in the plan", plan.items.len()),
             format!("plan digest {plan_digest}"),
         ],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_27);
+    let phase_value_26 = phase(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed {} package update(s)", items.len()),
@@ -452,8 +453,9 @@ pub(crate) fn propose_update_operation(
                 )
             })
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_26);
+    let phase_value_25 = phase(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "the plan is the reviewed preview; applying uses its exact artifacts",
@@ -461,7 +463,8 @@ pub(crate) fn propose_update_operation(
             .iter()
             .map(|skip| format!("skipped: {skip}"))
             .collect(),
-    ));
+    );
+    operation.phases.push(phase_value_25);
     let validation = if items_requiring_archive.is_empty()
     {
         phase(
@@ -487,12 +490,13 @@ pub(crate) fn propose_update_operation(
         )
     };
     operation.phases.push(validation);
-    operation.phases.push(phase(
+    let phase_value_24 = phase(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization_digest}"),
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_24);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
 }
@@ -597,7 +601,7 @@ pub(crate) fn propose_rollback_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    operation.phases.push(phase(
+    let phase_value_23 = phase(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("read update batch `{batch_id}` for profile `{}`", batch.profile),
@@ -606,8 +610,9 @@ pub(crate) fn propose_rollback_operation(
             format!("batch digest {batch_digest}"),
             format!("{} item(s) in the batch", batch.items.len()),
         ],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_23);
+    let phase_value_22 = phase(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed rolling back {} item(s)", items.len()),
@@ -622,8 +627,9 @@ pub(crate) fn propose_rollback_operation(
                 )
             })
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_22);
+    let phase_value_21 = phase(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "rollback restores each recorded version, then the profile snapshot",
@@ -634,8 +640,9 @@ pub(crate) fn propose_rollback_operation(
                 batch.environment_root.as_deref().unwrap_or("(none)")
             ),
         ],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_21);
+    let phase_value_20 = phase(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         if unavailable.is_empty()
@@ -653,13 +660,15 @@ pub(crate) fn propose_rollback_operation(
             .iter()
             .map(|id| format!("unavailable: {id}"))
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_20);
+    let phase_value_19 = phase(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_19);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
 }
@@ -737,7 +746,7 @@ pub(crate) fn propose_import_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    operation.phases.push(phase(
+    let phase_value_18 = phase(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!(
@@ -748,8 +757,9 @@ pub(crate) fn propose_import_operation(
             format!("package identity {}", preview.package_identity),
             format!("{} planned operation(s)", preview.operations.len()),
         ],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_18);
+    let phase_value_17 = phase(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed importing {}", preview.package_id),
@@ -768,8 +778,9 @@ pub(crate) fn propose_import_operation(
                 )
             })
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_17);
+    let phase_value_16 = phase(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "the analyzed plan is the preview; import does not deploy to the game",
@@ -778,8 +789,9 @@ pub(crate) fn propose_import_operation(
             .iter()
             .map(|warning| format!("warning: {warning}"))
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_16);
+    let phase_value_15 = phase(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         format!(
@@ -798,13 +810,15 @@ pub(crate) fn propose_import_operation(
                     .map(|option| format!("skipped: {option}")),
             )
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_15);
+    let phase_value_14 = phase(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_14);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
 }
@@ -1031,36 +1045,41 @@ pub(crate) fn propose_patch_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    operation.phases.push(phase(
+    let phase_value_13 = phase(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("read profile `{profile_name}` and target `{target}`"),
         Vec::new(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_13);
+    let phase_value_12 = phase(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed {} patch operation(s) for `{target}`", parsed.len()),
         Vec::new(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_12);
+    let phase_value_11 = phase(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "application preview against the current file",
         preview_evidence,
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_11);
+    let phase_value_10 = phase(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         "operations parse with the same engine a run uses",
         vec![format!("profile digest {profile_digest}")],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_10);
+    let phase_value_9 = phase(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_9);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
 }
@@ -1232,13 +1251,14 @@ pub(crate) fn propose_deploy_operation(
         proposal: Some(proposal),
         phases: Vec::new(),
     };
-    operation.phases.push(phase(
+    let phase_value_8 = phase(
         OperationPhaseKind::Inspection,
         OperationOutcome::Ok,
         format!("analyzed package `{}` for permanent deployment", preview.package_id),
         vec![format!("package identity {}", preview.package_identity)],
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_8);
+    let phase_value_7 = phase(
         OperationPhaseKind::Proposal,
         OperationOutcome::Ok,
         format!("proposed deploying {} operation(s)", preview.operations.len()),
@@ -1252,8 +1272,9 @@ pub(crate) fn propose_deploy_operation(
                 )
             })
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_7);
+    let phase_value_6 = phase(
         OperationPhaseKind::Preview,
         OperationOutcome::Ok,
         "permanent deployment plan; applying writes game files",
@@ -1262,19 +1283,22 @@ pub(crate) fn propose_deploy_operation(
             .iter()
             .map(|warning| format!("warning: {warning}"))
             .collect(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_6);
+    let phase_value_5 = phase(
         OperationPhaseKind::Validation,
         OperationOutcome::Ok,
         "package identity and plan digest verified",
         Vec::new(),
-    ));
-    operation.phases.push(phase(
+    );
+    operation.phases.push(phase_value_5);
+    let phase_value_4 = phase(
         OperationPhaseKind::Authorization,
         OperationOutcome::Pending,
         format!("authorize with digest {authorization}"),
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_4);
     let path = write_operation(game_root, &operation)?.display().to_string();
     return Ok(OperationReport { operation, path });
 }
@@ -1426,7 +1450,7 @@ pub(crate) fn authorize_operation(
     {
         operation.state = OperationState::Failed;
         operation.updated_unix = unix_now();
-        operation.phases.push(phase(
+        let phase_value_3 = phase(
             OperationPhaseKind::Authorization,
             OperationOutcome::Refused,
             "target changed after the proposal; authorization refused",
@@ -1434,7 +1458,8 @@ pub(crate) fn authorize_operation(
                 format!("proposed digest {}", proposal.plan_digest),
                 format!("current digest {current_digest}"),
             ],
-        ));
+        );
+        operation.phases.push(phase_value_3);
         write_operation(game_root, &operation)?;
         return Err(AppError::Usage(format!(
             "operation target `{}` changed after operation `{id}` was proposed; propose again",
@@ -1555,12 +1580,13 @@ pub(crate) fn begin_operation_execution(
     }
     operation.state = OperationState::Executing;
     operation.updated_unix = unix_now();
-    operation.phases.push(phase(
+    let phase_value_2 = phase(
         OperationPhaseKind::Execution,
         OperationOutcome::Pending,
         "execution started",
         Vec::new(),
-    ));
+    );
+    operation.phases.push(phase_value_2);
     write_operation(game_root, &operation)?;
     return Ok(());
 }
@@ -1660,7 +1686,7 @@ pub(crate) fn record_operation_verification(
         OperationState::Failed
     };
     operation.updated_unix = unix_now();
-    operation.phases.push(phase(
+    let phase_value = phase(
         OperationPhaseKind::Verification,
         if verified
         {
@@ -1672,7 +1698,8 @@ pub(crate) fn record_operation_verification(
         },
         summary,
         evidence,
-    ));
+    );
+    operation.phases.push(phase_value);
     write_operation(game_root, &operation)?;
     return Ok(());
 }

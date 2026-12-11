@@ -475,8 +475,9 @@ fn process_hook_requests(config: &RuntimeHookConfig) -> Result<usize, AppError>
         fs::create_dir_all(responses_root(&config.game_root))?;
         let text = serde_json::to_string_pretty(&response)
             .map_err(|err| AppError::Tool(format!("serialize runtime response: {err}")))?;
+            let response_path_value = response_path(&config.game_root, &id);
         write_text_atomic(
-            &response_path(&config.game_root, &id),
+            &response_path_value,
             &format!("{text}\n"),
         )?;
         handled += 1;

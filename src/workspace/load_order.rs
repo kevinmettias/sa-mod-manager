@@ -644,10 +644,11 @@ fn add_mod_config_constraints(
                     evidence: config_path.display().to_string(),
                     source: LOAD_ORDER_CONSTRAINT_MOD_CONFIG.to_string(),
                 };
-                reports.push(report_for_constraint(
+                let report_for_constraint_value_2 = report_for_constraint(
                     &constraint,
                     constraint_status(before, &entry.id),
-                ));
+                );
+                reports.push(report_for_constraint_value_2);
                 constraints.push(constraint);
             }
             if matched.is_empty()
@@ -749,11 +750,12 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
                 evidence: order.evidence.clone(),
                 source: LOAD_ORDER_CONSTRAINT_README.to_string(),
             };
-            reports.push(report_for_constraint(&constraint, if other == context.entry_id {
+            let report_for_constraint_value = report_for_constraint(&constraint, if other == context.entry_id {
                 LOAD_ORDER_STATUS_SAME_MOD
             } else {
                 ""
-            }));
+            });
+            reports.push(report_for_constraint_value);
             constraints.push(constraint);
         }
     }

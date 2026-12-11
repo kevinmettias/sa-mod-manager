@@ -514,7 +514,7 @@ fn readme_multi_folder_instructions(
             install_verb: true,
             install_section: false,
         });
-        instructions.push(readme_instruction(
+        let readme_instruction_value = readme_instruction(
             &instruction_context,
             ReadmeInstructionDraft {
                 action: ReadmeAction::Copy,
@@ -522,7 +522,8 @@ fn readme_multi_folder_instructions(
                 target: Some(target),
                 confidence,
             },
-        ));
+        );
+        instructions.push(readme_instruction_value);
     }
     return instructions;
 }

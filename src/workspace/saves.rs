@@ -793,8 +793,9 @@ pub(crate) fn snapshot_saves_keeping(
         total_bytes,
     };
     write_snapshot_manifest(&snapshot)?;
+        let provenance_path_value = provenance_path(game_root, "saves.jsonl");
     append_jsonl(
-        &provenance_path(game_root, "saves.jsonl"),
+        &provenance_path_value,
         &serde_json::json!({
             "version": 1,
             "kind": "snapshot",

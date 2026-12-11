@@ -71,12 +71,13 @@ pub(crate) fn analyze_package_with_options(
     apply_readme_author_sources(&mut report);
     order_overlay_candidates(&mut report.install_candidates);
     attach_readme_archive_destinations(&mut report);
-    report.manual_payloads.extend(synthesize_unrecognized_payloads(
+    let synthesize_unrecognized_payloads_value = synthesize_unrecognized_payloads(
         &report.entries,
         &report.install_candidates,
         &report.manual_payloads,
         &report.option_groups,
-    ));
+    );
+    report.manual_payloads.extend(synthesize_unrecognized_payloads_value);
     attach_readme_payload_evidence(&mut report);
     mark_manual_payload_choice_groups(&mut report);
     collect_readme_insights(&mut report);

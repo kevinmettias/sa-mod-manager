@@ -634,7 +634,7 @@ fn collect_conflict_item(
     evidence.extend(step_suggestion_evidence_value);
     let cross_kind_evidence_value = cross_kind_evidence(&cross_kind, EVIDENCE_LIMIT);
     evidence.extend(cross_kind_evidence_value);
-    evidence.extend(capped_evidence(
+    let capped_evidence_value = capped_evidence(
         report
             .shadowed
             .iter()
@@ -647,7 +647,8 @@ fn collect_conflict_item(
             .collect(),
         EVIDENCE_LIMIT,
         "shadowed package(s); run `conflicts --by-mod` for the full list",
-    ));
+    );
+    evidence.extend(capped_evidence_value);
     items.push(GateItem {
         id: "conflicts".to_string(),
         title: "File and semantic conflicts explained".to_string(),

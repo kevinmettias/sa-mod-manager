@@ -356,7 +356,8 @@ pub(crate) fn restore_state_backup(
         Ok(count) => count,
         Err(err) =>
         {
-            if let Ok(pre_manifest) = read_manifest(&snapshot_directory(target, &pre.id))
+            let snapshot_directory_value_4 = snapshot_directory(target, &pre.id);
+            if let Ok(pre_manifest) = read_manifest(&snapshot_directory_value_4)
             {
                 let _ = apply_manifest(target, &pre_manifest);
             }
@@ -373,7 +374,8 @@ pub(crate) fn restore_state_backup(
         let actual = sha256_file(&destination)?;
         if actual != file.sha256
         {
-            if let Ok(pre_manifest) = read_manifest(&snapshot_directory(target, &pre.id))
+            let snapshot_directory_value_3 = snapshot_directory(target, &pre.id);
+            if let Ok(pre_manifest) = read_manifest(&snapshot_directory_value_3)
             {
                 let _ = apply_manifest(target, &pre_manifest);
             }
@@ -952,7 +954,8 @@ fn latest_complete_manifest(
         {
             continue;
         }
-        if let Ok(manifest) = read_manifest(&snapshot_directory(target, &entry.id))
+        let snapshot_directory_value_2 = snapshot_directory(target, &entry.id);
+        if let Ok(manifest) = read_manifest(&snapshot_directory_value_2)
             && latest.as_ref().map(|current| manifest.id > current.id).unwrap_or(true)
         {
             latest = Some(manifest);
@@ -1203,10 +1206,11 @@ mod tests
             "manual",
         )
         .expect("create");
-        let manifest = read_manifest(&snapshot_directory(
+        let snapshot_directory_value = snapshot_directory(
             StateBackupTarget::Game(&root),
             &backup.id,
-        ))
+        );
+        let manifest = read_manifest(&snapshot_directory_value)
         .expect("read");
         let object = object_store(StateBackupTarget::Game(&root))
             .object_path(&manifest.files[0].sha256);

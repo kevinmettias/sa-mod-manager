@@ -818,8 +818,9 @@ pub(crate) fn refresh_environment_modloader(
     );
     let text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| AppError::Tool(format!("serialize environment manifest: {err}")))?;
+        let manifest_path_value = manifest_path(game_root, profile_name);
     write_text_atomic(
-        &manifest_path(game_root, profile_name),
+        &manifest_path_value,
         &format!("{text}\n"),
     )?;
     return Ok(entry);

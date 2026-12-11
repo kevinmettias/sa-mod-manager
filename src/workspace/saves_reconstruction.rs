@@ -350,8 +350,9 @@ pub(crate) fn restore_save_snapshot(
     // Record the intent before the first byte is copied: if the restore is
     // interrupted, the history still names the safety snapshot that holds the
     // pre-restore saves.
+        let provenance_path_value_3 = provenance_path(game_root, "restores.jsonl");
     append_jsonl(
-        &provenance_path(game_root, "restores.jsonl"),
+        &provenance_path_value_3,
         &serde_json::json!({
             "version": 1,
             "kind": "restore-started",
@@ -391,8 +392,9 @@ pub(crate) fn restore_save_snapshot(
         })?;
         restored += 1;
     }
+        let provenance_path_value_2 = provenance_path(game_root, "restores.jsonl");
     append_jsonl(
-        &provenance_path(game_root, "restores.jsonl"),
+        &provenance_path_value_2,
         &serde_json::json!({
             "version": 1,
             "kind": "restored",
