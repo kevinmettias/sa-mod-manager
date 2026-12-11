@@ -361,15 +361,7 @@ fn modloader_candidates(
                 0.95,
                 vec![format!("manager target: {target}")],
             ),
-            None => match loose_name_match(&folder, known_folders, known_ids)
-            {
-                Some(mod_id) => (
-                    Some(mod_id.clone()),
-                    0.6,
-                    vec![format!("folder name matched manager mod id: {mod_id}")],
-                ),
-                None => (None, 0.0, vec!["no manager mod target matched".to_string()]),
-            },
+            None => (None, 0.0, vec!["no manager mod target matched".to_string()]),
         };
         candidates.push(AdoptCandidate {
             folder,
@@ -381,29 +373,98 @@ fn modloader_candidates(
             evidence,
         });
     }
+    // A name alone is weak evidence. A matched mod is wired to the folder it
+    // matched (an identity root), so a name may claim a mod only when no
+    // folder is that mod's own target and no other folder's name claims it.
+    let claimed: BTreeSet<String> = candidates
+        .iter()
+        .filter_map(|candidate| candidate.matched_mod.as_ref())
+        .map(|mod_id| mod_id.to_ascii_lowercase())
+        .collect();
+    let named: Vec<Option<String>> = candidates
+        .iter()
+        .map(|candidate| match candidate.matched_mod
+        {
+            Some(_) => None,
+            None => loose_name_match(&candidate.folder, known_folders, known_ids),
+        })
+        .collect();
+    let mut claims_by_name: BTreeMap<String, usize> = BTreeMap::new();
+    for mod_id in named.iter().flatten()
+    {
+        *claims_by_name.entry(mod_id.to_ascii_lowercase()).or_default() += 1;
+    }
+    for (candidate, mod_id) in candidates.iter_mut().zip(named)
+    {
+        let Some(mod_id) = mod_id else {
+            continue;
+        };
+        let key = mod_id.to_ascii_lowercase();
+        if claimed.contains(&key) || claims_by_name.get(&key).copied().unwrap_or(0) > 1
+        {
+            candidate.evidence = vec![format!(
+                "folder name resembles manager mod `{mod_id}`, which another folder already \
+                 claims; adopted as its own package"
+            )];
+            continue;
+        }
+        candidate.matched_mod = Some(mod_id.clone());
+        candidate.confidence = 0.6;
+        candidate.evidence = vec![format!("folder name matched manager mod id: {mod_id}")];
+    }
     return Ok(candidates);
 }
 
+/// The one manager mod a folder's name points at, if exactly one: an equal
+/// normalized name, or a name that extends the other at a separator
+/// (`skygfx` and `skygfx_3_0`, never `car` and `cartoon_shader`).
 fn loose_name_match(
     folder: &str,
     known_folders: &BTreeMap<String, (String, String)>,
     known_ids: &BTreeMap<String, String>,
 ) -> Option<String> {
     let normalized = safe_name(folder);
-    if let Some((mod_id, _)) = known_folders.iter().find(|(known, (mod_id, _))| {
-        safe_name(known) == normalized || safe_name(mod_id) == normalized
-    })
+    let by_folder: BTreeSet<&String> = known_folders
+        .iter()
+        .filter(|(known, (mod_id, _))| {
+            safe_name(known) == normalized || safe_name(mod_id) == normalized
+        })
+        .map(|(_, (mod_id, _))| mod_id)
+        .collect();
+    if !by_folder.is_empty()
+    {
+        return single(by_folder.into_iter().cloned().collect());
+    }
+    if let Some(mod_id) = known_ids.get(&normalized)
     {
         return Some(mod_id.clone());
     }
-    return known_ids
-        .iter()
-        .find(|(known_id, _)| {
-            *known_id == &normalized
-                || known_id.starts_with(&normalized)
-                || normalized.starts_with(known_id.as_str())
-        })
-        .map(|(_, mod_id)| mod_id.clone());
+    return single(
+        known_ids
+            .iter()
+            .filter(|(known_id, _)| {
+                extends_name(known_id, &normalized) || extends_name(&normalized, known_id)
+            })
+            .map(|(_, mod_id)| mod_id.clone())
+            .collect(),
+    );
+}
+
+/// Whether `name` is `prefix` followed by a separator and more.
+fn extends_name(name: &str, prefix: &str) -> bool
+{
+    return name
+        .strip_prefix(prefix)
+        .is_some_and(|rest| rest.len() > 1 && rest.starts_with(['_', '-', '.']));
+}
+
+fn single(mut matches: Vec<String>) -> Option<String>
+{
+    if matches.len() != 1
+    {
+        return None;
+    }
+    return matches.pop();
 }
 
 fn bootstrap_and_root_asis(game_root: &Path) -> (Vec<String>, Vec<String>)
@@ -646,6 +707,7 @@ pub(crate) fn apply_adopt(
     let mut local = 0usize;
     let mut skipped_existing = 0usize;
     let mut identity_roots = 0usize;
+    let mut added_ids: BTreeSet<String> = BTreeSet::new();
     for (index, candidate) in report.candidates.iter().enumerate()
     {
         let (config_path, is_local) = if let Some(id) = &candidate.matched_mod
@@ -701,7 +763,10 @@ pub(crate) fn apply_adopt(
             }
         };
         let id = config_id(&config_path).unwrap_or_else(|| safe_name(&candidate.folder));
-        if merge && existing_ids.contains(&id.to_ascii_lowercase())
+        // A mod whose roots own several live folders matches each of them; the
+        // profile holds it once.
+        if (merge && existing_ids.contains(&id.to_ascii_lowercase()))
+            || !added_ids.insert(id.to_ascii_lowercase())
         {
             skipped_existing += 1;
             continue;
@@ -1068,6 +1133,100 @@ mod tests
         assert_eq!(again.local, 0);
         assert_eq!(again.matched, 0);
         assert_eq!(again.skipped_existing, 3);
+        fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_folder_name_never_claims_another_mods_identity()
+    {
+        // `SkyGfx_Extra` is not the skygfx mod, and `Car` is not
+        // cartoon_shader, but a bare prefix matched both: a fresh adopt wrote
+        // skygfx into the profile twice, and a merge retargeted the profile's
+        // skygfx at `modloader/SkyGfx_HD`, so the next run copied skygfx over
+        // an unrelated mod's files.
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-loose-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        for folder in ["SkyGfx", "SkyGfx_Extra", "Car"]
+        {
+            fs::create_dir_all(game_root.join("modloader").join(folder)).expect("create fixture");
+            fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
+                .expect("write fixture");
+        }
+        for (id, target) in [("skygfx", "modloader/SkyGfx"), ("cartoon_shader", ".")]
+        {
+            let config_dir = state_directory(&game_root).join("mods").join(id);
+            fs::create_dir_all(&config_dir).expect("create fixture");
+            fs::write(
+                config_dir.join("mod.json"),
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"{id}","install_roots":[{{"source":".","target":"{target}","kind":"modloader","enabled":true,"optional":false}}]}}"#
+                ),
+            )
+            .expect("write fixture");
+        }
+        let profile_path = state_directory(&game_root).join("profiles").join("adopted.json");
+
+        let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+
+        assert_eq!(result.matched, 1);
+        assert_eq!(result.local, 2);
+        let profile = read_profile_json(&profile_path).expect("read profile");
+        let mut ids: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec!["local_car", "local_skygfx_extra", "skygfx"]);
+
+        fs::create_dir_all(game_root.join("modloader").join("SkyGfx_HD")).expect("create fixture");
+        fs::write(game_root.join("modloader").join("SkyGfx_HD").join("file.dff"), b"x")
+            .expect("write fixture");
+        let merged = apply_adopt(&game_root, "adopted", false, true).expect("merge");
+
+        assert_eq!(merged.local, 1);
+        let profile = read_profile_json(&profile_path).expect("read profile");
+        let skygfx = profile
+            .mods
+            .iter()
+            .find(|entry| entry.id == "skygfx")
+            .expect("skygfx stays in the profile");
+        assert!(skygfx.root_overrides.is_empty(), "{:?}", skygfx.root_overrides);
+        fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_mod_owning_two_live_folders_is_adopted_once()
+    {
+        // Both folders are the pack's own targets, so each matched it, and the
+        // profile received the pack twice: one run deployed it twice over and
+        // enabling or disabling it reached only the first entry.
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-two-folders-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        for folder in ["PackCars", "PackSkins"]
+        {
+            fs::create_dir_all(game_root.join("modloader").join(folder)).expect("create fixture");
+            fs::write(game_root.join("modloader").join(folder).join("file.dff"), b"x")
+                .expect("write fixture");
+        }
+        let config_dir = state_directory(&game_root).join("mods").join("pack");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::write(
+            config_dir.join("mod.json"),
+            r#"{"version":1,"id":"pack","package":"pack","install_roots":[{"source":"cars","target":"modloader/PackCars","kind":"modloader","enabled":true,"optional":false},{"source":"skins","target":"modloader/PackSkins","kind":"modloader","enabled":true,"optional":false}]}"#,
+        )
+        .expect("write fixture");
+
+        apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+
+        let profile = read_profile_json(
+            &state_directory(&game_root).join("profiles").join("adopted.json"),
+        )
+        .expect("read profile");
+        let ids: Vec<&str> = profile.mods.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["pack"]);
         fs::remove_dir_all(&game_root).expect("remove fixture");
     }
 
