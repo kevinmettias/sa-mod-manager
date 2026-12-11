@@ -464,34 +464,59 @@ fn import_package_with_options_as_inner(
             "pre-import",
         )?;
     }
-    replace_import_source(&source_root, &staged_source, &package_id)?;
-
-    // A package that carries archives inside it was analysed while the nested
-    // payload was still opaque, so its plan describes the carrier rather than
-    // the content. Extraction flattens those archives; re-analyse the deployed
-    // source so the roots describe what a run will actually copy. The package
-    // path (and therefore the id) stays the imported one.
-    let nested = report
-        .entries
-        .iter()
-        .any(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path));
-    let (report, plan) = if nested
+    let control_files = [
+        library_root.join("import.json"),
+        state_directory(&options.game_root)
+            .join("mods")
+            .join(&package_id)
+            .join("mod.json"),
+    ];
+    let swap = PendingSourceSwap::begin(&source_root, &staged_source, &package_id, &control_files)?;
+    let finished = (|| -> Result<(PackageReport, InstallPlan), AppError> {
+        // A package that carries archives inside it was analysed while the
+        // nested payload was still opaque, so its plan describes the carrier
+        // rather than the content. Extraction flattens those archives;
+        // re-analyse the deployed source so the roots describe what a run will
+        // actually copy. The package path (and therefore the id) stays the
+        // imported one.
+        let nested = report
+            .entries
+            .iter()
+            .any(|entry| !entry.is_dir && is_nested_archive_entry(&entry.path));
+        let (report, plan) = if nested
+        {
+            let mut refreshed = analyze_package(&source_root, &options.game_root)?;
+            refreshed.package = report.package.clone();
+            let mut refreshed_options = options.clone();
+            refreshed_options.includes = plan.included_options.iter().cloned().collect();
+            let refreshed_plan =
+                build_install_plan_with_id(&refreshed, &refreshed_options, as_id);
+            (refreshed, refreshed_plan)
+        }
+        else
+        {
+            (report, plan)
+        };
+        write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
+        write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
+        return Ok((report, plan));
+    })();
+    let (report, plan) = match finished
     {
-        let mut refreshed = analyze_package(&source_root, &options.game_root)?;
-        refreshed.package = report.package.clone();
-        let mut refreshed_options = options.clone();
-        refreshed_options.includes = plan.included_options.iter().cloned().collect();
-        let refreshed_plan =
-            build_install_plan_with_id(&refreshed, &refreshed_options, as_id);
-        (refreshed, refreshed_plan)
-    }
-    else
-    {
-        (report, plan)
+        Ok(done) => {
+            swap.commit();
+            done
+        }
+        Err(err) => {
+            if let Err(restore) = swap.abandon()
+            {
+                return Err(err.context(format!(
+                    "the import failed and restoring the previous library source of `{package_id}` also failed ({restore})"
+                )));
+            }
+            return Err(err);
+        }
     };
-
-    write_import_manifest(package, &library_root, &report, &plan, &source_root)?;
-    write_mod_config_json_with_source_mode(&report, &plan, Some(&source_root), refresh_roots)?;
     if let Err(err) = record_import_display(&options.game_root, &package_id)
     {
         log_warn!("display metadata not saved for {package_id}: {err}");
@@ -659,29 +684,107 @@ pub(crate) fn replace_import_source(
     package_id: &str,
 ) -> Result<(), AppError>
 {
-    let replaced_source = replacement_backup_path(source_root, package_id);
-    if replaced_source.exists()
-    {
-        remove_directory_if_exists(&replaced_source)?;
-    }
+    PendingSourceSwap::begin(source_root, staged_source, package_id, &[])?.commit();
+    return Ok(());
+}
 
-    let had_previous_source = source_root.exists();
-    if had_previous_source
-    {
-        fs::rename(source_root, &replaced_source)?;
-    }
+/// A library source swapped in by an import that has not finished. Until
+/// `commit`, the previous source is kept aside and the import's control files
+/// (import.json, mod.json) are remembered, so `abandon` returns the mod to
+/// exactly its state before the import. Without this, a failure after the
+/// swap (re-analysis, the manifest or mod.json write) left the new files
+/// beside the old roots, and a run deployed them by roots that do not
+/// describe them.
+struct PendingSourceSwap
+{
+    source_root: PathBuf,
+    replaced: Option<PathBuf>,
+    control_files: Vec<(PathBuf, Option<Vec<u8>>)>,
+}
 
-    return match fs::rename(staged_source, source_root) {
-        Ok(()) => {
-            remove_directory_if_exists(&replaced_source)?;
-            Ok(())
+impl PendingSourceSwap
+{
+    fn begin(
+        source_root: &Path,
+        staged_source: &Path,
+        package_id: &str,
+        control_files: &[PathBuf],
+    ) -> Result<Self, AppError>
+    {
+        let mut remembered = Vec::new();
+        for path in control_files
+        {
+            if path.is_file()
+            {
+                let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+                remembered.push((path.clone(), Some(bytes)));
+            }
+            else if !path.exists()
+            {
+                remembered.push((path.clone(), None));
+            }
         }
-        Err(err) => {
+        let replaced_source = replacement_backup_path(source_root, package_id);
+        if replaced_source.exists()
+        {
+            remove_directory_if_exists(&replaced_source)?;
+        }
+        let had_previous_source = source_root.exists();
+        if had_previous_source
+        {
+            fs::rename(source_root, &replaced_source)?;
+        }
+        if let Err(err) = fs::rename(staged_source, source_root)
+        {
             let previous_source = PreviousSourceState::from_exists(had_previous_source);
             restore_previous_source(source_root, &replaced_source, previous_source)?;
-            Err(AppError::Io(err))
+            return Err(AppError::Io(err));
         }
-    };
+        return Ok(Self {
+            source_root: source_root.to_path_buf(),
+            replaced: had_previous_source.then_some(replaced_source),
+            control_files: remembered,
+        });
+    }
+
+    /// The import finished: the previous source is no longer needed. Failing
+    /// to delete it leaves a `.replaced-source-*` directory gc sweeps.
+    fn commit(self)
+    {
+        if let Some(replaced) = &self.replaced
+            && let Err(err) = remove_directory_if_exists(replaced)
+        {
+            log_warn!("could not remove the replaced library source {}: {err}", replaced.display());
+        }
+    }
+
+    /// Put back the previous source and control files.
+    fn abandon(self) -> Result<(), AppError>
+    {
+        let previous_source = PreviousSourceState::from_exists(self.replaced.is_some());
+        let replaced = self.replaced.clone().unwrap_or_default();
+        restore_previous_source(&self.source_root, &replaced, previous_source)?;
+        for (path, previous) in &self.control_files
+        {
+            match previous
+            {
+                Some(bytes) => {
+                    if fs::read(path).ok().as_deref() != Some(bytes.as_slice())
+                    {
+                        write_bytes_atomic(path, bytes)?;
+                    }
+                }
+                None => {
+                    if path.is_file()
+                    {
+                        fs::remove_file(path)
+                            .with_context(|| format!("remove {}", path.display()))?;
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
 }
 
 fn replacement_backup_path(source_root: &Path, package_id: &str) -> PathBuf
@@ -1515,6 +1618,63 @@ mod tests
 
         // Re-importing the same package is still an update of that mod.
         import_package_with_options(&cars, &options, false, false).expect("re-import the first mod");
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_reimport_that_fails_after_the_source_swap_leaves_the_mod_as_it_was()
+    {
+        // The new library source was swapped in before import.json and
+        // mod.json were written; a failure after the swap left new files
+        // beside a new import.json and the old mod.json, so a run deployed
+        // the new files by the old roots. Here the mod.json write fails.
+        let root = test_root("import_atomic_swap");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("Pack");
+        let payload = package.join("modloader").join("pack");
+        fs::create_dir_all(&payload).expect("create fixture");
+        fs::write(payload.join("a.dff"), b"v1").expect("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        import_package_with_options(&package, &options, false, false).expect("import v1");
+        let state = state_directory(&game_root);
+        let library = state.join("library").join("pack");
+        let manifest_v1 = fs::read(library.join("import.json")).expect("read import.json");
+
+        fs::write(payload.join("a.dff"), b"v2-changed").expect("write v2");
+        fs::write(payload.join("b.dff"), b"new").expect("write v2");
+        let config = state.join("mods").join("pack").join("mod.json");
+        let set_read_only = |read_only: bool| {
+            let mut permissions = fs::metadata(&config).expect("stat").permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(read_only);
+            fs::set_permissions(&config, permissions).expect("set permissions");
+        };
+        set_read_only(true);
+
+        import_package_with_options(&package, &options, false, false)
+            .expect_err("the mod.json write fails");
+        set_read_only(false);
+
+        assert_eq!(
+            fs::read(library.join("source").join("modloader").join("pack").join("a.dff"))
+                .expect("read library source"),
+            b"v1",
+            "the previous library source is back"
+        );
+        assert!(!library.join("source").join("modloader").join("pack").join("b.dff").exists());
+        assert_eq!(
+            fs::read(library.join("import.json")).expect("read import.json"),
+            manifest_v1,
+            "import.json describes the source that is in place"
+        );
         remove_directory_if_exists(&root).expect("remove fixture");
     }
 
