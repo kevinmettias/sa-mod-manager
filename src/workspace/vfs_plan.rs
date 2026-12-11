@@ -115,14 +115,35 @@ pub(crate) fn collect_vfs_mount_plan(
         }
         for root in roots
         {
-            let source = if root.source.trim().is_empty()
-                || root.source.trim() == "."
+            // Resolve both ends the way a run does: a source outside the
+            // mod's package or a target outside the game is refused.
+            let (Ok(relative_source), Ok(relative_target)) = (
+                path_from_package_root(&root.source),
+                path_from_package_root(&root.target),
+            ) else
+            {
+                notes.push(format!(
+                    "{}: root {} -> {} leaves the package or the game; not mounted",
+                    entry.id, root.source, root.target
+                ));
+                continue;
+            };
+            let source = if relative_source.as_os_str().is_empty()
             {
                 source_base.clone()
             }
             else
             {
-                source_base.join(&root.source)
+                source_base.join(&relative_source)
+            };
+            let resolved_target = relative_target.to_string_lossy().replace('\\', "/");
+            let root_target = if resolved_target.is_empty()
+            {
+                normalize_path(&root.target)
+            }
+            else
+            {
+                resolved_target
             };
             if source.is_file()
             {
@@ -130,7 +151,7 @@ pub(crate) fn collect_vfs_mount_plan(
                     .file_name()
                     .and_then(OsStr::to_str)
                     .unwrap_or("");
-                let target = normalize_path(&root.target);
+                let target = root_target.clone();
                 // A file root's target is a directory or empty; resolve it to
                 // the actual destination file name.
                 let target = if target.is_empty() || target == "."
@@ -169,7 +190,7 @@ pub(crate) fn collect_vfs_mount_plan(
                 mod_id: entry.id.clone(),
                 load_order: entry.load_order,
                 source: source.display().to_string(),
-                target: normalize_path(&root.target),
+                target: root_target,
                 kind: root.kind,
             });
         }
@@ -336,6 +357,73 @@ mod tests
 
         let mounted: Vec<&str> = plan.mounts.iter().map(|mount| mount.mod_id.as_str()).collect();
         assert_eq!(mounted, vec!["ready"], "notes: {:?}", plan.notes);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_root_that_escapes_the_package_or_the_game_is_not_mounted()
+    {
+        // A run resolves a root's source and target through the package-path
+        // check, which refuses `..` and drives. The mount plan joined them as
+        // written, so a hand-edited or bundled config could mount a folder
+        // outside the mod's library copy, or at a target outside the game.
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-escape-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("profiles");
+        let source = state.join("library").join("m").join("source");
+        fs::create_dir_all(source.join("payload")).expect("source");
+        fs::write(source.join("payload").join("a.dat"), b"x").expect("file");
+        fs::create_dir_all(state.join("library").join("outside")).expect("outside folder");
+        fs::write(state.join("library").join("outside").join("b.dat"), b"x").expect("file");
+        let config_path = state.join("mods").join("m").join("mod.json");
+        fs::create_dir_all(config_path.parent().expect("config dir")).expect("config dir");
+        fs::write(
+            &config_path,
+            serde_json::json!({
+                "version": 1,
+                "id": "m",
+                "package": "x",
+                "enabled": true,
+                "source_root": source,
+                "install_roots": [
+                    {"source": "../../outside", "target": "data", "kind": "direct", "enabled": true, "optional": false},
+                    {"source": "payload", "target": "../escape", "kind": "direct", "enabled": true, "optional": false},
+                    {"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}
+                ]
+            })
+            .to_string(),
+        )
+        .expect("config");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": [{"id": "m", "enabled": true, "load_order": 0, "config": config_path}]
+            })
+            .to_string(),
+        )
+        .expect("write profile");
+
+        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+
+        let mounts: Vec<(String, String)> = plan
+            .mounts
+            .iter()
+            .map(|mount| (mount.source.clone(), mount.target.clone()))
+            .collect();
+        assert_eq!(
+            mounts,
+            vec![(source.join("payload").display().to_string(), "data".to_string())],
+            "notes: {:?}",
+            plan.notes
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
