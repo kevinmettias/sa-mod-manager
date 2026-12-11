@@ -616,13 +616,7 @@ struct RevisionStore<'a>
 /// Store manifests and copied files as a revision directory.
 fn store_revision(set: &str, store: &RevisionStore<'_>) -> Result<(), AppError>
 {
-    let RevisionStore {
-        game_root,
-        revision,
-        manifests,
-        sources,
-        copy_from,
-    } = *store;
+    let RevisionStore { game_root, revision, .. } = *store;
     let directory = revision_directory(game_root, set, &revision.id);
     if directory.exists()
     {
