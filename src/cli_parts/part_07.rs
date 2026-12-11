@@ -2582,28 +2582,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "delete" => {
-            if !yes
-            {
-                return Err(usage_error(
-                    "environment delete moves the environment to trash; re-run with --yes",
-                ));
-            }
-            let removed = delete_environment(&game_root, &profile)?;
-            if json
-            {
-                let value = serde_json::json!({
-                    "profile": profile,
-                    "removed": removed,
-                });
-                print_json_report(&value)?;
-                return Ok(());
-            }
-            println!(
-                "environment {}: {}",
-                if removed { "moved to trash" } else { "not built" },
-                profile
-            );
-            Ok(())
+            return delete_environment_command(&game_root, &profile, json, yes);
         }
         "launch" => {
             if shared && (explicit_save_set.is_some() || new_save_set.is_some())
@@ -3049,6 +3028,38 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             "unknown environment subcommand `{other}`; expected build, status, verify, launch, rebuild, refresh or delete"
         ))),
     };
+}
+
+/// Move one environment to trash, reporting whether it existed.
+fn delete_environment_command(
+    game_root: &std::path::Path,
+    profile: &str,
+    json: bool,
+    yes: bool,
+) -> Result<(), AppError>
+{
+    if !yes
+    {
+        return Err(usage_error(
+            "environment delete moves the environment to trash; re-run with --yes",
+        ));
+    }
+    let removed = delete_environment(game_root, profile)?;
+    if json
+    {
+        let value = serde_json::json!({
+            "profile": profile,
+            "removed": removed,
+        });
+        print_json_report(&value)?;
+        return Ok(());
+    }
+    println!(
+        "environment {}: {}",
+        if removed { "moved to trash" } else { "not built" },
+        profile
+    );
+    return Ok(());
 }
 
 fn handle_vfs_command(arguments: Vec<String>) -> Result<(), AppError>
