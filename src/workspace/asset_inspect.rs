@@ -15,6 +15,15 @@ use super::content_identity::sha256_bytes;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 
 const SECTOR_BYTES: u64 = 2048;
+/// A `u16` or `u32` directory field is two or four little-endian bytes.
+const U16_BYTES: usize = 2;
+const U32_BYTES: usize = 4;
+/// The header is the magic and the entry count.
+const HEADER_BYTES: usize = 2 * U32_BYTES;
+/// Field offsets inside one 32-byte directory entry.
+const ENTRY_STREAMING_AT: usize = U32_BYTES;
+const ENTRY_ARCHIVE_AT: usize = U32_BYTES + U16_BYTES;
+const ENTRY_NAME_AT: usize = 2 * U32_BYTES;
 const VER2_MAGIC: &[u8; 4] = b"VER2";
 const ENTRY_BYTES: usize = 32;
 const NAME_BYTES: usize = 24;
@@ -51,6 +60,20 @@ pub(crate) struct ImgInfo
     pub(crate) sample: Vec<ImgEntry>,
 }
 
+fn u16_le(bytes: &[u8], offset: usize) -> u16
+{
+    let mut array = [0u8; U16_BYTES];
+    array.copy_from_slice(&bytes[offset..offset + U16_BYTES]);
+    return u16::from_le_bytes(array);
+}
+
+fn u32_le(bytes: &[u8], offset: usize) -> u32
+{
+    let mut array = [0u8; U32_BYTES];
+    array.copy_from_slice(&bytes[offset..offset + U32_BYTES]);
+    return u32::from_le_bytes(array);
+}
+
 fn padded_name(raw: &[u8]) -> String
 {
     let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
@@ -71,18 +94,18 @@ pub(crate) fn inspect_img_archive(
         .metadata()
         .with_context(|| format!("metadata {}", path.display()))?
         .len();
-    let mut header = [0u8; 8];
+    let mut header = [0u8; HEADER_BYTES];
     file.read_exact(&mut header)
         .with_context(|| format!("read IMG header {}", path.display()))?;
-    if &header[..4] != VER2_MAGIC
+    if &header[..U32_BYTES] != VER2_MAGIC
     {
         return Err(AppError::Usage(format!(
             "{} is not a VER2 IMG archive (found {:?}); RPF/other archive formats are not inspected here",
             path.display(),
-            String::from_utf8_lossy(&header[..4])
+            String::from_utf8_lossy(&header[..U32_BYTES])
         )));
     }
-    let entries = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+    let entries = u32_le(&header, U32_BYTES);
     if entries > MAX_ENTRIES
     {
         return Err(AppError::Usage(format!(
@@ -93,7 +116,7 @@ pub(crate) fn inspect_img_archive(
     let directory_bytes = u64::from(entries)
         .checked_mul(ENTRY_BYTES as u64)
         .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
-    let available = file_bytes.saturating_sub(8);
+    let available = file_bytes.saturating_sub(HEADER_BYTES as u64);
     if directory_bytes > available
     {
         return Err(AppError::Usage(format!(
@@ -101,7 +124,7 @@ pub(crate) fn inspect_img_archive(
             path.display()
         )));
     }
-    file.seek(SeekFrom::Start(8))
+    file.seek(SeekFrom::Start(HEADER_BYTES as u64))
         .with_context(|| format!("seek IMG directory {}", path.display()))?;
     let mut directory = vec![0u8; directory_bytes as usize];
     file.read_exact(&mut directory)
@@ -118,10 +141,10 @@ pub(crate) fn inspect_img_archive(
     {
         let start = index * ENTRY_BYTES;
         let entry = &directory[start..start + ENTRY_BYTES];
-        let offset_sectors = u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]);
-        let streaming_sectors = u16::from_le_bytes([entry[4], entry[5]]);
-        let archive_sectors = u16::from_le_bytes([entry[6], entry[7]]);
-        let name = padded_name(&entry[8..8 + NAME_BYTES]);
+        let offset_sectors = u32_le(entry, 0);
+        let streaming_sectors = u16_le(entry, ENTRY_STREAMING_AT);
+        let archive_sectors = u16_le(entry, ENTRY_ARCHIVE_AT);
+        let name = padded_name(&entry[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]);
         let sectors = if archive_sectors == 0
         {
             u64::from(streaming_sectors)
@@ -231,17 +254,17 @@ fn read_directory_inner(
         .metadata()
         .with_context(|| format!("metadata {}", path.display()))?
         .len();
-    let mut header = [0u8; 8];
+    let mut header = [0u8; HEADER_BYTES];
     file.read_exact(&mut header)
         .with_context(|| format!("read IMG header {}", path.display()))?;
-    if &header[..4] != VER2_MAGIC
+    if &header[..U32_BYTES] != VER2_MAGIC
     {
         return Err(AppError::Usage(format!(
             "{} is not a VER2 IMG archive; only VER2 directories can be transformed here",
             path.display()
         )));
     }
-    let entries = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+    let entries = u32_le(&header, U32_BYTES);
     if entries > MAX_ENTRIES
     {
         return Err(AppError::Usage(format!(
@@ -252,14 +275,14 @@ fn read_directory_inner(
     let directory_bytes = u64::from(entries)
         .checked_mul(ENTRY_BYTES as u64)
         .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
-    if directory_bytes > file_bytes.saturating_sub(8)
+    if directory_bytes > file_bytes.saturating_sub(HEADER_BYTES as u64)
     {
         return Err(AppError::Usage(format!(
             "IMG {} declares {entries} entries but the file is too small for its directory",
             path.display()
         )));
     }
-    file.seek(SeekFrom::Start(8))?;
+    file.seek(SeekFrom::Start(HEADER_BYTES as u64))?;
     let mut directory = vec![0u8; directory_bytes as usize];
     file.read_exact(&mut directory)
         .with_context(|| format!("read IMG directory {}", path.display()))?;
@@ -269,11 +292,11 @@ fn read_directory_inner(
         let start = index * ENTRY_BYTES;
         let mut raw = [0u8; ENTRY_BYTES];
         raw.copy_from_slice(&directory[start..start + ENTRY_BYTES]);
-        let offset_sectors = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
-        let streaming_sectors = u16::from_le_bytes([raw[4], raw[5]]);
-        let archive_sectors = u16::from_le_bytes([raw[6], raw[7]]);
+        let offset_sectors = u32_le(&raw, 0);
+        let streaming_sectors = u16_le(&raw, ENTRY_STREAMING_AT);
+        let archive_sectors = u16_le(&raw, ENTRY_ARCHIVE_AT);
         let entry = DirectoryEntry {
-            name: padded_name(&raw[8..8 + NAME_BYTES]),
+            name: padded_name(&raw[ENTRY_NAME_AT..ENTRY_NAME_AT + NAME_BYTES]),
             offset_sectors,
             streaming_sectors,
             archive_sectors,
@@ -494,7 +517,7 @@ pub(crate) fn replace_img_entry(
             .with_context(|| format!("create derived IMG {}", temporary.display()))?;
         let mut writer = BufWriter::new(output_file);
         let count = entries.len() + usize::from(!replaced);
-        let directory_bytes = 8usize
+        let directory_bytes = HEADER_BYTES
             .checked_add(count * ENTRY_BYTES)
             .ok_or_else(|| AppError::Usage("IMG directory size overflow".to_string()))?;
         let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
@@ -525,18 +548,18 @@ pub(crate) fn replace_img_entry(
                 AppError::Usage("derived IMG size overflow".to_string())
             })?;
             let mut raw = entry.raw;
-            raw[..4].copy_from_slice(&offset.to_le_bytes());
+            raw[..U32_BYTES].copy_from_slice(&offset.to_le_bytes());
             if is_target && replaced
             {
                 if entry.archive_sectors == 0
                 {
-                    raw[4..6].copy_from_slice(&sectors.to_le_bytes());
-                    raw[6..8].copy_from_slice(&0u16.to_le_bytes());
+                    raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&sectors.to_le_bytes());
+                    raw[ENTRY_ARCHIVE_AT..ENTRY_NAME_AT].copy_from_slice(&0u16.to_le_bytes());
                 }
                 else
                 {
-                    raw[4..6].copy_from_slice(&0u16.to_le_bytes());
-                    raw[6..8].copy_from_slice(&sectors.to_le_bytes());
+                    raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&0u16.to_le_bytes());
+                    raw[ENTRY_ARCHIVE_AT..ENTRY_NAME_AT].copy_from_slice(&sectors.to_le_bytes());
                 }
             }
             directory.extend_from_slice(&raw);
@@ -552,10 +575,10 @@ pub(crate) fn replace_img_entry(
                 .checked_add(u64::from(sectors))
                 .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
             let mut raw = [0u8; ENTRY_BYTES];
-            raw[..4].copy_from_slice(&offset.to_le_bytes());
-            raw[4..6].copy_from_slice(&0u16.to_le_bytes());
-            raw[6..8].copy_from_slice(&sectors.to_le_bytes());
-            raw[8..8 + name.len()].copy_from_slice(name.as_bytes());
+            raw[..U32_BYTES].copy_from_slice(&offset.to_le_bytes());
+            raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&0u16.to_le_bytes());
+            raw[ENTRY_ARCHIVE_AT..ENTRY_NAME_AT].copy_from_slice(&sectors.to_le_bytes());
+            raw[ENTRY_NAME_AT..ENTRY_NAME_AT + name.len()].copy_from_slice(name.as_bytes());
             directory.extend_from_slice(&raw);
         }
         if replaced && !replacement_written
@@ -572,7 +595,7 @@ pub(crate) fn replace_img_entry(
         writer.write_all(&count_u32.to_le_bytes())?;
         writer.write_all(&directory)?;
         let data_start = data_start_sectors * SECTOR_BYTES;
-        let header_written = 8 + directory.len() as u64;
+        let header_written = HEADER_BYTES as u64 + directory.len() as u64;
         let mut padding = vec![0u8; (data_start - header_written) as usize];
         writer.write_all(&padding)?;
         padding.clear();
@@ -725,7 +748,7 @@ pub(crate) fn remove_img_entry(
             .open(&temporary)?;
         let mut writer = BufWriter::new(output_file);
         let count = remaining.len();
-        let directory_bytes = 8 + count * ENTRY_BYTES;
+        let directory_bytes = HEADER_BYTES + count * ENTRY_BYTES;
         let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
         let mut directory = Vec::with_capacity(count * ENTRY_BYTES);
         let mut cursor = data_start_sectors;
@@ -740,7 +763,7 @@ pub(crate) fn remove_img_entry(
                 .checked_add(entry.sectors())
                 .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
             let mut raw = entry.raw;
-            raw[..4].copy_from_slice(&offset.to_le_bytes());
+            raw[..U32_BYTES].copy_from_slice(&offset.to_le_bytes());
             directory.extend_from_slice(&raw);
         }
         writer.write_all(VER2_MAGIC)?;
@@ -749,7 +772,7 @@ pub(crate) fn remove_img_entry(
         writer.write_all(&count.to_le_bytes())?;
         writer.write_all(&directory)?;
         let data_start = data_start_sectors * SECTOR_BYTES;
-        let header_written = 8 + directory.len() as u64;
+        let header_written = HEADER_BYTES as u64 + directory.len() as u64;
         writer.write_all(&vec![0u8; (data_start - header_written) as usize])?;
         for entry in &remaining
         {
@@ -1036,9 +1059,22 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the archive under judgment is what these name.
+    const SAMPLE_ENTRY_COUNT: u32 = 2;
+    const SECOND_SECTOR: u32 = 2;
+    const SAMPLE_SECTORS: u16 = 2;
+    const SAMPLE_ARCHIVE_SECTORS: usize = 4;
+    const SAMPLE_PAYLOAD_BYTES: usize = 10;
+    const SAMPLE_LIMIT: usize = 10;
+    const SAMPLE_NAME_BYTES: usize = 9;
+    const REPLACEMENT_BYTES: usize = 19;
+    const ADDED_ENTRY_COUNT: u32 = 3;
+    const SAMPLE_ENTRY_BYTES: u64 = 2 * SECTOR_BYTES;
+    const SECOND_SECTOR_START: usize = 2 * SECTOR_BYTES as usize;
+
     fn sample_img() -> Vec<u8>
     {
-        let entries = 2u32;
+        let entries = SAMPLE_ENTRY_COUNT;
         let mut bytes = Vec::new();
         bytes.extend_from_slice(VER2_MAGIC);
         bytes.extend_from_slice(&entries.to_le_bytes());
@@ -1051,10 +1087,12 @@ mod tests
             bytes.extend_from_slice(&raw);
         };
         entry(1, 1, "alpha.dff");
-        entry(2, 2, "beta.txd");
-        bytes.resize(4 * SECTOR_BYTES as usize, 0);
-        bytes[2048..2048 + 10].copy_from_slice(b"alpha-data");
-        bytes[4096..4096 + 10].copy_from_slice(b"beta-data!");
+        entry(SECOND_SECTOR, SAMPLE_SECTORS, "beta.txd");
+        bytes.resize(SAMPLE_ARCHIVE_SECTORS * SECTOR_BYTES as usize, 0);
+        bytes[SECTOR_BYTES as usize..SECTOR_BYTES as usize + SAMPLE_PAYLOAD_BYTES]
+            .copy_from_slice(b"alpha-data");
+        bytes[SECOND_SECTOR_START..SECOND_SECTOR_START + SAMPLE_PAYLOAD_BYTES]
+            .copy_from_slice(b"beta-data!");
         return bytes;
     }
 
@@ -1076,8 +1114,8 @@ mod tests
             .expect("extract entry");
         assert_eq!(report.bytes, SECTOR_BYTES);
         let alpha = fs::read(&extracted).expect("read extracted");
-        assert_eq!(&alpha[..10], b"alpha-data");
-        assert!(alpha[10..].iter().all(|byte| *byte == 0));
+        assert_eq!(&alpha[..SAMPLE_PAYLOAD_BYTES], b"alpha-data");
+        assert!(alpha[SAMPLE_PAYLOAD_BYTES..].iter().all(|byte| *byte == 0));
 
         let payload = root.join("replacement.bin");
         fs::write(&payload, b"replacement-payload").expect("payload");
@@ -1085,21 +1123,21 @@ mod tests
         let report = replace_img_entry(&source, "alpha.dff", &payload, &output)
             .expect("replace entry");
         assert!(report.replaced);
-        assert_eq!(report.entries, 2);
+        assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
         assert_eq!(report.sectors, 1);
         assert_eq!(
             fs::read(&source).expect("source"),
             original,
             "the source archive is never modified"
         );
-        let info = inspect_img_archive(&output, 10, None).expect("inspect derived");
-        assert_eq!(info.entries, 2);
+        let info = inspect_img_archive(&output, SAMPLE_LIMIT, None).expect("inspect derived");
+        assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
         assert_eq!(info.out_of_bounds, 0);
         let beta = extract_img_entry(&output, "beta.txd", &root.join("beta.bin"))
             .expect("extract beta");
         assert_eq!(
             fs::read(root.join("beta.bin")).expect("beta"),
-            original[4096..4096 + 4096].to_vec(),
+            original[SECOND_SECTOR_START..SECOND_SECTOR_START + SAMPLE_ENTRY_BYTES as usize].to_vec(),
             "the untouched entry's bytes are preserved"
         );
         assert!(beta.bytes > 0);
@@ -1107,16 +1145,16 @@ mod tests
             .expect("extract new alpha");
         assert!(transformed.bytes > 0);
         let new_alpha = fs::read(root.join("new-alpha.bin")).expect("new alpha");
-        assert_eq!(&new_alpha[..19], b"replacement-payload");
+        assert_eq!(&new_alpha[..REPLACEMENT_BYTES], b"replacement-payload");
 
         // Adding a new entry appends it without disturbing the existing two.
         let added = root.join("added.img");
         let report = replace_img_entry(&output, "gamma.txd", &payload, &added)
             .expect("add entry");
         assert!(!report.replaced);
-        assert_eq!(report.entries, 3);
-        let info = inspect_img_archive(&added, 10, None).expect("inspect added");
-        assert_eq!(info.entries, 3);
+        assert_eq!(report.entries, ADDED_ENTRY_COUNT);
+        let info = inspect_img_archive(&added, SAMPLE_LIMIT, None).expect("inspect added");
+        assert_eq!(info.entries, ADDED_ENTRY_COUNT);
         extract_img_entry(&added, "beta.txd", &root.join("added-beta.bin"))
             .expect("beta still present");
 
@@ -1124,9 +1162,9 @@ mod tests
         let removed = root.join("removed.img");
         let report = remove_img_entry(&added, "beta.txd", &removed)
             .expect("remove entry");
-        assert_eq!(report.entries, 2);
-        let info = inspect_img_archive(&removed, 10, None).expect("inspect removed");
-        assert_eq!(info.entries, 2);
+        assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
+        let info = inspect_img_archive(&removed, SAMPLE_LIMIT, None).expect("inspect removed");
+        assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
         assert!(
             info.sample
                 .iter()
@@ -1141,7 +1179,7 @@ mod tests
         assert!(replace_img_entry(&source, "alpha.dff", &payload, &output).is_err());
         let corrupt = root.join("corrupt.img");
         let mut bytes = sample_img();
-        bytes[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        bytes[HEADER_BYTES..HEADER_BYTES + U32_BYTES].copy_from_slice(&u32::MAX.to_le_bytes());
         fs::write(&corrupt, bytes).expect("corrupt img");
         assert!(replace_img_entry(&corrupt, "alpha.dff", &payload, &root.join("x.img")).is_err());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -1160,16 +1198,16 @@ mod tests
         fs::write(&path, sample_img()).expect("img");
         let report = verify_img_archive(&path).expect("verify");
         assert!(report.valid, "{report:?}");
-        assert_eq!(report.entries, 2);
+        assert_eq!(report.entries, SAMPLE_ENTRY_COUNT as usize);
         assert!(report.out_of_bounds.is_empty());
 
         // Make the second entry overlap the first and reuse its name.
         let mut bytes = sample_img();
-        let second = 8 + ENTRY_BYTES;
-        bytes[second..second + 4].copy_from_slice(&1u32.to_le_bytes());
+        let second = HEADER_BYTES + ENTRY_BYTES;
+        bytes[second..second + U32_BYTES].copy_from_slice(&1u32.to_le_bytes());
         let mut name = [0u8; NAME_BYTES];
-        name[..9].copy_from_slice(b"alpha.dff");
-        bytes[second + 8..second + 8 + NAME_BYTES].copy_from_slice(&name);
+        name[..SAMPLE_NAME_BYTES].copy_from_slice(b"alpha.dff");
+        bytes[second + ENTRY_NAME_AT..second + ENTRY_NAME_AT + NAME_BYTES].copy_from_slice(&name);
         fs::write(&path, &bytes).expect("corrupt img");
         let report = verify_img_archive(&path).expect("verify");
         assert!(!report.valid);
@@ -1178,7 +1216,7 @@ mod tests
         assert_eq!(report.empty_names.len(), 0);
 
         // A data range beyond the file is reported, not stopped at.
-        bytes[second..second + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        bytes[second..second + U32_BYTES].copy_from_slice(&u32::MAX.to_le_bytes());
         fs::write(&path, &bytes).expect("out of bounds img");
         let report = verify_img_archive(&path).expect("verify");
         assert!(!report.valid);
@@ -1197,15 +1235,15 @@ mod tests
         fs::create_dir_all(&root).expect("fixture");
         let path = root.join("gta3.img");
         fs::write(&path, sample_img()).expect("write img");
-        let info = inspect_img_archive(&path, 10, None).expect("inspect");
-        assert_eq!(info.entries, 2);
-        assert_eq!(info.sample.len(), 2);
+        let info = inspect_img_archive(&path, SAMPLE_LIMIT, None).expect("inspect");
+        assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
+        assert_eq!(info.sample.len(), SAMPLE_ENTRY_COUNT as usize);
         assert_eq!(info.sample[0].name, "alpha.dff");
         assert_eq!(info.sample[0].bytes, SECTOR_BYTES);
-        assert_eq!(info.sample[1].bytes, 2 * SECTOR_BYTES);
+        assert_eq!(info.sample[1].bytes, SAMPLE_ENTRY_BYTES);
         assert_eq!(info.out_of_bounds, 0);
 
-        let filtered = inspect_img_archive(&path, 10, Some("BETA")).expect("filter");
+        let filtered = inspect_img_archive(&path, SAMPLE_LIMIT, Some("BETA")).expect("filter");
         assert_eq!(filtered.sample.len(), 1);
         assert_eq!(filtered.sample[0].name, "beta.txd");
         assert_eq!(filtered.matched, 1);
