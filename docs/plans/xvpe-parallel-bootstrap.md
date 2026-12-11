@@ -30,15 +30,15 @@ XVPE now has these pushed increments:
   the manager's `Journal` becomes: one typed JSON record, `None` for a journal
   never written, a read bounded at `cap + 1` bytes, atomic replace, and a
   refused write that leaves the previous record intact.
-- `crates/importers/xvpe-package-import` reads a package's own Fluffy
-  `modinfo.ini` manifest into a neutral record (name, author, version,
-  description, screenshot, homepage), refusing a non-manifest and treating an
-  unknown format as no answer. This is the first package-interpretation port;
-  Fabric/Forge/pack.mcmeta and archive traversal remain.
+- `crates/importers/xvpe-package-import` reads a package's own manifest into a
+  neutral record (name, author, version, description, screenshot, homepage) for
+  Fluffy `modinfo.ini`, Fabric `fabric.mod.json` and Forge/NeoForge
+  `mods.toml`, refusing a malformed known format and treating an unknown
+  format as no answer. `pack.mcmeta` and archive traversal remain.
 
-The latest XVPE commit is `b5e9fb2b6fc7cf64a01e98c77bc42ed1597a10b9`. `cargo
+The latest XVPE commit is `c184124f334efb4ece97d22d251802e72af30154`. `cargo
 test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal
--p xvpe-package-import` (34 tests) and the matching clippy gate pass; the
+-p xvpe-package-import` (41 tests) and the matching clippy gate pass; the
 `xvpe-file-system` family tests and its clippy gate pass as well. No pin or
 dependency edge exists in this repository yet.
 
