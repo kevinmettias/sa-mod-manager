@@ -1,4 +1,9 @@
 ﻿use crate::prelude::*;
+
+/// Numeric severities, used for both the enum and the reversed mapping.
+const INFO_LEVEL: u8 = 2;
+const DEBUG_LEVEL: u8 = 3;
+const TRACE_LEVEL: u8 = 4;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -9,9 +14,9 @@ pub(crate) enum Level
 {
     Error = 0,
     Warn = 1,
-    Info = 2,  // literal: allow external format or runtime boundary value means itself here
-    Debug = 3, // literal: allow external format or runtime boundary value means itself here
-    Trace = 4, // literal: allow external format or runtime boundary value means itself here
+    Info = INFO_LEVEL as isize,
+    Debug = DEBUG_LEVEL as isize,
+    Trace = TRACE_LEVEL as isize,
 }
 
 impl Level
@@ -32,8 +37,8 @@ impl Level
         return match value {
             0 => Level::Error,
             1 => Level::Warn,
-            2 => Level::Info, // literal: allow external format or runtime boundary value means itself here
-            3 => Level::Debug, // literal: allow external format or runtime boundary value means itself here
+            INFO_LEVEL => Level::Info,
+            DEBUG_LEVEL => Level::Debug,
             _ => Level::Trace,
         };
     }
@@ -197,6 +202,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the log file under judgment is what these name.
+    const SAMPLE_ROTATE_LIMIT: u64 = 100;
+    const SAMPLE_LOG_BYTES: usize = 150;
+
     #[test]
     fn rotate_moves_oversized_log_to_backup_and_replaces_prior_backup()
     {
@@ -213,27 +222,27 @@ mod tests
         // A small file is left in place.
         fs::write(&log, b"tiny")
             .expect("the test fixture is created before this assertion reads it");
-        assert!(!has_rotated_if_over_limit(&log, 100)); // literal: allow test fixture value is the specimen under judgment
+        assert!(!has_rotated_if_over_limit(&log, SAMPLE_ROTATE_LIMIT));
         assert!(log.exists());
         assert!(!backup.exists());
 
         // An oversized file is moved to `.1` so the next open starts fresh.
         const OVERSIZED_LOG_BYTES: usize = 200;
         fs::write(&log, vec![b'x'; OVERSIZED_LOG_BYTES])
-            .expect("the test fixture is created before this assertion reads it"); // literal: allow test fixture value is the specimen under judgment
-        assert!(has_rotated_if_over_limit(&log, 100)); // literal: allow test fixture value is the specimen under judgment
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(has_rotated_if_over_limit(&log, SAMPLE_ROTATE_LIMIT));
         assert!(!log.exists());
         assert_eq!(
             fs::read(&backup)
                 .expect("the test fixture is created before this assertion reads it")
                 .len(),
             OVERSIZED_LOG_BYTES
-        ); // literal: allow test fixture value is the specimen under judgment
+        );
 
         // A second rotation replaces the previous backup rather than piling up.
-        fs::write(&log, vec![b'y'; 150])
-            .expect("the test fixture is created before this assertion reads it"); // literal: allow test fixture value is the specimen under judgment
-        assert!(has_rotated_if_over_limit(&log, 100)); // literal: allow test fixture value is the specimen under judgment
+        fs::write(&log, vec![b'y'; SAMPLE_LOG_BYTES])
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(has_rotated_if_over_limit(&log, SAMPLE_ROTATE_LIMIT));
         assert_eq!(
             fs::read(&backup).expect("the test fixture is created before this assertion reads it")
                 [0],
