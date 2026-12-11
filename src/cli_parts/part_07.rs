@@ -2618,7 +2618,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             other => {
                 accept_environment_positional(
-                    &other,
+                    other,
                     EnvironmentPositional {
                         subcommand: &subcommand,
                         profile: &mut profile,
