@@ -109,9 +109,9 @@ fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; COMPANI
 fn copy_profile_companions(game_root: &Path, source: &str, dest: &str) -> Result<(), AppError>
 {
     retire_profile_companions(game_root, dest)?;
-    for (from, to) in profile_companion_files(game_root, source)
-        .into_iter()
-        .zip(profile_companion_files(game_root, dest))
+    let source_files = profile_companion_files(game_root, source);
+    let dest_files = profile_companion_files(game_root, dest);
+    for (from, to) in source_files.into_iter().zip(dest_files)
     {
         if !from.is_file()
         {

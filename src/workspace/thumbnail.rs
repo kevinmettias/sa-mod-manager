@@ -190,7 +190,8 @@ pub(crate) fn cache_thumbnail(
         .take(SHORT_HASH_CHARS)
         .collect::<String>();
     let relative = format!("cache/thumbnails/{}-{short}.png", safe_name(mod_id));
-    let path = state_root.join(relative.replace('/', "\\"));
+    let native_relative = relative.replace('/', "\\");
+    let path = state_root.join(native_relative);
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)
@@ -241,7 +242,8 @@ pub(crate) fn cache_thumbnail_from_file(
 /// Resolve a record's relative cache path to an absolute path.
 pub(crate) fn thumbnail_path(state_root: &Path, thumbnail: &DisplayThumbnail) -> PathBuf
 {
-    return state_root.join(thumbnail.file.replace('/', "\\"));
+    let native_file = thumbnail.file.replace('/', "\\");
+    return state_root.join(native_file);
 }
 
 pub(crate) fn decode_image_file(path: &Path) -> Result<DecodedImage, AppError>

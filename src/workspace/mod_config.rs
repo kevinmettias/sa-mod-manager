@@ -1502,12 +1502,10 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture");
         let real = root.join("Anima\u{00e7}\u{00e3}o de Ferimento.rar");
         fs::write(&real, b"archive").expect("write fixture");
-        let mojibake = PathBuf::from(
-            real.display()
-                .to_string()
-                .replace('\u{00e7}', "\u{00c3}\u{00a7}")
-                .replace('\u{00e3}', "\u{00c3}\u{00a3}"),
-        );
+        let cedilla = real.display()
+            .to_string()
+            .replace('\u{00e7}', "\u{00c3}\u{00a7}");
+        let mojibake = PathBuf::from(cedilla.replace('\u{00e3}', "\u{00c3}\u{00a3}"));
         assert!(!mojibake.exists());
         assert_eq!(repair_lossy_path(&mojibake), Some(real.clone()));
         assert_eq!(

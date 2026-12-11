@@ -1632,7 +1632,8 @@ fn verify_environment_with(
         {
             continue;
         }
-        let path = root.join(entry.path.replace('/', "\\"));
+        let relative = entry.path.replace('/', "\\");
+        let path = root.join(relative);
         if !path.exists()
         {
             report.missing.push(entry.path.clone());

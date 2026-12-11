@@ -1791,7 +1791,8 @@ mod tests
             .join("batches")
             .join("batch-1.json");
         let text = fs::read_to_string(&path).expect("batch");
-        fs::write(&path, text.replace("\"applied\"", "\"failed\"")).expect("tamper");
+        let tampered = text.replace("\"applied\"", "\"failed\"");
+        fs::write(&path, tampered).expect("tamper");
         let error = require_authorized_rollback(&root, &report.operation.id, "batch-1")
             .expect_err("changed batch");
         assert!(format!("{error}").contains("no longer matches"), "{error}");

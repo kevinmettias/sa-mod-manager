@@ -264,11 +264,15 @@ impl SanAndreasModUi
                 };
                 match built
                 {
-                    Ok(_) => TaskResult::EnvironmentLaunched(launch_environment(
-                        &build_root,
-                        &build_profile,
-                        LaunchWait::Detach,
-                    )),
+                    Ok(_) =>
+                    {
+                        let launched = launch_environment(
+                            &build_root,
+                            &build_profile,
+                            LaunchWait::Detach,
+                        );
+                        TaskResult::EnvironmentLaunched(launched)
+                    }
                     Err(err) => TaskResult::EnvironmentBuilt(Err(err)),
                 }
             });

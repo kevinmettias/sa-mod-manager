@@ -261,12 +261,14 @@ fn materialize_and_launch_profile(
     let online_policy = profile_online_policy(game_root, profile)?;
     let online_launch_gate_value = online_launch_gate(game_root, profile, online_policy);
     launch_args.extend(online_launch_gate_value?);
+    let fallback_variant = profile_variant(game_root, profile)?;
     let variant = variant
         .map(str::to_string)
-        .or(profile_variant(game_root, profile)?);
+        .or(fallback_variant);
+    let fallback_launcher = profile_launch_executable(game_root, profile)?;
     let launcher = crate::settings::selected_launcher()
         .map(str::to_string)
-        .or(profile_launch_executable(game_root, profile)?);
+        .or(fallback_launcher);
     // Fail before materializing when the chosen variant/launcher cannot resolve;
     // otherwise the whole profile is copied and only then the launch fails.
     if game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?

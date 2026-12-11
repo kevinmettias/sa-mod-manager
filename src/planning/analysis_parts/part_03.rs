@@ -134,7 +134,8 @@ fn opened_archive_destination(line: &str) -> Option<String>
     {
         return None;
     }
-    let folder = crate::game_strategies::tighten_path_segments(&tail.replace('\\', "/"));
+    let folder_tail = tail.replace('\\', "/");
+    let folder = crate::game_strategies::tighten_path_segments(&folder_tail);
     let folder = strip_leading_drive(&folder);
     if folder.is_empty()
     {
@@ -1437,7 +1438,10 @@ fn shared_relative_files(left: &InstallCandidate, right: &InstallCandidate) -> u
     return right
         .file_paths
         .iter()
-        .filter(|path| left_files.contains(&relative_to_source(path, &right.source_root)))
+        .filter(|path| {
+            let relative = relative_to_source(path, &right.source_root);
+            left_files.contains(&relative)
+        })
         .count();
 }
 

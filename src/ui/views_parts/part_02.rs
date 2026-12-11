@@ -645,10 +645,9 @@ impl SanAndreasModUi
                     ui.label(&progress.stage);
                     if let Some(total) = progress.total.filter(|total| *total > 0)
                     {
+                        let fraction = (progress.received as f32 / total as f32).clamp(0.0, 1.0);
                         ui.add(
-                            egui::ProgressBar::new(
-                                (progress.received as f32 / total as f32).clamp(0.0, 1.0),
-                            )
+                            egui::ProgressBar::new(fraction)
                             .desired_width(PROGRESS_BAR_WIDTH)
                             .show_percentage(),
                         );

@@ -2329,9 +2329,10 @@ mod tests
         fs::write(&reused_source, b"older content").expect("write source");
         let reused_hash = sha256_file(&reused_source).expect("hash");
         ensure_save_object(&root, &reused_source, &reused_hash).expect("store");
+        let object_path = save_object_path(&root, &reused_hash);
         fs::File::options()
             .write(true)
-            .open(save_object_path(&root, &reused_hash))
+            .open(object_path)
             .expect("open object")
             .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
             .expect("age the object");

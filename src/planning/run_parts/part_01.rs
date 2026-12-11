@@ -89,9 +89,10 @@ pub(crate) fn prepare_run(
     let launch_target = if options.launch
     {
         let variant = launch_variant(game_root, profile_name, crate::settings::selected_variant())?;
+        let fallback_launcher = profile_launch_executable(game_root, profile_name)?;
         let launcher = crate::settings::selected_launcher()
             .map(str::to_string)
-            .or(profile_launch_executable(game_root, profile_name)?);
+            .or(fallback_launcher);
         if game_executable_path_for_launch(game_root, variant.as_deref(), launcher.as_deref())?
             .is_none()
         {

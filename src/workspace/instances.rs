@@ -138,10 +138,10 @@ pub(crate) fn discovery_roots(default_root: &Path, instances: &[GameInstance]) -
         {
             continue;
         };
+        let normalized_parent = parent.to_string_lossy().replace('\\', "/");
         let duplicate = roots.iter().any(|root| {
-            root.to_string_lossy()
-                .replace('\\', "/")
-                .eq_ignore_ascii_case(&parent.to_string_lossy().replace('\\', "/"))
+            let normalized_root = root.to_string_lossy().replace('\\', "/");
+            normalized_root.eq_ignore_ascii_case(&normalized_parent)
         });
         if !duplicate
         {

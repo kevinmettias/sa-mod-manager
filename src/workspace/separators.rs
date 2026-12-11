@@ -50,8 +50,9 @@ pub(crate) fn write_separators(
     separators: &[Separator],
 ) -> Result<(), AppError>
 {
+    let path = separators_path(state_root, profile);
     crate::reporting::ensure_store_replaceable::<SeparatorsFile>(
-        &separators_path(state_root, profile),
+        &path,
         MAX_CONTROL_FILE_BYTES,
         "separators",
     )?;

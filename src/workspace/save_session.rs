@@ -2789,8 +2789,8 @@ mod tests
             path: &live,
         }];
         // A live session in game root A owns the root.
-        write_session(&root_a, &session_record(&root_a, "s1", &live, "prepared"))
-            .expect("journal");
+        let prepared = session_record(&root_a, "s1", &live, "prepared");
+        write_session(&root_a, &prepared).expect("journal");
         let locks_a = SaveRootLocks::acquire(&lock_dir, &root_a, "s1", &roots)
             .expect("lock a");
         locks_a.keep();
@@ -2804,8 +2804,8 @@ mod tests
         assert!(message.contains("s1"));
 
         // Finalizing A's session makes the lock stale; B may then proceed.
-        write_session(&root_a, &session_record(&root_a, "s1", &live, "finalized"))
-            .expect("finalize");
+        let finalized = session_record(&root_a, "s1", &live, "finalized");
+        write_session(&root_a, &finalized).expect("finalize");
         let locks_b = SaveRootLocks::acquire(&lock_dir, &root_b, "s2", &roots)
             .expect("stale lock cleared");
         locks_b.keep();

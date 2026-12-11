@@ -843,8 +843,9 @@ pub(crate) fn apply_adopt(
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
-            for (source, target) in
-                identity_root_overrides(&config_path, &live_folder(candidate, roots))?
+            let live_folder_path = live_folder(candidate, roots);
+            let overrides = identity_root_overrides(&config_path, &live_folder_path)?;
+            for (source, target) in overrides
             {
                 identity_roots += 1;
                 root_overrides.insert(

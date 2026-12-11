@@ -278,7 +278,8 @@ pub(crate) fn render_profile_modloader_ini(
         }
         else
         {
-            folder_priorities.insert(key, (*priority).clamp(1, limit));
+            let clamped_priority = (*priority).clamp(1, limit);
+            folder_priorities.insert(key, clamped_priority);
         }
     }
     for (folder, priority) in folder_overrides
