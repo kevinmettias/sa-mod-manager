@@ -634,13 +634,13 @@ fn add_mod_config_constraints(
                 });
             }
         }
-        let (readme_constraints, readme_reports) = readme_order_edges(&ReadmeOrderContext {
+        let readme_edges = readme_order_edges(&ReadmeOrderContext {
             entry_id: &entry.id,
             orders: &config.readme_order,
             matchable,
         });
-        constraints.extend(readme_constraints);
-        reports.extend(readme_reports);
+        constraints.extend(readme_edges.constraints);
+        reports.extend(readme_edges.reports);
         add_declared_metadata_constraints(entry, &config, matchable, constraints, reports);
     }
 }
@@ -652,9 +652,15 @@ struct ReadmeOrderContext<'a>
     matchable: &'a [MatchableMod],
 }
 
+struct ReadmeOrderEdges
+{
+    constraints: Vec<LoadOrderConstraint>,
+    reports: Vec<ConstraintReport>,
+}
+
 /// Readme ordering entries become solver edges in the direction the author
 /// stated: `after` puts the named mod first, `before` puts this mod first.
-fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> (Vec<LoadOrderConstraint>, Vec<ConstraintReport>)
+fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrderEdges
 {
     let mut constraints = Vec::new();
     let mut reports = Vec::new();
@@ -702,7 +708,7 @@ fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> (Vec<LoadOrderConstra
             constraints.push(constraint);
         }
     }
-    return (constraints, reports);
+    return ReadmeOrderEdges { constraints, reports };
 }
 
 /// `after` means the named mod loads first; `before` means this mod does.
