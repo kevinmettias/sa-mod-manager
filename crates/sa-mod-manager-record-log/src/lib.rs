@@ -15,6 +15,11 @@ pub use journal_error::JournalError;
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the journal read under judgment is what these name.
+    const SAMPLE_CAP: u64 = 1024;
+    const SMALL_CAP: u64 = 4;
+    const SAMPLE_COUNT: u32 = 2;
     use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
 
@@ -43,15 +48,15 @@ mod tests
         let root = fixture("roundtrip");
         let path = root.join("record.json");
         let journal = Journal::new(path.clone());
-        assert!(journal.read::<Record>(1024).expect("missing read").is_none());
+        assert!(journal.read::<Record>(SAMPLE_CAP).expect("missing read").is_none());
         let record = Record {
             state: "running".to_string(),
-            count: 2,
+            count: SAMPLE_COUNT,
         };
         journal.write(&record).expect("write");
-        assert_eq!(journal.read::<Record>(1024).expect("read"), Some(record));
+        assert_eq!(journal.read::<Record>(SAMPLE_CAP).expect("read"), Some(record));
         assert!(
-            journal.read::<Record>(4).is_err(),
+            journal.read::<Record>(SMALL_CAP).is_err(),
             "an oversized journal is refused"
         );
         std::fs::remove_dir_all(&root).expect("remove fixture");

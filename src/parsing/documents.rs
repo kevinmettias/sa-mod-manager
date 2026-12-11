@@ -1,3 +1,9 @@
+/// An escape sequence is three bytes: the backslash, then two hex digits.
+const ESCAPE_BYTES: usize = 3;
+const HEX_DIGITS: usize = 2;
+const HEX_RADIX: u32 = 16;
+/// The prefixes checked before the hex pair are all the document escapers.
+const ESCAPE_PREFIX_COUNT: usize = 6;
 /// Convert a documentation file to plain text before readme analysis. Packages
 /// ship install notes as `.txt`, but also as Word `.rtf` or `.html`; parsed as
 /// raw markup those never yield a placement instruction. Unknown extensions are
@@ -20,7 +26,7 @@ pub(crate) fn document_text(path: &str, text: &str) -> String
 fn is_skipped_group_start(bytes: &[u8]) -> bool
 {
     let rest = &bytes[1..];
-    let prefixes: [&[u8]; 6] = [
+    let prefixes: [&[u8]; ESCAPE_PREFIX_COUNT] = [
         b"\\fonttbl",
         b"\\colortbl",
         b"\\stylesheet",
@@ -107,14 +113,14 @@ fn consume_control(
     }
     if next == b'\''
     {
-        let hex = bytes.get(index + 1..index + 3);
+        let hex = bytes.get(index + 1..index + 1 + HEX_DIGITS);
         if let Some(hex) = hex.and_then(|hex| std::str::from_utf8(hex).ok())
-            && let Ok(value) = u8::from_str_radix(hex, 16)
+            && let Ok(value) = u8::from_str_radix(hex, HEX_RADIX)
             && keep_text
         {
             output.push(value as char);
         }
-        return index + 3;
+        return index + ESCAPE_BYTES;
     }
     let start = index;
     while bytes.get(index).is_some_and(u8::is_ascii_alphabetic)

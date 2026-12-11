@@ -1,3 +1,6 @@
+/// CLI list defaults and the target-list display bound.
+const DEFAULT_COMMAND_LIMIT: usize = 100;
+const TARGET_LIST_LIMIT: usize = 10;
 
 fn handle_doctor_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -184,7 +187,7 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut diff = false;
     let mut by_mod = false;
     let mut assets = false;
-    let mut limit = 100usize;
+    let mut limit = DEFAULT_COMMAND_LIMIT;
     let mut lines: Option<usize> = None;
     let mut game_root = default_game_root_path();
     let mut profile: Option<String> = None;
@@ -263,13 +266,13 @@ fn handle_conflicts_command(arguments: Vec<String>) -> Result<(), AppError>
         for (family, targets) in &groups
         {
             println!("  {family}: {} target(s)", targets.len());
-            for target in targets.iter().take(10)
+            for target in targets.iter().take(TARGET_LIST_LIMIT)
             {
                 println!("    {target}");
             }
-            if targets.len() > 10
+            if targets.len() > TARGET_LIST_LIMIT
             {
-                println!("    … and {} more", targets.len() - 10);
+                println!("    … and {} more", targets.len() - TARGET_LIST_LIMIT);
             }
         }
         if groups.is_empty()

@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// Latin-1 text tops out at 0xFF; a numeric id token has at least eight digits;
+/// a summary ends at the first sentence once one third of its budget is spent.
+const LATIN1_MAX: u32 = 0xFF;
+const MIN_ID_DIGITS: usize = 8;
+const SENTENCE_EARLY_FRACTION: usize = 3;
+
 /// Provider-supplied presentation metadata for one mod. It is a cache, not mod
 /// identity: `mod.json` stays authoritative for install behaviour, and the
 /// importer may regenerate its identity fields on re-import. A user override in
@@ -85,7 +91,7 @@ pub(crate) fn humanize_mod_name(raw: &str) -> String
         {
             continue;
         }
-        if token.chars().all(|character| character.is_ascii_digit()) && token.len() >= 8
+        if token.chars().all(|character| character.is_ascii_digit()) && token.len() >= MIN_ID_DIGITS
         {
             continue;
         }
@@ -245,7 +251,7 @@ pub(crate) fn repair_mojibake(text: &str) -> String
     for character in text.chars()
     {
         let value = character as u32;
-        if value > 0xFF
+        if value > LATIN1_MAX
         {
             return text.to_string();
         }
@@ -396,7 +402,7 @@ pub(crate) fn summarize_text(text: &str, max: usize) -> String
     {
         if matches!(characters[index], '.' | '!' | '?')
             && characters.get(index + 1).is_none_or(|next| next.is_whitespace())
-            && index + 1 >= max / 3
+            && index + 1 >= max / SENTENCE_EARLY_FRACTION
         {
             return characters[..=index].iter().collect::<String>().trim().to_string();
         }
@@ -420,6 +426,9 @@ pub(crate) fn summarize_text(text: &str, max: usize) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the summary under judgment is what this names.
+    const SAMPLE_MAX_CHARS: usize = 30;
 
     #[test]
     fn humanizes_archive_ids_and_camel_case()
@@ -470,6 +479,6 @@ mod tests
     fn summarizes_on_a_sentence_boundary()
     {
         let text = "A short first sentence. A second sentence that would not fit.";
-        assert_eq!(summarize_text(text, 30), "A short first sentence.");
+        assert_eq!(summarize_text(text, SAMPLE_MAX_CHARS), "A short first sentence.");
     }
 }
