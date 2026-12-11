@@ -26,6 +26,82 @@ pub(crate) struct VfsProbeReport
 }
 
 #[cfg(windows)]
+/// The provider, mount handle and paths one 32-bit probe uses.
+struct X86Probe<'a>
+{
+    api: &'a super::vfs_provider::api::VfsProviderApi,
+    handle: *mut std::ffi::c_void,
+    wow: &'a Path,
+    fake_game: &'a Path,
+    overwrite: &'a Path,
+}
+
+/// Run the 32-bit child probe; returns whether it read the virtual file and a
+/// failure detail when it did not.
+fn probe_32bit_mount(probe: X86Probe<'_>) -> (bool, Option<String>)
+{
+    let X86Probe {
+        api,
+        handle,
+        wow,
+        fake_game,
+        overwrite,
+    } = probe;
+    if !wow.is_file()
+    {
+        return (
+            false,
+            Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string()),
+        );
+    }
+    let pid = match api.launch(
+        handle,
+        wow,
+        Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
+        fake_game,
+    )
+    {
+        Ok(pid) => pid,
+        Err(err) =>
+        {
+            return (
+                false,
+                Some(format!("the 32-bit child could not launch: {err}")),
+            );
+        }
+    };
+    let code = match wait_for_process(pid, PROCESS_WAIT_MS)
+    {
+        Ok(code) => code,
+        Err(err) =>
+        {
+            return (
+                false,
+                Some(format!("the 32-bit child did not exit: {err}")),
+            );
+        }
+    };
+    let overwrite_output = overwrite.join("probe-result-32.txt");
+    let base_output = fake_game.join("probe-result-32.txt");
+    let output = fs::read_to_string(&overwrite_output)
+        .or_else(|_| fs::read_to_string(&base_output))
+        .unwrap_or_default();
+    if output.contains("virtual-content-32")
+    {
+        return (true, None);
+    }
+    return (
+        false,
+        Some(format!(
+            "the 32-bit child did not see the virtual mount (exit {code}); \
+             overwrite output exists={}, base output exists={}, content={:?}",
+            overwrite_output.is_file(),
+            base_output.is_file(),
+            output.trim()
+        )),
+    );
+}
+
 fn wait_for_process(pid: u32, timeout_ms: u32) -> Result<u32, AppError>
 {
     use std::ffi::c_void;
@@ -157,58 +233,14 @@ pub(crate) fn probe_vfs_provider(
         let virtual_read_ok = output.contains("virtual-content");
         // 32-bit games need the x86 USVFS components; a 32-bit child is the
         // quickest way to tell whether they are installed.
-        let mut virtual_read_32bit = false;
-        let mut x86_detail = None;
         let wow = PathBuf::from("C:\\Windows\\SysWOW64\\cmd.exe");
-        if wow.is_file()
-        {
-            match api.launch(
-                handle,
-                &wow,
-                Some("/c type mods\\virtual32.txt > probe-result-32.txt"),
-                &fake_game,
-            )
-            {
-                Ok(pid) => match wait_for_process(pid, PROCESS_WAIT_MS)
-                {
-                    Ok(code) =>
-                    {
-                        let overwrite_output =
-                            overwrite.join("probe-result-32.txt");
-                        let base_output = fake_game.join("probe-result-32.txt");
-                        let output = fs::read_to_string(&overwrite_output)
-                            .or_else(|_| fs::read_to_string(&base_output))
-                            .unwrap_or_default();
-                        virtual_read_32bit = output.contains("virtual-content-32");
-                        if !virtual_read_32bit
-                        {
-                            x86_detail = Some(format!(
-                                "the 32-bit child did not see the virtual mount (exit {code}); \
-                                 overwrite output exists={}, base output exists={}, content={:?}",
-                                overwrite_output.is_file(),
-                                base_output.is_file(),
-                                output.trim()
-                            ));
-                        }
-                    }
-                    Err(err) =>
-                    {
-                        x86_detail =
-                            Some(format!("the 32-bit child did not exit: {err}"));
-                    }
-                },
-                Err(err) =>
-                {
-                    x86_detail =
-                        Some(format!("the 32-bit child could not launch: {err}"));
-                }
-            }
-        }
-        else
-        {
-            x86_detail =
-                Some("C:\\Windows\\SysWOW64\\cmd.exe was not found".to_string());
-        }
+        let (virtual_read_32bit, x86_detail) = probe_32bit_mount(X86Probe {
+            api: &api,
+            handle,
+            wow: &wow,
+            fake_game: &fake_game,
+            overwrite: &overwrite,
+        });
         let source_after = fs::read_to_string(source.join("virtual.txt"))
             .unwrap_or_default();
         let redirected =
