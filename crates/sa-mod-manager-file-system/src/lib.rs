@@ -13,7 +13,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// A Windows drive-qualified path begins with `X:`; MAX_PATH bounds the rest.
 const DRIVE_PREFIX_CHARS: usize = 2;
 const MIN_DRIVE_PATH_CHARS: usize = 3;
+#[cfg(test)]
 const MAX_PATH_CHARS: usize = 260;
+#[cfg(test)]
 const MAX_DIRECTORY_NAME_CHARS: usize = 245;
 /// Win32 errors that mean a file is temporarily unusable.
 const ERROR_ACCESS_DENIED: i32 = 5;
