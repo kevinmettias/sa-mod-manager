@@ -81,8 +81,56 @@ pub(crate) fn create_profile(game_root: &Path, name: &str) -> Result<(), AppErro
         name: safe.clone(),
         ..Default::default()
     };
+    // Companion files left behind under this name belong to no profile.
+    retire_profile_companions(game_root, &safe)?;
     write_profile_json(game_root, &profile)?;
     println!("created profile: {safe}");
+    return Ok(());
+}
+
+/// Per-profile files kept beside the profile json and keyed by its name: its
+/// separators and its ModLoader priority overrides. A copy, rename or delete
+/// of the profile carries them with it.
+fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; 2]
+{
+    let state = state_directory(game_root);
+    return [
+        super::separators::separators_path(&state, profile),
+        super::modloader_priority::overrides_path(&state, profile),
+    ];
+}
+
+/// Give `dest` the companion files of `source`, replacing any it had.
+fn copy_profile_companions(game_root: &Path, source: &str, dest: &str) -> Result<(), AppError>
+{
+    retire_profile_companions(game_root, dest)?;
+    for (from, to) in profile_companion_files(game_root, source)
+        .into_iter()
+        .zip(profile_companion_files(game_root, dest))
+    {
+        if !from.is_file()
+        {
+            continue;
+        }
+        if let Some(parent) = to.parent()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        copy_file_atomic(&from, &to)
+            .with_context(|| format!("copy {} to {}", from.display(), to.display()))?;
+    }
+    return Ok(());
+}
+
+/// Move a profile's companion files to the trash, recoverable with the
+/// profile json the caller trashes beside them.
+fn retire_profile_companions(game_root: &Path, profile: &str) -> Result<(), AppError>
+{
+    let present: Vec<PathBuf> = profile_companion_files(game_root, profile)
+        .into_iter()
+        .filter(|path| path.is_file())
+        .collect();
+    crate::workspace::trash::move_paths_to_trash(game_root, "profiles", &present)?;
     return Ok(());
 }
 
@@ -811,6 +859,7 @@ pub(crate) fn copy_profile(game_root: &Path, request: ProfileCopyRequest<'_>) ->
         launch_executable: source.launch_executable,
         load_order_rules: source.load_order_rules,
     };
+    copy_profile_companions(game_root, &safe_name(source_name), &dest_safe)?;
     write_profile_json(game_root, &profile)?;
     println!("copied profile {source_name} -> {dest_safe}");
     return Ok(());

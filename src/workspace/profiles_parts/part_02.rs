@@ -19,6 +19,8 @@ pub(crate) fn rename_profile(game_root: &Path, request: ProfileRenameRequest<'_>
     copy_profile(game_root, ProfileCopyRequest { source_name: &old_safe, dest_name: new_name })?;
     let old_profile_path = profile_json_path(game_root, &old_safe);
     fs::remove_file(old_profile_path)?;
+    // The copy carries the companion files; the old name keeps none.
+    retire_profile_companions(game_root, &old_safe)?;
     if read_active_profile(game_root) == old_safe
     {
         set_active_profile(game_root, &safe_name(new_name))?;
@@ -55,6 +57,7 @@ pub(crate) fn delete_profile(game_root: &Path, name: &str) -> Result<(), AppErro
         std::slice::from_ref(&path),
     )?;
     fs::remove_file(&path)?;
+    retire_profile_companions(game_root, &safe)?;
     if read_active_profile(game_root) == safe
     {
         set_active_profile(game_root, "default")?;
@@ -140,6 +143,52 @@ mod tests
 
         assert!(delete_profile(&game_root, "default").is_err());
         assert!(rename_profile(&game_root, ProfileRenameRequest { old_name: "default", new_name: "x" }).is_err());
+        remove_test_profile(&game_root);
+    }
+
+    #[test]
+    fn separators_and_modloader_priorities_follow_copy_rename_and_delete()
+    {
+        // Both live beside the profile, keyed by its name. A copy started
+        // without them (its ModLoader priorities differed from the source's),
+        // a rename left them under the old name, and a delete left them for a
+        // later profile of the same name to inherit.
+        let game_root = test_root("profile_companions");
+        ensure_state(&game_root).expect("create state");
+        create_profile(&game_root, "base").expect("create profile");
+        let state = state_directory(&game_root);
+        let separator = crate::workspace::Separator {
+            id: "s1".to_string(),
+            name: "Visuals".to_string(),
+            position: 0,
+        };
+        crate::workspace::write_separators(&state, "base", &[separator]).expect("write separators");
+        crate::workspace::write_modloader_overrides(
+            &state,
+            "base",
+            &BTreeMap::from([("skygfx".to_string(), 80)]),
+        )
+        .expect("write priorities");
+        let companions = |profile: &str| {
+            return (
+                crate::workspace::read_separators(&state, profile).len(),
+                crate::workspace::read_modloader_overrides(&state, profile).get("skygfx").copied(),
+            );
+        };
+
+        copy_profile(&game_root, ProfileCopyRequest { source_name: "base", dest_name: "clone" })
+            .expect("copy");
+        assert_eq!(companions("clone"), (1, Some(80)), "a copy carries them");
+        assert_eq!(companions("base"), (1, Some(80)), "the source keeps them");
+
+        rename_profile(&game_root, ProfileRenameRequest { old_name: "clone", new_name: "renamed" })
+            .expect("rename");
+        assert_eq!(companions("renamed"), (1, Some(80)), "a rename moves them");
+        assert_eq!(companions("clone"), (0, None), "nothing stays under the old name");
+
+        delete_profile(&game_root, "renamed").expect("delete");
+        create_profile(&game_root, "renamed").expect("create again");
+        assert_eq!(companions("renamed"), (0, None), "a new profile starts clean");
         remove_test_profile(&game_root);
     }
 

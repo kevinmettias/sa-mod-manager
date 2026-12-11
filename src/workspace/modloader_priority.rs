@@ -231,7 +231,7 @@ pub(crate) fn apply_modloader_priorities(
     )?;
     return Ok(());
 }
-fn overrides_path(state_root: &Path, profile: &str) -> PathBuf
+pub(crate) fn overrides_path(state_root: &Path, profile: &str) -> PathBuf
 {
     return state_root
         .join("modloader_priority")

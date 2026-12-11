@@ -69,7 +69,7 @@ pub(crate) fn write_separators(
     return Ok(());
 }
 
-fn separators_path(state_root: &Path, profile: &str) -> PathBuf
+pub(crate) fn separators_path(state_root: &Path, profile: &str) -> PathBuf
 {
     return state_root
         .join("separators")
