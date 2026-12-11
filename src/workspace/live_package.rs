@@ -147,18 +147,24 @@ fn planned_root_pairs(plan: &InstallPlan, game_root: &Path) -> Vec<(String, Stri
 /// adopted mod) rather than an archive or library source.
 pub(crate) fn package_is_live_inside_game(game_root: &Path, package: &Path) -> bool
 {
-    let root = game_root
+    let root = path_key(game_root);
+    let package = path_key(package);
+    return package == root || package.starts_with(&(root + "/"));
+}
+
+/// A path compared the way the file system resolves it: made absolute (so a
+/// path relative to the current folder, or one through `.` or `..`, names
+/// the same folder as its absolute spelling), separators unified, case
+/// folded, no trailing separator.
+fn path_key(path: &Path) -> String
+{
+    let resolved = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    return resolved
         .display()
         .to_string()
         .replace('\\', "/")
-        .to_ascii_lowercase();
-    let package = package
-        .display()
-        .to_string()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
-    let root = root.trim_end_matches('/');
-    return package == root || package.starts_with(&(root.to_string() + "/"));
+        .trim_end_matches('/')
+        .to_lowercase();
 }
 
 pub(crate) fn root_key(path: &str) -> String
@@ -267,12 +273,7 @@ fn stored_mods_for_package(game_root: &Path, package: &Path) -> Vec<ModConfigJso
 
 fn same_package_path(left: &Path, right: &Path) -> bool
 {
-    let key = |path: &Path| {
-        return normalize_path(&path.display().to_string())
-            .trim_end_matches('/')
-            .to_ascii_lowercase();
-    };
-    return key(left) == key(right);
+    return path_key(left) == path_key(right);
 }
 
 /// An import of a live folder that already backs a mod must not copy it into
