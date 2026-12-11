@@ -1,4 +1,9 @@
-﻿
+/// The extraction budget is displayed in whole GiB, and Unix mode bits are
+/// tested against their type mask.
+const BYTES_PER_GIB: u64 = 1024 * 1024 * 1024;
+const MODE_TYPE_MASK: u32 = 0o170000;
+const MODE_SYMLINK: u32 = 0o120000;
+
 impl ExtractBudget
 {
     fn take_entry(&self, package: &Path) -> Result<(), AppError>
@@ -73,7 +78,7 @@ fn archive_too_large_error(package: &Path) -> AppError
     return AppError::Tool(format!(
         "{} expands past the {} GiB extraction limit; refusing to continue",
         package.display(),
-        MAX_EXTRACT_BYTES / (1024 * 1024 * 1024) // literal: allow external format or runtime boundary value means itself here
+        MAX_EXTRACT_BYTES / BYTES_PER_GIB
     ));
 }
 
@@ -451,7 +456,7 @@ fn read_external_archive_bytes_file(
 
 fn is_symlink_mode(mode: Option<u32>) -> bool
 {
-    return mode.map(|value| value & 0o170000 == 0o120000) // literal: allow external format or runtime boundary value means itself here
+    return mode.map(|value| value & MODE_TYPE_MASK == MODE_SYMLINK)
         .unwrap_or(false);
 }
 

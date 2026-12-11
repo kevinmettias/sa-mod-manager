@@ -1,4 +1,6 @@
-﻿#[cfg(test)]
+/// Fixture values: the detected install candidate is what this names.
+const SAMPLE_FILE_BYTES: u64 = 100;
+#[cfg(test)]
 mod tests
 {
     use super::*;
@@ -209,7 +211,7 @@ mod tests
     {
         let candidate = detect_install_candidate(
             "Author Pack/To copy to game folder/modloader/My Mod/data/handling.cfg",
-            100, // literal: allow test fixture value is the specimen under judgment
+            SAMPLE_FILE_BYTES,
             None,
         )
         .expect("a nested modloader tree is still ModLoader content");
@@ -224,21 +226,21 @@ mod tests
     #[test]
     fn loader_proxy_dll_at_the_package_root_is_a_bootstrap_candidate()
     {
-        let candidate = detect_install_candidate("vorbisFile.dll", 100, None)
+        let candidate = detect_install_candidate("vorbisFile.dll", SAMPLE_FILE_BYTES, None)
             .expect("a known loader DLL is detected");
         assert_eq!(candidate.source_root, "vorbisFile.dll");
         assert_eq!(candidate.target_strategy, "game root");
 
         // The ModLoader ASI is the loader itself: an ASI loader must find it at
         // the game root before `modloader/` can do anything.
-        let loader_asi = detect_install_candidate("modloader.asi", 100, None)
+        let loader_asi = detect_install_candidate("modloader.asi", SAMPLE_FILE_BYTES, None)
             .expect("the ModLoader ASI is the loader");
         assert_eq!(loader_asi.source_root, "modloader.asi");
         assert_eq!(loader_asi.target_strategy, "game root");
 
         // A DLL inside a subfolder is not the root loader and must not be
         // promoted to a game-root bootstrap step.
-        let nested = detect_install_candidate("wrapper/vorbisFile.dll", 100, None);
+        let nested = detect_install_candidate("wrapper/vorbisFile.dll", SAMPLE_FILE_BYTES, None);
         assert!(
             nested
                 .map(|candidate| candidate.target_strategy != "game root")
@@ -249,7 +251,7 @@ mod tests
 
     fn component_paths(path: &str) -> BTreeSet<Component>
     {
-        return detect_install_candidate(path, 100, None) // literal: allow test fixture value is the specimen under judgment
+        return detect_install_candidate(path, SAMPLE_FILE_BYTES, None)
             .unwrap_or_else(|| panic!("no candidate detected for {path}"))
             .component_paths;
     }

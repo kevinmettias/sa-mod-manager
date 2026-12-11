@@ -1,4 +1,9 @@
-﻿    use super::{EXPECTED_GROUP_ENTRY_COUNT, EXPECTED_HANDLING_FILE_COUNT, EXPECTED_LOG_ERROR_COUNT, MODLOADER_BUILTIN_DEFAULT_PRIORITY, MODLOADER_PRIORITY_PAIR_COUNT, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_DEFAULT_PRIORITY, MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LIMIT, MODLOADER_TEST_LOW_PRIORITY, MODLOADER_TEST_MID_PRIORITY, MODLOADER_TEST_EXTENDED_LIMIT, ModLoaderManagedProfileRender, asi_view, build_content_index, cleo_view, group_entries, is_mergeable_game_resource_file, modloader_conflicts, modloader_folder_from_target, modloader_virtual_asset, modloader_active_profile, modloader_managed_profile_name, modloader_priority_limit, parse_modloader_log, parse_modloader_priorities, parse_modloader_priorities_for, per_mod_flags, render_modloader_managed_profile, render_modloader_priority_ini, set_folder_config_profile, spread_priority};
+/// Fixture values: the content index under judgment is what these name.
+const SAMPLE_PROVIDER_COUNT: usize = 3;
+const SAMPLE_PRIORITY: i32 = 10;
+const SAMPLE_OVERRIDE_PRIORITY: i32 = 80;
+const SAMPLE_PARENT_PRIORITY: i32 = 90;
+    use super::{EXPECTED_GROUP_ENTRY_COUNT, EXPECTED_HANDLING_FILE_COUNT, EXPECTED_LOG_ERROR_COUNT, MODLOADER_BUILTIN_DEFAULT_PRIORITY, MODLOADER_PRIORITY_PAIR_COUNT, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_DEFAULT_PRIORITY, MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LIMIT, MODLOADER_TEST_LOW_PRIORITY, MODLOADER_TEST_MID_PRIORITY, MODLOADER_TEST_EXTENDED_LIMIT, ModLoaderManagedProfileRender, asi_view, build_content_index, cleo_view, group_entries, is_mergeable_game_resource_file, modloader_conflicts, modloader_folder_from_target, modloader_virtual_asset, modloader_active_profile, modloader_managed_profile_name, modloader_priority_limit, parse_modloader_log, parse_modloader_priorities, parse_modloader_priorities_for, per_mod_flags, render_modloader_managed_profile, render_modloader_priority_ini, set_folder_config_profile, spread_priority};
     use crate::prelude::*;
 
     struct TestInstallRoot<'a>
@@ -99,7 +104,7 @@
 
         assert_eq!(index.entries.len(), 1, "{:?}", index.entries);
         assert_eq!(index.entries[0].target, "data/handling.cfg");
-        assert_eq!(index.entries[0].providers.len(), 3);
+        assert_eq!(index.entries[0].providers.len(), SAMPLE_PROVIDER_COUNT);
         fs::remove_dir_all(&base).expect("remove fixture");
     }
 
@@ -380,14 +385,14 @@ Alpha = 90
 Beta = 5
 ";
         let active = parse_modloader_priorities(ini);
-        assert_eq!(active.for_folder("alpha"), 10);
+        assert_eq!(active.for_folder("alpha"), SAMPLE_PRIORITY);
         assert_eq!(active.for_folder("beta"), MODLOADER_BUILTIN_DEFAULT_PRIORITY);
 
         let managed = parse_modloader_priorities_for(ini, "SAMM_a");
-        assert_eq!(managed.for_folder("alpha"), 10, "inherited from Default");
-        assert_eq!(managed.for_folder("beta"), 80);
+        assert_eq!(managed.for_folder("alpha"), SAMPLE_PRIORITY, "inherited from Default");
+        assert_eq!(managed.for_folder("beta"), SAMPLE_OVERRIDE_PRIORITY);
         let other = parse_modloader_priorities_for(ini, "SAMM_b");
-        assert_eq!(other.for_folder("alpha"), 90, "the profile overrides its parent");
+        assert_eq!(other.for_folder("alpha"), SAMPLE_PARENT_PRIORITY, "the profile overrides its parent");
     }
 
     #[test]

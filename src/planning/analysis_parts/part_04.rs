@@ -1,4 +1,10 @@
-﻿
+/// Alternate-name matching needs two members; a token pair comparison spans
+/// two tokens; a path has at least two parts.
+const MIN_FOLDERS: usize = 2;
+const TOKEN_PAIR: usize = 2;
+const MIN_EFFECTIVE: usize = 2;
+const MIN_PATH_PARTS: usize = 2;
+
 fn has_game_root_mention(line: &str) -> bool
 {
     return line.contains("game root")
@@ -672,7 +678,7 @@ fn mark_variant_option_groups(entries: &[PackageEntry], state: &mut EntryClassif
     }
     for folders in families.values()
     {
-        if folders.len() < 2
+        if folders.len() < MIN_FOLDERS
         {
             continue;
         }
@@ -715,7 +721,7 @@ fn mark_replace_only_delivery_hint(
             .collect();
         let is_replace = tokens.iter().any(|token| matches!(token.as_str(), "replace" | "replacement"));
         let is_addon = tokens.iter().any(|token| token == "addon")
-            || tokens.windows(2).any(|pair| pair == ["add", "on"]);
+            || tokens.windows(TOKEN_PAIR).any(|pair| pair == ["add", "on"]);
         if !is_replace && !is_addon
         {
             continue;
@@ -798,7 +804,7 @@ fn mark_edition_option_families(
     let mut families_found = false;
     for folders in families.values()
     {
-        if folders.len() < 2
+        if folders.len() < MIN_FOLDERS
         {
             continue;
         }
@@ -887,7 +893,7 @@ fn mark_shared_payload_options(
             .iter()
             .filter(|source| !is_overlay_source(source, tops, &names_by_source))
             .collect();
-        if effective.len() < 2
+        if effective.len() < MIN_EFFECTIVE
         {
             continue;
         }
@@ -1052,7 +1058,7 @@ fn classify_install_candidate(
 fn mods_source_root(path: &str) -> String
 {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    if parts.len() >= 2
+    if parts.len() >= MIN_PATH_PARTS
     {
         return format!("{}/{}", parts[0], parts[1]);
     }

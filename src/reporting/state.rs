@@ -1,5 +1,8 @@
 ﻿use crate::prelude::*;
 
+/// A UTF-8 byte-order mark opens a text control file.
+const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+
 pub(crate) fn state_directory(game_root: &Path) -> PathBuf
 {
     return game_root.join(".sa-mod-manager");
@@ -155,6 +158,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the control file under judgment is what these name.
+    const SMALL_CAP: u64 = 5;
+    const READ_CAP: u64 = 64;
+
     #[test]
     fn read_capped_accepts_up_to_the_limit_and_refuses_beyond_it()
     {
@@ -180,7 +187,7 @@ mod tests
         // One byte over the limit is refused rather than slurped.
         fs::write(&path, b"123456")
             .expect("the test fixture is created before this assertion reads it");
-        let err = read_capped(&path, 5).unwrap_err().to_string(); // literal: allow test fixture value is the specimen under judgment
+        let err = read_capped(&path, SMALL_CAP).unwrap_err().to_string();
         assert!(err.contains("limit"), "{err}");
 
         fs::remove_dir_all(&dir)
@@ -199,10 +206,12 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         let path = dir.join("profile.json");
         // UTF-8 BOM followed by a minimal JSON object, as PowerShell writes it.
-        fs::write(&path, [0xEF, 0xBB, 0xBF, b'{', b'}'])
+        let mut content = UTF8_BOM.to_vec();
+        content.extend_from_slice(b"{}");
+        fs::write(&path, content)
             .expect("the test fixture is created before this assertion reads it");
         assert_eq!(
-            read_capped(&path, 64).expect("the test fixture is created before this assertion reads it"),
+            read_capped(&path, READ_CAP).expect("the test fixture is created before this assertion reads it"),
             "{}"
         );
         fs::remove_dir_all(&dir)
