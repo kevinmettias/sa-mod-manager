@@ -203,15 +203,31 @@ mod strategy_boundary_tests
     const STRATEGY_CONSUMERS: &[(&str, &str)] = &[
         ("workspace/compat.rs", include_str!("../workspace/compat.rs")),
         ("workspace/preflight.rs", include_str!("../workspace/preflight.rs")),
-        ("workspace/adopt.rs", include_str!("../workspace/adopt.rs")),
-        ("workspace/bootstrap.rs", include_str!("../workspace/bootstrap.rs")),
+        ("workspace/adopt.rs", concat!(
+            include_str!("../workspace/adopt_parts/part_01.rs"),
+            include_str!("../workspace/adopt_parts/part_02.rs"),
+            include_str!("../workspace/adopt_parts/part_03.rs"),
+            include_str!("../workspace/adopt_parts/part_04.rs"),
+        )),
+        ("workspace/bootstrap.rs", concat!(
+            include_str!("../workspace/bootstrap_parts/part_01.rs"),
+            include_str!("../workspace/bootstrap_parts/part_02.rs"),
+        )),
         ("workspace/load_order.rs", include_str!("../workspace/load_order.rs")),
-        ("parsing/detect.rs", include_str!("../parsing/detect.rs")),
+        ("parsing/detect.rs", concat!(
+            include_str!("../parsing/detect_parts/part_01.rs"),
+            include_str!("../parsing/detect_parts/part_02.rs"),
+        )),
         (
             "planning/run_parts/part_01.rs",
             include_str!("../planning/run_parts/part_01.rs"),
         ),
-        ("cli_parts/part_04.rs", include_str!("../cli_parts/part_04.rs")),
+        ("cli_parts/part_04.rs", concat!(
+            include_str!("../cli_parts/part_04_parts/part_01.rs"),
+            include_str!("../cli_parts/part_04_parts/part_02.rs"),
+            include_str!("../cli_parts/part_04_parts/part_03.rs"),
+            include_str!("../cli_parts/part_04_parts/part_04.rs"),
+        )),
         (
             "ui/views_parts/part_02.rs",
             include_str!("../ui/views_parts/part_02.rs"),
