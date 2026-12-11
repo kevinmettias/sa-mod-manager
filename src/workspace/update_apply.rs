@@ -891,15 +891,32 @@ pub(crate) fn apply_update_plan(
         }
         return included.len() - from;
     };
-    let failure_stop = |batch: &mut UpdateBatch, stop_on_error: bool, index: usize| -> Result<Option<usize>, AppError> {
-        if !stop_on_error
-        {
-            return Ok(None);
-        }
-        let skipped = skip_remaining(batch, index + 1);
-        write_batch(game_root, batch)?;
-        return Ok(Some(skipped));
-    };
+/// One item's terminal failure: record it, free the id, and stop the rest of
+/// the batch when the request asked to.
+struct UpdateItemFailure<'a>
+{
+    game_root: &'a Path,
+    batch: &'a mut UpdateBatch,
+    unavailable: &'a mut BTreeSet<String>,
+    mod_id: &'a str,
+    state: BatchItemState,
+    stop_on_error: bool,
+    index: usize,
+}
+
+let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>, AppError>
+{
+    set_batch_item(failure.batch, failure.mod_id, failure.state);
+    write_batch(failure.game_root, failure.batch)?;
+    failure.unavailable.insert(failure.mod_id.to_string());
+    if !failure.stop_on_error
+    {
+        return Ok(None);
+    }
+    let skipped = skip_remaining(failure.batch, failure.index + 1);
+    write_batch(failure.game_root, failure.batch)?;
+    return Ok(Some(skipped));
+};
     let mut stop_after_skipped: Option<usize> = None;
     for (index, item) in included.iter().enumerate()
     {
@@ -966,28 +983,31 @@ pub(crate) fn apply_update_plan(
                 Ok(hash) => hash,
                 Err(err) =>
                 {
-                    set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                        stop_after_skipped = record_item_stop(UpdateItemFailure {
+                        game_root,
+                        batch: &mut batch,
+                        unavailable: &mut unavailable,
+                        mod_id: &item.mod_id,
+                        state: BatchItemState {
                         status: "failed".to_string(),
                         error: Some(format!("{err}")),
                         captured_key: None,
                     },
-                );
-                    write_batch(game_root, &batch)?;
-                    unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                        stop_on_error,
+                        index,
+                    })?;
                     continue;
                 }
             };
             if let Some(expected) = item.download.sha256.as_deref()
                 && normalized(&actual) != normalized(expected)
             {
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                stop_after_skipped = record_item_stop(UpdateItemFailure {
+                    game_root,
+                    batch: &mut batch,
+                    unavailable: &mut unavailable,
+                    mod_id: &item.mod_id,
+                    state: BatchItemState {
                         status: "skipped-artifact-mismatch".to_string(),
                         error: Some(format!(
                         "local archive {} does not match the planned SHA-256",
@@ -995,10 +1015,9 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                     )),
                         captured_key: None,
                     },
-                );
-                write_batch(game_root, &batch)?;
-                unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    stop_on_error,
+                    index,
+                })?;
                     continue;
             }
             authorized_sha256 = actual;
@@ -1015,10 +1034,12 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                 .filter(|hash| !hash.is_empty())
                 .is_none()
             {
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                stop_after_skipped = record_item_stop(UpdateItemFailure {
+                    game_root,
+                    batch: &mut batch,
+                    unavailable: &mut unavailable,
+                    mod_id: &item.mod_id,
+                    state: BatchItemState {
                         status: "skipped-unverified".to_string(),
                         error: Some(
                         "the plan has no SHA-256 for this download; supply a local \
@@ -1027,10 +1048,9 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                     ),
                         captured_key: None,
                     },
-                );
-                write_batch(game_root, &batch)?;
-                unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    stop_on_error,
+                    index,
+                })?;
                     continue;
             }
             let download_progress = |received: u64, total: Option<u64>| {
@@ -1061,18 +1081,19 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                     path
                 }
                 Err(err) => {
-                    set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                        stop_after_skipped = record_item_stop(UpdateItemFailure {
+                        game_root,
+                        batch: &mut batch,
+                        unavailable: &mut unavailable,
+                        mod_id: &item.mod_id,
+                        state: BatchItemState {
                         status: "download-failed".to_string(),
                         error: Some(format!("{err}")),
                         captured_key: None,
                     },
-                );
-                    write_batch(game_root, &batch)?;
-                    unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                        stop_on_error,
+                        index,
+                    })?;
                     continue;
                 }
             }
@@ -1103,18 +1124,19 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
         ) {
             Ok(entry) => entry.map(|entry| entry.key),
             Err(err) => {
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                stop_after_skipped = record_item_stop(UpdateItemFailure {
+                    game_root,
+                    batch: &mut batch,
+                    unavailable: &mut unavailable,
+                    mod_id: &item.mod_id,
+                    state: BatchItemState {
                         status: "capture-failed".to_string(),
                         error: Some(format!("{err}")),
                         captured_key: None,
                     },
-                );
-                write_batch(game_root, &batch)?;
-                unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    stop_on_error,
+                    index,
+                })?;
                     continue;
             }
         };
@@ -1169,18 +1191,19 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
             Err(err) => {
                 // The import may have swapped the source before failing on a
                 // later write, so keep the rollback key on the failed item.
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
+                                stop_after_skipped = record_item_stop(UpdateItemFailure {
+                    game_root,
+                    batch: &mut batch,
+                    unavailable: &mut unavailable,
+                    mod_id: &item.mod_id,
+                    state: BatchItemState {
                         status: "failed".to_string(),
                         error: Some(format!("{err}")),
                         captured_key: rollback_key,
                     },
-                );
-                write_batch(game_root, &batch)?;
-                unavailable.insert(item.mod_id.clone());
-stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    stop_on_error,
+                    index,
+                })?;
             }
         }
     }
@@ -1268,6 +1291,7 @@ stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
         environment_rebuilt,
     });
 }
+
 
 /// Whether a rollback also rebuilds the active profile's environment.
 #[derive(Clone, Copy)]
