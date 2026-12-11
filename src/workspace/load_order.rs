@@ -798,14 +798,14 @@ fn add_declared_metadata_constraints(
     {
         for dependency in &metadata.dependencies
         {
-            let Some(dependency_loads_first) = declared_dependency_order(&dependency.kind)
+            let Some(dependency_order) = declared_dependency_order(&dependency.kind)
             else
             {
                 continue;
             };
             let matched = match_mods(matchable, &dependency.id);
             let (before_id, after_id) =
-                declared_pair(dependency_loads_first, &dependency.id, &entry.id);
+                declared_pair(dependency_order, &dependency.id, &entry.id);
             if matched.is_empty()
             {
                 reports.push(ConstraintReport {
@@ -825,7 +825,7 @@ fn add_declared_metadata_constraints(
             for other in matched
             {
                 let (before, after) =
-                    declared_pair(dependency_loads_first, &other, &entry.id);
+                    declared_pair(dependency_order, &other, &entry.id);
                 let constraint = LoadOrderConstraint {
                     id: format!("{}:{}:{}:{}", metadata.format, entry.id, dependency.id, other),
                     before,
@@ -844,21 +844,29 @@ fn add_declared_metadata_constraints(
     }
 }
 
-/// Whether a declared `after`/`before` dependency puts the other mod first.
-fn declared_dependency_order(kind: &str) -> Option<bool>
+/// Which side of a declared `after`/`before` dependency loads first.
+#[derive(Clone, Copy)]
+enum DeclaredOrder
+{
+    OtherFirst,
+    EntryFirst,
+}
+
+/// The declared order a dependency kind names.
+fn declared_dependency_order(kind: &str) -> Option<DeclaredOrder>
 {
     return match kind
     {
-        "after" => Some(true),
-        "before" => Some(false),
+        "after" => Some(DeclaredOrder::OtherFirst),
+        "before" => Some(DeclaredOrder::EntryFirst),
         _ => None,
     };
 }
 
 /// The ordered pair for a declared dependency.
-fn declared_pair(loads_first: bool, other: &str, entry_id: &str) -> (String, String)
+fn declared_pair(order: DeclaredOrder, other: &str, entry_id: &str) -> (String, String)
 {
-    if loads_first
+    if matches!(order, DeclaredOrder::OtherFirst)
     {
         return (other.to_string(), entry_id.to_string());
     }
