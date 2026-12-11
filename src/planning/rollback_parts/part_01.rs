@@ -135,7 +135,24 @@ fn parse_rollback_journal(content: &str) -> Result<RollbackJournal, AppError>
         actions: Vec::new(),
     };
     let mut recorded: BTreeMap<String, RecordedDestination> = BTreeMap::new();
-    for line in content.lines()
+    // Every record is written whole and ends in a newline. A last line without
+    // one was being written when the process or machine died. It is never
+    // acted on: a cut-off path can name a different file (`data/gta` from
+    // `data/gta.dat`). Ignoring it is safe because each destructive step runs
+    // only after its backup=/new= record is synced, so a torn backup=/new=
+    // record means that step never ran, and a torn copy= record leaves its
+    // destination without a copy hash, which rollback already undoes as it
+    // does after a crash just before that record.
+    let (complete, torn) = match content.rfind('\n')
+    {
+        Some(end) => (&content[..=end], &content[end + 1..]),
+        None => ("", content),
+    };
+    if !torn.trim().is_empty()
+    {
+        log_warn!("ignoring an interrupted final journal record: {torn}");
+    }
+    for line in complete.lines()
     {
         parse_rollback_line(line, &mut journal, &mut recorded)?;
     }

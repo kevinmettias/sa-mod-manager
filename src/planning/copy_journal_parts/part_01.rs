@@ -903,14 +903,17 @@ fn write_backup_line(
     let mut guard = journal
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    writeln!(
-        &mut **guard,
-        "backup={}|{}|{}",
+    // One write per record: a killed process can leave a record absent, never
+    // cut in half (rollback ignores an unterminated final line).
+    let record = format!(
+        "backup={}|{}|{}\n",
         escape_value(&dest.display().to_string()),
         escape_value(&backup.display().to_string()),
         backup_hash
-    )
-    .with_context(|| format!("write backup journal entry for {}", dest.display()))?;
+    );
+    guard
+        .write_all(record.as_bytes())
+        .with_context(|| format!("write backup journal entry for {}", dest.display()))?;
     return Ok(());
 }
 
@@ -919,12 +922,10 @@ fn write_new_line(journal: &SharedJournal, dest: &Path) -> Result<(), AppError>
     let mut guard = journal
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    writeln!(
-        &mut **guard,
-        "new={}",
-        escape_value(&dest.display().to_string())
-    )
-    .with_context(|| format!("write new-file journal entry for {}", dest.display()))?;
+    let record = format!("new={}\n", escape_value(&dest.display().to_string()));
+    guard
+        .write_all(record.as_bytes())
+        .with_context(|| format!("write new-file journal entry for {}", dest.display()))?;
     return Ok(());
 }
 
@@ -938,13 +939,14 @@ fn write_copy_line(
     let mut guard = journal
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    writeln!(
-        &mut **guard,
-        "copy={}|{}|{}",
+    let record = format!(
+        "copy={}|{}|{}\n",
         escape_value(&file.display().to_string()),
         escape_value(&dest.display().to_string()),
         copied_hash
-    )
-    .with_context(|| format!("write copy journal entry for {}", dest.display()))?;
+    );
+    guard
+        .write_all(record.as_bytes())
+        .with_context(|| format!("write copy journal entry for {}", dest.display()))?;
     return Ok(());
 }
