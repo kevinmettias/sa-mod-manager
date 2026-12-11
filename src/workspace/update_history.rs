@@ -551,15 +551,8 @@ pub(crate) fn prune_versions(
         }
         if dry_run
         {
-            for entry in removable.iter().take(remove_count)
-            {
-                let directory = versions.join(&entry.key);
-                if directory.exists()
-                {
-                    bytes += directory_bytes(&directory);
-                }
-                removed += 1;
-            }
+            bytes += dry_run_removed_bytes(&versions, &removable[..remove_count]);
+            removed += remove_count;
             continue;
         }
         let remove_keys: Vec<String> = removable
@@ -589,6 +582,21 @@ struct VersionTarget<'a>
 {
     versions: &'a Path,
     key: &'a str,
+}
+
+/// The bytes a dry-run prune would free for the given entries.
+fn dry_run_removed_bytes(versions: &Path, entries: &[&ModVersionEntry]) -> u64
+{
+    let mut bytes = 0u64;
+    for entry in entries
+    {
+        let directory = versions.join(&entry.key);
+        if directory.exists()
+        {
+            bytes += directory_bytes(&directory);
+        }
+    }
+    return bytes;
 }
 
 /// Trash one version directory and drop it from the index.
