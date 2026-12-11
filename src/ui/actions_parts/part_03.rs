@@ -121,17 +121,31 @@ impl SanAndreasModUi
         }
     }
 
-    fn cleanup_journal(&self, journal: &Path) -> Result<(), AppError>
+    /// Every UI cleanup goes through here (game exit, the watcher, Clean). If
+    /// this session launched a run it already holds the run lock; otherwise the
+    /// lock is taken, so a cleanup never rolls back under another process's run.
+    /// Cleaning the session's own run ends it and releases its lock, whichever
+    /// path finally succeeded.
+    fn cleanup_journal(&mut self, journal: &Path) -> Result<(), AppError>
     {
         let game_root = self.game_root();
-        // If this session launched the run it already holds the lock; a stale run
-        // from another process is serialized here.
         let _run_lock = if self.active_run.is_some() {
             None
         } else {
             Some(acquire_run_lock(&game_root)?)
         };
-        return cleanup_journal_for_game_root(&game_root, journal);
+        cleanup_journal_for_game_root(&game_root, journal)?;
+        let own_run = self.pending_journal.as_deref() == Some(journal)
+            || self
+                .active_run
+                .as_ref()
+                .is_some_and(|active| active.journal == journal);
+        if own_run
+        {
+            self.pending_journal = None;
+            self.active_run = None;
+        }
+        return Ok(());
     }
 
     fn selected_pending_run(&self) -> Option<PendingRunRecord>
@@ -219,12 +233,11 @@ impl SanAndreasModUi
             return;
         }
 
-        let game_root = self.game_root();
         let mut cleaned = 0;
         let mut first_error = None;
         for record in stale_runs
         {
-            match cleanup_journal_for_game_root(&game_root, &record.journal)
+            match self.cleanup_journal(&record.journal)
             {
                 Ok(()) => cleaned += 1,
                 Err(err) => {

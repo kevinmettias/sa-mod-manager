@@ -101,6 +101,75 @@
         remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
+    /// A finished (stale) UI run: its journal records one materialized file.
+    fn stale_ui_run(game_root: &Path, name: &str) -> (PathBuf, PathBuf)
+    {
+        let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
+        let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
+        fs::create_dir_all(journal.parent().expect("parent")).expect("create fixture");
+        fs::create_dir_all(materialized.parent().expect("parent")).expect("create fixture");
+        fs::write(&materialized, "script").expect("write fixture");
+        fs::write(
+            &journal,
+            format!(
+                "version=1\nmode=ephemeral-run\nnew={}\n",
+                escape_value(&materialized.display().to_string())
+            ),
+        )
+        .expect("write fixture");
+        remember_pending_run(game_root, &journal, Some(u32::MAX)).expect("remember the run");
+        return (journal, materialized);
+    }
+
+    #[test]
+    fn the_pending_run_watcher_waits_for_a_run_another_process_holds()
+    {
+        // The watcher rolled stale runs back without the run lock, so it could
+        // undo files while a CLI run (holding the lock) was materializing or
+        // its game was running over identical content.
+        let game_root = test_root("pending_run_watcher_lock");
+        let (_journal, materialized) = stale_ui_run(&game_root, "run-default-790.journal");
+        let other_process = acquire_run_lock(&game_root).expect("another run holds the lock");
+
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        ui.last_pending_watch = Instant::now() - Duration::from_secs(3);
+        ui.tick_pending_run_watcher();
+
+        assert!(materialized.exists(), "nothing is rolled back under another run's lock");
+        assert_eq!(load_pending_run_records(&game_root).expect("records").len(), 1);
+        drop(other_process);
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_later_successful_cleanup_releases_the_sessions_run_lock()
+    {
+        // The session holds the run lock for its game. When cleanup at game
+        // exit failed and a later retry (the watcher, or Clean) succeeded, the
+        // lock was never released: every later Play, import or CLI command
+        // failed with "another run is already in progress" until restart.
+        let game_root = test_root("pending_run_lock_release");
+        let (journal, materialized) = stale_ui_run(&game_root, "run-default-791.journal");
+        let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
+        ui.pending_journal = Some(journal.clone());
+        ui.active_run = Some(crate::ui::san_andreas_mod_ui::ActiveRun {
+            journal: journal.clone(),
+            txid: "run-default-791".to_string(),
+            profile: "default".to_string(),
+            launch_args: Vec::new(),
+            started_unix: 0,
+            _run_lock: Some(acquire_run_lock(&game_root).expect("the session's lock")),
+        });
+
+        ui.last_pending_watch = Instant::now() - Duration::from_secs(3);
+        ui.tick_pending_run_watcher();
+
+        assert!(!materialized.exists(), "the retry cleaned the run");
+        assert!(ui.active_run.is_none(), "the session's run is over");
+        drop(acquire_run_lock(&game_root).expect("the run lock is free again"));
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
     #[test]
     fn readme_proposals_expose_confidence_review_states()
     {
