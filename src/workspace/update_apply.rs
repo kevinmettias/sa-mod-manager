@@ -288,14 +288,27 @@ fn compatibility_label(status: GameCompatStatus) -> String
 /// Build a reviewable update plan from confirmed manual sources. A single-mod
 /// plan includes its out-of-date dependencies unless disabled; a library-wide
 /// plan includes every mod with an available update.
+/// What an update plan covers.
+pub(crate) struct UpdatePlanRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile_name: &'a str,
+    pub(crate) mod_id: Option<&'a str>,
+    pub(crate) include_dependencies: bool,
+    pub(crate) profile_only: bool,
+}
+
 pub(crate) fn build_update_plan(
-    game_root: &Path,
-    profile_name: &str,
-    mod_id: Option<&str>,
-    include_dependencies: bool,
-    profile_only: bool,
+    request: UpdatePlanRequest<'_>,
 ) -> Result<UpdatePlan, AppError>
 {
+    let UpdatePlanRequest {
+        game_root,
+        profile_name,
+        mod_id,
+        include_dependencies,
+        profile_only,
+    } = request;
     ensure_state(game_root)?;
     let report = check_updates(game_root)?;
     let mut available: BTreeMap<String, UpdateCheckItem> = BTreeMap::new();
@@ -2006,7 +2019,13 @@ mod tests
     {
         let (root, game) = two_mods_with_pending_updates();
         let plan =
-            build_update_plan(&game, "default", None, true, false).expect("plan");
+            build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -2096,7 +2115,13 @@ mod tests
     {
         let (root, game) = two_mods_with_pending_updates();
         let plan =
-            build_update_plan(&game, "default", None, true, false).expect("plan");
+            build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -2152,7 +2177,13 @@ mod tests
     {
         let (root, game) = two_mods_with_pending_updates();
         let plan =
-            build_update_plan(&game, "default", None, true, false).expect("plan");
+            build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    }).expect("plan");
         assert_eq!(plan.items.len(), SAMPLE_ITEM_COUNT);
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
@@ -2187,7 +2218,13 @@ mod tests
     {
         let (root, game) = two_mods_with_pending_updates();
         let plan =
-            build_update_plan(&game, "default", None, true, false).expect("plan");
+            build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -2224,7 +2261,13 @@ mod tests
         // no captured version called them unrestorable: the batch could
         // never become `rolled-back`, on any re-run.
         let (root, game) = two_mods_with_pending_updates();
-        let plan = build_update_plan(&game, "default", None, true, false).expect("plan");
+        let plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -2275,7 +2318,13 @@ mod tests
         fs::create_dir_all(plans_root(&game)).expect("create plans");
         fs::write(plan_path(&game, &taken), "another process's plan").expect("write plan");
 
-        let plan = build_update_plan(&game, "default", None, false, false).expect("plan");
+        let plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: None,
+        include_dependencies: false,
+        profile_only: false,
+    }).expect("plan");
 
         assert_ne!(plan.plan_id, taken, "a fresh id is chosen");
         assert_eq!(
@@ -2326,7 +2375,13 @@ mod tests
         .expect("write profile");
         let config_path = state_directory(&game).join("mods").join("m").join("mod.json");
         crate::workspace::add_mod_to_profile_json(&game, "default", &config_path).expect("add m");
-        let plan = build_update_plan(&game, "default", Some("m"), false, false).expect("plan");
+        let plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: Some("m"),
+        include_dependencies: false,
+        profile_only: false,
+    }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("m".to_string(), v2.clone());
         let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
@@ -2397,7 +2452,13 @@ mod tests
             r#"{"version":1,"adapter":"gta-sa","variant":"sa-1.0-us","display":"1.0 US","detected_unix":1,"generation":1,"evidence":[]}"#,
         )
         .expect("version record");
-        let plan = build_update_plan(&game, "default", Some("m"), false, false).expect("plan");
+        let plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game,
+        profile_name: "default",
+        mod_id: Some("m"),
+        include_dependencies: false,
+        profile_only: false,
+    }).expect("plan");
         assert_eq!(plan.items.len(), 1);
         assert_eq!(plan.items[0].mod_id, "m");
         assert_eq!(

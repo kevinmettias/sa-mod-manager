@@ -701,7 +701,13 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match build_update_plan(&game_root, &profile, None, true, false)
+        match build_update_plan(UpdatePlanRequest {
+        game_root: &game_root,
+        profile_name: &profile,
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: false,
+    })
         {
             Ok(plan) if plan.items.is_empty() =>
             {
@@ -728,7 +734,13 @@ impl SanAndreasModUi
         }
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match build_update_plan(&game_root, &profile, Some(mod_id), true, false)
+        match build_update_plan(UpdatePlanRequest {
+        game_root: &game_root,
+        profile_name: &profile,
+        mod_id: Some(mod_id),
+        include_dependencies: true,
+        profile_only: false,
+    })
         {
             Ok(plan) if plan.items.is_empty() =>
             {

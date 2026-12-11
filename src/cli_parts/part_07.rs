@@ -1672,13 +1672,13 @@ fn handle_update_plan_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| active_profile_name(&game_root));
-    let mut plan = build_update_plan(
-        &game_root,
-        &profile,
-        mod_id.as_deref(),
+    let mut plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game_root,
+        profile_name: &profile,
+        mod_id: mod_id.as_deref(),
         include_dependencies,
         profile_only,
-    )?;
+    })?;
     if !excludes.is_empty()
     {
         for item in &mut plan.items
@@ -1804,13 +1804,13 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
         return Err(usage_error("update all --scope must be imported or profile"));
     }
     let profile = profile.unwrap_or_else(|| active_profile_name(&game_root));
-    let plan = build_update_plan(
-        &game_root,
-        &profile,
-        None,
-        true,
-        scope == "profile",
-    )?;
+    let plan = build_update_plan(UpdatePlanRequest {
+        game_root: &game_root,
+        profile_name: &profile,
+        mod_id: None,
+        include_dependencies: true,
+        profile_only: scope == "profile",
+    })?;
     if !yes || dry_run
     {
         if json

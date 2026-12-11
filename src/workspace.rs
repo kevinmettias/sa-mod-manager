@@ -278,7 +278,7 @@ pub(crate) use content_store::ContentStore;
 pub(crate) use update_provider::provider_descriptors;
 pub(crate) use update_apply::{
     UpdateApplyProgress, UpdateApplyReport, UpdateBatch, UpdatePlan, apply_update_plan,
-    build_update_plan,
+    build_update_plan, UpdatePlanRequest,
     list_update_batches, read_update_plan, rollback_update_batch, write_update_plan,
 };
 pub(crate) use operation::{
