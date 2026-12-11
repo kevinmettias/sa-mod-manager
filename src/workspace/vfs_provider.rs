@@ -73,8 +73,15 @@ fn hash_gate(expected: Option<&str>, actual: Option<&str>) -> Result<(), String>
     }
 }
 
+struct AbiVersion
+{
+    version: Option<u32>,
+    capabilities: Option<u32>,
+    error: Option<String>,
+}
+
 #[cfg(windows)]
-fn load_abi_version(path: &Path) -> (Option<u32>, Option<u32>, Option<String>)
+fn load_abi_version(path: &Path) -> AbiVersion
 {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
@@ -111,24 +118,24 @@ fn load_abi_version(path: &Path) -> (Option<u32>, Option<u32>, Option<String>)
         );
         if module.is_null()
         {
-            return (
-                None,
-                None,
-                Some(format!(
+            return AbiVersion {
+                version: None,
+                capabilities: None,
+                error: Some(format!(
                     "the provider could not be loaded: {}",
                     std::io::Error::last_os_error()
                 )),
-            );
+            };
         }
         let procedure = GetProcAddress(module, export.as_ptr());
         if procedure.is_null()
         {
             FreeLibrary(module);
-            return (
-                None,
-                None,
-                Some("the provider does not export samm_vfs_abi_version".to_string()),
-            );
+            return AbiVersion {
+                version: None,
+                capabilities: None,
+                error: Some("the provider does not export samm_vfs_abi_version".to_string()),
+            };
         }
         let abi_version: unsafe extern "system" fn() -> u32 =
             std::mem::transmute(procedure);
@@ -145,7 +152,11 @@ fn load_abi_version(path: &Path) -> (Option<u32>, Option<u32>, Option<String>)
             capabilities()
         };
         FreeLibrary(module);
-        return (Some(version), Some(capabilities), None);
+        return AbiVersion {
+            version: Some(version),
+            capabilities: Some(capabilities),
+            error: None,
+        };
     }
 }
 
@@ -201,8 +212,10 @@ pub(crate) fn vfs_provider_status() -> VfsProviderStatus
     }
     #[cfg(windows)]
     {
-        let (version, capabilities, error) = load_abi_version(&path);
-        let capabilities = capabilities.unwrap_or(0);
+        let abi = load_abi_version(&path);
+        let version = abi.version;
+        let capabilities = abi.capabilities.unwrap_or(0);
+        let error = abi.error;
         let available = version == Some(VFS_ABI_VERSION);
         return VfsProviderStatus {
             available,
