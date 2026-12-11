@@ -479,7 +479,7 @@ pub(crate) fn search_nexus_packages(
             "Nexus search needs a game domain and a non-empty query".to_string(),
         ));
     }
-    let (Some(api_key), _source) = super::credentials::nexus_api_key()
+    let Some(api_key) = super::credentials::nexus_api_key().value
     else
     {
         return Err(AppError::Usage(
@@ -612,7 +612,7 @@ pub(crate) fn resolve_nexus_package(
     mod_id: u64,
 ) -> Result<StorefrontResolution, AppError>
 {
-    let (Some(api_key), _source) = super::credentials::nexus_api_key()
+    let Some(api_key) = super::credentials::nexus_api_key().value
     else
     {
         return Err(AppError::Usage(

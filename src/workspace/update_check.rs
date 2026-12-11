@@ -373,7 +373,7 @@ fn check_updates_internal(
                         ));
                         continue;
                     };
-                    let (key, _key_source) = super::credentials::nexus_api_key();
+                    let key = super::credentials::nexus_api_key().value;
                     let Some(key) = key else {
                         report.skipped.push(format!(
                             "{}: Nexus API key not configured; run `update auth set`",

@@ -710,7 +710,9 @@ fn handle_update_auth_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         "status" =>
         {
-            let (key, source) = nexus_api_key();
+            let secret = nexus_api_key();
+            let key = secret.value;
+            let source = secret.source;
             let configured = key.is_some();
             if source == "environment"
             {

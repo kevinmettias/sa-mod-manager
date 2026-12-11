@@ -196,7 +196,7 @@ fn fetch_nexus_display(
     force: bool,
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
-    let (Some(api_key), _) = super::credentials::nexus_api_key()
+    let Some(api_key) = super::credentials::nexus_api_key().value
     else
     {
         return Err(AppError::Usage(

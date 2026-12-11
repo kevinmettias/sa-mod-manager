@@ -174,25 +174,31 @@ fn delete_credential(_target: &str) -> Result<(), AppError>
     return Ok(());
 }
 
+pub(crate) struct NexusApiKey
+{
+    pub(crate) value: Option<String>,
+    pub(crate) source: &'static str,
+}
+
 /// The Nexus API key and where it came from. The value is never printed by the
 /// manager; only the source is reported.
-pub(crate) fn nexus_api_key() -> (Option<String>, &'static str)
+pub(crate) fn nexus_api_key() -> NexusApiKey
 {
     if let Some(key) = read_credential(NEXUS_CREDENTIAL_TARGET)
         .map(|key| key.trim().to_string())
         .filter(|key| !key.is_empty())
     {
-        return (Some(key), "credential-manager");
+        return NexusApiKey { value: Some(key), source: "credential-manager" };
     }
     if let Ok(key) = std::env::var(NEXUS_API_KEY_ENV)
     {
         let key = key.trim().to_string();
         if !key.is_empty()
         {
-            return (Some(key), "environment");
+            return NexusApiKey { value: Some(key), source: "environment" };
         }
     }
-    return (None, "none");
+    return NexusApiKey { value: None, source: "none" };
 }
 
 pub(crate) fn set_nexus_api_key(secret: &str) -> Result<(), AppError>

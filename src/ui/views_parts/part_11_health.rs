@@ -1043,7 +1043,7 @@ impl SanAndreasModUi
                 "Saved to the user config; schedule and scope changes apply on the next \
                  manager start.",
             );
-            let (_nexus_key, nexus_source) = nexus_api_key();
+            let nexus_source = nexus_api_key().source;
             match nexus_source
             {
                 "none" =>

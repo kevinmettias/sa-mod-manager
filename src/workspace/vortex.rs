@@ -567,7 +567,7 @@ fn apply_vortex_display(
         .map(|(domain, id)| format!("https://www.nexusmods.com/{domain}/mods/{id}"));
     if fetch_metadata
         && let (Some(domain), Some(nexus_id)) = (domain, download.nexus_mod_id)
-        && super::credentials::nexus_api_key().0.is_some()
+        && super::credentials::nexus_api_key().value.is_some()
     {
         match super::display_fetch::fetch_nexus_record(
             &state_root,
