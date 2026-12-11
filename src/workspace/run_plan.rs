@@ -138,12 +138,11 @@ pub(crate) struct RunPlanFileCounts
 /// The files one install root contributes to a preview.
 fn source_files_for_preview(
     source: &Path,
-    source_exists: bool,
     entry_id: &str,
     plan: &mut RunPlan,
 ) -> Vec<PathBuf>
 {
-    if !source_exists
+    if !source.exists()
     {
         plan.missing_sources
             .push(format!("{entry_id}: {}", source.display()));
@@ -297,7 +296,7 @@ fn collect_run_plan_with_options(
                 mod_id: &entry.id,
             };
             let mut planned_files =
-                source_files_for_preview(&source, source_exists, &entry.id, &mut plan);
+                source_files_for_preview(&source, &entry.id, &mut plan);
             // Mirror what a run actually does with this root: a needs-review
             // package and a bootstrap root are never materialized, so their
             // files are previewed separately, not as planned copies.
