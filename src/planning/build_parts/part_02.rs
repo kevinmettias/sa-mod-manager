@@ -121,7 +121,21 @@ fn push_plan_operation(
     }
     else
     {
-        adapter_overlay_target(&context.options.game_root, &source)
+        // A single-file root's target is the folder the file goes into: a
+        // loose `Mods/items.xtbl` keeps its `Mods/` folder, never a target
+        // named after the file itself.
+        let source_is_file = context.report.entries.iter().any(|entry| {
+            return !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(&source);
+        });
+        let overlay_source = if source_is_file
+        {
+            source.rsplit_once('/').map(|(folder, _)| folder).unwrap_or("")
+        }
+        else
+        {
+            source.as_str()
+        };
+        adapter_overlay_target(&context.options.game_root, overlay_source)
             .or_else(|| {
                 if target_kind == TargetKind::ModLoader
                 {

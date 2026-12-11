@@ -227,6 +227,36 @@
     }
 
     #[test]
+    fn a_saints_row_file_directly_under_mods_lands_in_mods()
+    {
+        // A loose file under a Saints Row `Mods/` tree took its own path as
+        // its target, and a single-file root's target is the folder it goes
+        // into, so it installed at `Mods/items.xtbl/items.xtbl`.
+        let root = test_root("sr2_mods_file");
+        fs::write(root.join("SR2_pc.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("items.zip");
+        write_zip_package(&package, &[("Mods/items.xtbl", "<table/>")]);
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let plan = build_install_plan(&report, &options);
+        let operation = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root == "Mods/items.xtbl")
+            .expect("the file installs");
+        assert_eq!(operation.target_root, root.join("Mods"), "the folder it goes into");
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn a_gta_v_readme_naming_lennys_mod_loader_is_not_san_andreas_modloader()
     {
         // "Mod loader" in a readme meant San Andreas's ModLoader whatever the
