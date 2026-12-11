@@ -1058,14 +1058,13 @@ impl GameAdapterId
     }
 
     /// Adopted folders keep pointing at the live folder with a direct-managed
-    /// root on GTA IV/V and SR2; SA (and SR3/Remastered's archive layout) are
-    /// modelled as ModLoader-shaped packages instead.
+    /// root wherever adoption lists game-relative folders (GTA IV/V's loose
+    /// trees, every Saints Row's `Mods/<name>`); only SA's ModLoader folders
+    /// are modelled as ModLoader-shaped packages. A ModLoader shape on a game
+    /// without ModLoader would copy the live folder into `modloader/`.
     pub(crate) fn adopt_uses_identity_roots(self) -> bool
     {
-        return matches!(
-            self,
-            GameAdapterId::GtaIv | GameAdapterId::GtaV | GameAdapterId::SaintsRow2
-        );
+        return !matches!(self.adopt_style(), AdoptStyle::ModLoader);
     }
 
     /// Whether a `Mods/` folder name is the runtime patch's own core content
@@ -1441,7 +1440,9 @@ mod tests
         assert!(GameAdapterId::GtaSa.adopt_bootstrap_items().is_empty());
         assert!(GameAdapterId::GtaV.adopt_uses_identity_roots());
         assert!(GameAdapterId::SaintsRow2.adopt_uses_identity_roots());
-        assert!(!GameAdapterId::SaintsRow3.adopt_uses_identity_roots());
+        // SR3 adopts the same `Mods/<name>` folders as SR2; it has no ModLoader.
+        assert!(GameAdapterId::SaintsRow3.adopt_uses_identity_roots());
+        assert!(GameAdapterId::SaintsRow3Remastered.adopt_uses_identity_roots());
         assert!(!GameAdapterId::GtaSa.adopt_uses_identity_roots());
         assert!(GameAdapterId::SaintsRow2.is_runtime_patch_folder("JUICED - Patch 1.9"));
         assert!(!GameAdapterId::SaintsRow2.is_runtime_patch_folder("MyMod"));

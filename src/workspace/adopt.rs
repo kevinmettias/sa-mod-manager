@@ -502,15 +502,16 @@ pub(crate) struct AdoptApply
 }
 
 /// Per-profile root overrides that make a matched mod's payload live in the
-/// `modloader/<folder>` it was matched to, when none of its roots targets that
-/// folder. Empty when the mod already owns it or has no enabled roots.
+/// game-relative folder it was matched to (`wanted`, from `live_folder`), when
+/// none of its roots targets that folder. Empty when the mod already owns it or
+/// has no enabled roots.
 fn identity_root_overrides(
     config_path: &Path,
-    folder: &str,
+    wanted: &str,
 ) -> Result<BTreeMap<String, String>, AppError>
 {
     let config = read_mod_config_json(config_path)?;
-    let wanted = format!("modloader/{folder}");
+    let wanted = wanted.to_string();
     let roots: Vec<&ModInstallRootJson> = config
         .install_roots
         .iter()
@@ -632,6 +633,7 @@ pub(crate) fn apply_adopt(
     let priorities = read_modloader_priorities(game_root);
     let state = state_directory(game_root);
     let local_configs = local_package_configs(game_root);
+    let identity = adapter_uses_identity_roots(game_root);
     let mut entries = existing_profile
         .as_ref()
         .map(|profile| profile.mods.clone())
@@ -655,7 +657,8 @@ pub(crate) fn apply_adopt(
                 // mod's roots may not own it (they can target the game root).
                 // Give this profile an identity-root override instead of a
                 // silent skip; the mod's own config is never changed.
-                let overrides = identity_root_overrides(&path, &candidate.folder)?;
+                let overrides =
+                    identity_root_overrides(&path, &live_folder(candidate, identity))?;
                 if overrides.is_empty()
                 {
                     skipped_existing += 1;
@@ -718,7 +721,8 @@ pub(crate) fn apply_adopt(
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
-            for (source, target) in identity_root_overrides(&config_path, &candidate.folder)?
+            for (source, target) in
+                identity_root_overrides(&config_path, &live_folder(candidate, identity))?
             {
                 identity_roots += 1;
                 root_overrides.insert(
@@ -768,17 +772,42 @@ pub(crate) fn apply_adopt(
 /// of copying them.
 fn local_package_root(candidate: &AdoptCandidate, identity: bool) -> (String, &'static str)
 {
-    if identity
+    let kind = if !identity
     {
-        let kind = match candidate.folder.as_str()
+        "modloader"
+    }
+    else
+    {
+        match candidate.folder.as_str()
         {
             "plugins" => "plugin",
             "scripts" => "scripts",
             _ => "direct_managed",
-        };
-        return (candidate.folder.clone(), kind);
+        }
+    };
+    return (live_folder(candidate, identity), kind);
+}
+
+/// The game-relative folder an adoption candidate lives in. Identity adapters
+/// list game-relative folders (`plugins`, `Mods/<name>`); SA lists the names of
+/// folders under `modloader/`.
+fn live_folder(candidate: &AdoptCandidate, identity: bool) -> String
+{
+    if identity
+    {
+        return candidate.folder.clone();
     }
-    return (format!("modloader/{}", candidate.folder), "modloader");
+    return format!("modloader/{}", candidate.folder);
+}
+
+/// Adopted roots keep pointing at the live folder. On the identity adapters
+/// that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
+/// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
+fn adapter_uses_identity_roots(game_root: &Path) -> bool
+{
+    return discover_install_at(game_root)
+        .map(|install| install.adapter.adopt_uses_identity_roots())
+        .unwrap_or(false);
 }
 
 fn create_local_package(
@@ -814,12 +843,7 @@ fn create_local_package(
 
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
-    // Adopted roots keep pointing at the live folder. On the GTA IV/V adapters
-    // that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
-    // `update/`), not a ModLoader sandbox that does not exist there.
-    let identity = discover_install_at(game_root)
-        .map(|install| install.adapter.adopt_uses_identity_roots())
-        .unwrap_or(false);
+    let identity = adapter_uses_identity_roots(game_root);
     let (target, kind) = local_package_root(candidate, identity);
     // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
     let shape = if identity { "mixed" } else { "modloader-folder" };
@@ -1045,6 +1069,85 @@ mod tests
         assert_eq!(again.matched, 0);
         assert_eq!(again.skipped_existing, 3);
         fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    fn saints_row_fixture(label: &str, executable: &str) -> PathBuf
+    {
+        let game_root = env::temp_dir().join(format!(
+            "sa-mod-manager-adopt-{label}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(game_root.join("Mods").join("MyMod")).expect("create fixture");
+        fs::write(game_root.join(executable), b"exe").expect("write fixture");
+        fs::write(game_root.join("Mods").join("MyMod").join("x.xtbl"), b"x")
+            .expect("write fixture");
+        ensure_state(&game_root).expect("create state");
+        return game_root;
+    }
+
+    #[test]
+    fn a_matched_saints_row_mod_is_pointed_at_its_live_mods_folder()
+    {
+        // A Saints Row candidate is `Mods/<name>`, already game-relative. The
+        // identity override prefixed it with `modloader/`, so the matched mod
+        // was retargeted into `modloader/Mods/MyMod`, a folder no Saints Row
+        // game reads, and the next run copied the mod there.
+        let game_root = saints_row_fixture("sr2-matched", "SR2_pc.exe");
+        let config_dir = state_directory(&game_root).join("mods").join("mymod");
+        fs::create_dir_all(&config_dir).expect("create fixture");
+        fs::write(
+            config_dir.join("mod.json"),
+            r#"{"version":1,"id":"mymod","package":"mymod","install_roots":[{"source":"payload","target":".","kind":"direct_managed","enabled":true,"optional":false}]}"#,
+        )
+        .expect("write fixture");
+
+        let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+
+        assert_eq!(result.matched, 1);
+        let profile = read_profile_json(
+            &state_directory(&game_root).join("profiles").join("adopted.json"),
+        )
+        .expect("read profile");
+        let entry = profile
+            .mods
+            .iter()
+            .find(|entry| entry.id == "mymod")
+            .expect("the matched mod is in the profile");
+        assert_eq!(
+            entry
+                .root_overrides
+                .get("payload")
+                .and_then(|root_override| root_override.target.as_deref()),
+            Some("Mods/MyMod")
+        );
+        fs::remove_dir_all(&game_root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_adopted_saints_row_the_third_folder_stays_where_it_lies()
+    {
+        // SR3 and Remastered adopt the same `Mods/<name>` folders as SR2, but
+        // only SR2 counted as an identity adapter, so their local packages
+        // targeted `modloader/Mods/<name>` and a run copied the live folder
+        // into a tree the game never reads instead of leaving it in place.
+        for (label, executable) in [("sr3", "SaintsRowTheThird.exe"), ("sr3r", "SRTTR.exe")]
+        {
+            let game_root = saints_row_fixture(label, executable);
+
+            let result = apply_adopt(&game_root, "adopted", false, false).expect("adopt");
+
+            assert_eq!(result.local, 1, "{executable}");
+            let profile = read_profile_json(
+                &state_directory(&game_root).join("profiles").join("adopted.json"),
+            )
+            .expect("read profile");
+            let config =
+                read_mod_config_json(&profile.mods[0].config).expect("read local package");
+            assert_eq!(config.install_roots[0].target, "Mods/MyMod", "{executable}");
+            assert_ne!(config.install_roots[0].kind, "modloader", "{executable}");
+            fs::remove_dir_all(&game_root).expect("remove fixture");
+        }
     }
 
     #[test]
