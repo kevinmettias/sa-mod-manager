@@ -506,6 +506,57 @@ pub(crate) struct SaveRootLocks
     keep: bool,
 }
 
+/// One attempt to create a save-root lock file.
+struct LockAcquire<'a>
+{
+    path: &'a Path,
+    root_path: &'a Path,
+    game_root: &'a Path,
+    session_id: &'a str,
+}
+
+/// Try once to take a save-root lock; `false` means the caller may retry.
+fn acquire_lock_file(acquire: LockAcquire<'_>, attempt: usize) -> Result<bool, AppError>
+{
+    let LockAcquire {
+        path,
+        root_path,
+        game_root,
+        session_id,
+    } = acquire;
+    let created = create_lock_file(
+        path,
+        &lock_text(session_id, Some(game_root), Some(root_path)),
+    );
+    match created
+    {
+        Ok(true) => return Ok(true),
+        Ok(false) =>
+        {
+            let existing = fs::read_to_string(path).unwrap_or_default();
+            let record = parse_lock(&existing);
+            let session_root = record.game_root.as_deref().unwrap_or(game_root);
+            if lock_file_is_stale(path, &record, session_root, session_state) && attempt == 0
+            {
+                let _ = fs::remove_file(path);
+                return Ok(false);
+            }
+            return Err(AppError::Usage(format!(
+                "save root `{}` is in use by managed session `{}`; finish or recover it first",
+                root_path.display(),
+                record.session_id
+            )));
+        }
+        Err(err) =>
+        {
+            return Err(AppError::Tool(format!(
+                "could not lock save root `{}`: {err}",
+                root_path.display()
+            )));
+        }
+    }
+}
+
 impl SaveRootLocks
 {
     pub(crate) fn acquire(
@@ -556,41 +607,18 @@ impl SaveRootLocks
             let mut acquired = false;
             for attempt in 0..LOCK_RETRY_ATTEMPTS
             {
-                match create_lock_file(
-                    &path,
-                    &lock_text(session_id, Some(game_root), Some(root.path)),
-                )
+                if acquire_lock_file(
+                    LockAcquire {
+                        path: &path,
+                        root_path: root.path,
+                        game_root,
+                        session_id,
+                    },
+                    attempt,
+                )?
                 {
-                    Ok(true) =>
-                    {
-                        acquired = true;
-                        break;
-                    }
-                    Ok(false) =>
-                    {
-                        let existing = fs::read_to_string(&path).unwrap_or_default();
-                        let record = parse_lock(&existing);
-                        let session_root = record.game_root.as_deref().unwrap_or(game_root);
-                        if lock_file_is_stale(&path, &record, session_root, session_state)
-                            && attempt == 0
-                        {
-                            let _ = fs::remove_file(&path);
-                            continue;
-                        }
-                        return Err(AppError::Usage(format!(
-                            "save root `{}` is in use by managed session `{}`; finish \
-                             or recover it first",
-                            root.path.display(),
-                            record.session_id
-                        )));
-                    }
-                    Err(err) =>
-                    {
-                        return Err(AppError::Tool(format!(
-                            "could not lock save root `{}`: {err}",
-                            root.path.display()
-                        )));
-                    }
+                    acquired = true;
+                    break;
                 }
             }
             if !acquired

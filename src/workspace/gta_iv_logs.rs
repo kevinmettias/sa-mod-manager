@@ -33,6 +33,28 @@ pub(crate) struct GtaIvLogSummary
     pub(crate) evidence: Vec<String>,
 }
 
+/// Count and sample error lines from one loader log.
+fn collect_log_errors(name: &str, text: &str, summary: &mut GtaIvLogSummary)
+{
+    for line in text.lines()
+    {
+        let lower = line.to_ascii_lowercase();
+        if !(lower.contains("error")
+            || lower.contains("failed")
+            || lower.contains("exception"))
+        {
+            continue;
+        }
+        summary.error_lines += 1;
+        if summary.evidence.len() < ERROR_EVIDENCE_LINES
+        {
+            summary
+                .evidence
+                .push(format!("{name}: {}", line.trim()));
+        }
+    }
+}
+
 /// Summarize script-loader logs beside a GTA executable. Missing logs are simply
 /// absent; names are fixed per adapter, so a log written elsewhere is not guessed
 /// at.
@@ -53,20 +75,7 @@ pub(crate) fn collect_scripthook_log_summary(
             continue;
         };
         let bytes = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
-        for line in text.lines()
-        {
-            let lower = line.to_ascii_lowercase();
-            if lower.contains("error") || lower.contains("failed") || lower.contains("exception")
-            {
-                summary.error_lines += 1;
-                if summary.evidence.len() < ERROR_EVIDENCE_LINES
-                {
-                    summary
-                        .evidence
-                        .push(format!("{name}: {}", line.trim()));
-                }
-            }
-        }
+        collect_log_errors(name, &text, &mut summary);
         summary.files.push(GtaIvLogFile {
             name: name.to_string(),
             path: path.display().to_string(),

@@ -63,6 +63,29 @@ pub(crate) fn preflight_profile(
     return preflight_profile_verified(game_root, profile_name, force, false);
 }
 
+/// Record an incompatible version as a blocker or a warning.
+fn push_version_finding(
+    outcome: &mut PreflightOutcome,
+    mod_id: &str,
+    display: &str,
+    evaluation: &super::game_compat::GameCompatEvaluation,
+)
+{
+    if evaluation.status != super::game_compat::GameCompatStatus::ExplicitIncompatible
+    {
+        return;
+    }
+    let line = format!("{mod_id} is outside the installed game version {display}: {}", evaluation.reason);
+    if evaluation.policy.eq_ignore_ascii_case("block") && evaluation.explicit
+    {
+        outcome.blockers.push(line);
+    }
+    else
+    {
+        outcome.warnings.push(line);
+    }
+}
+
 /// Same preflight, optionally verifying each library's SHA-256 tree against its
 /// import manifest. Metadata drift (file count/bytes) is always checked.
 pub(crate) fn preflight_profile_verified(
@@ -191,22 +214,12 @@ pub(crate) fn preflight_profile_verified(
         {
             let evaluation =
                 super::game_compat::evaluate_mod_game_compat(&config, &refresh.info);
-            if evaluation.status
-                == super::game_compat::GameCompatStatus::ExplicitIncompatible
-            {
-                let line = format!(
-                    "{} is outside the installed game version {}: {}",
-                    config.id, refresh.info.display, evaluation.reason
-                );
-                if evaluation.policy.eq_ignore_ascii_case("block") && evaluation.explicit
-                {
-                    outcome.blockers.push(line);
-                }
-                else
-                {
-                    outcome.warnings.push(line);
-                }
-            }
+            push_version_finding(
+                &mut outcome,
+                &config.id,
+                &refresh.info.display,
+                &evaluation,
+            );
         }
         let mut review_blocked = false;
         if let Some(shape) = config.shape.as_deref()
