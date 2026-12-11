@@ -111,29 +111,124 @@ impl SanAndreasModUi
     /// Solve the profile's ordering constraints (catalog + per-mod
     /// `priority_above`) and write the result. Mirrors `load-order --apply`;
     /// the constraint evidence stays in the CLI/JSON report.
+    /// Summarize a solved load order and refresh the mod list.
+    fn show_load_order_solved(&mut self, profile: &str, report: &LoadOrderReport)
+    {
+        self.last_error = None;
+        let moved = report
+            .order
+            .iter()
+            .filter(|entry| entry.current_order != entry.suggested_order)
+            .count();
+        let applied = report
+            .constraints
+            .iter()
+            .filter(|constraint| constraint.status == "applied")
+            .count();
+        self.status = format!(
+            "{profile}: load order solved ({moved} moved, {applied} constraint(s) applied)"
+        );
+        self.refresh();
+    
+    }
+
+    /// Show a recovered interrupted install and refresh the library and doctor views.
+    fn show_install_recovered(&mut self, txid: &str)
+    {
+        self.last_error = None;
+        self.status = format!("recovered interrupted install {txid}");
+        self.refresh();
+        self.refresh_doctor();
+    
+    }
+
+    /// Show the safe doctor fixes that were applied.
+    fn show_doctor_fixes(&mut self, profile: &str, notes: Vec<String>)
+    {
+        self.last_error = None;
+        self.status = if notes.is_empty() {
+            "no safe doctor fixes were needed".to_string()
+        } else {
+            format!("fixed {}: {}", profile, notes.join("; "))
+        };
+        self.refresh();
+        self.refresh_doctor();
+    
+    }
+
+    /// Summarize an update check and refresh the badges.
+    fn show_update_check(&mut self, report: &UpdateCheckReport)
+    {
+        let updates = report
+            .items
+            .iter()
+            .filter(|item| item.status == "update-available")
+            .count();
+        self.status = format!(
+            "update check: {updates} update(s), {} skipped, {} error(s)",
+            report.skipped.len(),
+            report.errors.len()
+        );
+        self.last_error = if report.errors.is_empty()
+        {
+            None
+        }
+        else
+        {
+            Some(report.errors.join("; "))
+        };
+        self.refresh_update_status();
+        self.refresh_update_badges();
+    
+    }
+
+    /// Show a newly detected (unconfirmed) update source.
+    fn show_detected_update_source(&mut self, mod_id: &str, report: &UpdateDetectReport)
+    {
+        let candidate = &report.candidates[0];
+        self.status = format!(
+            "detected {} source for {mod_id} from {} (unconfirmed); confirm it before checking",
+            candidate.source.kind, candidate.evidence
+        );
+        self.last_error = None;
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    
+    }
+
+    /// Show whether the readme compatibility heuristic stored a verdict.
+    fn show_compat_heuristic_stored(&mut self, mod_id: &str, config_path: &Path)
+    {
+        let stored = read_mod_config_json(&config_path)
+            .map(|config| config.game_compatibility.is_some())
+            .unwrap_or(false);
+        self.status = if stored
+        {
+            format!(
+                "readme compatibility heuristic stored for {mod_id} (unconfirmed, warn-only)"
+            )
+        }
+        else
+        {
+            format!("no game-version statement found in {mod_id}'s readmes")
+        };
+        self.last_error = None;
+        if let Err(err) = self.reload_state()
+        {
+            self.record_error(err);
+        }
+    
+    }
+
     pub(super) fn solve_load_order(&mut self)
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         match apply_load_order(&game_root, &profile)
         {
-            Ok(report) => {
-                self.last_error = None;
-                let moved = report
-                    .order
-                    .iter()
-                    .filter(|entry| entry.current_order != entry.suggested_order)
-                    .count();
-                let applied = report
-                    .constraints
-                    .iter()
-                    .filter(|constraint| constraint.status == "applied")
-                    .count();
-                self.status = format!(
-                    "{profile}: load order solved ({moved} moved, {applied} constraint(s) applied)"
-                );
-                self.refresh();
-            }
+            Ok(report)=> self.show_load_order_solved(&profile, &report),
             Err(err) => self.record_error(err),
         }
     }
@@ -275,12 +370,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         match recover_interrupted_install(&game_root)
         {
-            Ok(Some(txid)) => {
-                self.last_error = None;
-                self.status = format!("recovered interrupted install {txid}");
-                self.refresh();
-                self.refresh_doctor();
-            }
+            Ok(Some(txid))=> self.show_install_recovered(&txid),
             Ok(None) => {
                 self.status = "no interrupted install to recover".to_string();
             }
@@ -329,16 +419,7 @@ impl SanAndreasModUi
         })();
         match result
         {
-            Ok(notes) => {
-                self.last_error = None;
-                self.status = if notes.is_empty() {
-                    "no safe doctor fixes were needed".to_string()
-                } else {
-                    format!("fixed {}: {}", profile, notes.join("; "))
-                };
-                self.refresh();
-                self.refresh_doctor();
-            }
+            Ok(notes)=> self.show_doctor_fixes(&profile, notes),
             Err(err) => self.record_error(err),
         }
     }
@@ -448,29 +529,7 @@ impl SanAndreasModUi
     {
         match result
         {
-            Ok(report) =>
-            {
-                let updates = report
-                    .items
-                    .iter()
-                    .filter(|item| item.status == "update-available")
-                    .count();
-                self.status = format!(
-                    "update check: {updates} update(s), {} skipped, {} error(s)",
-                    report.skipped.len(),
-                    report.errors.len()
-                );
-                self.last_error = if report.errors.is_empty()
-                {
-                    None
-                }
-                else
-                {
-                    Some(report.errors.join("; "))
-                };
-                self.refresh_update_status();
-                self.refresh_update_badges();
-            }
+            Ok(report)=> self.show_update_check(&report),
             Err(err) => self.record_error(err),
         }
     }
@@ -490,19 +549,7 @@ impl SanAndreasModUi
                     .cloned()
                     .unwrap_or_else(|| format!("no update source found for {mod_id}"));
             }
-            Ok(report) =>
-            {
-                let candidate = &report.candidates[0];
-                self.status = format!(
-                    "detected {} source for {mod_id} from {} (unconfirmed); confirm it before checking",
-                    candidate.source.kind, candidate.evidence
-                );
-                self.last_error = None;
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-            }
+            Ok(report)=> self.show_detected_update_source(mod_id, &report),
             Err(err) => self.record_error(err),
         }
     }
@@ -529,27 +576,7 @@ impl SanAndreasModUi
         };
         match apply_readme_compat_heuristic(&game_root, mod_id, &source_root)
         {
-            Ok(()) =>
-            {
-                let stored = read_mod_config_json(&config_path)
-                    .map(|config| config.game_compatibility.is_some())
-                    .unwrap_or(false);
-                self.status = if stored
-                {
-                    format!(
-                        "readme compatibility heuristic stored for {mod_id} (unconfirmed, warn-only)"
-                    )
-                }
-                else
-                {
-                    format!("no game-version statement found in {mod_id}'s readmes")
-                };
-                self.last_error = None;
-                if let Err(err) = self.reload_state()
-                {
-                    self.record_error(err);
-                }
-            }
+            Ok(())=> self.show_compat_heuristic_stored(mod_id, &config_path),
             Err(err) => self.record_error(err),
         }
     }

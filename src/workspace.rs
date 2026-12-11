@@ -125,7 +125,7 @@ pub(crate) use external_order::{
 };
 pub(crate) use profile_rules::{RuleClear, update_profile_order_rules};
 pub(crate) use load_order::{
-    ConstraintReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order, match_mods,
+    ConstraintReport, LoadOrderReport, MatchableMod, OrderedMod, apply_load_order, import_loot_order, match_mods,
     matchable_for, plan_load_order,
 };
 pub(crate) use load_order_export::export_loot_userlist;
@@ -302,7 +302,7 @@ pub(crate) use update_config::{
     confirm_mod_update_source, set_mod_game_compatibility, set_mod_release_version,
     set_mod_update_policy, set_mod_update_source,
 };
-pub(crate) use update_detect::detect_update_sources;
+pub(crate) use update_detect::{UpdateDetectReport, detect_update_sources};
 pub(crate) use update_gc::prune_update_state;
 pub(crate) use update_history::{
     ModVersionEntry, list_mod_versions, restore_mod_version,
