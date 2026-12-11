@@ -338,6 +338,40 @@ fn solve_folder_order(mods_folders: &[BTreeSet<String>]) -> Result<Vec<String>, 
     return solve_folder_order_with(mods_folders, &constraints);
 }
 
+/// The folder-index edges one priority constraint requires.
+fn constraint_edges(
+    constraint: &PriorityConstraint,
+    original: &[String],
+) -> Vec<(usize, usize)>
+{
+    let above_needle = constraint.above_contains.to_ascii_lowercase();
+    let below_needle = constraint.below_contains.to_ascii_lowercase();
+    let above: Vec<usize> = original
+        .iter()
+        .enumerate()
+        .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&above_needle))
+        .map(|(idx, _)| idx)
+        .collect();
+    let below: Vec<usize> = original
+        .iter()
+        .enumerate()
+        .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&below_needle))
+        .map(|(idx, _)| idx)
+        .collect();
+    let mut edges = Vec::new();
+    for &above_idx in &above
+    {
+        for &below_idx in &below
+        {
+            if above_idx != below_idx
+            {
+                edges.push((below_idx, above_idx));
+            }
+        }
+    }
+    return edges;
+}
+
 fn solve_folder_order_with(
     mods_folders: &[BTreeSet<String>],
     constraints: &[PriorityConstraint],
@@ -364,30 +398,7 @@ fn solve_folder_order_with(
     let mut edges: Vec<(usize, usize)> = Vec::new();
     for constraint in constraints
     {
-        let above_needle = constraint.above_contains.to_ascii_lowercase();
-        let below_needle = constraint.below_contains.to_ascii_lowercase();
-        let above: Vec<usize> = original
-            .iter()
-            .enumerate()
-            .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&above_needle))
-            .map(|(idx, _)| idx)
-            .collect();
-        let below: Vec<usize> = original
-            .iter()
-            .enumerate()
-            .filter(|(_, folder)| folder.to_ascii_lowercase().contains(&below_needle))
-            .map(|(idx, _)| idx)
-            .collect();
-        for &above_idx in &above
-        {
-            for &below_idx in &below
-            {
-                if above_idx != below_idx
-                {
-                    edges.push((below_idx, above_idx));
-                }
-            }
-        }
+        edges.extend(constraint_edges(constraint, &original));
     }
     if edges.is_empty()
     {
