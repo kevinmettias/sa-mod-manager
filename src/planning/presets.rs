@@ -289,7 +289,9 @@ pub(crate) fn mix_presets(
     selectors: &[String],
 ) -> PresetMix
 {
-    let (patches, unmatched_selectors) = selected_mix_patches(base_text, overlay, selectors);
+    let mix = selected_mix_patches(base_text, overlay, selectors);
+    let patches = mix.patches;
+    let unmatched_selectors = mix.unmatched_selectors;
     let outcome = apply_line_patches(base_text, &patches);
     return PresetMix {
         text: outcome.text,
@@ -299,13 +301,19 @@ pub(crate) fn mix_presets(
     };
 }
 
+pub(crate) struct MixPatches
+{
+    pub(crate) patches: Vec<LinePatch>,
+    pub(crate) unmatched_selectors: Vec<String>,
+}
+
 /// The `set-key` operations a mix would apply, plus any selector that named
 /// nothing in the overlay.
 pub(crate) fn selected_mix_patches(
     base_text: &str,
     overlay: &[PresetEntry],
     selectors: &[String],
-) -> (Vec<LinePatch>, Vec<String>)
+) -> MixPatches
 {
     let base_by_id: BTreeMap<String, PresetEntry> = parse_preset(base_text)
         .into_iter()
@@ -371,7 +379,7 @@ pub(crate) fn selected_mix_patches(
         .filter(|selector| !used_selectors.contains(*selector))
         .cloned()
         .collect();
-    return (patches, unmatched_selectors);
+    return MixPatches { patches, unmatched_selectors };
 }
 
 /// One setting's value and where it was written.
@@ -453,7 +461,7 @@ pub(crate) fn preset_patch_document(
     target: &str,
 ) -> Result<serde_json::Value, AppError>
 {
-    let (patches, _) = selected_mix_patches(base_text, overlay, selectors);
+    let patches = selected_mix_patches(base_text, overlay, selectors).patches;
     let operations: Vec<serde_json::Value> = patches
         .iter()
         .map(|patch| {
@@ -731,7 +739,9 @@ mod diff_tests
             "the reported value keeps the line the file has"
         );
 
-        let (patches, unmatched) = selected_mix_patches(base, &overlay, &[]);
+        let mix = selected_mix_patches(base, &overlay, &[]);
+        let patches = mix.patches;
+        let unmatched = mix.unmatched_selectors;
         assert_eq!(patches.len(), 1, "an equal value with another comment is not mixed");
         assert_eq!(patches[0].key.as_deref(), Some("Other"));
         assert_eq!(patches[0].value.as_deref(), Some("2 // new"));
@@ -781,7 +791,9 @@ mod diff_tests
         assert_eq!(entries[0].value, "100.00");
 
         let overlay = parse_preset("heightReflect.width\t120.00\nheightReflect.height\t250.00\n");
-        let (patches, unmatched) = selected_mix_patches(base, &overlay, &[]);
+        let mix = selected_mix_patches(base, &overlay, &[]);
+        let patches = mix.patches;
+        let unmatched = mix.unmatched_selectors;
         assert_eq!(patches.len(), 1);
         assert!(unmatched.is_empty());
         let outcome = apply_line_patches(base, &patches);
@@ -804,18 +816,18 @@ mod diff_tests
         // last occurrence is the effective setting.
         let base = "[A]\nClouds - Coverage=0.4\n";
         let overlay = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.4\n");
-        let (patches, _) = selected_mix_patches(base, &overlay, &[]);
+        let patches = selected_mix_patches(base, &overlay, &[]).patches;
         assert!(patches.is_empty(), "the effective value matches: {patches:?}");
 
         let base_repeated = "[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.4\n";
-        let (patches, _) = selected_mix_patches(base_repeated, &overlay, &[]);
+        let patches = selected_mix_patches(base_repeated, &overlay, &[]).patches;
         assert!(
             patches.is_empty(),
             "identical effective settings do not patch: {patches:?}"
         );
 
         let changed = parse_preset("[A]\nClouds - Coverage=0.0\nClouds - Coverage=0.9\n");
-        let (patches, _) = selected_mix_patches(base, &changed, &[]);
+        let patches = selected_mix_patches(base, &changed, &[]).patches;
         assert_eq!(patches.len(), 1);
         assert_eq!(patches[0].value.as_deref(), Some("0.9"));
         let outcome = apply_line_patches(base_repeated, &patches);
@@ -848,7 +860,9 @@ mod diff_tests
         let differences = diff_presets(base, &overlay);
         assert_eq!(differences.len(), 1, "{differences:?}");
         assert_eq!(differences[0].identity, "LIGHT2/LightIntensity");
-        let (patches, unmatched) = selected_mix_patches(base, &overlay, &["*".to_string()]);
+        let mix = selected_mix_patches(base, &overlay, &["*".to_string()]);
+        let patches = mix.patches;
+        let unmatched = mix.unmatched_selectors;
         assert_eq!(patches.len(), 1);
         assert!(unmatched.is_empty());
         let outcome = apply_line_patches(base, &patches);

@@ -63,7 +63,9 @@ pub(crate) fn mix_profile_preset(
     let base_text = read_preset_document(&base_source)?.text;
     let overlay_text = read_preset_document(&overlay_source)?.text;
     let overlay_entries = parse_preset(&overlay_text);
-    let (patches, unmatched_selectors) = selected_mix_patches(&base_text, &overlay_entries, selectors);
+    let mix = selected_mix_patches(&base_text, &overlay_entries, selectors);
+        let patches = mix.patches;
+        let unmatched_selectors = mix.unmatched_selectors;
     let outcome = apply_line_patches(&base_text, &patches);
     if !dry_run
     {
@@ -262,8 +264,9 @@ pub(crate) fn mix_profile_preset_plan(
         let overlay_source = source_for(&by_id, &overlay_id, &target)?;
         let overlay_text = read_preset_document(&overlay_source)?.text;
         let overlay_entries = parse_preset(&overlay_text);
-        let (patches, unmatched_selectors) =
-            selected_mix_patches(&text, &overlay_entries, &pick.only);
+        let mix = selected_mix_patches(&text, &overlay_entries, &pick.only);
+        let patches = mix.patches;
+        let unmatched_selectors = mix.unmatched_selectors;
         let outcome = apply_line_patches(&text, &patches);
         text = outcome.text;
         recipes.push(PresetProfileMixPickReport {
