@@ -184,9 +184,32 @@ pub(crate) fn prepare_run(
         launched: true,
         launch_args,
     };
-    launch_result?;
-    rollback_result?;
+    finish_launched_run(launch_result, rollback_result, &journal_path)?;
     return Ok(report);
+}
+
+/// A launched run reports both outcomes. A failed game and a failed cleanup
+/// are independent, and the cleanup failure is the one that leaves the game
+/// folder modded, so it is never hidden behind the game's own error; it names
+/// the journal a later `cleanup-run` retries.
+fn finish_launched_run(
+    launch: Result<(), AppError>,
+    rollback: Result<(), AppError>,
+    journal_path: &Path,
+) -> Result<(), AppError>
+{
+    let Err(cleanup) = rollback else {
+        return launch;
+    };
+    let failed_cleanup = format!(
+        "cleanup of the run failed and the game folder still has its files; resolve the cause, then retry with `cleanup-run {}`",
+        journal_path.display()
+    );
+    return Err(match launch
+    {
+        Ok(()) => cleanup.context(failed_cleanup),
+        Err(game) => cleanup.context(format!("{game}; {failed_cleanup}")),
+    });
 }
 
 struct RunOutcomeContext<'a>

@@ -1,6 +1,63 @@
 ﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, modloader_run_profile, prepare_run, PrepareRunOptions};
     use crate::prelude::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn a_failed_cleanup_is_reported_even_when_the_game_exits_with_an_error()
+    {
+        // The "game" (cmd.exe as the profile's launcher) rewrites a deployed
+        // file, so the rollback refuses with a conflict, then exits with 3.
+        // The user must hear that the folder is still modded, and where the
+        // journal is, not only that the game failed.
+        let game_root = test_root("launch_cleanup_failure");
+        let source = game_root.join("sources").join("m");
+        fs::create_dir_all(source.join("payload")).expect("create fixture");
+        fs::write(source.join("payload").join("m.txt"), "m").expect("write fixture");
+        ensure_state(&game_root).expect("create state");
+        let config = game_root
+            .join(".sa-mod-manager")
+            .join("mods")
+            .join("m")
+            .join("mod.json");
+        write_test_mod_config(
+            &config,
+            "m",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/m",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+        );
+        let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+        crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell))
+            .expect("set launcher");
+        crate::workspace::set_profile_launch_args(
+            &game_root,
+            "default",
+            vec!["/C".to_string(), r"echo changed>modloader\m\m.txt&exit 3".to_string()],
+        )
+        .expect("set launch args");
+
+        let error = prepare_run(
+            &game_root,
+            "default",
+            PrepareRunOptions {
+                launch: true,
+                ..Default::default()
+            },
+        )
+        .expect_err("the game failed and the cleanup failed")
+        .to_string();
+
+        assert!(error.contains("cleanup"), "the failed cleanup is reported: {error}");
+        assert!(error.contains(".journal"), "the journal to retry is named: {error}");
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
     #[test]
     fn prepare_run_rejects_an_unknown_variant_before_materializing()
     {
