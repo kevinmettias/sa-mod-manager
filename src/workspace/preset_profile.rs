@@ -51,20 +51,9 @@ pub(crate) fn mix_profile_preset(
     let dry_run = request.dry_run;
     let target = normalize_path(request.target);
     let mods = profile_mods(game_root, profile)?;
-    let index = build_content_index(&mods);
-    let Some(entry) = index
-        .entries
-        .iter()
-        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
-    else {
-        return Err(AppError::Usage(format!(
-            "no content target `{target}` in profile {profile}"
-        )));
-    };
-    let Some(base_mod) = entry.providers.last().cloned() else {
-        return Err(AppError::Usage(format!("`{target}` has no provider")));
-    };
-    let overlay_id = resolve_overlay_provider(&entry.providers, &target, overlay_mod)?;
+    let deployed = deployed_target(game_root, profile, &mods, &target)?;
+    let base_mod = deployed.base_mod.clone();
+    let overlay_id = resolve_overlay_provider(&deployed, &target, overlay_mod)?;
     let by_id: BTreeMap<String, &IndexedMod> = mods
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -95,19 +84,59 @@ pub(crate) fn mix_profile_preset(
     });
 }
 
-/// Resolve the losing provider a mix reads from: a named one, or the nearest
-/// loser (the same default `diff-profile` uses). The winner is refused as an
-/// overlay because it is already the file a run deploys.
+/// A config target the profile deploys: its providers in load order and the
+/// one whose file a run writes once the profile's winner rules apply, judged
+/// exactly as the conflict report and the run judge it.
+struct DeployedTarget
+{
+    providers: Vec<String>,
+    base_mod: String,
+}
+
+fn deployed_target(
+    game_root: &Path,
+    profile: &str,
+    mods: &[IndexedMod],
+    target: &str,
+) -> Result<DeployedTarget, AppError>
+{
+    let index = build_content_index(mods);
+    let Some(entry) = index
+        .entries
+        .iter()
+        .find(|entry| entry.target.eq_ignore_ascii_case(target))
+    else
+    {
+        return Err(AppError::Usage(format!(
+            "no content target `{target}` in profile {profile}"
+        )));
+    };
+    let winners = super::compat::profile_winner_map(game_root, profile)?;
+    let claims = crate::planning::winner_claims(&winners, &entry.target);
+    let Some(base_mod) = super::compat::pick_effective_winner(&entry.providers, &claims) else
+    {
+        return Err(AppError::Usage(format!(
+            "the profile's winner rules disagree about `{target}`, so a run copies no \
+             provider's file; settle its winner first"
+        )));
+    };
+    return Ok(DeployedTarget {
+        providers: entry.providers.clone(),
+        base_mod,
+    });
+}
+
+/// Resolve the losing provider a mix or diff reads from: a named one, or the
+/// nearest loser in load order. The winner is refused as an overlay because it
+/// is already the file a run deploys.
 fn resolve_overlay_provider(
-    providers: &[String],
+    deployed: &DeployedTarget,
     target: &str,
     overlay_mod: Option<&str>,
 ) -> Result<String, AppError>
 {
-    let Some(base_mod) = providers.last() else
-    {
-        return Err(AppError::Usage(format!("`{target}` has no provider")));
-    };
+    let providers = &deployed.providers;
+    let base_mod = &deployed.base_mod;
     let resolved = match overlay_mod
     {
         Some(wanted) =>
@@ -127,7 +156,12 @@ fn resolve_overlay_provider(
         }
         None =>
         {
-            let Some(found) = providers.iter().rev().nth(1).cloned() else
+            let Some(found) = providers
+                .iter()
+                .rev()
+                .find(|id| !id.eq_ignore_ascii_case(base_mod))
+                .cloned()
+            else
             {
                 return Err(AppError::Usage(format!(
                     "`{target}` has only one provider; name another with --from"
@@ -214,22 +248,8 @@ pub(crate) fn mix_profile_preset_plan(
     }
     let target = normalize_path(request.target);
     let mods = profile_mods(request.game_root, request.profile)?;
-    let index = build_content_index(&mods);
-    let Some(entry) = index
-        .entries
-        .iter()
-        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
-    else
-    {
-        return Err(AppError::Usage(format!(
-            "no content target `{target}` in profile {}",
-            request.profile
-        )));
-    };
-    let Some(base_mod) = entry.providers.last().cloned() else
-    {
-        return Err(AppError::Usage(format!("`{target}` has no provider")));
-    };
+    let deployed = deployed_target(request.game_root, request.profile, &mods, &target)?;
+    let base_mod = deployed.base_mod.clone();
     let by_id: BTreeMap<String, &IndexedMod> = mods
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -240,7 +260,7 @@ pub(crate) fn mix_profile_preset_plan(
     let mut recorded: Vec<LinePatch> = Vec::new();
     for pick in request.picks
     {
-        let overlay_id = resolve_overlay_provider(&entry.providers, &target, Some(&pick.from))?;
+        let overlay_id = resolve_overlay_provider(&deployed, &target, Some(&pick.from))?;
         let overlay_source = source_for(&by_id, &overlay_id, &target)?;
         let overlay_text = read_preset_document(&overlay_source)?.text;
         let overlay_entries = parse_preset(&overlay_text);
@@ -320,55 +340,10 @@ pub(crate) fn diff_profile_preset(
 {
     let game_root = request.game_root;
     let mods = profile_mods(game_root, request.profile)?;
-    let index = build_content_index(&mods);
     let target = normalize_path(request.target);
-    let Some(entry) = index
-        .entries
-        .iter()
-        .find(|entry| entry.target.eq_ignore_ascii_case(&target))
-    else {
-        return Err(AppError::Usage(format!(
-            "no content target `{target}` in profile {}",
-            request.profile
-        )));
-    };
-    let Some(base_mod) = entry.providers.last().cloned() else {
-        return Err(AppError::Usage(format!("`{target}` has no provider")));
-    };
-    let overlay_mod = match request.overlay_mod
-    {
-        Some(wanted) =>
-        {
-            entry
-                .providers
-                .iter()
-                .find(|id| id.eq_ignore_ascii_case(wanted))
-                .cloned()
-                .ok_or_else(|| {
-                    AppError::Usage(format!(
-                        "`{wanted}` does not provide `{target}` (providers: {})",
-                        entry.providers.join(", ")
-                    ))
-                })?
-        }
-        None => entry
-            .providers
-            .iter()
-            .rev()
-            .nth(1)
-            .cloned()
-            .ok_or_else(|| {
-                AppError::Usage(format!(
-                    "`{target}` has only one provider; name another with --from"
-                ))
-            })?,
-    };
-    if base_mod.eq_ignore_ascii_case(&overlay_mod)
-    {
-        return Err(AppError::Usage(format!(
-            "`{overlay_mod}` is the winner for `{target}`"
-        )));
-    }
+    let deployed = deployed_target(game_root, request.profile, &mods, &target)?;
+    let base_mod = deployed.base_mod.clone();
+    let overlay_mod = resolve_overlay_provider(&deployed, &target, request.overlay_mod)?;
     let by_id: BTreeMap<String, &IndexedMod> = mods
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -384,4 +359,98 @@ pub(crate) fn diff_profile_preset(
         overlay_mod,
         differences: crate::planning::diff_presets(&base_text, &overlay_entries),
     });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::{state_directory, unix_now};
+    use std::fs;
+
+    /// Two mods shipping `data/a.ini`; the profile's winner rule makes the
+    /// earlier one, `early`, the provider a run deploys.
+    fn claimed_fixture() -> std::path::PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-preset-winner-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mut entries = Vec::new();
+        for (index, id) in ["early", "late"].into_iter().enumerate()
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
+                .expect("write fixture");
+            let config = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::write(
+                &config,
+                serde_json::json!({
+                    "version": 1,
+                    "id": id,
+                    "package": "x",
+                    "source_root": source.display().to_string(),
+                    "enabled": true,
+                    "install_roots": [{"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}]
+                })
+                .to_string(),
+            )
+            .expect("write fixture");
+            entries.push(serde_json::json!({
+                "id": id,
+                "enabled": true,
+                "load_order": 100 * (index + 1),
+                "config": config.display().to_string()
+            }));
+        }
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": entries,
+                "winners": {"data/a.ini": "early"}
+            })
+            .to_string(),
+        )
+        .expect("write fixture");
+        return root;
+    }
+
+    #[test]
+    fn a_profile_mix_starts_from_the_file_the_winner_rule_deploys()
+    {
+        // The base was always the last provider in load order, so with a
+        // winner rule the mix and diff read the file the run does not deploy,
+        // and refused the real loser as "the winner".
+        let root = claimed_fixture();
+
+        let difference = diff_profile_preset(PresetProfileDiffRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: None,
+        })
+        .expect("diff");
+        assert_eq!(difference.base_mod, "early");
+        assert_eq!(difference.overlay_mod, "late");
+
+        let mix = mix_profile_preset(MixProfilePresetRequest {
+            game_root: &root,
+            profile: "p",
+            target: "data/a.ini",
+            overlay_mod: Some("late"),
+            selectors: &[],
+            dry_run: true,
+        })
+        .expect("mix from the losing provider");
+        assert_eq!(mix.base_mod, "early");
+        assert_eq!(mix.operations, 1, "Owner differs between the two copies");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }
