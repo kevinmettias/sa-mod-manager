@@ -1,3 +1,13 @@
+/// Byte sizes a CLI size accepts, and a percentage scale for confidence.
+const KIB: u64 = 1024;
+const MIB: u64 = KIB * 1024;
+const GIB: u64 = MIB * 1024;
+const TIB: u64 = GIB * 1024;
+const PERCENT: f32 = 100.0;
+/// Argument-count and index vocabulary for the save-set verbs.
+const TWO_ARGUMENTS: usize = 2;
+const THREE_ARGUMENTS: usize = 3;
+const THIRD_ARGUMENT_INDEX: usize = 2;
 fn handle_garbage_collection_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut options = GcOptions::default();
@@ -136,19 +146,19 @@ fn parse_size(value: &str) -> Result<u64, AppError>
     let lower = value.trim().to_ascii_lowercase();
     let (number, multiplier) = if let Some(number) = lower.strip_suffix("tb")
     {
-        (number, 1024u64 * 1024 * 1024 * 1024)
+        (number, TIB)
     }
     else if let Some(number) = lower.strip_suffix("gb")
     {
-        (number, 1024u64 * 1024 * 1024)
+        (number, GIB)
     }
     else if let Some(number) = lower.strip_suffix("mb")
     {
-        (number, 1024u64 * 1024)
+        (number, MIB)
     }
     else if let Some(number) = lower.strip_suffix("kb")
     {
-        (number, 1024u64)
+        (number, KIB)
     }
     else
     {
@@ -1813,7 +1823,7 @@ fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppError>
         println!(
             "  {} -> {matched} ({:.0}%) {} files / {} bytes",
             candidate.folder,
-            candidate.confidence * 100.0,
+            candidate.confidence * PERCENT,
             candidate.files,
             candidate.bytes
         );
@@ -2873,7 +2883,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             return show_save_set(&game_root, name, json);
         }
         "link" => {
-            if positional.len() != 2
+            if positional.len() != TWO_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set link needs <set> <revision> --provider <kind> --artifact <path>",
@@ -2912,7 +2922,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "unlink" => {
-            if positional.len() != 2
+            if positional.len() != TWO_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set unlink needs <set> <revision> --provider <kind> --artifact <path>",
@@ -2952,7 +2962,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "diff" => {
-            if positional.len() < 2 || positional.len() > 3
+            if positional.len() < TWO_ARGUMENTS || positional.len() > THREE_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set diff needs <set> <revision> [revision]",
@@ -2960,7 +2970,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             let name = &positional[0];
             let from = &positional[1];
-            let to = if let Some(to) = positional.get(2)
+            let to = if let Some(to) = positional.get(THIRD_ARGUMENT_INDEX)
             {
                 to.clone()
             }
@@ -3037,7 +3047,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "import" => {
-            if positional.len() != 2
+            if positional.len() != TWO_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set import needs <set> <snapshot-directory>",
@@ -3105,7 +3115,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "label" => {
-            if positional.len() != 2
+            if positional.len() != TWO_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set label needs <set> <revision>",
@@ -3171,7 +3181,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "branch" => {
-            if positional.len() != 3
+            if positional.len() != THREE_ARGUMENTS
             {
                 return Err(usage_error(
                     "saves set branch needs <set> <revision> <new-name>",
@@ -3181,7 +3191,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 game_root: &game_root,
                 from: &positional[0],
                 revision: &positional[1],
-                new_name: &positional[2],
+                new_name: &positional[THIRD_ARGUMENT_INDEX],
                 description: description.as_deref(),
             })?;
             if json
@@ -3193,7 +3203,7 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "bind" => {
-            if positional.len() != 2
+            if positional.len() != TWO_ARGUMENTS
             {
                 return Err(usage_error("saves set bind needs <profile> <set>"));
             }
