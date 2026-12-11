@@ -117,7 +117,7 @@ cargo run -- saves history
 cargo run -- saves record
 cargo run -- saves restore <snapshot-id> --yes
 cargo run -- saves artifact inspect trace.toml --provider input-lab
-cargo run -- saves replay trace.toml --output trace.jsonl --check <sha256>
+cargo run -- saves replay trace.toml --output trace.jsonl --simulate --check <sha256>
 cargo run -- emulator status
 cargo run -- emulator register --id pcsx2 --core pcsx2 --executable "<PCSX2 path>" --arg "-state" --arg "{state}"
 cargo run -- emulator launch slot.p2s --profile pcsx2 --dry-run

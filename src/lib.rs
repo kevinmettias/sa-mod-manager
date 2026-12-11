@@ -179,7 +179,7 @@ mod prelude
         inspect_img_archive, extract_img_entry, remove_img_entry, replace_img_entry,
         verify_img_archive,
         inspect_artifact,
-        read_replay_trace, replay_report, write_replay_jsonl,
+        read_replay_trace, replay_report, simulate_replay, write_replay_jsonl,
         EmulatorProfile, detect_emulators, launch_emulator_state,
         read_emulator_profiles, register_emulator,
         inspect_save_file, open_save_document, import_save_revision,

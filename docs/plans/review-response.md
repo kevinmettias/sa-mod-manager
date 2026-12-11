@@ -18,7 +18,7 @@ what is unimplemented versus owner-dependent.
 | Mod development environment | `dev-link` status/drift, UI link/refresh/unlink, source folders never copied or removed |
 | Semantic asset and save editors | Derived-only GTA SA save editor (strict block framing, bounded name/money, checksum recomputation, independent reopen) and VER2 IMG extract/replace/add/remove/verify; originals are never written |
 | Game Research Harness | Environment vs experiment specification, operator design, execution session, results/evidence, content-derived save identity and retained `experiment bundle` manifests |
-| Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association; `saves replay` turns a validated trace into a deterministic ordered event stream with a stable replay digest, without injecting input into a game |
+| Input Lab integration | Canonical InputTrace wire-shape validation (including XVPE’s nanosecond-string `Duration`), linked-artifact hashing and experiment association; `saves replay` turns a validated trace into a deterministic ordered event stream with a stable replay digest and, with `--simulate`, applies every event to a deterministic input-state model (held buttons from press/release phases, latest sticks, triggers, pointer and clicks), reporting unresolved arrivals rather than guessing them; it still does not inject input into a live game |
 | Emulator integration | PCSX2 `.p2s` ZIP/version-marker validation, recorded state version, memory-entry inventory and manager-derived layout hash, single-file machine-state import, and core/image/config context sidecar; a registered emulator profile launches a validated state, passing `{state}` when the emulator accepts it, and records an emulator session with the state hash. A test starts a real process (the Windows command interpreter as the fixture emulator) with the expanded state argument and asserts the state path reached it, so the spawn path is exercised rather than only the dry run; no core interpretation or automatic restore |
 | XVPE-native runtime mods | Manager-side runtime bridge protocol (PID+creation time, heartbeat, manager-owned staging, response path/hash checks); per-game hooks remain unimplemented |
 | Engine modernization | Research scope plus read-only `engine inspect` capability report (bitness/LAA/subsystem/renderer/loader evidence); no renderer replacement claim |
@@ -105,10 +105,11 @@ Specific open items:
 - Actual canonical XVPE dependency adoption: the local primitives are renamed and
   documented in `docs/plans/xvpe-integration.md`, but the canonical contracts are
   workspace-only and changing content-identity semantics is a data migration.
-- Input trace replay is now a manager-side deterministic event stream consumer
-  (`saves replay`), but injecting that stream into a live game or Input Lab host
-  still needs a stable XVPE execution surface. The manager does not claim game
-  input injection.
+- Input trace replay is a manager-side consumer: `saves replay` orders the
+  stream, and `--simulate` applies it to a deterministic input-state model
+  (held buttons, axes, pointer, clicks). Injecting that stream into a live game
+  or Input Lab host still needs a stable XVPE execution surface. The manager
+  does not claim game input injection.
 - Engine modernization is research-scoped in `docs/plans/engine-modernization.md`;
   no renderer/engine replacement is claimed.
 

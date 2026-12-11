@@ -101,6 +101,117 @@ pub(crate) struct ReplayReport
     pub(crate) clicks: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) output: Option<String>,
+    /// The final modeled input state when `--simulate` consumed the stream.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) simulated: Option<ReplayInputState>,
+}
+
+/// One stick's latest position.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub(crate) struct ReplayStick
+{
+    pub(crate) horizontal: f64,
+    pub(crate) vertical: f64,
+}
+
+/// The latest pointer position.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub(crate) struct ReplayPoint
+{
+    pub(crate) x: f64,
+    pub(crate) y: f64,
+}
+
+/// The input state a replay leaves behind.
+///
+/// This is the manager's whole execution model: no game receives the events,
+/// but every event is applied to one deterministic state, so a caller can see
+/// what the trace would have held down and where its axes ended. An arrival
+/// whose token does not say whether it was pressed or released stays visible
+/// as an unresolved count rather than being guessed.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct ReplayInputState
+{
+    pub(crate) events: usize,
+    pub(crate) held: BTreeSet<String>,
+    pub(crate) sticks: BTreeMap<String, ReplayStick>,
+    pub(crate) triggers: BTreeMap<String, f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pointer: Option<ReplayPoint>,
+    pub(crate) clicks: u64,
+    pub(crate) unresolved_arrivals: u64,
+}
+
+impl ReplayInputState
+{
+    fn apply(&mut self, event: &ReplayEvent)
+    {
+        self.events += 1;
+        match &event.kind
+        {
+            ReplayEventKind::Arrival { token } => self.apply_arrival(token),
+            ReplayEventKind::Stick {
+                side,
+                horizontal,
+                vertical,
+            } =>
+            {
+                self.sticks.insert(
+                    side.clone(),
+                    ReplayStick {
+                        horizontal: *horizontal,
+                        vertical: *vertical,
+                    },
+                );
+            }
+            ReplayEventKind::Trigger { trigger, depth } =>
+            {
+                self.triggers.insert(trigger.clone(), *depth);
+            }
+            ReplayEventKind::Pointer { x, y } =>
+            {
+                self.pointer = Some(ReplayPoint { x: *x, y: *y });
+            }
+            ReplayEventKind::Click { .. } => self.clicks += 1,
+        }
+    }
+
+    /// Apply a canonical arrival token. A token the shape does not resolve to a
+    /// press or a release is counted, never guessed.
+    fn apply_arrival(&mut self, token: &str)
+    {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(token)
+        else
+        {
+            self.unresolved_arrivals += 1;
+            return;
+        };
+        let Some(object) = value.as_object()
+        else
+        {
+            self.unresolved_arrivals += 1;
+            return;
+        };
+        let phase = object
+            .get("phase")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_ascii_lowercase);
+        let name = object
+            .keys()
+            .find(|key| return key.as_str() != "phase" && key.as_str() != "origin");
+        match (phase.as_deref(), name)
+        {
+            (Some("pressed"), Some(name)) =>
+            {
+                self.held.insert(name.clone());
+            }
+            (Some("released"), Some(name)) =>
+            {
+                self.held.remove(name);
+            }
+            _ => self.unresolved_arrivals += 1,
+        }
+    }
 }
 
 /// Read, validate and order a trace. The input is never modified.
@@ -334,7 +445,11 @@ pub(crate) fn write_replay_jsonl(
     return Ok(());
 }
 
-pub(crate) fn replay_report(trace: &ReplayTrace, output: Option<&Path>) -> ReplayReport
+pub(crate) fn replay_report(
+    trace: &ReplayTrace,
+    output: Option<&Path>,
+    simulated: Option<ReplayInputState>,
+) -> ReplayReport
 {
     let mut report = ReplayReport {
         path: trace.path.clone(),
@@ -343,6 +458,7 @@ pub(crate) fn replay_report(trace: &ReplayTrace, output: Option<&Path>) -> Repla
         duration_millis: trace.duration_millis,
         digest: trace.digest.clone(),
         output: output.map(|path| path.display().to_string()),
+        simulated,
         ..Default::default()
     };
     for event in &trace.events
@@ -361,13 +477,11 @@ pub(crate) fn replay_report(trace: &ReplayTrace, output: Option<&Path>) -> Repla
 
 /// A consumer of the ordered stream. A test double, a JSONL writer or an
 /// external runner can implement this without knowing the trace format.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) trait ReplaySink
 {
     fn apply(&mut self, event: &ReplayEvent) -> Result<(), AppError>;
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn replay_into(
     trace: &ReplayTrace,
     sink: &mut dyn ReplaySink,
@@ -378,6 +492,30 @@ pub(crate) fn replay_into(
         sink.apply(event)?;
     }
     return Ok(());
+}
+
+/// Apply every event to the manager's input-state model and return the state
+/// the trace leaves behind.
+pub(crate) fn simulate_replay(trace: &ReplayTrace) -> Result<ReplayInputState, AppError>
+{
+    let mut simulation = ReplaySimulation::default();
+    replay_into(trace, &mut simulation)?;
+    return Ok(simulation.state);
+}
+
+#[derive(Default)]
+struct ReplaySimulation
+{
+    state: ReplayInputState,
+}
+
+impl ReplaySink for ReplaySimulation
+{
+    fn apply(&mut self, event: &ReplayEvent) -> Result<(), AppError>
+    {
+        self.state.apply(event);
+        return Ok(());
+    }
 }
 
 #[cfg(test)]
@@ -430,6 +568,52 @@ mod tests
         .expect("write trace");
         let error = read_replay_trace(&trace).expect_err("backwards trace is refused");
         assert!(error.to_string().contains("backwards") || error.to_string().contains("chronological"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn simulation_applies_presses_releases_and_axes()
+    {
+        let root = fixture("simulate");
+        let trace = root.join("trace.json");
+        fs::write(
+            &trace,
+            r#"{
+                "profile": "pad",
+                "arrivals": [
+                    {"token": {"Jump": {}, "phase": "pressed", "origin": "observed"}, "at": "0"},
+                    {"token": {"Jump": {}, "phase": "released", "origin": "observed"}, "at": "10"},
+                    {"token": {"Fire": {}, "phase": "pressed"}, "at": "20"},
+                    {"token": "opaque", "at": "30"}
+                ],
+                "sticks": [{"side": "Left", "horizontal": 0.5, "vertical": -0.25, "at": "5"}],
+                "triggers": [{"trigger": "RightTrigger", "depth": 0.8, "at": "6"}],
+                "pointers": [{"x": 10.0, "y": 20.0, "at": "7"}],
+                "clicks": [{"Left": {"at": "8"}}]
+            }"#,
+        )
+        .expect("write trace");
+        let replay = read_replay_trace(&trace).expect("read replay");
+
+        let state = simulate_replay(&replay).expect("simulate");
+
+        assert_eq!(state.events, 8);
+        assert!(!state.held.contains("Jump"), "a released button is not held");
+        assert!(state.held.contains("Fire"), "a pressed button stays held");
+        assert_eq!(
+            state.sticks.get("Left"),
+            Some(&ReplayStick {
+                horizontal: 0.5,
+                vertical: -0.25
+            })
+        );
+        assert_eq!(state.triggers.get("RightTrigger"), Some(&0.8));
+        assert_eq!(state.pointer, Some(ReplayPoint { x: 10.0, y: 20.0 }));
+        assert_eq!(state.clicks, 1);
+        assert_eq!(
+            state.unresolved_arrivals, 1,
+            "a token without a phase is counted, never guessed"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

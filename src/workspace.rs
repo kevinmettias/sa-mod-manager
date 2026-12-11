@@ -109,7 +109,7 @@ pub(crate) use asset_inspect::{
     verify_img_archive,
 };
 pub(crate) use artifact_inspect::inspect_artifact;
-pub(crate) use replay::{read_replay_trace, replay_report, write_replay_jsonl};
+pub(crate) use replay::{read_replay_trace, replay_report, simulate_replay, write_replay_jsonl};
 pub(crate) use emulator::{
     EmulatorProfile, detect_emulators, launch_emulator_state,
     read_emulator_profiles, register_emulator,

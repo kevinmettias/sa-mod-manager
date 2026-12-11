@@ -1998,12 +1998,14 @@ fn handle_save_replay_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut output: Option<PathBuf> = None;
     let mut check: Option<String> = None;
     let mut json = false;
+    let mut simulate = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            "--simulate" => simulate = true,
             "--output" =>
             {
                 output = Some(PathBuf::from(
@@ -2054,7 +2056,15 @@ fn handle_save_replay_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         write_replay_jsonl(&trace, output)?;
     }
-    let report = replay_report(&trace, output.as_deref());
+    let simulated = if simulate
+    {
+        Some(simulate_replay(&trace)?)
+    }
+    else
+    {
+        None
+    };
+    let report = replay_report(&trace, output.as_deref(), simulated);
     if json
     {
         print_json_report(&report)?;
@@ -2074,6 +2084,25 @@ fn handle_save_replay_command(arguments: Vec<String>) -> Result<(), AppError>
         if let Some(output) = report.output.as_deref()
         {
             println!("stream  : {output}");
+        }
+        if let Some(state) = report.simulated.as_ref()
+        {
+            let held = if state.held.is_empty()
+            {
+                "-".to_string()
+            }
+            else
+            {
+                state.held.iter().cloned().collect::<Vec<_>>().join(", ")
+            };
+            println!("held    : {held}");
+            println!(
+                "inputs  : {} sticks, {} triggers, {} clicks, {} unresolved arrivals",
+                state.sticks.len(),
+                state.triggers.len(),
+                state.clicks,
+                state.unresolved_arrivals
+            );
         }
     }
     return Ok(());
