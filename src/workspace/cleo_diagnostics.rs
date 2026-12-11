@@ -1,8 +1,15 @@
-﻿//! Reading CLEO's own runtime files — `cleo.log` and `.cleo_config.ini` — so the
+//! Reading CLEO's own runtime files — `cleo.log` and `.cleo_config.ini` — so the
 //! manager can surface what CLEO actually did and how it is configured, rather
 //! than only inferring statically.
 
 use std::collections::BTreeSet;
+
+/// CLEO log lines open with `DD/MM/YYYY HH:MM:SS ` (24 bytes).
+const TIMESTAMP_FIRST_SLASH: usize = 2;
+const TIMESTAMP_SECOND_SLASH: usize = 5;
+const TIMESTAMP_DATE_SPACE: usize = 10;
+const TIMESTAMP_TRAILING_SPACE: usize = 23;
+const TIMESTAMP_BYTES: usize = 24;
 
 // --- legacy plugin blacklist ---------------------------------------------
 
@@ -129,14 +136,14 @@ pub(crate) fn parse_cleo_log(text: &str) -> CleoLogSummary
 fn strip_log_timestamp(line: &str) -> &str
 {
     let bytes = line.as_bytes();
-    return if bytes.len() > 24 // literal: allow external format or runtime boundary value means itself here
-        && bytes[2] == b'/' // literal: allow external format or runtime boundary value means itself here
-        && bytes[5] == b'/' // literal: allow external format or runtime boundary value means itself here
-        && bytes[10] == b' ' // literal: allow external format or runtime boundary value means itself here
-        && bytes[23] == b' '
+    return if bytes.len() > TIMESTAMP_BYTES
+        && bytes[TIMESTAMP_FIRST_SLASH] == b'/'
+        && bytes[TIMESTAMP_SECOND_SLASH] == b'/'
+        && bytes[TIMESTAMP_DATE_SPACE] == b' '
+        && bytes[TIMESTAMP_TRAILING_SPACE] == b' '
     // literal: allow external format or runtime boundary value means itself here
     {
-        &line[24..] // literal: allow external format or runtime boundary value means itself here
+        &line[TIMESTAMP_BYTES..]
     } else {
         line
     };
@@ -242,6 +249,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the CLEO log under judgment is what these name.
+    const SAMPLE_LINE_COUNT: usize = 6;
+    const SAMPLE_KEY_COUNT: usize = 4;
+
     #[test]
     fn cleo_log_extracts_failures_and_errors()
     {
@@ -257,7 +268,7 @@ mod tests
         assert_eq!(summary.errors.len(), 1);
         assert!(summary.errors[0].starts_with("Invalid"));
         assert!(!summary.is_clean());
-        assert_eq!(summary.total_lines, 6); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(summary.total_lines, SAMPLE_LINE_COUNT);
     }
 
     #[test]
@@ -313,7 +324,7 @@ UnknownKey = 42
 [Plugins]
 StrictValidation = 0";
         let config = parse_cleo_config(ini);
-        assert_eq!(config.key_count, 4); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(config.key_count, SAMPLE_KEY_COUNT);
         let keys: Vec<&str> = config.highlights.iter().map(|highlight| highlight.key.as_str()).collect();
         assert_eq!(
             keys,
