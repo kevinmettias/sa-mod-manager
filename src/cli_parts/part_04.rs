@@ -1030,29 +1030,130 @@ fn handle_profile_for_save_command(arguments: Vec<String>) -> Result<(), AppErro
     }
     return match record
     {
-        Some(record) => {
-            println!("save    : {}", record.save);
-            println!("profile : {}", record.profile);
-            if !record.journal.is_empty()
-            {
-                println!("journal : {}", record.journal);
-            }
-            if let Some(snapshot) = &record.snapshot
-            {
-                println!("snapshot: {snapshot}");
-            }
-            if record.mtime_unix > 0
-            {
-                println!("mtime   : {}", human_datetime(record.mtime_unix));
-            }
-            Ok(())
-        }
+        Some(record) => print_save_profile_record(&record),
         None => {
             println!("no recorded run produced save `{save}`");
             println!("Try `reconstruct --save <path> --mod-roots <folders>` for timestamp inference.");
             Ok(())
         }
     };
+}
+
+/// Print a recorded save profile as a human-readable block.
+fn print_save_profile_record(record: &SaveProfileRecord) -> Result<(), AppError>
+{
+    println!("save    : {}", record.save);
+    println!("profile : {}", record.profile);
+    if !record.journal.is_empty()
+    {
+        println!("journal : {}", record.journal);
+    }
+    if let Some(snapshot) = &record.snapshot
+    {
+        println!("snapshot: {snapshot}");
+    }
+    if record.mtime_unix > 0
+    {
+        println!("mtime   : {}", human_datetime(record.mtime_unix));
+    }
+    return Ok(());
+}
+
+/// Print the current baseline difference, as JSON or a human list.
+fn print_baseline_diff(game_root: &Path, json: bool) -> Result<(), AppError>
+{
+
+    let Some(diff) = diff_baseline(game_root)? else {
+        println!("no baseline yet; run `baseline create`");
+        return Ok(());
+    };
+    if json
+    {
+        let text = serde_json::to_string_pretty(&diff)
+            .map_err(|err| AppError::Tool(format!("serialize baseline diff: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    println!(
+        "baseline {} file(s), {} unchanged, {} changed, {} missing",
+        diff.baseline_files,
+        diff.unchanged,
+        diff.changed.len(),
+        diff.missing.len()
+    );
+    for path in &diff.changed
+    {
+        println!("  changed {path}");
+    }
+    for path in &diff.missing
+    {
+        println!("  missing {path}");
+    }
+    return Ok(());
+
+}
+
+/// List the manager trash batches, as JSON or a human list.
+fn print_trash_list(game_root: &Path, json: bool) -> Result<(), AppError>
+{
+    let batches = list_trash(game_root)?;
+    if json
+    {
+        let text = serde_json::to_string_pretty(&batches)
+            .map_err(|err| AppError::Tool(format!("serialize trash: {err}")))?;
+        println!("{text}");
+        return Ok(());
+    }
+    if batches.is_empty()
+    {
+        println!("trash is empty");
+    }
+    for batch in batches
+    {
+        println!(
+            "{}  {}  {} file(s)  {}",
+            batch.name,
+            human_datetime(batch.created_unix),
+            batch.entries.len(),
+            human_bytes(batch.bytes)
+        );
+        for entry in &batch.entries
+        {
+            println!("  {}", entry.original);
+        }
+    }
+    return Ok(());
+}
+
+/// Restore one batch, refusing before moving anything if a destination exists
+/// and the user did not ask to replace it.
+fn restore_trash_command(
+    game_root: &Path,
+    batch: Option<String>,
+    force: bool,
+) -> Result<(), AppError>
+{
+    let batch = batch.ok_or_else(|| usage_error("trash restore needs a batch name"))?;
+    let _lock = acquire_run_lock(game_root)?;
+    let restored = restore_trash(game_root, &batch, ForceMode::from_force(force))?;
+    println!("restored {restored} item(s) from {batch}");
+    return Ok(());
+}
+
+fn empty_trash_command(
+    game_root: &Path,
+    days: Option<u64>,
+    confirmed: bool,
+) -> Result<(), AppError>
+{
+    if !confirmed
+    {
+        return Err(usage_error("trash empty is permanent; re-run with --yes"));
+    }
+    let _lock = acquire_run_lock(game_root)?;
+    let (batches, bytes) = empty_trash(game_root, days)?;
+    println!("emptied {batches} batch(es), freed {}", human_bytes(bytes));
+    return Ok(());
 }
 
 fn handle_reconstruct_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -1226,35 +1327,8 @@ fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("baseline: {} ({count} file(s))", path.display());
             Ok(())
         }
-        "diff" => {
-            let Some(diff) = diff_baseline(&game_root)? else {
-                println!("no baseline yet; run `baseline create`");
-                return Ok(());
-            };
-            if json
-            {
-                let text = serde_json::to_string_pretty(&diff)
-                    .map_err(|err| AppError::Tool(format!("serialize baseline diff: {err}")))?;
-                println!("{text}");
-                return Ok(());
-            }
-            println!(
-                "baseline {} file(s), {} unchanged, {} changed, {} missing",
-                diff.baseline_files,
-                diff.unchanged,
-                diff.changed.len(),
-                diff.missing.len()
-            );
-            for path in &diff.changed
-            {
-                println!("  changed {path}");
-            }
-            for path in &diff.missing
-            {
-                println!("  missing {path}");
-            }
-            return Ok(());
-        }
+        "diff" => print_baseline_diff(&game_root, json),
+
         other => Err(usage_error(&format!(
             "unknown baseline subcommand `{other}`; expected create or diff"
         ))),
@@ -1310,53 +1384,9 @@ fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     match subcommand.as_str()
     {
-        "list" => {
-            let batches = list_trash(&game_root)?;
-            if json
-            {
-                let text = serde_json::to_string_pretty(&batches)
-                    .map_err(|err| AppError::Tool(format!("serialize trash: {err}")))?;
-                println!("{text}");
-                return Ok(());
-            }
-            if batches.is_empty()
-            {
-                println!("trash is empty");
-            }
-            for batch in batches
-            {
-                println!(
-                    "{}  {}  {} file(s)  {}",
-                    batch.name,
-                    human_datetime(batch.created_unix),
-                    batch.entries.len(),
-                    human_bytes(batch.bytes)
-                );
-                for entry in &batch.entries
-                {
-                    println!("  {}", entry.original);
-                }
-            }
-            Ok(())
-        }
-        "restore" => {
-            let batch = restore_batch
-                .ok_or_else(|| usage_error("trash restore needs a batch name"))?;
-            let _lock = acquire_run_lock(&game_root)?;
-            let restored = restore_trash(&game_root, &batch, ForceMode::from_force(force))?;
-            println!("restored {restored} item(s) from {batch}");
-            Ok(())
-        }
-        "empty" => {
-            if !yes
-            {
-                return Err(usage_error("trash empty is permanent; re-run with --yes"));
-            }
-            let _lock = acquire_run_lock(&game_root)?;
-            let (batches, bytes) = empty_trash(&game_root, days)?;
-            println!("emptied {batches} batch(es), freed {}", human_bytes(bytes));
-            Ok(())
-        }
+        "list" => print_trash_list(&game_root, json),
+        "restore" => restore_trash_command(&game_root, restore_batch, force),
+        "empty" => empty_trash_command(&game_root, days, yes),
         other => Err(usage_error(&format!(
             "unknown trash subcommand `{other}`; expected list, restore, or empty"
         ))),

@@ -377,7 +377,7 @@ pub(crate) use saves::{
     scan_saves_for_adapter, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use saves_reconstruction::{
-    SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
+    SaveProfileRecord, SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
     reconstruct_save, restore_history, restore_save_snapshot,
 };
 pub(crate) use scan::scan_roots;

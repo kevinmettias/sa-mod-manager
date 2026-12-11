@@ -567,47 +567,15 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         match &result
         {
-            Ok(()) =>
-            {
-                let current = preview_import_operation(
-                    &package_path,
-                    &options.game_root,
-                    include_all_options,
-                    None,
-                )
-                .ok()
-                .map(|preview| preview.plan_digest);
-                let verified = current.is_some() && current == authorized_digest;
-                let _ = finish_operation_execution(
-        &options.game_root,
-        operation_id,
-        ExecutionRecord {
-            failed: false,
-            summary: format!(
-                        "permanent deployment of `{}` completed",
-                        plan.package_id
-                    ),
-            evidence: vec![format!("{} planned operation(s)", plan.operations.len())],
-        },
-        );
-                let _ = record_operation_verification(
-        &options.game_root,
-        operation_id,
-        VerificationRecord {
-            verified,
-            summary: if verified
-                    {
-                        "the package plan is unchanged after deployment"
-                            .to_string()
-                    }
-                    else
-                    {
-                        "the package plan could not be re-verified".to_string()
-                    },
-            evidence: Vec::new(),
-        },
-        );
-            }
+            Ok(()) => verify_authorized_deployment(DeploymentVerification {
+                game_root: &options.game_root,
+                operation_id,
+                package_path: &package_path,
+                include_all_options,
+                authorized_digest: authorized_digest.as_ref(),
+                package_id: &plan.package_id,
+                planned_operations: plan.operations.len(),
+            }),
             Err(err) =>
             {
                 let _ = finish_operation_execution(
@@ -650,6 +618,65 @@ fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     let plan = build_install_plan(&report, &options);
     return write_mod_config_json(&report, &plan);
+}
+
+/// The facts needed to re-verify the plan a deployment was authorized for.
+struct DeploymentVerification<'a>
+{
+    game_root: &'a Path,
+    operation_id: &'a str,
+    package_path: &'a Path,
+    include_all_options: OptionSelection,
+    authorized_digest: Option<&'a String>,
+    package_id: &'a str,
+    planned_operations: usize,
+}
+
+/// Record the deployment's success and whether its package plan still hashes
+/// to the digest the owner authorized.
+fn verify_authorized_deployment(verification: DeploymentVerification<'_>)
+{
+    let current = preview_import_operation(
+        verification.package_path,
+        verification.game_root,
+        verification.include_all_options,
+        None,
+    )
+    .ok()
+    .map(|preview| preview.plan_digest);
+    let verified = current.is_some() && current.as_ref() == verification.authorized_digest;
+    let _ = finish_operation_execution(
+        verification.game_root,
+        verification.operation_id,
+        ExecutionRecord {
+            failed: false,
+            summary: format!(
+                "permanent deployment of `{}` completed",
+                verification.package_id
+            ),
+            evidence: vec![format!(
+                "{} planned operation(s)",
+                verification.planned_operations
+            )],
+        },
+    );
+    let _ = record_operation_verification(
+        verification.game_root,
+        verification.operation_id,
+        VerificationRecord {
+            verified,
+            summary: if verified
+            {
+                "the package plan is unchanged after deployment"
+                    .to_string()
+            }
+            else
+            {
+                "the package plan could not be re-verified".to_string()
+            },
+            evidence: Vec::new(),
+        },
+    );
 }
 
 fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
