@@ -1567,18 +1567,7 @@ fn handle_storefront_acquire_command(arguments: Vec<String>) -> Result<(), AppEr
                 };
                 github = Some(value);
             }
-            "--nexus" => {
-                let Some(domain) = iter.next() else {
-                    return Err(usage_error("--nexus requires a game domain"));
-                };
-                let Some(id) = iter.next() else {
-                    return Err(usage_error("--nexus requires a mod id"));
-                };
-                let id = id.parse::<u64>().map_err(|_| {
-                    usage_error("--nexus mod id must be an integer")
-                })?;
-                nexus = Some((domain, id));
-            }
+            "--nexus" => nexus = Some(parse_nexus_flag(&mut iter)?),
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error(GAME_FLAG_REQUIRES_PATH));
@@ -1688,18 +1677,7 @@ fn handle_storefront_fetch_command(arguments: Vec<String>) -> Result<(), AppErro
                 };
                 github = Some(value);
             }
-            "--nexus" => {
-                let Some(domain) = iter.next() else {
-                    return Err(usage_error("--nexus requires a game domain"));
-                };
-                let Some(id) = iter.next() else {
-                    return Err(usage_error("--nexus requires a mod id"));
-                };
-                let id = id.parse::<u64>().map_err(|_| {
-                    usage_error("--nexus mod id must be an integer")
-                })?;
-                nexus = Some((domain, id));
-            }
+            "--nexus" => nexus = Some(parse_nexus_flag(&mut iter)?),
             other =>
             {
                 return Err(AppError::Usage(format!(
@@ -1775,18 +1753,7 @@ fn handle_storefront_resolve_command(arguments: Vec<String>) -> Result<(), AppEr
                 };
                 github = Some(value);
             }
-            "--nexus" => {
-                let Some(domain) = iter.next() else {
-                    return Err(usage_error("--nexus requires a game domain"));
-                };
-                let Some(id) = iter.next() else {
-                    return Err(usage_error("--nexus requires a mod id"));
-                };
-                let id = id.parse::<u64>().map_err(|_| {
-                    usage_error("--nexus mod id must be an integer")
-                })?;
-                nexus = Some((domain, id));
-            }
+            "--nexus" => nexus = Some(parse_nexus_flag(&mut iter)?),
             other =>
             {
                 return Err(AppError::Usage(format!(
@@ -2838,6 +2805,23 @@ fn print_drift_paths(label: &str, paths: &[String])
     {
         println!("      {label}: … and {} more", paths.len() - PATH_LIST_LIMIT);
     }
+}
+
+/// Read the game domain and numeric mod id that follow `--nexus`.
+fn parse_nexus_flag(
+    iter: &mut std::vec::IntoIter<String>,
+) -> Result<(String, u64), AppError>
+{
+    let Some(domain) = iter.next() else {
+        return Err(usage_error("--nexus requires a game domain"));
+    };
+    let Some(id) = iter.next() else {
+        return Err(usage_error("--nexus requires a mod id"));
+    };
+    let id = id
+        .parse::<u64>()
+        .map_err(|_| usage_error("--nexus mod id must be an integer"))?;
+    return Ok((domain, id));
 }
 
 /// Import a composed package into the library and add it to the profile it was
