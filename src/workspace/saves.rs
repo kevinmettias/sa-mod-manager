@@ -1,4 +1,8 @@
 use crate::prelude::*;
+
+/// Snapshot retention defaults to ten and is bounded at one hundred.
+const DEFAULT_SNAPSHOT_RETENTION: usize = 10;
+const MAX_SNAPSHOT_RETENTION: usize = 100;
 use crate::workspace::saves_reconstruction::{append_jsonl, provenance_path};
 use super::saves_reconstruction::{is_save_slot_name, snapshot_candidates_for_adapter};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -106,7 +110,10 @@ pub(crate) fn resolve_save_policy(
         .backup_dir
         .clone()
         .unwrap_or_else(|| state_directory(game_root).join("save-backups"));
-    let retention = policy.retention.unwrap_or(10).clamp(1, 100);
+    let retention = policy
+        .retention
+        .unwrap_or(DEFAULT_SNAPSHOT_RETENTION)
+        .clamp(1, MAX_SNAPSHOT_RETENTION);
     return ResolvedSavePolicy {
         adapter,
         mode: policy.mode,
@@ -898,6 +905,17 @@ fn journal_value(text: &str, prefix: &str) -> Option<String>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the save history under judgment is what these name.
+    const SAMPLE_SLOT: u32 = 2;
+    const SAMPLE_COUNT: usize = 2;
+    const SAMPLE_RETENTION: usize = 5;
+    const SAMPLE_DEFAULT_RETENTION: usize = 10;
+    const SAMPLE_SMALL_RETENTION: usize = 3;
+    const SAMPLE_SMALL_RETENTION_U64: u64 = 3;
+    const SAMPLE_THREE: usize = 3;
+    /// Filesystem timestamps can be coarse; snapshots are spaced a second apart.
+    const SNAPSHOT_MTIME_GAP_MS: u64 = 1100;
     use crate::workspace::saves_reconstruction::{
         list_save_snapshots, profile_for_save, record_current_saves, reconstruct_save,
         restore_save_snapshot,
@@ -920,7 +938,7 @@ mod tests
         let saves = scan_saves(&root).expect("scan the fixture");
         assert_eq!(saves.len(), 1);
         assert_eq!(saves[0].name, "GTASAsf2.b");
-        assert_eq!(saves[0].slot, Some(2));
+        assert_eq!(saves[0].slot, Some(SAMPLE_SLOT));
 
         fs::remove_dir_all(&root).expect("remove the test fixture");
     }
@@ -951,7 +969,7 @@ mod tests
             .expect("a snapshot is expected");
         assert_eq!(first.files.len(), 1);
         assert!(PathBuf::from(&first.directory).join("snapshot.json").exists());
-        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
         let second = snapshot_saves(&root, "default", &policy, "test")
             .expect("snapshot again")
             .expect("a snapshot is expected");
@@ -1066,7 +1084,7 @@ mod tests
 
         let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow3Remastered))
             .expect("scan");
-        assert_eq!(saves.len(), 2);
+        assert_eq!(saves.len(), SAMPLE_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -1085,7 +1103,7 @@ mod tests
 
         let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow2))
             .expect("scan");
-        assert_eq!(saves.len(), 2);
+        assert_eq!(saves.len(), SAMPLE_COUNT);
         assert!(saves.iter().all(|save| save.slot.is_none()));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1105,7 +1123,7 @@ mod tests
         fs::write(profiles.join("cfg.dat"), b"settings").expect("write fixture");
 
         let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).expect("scan");
-        assert_eq!(saves.len(), 2);
+        assert_eq!(saves.len(), SAMPLE_COUNT);
         assert_eq!(saves[0].slot, Some(1));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1128,7 +1146,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: state_directory(&root).join("save-backups"),
-            retention: 5,
+            retention: SAMPLE_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
@@ -1142,7 +1160,7 @@ mod tests
         restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         let history = crate::workspace::saves_reconstruction::restore_history(&root);
-        assert_eq!(history.len(), 2);
+        assert_eq!(history.len(), SAMPLE_COUNT);
         assert_eq!(history[0]["kind"], serde_json::json!("restore-started"));
         assert_eq!(history[1]["kind"], serde_json::json!("restored"));
         assert_eq!(history[0]["snapshot"], history[1]["snapshot"]);
@@ -1171,7 +1189,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: state_directory(&root).join("save-backups"),
-            retention: 5,
+            retention: SAMPLE_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
@@ -1209,7 +1227,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: state_directory(&root).join("save-backups"),
-            retention: 5,
+            retention: SAMPLE_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
@@ -1243,7 +1261,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: state_directory(&root).join("save-backups"),
-            retention: 5,
+            retention: SAMPLE_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
@@ -1277,12 +1295,12 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: backup_root.clone(),
-            retention: 10,
+            retention: SAMPLE_DEFAULT_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
             .expect("a snapshot exists");
-        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
         fs::write(&save, b"newer").expect("write newer save");
 
         let refused = restore_save_snapshot(&root, &policy, &snapshot.id, false)
@@ -1342,7 +1360,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(save_root.clone()),
             backup_dir: backup_root,
-            retention: 10,
+            retention: SAMPLE_DEFAULT_RETENTION,
         };
         let snapshot = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
@@ -1380,7 +1398,7 @@ mod tests
             mode: Some(SaveBackupMode::Prompt),
             save_root: Some(PathBuf::from("S:/Saves")),
             backup_dir: Some(PathBuf::from("B:/Backups")),
-            retention: Some(3),
+            retention: Some(SAMPLE_SMALL_RETENTION),
         };
         set_profile_save_policy(&root, "p", &overrides).expect("set policy");
         let profile = load_profile_for_edit(&root, "p").expect("read profile");
@@ -1394,7 +1412,7 @@ mod tests
         );
         assert_eq!(
             policy.get("retention").and_then(serde_json::Value::as_u64),
-            Some(3)
+            Some(SAMPLE_SMALL_RETENTION_U64)
         );
         set_profile_save_policy(&root, "p", &SavePolicyOverrides::default()).expect("clear");
         assert!(!load_profile_for_edit(&root, "p")
@@ -1440,11 +1458,11 @@ mod tests
         )
         .expect("append provenance");
         let history = crate::workspace::saves_reconstruction::save_history(&root);
-        assert_eq!(history.len(), 3);
+        assert_eq!(history.len(), SAMPLE_THREE);
         assert_eq!(history[0]["available"], serde_json::Value::Bool(true));
         assert_eq!(history[1]["available"], serde_json::Value::Bool(false));
         assert!(
-            history[2].get("available").is_none(),
+            history[SAMPLE_COUNT].get("available").is_none(),
             "an observed save is not a snapshot"
         );
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -1497,7 +1515,7 @@ mod tests
         let other = snapshot_saves(&root, "other", &policy, "test")
             .expect("snapshot")
             .expect("a snapshot");
-        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
         snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
         snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
 
@@ -1516,11 +1534,11 @@ mod tests
     #[test]
     fn restoring_the_oldest_snapshot_at_full_retention_restores_it()
     {
-        let (root, saves, policy) = snapshot_fixture("restore-oldest", 2);
+        let (root, saves, policy) = snapshot_fixture("restore-oldest", SAMPLE_COUNT);
         let oldest = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
             .expect("a snapshot");
-        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
         fs::write(saves.join("GTASAsf1.b"), b"two").expect("write save");
         snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
         fs::write(saves.join("GTASAsf1.b"), b"live").expect("write save");
@@ -1557,7 +1575,7 @@ mod tests
             mode: SaveBackupMode::Snapshot,
             save_root: Some(saves.clone()),
             backup_dir: root.join("backups"),
-            retention: 10,
+            retention: SAMPLE_DEFAULT_RETENTION,
         };
         let first = snapshot_saves(&root, "p", &policy, "launch")
             .expect("snapshot")
