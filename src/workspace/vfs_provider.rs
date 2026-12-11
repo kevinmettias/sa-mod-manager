@@ -307,15 +307,20 @@ pub(crate) mod api
     const EXPORT_LAUNCH: &[u8] = b"samm_vfs_launch\0";
     const EXPORT_DESTROY: &[u8] = b"samm_vfs_destroy\0";
 
+    struct VfsApiFns
+    {
+        create: CreateFn,
+        mount: MountFn,
+        launch: LaunchFn,
+        destroy: DestroyFn,
+    }
+
     pub(crate) struct VfsProviderApi
     {
         module: *mut c_void,
         pub(crate) path: String,
         pub(crate) capabilities: u32,
-        create_fn: CreateFn,
-        mount_fn: MountFn,
-        launch_fn: LaunchFn,
-        destroy_fn: DestroyFn,
+        api: VfsApiFns,
     }
 
     impl Drop for VfsProviderApi
@@ -431,10 +436,12 @@ pub(crate) mod api
                 module,
                 path: path.display().to_string(),
                 capabilities,
-                create_fn,
-                mount_fn,
-                launch_fn,
-                destroy_fn,
+                api: VfsApiFns {
+                    create: create_fn,
+                    mount: mount_fn,
+                    launch: launch_fn,
+                    destroy: destroy_fn,
+                },
             });
         })();
         if result.is_err()
@@ -459,7 +466,7 @@ pub(crate) mod api
             let log = log_path.map(|path| wide(path.as_os_str()));
             let mut error = [0u16; 512];
             let handle = unsafe {
-                (self.create_fn)(
+                (self.api.create)(
                     root.as_ptr(),
                     log.as_ref()
                         .map(|value| value.as_ptr())
@@ -489,7 +496,7 @@ pub(crate) mod api
             let source = wide(source.as_os_str());
             let target = wide(OsStr::new(target));
             let result = unsafe {
-                (self.mount_fn)(
+                (self.api.mount)(
                     handle,
                     source.as_ptr(),
                     target.as_ptr(),
@@ -518,7 +525,7 @@ pub(crate) mod api
             let working_wide = wide(working_dir.as_os_str());
             let mut error = [0u16; 512];
             let result = unsafe {
-                (self.launch_fn)(
+                (self.api.launch)(
                     handle,
                     exe_wide.as_ptr(),
                     arguments_wide
@@ -546,7 +553,7 @@ pub(crate) mod api
             {
                 unsafe
                 {
-                    (self.destroy_fn)(handle);
+                    (self.api.destroy)(handle);
                 }
             }
         }
