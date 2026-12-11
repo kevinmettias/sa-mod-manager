@@ -559,12 +559,16 @@ impl SanAndreasModUi
             .map(|item| (item.config.id.as_str(), item))
             .collect();
 
-        let skip_files = self
+        let selected = self
             .state
             .selected_profile
             .as_ref()
-            .filter(|profile| profile.name == self.selected_profile)
+            .filter(|profile| profile.name == self.selected_profile);
+        let skip_files = selected
             .map(crate::planning::profile_skip_files)
+            .unwrap_or_default();
+        let winners = selected
+            .map(crate::planning::profile_winners)
             .unwrap_or_default();
         let mut indexed = Vec::new();
         let mut archive_only = Vec::new();
@@ -605,6 +609,8 @@ impl SanAndreasModUi
         }
 
         let mut index = build_content_index(&indexed);
+        // The views show each target's winner: the copy a run deploys.
+        index.apply_winner_rules(&winners);
         index.not_indexed.extend(archive_only);
         index.not_indexed.sort();
         index.not_indexed.dedup();

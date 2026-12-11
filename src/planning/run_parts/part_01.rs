@@ -766,6 +766,13 @@ fn extract_profile_winners(
         .unwrap_or_default();
 }
 
+/// The profile's `winners` rules (target pattern → mod id), as a run reads
+/// them.
+pub(crate) fn profile_winners(profile: &ProfileJson) -> BTreeMap<String, String>
+{
+    return extract_profile_winners(&profile.extra);
+}
+
 /// The profile's `skip_files` patterns, as a run reads them: files no run
 /// copies, whichever mod ships them.
 pub(crate) fn profile_skip_files(profile: &ProfileJson) -> Vec<String>

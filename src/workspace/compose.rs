@@ -1,6 +1,6 @@
 use crate::planning::{
-    IndexedMod, build_content_index, effective_install_roots, locate_source_for_target,
-    parse_preset, winner_pattern_matches,
+    ContentIndex, IndexedMod, build_content_index, effective_install_roots,
+    locate_source_for_target, parse_preset, winner_pattern_matches,
 };
 use crate::prelude::{
     AppError, GameAdapterId, MAX_CONTROL_FILE_BYTES, discover_install_at, is_system_metadata_name,
@@ -233,7 +233,7 @@ pub(crate) fn list_profile_configs(
 ) -> Result<Vec<ProfileConfig>, AppError>
 {
     let mods = profile_mods(game_root, profile)?;
-    let index = build_content_index(&mods);
+    let index = profile_content_index(game_root, profile, &mods)?;
     let by_id: BTreeMap<String, &IndexedMod> = mods
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -264,7 +264,8 @@ pub(crate) fn list_profile_configs(
         {
             continue;
         }
-        let Some(provider) = entry.providers.last() else {
+        // The settings counted are the deployed copy's.
+        let Some(provider) = entry.deployed_winner() else {
             continue;
         };
         let Some(indexed) = by_id.get(&provider.to_ascii_lowercase()) else {
@@ -354,7 +355,7 @@ pub(crate) fn compose_package(
         )));
     }
     let indexed = profile_mods(game_root, &options.profile)?;
-    let index = build_content_index(&indexed);
+    let index = profile_content_index(game_root, &options.profile, &indexed)?;
     let by_id: BTreeMap<String, &IndexedMod> = indexed
         .iter()
         .map(|indexed| (indexed.id.to_ascii_lowercase(), indexed))
@@ -415,11 +416,16 @@ pub(crate) fn compose_package(
                     .iter()
                     .find(|provider| provider.eq_ignore_ascii_case(wanted))
                     .cloned(),
-                None => entry.providers.last().cloned(),
+                // The file the profile deploys, winner rules applied.
+                None => entry.deployed_winner().map(str::to_string),
             };
             let Some(provider) = provider else {
-                let wanted = pick.from.as_deref().unwrap_or("the profile");
-                unmatched.push(format!("{} (not provided by {wanted})", entry.target));
+                let reason = match pick.from.as_deref()
+                {
+                    Some(wanted) => format!("not provided by {wanted}"),
+                    None => "winner rules disagree, so the profile deploys no copy".to_string(),
+                };
+                unmatched.push(format!("{} ({reason})", entry.target));
                 continue;
             };
             let Some(indexed_mod) = by_id.get(&provider.to_ascii_lowercase()) else {
@@ -545,6 +551,20 @@ pub(crate) fn relative_target_path(target: &str) -> Result<PathBuf, AppError>
     return Ok(path);
 }
 
+/// The content index of a profile's mods (from [`profile_mods`]) with the
+/// profile's `winners` rules applied, so each entry's winner is the provider a
+/// run deploys.
+pub(crate) fn profile_content_index(
+    game_root: &Path,
+    profile_name: &str,
+    mods: &[IndexedMod],
+) -> Result<ContentIndex, AppError>
+{
+    let mut index = build_content_index(mods);
+    index.apply_winner_rules(&super::compat::profile_winner_map(game_root, profile_name)?);
+    return Ok(index);
+}
+
 /// The profile's enabled mods with their roots, in load order.
 pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>, AppError>
 {
@@ -587,6 +607,83 @@ pub(crate) fn profile_mods(game_root: &Path, profile_name: &str) -> Result<Vec<I
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn compose_takes_the_file_the_winner_rule_deploys()
+    {
+        use crate::prelude::unix_now;
+
+        // Without --from, compose took the last provider in load order, so
+        // under a winner rule it packaged a file the profile never deploys.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-compose-winner-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let mut entries = Vec::new();
+        for (index, id) in ["early", "late"].into_iter().enumerate()
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("payload")).expect("create fixture");
+            fs::write(source.join("payload").join("a.ini"), format!("Owner={id}\n"))
+                .expect("write fixture");
+            let config = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config.parent().expect("config folder")).expect("create fixture");
+            fs::write(
+                &config,
+                serde_json::json!({
+                    "version": 1,
+                    "id": id,
+                    "package": "x",
+                    "source_root": source.display().to_string(),
+                    "enabled": true,
+                    "install_roots": [{"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}]
+                })
+                .to_string(),
+            )
+            .expect("write fixture");
+            entries.push(serde_json::json!({
+                "id": id,
+                "enabled": true,
+                "load_order": 100 * (index + 1),
+                "config": config.display().to_string()
+            }));
+        }
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({
+                "version": 1,
+                "name": "p",
+                "mods": entries,
+                "winners": {"data/a.ini": "early"}
+            })
+            .to_string(),
+        )
+        .expect("write fixture");
+
+        let report = compose_package(
+            &root,
+            &ComposeOptions {
+                profile: "p".to_string(),
+                output: std::env::temp_dir().join("sa-mod-manager-compose-winner-unused"),
+                picks: vec![ComposePick {
+                    pattern: "data/a.ini".to_string(),
+                    family: None,
+                    from: None,
+                    skip: Vec::new(),
+                }],
+                skips: Vec::new(),
+                dry_run: true,
+            },
+        )
+        .expect("compose");
+
+        assert_eq!(report.files.len(), 1);
+        assert_eq!(report.files[0].mod_id, "early");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 
     #[test]
     fn a_mod_the_run_skips_provides_no_config()

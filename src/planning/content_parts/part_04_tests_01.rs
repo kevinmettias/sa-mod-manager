@@ -397,6 +397,7 @@ Beta = 5
             target: target.to_string(),
             category: ContentCategory::ModLoader,
             providers: vec!["m".to_string()],
+            claims: Vec::new(),
         };
         let a = make("modloader/ImVehFt/veh.dff");
         let b = make("modloader/ImVehFt/veh.txd");
@@ -417,6 +418,7 @@ Beta = 5
             target: "data/handling.cfg".to_string(),
             category: ContentCategory::Data,
             providers: vec!["early".to_string(), "late".to_string()],
+            claims: Vec::new(),
         };
         let refs = vec![&entry];
         let groups = group_entries(ContentCategory::Data, &refs);
@@ -527,6 +529,7 @@ Beta = 5
             target: target.to_string(),
             category: ContentCategory::ModLoader,
             providers: vec!["m".to_string()],
+            claims: Vec::new(),
         };
     }
 
@@ -545,6 +548,7 @@ Beta = 5
             target: target.to_string(),
             category: ContentCategory::Cleo,
             providers: vec!["m".to_string()],
+            claims: Vec::new(),
         };
     }
 

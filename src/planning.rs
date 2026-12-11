@@ -33,7 +33,7 @@ pub(crate) use build::{
 pub(crate) use content::{
     ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModLoaderLogSummary,
     ModLoaderPriorities, asi_view, build_content_index, cleo_view, effective_install_roots,
-    group_entries, is_mergeable_game_resource_file, locate_source_for_target,
+    effective_winner, group_entries, is_mergeable_game_resource_file, locate_source_for_target,
     modloader_active_profile, modloader_conflicts, modloader_managed_profile_name, per_mod_flags,
     read_modloader_log, read_modloader_priorities, read_modloader_priorities_for_profile,
 };
@@ -62,7 +62,7 @@ pub(crate) use rollback::{RollbackOptions, rollback_journal, rollback_journal_wi
 pub(crate) use run_lock::{RunLock, acquire_run_lock};
 pub(crate) use run::{
     materialize_profile_for_run_preflighted_with_force, mod_config_deploys, prepare_run,
-    profile_skip_files, winner_provided_destinations,
+    profile_skip_files, profile_winners, winner_provided_destinations,
     render_profile_modloader_ini, PrepareRunOptions, PrepareRunReport,
 };
 pub(crate) use run_outcome::{

@@ -1,9 +1,9 @@
 use crate::planning::{
-    IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, build_content_index,
-    locate_source_for_target, parse_preset, read_preset_document, selected_mix_patches,
+    IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, locate_source_for_target,
+    parse_preset, read_preset_document, selected_mix_patches,
 };
 use crate::prelude::{AppError, AddProfilePatch, add_profile_patch, normalize_path};
-use crate::workspace::compose::profile_mods;
+use crate::workspace::compose::{profile_content_index, profile_mods};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -100,7 +100,7 @@ fn deployed_target(
     target: &str,
 ) -> Result<DeployedTarget, AppError>
 {
-    let index = build_content_index(mods);
+    let index = profile_content_index(game_root, profile, mods)?;
     let Some(entry) = index
         .entries
         .iter()
@@ -111,9 +111,7 @@ fn deployed_target(
             "no content target `{target}` in profile {profile}"
         )));
     };
-    let winners = super::compat::profile_winner_map(game_root, profile)?;
-    let claims = crate::planning::winner_claims(&winners, &entry.target);
-    let Some(base_mod) = super::compat::pick_effective_winner(&entry.providers, &claims) else
+    let Some(base_mod) = entry.deployed_winner().map(str::to_string) else
     {
         return Err(AppError::Usage(format!(
             "the profile's winner rules disagree about `{target}`, so a run copies no \

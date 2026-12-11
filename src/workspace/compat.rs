@@ -369,21 +369,7 @@ pub(crate) fn profile_winner_map(
         .join("profiles")
         .join(format!("{profile_name}.json"));
     let profile = read_profile_json(&path)?;
-    let mut winners = BTreeMap::new();
-    if let Some(object) = profile
-        .extra
-        .get("winners")
-        .and_then(serde_json::Value::as_object)
-    {
-        for (pattern, winner) in object
-        {
-            if let Some(winner) = winner.as_str()
-            {
-                winners.insert(pattern.clone(), winner.to_string());
-            }
-        }
-    }
-    return Ok(winners);
+    return Ok(crate::planning::profile_winners(&profile));
 }
 
 /// The claims that decide a target, as the run applies them: only a claim
@@ -398,26 +384,11 @@ fn effective_claims<'a>(providers: &[String], claims: &'a [String]) -> Vec<&'a S
 }
 
 /// The mod that actually materializes a target once `winners` claims are
-/// applied, exactly as a run applies them. With no effective claim (none, or
-/// only claims by mods that do not provide the target) load order decides;
-/// agreeing claims name the winner; disagreeing effective claims suppress
-/// each other, so nothing is copied and the winner is `None`.
+/// applied, exactly as a run applies them (see `effective_winner`, which the
+/// content index uses too).
 pub(crate) fn pick_effective_winner(providers: &[String], claims: &[String]) -> Option<String>
 {
-    let claims = effective_claims(providers, claims);
-    let Some(first) = claims.first() else {
-        return providers.last().cloned();
-    };
-    if !claims
-        .iter()
-        .all(|claim| claim.eq_ignore_ascii_case(first))
-    {
-        return None;
-    }
-    return providers
-        .iter()
-        .find(|provider| provider.eq_ignore_ascii_case(first))
-        .cloned();
+    return crate::planning::effective_winner(providers, claims).cloned();
 }
 
 /// One enabled mod whose copyable files all lose to another mod: it currently
@@ -4660,6 +4631,7 @@ mod shadowed_mod_tests
             target: target.to_string(),
             category: ContentCategory::Data,
             providers: providers.iter().map(|id| id.to_string()).collect(),
+            claims: Vec::new(),
         };
     }
 

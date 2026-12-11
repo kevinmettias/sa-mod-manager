@@ -307,6 +307,7 @@ pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentI
             target,
             category,
             providers,
+            claims: Vec::new(),
         })
         .collect();
     return ContentIndex {
@@ -329,22 +330,32 @@ pub(crate) struct IndexedMod
 }
 
 /// One materialized target path and every enabled mod that writes it, listed in
-/// load order. `providers.last()` is therefore the winner — the mod whose copy
-/// survives after all others are applied.
+/// load order, with the profile's `winners` claims on it once applied
+/// ([`ContentIndex::apply_winner_rules`]). The winner is the mod whose copy a
+/// run deploys: the claimed provider, or the last in load order.
 #[derive(Clone, Debug)]
 pub(crate) struct ContentEntry
 {
     pub(crate) target: String,
     pub(crate) category: ContentCategory,
     pub(crate) providers: Vec<String>,
+    /// Mods the profile's `winners` rules name for this target.
+    pub(crate) claims: Vec<String>,
 }
 
 impl ContentEntry
 {
-    /// The mod that wins this file after load order is applied.
+    /// The mod whose copy a run deploys, or `None` when disagreeing winner
+    /// claims suppress every copy (see [`effective_winner`]).
+    pub(crate) fn deployed_winner(&self) -> Option<&str>
+    {
+        return effective_winner(&self.providers, &self.claims).map(String::as_str);
+    }
+
+    /// The mod that wins this file; empty when no provider's copy is deployed.
     pub(crate) fn winner(&self) -> &str
     {
-        return self.providers.last().map(String::as_str).unwrap_or("");
+        return self.deployed_winner().unwrap_or("");
     }
 
     /// Whether more than one enabled mod writes this exact target.
@@ -363,8 +374,41 @@ pub(crate) struct ContentIndex
     pub(crate) not_indexed: Vec<String>,
 }
 
+/// The provider whose copy a run deploys, exactly as a run applies `winners`
+/// claims: a claim by a mod that does not provide the target decides nothing;
+/// with no effective claim load order decides (the last provider); agreeing
+/// claims name the winner; disagreeing claims suppress each other, so nothing
+/// is copied and there is no winner.
+pub(crate) fn effective_winner<'a>(providers: &'a [String], claims: &[String]) -> Option<&'a String>
+{
+    let effective: Vec<&String> = claims
+        .iter()
+        .filter(|claim| providers.iter().any(|provider| provider.eq_ignore_ascii_case(claim)))
+        .collect();
+    let Some(first) = effective.first() else {
+        return providers.last();
+    };
+    if !effective.iter().all(|claim| claim.eq_ignore_ascii_case(first))
+    {
+        return None;
+    }
+    return providers
+        .iter()
+        .find(|provider| provider.eq_ignore_ascii_case(first));
+}
+
 impl ContentIndex
 {
+    /// Record the profile's `winners` claims on every entry, so each entry's
+    /// winner is the provider a run actually deploys.
+    pub(crate) fn apply_winner_rules(&mut self, winners: &BTreeMap<String, String>)
+    {
+        for entry in &mut self.entries
+        {
+            entry.claims = crate::planning::winner_claims(winners, &entry.target);
+        }
+    }
+
     pub(crate) fn conflict_count(&self) -> usize
     {
         return self.entries
