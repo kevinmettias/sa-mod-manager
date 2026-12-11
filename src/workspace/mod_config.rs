@@ -1,5 +1,9 @@
 ﻿use crate::prelude::*;
 
+/// Duplicate-detection ignores text shorter than this.
+const MIN_DEDUP_TEXT_CHARS: usize = 4;
+const PERCENT: f32 = 100.0;
+
 /// The option selection a previously stored plan recorded, so a dry run or
 /// re-import reproduces the same roots without re-passing `--include`.
 /// `mod_id` is the id the import writes (an `--as` id when given): an update
@@ -684,7 +688,7 @@ pub(crate) fn readme_conflict_entries(instructions: &[ReadmeInstruction]) -> Vec
             continue;
         }
         let text = instruction.text.trim();
-        if text.len() < 4 || !seen.insert(text.to_ascii_lowercase())
+        if text.len() < MIN_DEDUP_TEXT_CHARS || !seen.insert(text.to_ascii_lowercase())
         {
             continue;
         }
@@ -796,7 +800,7 @@ fn mod_config_notes(report: &PackageReport) -> Vec<String>
         format!(
             "readme {} {:.0}% [{}] {} ({}:{}): {} | evidence: {}",
             insight.kind,
-            insight.confidence * 100.0, // literal: allow domain threshold is documented by the surrounding code
+            insight.confidence * PERCENT,
             insight.rule_id,
             insight.title,
             insight.source_readme,
@@ -915,6 +919,15 @@ fn is_install_root_match(existing: &serde_json::Value, root: &ModInstallRootJson
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the mod config under judgment is what these name.
+    const SAMPLE_ROOT_COUNT: usize = 2;
+    const SAMPLE_CONFIDENCE: f32 = 0.8;
+    const SAMPLE_ENTRY_COUNT: usize = 2;
+    const SAMPLE_FIRST_LINE: usize = 7;
+    const SAMPLE_SECOND_LINE: usize = 9;
+    const SAMPLE_THIRD_LINE: usize = 11;
+    const SAMPLE_CONFLICT_LINE: usize = 2;
     use crate::workspace::package_repair::{
         repair_lossy_path, repair_mod_config_package,
     };
@@ -1335,7 +1348,7 @@ mod tests
         );
         let parsed = read_mod_config_json(&config_path)
             .expect("the test fixture is created before this assertion reads it");
-        assert_eq!(parsed.install_roots.len(), 2); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(parsed.install_roots.len(), SAMPLE_ROOT_COUNT);
         assert_eq!(parsed.install_roots[1].source, "files/CLEO");
         // Other fields and the original root survive.
         assert_eq!(parsed.install_roots[0].source, "old");
@@ -1352,7 +1365,7 @@ mod tests
         );
         let reparsed = read_mod_config_json(&config_path)
             .expect("the test fixture is created before this assertion reads it");
-        assert_eq!(reparsed.install_roots.len(), 2); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(reparsed.install_roots.len(), SAMPLE_ROOT_COUNT);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
@@ -1385,39 +1398,39 @@ mod tests
     {
         let instruction = ReadmeInstruction {
             source_readme: "Readme.txt".to_string(),
-            line_number: 7,
+            line_number: SAMPLE_FIRST_LINE,
             action: ReadmeAction::LoadAfter,
             source: None,
             target: Some("Proper Fixes".to_string()),
-            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            confidence: SAMPLE_CONFIDENCE,
             text: "Load after Proper Fixes.".to_string(),
             normalized_text: "load after proper fixes.".to_string(),
             confidence_reasons: Vec::new(),
         };
         let required = ReadmeInstruction {
             source_readme: "Readme.txt".to_string(),
-            line_number: 9,
+            line_number: SAMPLE_SECOND_LINE,
             action: ReadmeAction::Requires,
             source: None,
             target: Some("CLEO".to_string()),
-            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            confidence: SAMPLE_CONFIDENCE,
             text: "Requires CLEO.".to_string(),
             normalized_text: "requires cleo.".to_string(),
             confidence_reasons: Vec::new(),
         };
         let before = ReadmeInstruction {
             source_readme: "Readme.txt".to_string(),
-            line_number: 11,
+            line_number: SAMPLE_THIRD_LINE,
             action: ReadmeAction::LoadBefore,
             source: None,
             target: Some("Overlay Loader".to_string()),
-            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            confidence: SAMPLE_CONFIDENCE,
             text: "Load before Overlay Loader.".to_string(),
             normalized_text: "load before overlay loader.".to_string(),
             confidence_reasons: Vec::new(),
         };
         let entries = readme_order_entries(&[instruction, required, before]);
-        assert_eq!(entries.len(), 2);
+        assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
         assert_eq!(entries[0].kind, "after");
         assert_eq!(entries[0].target, "Proper Fixes");
         assert!(entries[0].evidence.contains("line 7"));
@@ -1435,17 +1448,17 @@ mod tests
             action: ReadmeAction::Conflict,
             source: None,
             target: None,
-            confidence: 0.8, // literal: allow test fixture value is the specimen under judgment
+            confidence: SAMPLE_CONFIDENCE,
             text: text.to_string(),
             normalized_text: text.to_ascii_lowercase(),
             confidence_reasons: Vec::new(),
         };
         let entries = readme_conflict_entries(&[
-            conflict("-DXVK, DxWrapper", 2),
-            conflict("-DXVK, DxWrapper", 2),
+            conflict("-DXVK, DxWrapper", SAMPLE_CONFLICT_LINE),
+            conflict("-DXVK, DxWrapper", SAMPLE_CONFLICT_LINE),
             conflict("These mods are not compatible", 1),
         ]);
-        assert_eq!(entries.len(), 2);
+        assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
         assert_eq!(entries[0].text, "-DXVK, DxWrapper");
         assert!(entries[0].evidence.contains("line 2"));
         assert_eq!(entries[1].text, "These mods are not compatible");
