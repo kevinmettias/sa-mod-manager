@@ -102,8 +102,15 @@ pub(crate) fn export_profile_bundle(
         .join(format!("{profile_name}.json"));
     let profile_text = read_capped(&profile_path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read profile {}", profile_path.display()))?;
-    let profile: serde_json::Value = serde_json::from_str(&profile_text)
+    let mut profile: serde_json::Value = serde_json::from_str(&profile_text)
         .map_err(|err| AppError::Usage(format!("invalid profile json: {err}")))?;
+    // A profile is identified by its file; the name written inside can be the
+    // original's in a copy made outside the manager, and the import would
+    // then land on that other profile.
+    if let Some(object) = profile.as_object_mut()
+    {
+        object.insert("name".to_string(), serde_json::Value::String(profile_name.clone()));
+    }
     let mut mods = Vec::new();
     let entries = profile
         .get("mods")
@@ -907,6 +914,36 @@ mod tests
         assert_eq!(import.missing_library, vec!["probe".to_string()], "another install's library");
         assert_eq!(import.in_place_sources, 0);
         assert_ne!(source_root.as_deref(), Some(other_library.display().to_string().as_str()));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_bundle_is_named_by_the_profile_it_was_exported_from()
+    {
+        // A profile is identified by its file. One copied in Explorer keeps
+        // the original's name inside, and the bundle carried that name, so
+        // importing the copy's bundle collided with, or with --force
+        // overwrote, the original profile.
+        let root = bundle_root("named-by-file");
+        let profiles = state_directory(&root).join("profiles");
+        fs::create_dir_all(&profiles).expect("create profiles");
+        for file in ["original.json", "copy.json"]
+        {
+            fs::write(profiles.join(file), r#"{"version":1,"name":"original","mods":[]}"#)
+                .expect("write profile");
+        }
+        let export = export_profile_bundle(&root, "copy", None).expect("export");
+        fs::remove_file(profiles.join("copy.json")).expect("remove the copy");
+
+        let import = import_profile_bundle(&root, Path::new(&export.path), None, false, false)
+            .expect("the copy imports as itself");
+
+        assert_eq!(import.profile, "copy");
+        assert_eq!(
+            fs::read_to_string(profiles.join("original.json")).expect("read original"),
+            r#"{"version":1,"name":"original","mods":[]}"#,
+            "the original is untouched"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
