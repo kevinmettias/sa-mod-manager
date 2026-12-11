@@ -29,19 +29,26 @@ const BLOCK_15_INDEX: usize = 15;
 const BLOCK_15_SIZE: u32 = 0x28;
 /// Block 15's payload opens with its size dword and then the money value.
 const BLOCK_15_HEADER_BYTES: usize = 2 * U32_BYTES;
+#[cfg(test)]
 const BLOCK_15_PAYLOAD_BYTES: usize = 0x2C;
 /// Blocks between the header block (0) and the player-info block (15).
+#[cfg(test)]
 const FIRST_EMPTY_BLOCK_INDEX: usize = 2;
 /// Script section offsets the format documents for the two editable fields.
+#[cfg(test)]
 const SCRIPT_GLOBAL_AREA_BYTES: usize = 0x0900;
 const ON_MISSION_ADDRESS_OFFSET: usize = 0x0578;
+#[cfg(test)]
 const ON_MISSION_ADDRESS_END: usize = ON_MISSION_ADDRESS_OFFSET + U32_BYTES;
 const MISSION_COUNT_OFFSET: usize = 0x08FA;
+#[cfg(test)]
 const MISSION_COUNT_END: usize = MISSION_COUNT_OFFSET + U32_BYTES;
 /// Blocks 2..14 carry an empty eight-byte payload in the canonical framing.
+#[cfg(test)]
 const EMPTY_BLOCK_PAYLOAD_BYTES: usize = 8;
 /// Fixed marker count a canonical save carries (header, script, 13 empties,
 /// player info).
+#[cfg(test)]
 const CANONICAL_BLOCK_COUNT: usize = 16;
 
 /// The semantic fields worth carrying on a save revision.
