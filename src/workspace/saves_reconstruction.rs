@@ -1,9 +1,9 @@
 use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, OsStr, Path, PathBuf, ResolvedSavePolicy, Serialize,
     GameAdapterId, collect_files_recursive, copy_file_atomic, fs, read_capped, scan_saves_for_adapter,
-    sha256_file, snapshot_saves, state_directory, unix_now, Write,
+    sha256_file, state_directory, unix_now, Write,
 };
-use crate::workspace::saves::SaveSnapshot;
+use crate::workspace::saves::{SaveSnapshot, snapshot_saves_keeping};
 
 /// A recorded save→run provenance match.
 #[derive(Clone, Debug, Serialize)]
@@ -335,9 +335,16 @@ pub(crate) fn restore_save_snapshot(
     }
 
     // Keep a safety copy of whatever is live right now before overwriting it.
-    let safety = snapshot_saves(game_root, &snapshot.profile, policy, "pre-restore")
-        .map_err(|err| err.context("create the pre-restore safety snapshot"))?
-        .map(|snapshot| snapshot.id);
+    // Its retention prune must not remove the snapshot being restored.
+    let safety = snapshot_saves_keeping(
+        game_root,
+        &snapshot.profile,
+        policy,
+        "pre-restore",
+        Some(&directory),
+    )
+    .map_err(|err| err.context("create the pre-restore safety snapshot"))?
+    .map(|snapshot| snapshot.id);
     // Record the intent before the first byte is copied: if the restore is
     // interrupted, the history still names the safety snapshot that holds the
     // pre-restore saves.
@@ -357,9 +364,16 @@ pub(crate) fn restore_save_snapshot(
     for file in &snapshot.files
     {
         let source = directory.join(&file.name);
+        // Every file was verified present above; one missing now was removed
+        // underneath the restore. Reporting success with fewer files would
+        // hide that the live saves are only partly restored.
         if !source.is_file()
         {
-            continue;
+            return Err(AppError::Tool(format!(
+                "snapshot file {} disappeared during the restore after {restored} file(s); the pre-restore saves are in safety snapshot {}",
+                source.display(),
+                safety.as_deref().unwrap_or("(none taken)")
+            )));
         }
         let destination = save_root.join(&file.name);
         if let Some(parent) = destination.parent()

@@ -2552,8 +2552,8 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
             return Ok(());
         }
         "prune" => {
-            prune_save_snapshots(&policy)?;
-            println!("pruned: {}", policy.backup_dir.display());
+            prune_save_snapshots(&policy, &profile)?;
+            println!("pruned profile {profile}: {}", policy.backup_dir.display());
             return Ok(());
         }
         "policy" => {

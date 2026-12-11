@@ -644,6 +644,20 @@ pub(crate) fn snapshot_saves(
     reason: &str,
 ) -> Result<Option<SaveSnapshot>, AppError>
 {
+    return snapshot_saves_keeping(game_root, profile_name, policy, reason, None);
+}
+
+/// [`snapshot_saves`], with `keep` naming a snapshot directory the retention
+/// prune that follows must not remove: a restore reads from it after taking its
+/// pre-restore safety snapshot.
+pub(crate) fn snapshot_saves_keeping(
+    game_root: &Path,
+    profile_name: &str,
+    policy: &ResolvedSavePolicy,
+    reason: &str,
+    keep: Option<&Path>,
+) -> Result<Option<SaveSnapshot>, AppError>
+{
     if policy.mode == SaveBackupMode::Off
     {
         return Ok(None);
@@ -739,7 +753,7 @@ pub(crate) fn snapshot_saves(
             "bytes": snapshot.total_bytes,
         }),
     )?;
-    prune_snapshots(&policy.backup_dir, policy.retention)?;
+    prune_snapshots(&policy.backup_dir, profile_name, policy.retention, keep)?;
     log_info!("save snapshot: {}", directory.display());
     return Ok(Some(snapshot));
 }
@@ -757,33 +771,61 @@ fn write_snapshot_manifest(snapshot: &SaveSnapshot) -> Result<(), AppError>
     return Ok(());
 }
 
-pub(crate) fn prune_save_snapshots(policy: &ResolvedSavePolicy) -> Result<(), AppError>
+/// Prune `profile`'s snapshots to the policy's retention.
+pub(crate) fn prune_save_snapshots(
+    policy: &ResolvedSavePolicy,
+    profile: &str,
+) -> Result<(), AppError>
 {
-    return prune_snapshots(&policy.backup_dir, policy.retention);
+    return prune_snapshots(&policy.backup_dir, profile, policy.retention, None);
 }
 
-fn prune_snapshots(root: &Path, retention: usize) -> Result<(), AppError>
+/// Remove `profile`'s oldest snapshots beyond `retention`.
+///
+/// Retention is a profile's policy, so it counts and removes only that
+/// profile's snapshots. Only a directory holding a readable `snapshot.json`
+/// is a snapshot at all: the backup directory is user-configurable and can
+/// hold the user's own folders, and a directory whose manifest cannot be read
+/// is never presumed disposable. `keep` is excluded entirely: it is neither
+/// counted nor removed.
+fn prune_snapshots(
+    root: &Path,
+    profile: &str,
+    retention: usize,
+    keep: Option<&Path>,
+) -> Result<(), AppError>
 {
     let Ok(entries) = fs::read_dir(root) else {
         return Ok(());
     };
-    let mut snapshots: Vec<(u64, PathBuf)> = entries
+    let keep = keep.map(|path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()));
+    let mut snapshots: Vec<(u64, String, PathBuf)> = entries
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
-        .map(|entry| {
+        .filter_map(|entry| {
             let path = entry.path();
-            let manifest = path.join("snapshot.json");
-            let created = fs::read_to_string(manifest)
-                .ok()
-                .and_then(|text| serde_json::from_str::<SaveSnapshot>(&text).ok())
-                .map(|snapshot| snapshot.created_unix)
-                .unwrap_or(0);
-            return (created, path);
+            let text = fs::read_to_string(path.join("snapshot.json")).ok()?;
+            let snapshot = serde_json::from_str::<SaveSnapshot>(&text).ok()?;
+            if snapshot.profile != profile
+            {
+                return None;
+            }
+            if let Some(keep) = &keep
+            {
+                let canonical = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                if &canonical == keep
+                {
+                    return None;
+                }
+            }
+            return Some((snapshot.created_unix, snapshot.id, path));
         })
         .collect();
-    snapshots.sort_by_key(|(created, _)| *created);
+    // Oldest first; the id breaks a same-second tie so the choice does not
+    // depend on directory enumeration order.
+    snapshots.sort();
     let remove_count = snapshots.len().saturating_sub(retention);
-    for (_, path) in snapshots.into_iter().take(remove_count)
+    for (_, _, path) in snapshots.into_iter().take(remove_count)
     {
         if let Err(err) = fs::remove_dir_all(&path)
         {
@@ -1407,6 +1449,98 @@ mod tests
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
+    fn snapshot_fixture(name: &str, retention: usize) -> (PathBuf, PathBuf, ResolvedSavePolicy)
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-save-prune-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let saves = root.join("saves");
+        fs::create_dir_all(&saves).expect("create fixture");
+        fs::write(saves.join("GTASAsf1.b"), b"one").expect("write save");
+        let policy = ResolvedSavePolicy {
+            adapter: None,
+            mode: SaveBackupMode::Snapshot,
+            save_root: Some(saves.clone()),
+            backup_dir: root.join("backups"),
+            retention,
+        };
+        return (root, saves, policy);
+    }
+
+    #[test]
+    fn pruning_never_removes_a_directory_that_is_not_a_snapshot()
+    {
+        // The backup directory is user-configurable (config, environment,
+        // --save-backup-dir, a profile policy); it can hold the user's own
+        // folders, which carry no snapshot manifest.
+        let (root, _saves, policy) = snapshot_fixture("foreign", 1);
+        let own = policy.backup_dir.join("my-manual-backups");
+        fs::create_dir_all(&own).expect("create user folder");
+        fs::write(own.join("GTASAsf1.b"), b"hand copied").expect("write user file");
+
+        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+
+        assert_eq!(
+            fs::read(own.join("GTASAsf1.b")).expect("the user's folder survives pruning"),
+            b"hand copied"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn one_profiles_retention_does_not_prune_another_profiles_snapshots()
+    {
+        let (root, _saves, policy) = snapshot_fixture("profiles", 1);
+        let other = snapshot_saves(&root, "other", &policy, "test")
+            .expect("snapshot")
+            .expect("a snapshot");
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+
+        assert!(
+            PathBuf::from(&other.directory).join("snapshot.json").is_file(),
+            "profile `p` keeping one snapshot must not delete profile `other`'s only snapshot"
+        );
+        let own: Vec<_> = list_save_snapshots(&policy.backup_dir)
+            .into_iter()
+            .filter(|snapshot| snapshot.profile == "p")
+            .collect();
+        assert_eq!(own.len(), 1, "profile `p` is still pruned to its retention");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restoring_the_oldest_snapshot_at_full_retention_restores_it()
+    {
+        let (root, saves, policy) = snapshot_fixture("restore-oldest", 2);
+        let oldest = snapshot_saves(&root, "p", &policy, "test")
+            .expect("snapshot")
+            .expect("a snapshot");
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        fs::write(saves.join("GTASAsf1.b"), b"two").expect("write save");
+        snapshot_saves(&root, "p", &policy, "test").expect("snapshot").expect("a snapshot");
+        fs::write(saves.join("GTASAsf1.b"), b"live").expect("write save");
+
+        // The pre-restore safety snapshot takes retention past its limit; the
+        // snapshot being restored must not be the one pruned to make room.
+        let restored = restore_save_snapshot(&root, &policy, &oldest.id, true)
+            .expect("restore the oldest snapshot");
+        assert_eq!(restored.restored, 1, "the snapshot's file is restored");
+        assert_eq!(
+            fs::read(saves.join("GTASAsf1.b")).expect("read restored save"),
+            b"one"
+        );
+        assert!(
+            PathBuf::from(&oldest.directory).join("snapshot.json").is_file(),
+            "the snapshot the user restored from still exists"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
     #[test]
     fn an_unchanged_automatic_snapshot_is_reused()
     {
