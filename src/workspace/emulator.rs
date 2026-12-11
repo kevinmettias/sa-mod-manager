@@ -154,6 +154,11 @@ fn write_emulator_profiles(
     {
         before_game_state_write(game_root, "emulators", StateWriteKind::Routine)?;
     }
+    crate::reporting::ensure_store_replaceable::<EmulatorStore>(
+        &emulator_store_path(state_root),
+        MAX_CONTROL_FILE_BYTES,
+        "emulator profiles",
+    )?;
     let store = EmulatorStore {
         version: EMULATOR_STORE_VERSION,
         profiles: profiles.to_vec(),
@@ -398,6 +403,35 @@ mod tests
         )
         .expect_err("missing executable is refused");
         assert!(error.to_string().contains("does not exist"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn registering_an_emulator_never_replaces_a_store_it_could_not_read()
+    {
+        // An unreadable emulator store reads as empty, so registering one
+        // emulator wrote just that one over every registered emulator.
+        let root = fixture("register-unreadable");
+        let executable = root.join("emulator.exe");
+        fs::write(&executable, b"exe").expect("write executable");
+        let state = state_directory(&root);
+        fs::create_dir_all(&state).expect("create state");
+        let path = emulator_store_path(&state);
+        let damaged = "{\"version\":1,\"profiles\":[{\"id\":\"keep\",\"core_id\":\"pcsx2\"},]}";
+        fs::write(&path, damaged).expect("write damaged store");
+
+        let registered = register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: executable.display().to_string(),
+                ..Default::default()
+            },
+        );
+
+        assert!(registered.is_err(), "the registration is refused, not written over the store");
+        assert_eq!(fs::read_to_string(&path).expect("read store"), damaged);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

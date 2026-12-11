@@ -10,6 +10,33 @@ pub(crate) fn state_directory(game_root: &Path) -> PathBuf
 /// hostile and is refused before it is parsed.
 pub(crate) const MAX_CONTROL_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
+/// Refuse to replace a lenient JSON store this build cannot read. Such a
+/// store reads as empty when it cannot be parsed, so a damaged file never
+/// breaks loading; but a caller that read it, changed one entry and writes the
+/// whole store back holds none of what the file kept, and writing would
+/// silently drop all of it. A missing file is fine to create.
+pub(crate) fn ensure_store_replaceable<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    max_bytes: u64,
+    what: &str,
+) -> Result<(), AppError>
+{
+    if !path.exists()
+    {
+        return Ok(());
+    }
+    let text = read_capped(path, max_bytes)?;
+    if let Err(err) = serde_json::from_str::<T>(&text)
+    {
+        return Err(AppError::Usage(format!(
+            "{what} {} cannot be read ({err}); fix it or move it aside so saving \
+             does not overwrite what it holds",
+            path.display()
+        )));
+    }
+    return Ok(());
+}
+
 /// Read a control file (journal, manifest, config) into a string, refusing any
 /// input larger than `max_bytes`. Manager-written control files are small; a
 /// file bigger than the cap is corrupt or hostile, and reading it whole would

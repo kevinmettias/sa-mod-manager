@@ -153,7 +153,11 @@ pub(crate) fn write_mod_meta(
     {
         before_game_state_write(game_root, "mod-meta", StateWriteKind::Routine)?;
     }
-    ensure_mod_meta_replaceable(&mod_meta_path(state_root))?;
+    crate::reporting::ensure_store_replaceable::<ModMetaFile>(
+        &mod_meta_path(state_root),
+        MAX_CONTROL_FILE_BYTES,
+        "mod notes",
+    )?;
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let mods: BTreeMap<String, ModMeta> = meta
@@ -167,27 +171,6 @@ pub(crate) fn write_mod_meta(
     text.push('\n');
     let path = mod_meta_path(state_root);
     write_text_atomic(&path, &text).with_context(|| format!("write mod metadata {}", path.display()))?;
-    return Ok(());
-}
-
-/// Refuse to replace a notes file this build cannot read. Reading it gave no
-/// notes, so the caller's map lacks every mod it holds: writing would silently
-/// drop the owner's notes, categories and overrides for all of them.
-fn ensure_mod_meta_replaceable(path: &Path) -> Result<(), AppError>
-{
-    if !path.exists()
-    {
-        return Ok(());
-    }
-    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
-    if let Err(err) = serde_json::from_str::<ModMetaFile>(&text)
-    {
-        return Err(AppError::Usage(format!(
-            "mod notes {} cannot be read ({err}); fix it or move it aside \
-             so saving does not overwrite the notes in it",
-            path.display()
-        )));
-    }
     return Ok(());
 }
 

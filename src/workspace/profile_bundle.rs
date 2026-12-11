@@ -369,7 +369,7 @@ pub(crate) fn import_profile_bundle_keeping(
         .unwrap_or_default();
     if !separators.is_empty()
     {
-        write_separators(&state, &name, &separators)?;
+        super::separators::replace_separators(&state, &name, &separators)?;
     }
     if activate
     {

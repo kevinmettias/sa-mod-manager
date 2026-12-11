@@ -37,8 +37,26 @@ pub(crate) fn read_separators(state_root: &Path, profile: &str) -> Vec<Separator
     return separators;
 }
 
-/// Persist a profile's separators.
+/// Persist a profile's separators, changed from what `read_separators` gave.
+/// A file that cannot be read is refused rather than overwritten: it read as
+/// no separators, so writing would drop every one it holds.
 pub(crate) fn write_separators(
+    state_root: &Path,
+    profile: &str,
+    separators: &[Separator],
+) -> Result<(), AppError>
+{
+    crate::reporting::ensure_store_replaceable::<SeparatorsFile>(
+        &separators_path(state_root, profile),
+        MAX_CONTROL_FILE_BYTES,
+        "separators",
+    )?;
+    return replace_separators(state_root, profile, separators);
+}
+
+/// Set a profile's separators outright, whatever the file held: an imported
+/// mod order or profile bundle brings its own.
+pub(crate) fn replace_separators(
     state_root: &Path,
     profile: &str,
     separators: &[Separator],
@@ -158,6 +176,35 @@ mod tests
         let names: Vec<&str> = read.iter().map(|sep| sep.name.as_str()).collect();
         assert_eq!(names, vec!["Graphics", "Vehicles"]);
         assert_eq!(read[0].position, 0);
+        fs::remove_dir_all(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn saving_separators_never_replaces_a_file_it_could_not_read()
+    {
+        // An unreadable separators file reads as none, so adding one
+        // separator in the UI wrote just that one over every other.
+        let root = state_root("unreadable");
+        let path = separators_path(&root, "default");
+        fs::create_dir_all(path.parent().expect("separators directory"))
+            .expect("the test fixture is created before this assertion reads it");
+        let damaged = "{\"version\":1,\"separators\":[{\"id\":\"a\",\"name\":\"Keep\",\"position\":0},]}";
+        fs::write(&path, damaged).expect("the test fixture is created before this assertion reads it");
+
+        let mut separators = read_separators(&root, "default");
+        separators.push(Separator {
+            id: "b".to_string(),
+            name: "New".to_string(),
+            position: 1,
+        });
+        let saved = write_separators(&root, "default", &separators);
+
+        assert!(saved.is_err(), "the save is refused, not written over the file");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the test fixture is created before this assertion reads it"),
+            damaged
+        );
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

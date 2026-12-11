@@ -2,9 +2,10 @@ use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, Path, ProfileJson, ProfileModEntry,
     Separator, Serialize, load_profile_for_edit, log_info, read_capped, read_profile_json,
     read_separators, safe_name, set_profile_mod_order_list, state_directory, write_profile_json,
-    write_separators, write_text_atomic,
+    write_text_atomic,
 };
 use super::load_order::{match_mods, matchable_mods};
+use super::separators::replace_separators;
 
 /// One entry from a mature tool's ordered list.
 pub(crate) struct ImportListEntry
@@ -247,7 +248,7 @@ pub(crate) fn import_profile_order(
                 position,
             });
         }
-        write_separators(&state_directory(game_root), profile_name, &separators)?;
+        replace_separators(&state_directory(game_root), profile_name, &separators)?;
     }
     return Ok(ImportedOrder {
         matched,

@@ -42,6 +42,11 @@ pub(crate) fn write_modloader_overrides(
         )?;
     }
     let path = overrides_path(state_root, profile);
+    crate::reporting::ensure_store_replaceable::<ModLoaderPriorityFile>(
+        &path,
+        MAX_CONTROL_FILE_BYTES,
+        "ModLoader priority overrides",
+    )?;
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)
@@ -285,6 +290,36 @@ mod tests
         let read = read_modloader_overrides(&root, "default");
         assert_eq!(read.get("ImVehFt"), Some(&80)); // literal: allow test fixture value is the specimen under judgment
         assert_eq!(read.get("OldMod"), Some(&0));
+        fs::remove_dir_all(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn a_priority_change_never_replaces_an_overrides_file_it_could_not_read()
+    {
+        // An unreadable overrides file reads as no overrides, so changing
+        // one mod's priority wrote just that one over every other override,
+        // and the next run loaded the mods in a different order.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-mlprio-unreadable-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = overrides_path(&root, "default");
+        fs::create_dir_all(path.parent().expect("overrides directory"))
+            .expect("the test fixture is created before this assertion reads it");
+        let damaged = "{\"version\":1,\"priorities\":{\"Keep\":80,}}";
+        fs::write(&path, damaged).expect("the test fixture is created before this assertion reads it");
+
+        let mut priorities = read_modloader_overrides(&root, "default");
+        priorities.insert("New".to_string(), 10); // literal: allow test fixture value is the specimen under judgment
+        let saved = write_modloader_overrides(&root, "default", &priorities);
+
+        assert!(saved.is_err(), "the save is refused, not written over the overrides");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the test fixture is created before this assertion reads it"),
+            damaged
+        );
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

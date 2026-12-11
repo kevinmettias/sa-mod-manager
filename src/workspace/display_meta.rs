@@ -59,7 +59,11 @@ pub(crate) fn write_display_meta(
     {
         before_game_state_write(game_root, "display-meta", StateWriteKind::Routine)?;
     }
-    ensure_display_meta_replaceable(&display_meta_path(state_root))?;
+    crate::reporting::ensure_store_replaceable::<ModDisplayFile>(
+        &display_meta_path(state_root),
+        MAX_DISPLAY_META_BYTES,
+        "display metadata",
+    )?;
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let file = ModDisplayFile {
@@ -72,27 +76,6 @@ pub(crate) fn write_display_meta(
     let path = display_meta_path(state_root);
     write_text_atomic(&path, &text)
         .with_context(|| format!("write display metadata {}", path.display()))?;
-    return Ok(());
-}
-
-/// Refuse to replace a display file this build cannot read. Reading it gave
-/// no records, so the caller's map lacks every mod it holds: writing would
-/// silently drop their titles and descriptions.
-fn ensure_display_meta_replaceable(path: &Path) -> Result<(), AppError>
-{
-    if !path.exists()
-    {
-        return Ok(());
-    }
-    let text = read_capped(path, MAX_DISPLAY_META_BYTES)?;
-    if let Err(err) = serde_json::from_str::<ModDisplayFile>(&text)
-    {
-        return Err(AppError::Usage(format!(
-            "display metadata {} cannot be read ({err}); fix it or move it aside \
-             so saving does not overwrite the records in it",
-            path.display()
-        )));
-    }
     return Ok(());
 }
 

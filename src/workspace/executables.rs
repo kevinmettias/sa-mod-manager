@@ -56,6 +56,11 @@ pub(crate) fn write_executables(
     {
         before_game_state_write(game_root, "executables", StateWriteKind::Routine)?;
     }
+    crate::reporting::ensure_store_replaceable::<ExecutablesFile>(
+        &executables_path(state_root),
+        MAX_CONTROL_FILE_BYTES,
+        "run targets",
+    )?;
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let file = ExecutablesFile {
@@ -104,6 +109,33 @@ mod tests
         assert_eq!(read[0].name, "Map editor");
         assert_eq!(read[0].arg_list(), vec!["--fast", "-x"]);
         assert!(read[1].arg_list().is_empty());
+        fs::remove_dir_all(&root)
+            .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn saving_run_targets_never_replaces_a_file_it_could_not_read()
+    {
+        // An unreadable run-target list reads as empty, so adding one tool
+        // on the Play tab wrote just that one over every saved target.
+        let root = state_root("unreadable");
+        let path = executables_path(&root);
+        let damaged = "{\"version\":1,\"executables\":[{\"name\":\"Keep\",\"path\":\"a.exe\"},]}";
+        fs::write(&path, damaged).expect("the test fixture is created before this assertion reads it");
+
+        let mut executables = read_executables(&root);
+        executables.push(Executable {
+            name: "New".to_string(),
+            path: "b.exe".to_string(),
+            args: String::new(),
+        });
+        let saved = write_executables(&root, &executables);
+
+        assert!(saved.is_err(), "the save is refused, not written over the file");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the test fixture is created before this assertion reads it"),
+            damaged
+        );
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
     }

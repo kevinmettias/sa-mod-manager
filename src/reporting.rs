@@ -21,6 +21,6 @@ pub(crate) use names::{
 pub(crate) use quiet::{is_quiet, set_quiet};
 pub(crate) use report::{extract_to_staging, print_report};
 pub(crate) use state::{
-    MAX_CONTROL_FILE_BYTES, package_id, read_capped, safe_name, safe_profile_name,
-    state_directory, strip_utf8_bom,
+    MAX_CONTROL_FILE_BYTES, ensure_store_replaceable, package_id, read_capped, safe_name,
+    safe_profile_name, state_directory, strip_utf8_bom,
 };
