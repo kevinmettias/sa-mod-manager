@@ -1,5 +1,10 @@
 use crate::prelude::*;
 
+/// ModLoader's default folder priority and the lowest priority this manager
+/// will write.
+const DEFAULT_PRIORITY: i32 = 100;
+const MIN_PRIORITY: i32 = 2;
+
 /// Per-profile ModLoader priority overrides (folder name → priority), so two
 /// manager profiles can share the same mods but order them differently inside
 /// ModLoader. A priority of `0` means the mod is disabled *in ModLoader* — its
@@ -86,8 +91,8 @@ pub(crate) fn priority_limit(ini: &str) -> i32
         key: "prioritylimit",
     })
     .and_then(|value| value.parse::<i32>().ok())
-    .unwrap_or(100) // literal: allow external format or runtime boundary value means itself here
-    .max(2); // literal: allow external format or runtime boundary value means itself here;
+    .unwrap_or(DEFAULT_PRIORITY)
+    .max(MIN_PRIORITY);
 }
 
 pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
@@ -96,7 +101,7 @@ pub(crate) fn write_priority_section(write: PrioritySectionWrite<'_>) -> String
     let profile = write.profile;
     let limit = write.limit;
     let overrides = write.overrides;
-    let limit = limit.max(2); // literal: allow external format or runtime boundary value means itself here
+    let limit = limit.max(MIN_PRIORITY);
     let target = format!("Profiles.{profile}.Priority");
     // Remaining folders to place, keyed lowercase → (display name, priority).
     let mut pending: BTreeMap<String, (String, i32)> = overrides
@@ -272,6 +277,14 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the priority file under judgment is what these name.
+    const EXISTING_PRIORITY: i32 = 80;
+    const NEW_PRIORITY: i32 = 10;
+    const UPDATED_PRIORITY: i32 = 90;
+    const APPENDED_PRIORITY: i32 = 30;
+    const SAMPLE_LIMIT: i32 = 100;
+    const ANOTHER_PRIORITY: i32 = 60;
+
     #[test]
     fn overrides_round_trip()
     {
@@ -283,12 +296,12 @@ mod tests
         fs::create_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
         let mut priorities = BTreeMap::new();
-        priorities.insert("ImVehFt".to_string(), 80); // literal: allow test fixture value is the specimen under judgment
+        priorities.insert("ImVehFt".to_string(), EXISTING_PRIORITY);
         priorities.insert("OldMod".to_string(), 0);
         write_modloader_overrides(&root, "default", &priorities)
             .expect("the test fixture is created before this assertion reads it");
         let read = read_modloader_overrides(&root, "default");
-        assert_eq!(read.get("ImVehFt"), Some(&80)); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(read.get("ImVehFt"), Some(&EXISTING_PRIORITY));
         assert_eq!(read.get("OldMod"), Some(&0));
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
@@ -312,7 +325,7 @@ mod tests
         fs::write(&path, damaged).expect("the test fixture is created before this assertion reads it");
 
         let mut priorities = read_modloader_overrides(&root, "default");
-        priorities.insert("New".to_string(), 10); // literal: allow test fixture value is the specimen under judgment
+        priorities.insert("New".to_string(), NEW_PRIORITY);
         let saved = write_modloader_overrides(&root, "default", &priorities);
 
         assert!(saved.is_err(), "the save is refused, not written over the overrides");
@@ -338,15 +351,15 @@ ImVehFt=50
 HD_Roads=40
 ";
         let mut overrides = BTreeMap::new();
-        overrides.insert("ImVehFt".to_string(), 90); // update in place // literal: allow test fixture value is the specimen under judgment
-        overrides.insert("NewMod".to_string(), 30); // append // literal: allow test fixture value is the specimen under judgment
+        overrides.insert("ImVehFt".to_string(), UPDATED_PRIORITY); // update in place
+        overrides.insert("NewMod".to_string(), APPENDED_PRIORITY); // append
         overrides.insert("OldMod".to_string(), 0); // disabled (priority 0)
         let out = write_priority_section(PrioritySectionWrite {
             existing: ini,
             profile: "Default",
-            limit: 100, // literal: allow test fixture value is the specimen under judgment
+            limit: SAMPLE_LIMIT,
             overrides: &overrides,
-        }); // literal: allow test fixture value is the specimen under judgment
+        });
 
         assert!(out.contains("; comment kept"));
         assert!(out.contains("ImVehFt=90"));
@@ -362,13 +375,13 @@ HD_Roads=40
     {
         let ini = "[Folder.Config]\nProfile = Default\n";
         let mut overrides = BTreeMap::new();
-        overrides.insert("Mod".to_string(), 60); // literal: allow test fixture value is the specimen under judgment
+        overrides.insert("Mod".to_string(), ANOTHER_PRIORITY);
         let out = write_priority_section(PrioritySectionWrite {
             existing: ini,
             profile: "Default",
-            limit: 100, // literal: allow test fixture value is the specimen under judgment
+            limit: SAMPLE_LIMIT,
             overrides: &overrides,
-        }); // literal: allow test fixture value is the specimen under judgment
+        });
         assert!(out.contains("[Profiles.Default.Priority]"));
         assert!(out.contains("Mod=60"));
     }
