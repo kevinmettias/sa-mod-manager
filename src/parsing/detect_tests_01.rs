@@ -321,6 +321,25 @@ mod tests
     }
 
     #[test]
+    fn an_extract_here_wrapper_is_the_payload_not_an_extra()
+    {
+        // "Extract to GTA SA folder" contains "extra". Read as an extras
+        // option, it enclosed every candidate, so the whole mod was skipped
+        // as an unselected option and imported with no install roots.
+        assert_eq!(detect_option_group("Extract to GTA SA folder/CLEO/foo.cs"), None);
+        assert_eq!(detect_option_group("Extracted/modloader/pack/a.dff"), None);
+        assert_eq!(
+            detect_option_group("Extras/CLEO/foo.cs"),
+            Some("Extras".to_string()),
+            "an extras folder is still a choice"
+        );
+        assert_eq!(
+            detect_option_group("ExtraFiles/a.dff"),
+            Some("ExtraFiles".to_string())
+        );
+    }
+
+    #[test]
     fn a_translation_container_is_an_optional_choice()
     {
         assert_eq!(
