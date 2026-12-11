@@ -23,8 +23,10 @@ pub(crate) struct CompatRule
     pub(crate) above: Option<String>,
     #[serde(default)]
     pub(crate) below: Option<String>,
-    /// Adapter id this rule is scoped to (`gta-sa`, `gta-iv`, ...). Absent
-    /// means the rule applies to any detected game.
+    /// Adapter id this rule is scoped to (`gta-sa`, `gta-iv`, ...). Absent, a
+    /// compatibility check treats the rule as part of the SA catalog (see
+    /// `compat_rule_applies`), while a `priority_above` constraint still orders
+    /// folders on any game.
     #[serde(default)]
     pub(crate) adapter: Option<String>,
     pub(crate) severity: String,

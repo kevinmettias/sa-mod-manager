@@ -630,6 +630,24 @@ pub(crate) fn install_root_for(path: &Path) -> PathBuf
         .unwrap_or_else(|| path.to_path_buf());
 }
 
+/// Whether a compatibility-catalog rule scoped to `scope` (an adapter id, or
+/// none) is about the game `install`. A scoped rule applies to that game
+/// alone; an unscoped one belongs to the SA catalog, whose rules encode SA
+/// runtime semantics, so another game never matches one by coincidence. An
+/// install the manager cannot identify (`None`) is treated as San Andreas, the
+/// catalog's home.
+pub(crate) fn compat_rule_applies(install: Option<&GameInstall>, scope: Option<&str>) -> bool
+{
+    let adapter = install
+        .map(|install| install.adapter)
+        .unwrap_or(GameAdapterId::GtaSa);
+    return match scope
+    {
+        Some(scope) => scope.trim().eq_ignore_ascii_case(adapter.as_str()),
+        None => adapter.uses_sa_compatibility_catalog(),
+    };
+}
+
 fn install_id(adapter: GameAdapterId, root: &Path) -> String
 {
     return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));

@@ -101,27 +101,29 @@ pub(crate) struct Explanation
     pub(crate) bootstrap_matches: Vec<BootstrapCollision>,
 }
 
-/// SA-specific semantic checks driven by the bundled/user compatibility catalog.
+/// Semantic checks driven by the bundled/user compatibility catalog.
 /// A rule's `when` tokens all have to match enabled ids; `unless` tokens must not.
 pub(crate) fn check_profile_compat(
     game_root: &Path,
     profile_name: &str,
 ) -> Result<Vec<CompatFinding>, AppError>
 {
-    // The catalog encodes SA runtime semantics (ModLoader, CLEO, IMG). Another
-    // adapter must not match SA rules by coincidence.
-    let foreign_install = discover_install_at(game_root)
-        .map(|install| !install.adapter.uses_sa_compatibility_catalog())
-        .unwrap_or(false);
-    if foreign_install
-    {
-        return Ok(Vec::new());
-    }
+    return check_profile_compat_with(game_root, profile_name, super::rules::compat_rules());
+}
+
+fn check_profile_compat_with(
+    game_root: &Path,
+    profile_name: &str,
+    rules: Vec<super::rules::CompatRule>,
+) -> Result<Vec<CompatFinding>, AppError>
+{
+    let install = discover_install_at(game_root);
     let ids = profile_ids(game_root, profile_name)?;
     let mut findings = Vec::new();
-    for rule in super::rules::compat_rules()
+    for rule in rules
     {
-        if !rule_matches(&rule, &ids)
+        if !crate::game::compat_rule_applies(install.as_ref(), rule.adapter.as_deref())
+            || !rule_matches(&rule, &ids)
         {
             continue;
         }
@@ -3460,6 +3462,50 @@ mod tests
             .iter()
             .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_catalog_rule_fires_only_for_the_game_it_is_scoped_to()
+    {
+        // A rule's `adapter` scoped it nowhere: on San Andreas every rule
+        // fired, a GTA IV one included, and on any other game none did, so a
+        // user catalog could not warn about GTA IV, V or Saints Row mods.
+        let rules: Vec<super::super::rules::CompatRule> = serde_json::from_value(serde_json::json!([
+            {"id": "any", "kind": "warning", "when": ["alpha"], "severity": "warning", "message": "m"},
+            {"id": "iv", "kind": "warning", "adapter": "gta-iv", "when": ["alpha"], "severity": "warning", "message": "m"},
+            {"id": "v", "kind": "warning", "adapter": "gta-v", "when": ["alpha"], "severity": "warning", "message": "m"}
+        ]))
+        .expect("rules");
+        let fired = |executable: Option<&str>| {
+            let root = env::temp_dir().join(format!(
+                "sa-mod-manager-compat-scope-{}-{}-{}",
+                executable.unwrap_or("none"),
+                std::process::id(),
+                unix_now()
+            ));
+            let profiles = state_directory(&root).join("profiles");
+            fs::create_dir_all(&profiles).expect("create fixture");
+            if let Some(executable) = executable
+            {
+                fs::write(root.join(executable), b"exe").expect("write fixture");
+            }
+            fs::write(
+                profiles.join("p.json"),
+                r#"{"version":1,"name":"p","mods":[{"id":"alpha","enabled":true,"load_order":100,"config":"alpha/mod.json"}]}"#,
+            )
+            .expect("write fixture");
+            let mut ids: Vec<String> = check_profile_compat_with(&root, "p", rules.clone())
+                .expect("check")
+                .into_iter()
+                .map(|finding| finding.rule)
+                .collect();
+            ids.sort();
+            fs::remove_dir_all(&root).expect("remove fixture");
+            return ids;
+        };
+
+        assert_eq!(fired(None), vec!["any"], "San Andreas runs its own catalog");
+        assert_eq!(fired(Some("GTAIV.exe")), vec!["iv"]);
     }
 
     #[test]
