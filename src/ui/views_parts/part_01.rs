@@ -98,7 +98,7 @@ impl SanAndreasModUi
 
             ui.label("Profile");
             let mut changed_profile = false;
-            let selected_label = self.profile_choice_label(&self.selected_profile);
+            let selected_label = self.profile_label(&self.selected_profile);
             let choices: Vec<(String, String, Option<String>)> = self
                 .state
                 .profiles

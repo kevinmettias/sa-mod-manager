@@ -184,6 +184,9 @@ mod shim
             Err(error) => return fail(&error),
         };
         let active_profile = read_active_profile(&configuration.game_root);
+        let active_profile_label = active_profile
+            .as_deref()
+            .map(|profile| profile_display_name(&configuration.game_root, profile));
         if configuration.dry_run
         {
             print_plan(&configuration, &resolved, active_profile.as_deref());
@@ -196,7 +199,7 @@ mod shim
             {
                 match show_dialog(
                     &configuration.display_name,
-                    active_profile.as_deref(),
+                    active_profile_label.as_deref(),
                     has_pending_journal(&configuration.game_root),
                 )
                 {
@@ -449,6 +452,40 @@ mod shim
             return None;
         }
         return Some(name.to_string());
+    }
+
+    /// The active profile's owner-facing title, or its id when it has none.
+    ///
+    /// The dialog and the manager UI show the same name; the id stays the
+    /// stable key on disk and in `active-profile`.
+    fn profile_display_name(root: &Path, profile: &str) -> String
+    {
+        let Some(file) = Path::new(profile).file_name().and_then(OsStr::to_str)
+        else
+        {
+            return profile.to_string();
+        };
+        let path = root
+            .join(".sa-mod-manager")
+            .join("profiles")
+            .join(format!("{file}.json"));
+        let Some(text) = std::fs::read_to_string(path).ok()
+        else
+        {
+            return profile.to_string();
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text)
+        else
+        {
+            return profile.to_string();
+        };
+        return value
+            .get("display_name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| profile.to_string());
     }
 
     fn print_plan(
