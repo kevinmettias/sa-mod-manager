@@ -189,6 +189,213 @@ pub(crate) fn check_updates_in_profile(
     return check_updates_internal(game_root, None, Some(&members));
 }
 
+/// One provider's version and download identity.
+struct ProviderResolution
+{
+    latest: String,
+    page_url: Option<String>,
+    download_url: Option<String>,
+    download_name: Option<String>,
+    download_sha256: Option<String>,
+    download_size: Option<u64>,
+    evidence: Option<String>,
+    confidence: Option<f32>,
+}
+
+/// The outcome of asking one provider for a version.
+enum SourceLookup
+{
+    Resolved(ProviderResolution),
+    Skipped(String),
+    Failed(String),
+}
+
+
+/// Resolve a manually maintained version source.
+fn resolve_manual_source(config: &ModConfigJson, source: &ModUpdateSource) -> SourceLookup
+{
+let Some(latest) = source
+                        .manual_latest_version
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|latest| !latest.is_empty())
+                    else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: manual source has no latest version",
+                            config.id
+                        ));
+                    };
+    return SourceLookup::Resolved(ProviderResolution {
+        latest: latest.to_string(), page_url: source.page_url.clone(), download_url: None, download_name: None, download_sha256: None, download_size: None,
+        evidence: None,
+        confidence: None,
+    });
+}
+
+/// Resolve the newest matching GitHub release and asset.
+fn resolve_github_source(config: &ModConfigJson, source: &ModUpdateSource) -> SourceLookup
+{
+let owner = source
+                        .github_owner
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|owner| !owner.is_empty());
+                    let repo = source
+                        .github_repo
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|repo| !repo.is_empty());
+                    let (Some(owner), Some(repo)) = (owner, repo) else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: GitHub source needs owner/repo",
+                            config.id
+                        ));
+                    };
+                    let allow_prerelease = config
+                        .update_policy
+                        .as_ref()
+                        .map(|policy| policy.allow_prerelease)
+                        .unwrap_or(false);
+                    let prerelease = if allow_prerelease
+                    {
+                        super::update_provider::PrereleaseAllowance::Allow
+                    }
+                    else
+                    {
+                        super::update_provider::PrereleaseAllowance::StableOnly
+                    };
+                    let release = match super::update_provider::fetch_github_release_matching(
+                        owner,
+                        repo,
+                        source.tag_pattern.as_deref(),
+                        prerelease,
+                    ) {
+                        Ok(release) => release,
+                        Err(err) => {
+                            return SourceLookup::Failed(format!("{}: {err}", config.id));
+                        }
+                    };
+                    let asset = super::update_provider::select_github_asset(
+                        &release,
+                        source.asset_pattern.as_deref(),
+                    );
+    return SourceLookup::Resolved(ProviderResolution {
+        latest: release.tag.clone(), page_url: release.page_url.clone().or_else(|| source.page_url.clone()), download_url: asset.map(|asset| asset.url.clone()), download_name: asset.map(|asset| asset.name.clone()), download_sha256: asset.and_then(|asset| asset.sha256.clone()), download_size: asset.and_then(|asset| asset.size),
+        evidence: None,
+        confidence: None,
+    });
+}
+
+/// Resolve the newest Nexus release for the source.
+fn resolve_nexus_source(config: &ModConfigJson, source: &ModUpdateSource, game_root: &Path) -> SourceLookup
+{
+let Some(mod_id) = source.nexus_mod_id else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: Nexus source needs --nexus-id",
+                            config.id
+                        ));
+                    };
+                    let domain = source
+                        .nexus_game
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|domain| !domain.is_empty())
+                        .map(str::to_string)
+                        .or_else(|| {
+                            default_nexus_domain(game_root).map(str::to_string)
+                        });
+                    let Some(domain) = domain else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: Nexus game domain unknown; set --nexus-game",
+                            config.id
+                        ));
+                    };
+                    let key = super::credentials::nexus_api_key().value;
+                    let Some(key) = key else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: Nexus API key not configured; run `update auth set`",
+                            config.id
+                        ));
+                    };
+                    let release = match super::update_provider::fetch_nexus_release(
+                        &domain, mod_id, &key,
+                    ) {
+                        Ok(release) => release,
+                        Err(err) => {
+                            return SourceLookup::Failed(format!("{}: {err}", config.id));
+                        }
+                    };
+                    log_debug!(
+                        "Nexus release {} ({}) for {}; file {}; manual={}",
+                        release.version,
+                        release.name.as_deref().unwrap_or(""),
+                        config.id,
+                        release
+                            .file
+                            .as_ref()
+                            .and_then(|file| file.version.as_deref())
+                            .unwrap_or(""),
+                        release.manual
+                    );
+    return SourceLookup::Resolved(ProviderResolution {
+        latest: release.version.clone(), page_url: Some(release.page_url.clone()), download_url: release.download_url.clone(), download_name: release.file.as_ref().map(|file| file.name.clone()), download_sha256: None, download_size: release.file.as_ref().and_then(|file| file.size),
+        evidence: None,
+        confidence: None,
+    });
+}
+
+/// Resolve a version from a cached or fetched page.
+fn resolve_page_source(config: &ModConfigJson, source: &ModUpdateSource, game_root: &Path) -> SourceLookup
+{
+let Some(url) = source
+                        .page_url
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|url| !url.is_empty())
+                    else {
+                        return SourceLookup::Skipped(format!(
+                            "{}: page source needs --url",
+                            config.id
+                        ));
+                    };
+                    let cached = super::update_provider::read_page_cache(
+                        game_root,
+                        url,
+                        source.version_pattern.as_deref(),
+                    );
+                    let page = match super::update_provider::fetch_page_version(
+                        url,
+                        source.version_pattern.as_deref(),
+                        cached.as_ref(),
+                    ) {
+                        Ok(page) => page,
+                        Err(err) => {
+                            return SourceLookup::Failed(format!("{}: {err}", config.id));
+                        }
+                    };
+                    if let Err(err) = super::update_provider::write_page_cache(
+                        game_root,
+                        url,
+                        source.version_pattern.as_deref(),
+                        &page,
+                    ) {
+                        log_warn!("could not cache page source for {}: {err}", config.id);
+                    }
+                    log_debug!(
+                        "page source {} reports {} ({})",
+                        config.id,
+                        page.version,
+                        page.evidence
+                    );
+                    
+                    
+    return SourceLookup::Resolved(ProviderResolution {
+        latest: page.version, page_url: Some(url.to_string()), download_url: None, download_name: None, download_sha256: None, download_size: None,
+        evidence: Some(page.evidence.clone()),
+        confidence: Some(NAME_MATCH_CONFIDENCE),
+    });
+}
+
 fn check_updates_internal(
     game_root: &Path,
     only: Option<&str>,
@@ -289,211 +496,49 @@ fn check_updates_internal(
         }
         let mut evidence = source.evidence.clone();
         let mut confidence = source.confidence;
-        let (latest, page_url, download_url, download_name, download_sha256, download_size) =
-            match source.kind.to_ascii_lowercase().as_str()
+        let lookup = match source.kind.to_ascii_lowercase().as_str()
+        {
+            "manual" => resolve_manual_source(&config, source),
+            "github" => resolve_github_source(&config, source),
+            "nexus" => resolve_nexus_source(&config, source, game_root),
+            "page" => resolve_page_source(&config, source, game_root),
+            other =>
             {
-                "manual" => {
-                    let Some(latest) = source
-                        .manual_latest_version
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|latest| !latest.is_empty())
-                    else {
-                        report.skipped.push(format!(
-                            "{}: manual source has no latest version",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    (
-                        latest.to_string(),
-                        source.page_url.clone(),
-                        None,
-                        None,
-                        None,
-                        None,
-                    )
-                }
-                "github" => {
-                    let owner = source
-                        .github_owner
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|owner| !owner.is_empty());
-                    let repo = source
-                        .github_repo
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|repo| !repo.is_empty());
-                    let (Some(owner), Some(repo)) = (owner, repo) else {
-                        report.skipped.push(format!(
-                            "{}: GitHub source needs owner/repo",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    let allow_prerelease = config
-                        .update_policy
-                        .as_ref()
-                        .map(|policy| policy.allow_prerelease)
-                        .unwrap_or(false);
-                    let prerelease = if allow_prerelease
-                    {
-                        super::update_provider::PrereleaseAllowance::Allow
-                    }
-                    else
-                    {
-                        super::update_provider::PrereleaseAllowance::StableOnly
-                    };
-                    let release = match super::update_provider::fetch_github_release_matching(
-                        owner,
-                        repo,
-                        source.tag_pattern.as_deref(),
-                        prerelease,
-                    ) {
-                        Ok(release) => release,
-                        Err(err) => {
-                            report.errors.push(format!("{}: {err}", config.id));
-                            continue;
-                        }
-                    };
-                    let asset = super::update_provider::select_github_asset(
-                        &release,
-                        source.asset_pattern.as_deref(),
-                    );
-                    (
-                        release.tag.clone(),
-                        release.page_url.clone().or_else(|| source.page_url.clone()),
-                        asset.map(|asset| asset.url.clone()),
-                        asset.map(|asset| asset.name.clone()),
-                        asset.and_then(|asset| asset.sha256.clone()),
-                        asset.and_then(|asset| asset.size),
-                    )
-                }
-                "nexus" => {
-                    let Some(mod_id) = source.nexus_mod_id else {
-                        report.skipped.push(format!(
-                            "{}: Nexus source needs --nexus-id",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    let domain = source
-                        .nexus_game
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|domain| !domain.is_empty())
-                        .map(str::to_string)
-                        .or_else(|| {
-                            default_nexus_domain(game_root).map(str::to_string)
-                        });
-                    let Some(domain) = domain else {
-                        report.skipped.push(format!(
-                            "{}: Nexus game domain unknown; set --nexus-game",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    let key = super::credentials::nexus_api_key().value;
-                    let Some(key) = key else {
-                        report.skipped.push(format!(
-                            "{}: Nexus API key not configured; run `update auth set`",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    let release = match super::update_provider::fetch_nexus_release(
-                        &domain, mod_id, &key,
-                    ) {
-                        Ok(release) => release,
-                        Err(err) => {
-                            report.errors.push(format!("{}: {err}", config.id));
-                            continue;
-                        }
-                    };
-                    log_debug!(
-                        "Nexus release {} ({}) for {}; file {}; manual={}",
-                        release.version,
-                        release.name.as_deref().unwrap_or(""),
-                        config.id,
-                        release
-                            .file
-                            .as_ref()
-                            .and_then(|file| file.version.as_deref())
-                            .unwrap_or(""),
-                        release.manual
-                    );
-                    (
-                        release.version.clone(),
-                        Some(release.page_url.clone()),
-                        release.download_url.clone(),
-                        release.file.as_ref().map(|file| file.name.clone()),
-                        None,
-                        release.file.as_ref().and_then(|file| file.size),
-                    )
-                }
-                "page" => {
-                    let Some(url) = source
-                        .page_url
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|url| !url.is_empty())
-                    else {
-                        report.skipped.push(format!(
-                            "{}: page source needs --url",
-                            config.id
-                        ));
-                        continue;
-                    };
-                    let cached = super::update_provider::read_page_cache(
-                        game_root,
-                        url,
-                        source.version_pattern.as_deref(),
-                    );
-                    let page = match super::update_provider::fetch_page_version(
-                        url,
-                        source.version_pattern.as_deref(),
-                        cached.as_ref(),
-                    ) {
-                        Ok(page) => page,
-                        Err(err) => {
-                            report.errors.push(format!("{}: {err}", config.id));
-                            continue;
-                        }
-                    };
-                    if let Err(err) = super::update_provider::write_page_cache(
-                        game_root,
-                        url,
-                        source.version_pattern.as_deref(),
-                        &page,
-                    ) {
-                        log_warn!("could not cache page source for {}: {err}", config.id);
-                    }
-                    log_debug!(
-                        "page source {} reports {} ({})",
-                        config.id,
-                        page.version,
-                        page.evidence
-                    );
-                    evidence = Some(page.evidence.clone());
-                    confidence = Some(NAME_MATCH_CONFIDENCE);
-                    (
-                        page.version,
-                        Some(url.to_string()),
-                        None,
-                        None,
-                        None,
-                        None,
-                    )
-                }
-                other => {
-                    report.skipped.push(format!(
+report.skipped.push(format!(
                         "{}: provider `{other}` is not enabled yet",
                         config.id
                     ));
                     continue;
-                }
-            };
+            }
+        };
+        let resolution = match lookup
+        {
+            SourceLookup::Resolved(resolution) => resolution,
+            SourceLookup::Skipped(note) =>
+            {
+                report.skipped.push(note);
+                continue;
+            }
+            SourceLookup::Failed(note) =>
+            {
+                report.errors.push(note);
+                continue;
+            }
+        };
+        if let Some(page_evidence) = resolution.evidence
+        {
+            evidence = Some(page_evidence);
+        }
+        if let Some(page_confidence) = resolution.confidence
+        {
+            confidence = Some(page_confidence);
+        }
+        let latest = resolution.latest;
+        let page_url = resolution.page_url;
+        let download_url = resolution.download_url;
+        let download_name = resolution.download_name;
+        let download_sha256 = resolution.download_sha256;
+        let download_size = resolution.download_size;
         let latest = latest.as_str();
         let current = config
             .release_version
