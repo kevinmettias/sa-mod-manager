@@ -354,6 +354,68 @@ pub(crate) struct SaveSessionLock
     keep: bool,
 }
 
+/// Clear a stale session lock so the next attempt can take it; error while a
+/// live session holds it.
+fn clear_stale_session_lock(path: &Path, game_root: &Path, attempt: usize) -> Result<(), AppError>
+{
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    let record = parse_lock(&existing);
+    if lock_file_is_stale(path, &record, game_root, session_state) && attempt == 0
+    {
+        let _ = fs::remove_file(path);
+        return Ok(());
+    }
+    return Err(AppError::Usage(format!(
+        "another managed save session is active (`{}`); finish or recover it first",
+        record.session_id
+    )));
+}
+
+/// Clear a stale acquisition guard or wait out a live one; error when the
+/// attempts run out.
+fn acquire_guard_contention(path: &Path, game_root: &Path, attempt: usize) -> Result<(), AppError>
+{
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    let record = parse_lock(&existing);
+    if lock_file_is_stale(path, &record, game_root, session_state)
+    {
+        let _ = fs::remove_file(path);
+        return Ok(());
+    }
+    if attempt < ROOT_LOCK_ATTEMPTS - 1
+    {
+        std::thread::sleep(Duration::from_millis(LOCK_POLL_MS));
+        return Ok(());
+    }
+    return Err(AppError::Usage(
+        "another managed save session is acquiring save roots; retry in a moment"
+            .to_string(),
+    ));
+}
+
+/// Clear a stale per-root lock; `Ok(true)` means the caller should retry.
+fn clear_stale_root_lock(
+    path: &Path,
+    game_root: &Path,
+    root_path: &Path,
+    attempt: usize,
+) -> Result<bool, AppError>
+{
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    let record = parse_lock(&existing);
+    let session_root = record.game_root.as_deref().unwrap_or(game_root);
+    if lock_file_is_stale(path, &record, session_root, session_state) && attempt == 0
+    {
+        let _ = fs::remove_file(path);
+        return Ok(true);
+    }
+    return Err(AppError::Usage(format!(
+        "save root `{}` is in use by managed session `{}`; finish or recover it first",
+        root_path.display(),
+        record.session_id
+    )));
+}
+
 impl SaveSessionLock
 {
     pub(crate) fn acquire(game_root: &Path, session_id: &str) -> Result<Self, AppError>
@@ -371,18 +433,8 @@ impl SaveSessionLock
                 Ok(true) => return Ok(SaveSessionLock { path, keep: false }),
                 Ok(false) =>
                 {
-                    let existing = fs::read_to_string(&path).unwrap_or_default();
-                    let record = parse_lock(&existing);
-                    if lock_file_is_stale(&path, &record, game_root, session_state)
-                        && attempt == 0
-                    {
-                        let _ = fs::remove_file(&path);
-                        continue;
-                    }
-                    return Err(AppError::Usage(format!(
-                        "another managed save session is active (`{}`); finish or recover it first",
-                        record.session_id
-                    )));
+                    clear_stale_session_lock(&path, game_root, attempt)?;
+                    continue;
                 }
                 Err(err) =>
                 {
@@ -475,22 +527,8 @@ fn acquire_root_guard(
             Ok(true) => return Ok(RootAcquireGuard { path }),
             Ok(false) =>
             {
-                let existing = fs::read_to_string(&path).unwrap_or_default();
-                let record = parse_lock(&existing);
-                if lock_file_is_stale(&path, &record, game_root, session_state)
-                {
-                    let _ = fs::remove_file(&path);
-                    continue;
-                }
-                if attempt < ROOT_LOCK_ATTEMPTS - 1
-                {
-                    std::thread::sleep(Duration::from_millis(LOCK_POLL_MS));
-                    continue;
-                }
-                return Err(AppError::Usage(
-                    "another managed save session is acquiring save roots; retry in a moment"
-                        .to_string(),
-                ));
+                acquire_guard_contention(&path, game_root, attempt)?;
+                continue;
             }
             Err(err) =>
             {
@@ -538,19 +576,8 @@ fn acquire_lock_file(acquire: LockAcquire<'_>, attempt: usize) -> Result<bool, A
         Ok(true) => return Ok(true),
         Ok(false) =>
         {
-            let existing = fs::read_to_string(path).unwrap_or_default();
-            let record = parse_lock(&existing);
-            let session_root = record.game_root.as_deref().unwrap_or(game_root);
-            if lock_file_is_stale(path, &record, session_root, session_state) && attempt == 0
-            {
-                let _ = fs::remove_file(path);
-                return Ok(false);
-            }
-            return Err(AppError::Usage(format!(
-                "save root `{}` is in use by managed session `{}`; finish or recover it first",
-                root_path.display(),
-                record.session_id
-            )));
+            let _cleared = clear_stale_root_lock(path, game_root, root_path, attempt)?;
+            return Ok(false);
         }
         Err(err) =>
         {
@@ -1127,19 +1154,18 @@ pub(crate) fn begin_save_session(
                     captured.id
                 ));
             }
-            Err(err) =>
+                        Err(err) =>
             {
-                lock.keep();
-                root_locks.keep();
-                session.transition(SessionState::RestoreFailed)?;
-                session
-                    .notes
-                    .push(format!("could not preserve external changes: {err}"));
-                write_session(game_root, &session)?;
-                return Err(AppError::Tool(format!(
-                    "external changes could not be preserved; session {session_id} was left for recovery: {err}"
-                )));
+                return record_external_capture_failure(
+                    game_root,
+                    &session_id,
+                    &mut session,
+                    lock,
+                    root_locks,
+                    err,
+                );
             }
+
         }
     }
 
@@ -1154,31 +1180,68 @@ pub(crate) fn begin_save_session(
     );
     match materialized
     {
-        Ok(files) =>
-        {
-            session.transition(SessionState::Materialized)?;
-            session.updated_unix = unix_now();
-            session
-                .notes
-                .push(format!("materialized {} file(s)", files));
-            write_session(game_root, &session)?;
-            drop(lock);
-            root_locks.keep();
-            return Ok(session);
-        }
-        Err(err) =>
-        {
-            lock.keep();
-            root_locks.keep();
-            session
-                .notes
-                .push(format!("materialize failed: {err}"));
-            write_session(game_root, &session)?;
-            return Err(AppError::Tool(format!(
-                "the save set could not be materialized; session {session_id} was left for recovery: {err}"
-            )));
-        }
+                        Ok(files) => return finish_materialization(
+                    game_root, &session_id, session, lock, root_locks, files,
+                ),
+
+                        Err(err) => return record_materialize_failure(
+                    game_root, &session_id, session, lock, root_locks, err,
+                ),
+
     }
+}
+
+/// Keep the locks and leave the session recoverable when pre-session live
+/// changes cannot be captured.
+fn record_external_capture_failure(
+    game_root: &Path,
+    session_id: &str,
+    session: &mut SaveSession,
+    lock: SaveSessionLock,
+    root_locks: SaveRootLocks,
+    err: AppError,
+) -> Result<SaveSession, AppError>
+{
+    lock.keep();
+    root_locks.keep();
+    session.transition(SessionState::RestoreFailed)?;
+    session
+        .notes
+        .push(format!("could not preserve external changes: {err}"));
+    write_session(game_root, session)?;
+    return Err(AppError::Tool(format!(
+        "external changes could not be preserved; session {session_id} was left for recovery: {err}"
+    )));
+}
+
+/// Keep the locks and leave the session recoverable when materialization fails.
+fn record_materialize_failure(game_root: &Path, session_id: &str, mut session: SaveSession, lock: SaveSessionLock, root_locks: SaveRootLocks, err: AppError) -> Result<SaveSession, AppError>
+{
+    lock.keep();
+    root_locks.keep();
+    session
+        .notes
+        .push(format!("materialize failed: {err}"));
+    write_session(game_root, &session)?;
+    return Err(AppError::Tool(format!(
+        "the save set could not be materialized; session {session_id} was left for recovery: {err}"
+    )));
+
+}
+
+/// Record a materialized session and hand back its state.
+fn finish_materialization(game_root: &Path, _session_id: &str, mut session: SaveSession, lock: SaveSessionLock, root_locks: SaveRootLocks, files: usize) -> Result<SaveSession, AppError>
+{
+    session.transition(SessionState::Materialized)?;
+    session.updated_unix = unix_now();
+    session
+        .notes
+        .push(format!("materialized {} file(s)", files));
+    write_session(game_root, &session)?;
+    drop(lock);
+    root_locks.keep();
+    return Ok(session);
+
 }
 
 /// The two results of a managed run, reported separately so a failed launch is
