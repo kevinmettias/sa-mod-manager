@@ -807,6 +807,16 @@ fn write_profile_mod_start(
     return Ok(());
 }
 
+/// Whether a run deploys a profile-enabled mod with this config: one marked
+/// `needs-review`, or disabled in its own mod.json, is skipped (see
+/// [`apply_profile_mod_for_run`]). Preflight, the conflict index and the
+/// dependency checks reason about the same set, so a mod the run skips never
+/// satisfies another's requirement or wins a file it does not copy.
+pub(crate) fn mod_config_deploys(config: &ModConfigJson) -> bool
+{
+    return config.enabled && config.review.as_deref() != Some("needs-review");
+}
+
 fn apply_profile_mod_for_run(
     entry: &ProfileModEntry,
     game_root: &Path,

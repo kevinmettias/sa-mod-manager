@@ -87,10 +87,18 @@ pub(crate) fn preflight_profile_verified(
         .join("profiles")
         .join(format!("{profile_name}.json"));
     let profile = read_profile_json(&path)?;
+    // The mods a run actually deploys: profile-enabled with a readable mod.json
+    // that is itself enabled and not needs-review. A mod the run skips must
+    // not satisfy another's requirement or count as a conflict.
     let enabled_ids: BTreeSet<String> = profile
         .mods
         .iter()
         .filter(|entry| entry.enabled)
+        .filter(|entry| {
+            read_mod_config_json(&entry.config)
+                .map(|config| crate::planning::mod_config_deploys(&config))
+                .unwrap_or(false)
+        })
         .map(|entry| entry.id.clone())
         .collect();
     // A winner override suppresses every other mod's copy of the destination. If
@@ -163,6 +171,16 @@ pub(crate) fn preflight_profile_verified(
             ));
             continue;
         };
+        // The run skips a mod disabled in its own mod.json; nothing else about
+        // it affects the run.
+        if !config.enabled
+        {
+            outcome.warnings.push(format!(
+                "{} is enabled in this profile but disabled in its mod.json; this run skips it",
+                config.id
+            ));
+            continue;
+        }
         if let Some(refresh) = &game_version
         {
             let evaluation =
@@ -190,17 +208,24 @@ pub(crate) fn preflight_profile_verified(
             && config.review.as_deref() != Some("approved")
         {
             outcome.blockers.push(format!(
-                "{} is a {} package awaiting review; this run will skip it until you run `review <id> approved` after checking its install roots",
+                "{} is a {} package awaiting review; approve it with `review <id> approved` after checking its install roots",
                 config.id, shape
             ));
             review_blocked = true;
         }
-        if !review_blocked && config.review.as_deref() == Some("needs-review")
+        let needs_review = config.review.as_deref() == Some("needs-review");
+        if !review_blocked && needs_review
         {
             outcome.blockers.push(format!(
                 "{} is marked needs-review in mod.json",
                 config.id
             ));
+        }
+        // Even forced, a run skips a needs-review mod: its own requirements,
+        // conflicts and library drift do not affect this run.
+        if needs_review
+        {
+            continue;
         }
         if let Some(drift) = super::integrity::verify_library(game_root, &config, verify_tree)?
             && drift.is_drifted()
@@ -1191,6 +1216,64 @@ mod tests
             .warnings
             .iter()
             .any(|line| line.contains("shared by more than one mod") && line.contains("same.cs")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn preflight_reasons_about_the_mods_the_run_actually_deploys()
+    {
+        // The run skips a mod whose own mod.json is disabled. Preflight and
+        // the conflict index counted it anyway: it satisfied another mod's
+        // `requires` (that mod then ran without its dependency) and was
+        // reported as sharing a file it never copies.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-preflight-deployed-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        let profiles = state.join("profiles");
+        fs::create_dir_all(&profiles).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let mut configs = Vec::new();
+        for (id, enabled, requires) in [("a", true, r#"["b"]"#), ("b", false, "[]")]
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("files")).expect("create fixture");
+            fs::write(source.join("files").join("same.cs"), id.as_bytes()).expect("write fixture");
+            let config_path = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config_path.parent().expect("parent")).expect("create fixture");
+            fs::write(
+                &config_path,
+                format!(
+                    r#"{{"version":1,"id":"{id}","package":"x","source_root":"{}","enabled":{enabled},"requires":{requires},"install_roots":[{{"source":"files","target":"CLEO","kind":"cleo","enabled":true,"optional":false}}]}}"#,
+                    source.display().to_string().replace('\\', "\\\\")
+                ),
+            )
+            .expect("write fixture");
+            configs.push(config_path);
+        }
+        fs::write(
+            profiles.join("p.json"),
+            format!(
+                r#"{{"version":1,"name":"p","mods":[{{"id":"a","enabled":true,"load_order":100,"config":"{}"}},{{"id":"b","enabled":true,"load_order":200,"config":"{}"}}]}}"#,
+                configs[0].display().to_string().replace('\\', "\\\\"),
+                configs[1].display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .expect("write fixture");
+
+        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        assert!(
+            outcome.blockers.iter().any(|line| line.contains("a requires `b`")),
+            "b never deploys, so a's requirement is unmet: {:?}",
+            outcome.blockers
+        );
+        assert!(
+            !outcome.warnings.iter().any(|line| line.contains("shared by more than one mod")),
+            "only a copies same.cs: {:?}",
+            outcome.warnings
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

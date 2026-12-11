@@ -3927,10 +3927,17 @@ fn profile_ids(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>,
         .join("profiles")
         .join(format!("{profile_name}.json"));
     let profile = read_profile_json(&path)?;
+    // The mods a run deploys; an unreadable mod.json is kept (preflight
+    // reports it separately), one the run skips is not.
     return Ok(profile
         .mods
         .iter()
         .filter(|entry| entry.enabled)
+        .filter(|entry| {
+            read_mod_config_json(&entry.config)
+                .map(|config| crate::planning::mod_config_deploys(&config))
+                .unwrap_or(true)
+        })
         .map(|entry| entry.id.clone())
         .collect());
 }
@@ -3951,6 +3958,11 @@ fn indexed_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>,
     for entry in profile.mods
     {
         let config = read_mod_config_json(&entry.config)?;
+        // A mod the run skips copies nothing: it is no provider and no winner.
+        if !crate::planning::mod_config_deploys(&config)
+        {
+            continue;
+        }
         let roots = effective_install_roots(&config.install_roots, &entry.root_overrides);
         let source_root = config
             .source_root

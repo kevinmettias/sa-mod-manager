@@ -99,10 +99,17 @@ pub(crate) fn collect_declared_requirements(
 ) -> Result<Vec<DeclaredRequirement>, AppError>
 {
     let profile = load_profile_for_edit(game_root, profile_name)?;
+    // A mod the run skips (disabled in its mod.json, or needs-review) supplies
+    // nothing to the run, so it does not satisfy a declared requirement.
     let enabled: BTreeSet<String> = profile
         .mods
         .iter()
         .filter(|entry| entry.enabled)
+        .filter(|entry| {
+            read_mod_config_json(&entry.config)
+                .map(|config| crate::planning::mod_config_deploys(&config))
+                .unwrap_or(true)
+        })
         .map(|entry| entry.id.clone())
         .collect();
     let library = library_configs(game_root);
