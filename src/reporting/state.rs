@@ -1,6 +1,7 @@
 ﻿use crate::prelude::*;
 
 /// A UTF-8 byte-order mark opens a text control file.
+#[cfg(test)]
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
 pub(crate) fn state_directory(game_root: &Path) -> PathBuf
