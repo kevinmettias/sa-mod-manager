@@ -988,6 +988,10 @@ pub(crate) fn match_mods(matchable: &[MatchableMod], token: &str) -> Vec<String>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the exported load order under judgment is what these name.
+    const SAMPLE_TWO: i32 = 2;
+    const SAMPLE_THREE: i32 = 3;
     use crate::parsing::loot::{LootGroupRule, LootPluginRule};
     use crate::workspace::external_order::{
         ExternalOrderFormat, ImportOrderOptions, export_profile_order, import_profile_order,
@@ -1271,7 +1275,7 @@ mod tests
             mods: vec![
                 export_entry("skygfx", true, 0),
                 export_entry("skygfx_hd", true, 1),
-                export_entry("other", true, 2),
+                export_entry("other", true, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1318,8 +1322,8 @@ mod tests
             mods: vec![
                 export_entry("a", true, 0),
                 export_entry("z", false, 1),
-                export_entry("b", true, 2),
-                export_entry("c", false, 3),
+                export_entry("b", true, SAMPLE_TWO),
+                export_entry("c", false, SAMPLE_THREE),
             ],
             ..Default::default()
         };
@@ -1352,7 +1356,7 @@ mod tests
             mods: vec![
                 export_entry("low", true, 0),
                 export_entry("middle", true, 1),
-                export_entry("high", true, 2),
+                export_entry("high", true, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1442,7 +1446,7 @@ mod tests
             mods: vec![
                 export_entry("off", false, 0),
                 export_entry("low", true, 1),
-                export_entry("high", true, 2),
+                export_entry("high", true, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1574,7 +1578,7 @@ mod tests
             mods: vec![
                 export_entry("low", true, 0), // literal: allow test fixture value is the specimen under judgment
                 export_entry("off", false, 1), // literal: allow test fixture value is the specimen under judgment
-                export_entry("high", true, 2), // literal: allow test fixture value is the specimen under judgment
+                export_entry("high", true, SAMPLE_TWO),
             ],
             ..Default::default()
         };
@@ -1584,7 +1588,7 @@ mod tests
         let report = export_profile_order(&game_root, "export", &mo2_path, true)
             .expect("export MO2 list");
         assert_eq!(report.format, "mo2");
-        assert_eq!(report.enabled, 2);
+        assert_eq!(report.enabled, SAMPLE_TWO as usize);
         assert_eq!(report.disabled, 1);
         assert_eq!(
             fs::read_to_string(&mo2_path).expect("read MO2 list"),

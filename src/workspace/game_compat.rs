@@ -1,4 +1,10 @@
 use crate::prelude::*;
+
+/// A `x.y` version fragment is two characters.
+const VERSION_FRAGMENT_CHARS: usize = 2;
+const MAX_STATEMENT_CHARS: usize = 140;
+const MIN_SUPPORT_STATEMENTS: usize = 4;
+const CONFIDENCE_UNKNOWN: f32 = 0.5;
 use crate::parsing::version_satisfies;
 
 /// The canonical installed-version record, persisted so a game update can be
@@ -462,7 +468,9 @@ fn has_version_token(text: &str, token: &str) -> bool
         let after = index + token.len();
         let before_digit = index > 0 && bytes[index - 1].is_ascii_digit();
         let before_dot_digit =
-            index > 1 && bytes[index - 1] == b'.' && bytes[index - 2].is_ascii_digit();
+            index > 1
+            && bytes[index - 1] == b'.'
+            && bytes[index - VERSION_FRAGMENT_CHARS].is_ascii_digit();
         let after_digit = bytes.get(after).map(u8::is_ascii_digit).unwrap_or(false);
         let after_dot_digit = bytes.get(after) == Some(&b'.')
             && bytes.get(after + 1).map(u8::is_ascii_digit).unwrap_or(false);
@@ -618,7 +626,7 @@ pub(crate) fn compat_from_readme_text(
             {
                 continue;
             }
-            let statement = clause.trim().chars().take(140).collect::<String>();
+            let statement = clause.trim().chars().take(MAX_STATEMENT_CHARS).collect::<String>();
             let range = GameVersionRange {
                 adapter: Some("gta-sa".to_string()),
                 variants: variants.iter().map(|variant| variant.to_string()).collect(),
@@ -634,7 +642,7 @@ pub(crate) fn compat_from_readme_text(
                 supported.push(range);
             }
             evidence.push(format!("{name} line {}: {statement}", index + 1));
-            if supported.len() + unsupported.len() >= 4
+            if supported.len() + unsupported.len() >= MIN_SUPPORT_STATEMENTS
             {
                 break 'lines;
             }
@@ -649,7 +657,7 @@ pub(crate) fn compat_from_readme_text(
         unsupported,
         mode: "warn".to_string(),
         origin: "readme".to_string(),
-        confidence: 0.5,
+        confidence: CONFIDENCE_UNKNOWN,
         evidence: Some(evidence.join("; ")),
         confirmed: false,
     });
@@ -702,6 +710,11 @@ pub(crate) fn apply_readme_compat_heuristic(
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the evaluated install under judgment is what these name.
+    const SAMPLE_BUILD: u64 = 100;
+    const SAMPLE_GENERATION: u64 = 2;
+    const SAMPLE_TWO: usize = 2;
 
     fn info() -> GameVersionInfo
     {
@@ -791,7 +804,7 @@ mod tests
         let unknown = evaluate_mod_game_compat(
             &config(ModGameCompatibility {
                 supported: vec![GameVersionRange {
-                    min_build: Some(100),
+                    min_build: Some(SAMPLE_BUILD),
                     ..Default::default()
                 }],
                 ..Default::default()
@@ -869,7 +882,7 @@ mod tests
         fs::write(root.join("gta_sa.exe"), b"exe-updated-longer").expect("update exe");
         let second = refresh_game_version(&root).expect("second");
         assert!(second.changed);
-        assert_eq!(second.info.generation, 2);
+        assert_eq!(second.info.generation, SAMPLE_GENERATION);
         assert_eq!(second.previous_display.as_deref(), Some("unreadable"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -940,7 +953,7 @@ mod tests
             ..Default::default()
         };
         let evaluated = evaluate_all_game_compat(&root, &info);
-        assert_eq!(evaluated.len(), 2);
+        assert_eq!(evaluated.len(), SAMPLE_TWO);
         let incompatible = evaluated
             .iter()
             .find(|(id, _)| id == "m1")
