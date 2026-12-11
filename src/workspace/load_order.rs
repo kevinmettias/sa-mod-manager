@@ -643,11 +643,10 @@ fn add_mod_config_constraints(
                     evidence: config_path.display().to_string(),
                     source: LOAD_ORDER_CONSTRAINT_MOD_CONFIG.to_string(),
                 };
-                reports.push(report_for_constraint(&constraint, if before == &entry.id {
-                    LOAD_ORDER_STATUS_SAME_MOD
-                } else {
-                    ""
-                }));
+                reports.push(report_for_constraint(
+                    &constraint,
+                    constraint_status(before, &entry.id),
+                ));
                 constraints.push(constraint);
             }
             if matched.is_empty()
@@ -682,6 +681,16 @@ fn add_mod_config_constraints(
             },
         );
     }
+}
+
+/// The report status for a constraint whose two sides name the same mod.
+fn constraint_status(before: &str, after: &str) -> &'static str
+{
+    if before == after
+    {
+        return LOAD_ORDER_STATUS_SAME_MOD;
+    }
+    return "";
 }
 
 struct ReadmeOrderContext<'a>
