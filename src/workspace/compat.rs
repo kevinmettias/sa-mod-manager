@@ -202,35 +202,9 @@ fn check_profile_compat_with(
                 }
             }
             "priority_above" => {
-                let Some(above) = rule.above.as_deref() else {
-                    continue;
-                };
-                let Some(below) = rule.below.as_deref() else {
-                    continue;
-                };
-                if let Some(priorities) =
-                    crate::planning::read_modloader_priorities_for_profile(game_root, profile_name)
+                if let Some(evidence) = priority_order_evidence(&rule, game_root, profile_name)
                 {
-                    let above_priority = priorities
-                        .by_folder
-                        .iter()
-                        .find(|(folder, _)| folder.to_ascii_lowercase().contains(above))
-                        .map(|(_, value)| *value);
-                    let below_priority = priorities
-                        .by_folder
-                        .iter()
-                        .find(|(folder, _)| folder.to_ascii_lowercase().contains(below))
-                        .map(|(_, value)| *value);
-                    if let (Some(above_priority), Some(below_priority)) =
-                        (above_priority, below_priority)
-                        && above_priority <= below_priority
-                    {
-                        let mut evidence = rule.evidence.clone();
-                        evidence.push(format!(
-                            "{above}={above_priority}, {below}={below_priority}"
-                        ));
-                        findings.push(rule_finding(&rule, evidence));
-                    }
+                    findings.push(rule_finding(&rule, evidence));
                 }
             }
             _ => {}
@@ -1124,6 +1098,101 @@ pub(crate) struct BootstrapCollision
     pub(crate) chosen: Option<String>,
 }
 
+/// The evidence for a `priority_above` rule violated by the current priorities.
+fn priority_order_evidence(
+    rule: &super::rules::CompatRule,
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<Vec<String>>
+{
+    let above = rule.above.as_deref()?;
+    let below = rule.below.as_deref()?;
+    let priorities =
+        crate::planning::read_modloader_priorities_for_profile(game_root, profile_name)?;
+    let above_priority = priorities
+        .by_folder
+        .iter()
+        .find(|(folder, _)| folder.to_ascii_lowercase().contains(above))
+        .map(|(_, value)| *value);
+    let below_priority = priorities
+        .by_folder
+        .iter()
+        .find(|(folder, _)| folder.to_ascii_lowercase().contains(below))
+        .map(|(_, value)| *value);
+    let (Some(above_priority), Some(below_priority)) = (above_priority, below_priority)
+    else
+    {
+        return None;
+    };
+    if above_priority > below_priority
+    {
+        return None;
+    }
+    let mut evidence = rule.evidence.clone();
+    evidence.push(format!("{above}={above_priority}, {below}={below_priority}"));
+    return Some(evidence);
+}
+
+/// The bootstrap file targets one indexed mod provides.
+fn indexed_bootstrap_targets(indexed: &crate::planning::IndexedMod) -> Vec<String>
+{
+    let mut targets = Vec::new();
+    for root in &indexed.roots
+    {
+        if !root.kind.eq_ignore_ascii_case("bootstrap")
+        {
+            continue;
+        }
+        let Ok(relative) = path_from_package_root(&root.source) else {
+            continue;
+        };
+        let source = indexed.source_root.join(&relative);
+        let Ok(files) = collect_files_recursive(&source) else {
+            continue;
+        };
+        for file in files
+        {
+            let Ok(relative_file) = file.strip_prefix(&source) else {
+                continue;
+            };
+            let name = if relative_file.as_os_str().is_empty()
+            {
+                file.file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or_default()
+                    .to_string()
+            }
+            else
+            {
+                relative_file.to_string_lossy().replace('\\', "/")
+            };
+            targets.push(bootstrap_target_path(&root.target, &name));
+        }
+    }
+    return targets;
+}
+
+/// What an OpenIV payload yields for the step-target report.
+enum OivPayloadTargets
+{
+    Found(Vec<String>),
+    Unreadable,
+}
+
+fn oiv_payload_targets(package: &Path) -> OivPayloadTargets
+{
+    let Ok(summary) = inspect_oiv_package(package) else {
+        return OivPayloadTargets::Unreadable;
+    };
+    return OivPayloadTargets::Found(
+        summary
+            .targets
+            .iter()
+            .map(|target| oiv_target_label(&target.archive, &target.destination))
+            .collect(),
+    );
+}
+
 /// Every bootstrap file provided by more than one enabled mod, keyed
 /// case-insensitively because Windows resolves both spellings to one file.
 pub(crate) fn collect_bootstrap_collisions(
@@ -1135,42 +1204,7 @@ pub(crate) fn collect_bootstrap_collisions(
     let mut per_mod: Vec<(String, Vec<String>)> = Vec::new();
     for indexed in &mods
     {
-        let mut targets = Vec::new();
-        for root in &indexed.roots
-        {
-            if !root.kind.eq_ignore_ascii_case("bootstrap")
-            {
-                continue;
-            }
-            let Ok(relative) = path_from_package_root(&root.source) else {
-                continue;
-            };
-            let source = indexed.source_root.join(&relative);
-            let Ok(files) = collect_files_recursive(&source)
-            else
-            {
-                continue;
-            };
-            for file in files
-            {
-                let Ok(relative_file) = file.strip_prefix(&source) else {
-                    continue;
-                };
-                let name = if relative_file.as_os_str().is_empty()
-                {
-                    file.file_name()
-                        .and_then(|name| name.to_str())
-                        .unwrap_or_default()
-                        .to_string()
-                }
-                else
-                {
-                    relative_file.to_string_lossy().replace('\\', "/")
-                };
-                targets.push(bootstrap_target_path(&root.target, &name));
-            }
-        }
-        per_mod.push((indexed.id.clone(), targets));
+        per_mod.push((indexed.id.clone(), indexed_bootstrap_targets(indexed)));
     }
     let mut collisions = bootstrap_collisions_from(&per_mod);
     let profile_path = state_directory(game_root)
@@ -1513,16 +1547,12 @@ fn collect_step_targets(
                 continue;
             };
             let package = source_root.join(&payload.path);
-            match inspect_oiv_package(&package)
+            match oiv_payload_targets(&package)
             {
-                Ok(summary) =>
-                {
-                    for target in summary.targets
-                    {
-                        targets.push(oiv_target_label(&target.archive, &target.destination));
-                    }
+                OivPayloadTargets::Found(found) => targets.extend(found),
+                OivPayloadTargets::Unreadable => {
+                    unreadable.push(format!("{} ({})", payload.path, config.id));
                 }
-                Err(_) => unreadable.push(format!("{} ({})", payload.path, config.id)),
             }
         }
         per_mod.push((config.id, targets));
