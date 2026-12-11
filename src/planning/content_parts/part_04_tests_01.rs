@@ -69,6 +69,38 @@
     }
 
     #[test]
+    fn spellings_of_one_target_folder_index_as_one_target()
+    {
+        // The run resolves `./data`, `data/` and `data//` to the game's data
+        // folder, but the index kept them as written: three mods writing
+        // data/handling.cfg showed three targets and no conflict.
+        let base = env::temp_dir().join(format!(
+            "sa-mod-manager-content-spelling-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let mods: Vec<IndexedMod> = [("plain", "data"), ("dotted", "./data"), ("doubled", "data//")]
+            .into_iter()
+            .map(|(id, target)| {
+                let source_root = base.join(id);
+                write_file(&source_root.join("payload").join("handling.cfg"), id);
+                return IndexedMod {
+                    id: id.to_string(),
+                    source_root,
+                    roots: vec![install_root_fixture(TestInstallRoot { source: "payload", target, kind: "direct" })],
+                };
+            })
+            .collect();
+
+        let index = build_content_index(&mods);
+
+        assert_eq!(index.entries.len(), 1, "{:?}", index.entries);
+        assert_eq!(index.entries[0].target, "data/handling.cfg");
+        assert_eq!(index.entries[0].providers.len(), 3);
+        fs::remove_dir_all(&base).expect("remove fixture");
+    }
+
+    #[test]
     fn later_mod_wins_a_conflicting_target_and_is_flagged()
     {
         let base = env::temp_dir().join(format!(

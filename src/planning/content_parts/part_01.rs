@@ -492,8 +492,13 @@ fn target_path_for(source_abs: &Path, file: &Path, target_root: &str) -> Option<
     {
         relative.to_string_lossy().replace('\\', "/")
     };
-    let base = normalize_path(target_root);
-    let combined = if base.is_empty() || base == "."
+    // Resolve the target folder the way a run does, so `./data` and `data`
+    // are one folder; a target the run refuses (`..`, a drive) places nothing.
+    let base = path_from_package_root(target_root)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
+    let combined = if base.is_empty()
     {
         relative_str
     }
