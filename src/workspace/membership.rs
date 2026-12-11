@@ -141,9 +141,9 @@ pub(crate) fn remove_mod_from_profile_json(
     let profile_name = selection.profile_name;
     let mod_id = selection.mod_id;
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    let before = profile.mods.len();
+    let removed_slots = super::separators::shown_slots(&profile.mods, |entry| entry.id == mod_id);
     profile.mods.retain(|entry| entry.id != mod_id);
-    if profile.mods.len() == before
+    if removed_slots.is_empty()
     {
         return Err(AppError::Usage(format!(
             "mod `{mod_id}` is not in profile `{profile_name}`"
@@ -151,6 +151,11 @@ pub(crate) fn remove_mod_from_profile_json(
     }
     normalize_profile_mod_entries(&mut profile.mods);
     write_profile_json(game_root, &profile)?;
+    super::separators::shift_separators_after_removal(
+        &state_directory(game_root),
+        profile_name,
+        &removed_slots,
+    )?;
     println!("removed `{mod_id}` from profile `{profile_name}`");
     return Ok(());
 }

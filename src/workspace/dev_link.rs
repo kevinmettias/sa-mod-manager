@@ -502,11 +502,12 @@ pub(crate) fn unlink_dev_package(
     {
         let name = safe_name(name);
         let mut loaded = load_profile_for_edit(game_root, &name)?;
-        let before = loaded.mods.len();
+        let removed_slots = super::separators::shown_slots(&loaded.mods, |entry| entry.id == id);
         loaded.mods.retain(|entry| entry.id != id);
-        if loaded.mods.len() != before
+        if !removed_slots.is_empty()
         {
             write_profile_json(game_root, &loaded)?;
+            super::separators::shift_separators_after_removal(&state, &name, &removed_slots)?;
             profiles.push(name);
         }
     }
@@ -529,11 +530,17 @@ pub(crate) fn unlink_dev_package(
             let Ok(mut loaded) = read_profile_json(&path) else {
                 continue;
             };
-            let before = loaded.mods.len();
+            let removed_slots =
+                super::separators::shown_slots(&loaded.mods, |entry| entry.id == id);
             loaded.mods.retain(|entry| entry.id != id);
-            if loaded.mods.len() != before
+            if !removed_slots.is_empty()
             {
                 write_profile_json(game_root, &loaded)?;
+                super::separators::shift_separators_after_removal(
+                    &state,
+                    &loaded.name,
+                    &removed_slots,
+                )?;
                 profiles.push(loaded.name);
             }
         }

@@ -69,6 +69,59 @@ pub(crate) fn write_separators(
     return Ok(());
 }
 
+/// The display slots `removed` entries hold in the list a profile shows: every
+/// mod, disabled ones included, in load order (then id).
+pub(crate) fn shown_slots(
+    mods: &[ProfileModEntry],
+    removed: impl Fn(&ProfileModEntry) -> bool,
+) -> Vec<usize>
+{
+    let mut shown: Vec<&ProfileModEntry> = mods.iter().collect();
+    shown.sort_by(|left, right| {
+        left.load_order
+            .cmp(&right.load_order)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    return shown
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| removed(entry))
+        .map(|(slot, _)| slot)
+        .collect();
+}
+
+/// Keep each of a profile's separators above the same mod after the mods at
+/// `removed_slots` left its list: every removed slot above a separator moves
+/// it up one. A separator whose own mod left now sits above the next one.
+pub(crate) fn shift_separators_after_removal(
+    state_root: &Path,
+    profile: &str,
+    removed_slots: &[usize],
+) -> Result<(), AppError>
+{
+    if removed_slots.is_empty()
+    {
+        return Ok(());
+    }
+    let separators = read_separators(state_root, profile);
+    if separators.is_empty()
+    {
+        return Ok(());
+    }
+    let shifted: Vec<Separator> = separators
+        .into_iter()
+        .map(|mut separator| {
+            let above = removed_slots
+                .iter()
+                .filter(|slot| **slot < separator.position)
+                .count();
+            separator.position -= above;
+            return separator;
+        })
+        .collect();
+    return write_separators(state_root, profile, &shifted);
+}
+
 pub(crate) fn separators_path(state_root: &Path, profile: &str) -> PathBuf
 {
     return state_root

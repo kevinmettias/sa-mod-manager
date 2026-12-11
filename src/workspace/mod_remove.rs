@@ -112,19 +112,21 @@ pub(crate) fn remove_mod(
     {
         let path = profiles_dir.join(format!("{profile_name}.json"));
         let mut profile = read_profile_json(&path)?;
-        let before = profile.mods.len();
-        profile.mods.retain(|member| {
-            !(member.id == removal.id
+        let is_removed = |member: &ProfileModEntry| {
+            return member.id == removal.id
                 || member
                     .config
                     .parent()
                     .and_then(Path::file_name)
                     .and_then(OsStr::to_str)
-                    == Some(removal.id.as_str()))
-        });
-        if profile.mods.len() != before
+                    == Some(removal.id.as_str());
+        };
+        let removed_slots = super::separators::shown_slots(&profile.mods, is_removed);
+        profile.mods.retain(|member| !is_removed(member));
+        if !removed_slots.is_empty()
         {
             write_profile_json_file(&path, game_root, &profile)?;
+            super::separators::shift_separators_after_removal(&state, &profile_name, &removed_slots)?;
         }
     }
     if let Some(path) = &removal.config_dir
@@ -218,6 +220,63 @@ mod tests
         let profile = fs::read_to_string(state.join("profiles").join("keep.json"))
             .expect("read profile");
         assert!(!profile.contains("probe"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn removing_a_mod_keeps_each_separator_above_the_same_mod()
+    {
+        // A separator's position is a display slot in the profile's list.
+        // Removing a mod above it moved every later mod up a slot but left
+        // the separator's number alone, so it fell onto the next mod down.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-modremove-separators-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("create fixture");
+        let mut entries = Vec::new();
+        for (slot, id) in ["a", "b", "c", "d"].into_iter().enumerate()
+        {
+            let config = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config.parent().expect("config dir")).expect("create fixture");
+            fs::write(
+                &config,
+                format!(r#"{{"version":1,"id":"{id}","package":"x","install_roots":[]}}"#),
+            )
+            .expect("write fixture");
+            entries.push(serde_json::json!({
+                "id": id,
+                "enabled": true,
+                "load_order": slot * 100,
+                "config": config,
+            }));
+        }
+        fs::write(
+            state.join("profiles").join("keep.json"),
+            serde_json::json!({"version": 1, "name": "keep", "mods": entries}).to_string(),
+        )
+        .expect("write fixture");
+        let separator = crate::workspace::Separator {
+            id: "s1".to_string(),
+            name: "Graphics".to_string(),
+            position: 2,
+        };
+        crate::workspace::write_separators(&state, "keep", &[separator]).expect("write separators");
+
+        remove_mod(&root, "a", false).expect("remove");
+
+        let separators = crate::workspace::read_separators(&state, "keep");
+        let mut shown = read_profile_json(&state.join("profiles").join("keep.json"))
+            .expect("read profile")
+            .mods;
+        shown.sort_by(|left, right| {
+            left.load_order
+                .cmp(&right.load_order)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        assert_eq!(shown[separators[0].position].id, "c", "Graphics stays above c");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
