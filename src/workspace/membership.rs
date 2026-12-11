@@ -176,14 +176,21 @@ mod tests
 {
     use super::*;
 
+    /// Fixture load orders: the membership list under judgment is what these name.
+    const LATE_ORDER: i32 = 300;
+    const MIDDLE_ORDER: i32 = 200;
+    const EARLY_ORDER: i32 = 100;
+    const FIRST_ORDER: i32 = 50;
+    const SAMPLE_ORDER_COUNT: i32 = 2;
+
     #[test]
     fn normalize_profile_mod_entries_removes_duplicate_ids_and_sorts()
     {
         let mut entries = vec![
-            test_entry("late", 300), // literal: allow test fixture value is the specimen under judgment
-            test_entry("dup", 200), // literal: allow test fixture value is the specimen under judgment
-            test_entry("dup", 100), // literal: allow test fixture value is the specimen under judgment
-            test_entry("early", 50), // literal: allow test fixture value is the specimen under judgment
+            test_entry("late", LATE_ORDER),
+            test_entry("dup", MIDDLE_ORDER),
+            test_entry("dup", EARLY_ORDER),
+            test_entry("early", FIRST_ORDER),
         ];
 
         normalize_profile_mod_entries(&mut entries);
@@ -197,7 +204,7 @@ mod tests
             .iter()
             .map(|entry| entry.load_order)
             .collect::<Vec<_>>();
-        assert_eq!(orders, vec![50, 200, 300]); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(orders, vec![FIRST_ORDER, MIDDLE_ORDER, LATE_ORDER]);
     }
 
     #[test]
@@ -212,7 +219,7 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         let profile = ProfileJson {
             name: "vanilla".to_string(),
-            mods: vec![test_entry("a", 100), test_entry("b", 200)], // literal: allow test fixture value is the specimen under judgment
+            mods: vec![test_entry("a", EARLY_ORDER), test_entry("b", MIDDLE_ORDER)],
             ..Default::default()
         };
         write_profile_json(&game_root, &profile)
@@ -248,9 +255,9 @@ mod tests
         let profile = ProfileJson {
             name: "load".to_string(),
             mods: vec![
-                test_entry("alpha", 300), // literal: allow test fixture value is the specimen under judgment
-                test_entry("bravo", 100), // literal: allow test fixture value is the specimen under judgment
-                test_entry("charlie", 200), // literal: allow test fixture value is the specimen under judgment
+                test_entry("alpha", LATE_ORDER),
+                test_entry("bravo", EARLY_ORDER),
+                test_entry("charlie", MIDDLE_ORDER),
             ],
             ..Default::default()
         };
@@ -280,7 +287,7 @@ mod tests
             .iter()
             .map(|entry| entry.load_order)
             .collect::<Vec<_>>();
-        assert_eq!(orders, vec![0, 1, 2]); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(orders, vec![0, 1, SAMPLE_ORDER_COUNT]);
         fs::remove_dir_all(&game_root)
             .expect("the test fixture is created before this assertion reads it");
     }
