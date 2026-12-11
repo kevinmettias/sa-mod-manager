@@ -755,40 +755,71 @@ pub(crate) fn winner_provided_destinations(
             {
                 continue;
             }
-            let (Ok(source), Ok(target)) = (
-                path_from_package_root(&root.source),
-                path_from_package_root(&root.target),
-            ) else {
-                continue;
-            };
-            let source = source_root.join(source);
-            let target_root = game_root.join(target);
-            let single_file = source.is_file();
-            let files = if single_file
-            {
-                vec![source.clone()]
-            }
-            else
-            {
-                collect_files_recursive(&source).unwrap_or_default()
-            };
-            for file in files
-            {
-                if is_runtime_layer_file(&file) || is_save_file(&file, game_root)
-                {
-                    continue;
-                }
-                if should_skip_file(skip_files, &install_root_relative(&file, &source, single_file))
-                {
-                    continue;
-                }
-                let destination = install_root_destination(&file, &source, &target_root, single_file);
-                destinations.insert(winner_destination_key(&destination, game_root));
-            }
+            destinations.extend(root_winner_destinations(
+                &root,
+                WinnerRootScan {
+                    source_root: &source_root,
+                    game_root,
+                    skip_files,
+                },
+            ));
         }
         provided.insert(id, WinnerFiles::Known(destinations));
     }
     return provided;
+}
+
+/// The source and rules a winner-claim root scan reads.
+struct WinnerRootScan<'a>
+{
+    source_root: &'a Path,
+    game_root: &'a Path,
+    skip_files: &'a [String],
+}
+
+/// The destination keys one install root contributes to a winner claim.
+fn root_winner_destinations(
+    root: &ModInstallRootJson,
+    scan: WinnerRootScan<'_>,
+) -> BTreeSet<String>
+{
+    let WinnerRootScan {
+        source_root,
+        game_root,
+        skip_files,
+    } = scan;
+    let Ok(source_rel) = path_from_package_root(&root.source) else {
+        return BTreeSet::new();
+    };
+    let Ok(target_rel) = path_from_package_root(&root.target) else {
+        return BTreeSet::new();
+    };
+    let source = source_root.join(source_rel);
+    let target_root = game_root.join(target_rel);
+    let single_file = source.is_file();
+    let files = if single_file
+    {
+        vec![source.clone()]
+    }
+    else
+    {
+        collect_files_recursive(&source).unwrap_or_default()
+    };
+    let mut destinations = BTreeSet::new();
+    for file in files
+    {
+        if is_runtime_layer_file(&file) || is_save_file(&file, game_root)
+        {
+            continue;
+        }
+        if should_skip_file(skip_files, &install_root_relative(&file, &source, single_file))
+        {
+            continue;
+        }
+        let destination = install_root_destination(&file, &source, &target_root, single_file);
+        destinations.insert(winner_destination_key(&destination, game_root));
+    }
+    return destinations;
 }
 
 /// A profile's winner claims with the destinations each named winner provides.
