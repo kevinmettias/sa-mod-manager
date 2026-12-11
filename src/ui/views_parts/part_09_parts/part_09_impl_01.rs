@@ -1,0 +1,137 @@
+
+impl SanAndreasModUi
+{
+
+    /// View, compare and edit every ModLoader mod's priority for this profile,
+    /// and enable/disable them within ModLoader (priority 0). Edits persist per
+    /// profile and are written to modloader.ini via Apply. Requires a content
+    /// scan to know which mods are ModLoader mods.
+    pub(super) fn modloader_panel(&mut self, ui: &mut egui::Ui)
+    {
+        ui.heading("ModLoader Priority");
+        ui.label(
+            "Order and compare ModLoader mods for this profile. Higher priority wins file \
+             conflicts; priority 0 disables the mod in ModLoader — its files stay installed and it \
+             still shows in the in-game Mod Configuration menu. These override the load-order \
+             defaults and are applied automatically when you Play through the manager. Use Apply to \
+             also write them into your active ModLoader profile for playing outside the manager.",
+        );
+        ui.separator();
+
+        let Some(index) = &self.content.index else {
+            ui.weak("Run Analyze content (left panel) to list ModLoader mods.");
+            return;
+        };
+        let mut folders: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for entry in &index.entries
+        {
+            if entry.category == ContentCategory::ModLoader
+            {
+                if let Some(folder) = modloader_folder_of(&entry.target)
+                {
+                    folders.insert(folder);
+                }
+            }
+        }
+        if folders.is_empty()
+        {
+            ui.label("No ModLoader mods found in this profile's content.");
+            return;
+        }
+
+        let priorities = self.modloader_priorities.as_ref();
+        let mut rows: Vec<(String, i32)> = folders
+            .iter()
+            .map(|folder| {
+                let priority = self
+                    .modloader_overrides
+                    .get(folder)
+                    .copied()
+                    .or_else(|| priorities.map(|table| table.for_folder(folder)))
+                    .unwrap_or(MODLOADER_DEFAULT_PRIORITY);
+                (folder.clone(), priority)
+            })
+            .collect();
+        // Highest priority (runtime winner) first, then by name.
+        rows.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+
+        let mut set_priority: Option<(String, i32)> = None;
+        let mut apply = false;
+        ui.horizontal(|ui| {
+            if ui
+                .button("Apply to modloader.ini")
+                .on_hover_text("Write these priorities into modloader.ini's active profile")
+                .clicked()
+            {
+                apply = true;
+            }
+            let overrides = self.modloader_overrides.len();
+            if overrides > 0
+            {
+                ui.weak(format!("{overrides} override(s) set for this profile"));
+            }
+        });
+        ui.separator();
+
+        egui::Grid::new("modloader_priority_grid")
+            .striped(true)
+            .num_columns(MODLOADER_GRID_COLUMNS)
+            .min_col_width(GRID_MIN_COL_WIDTH)
+            .show(ui, |ui| {
+                ui.strong("On");
+                ui.strong("Priority");
+                ui.strong("ModLoader folder");
+                ui.end_row();
+                for (folder, priority) in &rows
+                {
+                    let mut enabled = *priority > 0;
+                    if ui
+                        .checkbox(&mut enabled, "")
+                        .on_hover_text(
+                            "Enabled in ModLoader — uncheck to set priority 0 (disabled, but still \
+                             installed and shown in the in-game menu)",
+                        )
+                        .changed()
+                    {
+                        set_priority = Some((
+                            folder.clone(),
+                            if enabled
+                            {
+                                MODLOADER_DEFAULT_PRIORITY
+                            }
+                            else
+                            {
+                                MODLOADER_MIN_PRIORITY
+                            },
+                        ));
+                    }
+                    let mut value = *priority;
+                    let response = ui.add_enabled(
+                        *priority > 0,
+                        egui::DragValue::new(&mut value)
+                            .range(MODLOADER_MIN_PRIORITY..=MODLOADER_MAX_PRIORITY)
+                            .speed(MODLOADER_PRIORITY_STEP),
+                    );
+                    if response.changed()
+                    {
+                        set_priority = Some((
+                            folder.clone(),
+                            value.clamp(MODLOADER_MIN_PRIORITY, MODLOADER_MAX_PRIORITY),
+                        ));
+                    }
+                    ui.label(folder);
+                    ui.end_row();
+                }
+            });
+
+        if let Some((folder, priority)) = set_priority
+        {
+            self.set_modloader_priority(&folder, priority);
+        }
+        if apply
+        {
+            self.apply_modloader_priorities();
+        }
+    }
+}
+

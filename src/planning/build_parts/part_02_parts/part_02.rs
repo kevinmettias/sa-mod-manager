@@ -1,0 +1,259 @@
+
+/// `child`'s path below `source` (the whole path below the package root).
+fn path_below_source(child: &str, source: &str) -> String
+{
+    let child = normalize_path(child);
+    if is_package_root(source)
+    {
+        return child;
+    }
+    let source = normalize_path(source);
+    return match child.get(..source.len())
+    {
+        Some(head) if head.eq_ignore_ascii_case(&source) => {
+            child[source.len()..].trim_start_matches('/').to_string()
+        }
+        _ => child,
+    };
+}
+
+/// Whether `small` is a selected option variant of `large`: it ships a strict
+/// subset of the larger root's relative file names (same names, same places
+/// inside their source folders) but was routed to a different destination.
+/// A ModLoader container is the usual case — `(settings)/Dense/MixSets.ini`
+/// belongs beside `MixSets/MixSets.asi`, not at the game root.
+fn is_option_overlay(
+    small_paths: &BTreeSet<String>,
+    large: &InstallOperation,
+    large_paths: &BTreeSet<String>,
+) -> bool
+{
+    if small_paths.is_empty()
+    {
+        return false;
+    }
+    if large.target_kind != TargetKind::ModLoader
+    {
+        return false;
+    }
+    if large_paths.len() <= small_paths.len()
+    {
+        return false;
+    }
+    return small_paths.is_subset(large_paths);
+}
+
+/// Whether an operation's source is one of the package's option groups (or
+/// lives inside one). The selected option is the variant, whatever its root's
+/// own optional flag says.
+fn source_is_option_group(report: &PackageReport, source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return report.option_groups.iter().any(|option| {
+        let option = normalize_path(option);
+        !option.is_empty() && (source == option || source.starts_with(&format!("{option}/")))
+    });
+}
+
+/// Route a selected option variant to the destination of the tree it variants.
+/// The operation keeps its notes and file stats; only the landing place changes.
+fn retarget_option_overlays(operations: &mut [InstallOperation], report: &PackageReport)
+{
+    let index = SourceStatsIndex::new(report);
+    let paths: Vec<BTreeSet<String>> = operations
+        .iter()
+        .map(|operation| index.relative_paths(&operation.source_root))
+        .collect();
+    let option_sources: Vec<bool> = operations
+        .iter()
+        .map(|operation| source_is_option_group(report, &operation.source_root))
+        .collect();
+    let mut changes: Vec<(usize, usize)> = Vec::new();
+    for small in 0..operations.len()
+    {
+        if !option_sources[small]
+        {
+            continue;
+        }
+        for large in 0..operations.len()
+        {
+            let same_target = operations[small].target_root == operations[large].target_root;
+            let overlay = !same_target
+                && is_option_overlay(&paths[small], &operations[large], &paths[large]);
+            if overlay
+            {
+                changes.push((small, large));
+                break;
+            }
+        }
+    }
+    for (small, large) in changes
+    {
+        operations[small].target_root = operations[large].target_root.clone();
+        operations[small].target_kind = operations[large].target_kind;
+        operations[small].notes.push(format!(
+            "overlay of `{}`: the same file names land in its ModLoader folder",
+            operations[large].source_root
+        ));
+    }
+}
+
+/// Files under the author's folder that no operation installs: the sentence
+/// still places them, while the specific roots keep their own destinations.
+struct ResidualReadmeRequest<'a>
+{
+    source: &'a str,
+    target_kind: TargetKind,
+    target_root: &'a Path,
+    notes: &'a [String],
+    optional: bool,
+}
+
+fn residual_readme_operations(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    request: ResidualReadmeRequest<'_>,
+) -> Vec<InstallOperation>
+{
+    let mut rescued = Vec::new();
+    for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+    {
+        let path = normalize_path(&entry.path);
+        if !path_is_under_folder(&path, request.source)
+            || is_documentation_file_name(file_name(&path))
+        {
+            continue;
+        }
+        let covered = operations.iter().any(|operation| {
+            let root = normalize_path(&operation.source_root);
+            return root == "." || root == path || path.starts_with(&(root.clone() + "/"));
+        });
+        if covered
+        {
+            continue;
+        }
+        let stats = context.index.stats(&path);
+        rescued.push(InstallOperation {
+            source_root: path,
+            target_kind: request.target_kind,
+            target_root: request.target_root.to_path_buf(),
+            file_count: stats.file_count,
+            total_bytes: stats.total_bytes,
+            notes: request.notes.to_vec(),
+            optional: request.optional,
+        });
+    }
+    return rescued;
+}
+
+fn is_game_directory_name(name: &str) -> bool
+{
+    const GAME_DIRECTORIES: [&str; 8] =
+        ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
+    return GAME_DIRECTORIES
+        .iter()
+        .any(|directory| directory.eq_ignore_ascii_case(name));
+}
+
+/// The game directories a package's coarse root carried but the readme did
+/// not name: when the readme refines a whole-package root into specific
+/// folders, the unmentioned `text/` (or `audio/`, …) still belongs in the game
+/// tree, mirrored under the same destination as the refined folders.
+fn remainder_game_directory_operations(
+    context: &PlanReadmeContext<'_>,
+    operations: &[InstallOperation],
+    dropped: &[usize],
+    readme_source: &str,
+) -> Vec<InstallOperation>
+{
+    let mut created = Vec::new();
+    for index in dropped
+    {
+        let coarse = &operations[*index];
+        // Only a loader sandbox mirrors unmentioned game directories; a
+        // loose-placement tree may be archive content that belongs to an
+        // external tool step.
+        if coarse.target_kind != TargetKind::ModLoader
+        {
+            continue;
+        }
+        let coarse_source = normalize_path(&coarse.source_root);
+        let mut tops: BTreeSet<String> = BTreeSet::new();
+        for entry in context.report.entries.iter().filter(|entry| !entry.is_dir)
+        {
+            let path = normalize_path(&entry.path);
+            let under_coarse = coarse_source == "."
+                || path_is_under_folder(&path, &coarse_source);
+            if !under_coarse
+            {
+                continue;
+            }
+            let relative = if coarse_source == "."
+            {
+                path.clone()
+            }
+            else
+            {
+                path.strip_prefix(&(coarse_source.clone() + "/"))
+                    .unwrap_or(&path)
+                    .to_string()
+            };
+            let Some(top) = relative.split('/').next() else
+            {
+                continue;
+            };
+            let is_root_file = relative == top;
+            let is_game_directory = is_game_directory_name(top);
+            let named_by_readme = path_is_under_folder(&path, readme_source);
+            let keep_top = is_game_directory && !named_by_readme && !is_root_file;
+            if !keep_top
+            {
+                continue;
+            }
+            tops.insert(top.to_string());
+        }
+        for top in tops
+        {
+            let source = if coarse_source == "."
+            {
+                top.clone()
+            }
+            else
+            {
+                format!("{coarse_source}/{top}")
+            };
+            let covered = operations.iter().enumerate().any(|(other_index, operation)| {
+                if dropped.contains(&other_index)
+                {
+                    return false;
+                }
+                let root = normalize_path(&operation.source_root);
+                return root == source
+                    || root == "."
+                    || source.starts_with(&(root.clone() + "/"))
+                    || root.starts_with(&(source.clone() + "/"));
+            });
+            if covered
+            {
+                continue;
+            }
+            let stats = context.index.stats(&source);
+            if stats.file_count == 0
+            {
+                continue;
+            }
+            created.push(InstallOperation {
+                source_root: source,
+                target_kind: coarse.target_kind,
+                target_root: coarse.target_root.join(&top),
+                file_count: stats.file_count,
+                total_bytes: stats.total_bytes,
+                notes: vec![
+                    "game directory beside the readme's named folders".to_string(),
+                ],
+                optional: false,
+            });
+        }
+    }
+    return created;
+}

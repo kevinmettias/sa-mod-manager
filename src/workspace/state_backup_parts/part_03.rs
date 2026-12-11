@@ -1,0 +1,342 @@
+
+fn game_root_key(game_root: &Path) -> String
+{
+    let canonical = game_root
+        .canonicalize()
+        .unwrap_or_else(|_| game_root.to_path_buf());
+    let hash = sha256_bytes(
+        canonical
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase()
+            .as_bytes(),
+    );
+    return hash
+        .trim_start_matches("sha256:")
+        .chars()
+        .take(EVIDENCE_SAMPLE_LIMIT)
+        .collect();
+}
+
+fn object_store(target: StateBackupTarget<'_>) -> super::ContentStore
+{
+    return super::ContentStore::with_hex_names(scope_root(target).join("objects"));
+}
+
+fn snapshot_directory(target: StateBackupTarget<'_>, id: &str) -> PathBuf
+{
+    return scope_root(target).join(id);
+}
+
+fn write_manifest(
+    directory: &Path,
+    manifest: &StateBackupManifest,
+) -> Result<(), AppError>
+{
+    let text = serde_json::to_string_pretty(manifest)
+        .map_err(|err| AppError::Tool(format!("serialize state backup manifest: {err}")))?;
+    write_text_atomic(&directory.join("manifest.json"), &format!("{text}\n"))?;
+    return Ok(());
+}
+
+fn read_manifest(directory: &Path) -> Result<StateBackupManifest, AppError>
+{
+    let path = directory.join("manifest.json");
+    let text = read_capped(&path, MANIFEST_MAX_BYTES)
+        .with_context(|| format!("read state backup manifest {}", path.display()))?;
+    let manifest: StateBackupManifest = serde_json::from_str(&text).map_err(|err| {
+        AppError::Usage(format!(
+            "invalid state backup manifest {}: {err}",
+            path.display()
+        ))
+    })?;
+    if manifest.version != MANIFEST_VERSION
+    {
+        return Err(AppError::Usage(format!(
+            "state backup {} uses unsupported version {}",
+            path.display(),
+            manifest.version
+        )));
+    }
+    return Ok(manifest);
+}
+
+fn latest_complete_manifest(
+    target: StateBackupTarget<'_>,
+) -> Result<Option<StateBackupManifest>, AppError>
+{
+    let mut latest: Option<StateBackupManifest> = None;
+    for entry in list_state_backups(target)?
+    {
+        if entry.in_progress || entry.error.is_some()
+        {
+            continue;
+        }
+        let snapshot_directory_value_2 = snapshot_directory(target, &entry.id);
+        if let Ok(manifest) = read_manifest(&snapshot_directory_value_2)
+            && latest.as_ref().map(|current| manifest.id > current.id).unwrap_or(true)
+        {
+            latest = Some(manifest);
+        }
+    }
+    return Ok(latest);
+}
+
+fn entry_from_manifest(manifest: &StateBackupManifest) -> StateBackupEntry
+{
+    return StateBackupEntry {
+        id: manifest.id.clone(),
+        scope: manifest.scope.clone(),
+        game_root: manifest.game_root.clone(),
+        reason: manifest.reason.clone(),
+        created_unix: manifest.created_unix,
+        trigger: manifest.trigger.clone(),
+        in_progress: manifest.in_progress,
+        files: manifest.files.len(),
+        bytes: manifest.files.iter().map(|file| file.size).sum(),
+        digest: Some(manifest.digest.clone()).filter(|digest| !digest.is_empty()),
+        error: None,
+    };
+}
+
+fn aggregate_digest(files: &[PlannedFile]) -> String
+{
+    let mut lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}|{}|{}", file.scope, file.path, file.sha256))
+        .collect();
+    lines.sort();
+    return sha256_bytes(lines.join("\n").as_bytes());
+}
+
+fn snapshot_id() -> String
+{
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let sequence = SNAPSHOT_COUNTER.fetch_add(1, Ordering::Relaxed);
+    return format!("{:020}-{}-{sequence:03}", nanos, std::process::id());
+}
+
+fn scope_key(target: StateBackupTarget<'_>) -> &'static str
+{
+    return match target
+    {
+        StateBackupTarget::Game(_) => "game",
+        StateBackupTarget::Global => "global",
+    };
+}
+
+fn game_root_string(target: StateBackupTarget<'_>) -> Option<String>
+{
+    return match target
+    {
+        StateBackupTarget::Game(game_root) => {
+            Some(game_root.display().to_string())
+        }
+        StateBackupTarget::Global => None,
+    };
+}
+
+struct RestoreGuard;
+
+impl RestoreGuard
+{
+    fn new() -> Self
+    {
+        RESTORING.store(true, Ordering::Relaxed);
+        return Self;
+    }
+}
+
+impl Drop for RestoreGuard
+{
+    fn drop(&mut self)
+    {
+        RESTORING.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Add the object hashes a backup manifest references.
+fn collect_referenced_hashes(directory: &Path, referenced: &mut BTreeSet<String>)
+{
+    let Ok(manifest) = read_manifest(directory) else {
+        return;
+    };
+    for file in manifest.files
+    {
+        referenced.insert(
+            file.sha256
+                .trim_start_matches("sha256:")
+                .to_ascii_lowercase(),
+        );
+    }
+}
+
+fn gc_objects(target: StateBackupTarget<'_>) -> Result<(), AppError>
+{
+    let root = scope_root(target);
+    let mut referenced: BTreeSet<String> = BTreeSet::new();
+    if let Ok(entries) = fs::read_dir(&root)
+    {
+        for entry in entries.flatten()
+        {
+            if !entry.path().is_dir()
+            {
+                continue;
+            }
+            collect_referenced_hashes(&entry.path(), &mut referenced);
+        }
+    }
+    let objects = root.join("objects");
+    let Ok(entries) = fs::read_dir(&objects) else {
+        return Ok(());
+    };
+    for entry in entries.flatten()
+    {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !referenced.contains(&name)
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    return Ok(());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Fixture values: the state backup under judgment is what these name.
+    const SAMPLE_FILE_BYTES: usize = 1024;
+    const SAMPLE_FILLER: u8 = 9;
+    const SAMPLE_MIN_FILES: usize = 2;
+
+    fn test_backup_root()
+    {
+        static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        BASE.get_or_init(|| {
+            let base = std::env::temp_dir().join(format!(
+                "samm-state-backups-{}-{}",
+                std::process::id(),
+                snapshot_id()
+            ));
+            // SAFETY: test-only process environment setup; called once before
+            // the backup root is read.
+            unsafe {
+                std::env::set_var("SA_MOD_MANAGER_STATE_BACKUP_ROOT", &base);
+            }
+            return base;
+        });
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-state-backup-{name}-{}-{}",
+            std::process::id(),
+            snapshot_id()
+        ));
+        fs::create_dir_all(root.join(".sa-mod-manager").join("profiles"))
+            .expect("create state");
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"one")
+            .expect("write profile");
+        fs::write(root.join(".sa-mod-manager").join("active-profile"), b"p\n")
+            .expect("write active profile");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("library").join("huge"))
+            .expect("create library");
+        fs::write(
+            root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
+            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
+        )
+        .expect("write library blob");
+        return root;
+    }
+
+    #[test]
+    fn snapshot_excludes_large_content_and_restores_control_files()
+    {
+        test_backup_root();
+        let root = fixture("restore");
+        let backup = create_state_backup(
+            StateBackupTarget::Game(&root),
+            "test",
+            "manual",
+        )
+        .expect("create");
+        assert!(backup.files >= SAMPLE_MIN_FILES);
+        assert!(!fs::read_to_string(
+            snapshot_directory(StateBackupTarget::Game(&root), &backup.id)
+                .join("manifest.json")
+        )
+        .expect("read manifest")
+        .contains("library"));
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), b"two")
+            .expect("mutate");
+        fs::write(root.join(".sa-mod-manager").join("profiles").join("new.json"), b"new")
+            .expect("add");
+        let report = restore_state_backup(StateBackupTarget::Game(&root), &backup.id)
+            .expect("restore");
+        assert_eq!(report.restored, backup.files);
+        assert_eq!(
+            fs::read(root.join(".sa-mod-manager").join("profiles").join("p.json"))
+                .expect("read restored"),
+            b"one"
+        );
+        assert!(!root.join(".sa-mod-manager").join("profiles").join("new.json").exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_snapshot_never_captures_or_restores_a_lock_file()
+    {
+        // A backup taken while an install held install.lock would, once
+        // restored, resurrect the lock and block every later install as an
+        // unrecovered transaction.
+        test_backup_root();
+        let root = fixture("locks");
+        let lock = root.join(".sa-mod-manager").join("install.lock");
+        fs::write(&lock, b"txid=tx\n").expect("write lock");
+        let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
+            .expect("create");
+        assert!(!fs::read_to_string(
+            snapshot_directory(StateBackupTarget::Game(&root), &backup.id).join("manifest.json")
+        )
+        .expect("read manifest")
+        .contains("install.lock"));
+
+        fs::remove_file(&lock).expect("the install finishes and releases its lock");
+        restore_state_backup(StateBackupTarget::Game(&root), &backup.id).expect("restore");
+        assert!(!lock.exists(), "a restore does not bring a lock back");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn verify_reports_a_corrupt_object()
+    {
+        test_backup_root();
+        let root = fixture("corrupt");
+        let backup = create_state_backup(
+            StateBackupTarget::Game(&root),
+            "test",
+            "manual",
+        )
+        .expect("create");
+        let snapshot_directory_value = snapshot_directory(
+            StateBackupTarget::Game(&root),
+            &backup.id,
+        );
+        let manifest = read_manifest(&snapshot_directory_value)
+        .expect("read");
+        let object = object_store(StateBackupTarget::Game(&root))
+            .object_path(&manifest.files[0].sha256);
+        fs::write(&object, b"damaged").expect("damage object");
+        let verify = verify_state_backup(StateBackupTarget::Game(&root), &backup.id)
+            .expect("verify");
+        assert!(!verify.ok);
+        assert!(!verify.corrupt.is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

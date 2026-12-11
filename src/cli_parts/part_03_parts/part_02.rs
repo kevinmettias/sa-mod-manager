@@ -1,0 +1,327 @@
+
+fn handle_load_order_command(arguments: Vec<String>) -> Result<(), AppError>
+{
+    let mut json = false;
+    let mut apply = false;
+    let mut mo2 = false;
+    let mut bethesda = false;
+    let mut apply_activation = false;
+    let mut dry_run = false;
+    let mut import_list: Option<PathBuf> = None;
+    let mut import_loot: Vec<PathBuf> = Vec::new();
+    let mut export_list: Option<PathBuf> = None;
+    let mut export_loot: Option<PathBuf> = None;
+    let mut game_root = default_game_root_path();
+    let mut profile: Option<String> = None;
+    let mut rules: Vec<(String, String)> = Vec::new();
+    let mut clear_rules = false;
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => json = true,
+            "--apply" => apply = true,
+            "--mo2" => mo2 = true,
+            "--bethesda" => bethesda = true,
+            "--apply-activation" => apply_activation = true,
+            "--dry-run" => dry_run = true,
+            "--rule" => {
+                let before = iter.next().ok_or_else(|| {
+                    usage_error("--rule needs a before mod and an after mod")
+                })?;
+                let after = iter.next().ok_or_else(|| {
+                    usage_error("--rule needs a before mod and an after mod")
+                })?;
+                rules.push((before, after));
+            }
+            "--clear-rules" => clear_rules = true,
+            "--import-list" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--import-list needs a path"))?;
+                import_list = Some(PathBuf::from(value));
+            }
+            "--import-loot" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--import-loot needs a path"))?;
+                import_loot.push(PathBuf::from(value));
+            }
+            "--export-list" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--export-list needs a path"))?;
+                export_list = Some(PathBuf::from(value));
+            }
+            "--export-loot" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error("--export-loot needs a path"))?;
+                export_loot = Some(PathBuf::from(value));
+            }
+            GAME_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(GAME_FLAG_REQUIRES_PATH))?;
+                game_root = PathBuf::from(value);
+            }
+            PROFILE_FLAG => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| usage_error(PROFILE_FLAG_REQUIRES_NAME))?;
+                profile = Some(safe_name(&value));
+            }
+            other if other.starts_with('-') => {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other => {
+                if profile.is_some()
+                {
+                    return Err(usage_error("load-order takes at most one profile name"));
+                }
+                profile = Some(safe_name(other));
+            }
+        }
+    }
+    let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
+    if mo2 && bethesda
+    {
+        return Err(usage_error(
+            "--mo2 and --bethesda describe different list formats; pass one",
+        ));
+    }
+    let import_format = if mo2
+    {
+        ExternalOrderFormat::Mo2
+    }
+    else if bethesda
+    {
+        ExternalOrderFormat::Bethesda
+    }
+    else
+    {
+        ExternalOrderFormat::Plain
+    };
+    let list_operations = usize::from(import_list.is_some())
+        + usize::from(!import_loot.is_empty())
+        + usize::from(export_list.is_some())
+        + usize::from(export_loot.is_some());
+    if list_operations > 1
+    {
+        return Err(usage_error(
+            "pass at most one of --import-list, --import-loot, --export-list or --export-loot",
+        ));
+    }
+    let edits_rules = clear_rules || !rules.is_empty();
+    if edits_rules && list_operations > 0
+    {
+        return Err(usage_error(
+            "--rule and --clear-rules edit the profile; pass them without an import or export option",
+        ));
+    }
+    if edits_rules
+    {
+        update_profile_order_rules(
+            &game_root,
+            &profile,
+            if clear_rules
+            {
+                RuleClear::Clear
+            }
+            else
+            {
+                RuleClear::Keep
+            },
+            &rules,
+        )?;
+    }
+    let exports_only = export_list.is_some() || export_loot.is_some();
+    if exports_only && apply
+    {
+        return Err(usage_error(
+            "--apply writes an imported order; export options only read the current one",
+        ));
+    }
+    if let Some(path) = export_loot
+    {
+        let report = export_loot_userlist(&game_root, &profile, &path)?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize LOOT export: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: exported {} ordering rule(s) for {} plugin(s) to {}",
+                report.rules, report.plugins, report.path
+            );
+        }
+        return Ok(());
+    }
+    if let Some(path) = export_list
+    {
+        let report = export_profile_order(
+            &game_root,
+            &profile,
+            &path,
+            if mo2
+            {
+                ExternalOrderFormat::Mo2
+            }
+            else
+            {
+                ExternalOrderFormat::Plain
+            },
+        )?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize export: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: exported {} mod(s) ({} enabled, {} disabled) as {} to {}",
+                report.mods, report.enabled, report.disabled, report.format, report.path
+            );
+        }
+        return Ok(());
+    }
+    if !import_loot.is_empty()
+    {
+        let report = import_loot_order(
+            &game_root,
+            &profile,
+            &import_loot,
+            if apply
+            {
+                DryRun::Apply
+            }
+            else
+            {
+                DryRun::Check
+            },
+        )?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|err| AppError::Tool(format!("serialize LOOT import: {err}")))?;
+            println!("{text}");
+        }
+        else
+        {
+            println!(
+                "profile `{profile}`: {} LOOT rule entries read, {} constraint(s), {} name(s) unmatched{}",
+                report.rules,
+                report.constraints.len(),
+                report.unmatched.len(),
+                if report.applied {
+                    "; order applied"
+                } else {
+                    " (preview; pass --apply to write the order)"
+                }
+            );
+            for name in &report.unmatched
+            {
+                println!("  unmatched: {name}");
+            }
+            for group in &report.unmatched_groups
+            {
+                println!("  unmatched group: {group}");
+            }
+            if report.persisted_rules > 0
+            {
+                println!(
+                    "  stored {} rule(s) on the profile; a later solve keeps them",
+                    report.persisted_rules
+                );
+            }
+            print_load_order_body(&report.order, &report.constraints, &report.cycle);
+        }
+        if !report.cycle.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "LOOT import leaves an unsatisfiable cycle involving {}",
+                report.cycle.join(", ")
+            )));
+        }
+        return Ok(());
+    }
+    if let Some(path) = import_list
+    {
+        let imported = import_profile_order(
+            &game_root,
+            &profile,
+            &path,
+            ImportOrderOptions {
+                format: import_format,
+                apply_activation,
+                dry_run,
+            },
+        )?;
+        if json
+        {
+            let text = serde_json::to_string_pretty(&serde_json::json!({
+                "profile": profile,
+                "matched": imported.matched,
+                "unmatched": imported.unmatched,
+                "activated": imported.activated,
+                "deactivated": imported.deactivated,
+            }))
+            .map_err(|err| AppError::Tool(format!("serialize import: {err}")))?;
+            println!("{text}");
+            return Ok(());
+        }
+        let applied = if dry_run { "would apply" } else { "applied" };
+        println!(
+            "profile `{profile}`: {} listed mod(s) {applied}, {} name(s) unmatched{}",
+            imported.matched.len(),
+            imported.unmatched.len(),
+            if dry_run { " (dry run; nothing written)" } else { "" }
+        );
+        if imported.activated + imported.deactivated > 0
+        {
+            let activation = if dry_run { "would enable" } else { "enabled" };
+            println!(
+                "activation: {activation} {}, {} disabled",
+                imported.activated, imported.deactivated
+            );
+        }
+        for name in imported.unmatched
+        {
+            println!("  unmatched: {name}");
+        }
+        return Ok(());
+    }
+    let report = if apply
+    {
+        apply_load_order(&game_root, &profile)?
+    }
+    else
+    {
+        plan_load_order(&game_root, &profile)?
+    };
+    if json
+    {
+        let text = serde_json::to_string_pretty(&report)
+            .map_err(|err| AppError::Tool(format!("serialize load order: {err}")))?;
+        println!("{text}");
+    }
+    else
+    {
+        println!("profile: {}", report.profile);
+        print_load_order_body(&report.order, &report.constraints, &report.cycle);
+    }
+    if !report.cycle.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "load order has an unsatisfiable cycle involving {}",
+            report.cycle.join(", ")
+        )));
+    }
+    return Ok(());
+}

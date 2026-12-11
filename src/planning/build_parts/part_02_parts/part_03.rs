@@ -1,0 +1,338 @@
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Fixture values: the decomposed operations under judgment are what these name.
+    const SAMPLE_COUNT: usize = 2;
+    const SAMPLE_SIZE: u64 = 2;
+
+    #[test] // literal: allow test fixture value is the specimen under judgment
+    fn modloader_kind_requires_a_modloader_target()
+    {
+        // literal: allow test fixture value is the specimen under judgment
+        let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(
+            honest_target_kind(TargetKind::ModLoader, &game.join("modloader/Pack"), game),
+            TargetKind::ModLoader
+        );
+        assert_eq!(
+            honest_target_kind(TargetKind::ModLoader, &game.join("update/common"), game),
+            TargetKind::DirectManaged
+        );
+        assert_eq!(
+            honest_target_kind(TargetKind::Asi, &game.join("plugins"), game),
+            TargetKind::Asi
+        );
+    }
+
+    #[test] // literal: allow test fixture value is the specimen under judgment
+    fn cleo_components_route_to_their_own_folders()
+    {
+        // literal: allow test fixture value is the specimen under judgment
+        let game = Path::new("/game"); // literal: allow test fixture value is the specimen under judgment
+        let cases = [
+            // literal: allow test fixture value is the specimen under judgment
+            (Component::Cleo, game.join("CLEO")), // literal: allow test fixture value is the specimen under judgment
+            (Component::CleoText, game.join("CLEO").join("cleo_text")),
+            (
+                Component::CleoPlugin,
+                game.join("CLEO").join("cleo_plugins"), // literal: allow test fixture value is the specimen under judgment
+            ), // literal: allow test fixture value is the specimen under judgment
+            (
+                // literal: allow test fixture value is the specimen under judgment
+                Component::CleoModules,
+                game.join("CLEO").join("cleo_modules"), // literal: allow test fixture value is the specimen under judgment
+            ),
+            (Component::CleoSaves, game.join("CLEO").join("cleo_saves")),
+        ];
+        for (component, expected) in cases
+        {
+            let kind = target_kind(&candidate_with(component));
+            assert_eq!(target_root_for(&kind, game, "pkg"), expected);
+        }
+    }
+
+    fn operation(kind: TargetKind, target: &str, files: usize) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: "Pack".to_string(),
+            target_kind: kind,
+            target_root: PathBuf::from(target),
+            file_count: files,
+            total_bytes: files as u64,
+            notes: Vec::new(),
+            optional: true,
+        };
+    }
+
+    #[test]
+    fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
+    {
+        let small: BTreeSet<String> = ["MixSets.ini".to_string()].into();
+        let large: BTreeSet<String> =
+            ["MixSets.asi".to_string(), "MixSets.ini".to_string()].into();
+        let tree = operation(TargetKind::ModLoader, "/game/modloader/100_pkg", SAMPLE_COUNT);
+        assert!(
+            is_option_overlay(&small, &tree, &large),
+            "a one-file settings variant overlays the tree that ships the same file name"
+        );
+        assert!(
+            !is_option_overlay(&large, &tree, &large),
+            "equal file sets are alternatives, not an overlay of one another"
+        );
+        let direct = operation(TargetKind::DirectManaged, "/game", SAMPLE_COUNT);
+        assert!(
+            !is_option_overlay(&small, &direct, &large),
+            "only a ModLoader tree owns the overlay destination"
+        );
+    }
+
+    #[test]
+    fn wrapper_shape_strips_the_single_top_folder()
+    {
+        let entries = vec![
+            PackageEntry {
+                path: "SomeMod/CLEO/a.cs".to_string(),
+                size: 1,
+                is_dir: false,
+            },
+            PackageEntry {
+                path: "SomeMod/CLEO/b.cs".to_string(),
+                size: SAMPLE_SIZE,
+                is_dir: false,
+            },
+        ];
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::WrapperFolder), &entries),
+            "SomeMod"
+        );
+        // A non-wrapper shape or an explicit inner source is left unchanged.
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::Mixed), &entries),
+            "."
+        );
+        assert_eq!(
+            wrapper_stripped_source("SomeMod".to_string(), Some(PackageShape::WrapperFolder), &entries),
+            "SomeMod"
+        );
+        // A package-root file means there is no single wrapper to strip.
+        let mut with_root_file = entries;
+        with_root_file.push(PackageEntry {
+            path: "loose.txt".to_string(),
+            size: 1,
+            is_dir: false,
+        });
+        assert_eq!(
+            wrapper_stripped_source(".".to_string(), Some(PackageShape::WrapperFolder), &with_root_file),
+            "."
+        );
+    }
+
+    #[test]
+    fn gta_iv_targets_route_plugins_scripts_and_overlays()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-iv-targets-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("GTAIV.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+        let game = root.clone();
+
+        assert_eq!(target_root_for(&TargetKind::Asi, &game, "pkg"), game.join("plugins"));
+        assert_eq!(target_root_for(&TargetKind::Cleo, &game, "pkg"), game.join("scripts"));
+        assert_eq!(target_root_for(&TargetKind::Scripts, &game, "pkg"), game.join("scripts"));
+        assert_eq!(target_root_for(&TargetKind::Bootstrap, &game, "pkg"), game);
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "update/pc"),
+            Some(game.join("update").join("pc"))
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "update"),
+            Some(game.join("update"))
+        );
+        assert_eq!(GameAdapterId::GtaIv.overlay_target(&game, "plugins"), Some(game.join("plugins")));
+        assert_eq!(GameAdapterId::GtaIv.overlay_target(&game, "docs"), None);
+        // Wrapper prefixes do not hide the game tree.
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "Some Mod/Main Files/common"),
+            Some(game.join("common"))
+        );
+        // Install-container aliases are stripped, not nested.
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "GTAIV/pc"),
+            Some(game.join("pc"))
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "EFLC/TBoGT/common"),
+            Some(game.join("TBoGT").join("common"))
+        );
+        assert_eq!(
+            GameAdapterId::GtaIv.overlay_target(&game, "Responsive Plus/IV/common"),
+            Some(game.join("common"))
+        );
+
+        // ScriptHookDotNet scripts are classified as script-folder content.
+        let mut components = BTreeSet::new();
+        classify_component("MyScript.net.dll", &mut components);
+        assert!(components.contains(&Component::Scripts));
+
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    fn candidate_with(component: Component) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: "pkg".to_string(),
+            target_strategy: "CLEO".to_string(),
+            file_count: 1,
+            total_bytes: 1,
+            component_paths: BTreeSet::from([component]),
+            notes: BTreeSet::new(),
+            file_paths: vec!["pkg/file".to_string()],
+        };
+    }
+
+    #[test]
+    fn source_stats_index_matches_exact_and_prefix_but_not_lookalikes()
+    {
+        let index = index_of(&[
+            ("data", TEST_ARCHIVE_BYTES),
+            ("data.bak", TEST_LOOKALIKE_BYTES), // lookalike: sorts between "data" and "data/" but must not match
+            ("data/handling.cfg", TEST_HANDLING_BYTES),
+            ("data/anim/x", TEST_ANIM_BYTES),
+            ("models/left.dff", TEST_MODEL_BYTES),
+        ]);
+
+        // exact ("data") + everything under "data/", excluding "data.bak"
+        assert_eq!(
+            index.stats("data"),
+            SourceStats { file_count: EXPECTED_ARCHIVE_ENTRY_COUNT, total_bytes: EXPECTED_ARCHIVE_BYTES }
+        );
+        assert_eq!(index.stats("data/anim"), SourceStats { file_count: 1, total_bytes: TEST_ANIM_BYTES });
+        assert_eq!(index.stats("models"), SourceStats { file_count: 1, total_bytes: TEST_MODEL_BYTES });
+        assert_eq!(index.stats("missing"), SourceStats { file_count: 0, total_bytes: 0 });
+        assert_eq!(
+            index.stats("."),
+            SourceStats { file_count: EXPECTED_ROOT_ENTRY_COUNT, total_bytes: EXPECTED_ROOT_BYTES }
+        );
+    }
+
+    #[test]
+    fn source_overlap_is_segment_aware_and_root_covers_everything()
+    {
+        assert!(sources_overlap("modloader", "modloader/.data"));
+        assert!(sources_overlap("modloader/.data", "modloader"));
+        assert!(sources_overlap(".", "CLEO"));
+        assert!(sources_overlap("CLEO", "CLEO"));
+        assert!(!sources_overlap("CLEO", "CLEOPlus"));
+        assert!(!sources_overlap("modloader", "modloader2"));
+    }
+
+    #[test]
+    fn dedupe_operations_collapses_identical_roots_but_keeps_distinct_targets()
+    {
+        let game = Path::new("/game");
+        let mut operations = vec![
+            test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
+            test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
+            test_operation("CLEO", game.join("CLEO"), TargetKind::Cleo),
+        ];
+        dedupe_operations(&mut operations);
+        assert_eq!(operations.len(), SAMPLE_COUNT);
+        assert_eq!(operations[0].source_root, "modloader");
+        assert_eq!(operations[1].target_kind, TargetKind::Cleo);
+    }
+
+    #[test]
+    fn option_detection_matches_path_segments_not_file_names()
+    {
+        assert!(!is_optional_source("ExtendedCameraSettings.asi", &[]));
+        assert!(!is_optional_source("Extras/trainer.exe", &[]));
+        assert!(is_optional_source("Optional/extra.dll", &[]));
+        assert!(is_optional_source("Bonus/content", &[]));
+        assert!(is_optional_source("720p", &["720p".to_string()]));
+    }
+
+    #[test]
+    fn payloads_with_runtime_files_are_bootstrap_roots()
+    {
+        let mut loader = candidate_with(Component::Asi);
+        loader.file_paths = vec!["bin/dinput8.dll".to_string()];
+        assert_eq!(target_kind(&loader), TargetKind::Bootstrap);
+
+        let mut executable = candidate_with(Component::Asi);
+        executable.file_paths = vec!["GTA5.exe".to_string()];
+        assert_eq!(target_kind(&executable), TargetKind::Bootstrap);
+
+        let ordinary = candidate_with(Component::Asi);
+        assert_eq!(target_kind(&ordinary), TargetKind::Asi);
+    }
+
+    #[test]
+    fn unnamed_gta_payload_folders_keep_their_name_under_the_game_root()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-gtav-folder-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let mut folder = candidate_with(Component::ModLoaderContent);
+        folder.source_root = "menyooStuff".to_string();
+        folder.file_paths = vec!["menyooStuff/config.xml".to_string()];
+        assert_eq!(
+            adapter_unknown_folder_target(&root, "menyooStuff", &folder),
+            Some(root.join("menyooStuff"))
+        );
+
+        let mut file = candidate_with(Component::Asi);
+        file.source_root = "plugin.asi".to_string();
+        file.file_paths = vec!["plugin.asi".to_string()];
+        assert_eq!(
+            adapter_unknown_folder_target(&root, "plugin.asi", &file),
+            None
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn same_target_root_ignores_case_and_separator_spelling()
+    {
+        let game = Path::new("/game");
+        assert!(same_target_root(
+            &game.join("modloader").join("SomeMod"),
+            &game.join("modloader\\someMod")
+        ));
+        assert!(!same_target_root(&game.join("modloader"), &game.join("CLEO")));
+    }
+
+    fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation
+    {
+        return InstallOperation {
+            source_root: source.to_string(),
+            target_kind: kind,
+            target_root: target,
+            file_count: 1,
+            total_bytes: 1,
+            notes: Vec::new(),
+            optional: false,
+        };
+    }
+
+    fn index_of(paths: &[(&str, u64)]) -> SourceStatsIndex
+    {
+        let mut entries: Vec<(String, u64)> = paths
+            .iter()
+            .map(|(path, size)| (normalize_path(path), *size))
+            .collect();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        let total = SourceStats { file_count: entries.len(), total_bytes: entries.iter().map(|(_, size)| size).sum() };
+        return SourceStatsIndex { entries, total };
+    }
+}
