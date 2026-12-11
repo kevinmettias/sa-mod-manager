@@ -245,6 +245,40 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
     return apply_line_patches_to_unmarked_text(text, patches);
 }
 
+/// Replace every line containing `needle`; returns how many changed.
+fn replace_matching_lines(lines: &mut [String], needle: &str, replacement: &str) -> usize
+{
+    let mut changed = 0;
+    for line in lines
+    {
+        if line.contains(needle)
+        {
+            *line = replacement.to_string();
+            changed += 1;
+        }
+    }
+    return changed;
+}
+
+/// Insert `replacement` after every line containing `needle`.
+fn insert_after_matching_lines(lines: &mut Vec<String>, needle: &str, replacement: &str) -> usize
+{
+    let mut inserted_count = 0;
+    let mut inserted = Vec::with_capacity(lines.len());
+    for line in std::mem::take(lines)
+    {
+        let matches = line.contains(needle);
+        inserted.push(line);
+        if matches
+        {
+            inserted.push(replacement.to_string());
+            inserted_count += 1;
+        }
+    }
+    *lines = inserted;
+    return inserted_count;
+}
+
 fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> PatchOutcome
 {
     let ended_with_newline = text.ends_with('\n');
@@ -280,20 +314,16 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
         match patch.operation
         {
             PatchOperation::ReplaceLine => {
-                let mut hit = false;
-                for line in &mut lines
-                {
-                    if line.contains(needle)
-                    {
-                        *line = patch.line.clone().unwrap_or_default();
-                        hit = true;
-                        applied += 1;
-                    }
-                }
-                if !hit
+                let hit = replace_matching_lines(
+                    &mut lines,
+                    needle,
+                    &patch.line.clone().unwrap_or_default(),
+                );
+                if hit == 0
                 {
                     unmatched.push(needle.to_string());
                 }
+                applied += hit;
             }
             PatchOperation::RemoveLine => {
                 let before = lines.len();
@@ -306,24 +336,16 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
                 applied += removed;
             }
             PatchOperation::InsertAfter => {
-                let mut hit = false;
-                let mut inserted = Vec::with_capacity(lines.len());
-                for line in std::mem::take(&mut lines)
-                {
-                    let matches = line.contains(needle);
-                    inserted.push(line);
-                    if matches
-                    {
-                        inserted.push(patch.line.clone().unwrap_or_default());
-                        hit = true;
-                        applied += 1;
-                    }
-                }
-                lines = inserted;
-                if !hit
+                let hit = insert_after_matching_lines(
+                    &mut lines,
+                    needle,
+                    &patch.line.clone().unwrap_or_default(),
+                );
+                if hit == 0
                 {
                     unmatched.push(needle.to_string());
                 }
+                applied += hit;
             }
             PatchOperation::AppendLine => {
                 lines.push(patch.line.clone().unwrap_or_default());
@@ -490,6 +512,23 @@ struct PendingInsert<'a>
     created_section: Option<String>,
 }
 
+/// Where a not-yet-written insert lands, creating a missing section at the end.
+fn pending_insert_section(
+    section: Option<&str>,
+    sections_present: &mut BTreeSet<String>,
+    trailing_section: &mut Option<String>,
+) -> Option<String>
+{
+    let Some(section) = section else {
+        return trailing_section.clone();
+    };
+    if sections_present.insert(section.to_ascii_lowercase())
+    {
+        *trailing_section = Some(section.to_string());
+    }
+    return Some(section.to_string());
+}
+
 fn apply_set_key_patches(
     lines: &mut Vec<String>,
     patches: &[LinePatch],
@@ -563,19 +602,11 @@ fn apply_set_key_patches(
         };
         if indices.is_empty() && !matched_insert
         {
-            let lands_in = match patch.section.as_deref()
-            {
-                Some(section) =>
-                {
-                    // A section the file lacks is created at its end.
-                    if sections_present.insert(section.to_ascii_lowercase())
-                    {
-                        trailing_section = Some(section.to_string());
-                    }
-                    Some(section.to_string())
-                }
-                None => trailing_section.clone(),
-            };
+            let lands_in = pending_insert_section(
+                patch.section.as_deref(),
+                &mut sections_present,
+                &mut trailing_section,
+            );
             inserts.push(PendingInsert {
                 section: patch.section.as_deref(),
                 key,
