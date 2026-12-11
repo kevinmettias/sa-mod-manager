@@ -568,20 +568,23 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
                 .map(|preview| preview.plan_digest);
                 let verified = current.is_some() && current == authorized_digest;
                 let _ = finish_operation_execution(
-                    &options.game_root,
-                    operation_id,
-                    false,
-                    format!(
+        &options.game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: false,
+            summary: format!(
                         "permanent deployment of `{}` completed",
                         plan.package_id
                     ),
-                    vec![format!("{} planned operation(s)", plan.operations.len())],
-                );
+            evidence: vec![format!("{} planned operation(s)", plan.operations.len())],
+        },
+        );
                 let _ = record_operation_verification(
-                    &options.game_root,
-                    operation_id,
-                    verified,
-                    if verified
+        &options.game_root,
+        operation_id,
+        VerificationRecord {
+            verified,
+            summary: if verified
                     {
                         "the package plan is unchanged after deployment"
                             .to_string()
@@ -590,25 +593,30 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
                     {
                         "the package plan could not be re-verified".to_string()
                     },
-                    Vec::new(),
-                );
+            evidence: Vec::new(),
+        },
+        );
             }
             Err(err) =>
             {
                 let _ = finish_operation_execution(
-                    &options.game_root,
-                    operation_id,
-                    true,
-                    format!("permanent deployment failed: {err}"),
-                    vec![format!("{err}")],
-                );
+        &options.game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: true,
+            summary: format!("permanent deployment failed: {err}"),
+            evidence: vec![format!("{err}")],
+        },
+        );
                 let _ = record_operation_verification(
-                    &options.game_root,
-                    operation_id,
-                    false,
-                    "deployment did not complete".to_string(),
-                    Vec::new(),
-                );
+        &options.game_root,
+        operation_id,
+        VerificationRecord {
+            verified: false,
+            summary: "deployment did not complete".to_string(),
+            evidence: Vec::new(),
+        },
+        );
             }
         }
     }
@@ -731,18 +739,22 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     if let Err(err) = result
     {
         let _ = finish_operation_execution(
-            &options.game_root,
-            &operation_id,
-            true,
-            format!("import failed: {err}"),
-            vec![format!("{err}")],
+        &options.game_root,
+        &operation_id,
+        ExecutionRecord {
+            failed: true,
+            summary: format!("import failed: {err}"),
+            evidence: vec![format!("{err}")],
+        },
         );
         let _ = record_operation_verification(
-            &options.game_root,
-            &operation_id,
-            false,
-            "import did not complete, so no postcondition could be verified".to_string(),
-            Vec::new(),
+        &options.game_root,
+        &operation_id,
+        VerificationRecord {
+            verified: false,
+            summary: "import did not complete, so no postcondition could be verified".to_string(),
+            evidence: Vec::new(),
+        },
         );
         return Err(err);
     }
@@ -753,19 +765,22 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     let _ = finish_operation_execution(
         &options.game_root,
         &operation_id,
-        !present,
-        format!(
+        ExecutionRecord {
+            failed: !present,
+            summary: format!(
             "imported package `{}`{}",
             preview.package_id,
             if present { "" } else { " (not found afterwards)" }
         ),
-        vec![format!("package identity {}", preview.package_identity)],
-    );
+            evidence: vec![format!("package identity {}", preview.package_identity)],
+        },
+        );
     let _ = record_operation_verification(
         &options.game_root,
         &operation_id,
-        present,
-        if present
+        VerificationRecord {
+            verified: present,
+            summary: if present
         {
             format!("package `{}` is present in the library", preview.package_id)
         }
@@ -776,8 +791,9 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
                 preview.package_id
             )
         },
-        Vec::new(),
-    );
+            evidence: Vec::new(),
+        },
+        );
     return Ok(());
 }
 

@@ -353,22 +353,26 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 Ok(applied) =>
                 {
                     if let Err(err) = finish_operation_execution(
-                        &game_root,
-                        operation_id,
-                        false,
-                        format!("applied {applied} patch operation(s)"),
-                        Vec::new(),
-                    )
+        &game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: false,
+            summary: format!("applied {applied} patch operation(s)"),
+            evidence: Vec::new(),
+        },
+        )
                     {
                         log_warn!("could not record patch execution: {err}");
                     }
                     if let Err(err) = record_operation_verification(
-                        &game_root,
-                        operation_id,
-                        true,
-                        "the written profile contains the proposed patch operations".to_string(),
-                        Vec::new(),
-                    )
+        &game_root,
+        operation_id,
+        VerificationRecord {
+            verified: true,
+            summary: "the written profile contains the proposed patch operations".to_string(),
+            evidence: Vec::new(),
+        },
+        )
                     {
                         log_warn!("could not record patch verification: {err}");
                     }
@@ -387,19 +391,23 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
                 Err(err) =>
                 {
                     let _ = finish_operation_execution(
-                        &game_root,
-                        operation_id,
-                        true,
-                        format!("patch execution failed: {err}"),
-                        vec![format!("{err}")],
-                    );
+        &game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: true,
+            summary: format!("patch execution failed: {err}"),
+            evidence: vec![format!("{err}")],
+        },
+        );
                     let _ = record_operation_verification(
-                        &game_root,
-                        operation_id,
-                        false,
-                        "patch execution did not complete".to_string(),
-                        Vec::new(),
-                    );
+        &game_root,
+        operation_id,
+        VerificationRecord {
+            verified: false,
+            summary: "patch execution did not complete".to_string(),
+            evidence: Vec::new(),
+        },
+        );
                     Err(err)
                 }
             }
@@ -1997,20 +2005,24 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             if let Some(operation_id) = &operation_id
             {
                 let _ = finish_operation_execution(
-                    &game_root,
-                    operation_id,
-                    true,
-                    format!("execution failed: {err}"),
-                    vec![format!("{err}")],
-                );
+        &game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: true,
+            summary: format!("execution failed: {err}"),
+            evidence: vec![format!("{err}")],
+        },
+        );
                 let _ = record_operation_verification(
-                    &game_root,
-                    operation_id,
-                    false,
-                    "execution did not complete, so no postcondition could be verified"
+        &game_root,
+        operation_id,
+        VerificationRecord {
+            verified: false,
+            summary: "execution did not complete, so no postcondition could be verified"
                         .to_string(),
-                    vec![format!("{err}")],
-                );
+            evidence: vec![format!("{err}")],
+        },
+        );
             }
             return Err(err);
         }
@@ -2025,14 +2037,16 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             .map(|item| format!("{}: {}", item.mod_id, item.status))
             .collect::<Vec<_>>();
         if let Err(err) = finish_operation_execution(
-            &game_root,
-            operation_id,
+        &game_root,
+        operation_id,
+        ExecutionRecord {
             failed,
-            format!(
+            summary: format!(
                 "batch {} completed with status {}",
                 report.batch.batch_id, report.batch.status
             ),
             evidence,
+        },
         )
         {
             log_warn!("could not record operation execution: {err}");
@@ -2071,11 +2085,13 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
             }
         };
         if let Err(err) = record_operation_verification(
-            &game_root,
-            operation_id,
+        &game_root,
+        operation_id,
+        VerificationRecord {
             verified,
             summary,
             evidence,
+        },
         )
         {
             log_warn!("could not record operation verification: {err}");
@@ -2178,20 +2194,24 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
             if let Some(operation_id) = &operation_id
             {
                 let _ = finish_operation_execution(
-                    &game_root,
-                    operation_id,
-                    true,
-                    format!("rollback failed: {err}"),
-                    vec![format!("{err}")],
-                );
+        &game_root,
+        operation_id,
+        ExecutionRecord {
+            failed: true,
+            summary: format!("rollback failed: {err}"),
+            evidence: vec![format!("{err}")],
+        },
+        );
                 let _ = record_operation_verification(
-                    &game_root,
-                    operation_id,
-                    false,
-                    "rollback did not complete, so no postcondition could be verified"
+        &game_root,
+        operation_id,
+        VerificationRecord {
+            verified: false,
+            summary: "rollback did not complete, so no postcondition could be verified"
                         .to_string(),
-                    vec![format!("{err}")],
-                );
+            evidence: vec![format!("{err}")],
+        },
+        );
             }
             return Err(err);
         }
@@ -2206,14 +2226,16 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
             .map(|item| format!("{}: {}", item.mod_id, item.status))
             .collect::<Vec<_>>();
         if let Err(err) = finish_operation_execution(
-            &game_root,
-            operation_id,
+        &game_root,
+        operation_id,
+        ExecutionRecord {
             failed,
-            format!(
+            summary: format!(
                 "batch {} completed with status {}",
                 report.batch.batch_id, report.batch.status
             ),
             evidence,
+        },
         )
         {
             log_warn!("could not record operation execution: {err}");
@@ -2250,11 +2272,13 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
             }
         };
         if let Err(err) = record_operation_verification(
-            &game_root,
-            operation_id,
+        &game_root,
+        operation_id,
+        VerificationRecord {
             verified,
             summary,
             evidence,
+        },
         )
         {
             log_warn!("could not record operation verification: {err}");

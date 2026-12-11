@@ -1551,14 +1551,25 @@ pub(crate) fn begin_operation_execution(
     return Ok(());
 }
 
+/// How an operation's execution ended.
+pub(crate) struct ExecutionRecord
+{
+    pub(crate) failed: bool,
+    pub(crate) summary: String,
+    pub(crate) evidence: Vec<String>,
+}
+
 pub(crate) fn finish_operation_execution(
     game_root: &Path,
     operation_id: &str,
-    failed: bool,
-    summary: String,
-    evidence: Vec<String>,
+    record: ExecutionRecord,
 ) -> Result<(), AppError>
 {
+    let ExecutionRecord {
+        failed,
+        summary,
+        evidence,
+    } = record;
     let mut operation = read_operation(game_root, operation_id)?;
     operation.state = if failed
     {
@@ -1597,14 +1608,25 @@ pub(crate) fn finish_operation_execution(
     return Ok(());
 }
 
+/// How an operation's verification ended.
+pub(crate) struct VerificationRecord
+{
+    pub(crate) verified: bool,
+    pub(crate) summary: String,
+    pub(crate) evidence: Vec<String>,
+}
+
 pub(crate) fn record_operation_verification(
     game_root: &Path,
     operation_id: &str,
-    verified: bool,
-    summary: String,
-    evidence: Vec<String>,
+    record: VerificationRecord,
 ) -> Result<(), AppError>
 {
+    let VerificationRecord {
+        verified,
+        summary,
+        evidence,
+    } = record;
     let mut operation = read_operation(game_root, operation_id)?;
     if operation.state != OperationState::Executed && operation.state != OperationState::Failed
     {
@@ -2025,19 +2047,23 @@ mod tests
         authorize_operation(&root, &report.operation.id, &digest).expect("authorize");
         begin_operation_execution(&root, &report.operation.id).expect("begin");
         finish_operation_execution(
-            &root,
-            &report.operation.id,
-            false,
-            "applied 1 item(s)".to_string(),
-            vec!["alpha: applied".to_string()],
+        &root,
+        &report.operation.id,
+        ExecutionRecord {
+            failed: false,
+            summary: "applied 1 item(s)".to_string(),
+            evidence: vec!["alpha: applied".to_string()],
+        },
         )
         .expect("finish");
         record_operation_verification(
-            &root,
-            &report.operation.id,
-            true,
-            "all item(s) reached a terminal applied state".to_string(),
-            vec!["alpha: applied".to_string()],
+        &root,
+        &report.operation.id,
+        VerificationRecord {
+            verified: true,
+            summary: "all item(s) reached a terminal applied state".to_string(),
+            evidence: vec!["alpha: applied".to_string()],
+        },
         )
         .expect("verify");
         let operation = read_operation(&root, &report.operation.id).expect("read");
