@@ -31,7 +31,7 @@ XVPE now has three pushed increments:
   never written, a read bounded at `cap + 1` bytes, atomic replace, and a
   refused write that leaves the previous record intact.
 
-The latest XVPE commit is `b6abd4b1f04a6ae19ae1fa2eea7ae42c4ed5c61b`. `cargo
+The latest XVPE commit is `17e56d8014f34b1320f5d8973246735f061d1846`. `cargo
 test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal` (28 tests)
 and the matching clippy gate pass; the `xvpe-file-system` family tests and its
 clippy gate pass as well. No pin or dependency edge exists in this repository
