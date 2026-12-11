@@ -2031,6 +2031,19 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the save set under judgment is what these name.
+    const SAMPLE_FILE_COUNT: usize = 2;
+    const SAMPLE_AGE_SECS: u64 = 2 * 24 * 60 * 60;
+    const SAMPLE_MONEY: i32 = 5_000;
+    const SAMPLE_MISSIONS: u32 = 12;
+    const SAMPLE_SLOT: u8 = 2;
+    const SHA256_BYTES: usize = 32;
+    const MD5_BYTES: usize = 16;
+    const OLD_MONEY: i32 = 100;
+    const OLD_MISSIONS: u32 = 5;
+    const NEW_MONEY: i32 = 200;
+    const NEW_MISSIONS: u32 = 6;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     fn fixture() -> PathBuf
@@ -2088,7 +2101,7 @@ mod tests
         assert_eq!(captured.file_count, 1);
         let index = read_save_set_index(&root, "main").expect("index");
         let first = &index.revisions[0];
-        assert_eq!(first.file_count, 2);
+        assert_eq!(first.file_count, SAMPLE_FILE_COUNT);
         // Content lives in the shared object store, not per-revision copies.
         assert!(save_objects_root(&root).is_dir());
         assert!(!revision_directory(&root, "main", &first.id)
@@ -2128,7 +2141,7 @@ mod tests
         create_save_set(&root, "pair", None, NewSaveSetSource::Live(&roots)).expect("create");
         let index = read_save_set_index(&root, "pair").expect("index");
         let active = find_revision(&index, None).expect("active");
-        assert_eq!(active.roots.len(), 2);
+        assert_eq!(active.roots.len(), SAMPLE_FILE_COUNT);
         assert_eq!(active.roots[0].label, "first");
         assert_eq!(active.roots[1].label, "second");
 
@@ -2218,11 +2231,11 @@ mod tests
             .write(true)
             .open(&orphan)
             .expect("open orphan")
-            .set_modified(std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
             .expect("age orphan");
         let dry = prune_save_objects(&root, true).expect("dry run");
         assert_eq!(dry.removed, 0);
-        assert_eq!(dry.objects, 2);
+        assert_eq!(dry.objects, SAMPLE_FILE_COUNT);
         let pruned = prune_save_objects(&root, false).expect("prune");
         assert_eq!(pruned.removed, 1);
         assert!(!orphan.exists());
@@ -2264,7 +2277,7 @@ mod tests
             .write(true)
             .open(save_object_path(&root, &reused_hash))
             .expect("open object")
-            .set_modified(std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
             .expect("age the object");
         ensure_save_object(&root, &reused_source, &reused_hash).expect("the capture reuses it");
 
@@ -2361,7 +2374,7 @@ mod tests
         fs::create_dir_all(&live).expect("live");
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(5_000, 12),
+            super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS),
         )
         .expect("save file");
         let roots = [SaveRootSource {
@@ -2375,9 +2388,9 @@ mod tests
             .as_ref()
             .expect("save metadata");
         assert!(metadata.checksum_ok);
-        assert_eq!(metadata.money, Some(5_000));
-        assert_eq!(metadata.missions, Some(12));
-        assert_eq!(metadata.slot, Some(2));
+        assert_eq!(metadata.money, Some(i64::from(SAMPLE_MONEY)));
+        assert_eq!(metadata.missions, Some(SAMPLE_MISSIONS));
+        assert_eq!(metadata.slot, Some(SAMPLE_SLOT));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2519,7 +2532,7 @@ mod tests
         writer
             .start_file("eeMemory.bin", options)
             .expect("memory entry");
-        writer.write_all(&[0u8; 32]).expect("memory");
+        writer.write_all(&[0u8; SHA256_BYTES]).expect("memory");
         writer.finish().expect("finish state");
         let original = fs::read(&state).expect("state bytes");
 
@@ -2660,7 +2673,7 @@ mod tests
         writer
             .start_file("eeMemory.bin", options)
             .expect("memory entry");
-        writer.write_all(&[0u8; 16]).expect("memory");
+        writer.write_all(&[0u8; MD5_BYTES]).expect("memory");
         writer.finish().expect("finish state");
         let artifact = link_save_artifact(
             &SaveRevisionTarget {
@@ -2766,7 +2779,7 @@ mod tests
             .write(true)
             .open(&file)
             .expect("open orphan")
-            .set_modified(SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60))
+            .set_modified(SystemTime::now() - Duration::from_secs(SAMPLE_AGE_SECS))
             .expect("age orphan");
         let indexed = read_save_set_index(&root, "main").expect("index").revisions[0]
             .id
@@ -3045,7 +3058,7 @@ mod tests
         fs::create_dir_all(&live).expect("live");
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(100, 5),
+            super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS),
         )
         .expect("first save");
         let roots = [SaveRootSource {
@@ -3058,7 +3071,7 @@ mod tests
             .clone();
         fs::write(
             live.join("GTASAsf2.b"),
-            super::super::save_inspect::sample_save_bytes(200, 6),
+            super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS),
         )
         .expect("second save");
         let second = capture_save_set(CaptureRequest {
@@ -3074,12 +3087,12 @@ mod tests
         let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
         assert_eq!(
             diff.from_save.as_ref().and_then(|save| save.money),
-            Some(100)
+            Some(i64::from(OLD_MONEY))
         );
-        assert_eq!(diff.to_save.as_ref().and_then(|save| save.money), Some(200));
+        assert_eq!(diff.to_save.as_ref().and_then(|save| save.money), Some(i64::from(NEW_MONEY)));
         assert_eq!(
             diff.to_save.as_ref().and_then(|save| save.missions),
-            Some(6)
+            Some(NEW_MISSIONS)
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -3230,7 +3243,7 @@ mod tests
 
         let same = diff_save_revisions(&root, "main", &second.id, &second.id).expect("self diff");
         assert_eq!(same.files.added + same.files.removed + same.files.changed, 0);
-        assert_eq!(same.files.unchanged, 2);
+        assert_eq!(same.files.unchanged, SAMPLE_FILE_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
