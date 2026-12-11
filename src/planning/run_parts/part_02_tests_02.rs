@@ -235,6 +235,52 @@
     }
 
     #[test]
+    fn a_legacy_encoded_modloader_ini_keeps_the_users_settings()
+    {
+        // modloader.ini was read as UTF-8 only. One saved in the system code
+        // page (a folder name with an accent) failed to read, was treated as
+        // absent, and the run wrote a fresh file over it: the user's own
+        // profile and IgnoreMods were gone for the session.
+        let game_root = test_root("modloader_ini_cp1252");
+        let source = game_root.join("sources").join("on");
+        fs::create_dir_all(source.join("payload")).expect("create fixture");
+        fs::write(source.join("payload").join("left.dff"), "on").expect("write fixture");
+        ensure_state(&game_root).expect("create state");
+        let config = game_root.join(".sa-mod-manager").join("mods").join("on").join("mod.json");
+        write_test_mod_config(
+            &config,
+            "on",
+            &source,
+            TestModConfigRoot {
+                source: "payload",
+                target: "modloader/on_mod",
+            },
+        );
+        write_profile_entries(
+            &game_root,
+            &[test_profile_entry("on", TestModState::Enabled, 100, &config)],
+        );
+        fs::create_dir_all(game_root.join("modloader").join("Carros \u{c7}")).expect("create fixture");
+        let ini_path = game_root.join("modloader").join("modloader.ini");
+        fs::write(
+            &ini_path,
+            b"[Folder.Config]\r\nProfile = Mine\r\n\r\n[Profiles.Mine.IgnoreMods]\r\nCarros \xC7\r\n",
+        )
+        .expect("write a cp1252 ini");
+
+        materialize_profile_for_run(&game_root, "default").expect("run");
+
+        let bytes = fs::read(&ini_path).expect("read ini");
+        let contains = |needle: &[u8]| bytes.windows(needle.len()).any(|window| window == needle);
+        assert!(contains(b"Profile = Mine\r\n"), "keeps its CRLF lines: {}", String::from_utf8_lossy(&bytes));
+        assert!(!bytes.windows(2).any(|pair| pair[1] == b'\n' && pair[0] != b'\r'), "no bare LF");
+        assert!(contains(b"[Profiles.Mine.IgnoreMods]"), "{}", String::from_utf8_lossy(&bytes));
+        assert!(contains(b"Carros \xC7"), "the name keeps its code page bytes");
+        assert!(contains(b"[Profiles.SAMM_default.Priority]"), "{}", String::from_utf8_lossy(&bytes));
+        remove_directory_if_exists(&game_root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_disabled_modloader_folder_is_ignored_when_no_modloader_mod_is_enabled()
     {
         // The managed section was written only when some enabled mod had a

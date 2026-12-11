@@ -9,7 +9,7 @@ use super::content::{
 use super::copy_journal::{
     DIRECTORIES_JOURNALED, winner_destination_key,
     CopyPolicy, WinnerFiles, WinnerProvides, apply_copy_tree_with_journal_and_policy,
-    apply_generated_bytes_with_journal, apply_generated_file_with_journal, sync_journal,
+    apply_generated_bytes_with_journal, sync_journal,
 };
 use super::rollback::rollback_journal;
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};

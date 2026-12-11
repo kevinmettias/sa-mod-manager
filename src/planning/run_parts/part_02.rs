@@ -4,8 +4,35 @@
 ) -> Result<(), AppError>
 {
     let ini_path = context.game_root.join("modloader").join("modloader.ini");
-    let existing = read_capped(&ini_path, MAX_CONTROL_FILE_BYTES).ok();
+    // The user's ini may be in their code page or UTF-16, with CRLF lines. It
+    // is edited in place and written back the same way; one that cannot be
+    // read is left alone, never replaced by a fresh file.
+    let existing = if ini_path.exists()
+    {
+        match read_text_any_encoding_capped(&ini_path, MAX_CONTROL_FILE_BYTES)
+        {
+            Ok(read) => Some(read),
+            Err(err) =>
+            {
+                log_warn!(
+                    "leaving {} unchanged: it could not be read ({err}); the run's ModLoader settings are not applied",
+                    ini_path.display()
+                );
+                return Ok(());
+            }
+        }
+    }
+    else
+    {
+        None
+    };
+    let encoding = existing
+        .as_ref()
+        .map(|(_, encoding)| *encoding)
+        .unwrap_or(TextEncoding::Utf8);
+    let existing: Option<String> = existing.map(|(text, _)| text);
     let existing_ref = existing.as_deref().unwrap_or("");
+    let crlf = existing_ref.contains("\r\n");
     let limit = modloader_priority_limit(existing_ref);
 
     let mut folder_priorities = modloader_folder_priorities(context.entries, limit)?;
@@ -109,12 +136,31 @@
     {
         rendered = set_folder_config_profile(&rendered, &managed);
     }
+    // The renderers work line by line in LF; restore the file's own endings,
+    // then its encoding. A name the encoding cannot hold leaves the file alone
+    // rather than silently corrupting it.
+    if crlf
+    {
+        rendered = rendered.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    let bytes = match encode_text_strict(&rendered, encoding)
+    {
+        Ok(bytes) => bytes,
+        Err(err) =>
+        {
+            log_warn!(
+                "leaving {} unchanged: the run's ModLoader settings cannot be written in its encoding ({err})",
+                ini_path.display()
+            );
+            return Ok(());
+        }
+    };
     let mut copy_context = CopyJournalContext {
         game_root: context.game_root,
         backup_root: context.backup_root,
         journal,
     };
-    return apply_generated_file_with_journal(&rendered, &ini_path, &mut copy_context);
+    return apply_generated_bytes_with_journal(&bytes, &ini_path, &mut copy_context);
 }
 
 /// Assign each modloader-sandboxed mod a ModLoader priority from its rank in the
