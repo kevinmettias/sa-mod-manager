@@ -154,10 +154,12 @@ fn push_plan_operation(
     if contains_option
     {
         // A payload holding choices installs its non-option subtrees; a payload
-        // whose versions *are* the choice (HD/SD) installs only a selected one.
+        // whose versions *are* the choice (HD/SD) installs nothing until one is
+        // chosen, and then the chosen one with whatever every version shares.
         let roots = if options_are_payload_variants(option_groups, &source)
+            && selected_option_sources(&source, context).is_empty()
         {
-            selected_option_sources(&source, context)
+            Vec::new()
         }
         else
         {

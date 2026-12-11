@@ -1372,6 +1372,53 @@ screenshot: SS.png
     }
 
     #[test]
+    fn choosing_a_texture_variant_keeps_the_files_every_variant_shares()
+    {
+        // HD/SD texture folders beside the car's model and data: choosing HD
+        // installed only the HD folder and silently dropped car.dff and
+        // vehicles.ide, which every variant needs.
+        let root = test_root("variant_shared_files");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("mycar.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("MyCar/models/car.dff", "model"),
+                ("MyCar/data/vehicles.ide", "ide"),
+                ("MyCar/textures/HD/car.txd", "hd"),
+                ("MyCar/textures/SD/car.txd", "sd"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze");
+        assert!(
+            report.option_groups.iter().any(|group| group == "MyCar/textures/HD"),
+            "options: {:?}",
+            report.option_groups
+        );
+        let mut options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        options.includes.insert("MyCar/textures/HD".to_string());
+
+        let plan = build_install_plan(&report, &options);
+
+        let sources: Vec<String> = plan
+            .operations
+            .iter()
+            .map(|operation| operation.source_root.to_ascii_lowercase())
+            .collect();
+        let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
+        assert_eq!(planned, 3, "{:#?}", describe(&plan));
+        assert!(sources.iter().any(|source| source == "mycar/textures/hd"), "{sources:?}");
+        assert!(!sources.iter().any(|source| source.contains("/sd")), "{sources:?}");
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn a_folder_split_off_around_an_option_keeps_its_own_folder()
     {
         // With an option beside it, a payload is split into its children, and
