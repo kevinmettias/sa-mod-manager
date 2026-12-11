@@ -184,7 +184,7 @@ fn push_plan_operation(
             {
                 continue;
             }
-            let (child_kind, child_target) = decomposed_destination(
+            let destination = decomposed_destination(
                 DecomposedChild {
                     child: &child,
                     source: &source,
@@ -193,6 +193,8 @@ fn push_plan_operation(
                 &target_root,
                 context,
             );
+            let child_kind = destination.kind;
+            let child_target = destination.target;
             let optional_child = context.report.conditional_sources.iter().any(|source| {
                 normalize_path(source).eq_ignore_ascii_case(&child)
             });
@@ -366,17 +368,26 @@ struct DecomposedChild<'a>
 /// option replaces what the payload would put there). Any other child lands
 /// where the whole payload would have put it: a subfolder at its own path
 /// below the payload's target, a file in the folder that holds it.
+struct DecomposedDestination
+{
+    kind: TargetKind,
+    target: PathBuf,
+}
+
 fn decomposed_destination(
     split: DecomposedChild<'_>,
     fallback_kind: TargetKind,
     fallback_target: &Path,
     context: &PlanBuildContext<'_>,
-) -> (TargetKind, PathBuf)
+) -> DecomposedDestination
 {
     let child = split.child;
     if is_runtime_layer_file(Path::new(child))
     {
-        return (TargetKind::Bootstrap, context.options.game_root.clone());
+        return DecomposedDestination {
+            kind: TargetKind::Bootstrap,
+            target: context.options.game_root.clone(),
+        };
     }
     let parts: Vec<&str> = child.split('/').collect();
     let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
@@ -412,7 +423,7 @@ fn decomposed_destination(
         {
             fallback_target.join(kept)
         };
-        return (fallback_kind, target);
+        return DecomposedDestination { kind: fallback_kind, target };
     };
     let rest = parts[index + 2..].join("/");
     let loader = target_root_for(
@@ -426,7 +437,7 @@ fn decomposed_destination(
         loader.join(rest)
     };
     let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
-    return (kind, target);
+    return DecomposedDestination { kind, target };
 }
 
 /// `child`'s path below `source` (the whole path below the package root).
