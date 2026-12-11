@@ -535,26 +535,16 @@ fn import_vortex_downloads_from(
             RootRefresh::Keep,
         )
         {
-            Ok(()) =>
-            {
-                let mod_id = target_id;
-                let display_result = apply_vortex_display(VortexDisplayRequest {
+            Ok(()) => record_vortex_import(
+                VortexImportRecord {
                     game_root,
-                    mod_id: &mod_id,
-                    download: &download,
+                    mod_id: &target_id,
+                    download,
                     domain: domain.as_deref(),
                     fetch_metadata: options.fetch_metadata,
-                });
-                report.entries.push(VortexImportEntry {
-                    file: download.file_name,
-                    game_id: download.game_id,
-                    display_name: download.display_name,
-                    status: "imported".to_string(),
-                    mod_id: Some(mod_id),
-                    error: display_result.err().map(|err| err.to_string()),
-                });
-                report.imported += 1;
-            }
+                },
+                &mut report,
+            ),
             Err(err) =>
             {
                 report.failed += 1;
@@ -570,6 +560,36 @@ fn import_vortex_downloads_from(
         }
     }
     return Ok(report);
+}
+
+/// One successfully imported Vortex download and where its display comes from.
+struct VortexImportRecord<'a>
+{
+    game_root: &'a Path,
+    mod_id: &'a str,
+    download: VortexDownload,
+    domain: Option<&'a str>,
+    fetch_metadata: bool,
+}
+
+fn record_vortex_import(record: VortexImportRecord<'_>, report: &mut VortexImportReport)
+{
+    let display_result = apply_vortex_display(VortexDisplayRequest {
+        game_root: record.game_root,
+        mod_id: record.mod_id,
+        download: &record.download,
+        domain: record.domain,
+        fetch_metadata: record.fetch_metadata,
+    });
+    report.entries.push(VortexImportEntry {
+        file: record.download.file_name,
+        game_id: record.download.game_id,
+        display_name: record.download.display_name,
+        status: "imported".to_string(),
+        mod_id: Some(record.mod_id.to_string()),
+        error: display_result.err().map(|err| err.to_string()),
+    });
+    report.imported += 1;
 }
 
 fn existing_package_paths(game_root: &Path) -> BTreeSet<String>

@@ -181,18 +181,21 @@ pub(crate) fn create_lock_file(path: &Path, text: &str) -> std::io::Result<bool>
                 .create_new(true)
                 .open(path)
             {
-                Ok(mut file) =>
-                {
-                    use std::io::Write;
-                    file.write_all(text.as_bytes())?;
-                    file.sync_all()?;
-                    Ok(true)
-                }
+                Ok(file) => write_new_lock_record(file, text),
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
                 Err(err) => Err(err),
             }
         }
     };
+}
+
+/// Record the lock owner in a file created this instant, then make it durable.
+fn write_new_lock_record(mut file: fs::File, text: &str) -> std::io::Result<bool>
+{
+    use std::io::Write;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    return Ok(true);
 }
 
 /// Staleness using the lock file itself: an empty/corrupt record has no owner

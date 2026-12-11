@@ -95,23 +95,30 @@ pub(crate) fn write_mod_config_json_with_source_mode(
         .and_then(|existing| serde_json::from_str::<serde_json::Value>(&existing).ok());
     let final_text = match existing
     {
-        Some(existing) => {
-            let merging = merge_mod_config(&existing, generated, refresh_mode);
-            let merged = merging.value;
-            let notes = merging.notes;
-            for note in &notes
-            {
-                crate::progressln!("preserved: {note}");
-            }
-            serde_json::to_string_pretty(&merged)
-                .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?
-        }
+        Some(existing) => merged_config_text(&existing, generated, refresh_mode)?,
         None => text,
     };
     write_text_atomic(&config_path, &format!("{final_text}\n"))?;
 
     crate::progressln!("mod json: {}", config_path.display());
     return Ok(());
+}
+
+/// Merge human-owned fields into the generated config and serialize it.
+fn merged_config_text(
+    existing: &serde_json::Value,
+    generated: serde_json::Value,
+    refresh_roots: RootRefresh,
+) -> Result<String, AppError>
+{
+    let merging = merge_mod_config(existing, generated, refresh_roots);
+    let merged = merging.value;
+    for note in &merging.notes
+    {
+        crate::progressln!("preserved: {note}");
+    }
+    return serde_json::to_string_pretty(&merged)
+        .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")));
 }
 
 /// Fields a human owns after import: re-importing a newer package must not

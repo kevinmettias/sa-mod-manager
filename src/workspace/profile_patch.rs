@@ -358,18 +358,7 @@ pub(crate) fn clear_profile_patches(
     };
     let removed = match target
     {
-        Some(target) => {
-            let target = normalize_path(target);
-            let Some(object) = patches.as_object_mut() else {
-                return Err(AppError::Usage(format!(
-                    "profile `{profile_name}` patches must be an object"
-                )));
-            };
-            let Some(value) = object.remove(&target) else {
-                return Ok(0);
-            };
-            value.as_array().map(Vec::len).unwrap_or(0)
-        }
+        Some(target) => remove_patch_target(patches, profile_name, target)?,
         None => {
             let count = patches
                 .as_object()
@@ -386,6 +375,25 @@ pub(crate) fn clear_profile_patches(
     };
     write_profile_json(game_root, &profile)?;
     return Ok(removed);
+}
+
+/// Remove one target's patch list and report how many operations it held.
+fn remove_patch_target(
+    patches: &mut serde_json::Value,
+    profile_name: &str,
+    target: &str,
+) -> Result<usize, AppError>
+{
+    let target = normalize_path(target);
+    let Some(object) = patches.as_object_mut() else {
+        return Err(AppError::Usage(format!(
+            "profile `{profile_name}` patches must be an object"
+        )));
+    };
+    let Some(value) = object.remove(&target) else {
+        return Ok(0);
+    };
+    return Ok(value.as_array().map(Vec::len).unwrap_or(0));
 }
 
 fn read_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>

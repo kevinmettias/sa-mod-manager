@@ -245,6 +245,24 @@ pub(crate) fn apply_line_patches(text: &str, patches: &[LinePatch]) -> PatchOutc
     return apply_line_patches_to_unmarked_text(text, patches);
 }
 
+/// Remove every line containing `needle`, recording a miss or the hit count.
+fn remove_matching_lines(
+    lines: &mut Vec<String>,
+    needle: &str,
+    unmatched: &mut Vec<String>,
+    applied: &mut usize,
+)
+{
+    let before = lines.len();
+    lines.retain(|line| !line.contains(needle));
+    let removed = before - lines.len();
+    if removed == 0
+    {
+        unmatched.push(needle.to_string());
+    }
+    *applied += removed;
+}
+
 /// Replace every line containing `needle`; returns how many changed.
 fn replace_matching_lines(lines: &mut [String], needle: &str, replacement: &str) -> usize
 {
@@ -325,15 +343,9 @@ fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePatch]) -> Pat
                 }
                 applied += hit;
             }
-            PatchOperation::RemoveLine => {
-                let before = lines.len();
-                lines.retain(|line| !line.contains(needle));
-                let removed = before - lines.len();
-                if removed == 0
-                {
-                    unmatched.push(needle.to_string());
-                }
-                applied += removed;
+            PatchOperation::RemoveLine =>
+            {
+                remove_matching_lines(&mut lines, needle, &mut unmatched, &mut applied);
             }
             PatchOperation::InsertAfter => {
                 let hit = insert_after_matching_lines(

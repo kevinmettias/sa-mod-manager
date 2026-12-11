@@ -171,40 +171,19 @@ fn check_profile_compat_with(
                 let rule_finding_value_4 = rule_finding(&rule, rule_evidence_value);
                 findings.push(rule_finding_value_4);
             }
-            "ignore_file" => {
-                let Some(file) = rule.file.as_deref() else {
-                    continue;
-                };
-                let targets: Vec<String> = ids
-                    .iter()
-                    .filter(|id| rule.target.iter().any(|token| id_matches(id, token)))
-                    .cloned()
-                    .collect();
-                let present = targets.iter().any(|id| {
-                    library_contains_file(game_root, id, file)
-                });
-                if present && !profile_ignores_file(game_root, profile_name, file)
+            "ignore_file" =>
+            {
+                if let Some(finding) =
+                    ignore_file_finding(game_root, profile_name, &rule, &ids)
                 {
-                    let mut evidence = rule_evidence(&rule, &ids);
-                    evidence.push(format!("{} is not in IgnoreFiles for this profile", file));
-                    let rule_finding_value_3 = rule_finding(&rule, evidence);
-                    findings.push(rule_finding_value_3);
+                    findings.push(finding);
                 }
             }
-            "requires" => {
-                let Some(required) = rule.requires.as_deref() else {
-                    continue;
-                };
-                let satisfied_by_mod = ids.iter().any(|id| id_matches(id, required));
-                let satisfied_by_dependency = super::dependencies::collect_dependency_status(game_root)
-                    .into_iter()
-                    .any(|status| status.id.eq_ignore_ascii_case(required.trim()) && status.found);
-                if !satisfied_by_mod && !satisfied_by_dependency
+            "requires" =>
+            {
+                if let Some(finding) = requires_finding(game_root, &rule, &ids)
                 {
-                    let mut evidence = rule.evidence.clone();
-                    evidence.push(format!("missing dependency: {required}"));
-                    let rule_finding_value_2 = rule_finding(&rule, evidence);
-                    findings.push(rule_finding_value_2);
+                    findings.push(finding);
                 }
             }
             "priority_above" => {
@@ -218,6 +197,56 @@ fn check_profile_compat_with(
         }
     }
     return Ok(findings);
+}
+
+/// The finding an `ignore_file` rule raises when a matched mod ships the file
+/// and the profile does not ignore it.
+fn ignore_file_finding(
+    game_root: &Path,
+    profile_name: &str,
+    rule: &super::rules::CompatRule,
+    ids: &BTreeSet<String>,
+) -> Option<CompatFinding>
+{
+    let file = rule.file.as_deref()?;
+    let targets: Vec<String> = ids
+        .iter()
+        .filter(|id| rule.target.iter().any(|token| id_matches(id, token)))
+        .cloned()
+        .collect();
+    let present = targets
+        .iter()
+        .any(|id| library_contains_file(game_root, id, file));
+    if !present || profile_ignores_file(game_root, profile_name, file)
+    {
+        return None;
+    }
+    let mut evidence = rule_evidence(rule, ids);
+    evidence.push(format!("{} is not in IgnoreFiles for this profile", file));
+    return Some(rule_finding(rule, evidence));
+}
+
+/// The finding a `requires` rule raises when neither a mod nor an installed
+/// dependency satisfies it.
+fn requires_finding(
+    game_root: &Path,
+    rule: &super::rules::CompatRule,
+    ids: &BTreeSet<String>,
+) -> Option<CompatFinding>
+{
+    let required = rule.requires.as_deref()?;
+    let satisfied_by_mod = ids.iter().any(|id| id_matches(id, required));
+    let satisfied_by_dependency =
+        super::dependencies::collect_dependency_status(game_root)
+            .into_iter()
+            .any(|status| status.id.eq_ignore_ascii_case(required.trim()) && status.found);
+    if satisfied_by_mod || satisfied_by_dependency
+    {
+        return None;
+    }
+    let mut evidence = rule.evidence.clone();
+    evidence.push(format!("missing dependency: {required}"));
+    return Some(rule_finding(rule, evidence));
 }
 
 /// Apply every rule fix that can be expressed safely in the profile: currently

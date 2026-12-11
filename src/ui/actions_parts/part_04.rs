@@ -48,18 +48,21 @@ impl SanAndreasModUi
         let mod_id = package_id(&PathBuf::from(package));
         match set_mod_config_review(&self.game_root(), &mod_id, "approved")
         {
-            Ok(path) => {
-                self.last_error = None;
-                self.status = format!("approved review for {mod_id}");
-                self.summaries.analysis = Some(format!(
-                    "{}; review approved ({})",
-                    self.summaries.analysis.take().unwrap_or_default(),
-                    path.display()
-                ));
-                self.refresh();
-            }
+            Ok(path) => self.record_review_approval(&mod_id, &path),
             Err(err) => self.record_error(err),
         }
+    }
+
+    fn record_review_approval(&mut self, mod_id: &str, path: &Path)
+    {
+        self.last_error = None;
+        self.status = format!("approved review for {mod_id}");
+        self.summaries.analysis = Some(format!(
+            "{}; review approved ({})",
+            self.summaries.analysis.take().unwrap_or_default(),
+            path.display()
+        ));
+        self.refresh();
     }
 
     pub(super) fn apply_analysis(&mut self, result: Result<PackageReport, AppError>)

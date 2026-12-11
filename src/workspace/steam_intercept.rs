@@ -744,6 +744,26 @@ enum VdfTokenKind
     Bare,
 }
 
+/// Decode one backslash escape and append it, advancing past the escaped byte.
+fn push_escaped_char(bytes: &[u8], index: &mut usize, value: &mut String) -> Result<(), AppError>
+{
+    *index += 1;
+    let escaped = *bytes.get(*index).ok_or_else(|| {
+        AppError::Usage("unterminated escape in Steam config".to_string())
+    })?;
+    value.push(match escaped
+    {
+        b'n' => '\n',
+        b't' => '\t',
+        b'r' => '\r',
+        b'\\' => '\\',
+        b'"' => '"',
+        other => other as char,
+    });
+    *index += 1;
+    return Ok(());
+}
+
 /// Read one quoted VDF string, leaving `index` just past its closing quote.
 fn read_vdf_string(
     bytes: &[u8],
@@ -758,23 +778,7 @@ fn read_vdf_string(
         match bytes[*index]
         {
             b'"' => break,
-            b'\\' =>
-            {
-                *index += 1;
-                let escaped = *bytes.get(*index).ok_or_else(|| {
-                    AppError::Usage("unterminated escape in Steam config".to_string())
-                })?;
-                value.push(match escaped
-                {
-                    b'n' => '\n',
-                    b't' => '\t',
-                    b'r' => '\r',
-                    b'\\' => '\\',
-                    b'"' => '"',
-                    other => other as char,
-                });
-                *index += 1;
-            }
+            b'\\' => push_escaped_char(bytes, index, &mut value)?,
             _ =>
             {
                 let character = text[*index..]

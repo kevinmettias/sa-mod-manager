@@ -802,28 +802,7 @@ fn destination_for(
 {
     match target
     {
-        StateBackupTarget::Game(game_root) =>
-        {
-            if file.scope != "game"
-            {
-                return Err(AppError::Usage(format!(
-                    "state backup entry {} has scope {} in a game snapshot",
-                    file.path, file.scope
-                )));
-            }
-            let relative = Path::new(&file.path);
-            if relative.is_absolute()
-                || relative
-                    .components()
-                    .any(|component| matches!(component, std::path::Component::ParentDir))
-            {
-                return Err(AppError::Usage(format!(
-                    "state backup path escapes the game root: {}",
-                    file.path
-                )));
-            }
-            return Ok(game_root.join(relative));
-        }
+        StateBackupTarget::Game(game_root) => game_snapshot_destination(game_root, file),
         StateBackupTarget::Global =>
         {
             if file.scope != "global"
@@ -845,6 +824,33 @@ fn destination_for(
             return Ok(path);
         }
     }
+}
+
+/// Resolve a backup entry inside a game snapshot, refusing escapes.
+fn game_snapshot_destination(
+    game_root: &Path,
+    file: &StateBackupFile,
+) -> Result<PathBuf, AppError>
+{
+    if file.scope != "game"
+    {
+        return Err(AppError::Usage(format!(
+            "state backup entry {} has scope {} in a game snapshot",
+            file.path, file.scope
+        )));
+    }
+    let relative = Path::new(&file.path);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err(AppError::Usage(format!(
+            "state backup path escapes the game root: {}",
+            file.path
+        )));
+    }
+    return Ok(game_root.join(relative));
 }
 
 fn scope_root(target: StateBackupTarget<'_>) -> PathBuf

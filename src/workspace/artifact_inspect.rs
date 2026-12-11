@@ -579,6 +579,27 @@ fn container_name(path: &Path) -> Option<String>
     return None;
 }
 
+/// The summary slots a parsed PCSX2 state fills.
+struct Pcsx2Slots<'a>
+{
+    core: &'a mut Option<String>,
+    entries: &'a mut Option<usize>,
+    version_marker: &'a mut Option<String>,
+    state_version: &'a mut Option<String>,
+    layout_sha256: &'a mut Option<String>,
+    memory_entries: &'a mut Vec<EmulatorMemoryEntry>,
+}
+
+fn apply_pcsx2_summary(state: Pcsx2State, slots: Pcsx2Slots<'_>)
+{
+    *slots.core = Some("pcsx2".to_string());
+    *slots.entries = Some(state.entries);
+    *slots.version_marker = Some(state.marker);
+    *slots.state_version = state.version;
+    *slots.layout_sha256 = Some(state.layout_sha256);
+    *slots.memory_entries = state.memory_entries;
+}
+
 #[derive(Clone, Debug)]
 struct Pcsx2State
 {
@@ -758,15 +779,17 @@ fn inspect_emulator(
     {
         match inspect_pcsx2_state(path, notes)
         {
-            Ok(state) =>
-            {
-                core = Some("pcsx2".to_string());
-                entries = Some(state.entries);
-                version_marker = Some(state.marker);
-                state_version = state.version;
-                layout_sha256 = Some(state.layout_sha256);
-                memory_entries = state.memory_entries;
-            }
+            Ok(state) => apply_pcsx2_summary(
+                state,
+                Pcsx2Slots {
+                    core: &mut core,
+                    entries: &mut entries,
+                    version_marker: &mut version_marker,
+                    state_version: &mut state_version,
+                    layout_sha256: &mut layout_sha256,
+                    memory_entries: &mut memory_entries,
+                },
+            ),
             Err(()) =>
             {
                 valid = false;
