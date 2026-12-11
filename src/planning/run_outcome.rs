@@ -93,6 +93,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the recorded run outcome is what these name.
+    const SAMPLE_EXIT_CODE: i32 = 3;
+    const SAMPLE_DURATION_MS: u64 = 42_000;
+    const SAMPLE_STARTED_UNIX: u64 = 100;
+    const SAMPLE_FINISHED_UNIX: u64 = 142;
+
     #[test]
     fn txid_from_journal_uses_the_file_stem()
     {
@@ -112,11 +118,11 @@ mod tests
             txid: txid_from_journal(&journal),
             profile: "default".to_string(),
             result: RUN_RESULT_GAME_ERROR.to_string(),
-            exit_code: Some(3), // literal: allow test fixture value is the specimen under judgment
-            duration_ms: Some(42_000), // literal: allow test fixture value is the specimen under judgment
+            exit_code: Some(SAMPLE_EXIT_CODE),
+            duration_ms: Some(SAMPLE_DURATION_MS),
             launch_args: vec!["-w".to_string()],
-            started_unix: 100, // literal: allow test fixture value is the specimen under judgment
-            finished_unix: 142, // literal: allow test fixture value is the specimen under judgment
+            started_unix: SAMPLE_STARTED_UNIX,
+            finished_unix: SAMPLE_FINISHED_UNIX,
         };
 
         write_run_outcome(&state_root, &outcome)
@@ -125,8 +131,8 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
 
         assert_eq!(read.result, RUN_RESULT_GAME_ERROR);
-        assert_eq!(read.exit_code, Some(3)); // literal: allow test fixture value is the specimen under judgment
-        assert_eq!(read.duration_ms, Some(42_000)); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(read.exit_code, Some(SAMPLE_EXIT_CODE));
+        assert_eq!(read.duration_ms, Some(SAMPLE_DURATION_MS));
         assert_eq!(read.launch_args, vec!["-w".to_string()]);
         fs::remove_dir_all(&state_root)
             .expect("the test fixture is created before this assertion reads it");

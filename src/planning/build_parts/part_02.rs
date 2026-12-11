@@ -1,4 +1,6 @@
-﻿
+/// A ModLoader target carries two extra path parts beyond its source.
+const LOADER_EXTRA_PARTS: usize = 2;
+
 fn target_order(kind: &TargetKind) -> u8
 {
     return match kind
@@ -62,7 +64,7 @@ fn collapse_modloader_source(report: &PackageReport, game_root: &Path, source: &
         }
         child_names.insert(parts[source_parts.len()].to_string());
         let loader_segment = parts[source_parts.len()].eq_ignore_ascii_case("modloader");
-        if loader_segment && parts.len() > source_parts.len() + 2
+        if loader_segment && parts.len() > source_parts.len() + LOADER_EXTRA_PARTS
         {
             loader_names.insert(parts[source_parts.len() + 1].to_string());
             loader_covered += 1;
@@ -439,7 +441,7 @@ fn decomposed_destination(
         };
         return DecomposedDestination { kind: fallback_kind, target };
     };
-    let rest = parts[index + 2..].join("/");
+    let rest = parts[index + LOADER_EXTRA_PARTS..].join("/");
     let loader = target_root_for(
         &TargetKind::ModLoader,
         &context.options.game_root,
@@ -718,6 +720,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the decomposed operations under judgment are what these name.
+    const SAMPLE_COUNT: usize = 2;
+    const SAMPLE_SIZE: u64 = 2;
+
     #[test] // literal: allow test fixture value is the specimen under judgment
     fn modloader_kind_requires_a_modloader_target()
     {
@@ -783,7 +789,7 @@ mod tests
         let small: BTreeSet<String> = ["MixSets.ini".to_string()].into();
         let large: BTreeSet<String> =
             ["MixSets.asi".to_string(), "MixSets.ini".to_string()].into();
-        let tree = operation(TargetKind::ModLoader, "/game/modloader/100_pkg", 2);
+        let tree = operation(TargetKind::ModLoader, "/game/modloader/100_pkg", SAMPLE_COUNT);
         assert!(
             is_option_overlay(&small, &tree, &large),
             "a one-file settings variant overlays the tree that ships the same file name"
@@ -792,7 +798,7 @@ mod tests
             !is_option_overlay(&large, &tree, &large),
             "equal file sets are alternatives, not an overlay of one another"
         );
-        let direct = operation(TargetKind::DirectManaged, "/game", 2);
+        let direct = operation(TargetKind::DirectManaged, "/game", SAMPLE_COUNT);
         assert!(
             !is_option_overlay(&small, &direct, &large),
             "only a ModLoader tree owns the overlay destination"
@@ -810,7 +816,7 @@ mod tests
             },
             PackageEntry {
                 path: "SomeMod/CLEO/b.cs".to_string(),
-                size: 2,
+                size: SAMPLE_SIZE,
                 is_dir: false,
             },
         ];
@@ -952,7 +958,7 @@ mod tests
             test_operation("CLEO", game.join("CLEO"), TargetKind::Cleo),
         ];
         dedupe_operations(&mut operations);
-        assert_eq!(operations.len(), 2);
+        assert_eq!(operations.len(), SAMPLE_COUNT);
         assert_eq!(operations[0].source_root, "modloader");
         assert_eq!(operations[1].target_kind, TargetKind::Cleo);
     }

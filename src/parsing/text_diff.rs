@@ -447,6 +447,12 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the line diff under judgment is what these name.
+    const SAMPLE_PAIR_COUNT: usize = 4;
+    const SAMPLE_LINE_COUNT: usize = 2;
+    const SECOND_LINE: usize = 2;
+    const THIRD_LINE: usize = 3;
+
     #[test]
     fn decimal_spelling_is_not_a_setting_difference()
     {
@@ -496,7 +502,7 @@ mod tests
             &lines_unique_to(winner, loser),
             &lines_unique_to(loser, winner),
         );
-        assert_eq!(pairs.len(), 4);
+        assert_eq!(pairs.len(), SAMPLE_PAIR_COUNT);
         assert!(
             pairs
                 .iter()
@@ -612,7 +618,7 @@ mod tests
         let loser = "x = a // c\nsize = 1.0\n";
         assert_eq!(
             lines_unique_to(winner, loser).len(),
-            2,
+            SAMPLE_LINE_COUNT,
             "both lines differ as text"
         );
     }
@@ -624,7 +630,7 @@ mod tests
         let loser = "setting=1\nonly_loser=yes\nshared=ok\n";
         let winner_only = lines_unique_to(winner, loser);
         assert_eq!(winner_only.len(), 1);
-        assert_eq!(winner_only[0].line, 2);
+        assert_eq!(winner_only[0].line, SECOND_LINE);
         assert_eq!(winner_only[0].text, "only_winner=yes");
         let loser_only = lines_unique_to(loser, winner);
         assert_eq!(loser_only[0].text, "only_loser=yes");
@@ -638,7 +644,7 @@ mod tests
         let unique = config_lines_unique_to(winner, loser);
         assert_eq!(unique.len(), 1);
         assert_eq!(unique[0].text, "format=float32");
-        assert_eq!(unique[0].line, 3);
+        assert_eq!(unique[0].line, THIRD_LINE);
     }
 
     #[test]
@@ -734,9 +740,9 @@ mod tests
             .expect("the changed [A] key is paired by section and key");
         assert_eq!(
             section_pair.winner.as_ref().expect("winner line").line,
-            2
+            SECOND_LINE
         );
-        assert_eq!(section_pair.loser.as_ref().expect("loser line").line, 2);
+        assert_eq!(section_pair.loser.as_ref().expect("loser line").line, SECOND_LINE);
         assert!(
             !pairs.iter().any(|pair| pair.key == "key"),
             "a bare key must not pair across sections: {pairs:?}"
