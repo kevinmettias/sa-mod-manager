@@ -78,14 +78,16 @@ struct RollbackJournal
 }
 
 /// The identity rollback uses for a destination path: forward slashes and
-/// lowercase, matching the content index and the case-insensitive file systems
-/// the supported games run on.
+/// lowercase, matching the case-insensitive file systems the supported games
+/// run on. NTFS folds case beyond ASCII (`Ä`/`ä`, Cyrillic), so the fold is
+/// Unicode: two spellings of one file must be one identity, or the first
+/// spelling's stale hash reads as a conflict.
 fn destination_identity(path: &Path) -> String
 {
     return path
         .to_string_lossy()
         .replace('\\', "/")
-        .to_ascii_lowercase();
+        .to_lowercase();
 }
 
 /// Which rollback record owns a destination the first time it is written.
