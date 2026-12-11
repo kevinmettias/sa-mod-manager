@@ -214,6 +214,21 @@ fn split_modinfo_line(line: &str) -> Option<(&str, &str)>
     return Some((key, line[separator + 1..].trim()));
 }
 
+/// Presentation metadata parsed from one Bethesda plugin file.
+fn bethesda_plugin_metadata(package: &Path, path: &str) -> Option<PackageMetadata>
+{
+    match read_package_bytes_file(package, path, MAX_PLUGIN_HEADER_BYTES)
+    {
+        Ok(Some(bytes)) => return parse_bethesda_plugin(&bytes, path),
+        Ok(None) => return None,
+        Err(err) =>
+        {
+            log_warn!("could not read plugin {path}: {err}");
+            return None;
+        }
+    }
+}
+
 pub(crate) fn collect_package_metadata(
     package: &Path,
     entries: &[PackageEntry],
@@ -233,16 +248,9 @@ pub(crate) fn collect_package_metadata(
             {
                 continue;
             }
-            match read_package_bytes_file(package, &entry.path, MAX_PLUGIN_HEADER_BYTES)
+            if let Some(parsed) = bethesda_plugin_metadata(package, &entry.path)
             {
-                Ok(Some(bytes)) => {
-                    if let Some(parsed) = parse_bethesda_plugin(&bytes, &entry.path)
-                    {
-                        metadata.push(parsed);
-                    }
-                }
-                Ok(None) => {}
-                Err(err) => log_warn!("could not read plugin {}: {err}", entry.path),
+                metadata.push(parsed);
             }
             continue;
         }
