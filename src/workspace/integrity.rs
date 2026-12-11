@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// One byte becomes two hex characters.
+const HEX_CHARS_PER_BYTE: usize = 2;
 use sha2::{Digest, Sha256};
 
 /// Quick (metadata-only) or full (SHA-256 tree) verification of an imported
@@ -190,7 +193,7 @@ pub(crate) fn profile_inputs_revision(
 
 fn hex_lower(bytes: &[u8]) -> String
 {
-    let mut out = String::with_capacity(bytes.len() * 2);
+    let mut out = String::with_capacity(bytes.len() * HEX_CHARS_PER_BYTE);
     for byte in bytes
     {
         out.push_str(&format!("{byte:02x}"));
@@ -202,6 +205,10 @@ fn hex_lower(bytes: &[u8]) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the integrity report under judgment is what these name.
+    const FIRST_LOAD_ORDER: i32 = 100;
+    const SECOND_LOAD_ORDER: i32 = 200;
 
     #[test]
     fn verifies_manifest_and_reports_drift()
@@ -290,11 +297,11 @@ mod tests
             )
             .expect("write profile");
         };
-        write_profile(100);
+        write_profile(FIRST_LOAD_ORDER);
         let first = profile_manifest_hash(&root, "p").expect("hash");
         let second = profile_manifest_hash(&root, "p").expect("hash");
         assert_eq!(first, second);
-        write_profile(200);
+        write_profile(SECOND_LOAD_ORDER);
         assert_ne!(first, profile_manifest_hash(&root, "p").expect("hash"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -314,7 +321,7 @@ mod tests
                 "version": 1,
                 "name": "p",
                 "display_name": title,
-                "mods": [{"id": "a", "enabled": true, "load_order": 100, "config": "a/mod.json"}]
+                "mods": [{"id": "a", "enabled": true, "load_order": FIRST_LOAD_ORDER, "config": "a/mod.json"}]
             })
         };
         fs::write(

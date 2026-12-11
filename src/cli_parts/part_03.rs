@@ -1,4 +1,6 @@
-﻿
+/// These verbs take at least a set and a revision.
+const MIN_POSITIONALS: usize = 2;
+
 /// Single source of truth for the command list. Both the full usage screen and
 /// per-command help (`help <cmd>`, `<cmd> --help`) render from this, so there is
 /// no second table to keep in sync.
@@ -696,7 +698,7 @@ fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppError>
 
 fn handle_preset_diff(positional: &[String], json: bool) -> Result<(), AppError>
 {
-    if positional.len() < 2
+    if positional.len() < MIN_POSITIONALS
     {
         return Err(usage_error("preset diff needs <base> and <overlay> files"));
     }
@@ -762,7 +764,7 @@ fn handle_preset_export(
     request: PresetExportRequest,
 ) -> Result<(), AppError>
 {
-    if positional.len() < 2
+    if positional.len() < MIN_POSITIONALS
     {
         return Err(usage_error(
             "preset export-patches needs <base> and <overlay> files",
@@ -836,7 +838,7 @@ fn handle_preset_mix(
     request: PresetMixRequest,
 ) -> Result<(), AppError>
 {
-    if positional.len() < 2
+    if positional.len() < MIN_POSITIONALS
     {
         return Err(usage_error("preset mix needs <base> and <overlay> files"));
     }

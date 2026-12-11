@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// A retention window is expressed in days.
+const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static BATCH_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -384,7 +387,7 @@ pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Res
 {
     let mut batches = 0;
     let mut bytes = 0;
-    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * 24 * 60 * 60));
+    let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days * SECONDS_PER_DAY));
     for batch in list_trash(game_root)?
     {
         if batch.in_progress || batch.error.is_some()
@@ -469,6 +472,9 @@ fn path_size(path: &Path) -> u64
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the trash listing under judgment is what this names.
+    const SAMPLE_BATCH_COUNT: usize = 2;
 
     #[test]
     fn moves_lists_and_restores_paths()
@@ -655,7 +661,7 @@ mod tests
             move_paths_to_trash(&root, "cow", &[path]).expect("move environment");
         }
         let before = list_trash(&root).expect("list trash");
-        assert_eq!(before.len(), 2);
+        assert_eq!(before.len(), SAMPLE_BATCH_COUNT);
         let (removed, bytes) = prune_trash_kind(&root, "cow", 1).expect("prune");
         assert_eq!(removed, 1);
         assert!(bytes > 0);

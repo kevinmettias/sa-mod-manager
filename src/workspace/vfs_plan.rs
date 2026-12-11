@@ -213,6 +213,11 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the mount plan under judgment is what these name.
+    const FIRST_WEIGHT: usize = 10;
+    const SECOND_WEIGHT: usize = 20;
+    const SAMPLE_MOUNT_COUNT: usize = 2;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     #[test]
@@ -231,8 +236,8 @@ mod tests
         fs::create_dir_all(&profiles).expect("profiles");
         let mut config_paths = Vec::new();
         for (id, load_order, target) in [
-            ("first", 10, "data"),
-            ("second", 20, "models"),
+            ("first", FIRST_WEIGHT, "data"),
+            ("second", SECOND_WEIGHT, "models"),
         ]
         {
             let source = state.join("library").join(id).join("source");
@@ -286,7 +291,7 @@ mod tests
         )
         .expect("write profile");
         let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
-        assert_eq!(plan.mounts.len(), 2);
+        assert_eq!(plan.mounts.len(), SAMPLE_MOUNT_COUNT);
         assert_eq!(plan.mounts[0].mod_id, "first");
         assert_eq!(plan.mounts[0].target, "data");
         assert_eq!(plan.mounts[1].mod_id, "second");
@@ -343,7 +348,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": index * 10,
+                "load_order": index * FIRST_WEIGHT,
                 "config": config_path,
             }));
         }

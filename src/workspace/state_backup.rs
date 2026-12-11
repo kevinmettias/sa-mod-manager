@@ -7,6 +7,9 @@
 //! metadata.
 
 use crate::prelude::*;
+
+/// A backup listing names at most this many example files per issue.
+const EVIDENCE_SAMPLE_LIMIT: usize = 16;
 use super::content_identity::sha256_bytes;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -861,7 +864,7 @@ fn game_root_key(game_root: &Path) -> String
     return hash
         .trim_start_matches("sha256:")
         .chars()
-        .take(16)
+        .take(EVIDENCE_SAMPLE_LIMIT)
         .collect();
 }
 
@@ -1049,6 +1052,11 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the state backup under judgment is what these name.
+    const SAMPLE_FILE_BYTES: usize = 1024;
+    const SAMPLE_FILLER: u8 = 9;
+    const SAMPLE_MIN_FILES: usize = 2;
+
     fn test_backup_root()
     {
         static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -1084,7 +1092,7 @@ mod tests
             .expect("create library");
         fs::write(
             root.join(".sa-mod-manager").join("library").join("huge").join("blob"),
-            vec![9u8; 1024],
+            vec![SAMPLE_FILLER; SAMPLE_FILE_BYTES],
         )
         .expect("write library blob");
         return root;
@@ -1101,7 +1109,7 @@ mod tests
             "manual",
         )
         .expect("create");
-        assert!(backup.files >= 2);
+        assert!(backup.files >= SAMPLE_MIN_FILES);
         assert!(!fs::read_to_string(
             snapshot_directory(StateBackupTarget::Game(&root), &backup.id)
                 .join("manifest.json")

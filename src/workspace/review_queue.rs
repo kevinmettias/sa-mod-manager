@@ -97,6 +97,11 @@ fn shadowed_winner(shadowed: &[ShadowedMod], mod_id: &str) -> Option<String>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the review queue under judgment is what these name.
+    const SAMPLE_LOAD_ORDER: i32 = 100;
+    const SAMPLE_ROOT_COUNT: usize = 2;
+    const SAMPLE_PROVIDED: usize = 3;
     use crate::prelude::{
         ProfileJson, ProfileModEntry, fs, state_directory, unix_now, write_profile_json,
     };
@@ -135,7 +140,7 @@ mod tests
             profile.mods.push(ProfileModEntry {
                 id: id.to_string(),
                 enabled: true,
-                load_order: 100,
+                load_order: SAMPLE_LOAD_ORDER,
                 config: state.join("mods").join(id).join("mod.json"),
                 root_overrides: BTreeMap::new(),
             });
@@ -147,7 +152,7 @@ mod tests
         let entry = &report.entries[0];
         assert_eq!(entry.id, "b");
         assert_eq!(entry.shape.as_deref(), Some("img-pack"));
-        assert_eq!(entry.roots.len(), 2);
+        assert_eq!(entry.roots.len(), SAMPLE_ROOT_COUNT);
         assert_eq!(entry.roots[0].source, "img");
         assert_eq!(entry.roots[0].target, "models");
         assert!(!entry.roots[0].runtime_file);
@@ -175,9 +180,9 @@ mod tests
         let shadowed = vec![
             ShadowedMod {
                 mod_id: "old_patch".to_string(),
-                provided: 3,
+                provided: SAMPLE_PROVIDED,
                 winner: "patch_v2".to_string(),
-                won_by_winner: 3,
+                won_by_winner: SAMPLE_PROVIDED,
             },
             ShadowedMod {
                 mod_id: "other".to_string(),

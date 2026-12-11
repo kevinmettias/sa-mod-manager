@@ -1,4 +1,6 @@
-﻿#[cfg(test)]
+/// A valid SRTTR header followed by two payload bytes.
+const SAMPLE_SRTTR_FILE: [u8; 7] = [0xFF, 0x7F, 0xFE, 0x00, 0x00, 0x01, 0x02];
+#[cfg(test)]
 mod tests
 {
     use super::*;
@@ -81,7 +83,7 @@ mod tests
     {
         let dir = temporary_directory("module");
         let good = dir.join("lib.s");
-        fs::write(&good, [0xFF, 0x7F, 0xFE, 0x00, 0x00, 0x01, 0x02]).expect("the test fixture is created before this assertion reads it"); // literal: allow test fixture value is the specimen under judgment
+        fs::write(&good, SAMPLE_SRTTR_FILE).expect("the test fixture is created before this assertion reads it");
         let bad = dir.join("bad.s");
         fs::write(&bad, b"not a module").expect("the test fixture is created before this assertion reads it");
         assert!(is_cleo_module(&good));

@@ -33,15 +33,20 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the nested package under judgment is what these name.
+    const SAMPLE_DEPTH: usize = 2;
+    const SAMPLE_ENTRY_COUNT: usize = 3;
+    const SAMPLE_BYTES: u64 = 42;
+
     #[test]
     fn describes_nested_archive()
     {
         let info = NestedArchiveInfo {
             path: "inner/mod.zip".to_string(),
-            depth: 2,
+            depth: SAMPLE_DEPTH,
             shape: PackageShape::CleoPackage,
-            entry_count: 3,
-            bytes: 42,
+            entry_count: SAMPLE_ENTRY_COUNT,
+            bytes: SAMPLE_BYTES,
         };
         assert!(info.describe().contains("inner/mod.zip"));
         assert!(info.describe().contains("cleo-package"));
