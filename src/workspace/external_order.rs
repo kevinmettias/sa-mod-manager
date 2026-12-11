@@ -175,6 +175,18 @@ pub(crate) fn import_profile_order(
             continue;
         }
         let candidates = match_mods(&matchable, &entry.name);
+        // Several candidates means a substring match the name does not settle;
+        // giving the position to whichever mod is listed first would reorder
+        // the wrong mod, so the entry is reported instead.
+        if candidates.len() > 1
+        {
+            unmatched.push(format!(
+                "{} (ambiguous: {})",
+                entry.name,
+                candidates.join(", ")
+            ));
+            continue;
+        }
         let Some(id) = candidates.first().cloned() else {
             unmatched.push(entry.name.clone());
             continue;
