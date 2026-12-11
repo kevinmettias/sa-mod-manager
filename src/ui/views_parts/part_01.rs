@@ -98,7 +98,7 @@ impl SanAndreasModUi
 
             ui.label("Profile");
             let mut changed_profile = false;
-            let selected_label = self.profile_label(&self.selected_profile);
+            let selected_label = self.profile_choice_label(&self.selected_profile);
             let choices: Vec<(String, String, Option<String>)> = self
                 .state
                 .profiles
@@ -106,7 +106,7 @@ impl SanAndreasModUi
                 .map(|profile| {
                     (
                         profile.clone(),
-                        self.profile_label(profile),
+                        self.profile_choice_label(profile),
                         self.profile_description(profile).map(str::to_string),
                     )
                 })
@@ -130,6 +130,13 @@ impl SanAndreasModUi
                     }
                 });
             if changed_profile
+            {
+                self.refresh();
+            }
+            if ui
+                .button("Reload")
+                .on_hover_text("Reload the profile list and the selected profile from disk")
+                .clicked()
             {
                 self.refresh();
             }

@@ -42,6 +42,20 @@ impl SanAndreasModUi
             .unwrap_or_else(|| humanize_mod_name(profile));
     }
 
+    /// The profile id followed by its display title, so a profile is always
+    /// findable by the name on disk even when a custom title hides it.
+    pub(super) fn profile_choice_label(&self, profile: &str) -> String
+    {
+        let label = self.profile_label(profile);
+        let label = label.trim();
+        if label.is_empty() || label.eq_ignore_ascii_case(profile)
+        {
+            return profile.to_string();
+        }
+
+        return format!("{profile} — {label}");
+    }
+
     pub(super) fn profile_description(&self, profile: &str) -> Option<&str>
     {
         return self
