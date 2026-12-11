@@ -516,7 +516,9 @@ fn apply_profile_patches_for_run(
         }
         let bytes = fs::read(&dest)
             .with_context(|| format!("read patch target {}", dest.display()))?;
-        let (text, encoding) = decode_text_with_encoding(&bytes);
+        let decoded = decode_text_with_encoding(&bytes);
+        let text = decoded.text;
+        let encoding = decoded.encoding;
         let outcome = apply_line_patches(&text, &operations);
         for unmatched in &outcome.unmatched
         {

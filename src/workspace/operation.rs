@@ -926,7 +926,8 @@ pub(crate) fn propose_patch_operation(
         // sees the same lines the run will edit.
         let bytes = fs::read(&target_path)
             .with_context(|| format!("read patch target {}", target_path.display()))?;
-        let (text, _encoding) = crate::parsing::decode_text_with_encoding(&bytes);
+        let decoded = crate::parsing::decode_text_with_encoding(&bytes);
+        let text = decoded.text;
         let outcome = apply_line_patches(&text, &parsed);
         preview_evidence.push(format!(
             "{} patch(es) would apply; {} would not match",

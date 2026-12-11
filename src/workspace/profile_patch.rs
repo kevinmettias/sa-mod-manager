@@ -173,7 +173,7 @@ pub(crate) fn preview_profile_patch(
     }
     let bytes =
         fs::read(&dest).with_context(|| format!("read patch target {}", dest.display()))?;
-    let (text, _) = decode_text_with_encoding(&bytes);
+    let text = decode_text_with_encoding(&bytes).text;
     let outcome = apply_line_patches(&text, operations);
     preview.applied = outcome.applied;
     preview.unmatched = outcome.unmatched;

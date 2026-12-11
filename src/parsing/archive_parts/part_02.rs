@@ -509,7 +509,7 @@ fn extract_zip_entry(
 fn text_from_bytes(bytes: &[u8], max_bytes: usize) -> String
 {
     let end = bytes.len().min(max_bytes);
-    return decode_text_with_encoding(&bytes[..end]).0;
+    return decode_text_with_encoding(&bytes[..end]).text;
 }
 
 fn collect_files_recursive_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AppError>

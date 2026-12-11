@@ -15,11 +15,17 @@ pub(crate) enum TextEncoding
     Windows1252,
 }
 
+pub(crate) struct DecodedText
+{
+    pub(crate) text: String,
+    pub(crate) encoding: TextEncoding,
+}
+
 /// Decode bytes the game or a mod may have written as UTF-8, UTF-16LE/BE
 /// (with or without a BOM). Lossy: undecodable bytes become replacement
 /// characters rather than an error. The returned encoding round-trips through
 /// [`encode_text`].
-pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> (String, TextEncoding)
+pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> DecodedText
 {
     if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
     {
@@ -29,7 +35,10 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> (String, TextEncoding)
             .iter()
             .map(|pair| u16::from_le_bytes(*pair))
             .collect();
-        return (String::from_utf16_lossy(&units), TextEncoding::Utf16LeBom);
+        return DecodedText {
+            text: String::from_utf16_lossy(&units),
+            encoding: TextEncoding::Utf16LeBom,
+        };
     }
     if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF
     {
@@ -39,7 +48,10 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> (String, TextEncoding)
             .iter()
             .map(|pair| u16::from_be_bytes(*pair))
             .collect();
-        return (String::from_utf16_lossy(&units), TextEncoding::Utf16BeBom);
+        return DecodedText {
+            text: String::from_utf16_lossy(&units),
+            encoding: TextEncoding::Utf16BeBom,
+        };
     }
     if bytes.len() >= 4
         && bytes.iter().skip(1).step_by(2).filter(|byte| **byte == 0).count() * 2
@@ -52,17 +64,20 @@ pub(crate) fn decode_text_with_encoding(bytes: &[u8]) -> (String, TextEncoding)
             .iter()
             .map(|pair| u16::from_le_bytes(*pair))
             .collect();
-        return (String::from_utf16_lossy(&units), TextEncoding::Utf16Le);
+        return DecodedText {
+            text: String::from_utf16_lossy(&units),
+            encoding: TextEncoding::Utf16Le,
+        };
     }
     if let Ok(text) = std::str::from_utf8(bytes)
     {
-        return (text.to_string(), TextEncoding::Utf8);
+        return DecodedText { text: text.to_string(), encoding: TextEncoding::Utf8 };
     }
     let text: String = bytes
         .iter()
         .map(|byte| windows1252_character(*byte))
         .collect();
-    return (text, TextEncoding::Windows1252);
+    return DecodedText { text, encoding: TextEncoding::Windows1252 };
 }
 
 /// CP1252 bytes 0x80-0x9F that are not Latin-1 control characters.
@@ -212,7 +227,7 @@ pub(crate) fn encode_text_strict(
 /// characters, which are usually NUL bytes from a mis-detected encoding.
 pub(crate) fn decode_text(bytes: &[u8]) -> String
 {
-    let (decoded, _) = decode_text_with_encoding(bytes);
+    let decoded = decode_text_with_encoding(bytes).text;
     return strip_utf8_bom(decoded)
         .chars()
         .filter(|character| !character.is_control())
@@ -226,7 +241,7 @@ pub(crate) fn decode_text(bytes: &[u8]) -> String
 /// conflict diffs and by line patching, where line boundaries are the point.
 pub(crate) fn decode_text_keeping_lines(bytes: &[u8]) -> String
 {
-    let (decoded, _) = decode_text_with_encoding(bytes);
+    let decoded = decode_text_with_encoding(bytes).text;
     let decoded = strip_utf8_bom(decoded).replace("\r\n", "\n");
     return decoded
         .chars()
@@ -264,7 +279,9 @@ pub(crate) fn read_text_any_encoding_capped(
             path.display()
         )));
     }
-    let (text, encoding) = decode_text_with_encoding(&bytes);
+    let decoded = decode_text_with_encoding(&bytes);
+    let text = decoded.text;
+    let encoding = decoded.encoding;
     return Ok((strip_utf8_bom(text), encoding));
 }
 
@@ -293,7 +310,9 @@ mod tests
         assert_eq!(decode_text_keeping_lines(bytes), "[SECTION]\nKey=1\n");
         assert_eq!(decode_text(bytes), "[SECTION]Key=1", "control chars collapse");
         // The raw decoder keeps the mark so a patch writer can put it back.
-        let (raw, encoding) = decode_text_with_encoding(bytes);
+        let decoded = decode_text_with_encoding(bytes);
+        let raw = decoded.text;
+        let encoding = decoded.encoding;
         assert!(raw.starts_with('\u{feff}'));
         assert_eq!(encode_text(&raw, encoding), bytes);
     }
@@ -354,7 +373,9 @@ mod tests
     fn a_legacy_windows_readme_keeps_its_accented_names()
     {
         let bytes = b"2-acordo de licen\xe7a.txt";
-        let (decoded, encoding) = decode_text_with_encoding(bytes);
+        let decoded_text = decode_text_with_encoding(bytes);
+        let decoded = decoded_text.text;
+        let encoding = decoded_text.encoding;
         assert_eq!(decoded, "2-acordo de licen\u{00e7}a.txt");
         assert_eq!(encoding, TextEncoding::Windows1252);
         assert_eq!(
@@ -385,7 +406,9 @@ mod tests
                 // different (and deliberately lossy) path.
                 bytes.push(if byte == 0 { 1 } else { byte });
             }
-            let (decoded, encoding) = decode_text_with_encoding(&bytes);
+            let decoded_text = decode_text_with_encoding(&bytes);
+            let decoded = decoded_text.text;
+            let encoding = decoded_text.encoding;
             assert_eq!(
                 encode_text(&decoded, encoding),
                 bytes,
@@ -411,7 +434,9 @@ mod tests
         ]
         {
             let bytes = encode_text("line one\nline two\n", encoding);
-            let (decoded, detected) = decode_text_with_encoding(&bytes);
+            let decoded_text = decode_text_with_encoding(&bytes);
+            let decoded = decoded_text.text;
+            let detected = decoded_text.encoding;
             assert_eq!(detected, encoding);
             assert_eq!(decoded, "line one\nline two\n");
         }
