@@ -1,0 +1,115 @@
+
+impl SanAndreasModUi
+{
+
+    /// Walk the selected profile's enabled mods (in load order) and rebuild the
+    /// content/conflict index. Deferred to an explicit call because it reads
+    /// every mod's files; the result is cached until state changes.
+    pub(super) fn rescan_content(&mut self)
+    {
+        let entries = super::widgets::selected_profile_entries(&self.state, &self.selected_profile);
+        let mods_by_id: BTreeMap<&str, &super::state::ModConfigItem> = self
+            .state
+            .mods
+            .iter()
+            .map(|item| (item.config.id.as_str(), item))
+            .collect();
+
+        let selected = self
+            .state
+            .selected_profile
+            .as_ref()
+            .filter(|profile| profile.name == self.selected_profile);
+        let skip_files = selected
+            .map(crate::planning::profile_skip_files)
+            .unwrap_or_default();
+        let winners = selected
+            .map(crate::planning::profile_winners)
+            .unwrap_or_default();
+        let mut indexed = Vec::new();
+        let mut archive_only = Vec::new();
+        for entry in entries.iter().filter(|entry| entry.enabled)
+        {
+            let Some(item) = mods_by_id.get(entry.id.as_str()) else {
+                continue;
+            };
+            // A mod the run skips copies nothing: no provider, no winner.
+            if !crate::planning::mod_config_deploys(&item.config)
+            {
+                continue;
+            }
+            // Prefer the extracted library files; fall back to a folder package.
+            // An archive that was never imported has no readable tree to index.
+            let source_root = item
+                .config
+                .source_root
+                .clone()
+                .filter(|path| path.is_dir())
+                .or_else(|| {
+                    item.config
+                        .package
+                        .is_dir()
+                        .then(|| item.config.package.clone())
+                });
+            let Some(source_root) = source_root else {
+                archive_only.push(entry.id.clone());
+                continue;
+            };
+            let roots = effective_install_roots(&item.config.install_roots, &entry.root_overrides);
+            indexed.push(IndexedMod {
+                id: entry.id.clone(),
+                skip_files: skip_files.clone(),
+                source_root,
+                roots,
+            });
+        }
+
+        let mut index = build_content_index(&indexed);
+        // The views show each target's winner: the copy a run deploys.
+        index.apply_winner_rules(&winners);
+        index.not_indexed.extend(archive_only);
+        index.not_indexed.sort();
+        index.not_indexed.dedup();
+        self.status = format!(
+            "content scan: {} files, {} conflicts",
+            index.entries.len(),
+            index.conflict_count()
+        );
+        // Files in the game folder's mod areas that no enabled mod provides
+        // (MO2's "overwrite") — computed from the index's owned target paths.
+        let owned: BTreeSet<String> = index
+            .entries
+            .iter()
+            .map(|entry| entry.target.clone())
+            .collect();
+        self.overwrite_files = collect_overwrite_files(&self.game_root(), &owned);
+        self.content.overwrite =
+            collect_overwrite_states(&self.game_root(), &self.selected_profile).ok();
+        self.content.game_compat = refresh_game_version(&self.game_root()).ok().map(|refresh| {
+            let mut states = BTreeMap::new();
+            for entry in entries.iter().filter(|entry| entry.enabled)
+            {
+                let Some(item) = mods_by_id.get(entry.id.as_str()) else {
+                    continue;
+                };
+                    let evaluate_mod_game_compat_value = evaluate_mod_game_compat(&item.config, &refresh.info);
+                states.insert(
+                    entry.id.clone(),
+                    evaluate_mod_game_compat_value,
+                );
+            }
+            states
+        });
+        self.refresh_update_badges();
+        self.persist_badge_cache();
+        self.content.index = Some(index);
+        // ModLoader's own priority config governs load order within modloader/;
+        // read it alongside the scan so the ModLoader viewer can surface it.
+        self.modloader_priorities = read_modloader_priorities(&self.game_root());
+        // And what ModLoader actually did last run, for the after-the-fact check.
+        self.modloader_log = read_modloader_log(&self.game_root());
+        // CLEO health for the installed game folder, surfaced in the CLEO viewer.
+        self.cleo_diagnostics = Some(collect_cleo_diagnostics(&self.game_root()));
+    }
+}
+

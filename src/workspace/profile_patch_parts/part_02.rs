@@ -1,0 +1,242 @@
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-profile-patch-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root).join("profiles")).expect("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        create_profile(&root, "stress").expect("create profile");
+        return root;
+    }
+
+    #[test]
+    fn patches_can_be_added_listed_and_cleared()
+    {
+        let root = fixture("add-list-clear");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "common/data/handling.dat",
+            operation: "replace-line",
+            match_text: Some("APC"),
+            line: Some("APC 9"),
+            key: None,
+            value: None,
+            section: None,
+        })
+        .expect("add patch");
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        assert_eq!(listed.len(), 1);
+        let operations = listed["common/data/handling.dat"]
+            .as_array()
+            .expect("operations");
+        assert_eq!(operations.len(), 1);
+
+        assert_eq!(
+            clear_profile_patches(&root, "stress", Some("common/data/handling.dat"))
+                .expect("clear target"),
+            1
+        );
+        assert!(list_profile_patches(&root, "stress").expect("list").is_empty());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn invalid_operations_and_escaping_targets_are_refused()
+    {
+        let root = fixture("invalid");
+        assert!(
+            add_profile_patch(AddProfilePatch {
+                game_root: &root,
+                profile_name: "stress",
+                target: "../outside.ini",
+                operation: "append-line",
+                match_text: None,
+                line: Some("x"),
+                key: None,
+                value: None,
+                section: None,
+            })
+            .is_err()
+        );
+        assert!(
+            add_profile_patch(AddProfilePatch {
+                game_root: &root,
+                profile_name: "stress",
+                target: "config.ini",
+                operation: "explode",
+                match_text: Some("x"),
+                line: Some("y"),
+                key: None,
+                value: None,
+                section: None,
+            })
+            .is_err()
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn patch_preview_applies_in_memory_without_writing()
+    {
+        let root = fixture("preview");
+        fs::create_dir_all(root.join("data")).expect("create data dir");
+        let target = root.join("data").join("settings.ini");
+        let original = "[health]
+max=100
+armor=100
+";
+        fs::write(&target, original).expect("write target");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "data/settings.ini",
+            operation: "set-key",
+            match_text: None,
+            line: None,
+            key: Some("max"),
+            value: Some("777"),
+            section: Some("health"),
+        })
+        .expect("add patch");
+        let preview =
+            preview_profile_patch(&root, "stress", "data/settings.ini").expect("preview");
+        assert!(preview.exists);
+        assert_eq!(preview.operations, 1);
+        assert_eq!(preview.applied, 1);
+        assert!(
+            preview.added.iter().any(|line| line.text.contains("max=777")),
+            "preview shows the new value: {:?}",
+            preview.added
+        );
+        assert!(
+            preview.removed.iter().any(|line| line.text.contains("max=100")),
+            "preview shows the overridden value: {:?}",
+            preview.removed
+        );
+        // The preview never writes.
+        assert_eq!(fs::read_to_string(&target).expect("read target"), original);
+        // A target with no patches is a usage error.
+        assert!(preview_profile_patch(&root, "stress", "data/other.ini").is_err());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn patches_export_and_import_round_trip()
+    {
+        let root = fixture("patch-portable");
+        create_profile(&root, "copy").expect("create profile");
+        add_profile_patch(AddProfilePatch {
+            game_root: &root,
+            profile_name: "stress",
+            target: "data/settings.ini",
+            operation: "set-key",
+            match_text: None,
+            line: None,
+            key: Some("max"),
+            value: Some("777"),
+            section: Some("health"),
+        })
+        .expect("add patch");
+        let file = root.join("patches.json");
+        assert_eq!(
+            export_profile_patches(&root, "stress", &file).expect("export"),
+            1
+        );
+        assert_eq!(
+            import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("import"),
+            1
+        );
+        let imported = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            imported["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
+
+        // The default merges (appends), and --replace swaps the map.
+        import_profile_patches(&root, "copy", &file, PatchMerge::Merge).expect("merge");
+        let merged = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            merged["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(SAMPLE_PATCH_COUNT)
+        );
+        import_profile_patches(&root, "copy", &file, PatchMerge::Replace).expect("replace");
+        let replaced = list_profile_patches(&root, "copy").expect("list");
+        assert_eq!(
+            replaced["data/settings.ini"]
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn merge_patch_document_validates_and_merges()
+    {
+        let root = fixture("merge-document");
+        let document = serde_json::json!({
+            "version": 1,
+            "patches": {
+                "data/x.ini": [{"op": "set-key", "key": "a", "value": "1"}]
+            }
+        });
+        assert_eq!(
+            merge_patch_document(&root, "stress", &document, PatchMerge::Merge).expect("merge"),
+            1
+        );
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+
+        // An invalid operation is refused and writes nothing.
+        let bad = serde_json::json!({
+            "patches": {"data/x.ini": [{"op": "explode"}]}
+        });
+        assert!(merge_patch_document(&root, "stress", &bad, PatchMerge::Merge).is_err());
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(1));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn imported_patch_targets_are_validated_and_normalized_like_added_ones()
+    {
+        // `patch add` normalizes a target and refuses one that leaves the
+        // game folder; import did neither. `../x.ini` was stored and then
+        // failed every run; `data\x.ini` became a second key that clear and
+        // preview (which look up `data/x.ini`) could not find.
+        let root = fixture("merge-targets");
+        let escaping = serde_json::json!({
+            "patches": {"../x.ini": [{"op": "set-key", "key": "a", "value": "1"}]}
+        });
+        assert!(
+            merge_patch_document(&root, "stress", &escaping, PatchMerge::Merge).is_err(),
+            "a target outside the game folder is refused"
+        );
+
+        let backslashed = serde_json::json!({
+            "patches": {
+                "data\\x.ini": [{"op": "set-key", "key": "a", "value": "1"}],
+                "data/x.ini": [{"op": "set-key", "key": "b", "value": "2"}]
+            }
+        });
+        merge_patch_document(&root, "stress", &backslashed, PatchMerge::Merge).expect("merge");
+        let listed = list_profile_patches(&root, "stress").expect("list");
+        let targets: Vec<&String> = listed.keys().collect();
+        assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(SAMPLE_PATCH_COUNT));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

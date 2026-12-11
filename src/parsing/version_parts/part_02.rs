@@ -1,0 +1,207 @@
+
+pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
+{
+    let left = normalize_release(left);
+    let right = normalize_release(right);
+    if (left.contains('-') || right.contains('-')) && compare_semver(left, right).is_some()
+    {
+        return VersionScheme::Semver;
+    }
+    if let (Some(left_parts), Some(right_parts)) = (parse_version(left), parse_version(right))
+    {
+        let calendar = left_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
+            && right_parts.first().copied().unwrap_or(0) >= MIN_CALENDAR_YEAR
+            && left_parts.len() >= CALVER_COMPONENTS
+            && right_parts.len() >= CALVER_COMPONENTS;
+        return if calendar
+        {
+            VersionScheme::Calver
+        }
+        else
+        {
+            VersionScheme::Numeric
+        };
+    }
+    if parse_build_id(left).is_some() && parse_build_id(right).is_some()
+    {
+        return VersionScheme::BuildId;
+    }
+    return VersionScheme::Unknown;
+}
+
+pub(crate) fn version_scheme_from_label(label: &str) -> VersionScheme
+{
+    return match label.trim().to_ascii_lowercase().as_str()
+    {
+        "numeric" | "number" => VersionScheme::Numeric,
+        "semver" => VersionScheme::Semver,
+        "calver" | "calendar" | "date" => VersionScheme::Calver,
+        "build" | "build-id" | "buildid" => VersionScheme::BuildId,
+        _ => VersionScheme::Unknown,
+    };
+}
+
+/// `latest` relative to `current`. Unknown comparison is never an update.
+pub(crate) fn relation(
+    scheme: VersionScheme,
+    current: &str,
+    latest: &str,
+) -> VersionRelation
+{
+    return match compare_release_versions(scheme, current, latest)
+    {
+        Some(Ordering::Less) => VersionRelation::Newer,
+        Some(Ordering::Equal) => VersionRelation::Same,
+        Some(Ordering::Greater) => VersionRelation::Older,
+        None => VersionRelation::Unknown,
+    };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn numeric_components_compare_as_numbers()
+    {
+        assert_eq!(version_satisfies("1.2", "1.2.0"), Some(true));
+        assert_eq!(version_satisfies("1.2", "1.2.1"), Some(false));
+        assert_eq!(version_satisfies(">=1.9", "1.10"), Some(true));
+        assert_eq!(version_satisfies("<1.10", "1.9"), Some(true));
+        assert_eq!(version_satisfies("v1.2", "1.2.0"), Some(true));
+    }
+
+    #[test]
+    fn fabric_conjunctions_and_alternatives()
+    {
+        assert_eq!(version_satisfies(">=1.2 <1.4", "1.3.5"), Some(true));
+        assert_eq!(version_satisfies(">=1.2 <1.4", "1.4"), Some(false));
+        assert_eq!(version_satisfies(">= 1.2 < 1.4", "1.2.9"), Some(true));
+        assert_eq!(version_satisfies(">=2 || <1.0", "0.9.1"), Some(true));
+        assert_eq!(version_satisfies(">=2 || <1.0", "1.0.0"), Some(false));
+        assert_eq!(version_satisfies("*", "4.5.6"), Some(true));
+    }
+
+    #[test]
+    fn tilde_caret_and_wildcards_bracket_their_range()
+    {
+        assert_eq!(version_satisfies("~1.2", "1.2.9"), Some(true));
+        assert_eq!(version_satisfies("~1.2", "1.3.0"), Some(false));
+        assert_eq!(version_satisfies("~1", "1.9"), Some(true));
+        assert_eq!(version_satisfies("^1.2.3", "1.9.0"), Some(true));
+        assert_eq!(version_satisfies("^1.2.3", "2.0.0"), Some(false));
+        assert_eq!(version_satisfies("^0.2.3", "0.2.9"), Some(true));
+        assert_eq!(version_satisfies("^0.2.3", "0.3.0"), Some(false));
+        assert_eq!(version_satisfies("^0.0.3", "0.0.3"), Some(true));
+        assert_eq!(version_satisfies("1.2.x", "1.2.7"), Some(true));
+        assert_eq!(version_satisfies("1.2.x", "1.3.0"), Some(false));
+        assert_eq!(version_satisfies("1.x", "1.99"), Some(true));
+    }
+
+    #[test]
+    fn maven_ranges_are_inclusive_or_exclusive_at_each_end()
+    {
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.20.5"), Some(true));
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.21"), Some(false));
+        assert_eq!(version_satisfies("[1.20,1.21)", "1.19.9"), Some(false));
+        assert_eq!(version_satisfies("(1.20,1.21]", "1.20"), Some(false));
+        assert_eq!(version_satisfies("(1.20,1.21]", "1.21"), Some(true));
+        assert_eq!(version_satisfies("[1.20,]", "9.9"), Some(true));
+        assert_eq!(version_satisfies("[,1.21)", "1.0"), Some(true));
+        assert_eq!(version_satisfies("[1.20]", "1.20.0"), Some(true));
+        assert_eq!(version_satisfies("[1.20]", "1.20.1"), Some(false));
+    }
+
+    #[test]
+    fn shapes_it_cannot_read_are_unknown_not_satisfied()
+    {
+        assert_eq!(version_satisfies("git", "1.0"), None);
+        assert_eq!(version_satisfies(">=1.0", "1.2-beta"), None);
+        assert_eq!(version_satisfies(">=1.0-beta", "1.2"), None);
+        assert_eq!(version_satisfies("", "1.0"), Some(true));
+        assert_eq!(version_satisfies("[1.20,1.21)", "unreleased"), None);
+    }
+
+    #[test]
+    fn release_versions_compare_by_scheme()
+    {
+        assert_eq!(compare_versions_text("1.10", "1.9"), Some(Ordering::Greater));
+        assert_eq!(
+            compare_release_versions(VersionScheme::Numeric, "v1.2.0", "[1.2]"),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.3-beta", "1.2.3"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.3-alpha", "1.2.3-beta"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Semver, "1.2.4", "1.2.3"),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::BuildId, "build 1234", "1235"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Unknown, "June", "July"),
+            None
+        );
+        assert_eq!(
+            compare_release_versions(VersionScheme::Unknown, "June", "june"),
+            Some(Ordering::Equal)
+        );
+    }
+
+    #[test]
+    fn release_relations_never_guess()
+    {
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.2", "1.3"),
+            VersionRelation::Newer
+        );
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.3", "1.2"),
+            VersionRelation::Older
+        );
+        assert_eq!(
+            relation(VersionScheme::Numeric, "1.2", "1.2.0"),
+            VersionRelation::Same
+        );
+        assert_eq!(
+            relation(VersionScheme::Unknown, "June", "July"),
+            VersionRelation::Unknown
+        );
+    }
+
+    #[test]
+    fn schemes_are_inferred_and_parsed()
+    {
+        assert_eq!(
+            infer_version_scheme("1.2.3", "1.2.4"),
+            VersionScheme::Numeric
+        );
+        assert_eq!(
+            infer_version_scheme("v1.2.3", "1.2.4"),
+            VersionScheme::Numeric
+        );
+        assert_eq!(
+            infer_version_scheme("1.2.3-beta", "1.2.3"),
+            VersionScheme::Semver
+        );
+        assert_eq!(
+            infer_version_scheme("2025.01.02", "2025.02.03"),
+            VersionScheme::Calver
+        );
+        assert_eq!(version_scheme_from_label("semver"), VersionScheme::Semver);
+        assert_eq!(
+            version_scheme_from_label("build-id"),
+            VersionScheme::BuildId
+        );
+        assert_eq!(version_scheme_from_label("nonsense"), VersionScheme::Unknown);
+    }
+}

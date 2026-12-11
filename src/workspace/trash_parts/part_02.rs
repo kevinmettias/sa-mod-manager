@@ -1,0 +1,221 @@
+
+fn path_size(path: &Path) -> u64
+{
+    return if path.is_file() {
+        fs::metadata(path).map(|metadata| metadata.len()).unwrap_or(0)
+    } else {
+        collect_files_recursive(path)
+            .map(|files| {
+                files
+                    .iter()
+                    .filter_map(|file| fs::metadata(file).ok())
+                    .map(|metadata| metadata.len())
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Fixture values: the trash listing under judgment is what this names.
+    const SAMPLE_BATCH_COUNT: usize = 2;
+
+    #[test]
+    fn moves_lists_and_restores_paths()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let victim = root.join("victim");
+        fs::create_dir_all(&victim).expect("create fixture");
+        fs::write(victim.join("file.bin"), b"data").expect("write fixture");
+
+        let batch = move_paths_to_trash(&root, "mods", std::slice::from_ref(&victim))
+            .expect("trash move")
+            .expect("a batch exists");
+        assert!(!victim.exists());
+        let batches = list_trash(&root).expect("list trash");
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0].entries.len(), 1);
+        assert!(!batches[0].in_progress);
+
+        let restored = restore_trash(
+            &root,
+            batch.file_name().and_then(OsStr::to_str).expect("batch name"),
+            ForceMode::Unforced,
+        )
+        .expect("restore");
+        assert_eq!(restored, 1);
+        assert!(victim.join("file.bin").is_file());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_to_overwrite_without_force()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-guard-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let victim = root.join("victim.txt");
+        fs::write(&victim, b"old").expect("write fixture");
+        let batch = move_paths_to_trash(&root, "file", std::slice::from_ref(&victim))
+            .expect("trash move")
+            .expect("a batch exists");
+        fs::write(&victim, b"new").expect("recreate fixture");
+        let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
+        assert!(restore_trash(&root, name, ForceMode::Unforced).is_err());
+        assert_eq!(fs::read(&victim).expect("read"), b"new");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_a_damaged_trash_copy()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-damaged-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let victim = root.join("victim.txt");
+        fs::write(&victim, b"original").expect("write fixture");
+        let batch = move_paths_to_trash(&root, "file", std::slice::from_ref(&victim))
+            .expect("trash move")
+            .expect("a batch exists");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(batch.join("manifest.json")).expect("read manifest"),
+        )
+        .expect("parse manifest");
+        let trashed = manifest["entries"][0]["trashed"]
+            .as_str()
+            .expect("trashed path");
+        fs::write(batch.join(trashed), b"damaged").expect("damage copy");
+        let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
+        let error = restore_trash(&root, name, ForceMode::Unforced).expect_err("damaged");
+        assert!(format!("{error}").contains("damaged"), "{error}");
+        assert!(!victim.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn restore_refuses_a_path_that_escapes_the_batch_or_root()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-escape-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let batch = trash_root(&root).join("escape-batch");
+        fs::create_dir_all(&batch).expect("create batch");
+        fs::write(batch.join("payload"), b"x").expect("write payload");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "created_unix": unix_now(),
+            "in_progress": false,
+            "entries": [{
+                "original": root.join("safe.txt").display().to_string(),
+                "trashed": "../payload",
+                "kind": "file"
+            }]
+        });
+        fs::write(
+            batch.join("manifest.json"),
+            serde_json::to_string(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+        let error = restore_trash(&root, "escape-batch", ForceMode::Unforced).expect_err("escape");
+        assert!(format!("{error}").contains("escapes"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_move_is_listed_restorable_and_never_emptied()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-interrupted-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let moved = root.join("moved.txt");
+        let kept = root.join("kept.txt");
+        fs::write(&kept, b"keep").expect("write fixture");
+        let batch = trash_root(&root).join("interrupted-batch");
+        fs::create_dir_all(batch.join("file")).expect("create fixture");
+        fs::write(batch.join("file/0-moved.txt"), b"moved").expect("write fixture");
+        let manifest = serde_json::json!({
+            "version": 1,
+            "created_unix": unix_now(),
+            "in_progress": true,
+            "entries": [
+                {
+                    "original": moved.display().to_string(),
+                    "trashed": "file/0-moved.txt",
+                    "kind": "file"
+                },
+                {
+                    "original": kept.display().to_string(),
+                    "trashed": "file/1-kept.txt",
+                    "kind": "file"
+                }
+            ]
+        });
+        fs::write(
+            batch.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest).expect("serialize"),
+        )
+        .expect("write manifest");
+
+        let batches = list_trash(&root).expect("list trash");
+        assert_eq!(batches.len(), 1);
+        assert!(batches[0].in_progress);
+        let (emptied, _) = empty_trash(&root, None).expect("empty trash");
+        assert_eq!(emptied, 0, "an interrupted batch is never emptied");
+        assert!(batch.exists());
+
+        let restored = restore_trash(&root, "interrupted-batch", ForceMode::Unforced).expect("restore");
+        assert_eq!(restored, 1, "only the moved path comes back");
+        assert_eq!(fs::read(&moved).expect("read moved"), b"moved");
+        assert_eq!(fs::read(&kept).expect("read kept"), b"keep");
+        assert!(!batch.exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn pruning_a_kind_keeps_only_the_newest_batches()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-trash-kind-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        for (name, body) in [("first", b"first".as_slice()), ("second", b"second".as_slice())]
+        {
+            let path = root.join(name);
+            fs::create_dir_all(&path).expect("create environment");
+            fs::write(path.join("payload.bin"), body).expect("write environment");
+            move_paths_to_trash(&root, "cow", &[path]).expect("move environment");
+        }
+        let before = list_trash(&root).expect("list trash");
+        assert_eq!(before.len(), SAMPLE_BATCH_COUNT);
+        let (removed, bytes) = prune_trash_kind(&root, "cow", 1).expect("prune");
+        assert_eq!(removed, 1);
+        assert!(bytes > 0);
+        let after = list_trash(&root).expect("list trash");
+        assert_eq!(after.len(), 1);
+        assert!(!after[0].in_progress);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+}

@@ -1,0 +1,216 @@
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn registration_round_trips_and_requires_an_executable()
+    {
+        let root = fixture("register");
+        let executable = root.join("emulator.exe");
+        fs::write(&executable, b"exe").expect("write executable");
+        let profile = register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: executable.display().to_string(),
+                arguments: vec!["-state".to_string(), "{state}".to_string()],
+                notes: Vec::new(),
+            },
+        )
+        .expect("register");
+        assert!(profile.passes_state());
+        let profiles = read_emulator_profiles(&state_directory(&root));
+        assert_eq!(profiles.len(), 1);
+        let error = register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "missing".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: root.join("missing.exe").display().to_string(),
+                ..Default::default()
+            },
+        )
+        .expect_err("missing executable is refused");
+        assert!(error.to_string().contains("does not exist"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn registering_an_emulator_never_replaces_a_store_it_could_not_read()
+    {
+        // An unreadable emulator store reads as empty, so registering one
+        // emulator wrote just that one over every registered emulator.
+        let root = fixture("register-unreadable");
+        let executable = root.join("emulator.exe");
+        fs::write(&executable, b"exe").expect("write executable");
+        let state = state_directory(&root);
+        fs::create_dir_all(&state).expect("create state");
+        let path = emulator_store_path(&state);
+        let damaged = "{\"version\":1,\"profiles\":[{\"id\":\"keep\",\"core_id\":\"pcsx2\"},]}";
+        fs::write(&path, damaged).expect("write damaged store");
+
+        let registered = register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: executable.display().to_string(),
+                ..Default::default()
+            },
+        );
+
+        assert!(registered.is_err(), "the registration is refused, not written over the store");
+        assert_eq!(fs::read_to_string(&path).expect("read store"), damaged);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_validated_pcsx2_state_launches_dry_run_with_its_path()
+    {
+        let root = fixture("launch");
+        let executable = root.join("emulator.exe");
+        fs::write(&executable, b"exe").expect("write executable");
+        register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: executable.display().to_string(),
+                arguments: vec!["-state".to_string(), "{state}".to_string()],
+                notes: Vec::new(),
+            },
+        )
+        .expect("register");
+        let state = root.join("slot.p2s");
+        let file = fs::File::create(&state).expect("create state");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("PCSX2 Savestate Version.id", options)
+            .expect("marker");
+        zip.write_all(b"2.0").expect("marker body");
+        zip.start_file("eeMemory.bin", options).expect("memory");
+        zip.write_all(b"memory").expect("memory body");
+        zip.finish().expect("finish state");
+        let report = launch_emulator_state(&root, &state, None, DryRun::Check).expect("dry run");
+        assert!(report.state_loaded);
+        assert_eq!(report.arguments[0], "-state");
+        assert_eq!(report.arguments[1], state.display().to_string());
+        assert_eq!(report.pid, None);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_registered_emulator_is_started_with_the_validated_state()
+    {
+        use std::time::{Duration, Instant};
+
+        let root = fixture("spawn");
+        let executable = env::var_os("ComSpec")
+            .expect("the command interpreter is present")
+            .to_string_lossy()
+            .to_string();
+        let marker = root.join("launched.txt");
+        register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable,
+                arguments: vec![
+                    "/C".to_string(),
+                    format!("echo {{state}}>{}", marker.display()),
+                ],
+                notes: Vec::new(),
+            },
+        )
+        .expect("register");
+        let state = root.join("slot.p2s");
+        let file = fs::File::create(&state).expect("create state");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("PCSX2 Savestate Version.id", options)
+            .expect("marker");
+        zip.write_all(b"2.0").expect("marker body");
+        zip.start_file("eeMemory.bin", options).expect("memory");
+        zip.write_all(b"memory").expect("memory body");
+        zip.finish().expect("finish state");
+
+        let report = launch_emulator_state(&root, &state, None, DryRun::Apply).expect("spawn the emulator");
+
+        assert!(!report.dry_run);
+        assert!(report.pid.is_some(), "a spawned emulator has a process id");
+        assert!(report.state_loaded, "the state path was passed");
+        assert!(
+            !report.state_sha256.is_empty(),
+            "the launch records the state identity"
+        );
+        let session = PathBuf::from(report.session.expect("the launch record was written"));
+        assert!(session.is_file(), "the emulator session record exists");
+        let session_text = fs::read_to_string(&session).expect("read the session record");
+        assert!(session_text.contains(&report.state_sha256));
+        // `echo …>` creates the marker before it writes to it, so wait for
+        // the content, not just the file: reading on first sight raced the
+        // write and saw an empty file.
+        let deadline = Instant::now() + Duration::from_secs(HANDSHAKE_TIMEOUT_SECS);
+        let mut landed = String::new();
+        while Instant::now() < deadline
+        {
+            landed = fs::read_to_string(&marker).unwrap_or_default();
+            if !landed.trim().is_empty()
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
+        }
+        assert!(
+            landed.to_ascii_lowercase().contains("slot.p2s"),
+            "the process was started with the validated state: {landed}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn opaque_states_are_refused()
+    {
+        let root = fixture("opaque");
+        let executable = root.join("emulator.exe");
+        fs::write(&executable, b"exe").expect("write executable");
+        register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable: executable.display().to_string(),
+                arguments: Vec::new(),
+                notes: Vec::new(),
+            },
+        )
+        .expect("register");
+        let state = root.join("slot.p2s");
+        fs::write(&state, b"not a pcsx2 zip").expect("write state");
+        let error = launch_emulator_state(&root, &state, None, DryRun::Check)
+            .expect_err("opaque state is refused");
+        assert!(error.to_string().contains("not a validated emulator state"));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn fixture(name: &str) -> PathBuf
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-emulator-{name}-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        if root.exists()
+        {
+            fs::remove_dir_all(&root).expect("remove old fixture");
+        }
+        fs::create_dir_all(&root).expect("create fixture");
+        return root;
+    }
+}
