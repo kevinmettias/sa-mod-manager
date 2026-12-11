@@ -1,3 +1,5 @@
+/// A quoted LOOT value is wrapped in a matching pair of quotes.
+const QUOTE_PAIR_BYTES: usize = 2;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -694,13 +696,18 @@ fn unquote(value: &str) -> Option<String>
 fn is_quoted(value: &str, quote: u8) -> bool
 {
     let bytes = value.as_bytes();
-    return bytes.len() >= 2 && bytes[0] == quote && bytes[bytes.len() - 1] == quote;
+    return bytes.len() >= QUOTE_PAIR_BYTES && bytes[0] == quote && bytes[bytes.len() - 1] == quote;
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the LOOT rules under judgment are what these name.
+    const SAMPLE_PLUGIN_COUNT: usize = 3;
+    const SAMPLE_TWO: usize = 2;
+    const THIRD_INDEX: usize = 2;
 
     #[test]
     fn merging_documents_unions_rules_and_lets_the_userlist_group_win()
@@ -745,7 +752,7 @@ mod tests
             "    after: [x.esp, *base]\n",
         );
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 3);
+        assert_eq!(rules.plugins.len(), SAMPLE_PLUGIN_COUNT);
         assert_eq!(rules.plugins[0].after, vec!["b.esp", "c.esp"]);
         assert_eq!(
             rules.plugins[0].group.as_deref(),
@@ -759,7 +766,7 @@ mod tests
         );
         assert_eq!(rules.plugins[1].group.as_deref(), Some("UI"));
         assert_eq!(
-            rules.plugins[2].after,
+            rules.plugins[THIRD_INDEX].after,
             vec!["x.esp", "b.esp", "c.esp"],
             "an alias inside a flow list splices the anchored items"
         );
@@ -818,7 +825,7 @@ groups:
     after: [Overhauls]
 ";
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.groups.len(), 2);
+        assert_eq!(rules.groups.len(), SAMPLE_TWO);
         assert_eq!(rules.groups[0].name, "default");
         assert!(rules.groups[0].after.is_empty());
         assert_eq!(rules.groups[1].name, "Patches");
@@ -868,7 +875,7 @@ plugins:
   - name: 'B.esp'
 ";
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(rules.plugins.len(), SAMPLE_TWO);
         assert_eq!(rules.plugins[0].name, "A.esp");
         assert_eq!(rules.plugins[1].name, "B.esp");
     }
@@ -914,7 +921,7 @@ plugins:
   - name: 'B.esp'
 ";
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(rules.plugins.len(), SAMPLE_TWO);
         assert!(rules.plugins[0].after.is_empty());
         assert!(rules.plugins[0].before.is_empty());
         assert_eq!(rules.plugins[1].name, "B.esp");
@@ -945,7 +952,7 @@ plugins:
     - 'E.esp'
 ";
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(rules.plugins.len(), SAMPLE_TWO);
         assert_eq!(
             rules.plugins[0].after,
             vec!["B.esp".to_string(), "C.esp".to_string()]
@@ -966,7 +973,7 @@ plugins:
   - name: 'B.esp'
 ";
         let rules = parse_loot_rules(text);
-        assert_eq!(rules.plugins.len(), 2);
+        assert_eq!(rules.plugins.len(), SAMPLE_TWO);
         assert_eq!(rules.plugins[0].name, "A.esp");
         assert!(rules.plugins[0].after.is_empty());
         assert_eq!(rules.plugins[1].name, "B.esp");
