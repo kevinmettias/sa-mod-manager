@@ -956,7 +956,14 @@ impl SanAndreasModUi
         path: &Path,
     )
     {
-        match unlink_save_artifact(&self.game_root(), set, revision, provider, path)
+        match unlink_save_artifact(
+            &SaveRevisionTarget {
+                game_root: &self.game_root(),
+                set,
+                revision_id: revision,
+            },
+            &SaveArtifactKey { provider, path },
+        )
         {
             Ok(_) =>
             {
@@ -1034,12 +1041,16 @@ impl SanAndreasModUi
         let format = self.inputs.artifact_format.trim();
         let format = (!format.is_empty()).then_some(format);
         match link_save_artifact(
-            &self.game_root(),
-            set,
-            revision,
-            &provider,
-            format,
-            &path,
+            &SaveRevisionTarget {
+                game_root: &self.game_root(),
+                set,
+                revision_id: revision,
+            },
+            &SaveArtifactLink {
+                provider: &provider,
+                format,
+                path: &path,
+            },
         )
         {
             Ok(artifact) =>
@@ -1410,14 +1421,15 @@ impl SanAndreasModUi
                 path: path.as_path(),
             })
             .collect();
-        match capture_save_set(
-            &self.game_root(),
-            &set,
-            &sources,
-            "manual capture from the UI",
-            "live",
-            true,
-        )
+        match capture_save_set(CaptureRequest {
+            game_root: &self.game_root(),
+            name: &set,
+            roots: &sources,
+            reason: "manual capture from the UI",
+            source: "live",
+            make_active: true,
+            options: CaptureOptions::default(),
+        })
         {
             Ok(captured) =>
             {

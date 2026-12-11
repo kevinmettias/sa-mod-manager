@@ -2886,12 +2886,16 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 usage_error("saves set link needs --artifact <path>")
             })?;
             let artifact = link_save_artifact(
-                &game_root,
-                &positional[0],
-                &positional[1],
-                provider,
-                capture_format.as_deref(),
-                artifact_path,
+                &SaveRevisionTarget {
+                    game_root: &game_root,
+                    set: &positional[0],
+                    revision_id: &positional[1],
+                },
+                &SaveArtifactLink {
+                    provider,
+                    format: capture_format.as_deref(),
+                    path: artifact_path,
+                },
             )?;
             if json
             {
@@ -2921,11 +2925,15 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 usage_error("saves set unlink needs --artifact <path>")
             })?;
             unlink_save_artifact(
-                &game_root,
-                &positional[0],
-                &positional[1],
-                provider,
-                artifact_path,
+                &SaveRevisionTarget {
+                    game_root: &game_root,
+                    set: &positional[0],
+                    revision_id: &positional[1],
+                },
+                &SaveArtifactKey {
+                    provider,
+                    path: artifact_path,
+                },
             )?;
             if json
             {
@@ -3104,12 +3112,16 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                 ));
             }
             let updated = label_save_revision(
-                &game_root,
-                &positional[0],
-                &positional[1],
-                label_text.as_deref(),
-                &tags,
-                clear,
+                &SaveRevisionTarget {
+                    game_root: &game_root,
+                    set: &positional[0],
+                    revision_id: &positional[1],
+                },
+                &RevisionLabel {
+                    label: label_text.as_deref(),
+                    tags: &tags,
+                    clear,
+                },
             )?;
             if json
             {
@@ -3138,14 +3150,15 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
             let (roots, _adapter, _profile_name) =
                 save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
             let sources = save_root_sources(&roots);
-            let captured = capture_save_set(
-                &game_root,
+            let captured = capture_save_set(CaptureRequest {
+                game_root: &game_root,
                 name,
-                &sources,
-                &reason,
-                "live",
-                true,
-            )?;
+                roots: &sources,
+                reason: &reason,
+                source: "live",
+                make_active: true,
+                options: CaptureOptions::default(),
+            })?;
             if json
             {
                 print_json_report(&captured)?;
@@ -3164,13 +3177,13 @@ fn handle_save_set_command(arguments: Vec<String>) -> Result<(), AppError>
                     "saves set branch needs <set> <revision> <new-name>",
                 ));
             }
-            let branched = branch_save_set(
-                &game_root,
-                &positional[0],
-                &positional[1],
-                &positional[2],
-                description.as_deref(),
-            )?;
+            let branched = branch_save_set(BranchSaveSet {
+                game_root: &game_root,
+                from: &positional[0],
+                revision: &positional[1],
+                new_name: &positional[2],
+                description: description.as_deref(),
+            })?;
             if json
             {
                 print_json_report(&branched)?;

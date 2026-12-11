@@ -1352,12 +1352,16 @@ mod tests
         let recording = root.join("input-recording.json");
         fs::write(&recording, br#"{"events":[]}"#).expect("recording");
         link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("events"),
-            &recording,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("events"),
+                path: &recording,
+            },
         )
         .expect("link");
         let mut profile = load_profile_for_edit(&root, "p").expect("profile");

@@ -602,16 +602,27 @@ pub(crate) fn revision_exists(game_root: &Path, set: &str, revision: &str) -> bo
         .is_file();
 }
 
-/// Store manifests and copied files as a revision directory.
-fn store_revision(
-    game_root: &Path,
-    set: &str,
-    revision: &SaveSetRevision,
-    manifests: &[SaveRootManifest],
-    sources: Option<&[SaveRootSource<'_>]>,
-    copy_from: Option<&Path>,
-) -> Result<(), AppError>
+/// What a revision store reads: the revision, the manifests to record, the live
+/// roots to copy, and whether the files are folded from an existing directory.
+struct RevisionStore<'a>
 {
+    game_root: &'a Path,
+    revision: &'a SaveSetRevision,
+    manifests: &'a [SaveRootManifest],
+    sources: Option<&'a [SaveRootSource<'a>]>,
+    copy_from: Option<&'a Path>,
+}
+
+/// Store manifests and copied files as a revision directory.
+fn store_revision(set: &str, store: &RevisionStore<'_>) -> Result<(), AppError>
+{
+    let RevisionStore {
+        game_root,
+        revision,
+        manifests,
+        sources,
+        copy_from,
+    } = *store;
     let directory = revision_directory(game_root, set, &revision.id);
     if directory.exists()
     {
@@ -637,7 +648,7 @@ fn store_revision(
             .with_context(|| format!("clear incomplete revision {}", directory.display()))?;
     }
     fs::create_dir_all(&directory)?;
-    let stored = store_revision_contents(game_root, &directory, revision, manifests, sources, copy_from);
+    let stored = store_revision_contents(&directory, store);
     if stored.is_err()
     {
         // Leave no partial revision behind for a retry to trip over.
@@ -647,14 +658,17 @@ fn store_revision(
 }
 
 fn store_revision_contents(
-    game_root: &Path,
     directory: &Path,
-    revision: &SaveSetRevision,
-    manifests: &[SaveRootManifest],
-    sources: Option<&[SaveRootSource<'_>]>,
-    copy_from: Option<&Path>,
+    store: &RevisionStore<'_>,
 ) -> Result<(), AppError>
 {
+    let RevisionStore {
+        game_root,
+        revision,
+        manifests,
+        sources,
+        copy_from,
+    } = *store;
     if let Some(copy_from) = copy_from
     {
         // Branches share the object store. Legacy revisions keep their files
@@ -794,7 +808,16 @@ pub(crate) fn create_save_set(
                 None,
             );
             revision.save_metadata = save_metadata_from_roots(roots);
-            store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
+            store_revision(
+                &name,
+                &RevisionStore {
+                    game_root,
+                    revision: &revision,
+                    manifests: &manifests,
+                    sources: Some(roots),
+                    copy_from: None,
+                },
+            )?;
             index.active = Some(revision.id.clone());
             index.revisions.push(revision);
             index.last_live = Some(manifests);
@@ -816,7 +839,16 @@ pub(crate) fn create_save_set(
                 "empty",
                 None,
             );
-            store_revision(game_root, &name, &revision, &manifests, Some(roots), None)?;
+            store_revision(
+                &name,
+                &RevisionStore {
+                    game_root,
+                    revision: &revision,
+                    manifests: &manifests,
+                    sources: Some(roots),
+                    copy_from: None,
+                },
+            )?;
             index.active = Some(revision.id.clone());
             index.revisions.push(revision);
             // The live folder holds someone else's (shared) saves, never this
@@ -845,12 +877,14 @@ pub(crate) fn create_save_set(
             branched.label = None;
             branched.tags.clear();
             store_revision(
-                game_root,
                 &name,
-                &branched,
-                &branched.roots,
-                None,
-                Some(&source_directory),
+                &RevisionStore {
+                    game_root,
+                    revision: &branched,
+                    manifests: &branched.roots,
+                    sources: None,
+                    copy_from: Some(&source_directory),
+                },
             )?;
             index.active = Some(branched.id.clone());
             index.revisions.push(branched);
@@ -886,67 +920,53 @@ fn read_summary(game_root: &Path, name: &str) -> Result<SaveSetSummary, AppError
     });
 }
 
-pub(crate) fn capture_save_set(
-    game_root: &Path,
-    name: &str,
-    roots: &[SaveRootSource<'_>],
-    reason: &str,
-    source: &str,
-    make_active: bool,
-) -> Result<SaveSetRevision, AppError>
-{
-    return capture_save_set_with_parent(
-        game_root, name, roots, reason, source, make_active, None,
-    );
-}
-
-/// Capture with an explicit parent revision. A managed session passes the
-/// revision it actually launched: the set's active revision may have moved on
-/// while the game ran.
 /// How a capture identifies itself. `revision_id` makes a journaled capture
 /// idempotent: a session records the id before capturing, so a crash between
 /// the revision write and the session update adopts the existing revision
-/// instead of creating a duplicate.
+/// instead of creating a duplicate. `parent_override` records the revision a
+/// managed session actually launched: the set's active revision may have moved
+/// on while the game ran.
+#[derive(Default)]
 pub(crate) struct CaptureOptions<'a>
 {
     pub(crate) parent_override: Option<&'a str>,
     pub(crate) revision_id: Option<&'a str>,
 }
 
-pub(crate) fn capture_save_set_with_parent(
-    game_root: &Path,
-    name: &str,
-    roots: &[SaveRootSource<'_>],
-    reason: &str,
-    source: &str,
-    make_active: bool,
-    parent_override: Option<&str>,
+/// One capture: the set to write, the live roots to read, why, and how the new
+/// revision identifies itself.
+pub(crate) struct CaptureRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) name: &'a str,
+    pub(crate) roots: &'a [SaveRootSource<'a>],
+    /// Free-text reason recorded on the revision.
+    pub(crate) reason: &'a str,
+    /// Provider that produced the save state (`live`, `session`, ...).
+    pub(crate) source: &'a str,
+    /// Make the captured revision the set's active one.
+    pub(crate) make_active: bool,
+    pub(crate) options: CaptureOptions<'a>,
+}
+
+pub(crate) fn capture_save_set(request: CaptureRequest<'_>) -> Result<SaveSetRevision, AppError>
+{
+    return capture_save_set_with_options(request);
+}
+
+pub(crate) fn capture_save_set_with_options(
+    request: CaptureRequest<'_>,
 ) -> Result<SaveSetRevision, AppError>
 {
-    return capture_save_set_with_options(
+    let CaptureRequest {
         game_root,
         name,
         roots,
         reason,
         source,
         make_active,
-        CaptureOptions {
-            parent_override,
-            revision_id: None,
-        },
-    );
-}
-
-pub(crate) fn capture_save_set_with_options(
-    game_root: &Path,
-    name: &str,
-    roots: &[SaveRootSource<'_>],
-    reason: &str,
-    source: &str,
-    make_active: bool,
-    options: CaptureOptions<'_>,
-) -> Result<SaveSetRevision, AppError>
-{
+        options,
+    } = request;
     let mut index = read_save_set_index(game_root, name)?;
     let manifests = manifest_for_roots(roots)?;
     let parent = options
@@ -974,7 +994,16 @@ pub(crate) fn capture_save_set_with_options(
             revision.id = id;
         }
     }
-    store_revision(game_root, name, &revision, &manifests, Some(roots), None)?;
+    store_revision(
+        name,
+        &RevisionStore {
+            game_root,
+            revision: &revision,
+            manifests: &manifests,
+            sources: Some(roots),
+            copy_from: None,
+        },
+    )?;
     if make_active
     {
         index.active = Some(revision.id.clone());
@@ -1165,12 +1194,14 @@ fn import_save_revision_from(
     revision.capture_provider = Some(descriptor.kind.to_string());
     revision.capture_format = import_format;
     store_revision(
-        request.game_root,
         request.save_set,
-        &revision,
-        &manifests,
-        Some(&roots),
-        None,
+        &RevisionStore {
+            game_root: request.game_root,
+            revision: &revision,
+            manifests: &manifests,
+            sources: Some(&roots),
+            copy_from: None,
+        },
     )?;
     if request.make_active
     {
@@ -1184,21 +1215,47 @@ fn import_save_revision_from(
     return Ok(revision);
 }
 
-/// Annotate a revision with a manual milestone label and/or tags. This is the
-/// foundation for mission-attempt history: labels are user-authored metadata,
-/// not inferred semantics.
+/// One save set and revision to operate on.
+pub(crate) struct SaveRevisionTarget<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) set: &'a str,
+    pub(crate) revision_id: &'a str,
+}
+
+/// An external artifact to link: its provider, optional format, and path.
+pub(crate) struct SaveArtifactLink<'a>
+{
+    pub(crate) provider: &'a str,
+    pub(crate) format: Option<&'a str>,
+    pub(crate) path: &'a Path,
+}
+
+/// An artifact already linked to a revision, named by its provider and path.
+pub(crate) struct SaveArtifactKey<'a>
+{
+    pub(crate) provider: &'a str,
+    pub(crate) path: &'a Path,
+}
+
 /// Link an external artifact (for example an Input Lab recording) to a save
 /// revision. The artifact is hashed and its path recorded; the manager never
 /// copies or moves it.
 pub(crate) fn link_save_artifact(
-    game_root: &Path,
-    set: &str,
-    revision_id: &str,
-    provider: &str,
-    format: Option<&str>,
-    path: &Path,
+    target: &SaveRevisionTarget<'_>,
+    link: &SaveArtifactLink<'_>,
 ) -> Result<LinkedArtifact, AppError>
 {
+    let SaveRevisionTarget {
+        game_root,
+        set,
+        revision_id,
+    } = *target;
+    let SaveArtifactLink {
+        provider,
+        format,
+        path,
+    } = *link;
     let provider = provider.trim().to_ascii_lowercase();
     let Some(descriptor) = super::capture_bridge::capture_provider_descriptor(&provider)
     else
@@ -1297,13 +1354,16 @@ pub(crate) fn link_save_artifact(
 
 /// Detach a linked artifact from a revision. The artifact itself is untouched.
 pub(crate) fn unlink_save_artifact(
-    game_root: &Path,
-    set: &str,
-    revision_id: &str,
-    provider: &str,
-    path: &Path,
+    target: &SaveRevisionTarget<'_>,
+    key: &SaveArtifactKey<'_>,
 ) -> Result<bool, AppError>
 {
+    let SaveRevisionTarget {
+        game_root,
+        set,
+        revision_id,
+    } = *target;
+    let SaveArtifactKey { provider, path } = *key;
     let provider = provider.trim().to_ascii_lowercase();
     let canonical = fs::canonicalize(path)
         .unwrap_or_else(|_| path.to_path_buf())
@@ -1344,15 +1404,25 @@ pub(crate) fn unlink_save_artifact(
     return Ok(true);
 }
 
+/// A revision's manual label and tags; `clear` removes both.
+pub(crate) struct RevisionLabel<'a>
+{
+    pub(crate) label: Option<&'a str>,
+    pub(crate) tags: &'a [String],
+    pub(crate) clear: bool,
+}
+
 pub(crate) fn label_save_revision(
-    game_root: &Path,
-    set: &str,
-    revision_id: &str,
-    label: Option<&str>,
-    tags: &[String],
-    clear: bool,
+    target: &SaveRevisionTarget<'_>,
+    changes: &RevisionLabel<'_>,
 ) -> Result<SaveSetRevision, AppError>
 {
+    let SaveRevisionTarget {
+        game_root,
+        set,
+        revision_id,
+    } = *target;
+    let RevisionLabel { label, tags, clear } = *changes;
     let mut index = read_save_set_index(game_root, set)?;
     let Some(revision) = index
         .revisions
@@ -1939,21 +2009,25 @@ pub(crate) fn ensure_environment_vault(
     return Ok((name, true));
 }
 
-pub(crate) fn branch_save_set(
-    game_root: &Path,
-    from: &str,
-    revision: &str,
-    new_name: &str,
-    description: Option<&str>,
-) -> Result<SaveSetSummary, AppError>
+/// Branch a new save set from one revision of an existing set.
+pub(crate) struct BranchSaveSet<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) from: &'a str,
+    pub(crate) revision: &'a str,
+    pub(crate) new_name: &'a str,
+    pub(crate) description: Option<&'a str>,
+}
+
+pub(crate) fn branch_save_set(request: BranchSaveSet<'_>) -> Result<SaveSetSummary, AppError>
 {
     return create_save_set(
-        game_root,
-        new_name,
-        description,
+        request.game_root,
+        request.new_name,
+        request.description,
         NewSaveSetSource::FromSet {
-            set: from,
-            revision: Some(revision),
+            set: request.from,
+            revision: Some(request.revision),
         },
     );
 }
@@ -2007,7 +2081,15 @@ mod tests
         // A capture reflects a deletion but the old revision keeps the file.
         fs::remove_file(live.join("GTASAsf2.b")).expect("delete save");
         write_save(&live, "GTASAsf1.b", b"one-updated");
-        let captured = capture_save_set(&root, "main", &roots, "after a session", "session", true)
+        let captured = capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "after a session",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions::default(),
+        })
             .expect("capture");
         assert_eq!(captured.file_count, 1);
         let index = read_save_set_index(&root, "main").expect("index");
@@ -2322,24 +2404,30 @@ mod tests
         let recording = root.join("input-recording.json");
         fs::write(&recording, br#"{"events":[]}"#).expect("recording");
         let artifact = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("events"),
-            &recording,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("events"),
+                path: &recording,            },
         )
         .expect("link");
         assert_eq!(artifact.provider, "input-lab");
         assert_eq!(artifact.format.as_deref(), Some("events"));
         assert!(artifact.sha256.starts_with("sha256:"));
         let again = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("events"),
-            &recording,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("events"),
+                path: &recording,            },
         )
         .expect("duplicate link");
         assert_eq!(again, artifact);
@@ -2350,12 +2438,15 @@ mod tests
         // returning the stale one or adding a duplicate.
         fs::write(&recording, br#"{"events":[1]}"#).expect("re-record");
         let relinked = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("events"),
-            &recording,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("events"),
+                path: &recording,            },
         )
         .expect("re-link");
         assert_ne!(relinked.sha256, artifact.sha256);
@@ -2363,25 +2454,48 @@ mod tests
         assert_eq!(index.revisions[0].linked_artifacts.len(), 1);
         assert_eq!(index.revisions[0].linked_artifacts[0].sha256, relinked.sha256);
         let error = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "nonsense",
-            None,
-            &recording,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "nonsense",
+                format: None,
+                path: &recording,            },
         )
         .expect_err("unknown provider");
         assert!(format!("{error}").contains("unknown artifact provider"));
 
         assert!(
-            unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
+            unlink_save_artifact(
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactKey {
+                provider: "input-lab",
+                path: &recording,
+            },
+        )
                 .expect("unlink")
         );
         let index = read_save_set_index(&root, "main").expect("index");
         assert!(index.revisions[0].linked_artifacts.is_empty());
         assert!(recording.is_file(), "the artifact itself is kept");
         let again =
-            unlink_save_artifact(&root, "main", &revision, "input-lab", &recording)
+            unlink_save_artifact(
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactKey {
+                provider: "input-lab",
+                path: &recording,
+            },
+        )
                 .expect_err("already unlinked");
         assert!(format!("{again}").contains("has no"));
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -2501,12 +2615,15 @@ mod tests
         )
         .expect("trace");
         let artifact = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("xvpe-input-trace"),
-            &trace,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("xvpe-input-trace"),
+                path: &trace,            },
         )
         .expect("valid trace");
         assert_eq!(artifact.format_valid, Some(true));
@@ -2524,12 +2641,15 @@ mod tests
         )
         .expect("broken trace");
         let error = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "input-lab",
-            Some("xvpe-input-trace"),
-            &broken,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "input-lab",
+                format: Some("xvpe-input-trace"),
+                path: &broken,            },
         )
         .expect_err("backwards trace");
         assert!(format!("{error}").contains("backwards"), "{error}");
@@ -2549,12 +2669,15 @@ mod tests
         writer.write_all(&[0u8; 16]).expect("memory");
         writer.finish().expect("finish state");
         let artifact = link_save_artifact(
-            &root,
-            "main",
-            &revision,
-            "emulator",
-            None,
-            &state,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &SaveArtifactLink {
+                provider: "emulator",
+                format: None,
+                path: &state,            },
         )
         .expect("emulator state");
         assert_eq!(artifact.format.as_deref(), Some("pcsx2-p2s"));
@@ -2759,22 +2882,44 @@ mod tests
         let index = read_save_set_index(&root, "main").expect("index");
         let revision = index.active.clone().expect("active");
         let labelled = label_save_revision(
-            &root,
-            "main",
-            &revision,
-            Some("Before Mission 12"),
-            &["mission".to_string(), "checkpoint".to_string()],
-            false,
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &RevisionLabel {
+                label: Some("Before Mission 12"),
+                tags: &["mission".to_string(), "checkpoint".to_string()],
+                clear: false,
+            },
         )
         .expect("label");
         assert_eq!(labelled.label.as_deref(), Some("Before Mission 12"));
         assert_eq!(labelled.tags, vec!["mission", "checkpoint"]);
-        branch_save_set(&root, "main", &revision, "branch", None).expect("branch");
+        branch_save_set(BranchSaveSet {
+            game_root: &root,
+            from: "main",
+            revision: &revision,
+            new_name: "branch",
+            description: None,
+        })
+        .expect("branch");
         let branch = read_save_set_index(&root, "branch").expect("branch index");
         assert!(branch.revisions[0].label.is_none());
         assert!(branch.revisions[0].tags.is_empty());
-        let cleared = label_save_revision(&root, "main", &revision, None, &[], true)
-            .expect("clear");
+        let cleared = label_save_revision(
+            &SaveRevisionTarget {
+                game_root: &root,
+                set: "main",
+                revision_id: &revision,
+            },
+            &RevisionLabel {
+                label: None,
+                tags: &[],
+                clear: true,
+            },
+        )
+        .expect("clear");
         assert!(cleared.label.is_none());
         assert!(cleared.tags.is_empty());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -2830,7 +2975,14 @@ mod tests
         create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
         let index = read_save_set_index(&root, "main").expect("index");
         let revision = index.active.clone().expect("active");
-        branch_save_set(&root, "main", &revision, "branch", None).expect("branch");
+        branch_save_set(BranchSaveSet {
+            game_root: &root,
+            from: "main",
+            revision: &revision,
+            new_name: "branch",
+            description: None,
+        })
+        .expect("branch");
         let branch = read_save_set_index(&root, "branch").expect("branch index");
         assert_eq!(branch.revisions.len(), 1);
         assert_eq!(branch.revisions[0].source, "branch");
@@ -2915,7 +3067,15 @@ mod tests
             super::super::save_inspect::sample_save_bytes(200, 6),
         )
         .expect("second save");
-        let second = capture_save_set(&root, "main", &roots, "progress", "session", true)
+        let second = capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "progress",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions::default(),
+        })
             .expect("capture");
         let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
         assert_eq!(
@@ -2951,18 +3111,18 @@ mod tests
         fs::create_dir_all(&orphan).expect("leave an interrupted capture's directory");
         write_save(&live, "GTASAsf1.b", b"progress");
 
-        let revision = capture_save_set_with_options(
-            &root,
-            "main",
-            &roots,
-            "managed session end",
-            "session",
-            true,
-            CaptureOptions {
+        let revision = capture_save_set_with_options(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "managed session end",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions {
                 parent_override: None,
                 revision_id: Some("session-main-1"),
             },
-        )
+        })
         .expect("the retried capture succeeds");
         assert_eq!(revision.id, "session-main-1");
         assert!(orphan.join("revision.json").is_file(), "the revision is written in full");
@@ -2983,18 +3143,18 @@ mod tests
         }];
         create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("create");
         let capture = |id: &str| {
-            capture_save_set_with_options(
-                &root,
-                "main",
-                &roots,
-                "managed session end",
-                "session",
-                true,
-                CaptureOptions {
+            capture_save_set_with_options(CaptureRequest {
+                game_root: &root,
+                name: "main",
+                roots: &roots,
+                reason: "managed session end",
+                source: "session",
+                make_active: true,
+                options: CaptureOptions {
                     parent_override: None,
                     revision_id: Some(id),
                 },
-            )
+            })
             .expect("capture")
         };
         let first = capture("session-main-1");
@@ -3049,7 +3209,15 @@ mod tests
         fs::remove_file(live.join("GTASAsf2.b")).expect("delete");
         write_save(&live, "GTASAsf3.b", b"three");
         let second =
-            capture_save_set(&root, "main", &roots, "second attempt", "session", true)
+            capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "second attempt",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions::default(),
+        })
                 .expect("capture");
         let diff = diff_save_revisions(&root, "main", &first, &second.id).expect("diff");
         assert_eq!(diff.files.added, 1);

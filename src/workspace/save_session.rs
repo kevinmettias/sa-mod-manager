@@ -1,13 +1,11 @@
 use crate::prelude::*;
 use sha2::{Digest, Sha256};
 use super::save_sets::{
-    CaptureOptions, SaveFileManifest, SaveRootManifest, SaveRootSource, capture_save_set,
-    capture_save_set_with_options, manifest_differences, manifest_for_root, manifest_for_roots,
-    materialize_revision, read_save_set_index, replace_root_from_manifest, revision_exists,
-    write_save_set_index, diff_save_revisions,
+    CaptureOptions, CaptureRequest, SaveFileManifest, SaveRootManifest, SaveRootSource,
+    capture_save_set, capture_save_set_with_options, manifest_differences, manifest_for_root,
+    manifest_for_roots, materialize_revision, read_save_set_index, replace_root_from_manifest,
+    revision_exists, write_save_set_index, diff_save_revisions,
 };
-#[cfg(test)]
-use super::save_sets::capture_save_set_with_parent;
 use super::transaction::{
     Journal, create_lock_file, lock_file_is_stale, lock_text, normalized_resource,
     overlapping_lock, parse_lock, process_is_alive_with_identity, process_start_ticks,
@@ -1058,14 +1056,15 @@ pub(crate) fn begin_save_session(
     };
     if !external_changes.is_empty()
     {
-        match capture_save_set(
+        match capture_save_set(CaptureRequest {
             game_root,
-            request.save_set,
-            request.roots,
-            "live changes found before a managed session",
-            "external",
-            false,
-        )
+            name: request.save_set,
+            roots: request.roots,
+            reason: "live changes found before a managed session",
+            source: "external",
+            make_active: false,
+            options: CaptureOptions::default(),
+        })
         {
             Ok(captured) =>
             {
@@ -1272,18 +1271,18 @@ pub(crate) fn end_save_session(
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
     }
-    let captured = match capture_save_set_with_options(
+    let captured = match capture_save_set_with_options(CaptureRequest {
         game_root,
-        &session.save_set,
-        &sources,
-        "managed session end",
-        "session",
-        true,
-        CaptureOptions {
+        name: &session.save_set,
+        roots: &sources,
+        reason: "managed session end",
+        source: "session",
+        make_active: true,
+        options: CaptureOptions {
             parent_override: Some(&session.revision),
             revision_id: Some(&capture_id),
         },
-    )
+    })
     {
         Ok(captured) => captured,
         Err(err) =>
@@ -1502,18 +1501,18 @@ pub(crate) fn recover_save_sessions(
             session.pending_capture_id = Some(capture_id.clone());
             session.updated_unix = unix_now();
             write_session(game_root, &session)?;
-            match capture_save_set_with_options(
+            match capture_save_set_with_options(CaptureRequest {
                 game_root,
-                &session.save_set,
-                &sources,
-                "recovered from an interrupted session",
-                "recovered",
-                false,
-                CaptureOptions {
+                name: &session.save_set,
+                roots: &sources,
+                reason: "recovered from an interrupted session",
+                source: "recovered",
+                make_active: false,
+                options: CaptureOptions {
                     parent_override: Some(&session.revision),
                     revision_id: Some(&capture_id),
                 },
-            )
+            })
             {
                 Ok(captured) =>
                 {
@@ -1672,7 +1671,15 @@ mod tests
             label: "saves",
             path: &live,
         }];
-        capture_save_set(&root, "main", &roots, "vault state", "live", true).expect("capture");
+        capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "vault state",
+            source: "live",
+            make_active: true,
+            options: CaptureOptions::default(),
+        }).expect("capture");
         fs::write(live.join("GTASAsf1.b"), b"pre").expect("restore pre");
 
         let session = begin_save_session(BeginSaveSession {
@@ -2158,15 +2165,18 @@ mod tests
             {
                 // These states follow a completed capture; record one so the
                 // journal matches what the interruption would have left.
-                let captured = capture_save_set_with_parent(
-                    &root,
-                    "main",
-                    &roots,
-                    "managed session end",
-                    "session",
-                    true,
-                    Some(&session.revision),
-                )
+                let captured = capture_save_set_with_options(CaptureRequest {
+                    game_root: &root,
+                    name: "main",
+                    roots: &roots,
+                    reason: "managed session end",
+                    source: "session",
+                    make_active: true,
+                    options: CaptureOptions {
+                        parent_override: Some(&session.revision),
+                        revision_id: None,
+                    },
+                })
                 .expect("capture");
                 record.revisions.result = Some(captured.id);
             }
@@ -2321,18 +2331,18 @@ mod tests
         .expect("begin");
         fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
         let capture_id = format!("session-{}-test", safe_name(&session.session_id));
-        let captured = capture_save_set_with_options(
-            &root,
-            "main",
-            &roots,
-            "managed session end",
-            "session",
-            true,
-            CaptureOptions {
+        let captured = capture_save_set_with_options(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "managed session end",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions {
                 parent_override: Some(&session.revision),
                 revision_id: Some(&capture_id),
             },
-        )
+        })
         .expect("capture");
         assert_eq!(captured.id, capture_id);
         let before = read_save_set_index(&root, "main")
@@ -2484,7 +2494,15 @@ mod tests
         fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
         // Another capture moves the set's active revision while the game runs.
         let elsewhere =
-            capture_save_set(&root, "main", &roots, "elsewhere", "live", true).expect("rev2");
+            capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "elsewhere",
+            source: "live",
+            make_active: true,
+            options: CaptureOptions::default(),
+        }).expect("rev2");
         let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
         let index = read_save_set_index(&root, "main").expect("index");
         let captured = index
@@ -2523,14 +2541,15 @@ mod tests
         })
         .expect("begin");
         fs::write(live.join("GTASAsf1.b"), b"progress").expect("progress");
-        let captured = capture_save_set(
-            &root,
-            "main",
-            &roots,
-            "managed session end",
-            "session",
-            true,
-        )
+        let captured = capture_save_set(CaptureRequest {
+            game_root: &root,
+            name: "main",
+            roots: &roots,
+            reason: "managed session end",
+            source: "session",
+            make_active: true,
+            options: CaptureOptions::default(),
+        })
         .expect("capture");
         let mut record = read_session(&root, &session.session_id).expect("read");
         record.revisions.result = Some(captured.id.clone());
