@@ -1,16 +1,21 @@
-﻿struct ProfileOrderListActions
+﻿struct SeparatorActions
+{
+    edit: Option<(String, String)>,
+    start_edit: Option<String>,
+    collapse: Option<String>,
+    rename: Option<(String, String)>,
+    movement: Option<(String, usize)>,
+    remove: Option<String>,
+}
+
+struct ProfileOrderListActions
 {
     activation: Option<(String, bool)>,
     reorder: Option<Vec<String>>,
     pending_removal: Option<String>,
     focus: Option<(String, bool)>,
     details: Option<String>,
-    separator_edit: Option<(String, String)>,
-    separator_start_edit: Option<String>,
-    separator_collapse: Option<String>,
-    separator_rename: Option<(String, String)>,
-    separator_move: Option<(String, usize)>,
-    separator_remove: Option<String>,
+    separator: SeparatorActions,
 }
 
 impl SanAndreasModUi
@@ -47,8 +52,8 @@ impl SanAndreasModUi
         {
             self.open_mod_details(&mod_id);
         }
-        self.separator_edit = actions.separator_edit;
-        if let Some(id) = actions.separator_start_edit
+        self.separator_edit = actions.separator.edit;
+        if let Some(id) = actions.separator.start_edit
         {
             let name = self
                 .separators
@@ -58,19 +63,19 @@ impl SanAndreasModUi
                 .unwrap_or_default();
             self.separator_edit = Some((id, name));
         }
-        if let Some(id) = actions.separator_collapse
+        if let Some(id) = actions.separator.collapse
         {
             self.toggle_separator_collapsed(&id);
         }
-        if let Some((id, name)) = actions.separator_rename
+        if let Some((id, name)) = actions.separator.rename
         {
             self.rename_separator(&id, name);
         }
-        if let Some((id, position)) = actions.separator_move
+        if let Some((id, position)) = actions.separator.movement
         {
             self.move_separator(&id, position);
         }
-        if let Some(id) = actions.separator_remove
+        if let Some(id) = actions.separator.remove
         {
             self.remove_separator(&id);
         }

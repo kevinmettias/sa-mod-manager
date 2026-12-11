@@ -605,12 +605,14 @@ impl SanAndreasModUi
             pending_removal,
             focus,
             details,
-            separator_edit: sep_edit,
-            separator_start_edit: sep_start_edit,
-            separator_collapse: sep_collapse,
-            separator_rename: sep_rename,
-            separator_move: sep_move,
-            separator_remove: sep_remove,
+            separator: SeparatorActions {
+                edit: sep_edit,
+                start_edit: sep_start_edit,
+                collapse: sep_collapse,
+                rename: sep_rename,
+                movement: sep_move,
+                remove: sep_remove,
+            },
         };
         self.apply_profile_order_list_actions(actions);
     }
