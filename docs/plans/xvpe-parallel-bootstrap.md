@@ -21,16 +21,18 @@ XVPE now has three pushed increments:
   `GameVariant`, `DetectedInstall`, `SaveRoot`, `OnlineIntent`, `InstallProbe`
   and `AdapterError`, plus a fake-adapter/fake-file-system conformance suite.
 - `crates/apps/xvpe-mod-manager` with the adapter registry, duplicate-id
-  refusal, detection fan-out that keeps per-adapter errors beside successes, and
+  refusal, detection fan-out that keeps per-adapter errors beside successes,
   save-root/launch-argument dispatch by adapter id with unknown-adapter and
-  adapter-refusal host errors.
+  adapter-refusal host errors, and an `xvpe-mod-manager` binary exposing
+  `adapters` and `detect <root>`. Its linked-adapter list is empty until an
+  adapter crate is pinned.
 - `crates/mechanisms/storage/xvpe-record-journal` with the whole-record journal
   the manager's `Journal` becomes: one typed JSON record, `None` for a journal
   never written, a read bounded at `cap + 1` bytes, atomic replace, and a
   refused write that leaves the previous record intact.
 
-The latest XVPE commit is `a40712bf630c50e5eade3c09d13ab682b6094ce0`. `cargo
-test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal` (21 tests)
+The latest XVPE commit is `4a7c7d6e298f2246d366d39160c1bbd53189168d`. `cargo
+test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal` (24 tests)
 and the matching clippy gate pass; the `xvpe-file-system` family tests and its
 clippy gate pass as well. No pin or dependency edge exists in this repository
 yet.
