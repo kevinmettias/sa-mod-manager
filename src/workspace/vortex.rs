@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// Filename-token shapes used to recover a Nexus id or version.
+const MIN_FILE_ID_DIGITS: usize = 9;
+const MAX_VERSION_TOKEN_DIGITS: usize = 7;
+const MAX_SHORT_TOKEN_DIGITS: usize = 2;
+const MIN_WORD_CHARS: usize = 4;
+
 /// One archive in Vortex's downloads tree, with the game bucket it came from
 /// and the best-effort Nexus identity encoded in its Vortex/Nexus file name.
 #[derive(Clone, Debug, Serialize)]
@@ -233,7 +239,7 @@ fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
     let mut tokens: Vec<&str> = stem.split('-').map(str::trim).collect();
     if tokens
         .last()
-        .is_some_and(|token| token.chars().all(|character| character.is_ascii_digit()) && token.len() >= 9)
+        .is_some_and(|token| token.chars().all(|character| character.is_ascii_digit()) && token.len() >= MIN_FILE_ID_DIGITS)
     {
         tokens.pop();
     }
@@ -242,7 +248,7 @@ fn parse_vortex_file_name(file_name: &str) -> ParsedVortexName
     {
         if token.chars().all(|character| character.is_ascii_digit())
             && !token.is_empty()
-            && token.len() <= 7
+            && token.len() <= MAX_VERSION_TOKEN_DIGITS
             && let Ok(value) = token.parse::<u64>()
         {
             candidates.push((index, value));
@@ -340,7 +346,7 @@ fn format_vortex_version(tokens: &[&str]) -> Option<String>
     }
     let all_small_digits = tokens
         .iter()
-        .all(|token| token.len() <= 2 && token.chars().all(|character| character.is_ascii_digit()));
+        .all(|token| token.len() <= MAX_SHORT_TOKEN_DIGITS && token.chars().all(|character| character.is_ascii_digit()));
     let joined = if all_small_digits {
         tokens.join(".")
     }
@@ -633,7 +639,7 @@ fn names_match(hosted: Option<&str>, local: &str) -> bool
     // Multi-word names often differ by one word ("UE4SS" vs "Prepackaged UE4SS").
     return local
         .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| word.len() >= 4)
+        .filter(|word| word.len() >= MIN_WORD_CHARS)
         .any(|word| hosted.contains(word));
 }
 
@@ -642,23 +648,31 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the download filenames under judgment are what these name.
+    const SAMPLE_FILE_ID: u64 = 2760;
+    const SAMPLE_SECOND_ID: u64 = 18;
+    const SAMPLE_THIRD_ID: u64 = 14;
+    const SAMPLE_DOWNLOAD_ID: u64 = 10;
+    const SAMPLE_RECORD_ID: u64 = 123;
+    const SAMPLE_DOWNLOAD_COUNT: usize = 2;
+
     #[test]
     fn parses_common_vortex_download_names()
     {
         let parsed = parse_vortex_file_name("REFramework-2760-v-1595-1699057950.zip");
         assert_eq!(parsed.display_name, "RE Framework");
-        assert_eq!(parsed.nexus_mod_id, Some(2760));
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_FILE_ID));
         assert_eq!(parsed.version.as_deref(), Some("1595"));
 
         let parsed =
             parse_vortex_file_name("Ninja Gaiden 2 Black - Mod Loader v1.3.1-18-v-1-3-1-1739338465.zip");
         assert_eq!(parsed.display_name, "Ninja Gaiden 2 Black Mod Loader");
-        assert_eq!(parsed.nexus_mod_id, Some(18));
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_SECOND_ID));
         assert_eq!(parsed.version.as_deref(), Some("1.3.1"));
 
         let parsed = parse_vortex_file_name("Prepackaged UE4SS-14-1-0-1738032254.zip");
         assert_eq!(parsed.display_name, "Prepackaged UE4SS");
-        assert_eq!(parsed.nexus_mod_id, Some(14));
+        assert_eq!(parsed.nexus_mod_id, Some(SAMPLE_THIRD_ID));
         assert_eq!(parsed.version.as_deref(), Some("1.0"));
 
         let parsed = parse_vortex_file_name("eternalmodinjector_df86c.zip");
@@ -690,10 +704,10 @@ mod tests
             list_vortex_downloads_from(&root.join("downloads"), false).expect("list");
         assert_eq!(downloads.len(), 1);
         assert_eq!(downloads[0].game_id, "gta4");
-        assert_eq!(downloads[0].nexus_mod_id, Some(10));
+        assert_eq!(downloads[0].nexus_mod_id, Some(SAMPLE_DOWNLOAD_ID));
         let with_extensions =
             list_vortex_downloads_from(&root.join("downloads"), true).expect("list extensions");
-        assert_eq!(with_extensions.len(), 2);
+        assert_eq!(with_extensions.len(), SAMPLE_DOWNLOAD_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -780,7 +794,7 @@ mod tests
             .expect("display record");
         assert_eq!(record.title.as_deref(), Some("Test Mod"));
         assert_eq!(record.version.as_deref(), Some("1.0"));
-        assert_eq!(record.nexus_mod_id, Some(123));
+        assert_eq!(record.nexus_mod_id, Some(SAMPLE_RECORD_ID));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
