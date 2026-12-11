@@ -922,7 +922,11 @@ pub(crate) fn propose_patch_operation(
     let target_path = game_root.join(&target);
     if target_path.is_file()
     {
-        let text = read_text_any_encoding(&target_path);
+        // Decoded exactly as a run decodes a patch target, so the preview
+        // sees the same lines the run will edit.
+        let bytes = fs::read(&target_path)
+            .with_context(|| format!("read patch target {}", target_path.display()))?;
+        let (text, _encoding) = crate::parsing::decode_text_with_encoding(&bytes);
         let outcome = apply_line_patches(&text, &parsed);
         preview_evidence.push(format!(
             "{} patch(es) would apply; {} would not match",
@@ -1732,6 +1736,50 @@ mod tests
         )
         .expect_err("option selection changed");
         assert!(format!("{error}").contains("different package"), "{error}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_patch_preview_reads_the_file_line_by_line()
+    {
+        // The preview read the target with a one-line decoder that drops
+        // every control character, newlines included: a three-line file
+        // became one line, so the preview counted one line and reported a
+        // line-matching patch as matching nothing.
+        let root = fixture();
+        let game_root = root.join("game");
+        fs::create_dir_all(game_root.join("data")).expect("game");
+        fs::write(game_root.join("data").join("test.cfg"), "a=1\r\nb=2\r\nc=3\r\n").expect("config");
+        let profile = ProfileJson {
+            name: "p".to_string(),
+            ..Default::default()
+        };
+        write_profile_json(&game_root, &profile).expect("profile");
+        let operations = vec![serde_json::json!({
+            "op": "replace-line",
+            "match": "b=2",
+            "line": "b=5"
+        })];
+
+        let report = propose_patch_operation(&game_root, "p", "data/test.cfg", operations)
+            .expect("propose patch");
+
+        let preview = report
+            .operation
+            .phases
+            .iter()
+            .find(|phase| phase.kind == OperationPhaseKind::Preview)
+            .expect("preview phase");
+        assert!(
+            preview.evidence.iter().any(|line| line == "1 patch(es) would apply; 0 would not match"),
+            "{:?}",
+            preview.evidence
+        );
+        assert!(
+            preview.evidence.iter().any(|line| line.starts_with("3 line(s) before")),
+            "{:?}",
+            preview.evidence
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
