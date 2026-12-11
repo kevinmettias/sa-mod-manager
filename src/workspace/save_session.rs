@@ -1285,6 +1285,68 @@ fn finish_materialization(
 
 }
 
+/// Leave the session recoverable when restoring the pre-session live saves
+/// fails after the progress revision was captured.
+fn record_restore_failure(
+    game_root: &Path,
+    session_id: &str,
+    session: &mut SaveSession,
+    captured: &SaveSetRevision,
+    err: AppError,
+) -> Result<SaveSessionEnd, AppError>
+{
+            session.transition(SessionState::RestoreFailed)?;
+            session
+                .notes
+                .push(format!("restore failed: {err}"));
+            write_session(game_root, session)?;
+            return Err(AppError::Tool(format!(
+                "saves were captured as revision {} but the pre-session live set could not be restored; session {session_id} was left for recovery: {err}",
+                captured.id
+            )));
+        
+}
+
+/// Record a recovered revision on the session being finished.
+fn record_recovery_capture(
+    game_root: &Path,
+    session: &mut SaveSession,
+    report: &mut SaveSessionRecovery,
+    captured: &SaveSetRevision,
+) -> Result<(), AppError>
+{
+            report.recovered_revision = Some(captured.id.clone());
+            session.result_diff = captured_diff(game_root, session, &captured.id);
+            session.revisions.result = Some(captured.id.clone());
+            session.transition(SessionState::Captured)?;
+            session.updated_unix = unix_now();
+            session
+                .notes
+                .push(format!("recovery captured revision {}", captured.id));
+            write_session(game_root, session)?;
+        
+    return Ok(());
+}
+
+/// Note a failed recovery capture on the session and in the report.
+fn record_recovery_capture_failure(
+    game_root: &Path,
+    session: &mut SaveSession,
+    report: &mut SaveSessionRecovery,
+    err: AppError,
+) -> Result<(), AppError>
+{
+            session
+                .notes
+                .push(format!("recovery capture failed: {err}"));
+            write_session(game_root, session)?;
+            report
+                .notes
+                .push(format!("not restored; capture failed: {err}"));
+        
+    return Ok(());
+}
+
 /// The two results of a managed run, reported separately so a failed launch is
 /// never confused with a failed save capture/restore.
 #[derive(Debug)]
@@ -1502,18 +1564,13 @@ pub(crate) fn end_save_session(
             )
             {
                 Ok(files) => restored_files += files,
-                Err(err) =>
-                {
-                    session.transition(SessionState::RestoreFailed)?;
-                    session
-                        .notes
-                        .push(format!("restore failed: {err}"));
-                    write_session(game_root, &session)?;
-                    return Err(AppError::Tool(format!(
-                        "saves were captured as revision {} but the pre-session live set could not be restored; session {session_id} was left for recovery: {err}",
-                        captured.id
-                    )));
-                }
+                Err(err) => return record_restore_failure(
+                    game_root,
+                    &session_id,
+                    &mut session,
+                    &captured,
+                    err,
+                ),
             }
         }
         session.notes.push(format!(
@@ -1690,27 +1747,10 @@ pub(crate) fn recover_save_sessions(
                 },
             })
             {
-                Ok(captured) =>
-                {
-                    report.recovered_revision = Some(captured.id.clone());
-                    session.result_diff = captured_diff(game_root, &session, &captured.id);
-                    session.revisions.result = Some(captured.id.clone());
-                    session.transition(SessionState::Captured)?;
-                    session.updated_unix = unix_now();
-                    session
-                        .notes
-                        .push(format!("recovery captured revision {}", captured.id));
-                    write_session(game_root, &session)?;
-                }
+                Ok(captured) => record_recovery_capture(game_root, &mut session, &mut report, &captured)?,
                 Err(err) =>
                 {
-                    session
-                        .notes
-                        .push(format!("recovery capture failed: {err}"));
-                    write_session(game_root, &session)?;
-                    report
-                        .notes
-                        .push(format!("not restored; capture failed: {err}"));
+                    record_recovery_capture_failure(game_root, &mut session, &mut report, err)?;
                     reports.push(report);
                     continue;
                 }
