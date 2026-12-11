@@ -143,28 +143,36 @@ fn github_source(url: &str) -> Option<ModUpdateSource>
 
 /// Tokens used to decide whether a linked repository could be the mod's own.
 /// Generic words are dropped so a shared "pack"/"mod" never creates a match.
+/// Words that never identify a mod on their own.
+const STOPWORDS: [&str; 14] = [
+    "the", "and", "for", "with", "from", "pack", "packs", "mod", "mods", "final",
+    "version", "manual", "gta", "gtasa",
+];
+
+/// Record a distinctive token, plus its stem when it ends in `mod`.
+fn insert_token(tokens: &mut BTreeSet<String>, token: &str)
+{
+    if token.len() < MIN_STEM_CHARS || STOPWORDS.contains(&token)
+    {
+        return;
+    }
+    tokens.insert(token.to_string());
+    if let Some(stem) = token.strip_suffix("mod")
+        && stem.len() >= MIN_STEM_CHARS
+    {
+        tokens.insert(stem.to_string());
+    }
+}
+
 fn mod_tokens(config: &ModConfigJson) -> BTreeSet<String>
 {
-    const STOPWORDS: [&str; 14] = [
-        "the", "and", "for", "with", "from", "pack", "packs", "mod", "mods", "final",
-        "version", "manual", "gta", "gtasa",
-    ];
     let mut tokens = BTreeSet::new();
     let name = config.name.as_deref().unwrap_or("");
     for text in [config.id.as_str(), name]
     {
         for token in text.split(|character: char| !character.is_ascii_alphanumeric())
         {
-            let token = token.to_ascii_lowercase();
-            if token.len() >= MIN_STEM_CHARS && !STOPWORDS.contains(&token.as_str())
-            {
-                tokens.insert(token.clone());
-                if let Some(stem) = token.strip_suffix("mod")
-                    && stem.len() >= MIN_STEM_CHARS
-                {
-                    tokens.insert(stem.to_string());
-                }
-            }
+            insert_token(&mut tokens, &token.to_ascii_lowercase());
         }
     }
     return tokens;

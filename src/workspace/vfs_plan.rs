@@ -39,6 +39,22 @@ pub(crate) struct VfsMountPlan
 /// Compute the overlay plan for a profile independently of any provider. This
 /// is the data a virtual-filesystem engine would hand to a mount API; it does
 /// not mount or launch anything and does not claim isolation.
+/// Resolve a file root's target to the destination file name.
+fn resolved_vfs_target(target: &str, file_name: &str) -> String
+{
+    if target.is_empty() || target == "."
+    {
+        return file_name.to_string();
+    }
+    if target
+        .to_ascii_lowercase()
+        .ends_with(&file_name.to_ascii_lowercase())
+    {
+        return target.to_string();
+    }
+    return format!("{target}/{file_name}");
+}
+
 pub(crate) fn collect_vfs_mount_plan(
     game_root: &Path,
     profile_name: &str,
@@ -154,20 +170,7 @@ pub(crate) fn collect_vfs_mount_plan(
                 let target = root_target.clone();
                 // A file root's target is a directory or empty; resolve it to
                 // the actual destination file name.
-                let target = if target.is_empty() || target == "."
-                {
-                    file_name.to_string()
-                }
-                else if target
-                    .to_ascii_lowercase()
-                    .ends_with(&file_name.to_ascii_lowercase())
-                {
-                    target
-                }
-                else
-                {
-                    format!("{target}/{file_name}")
-                };
+                let target = resolved_vfs_target(&target, file_name);
                 files.push(VfsFile {
                     mod_id: entry.id.clone(),
                     load_order: entry.load_order,
