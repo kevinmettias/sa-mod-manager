@@ -314,6 +314,51 @@ fn operation_propose_patch(options: OperationCommandOptions) -> Result<(), AppEr
 }
 
 /// One `operation apply-patch` invocation.
+/// Record a completed patch application and print the result.
+fn report_patch_applied(
+    game_root: &Path,
+    operation_id: &str,
+    json: bool,
+    applied: usize,
+) -> Result<(), AppError>
+{
+            if let Err(err) = finish_operation_execution(
+game_root,
+operation_id,
+ExecutionRecord {
+    failed: false,
+    summary: format!("applied {applied} patch operation(s)"),
+    evidence: Vec::new(),
+},
+)
+            {
+                log_warn!("could not record patch execution: {err}");
+            }
+            if let Err(err) = record_operation_verification(
+game_root,
+operation_id,
+VerificationRecord {
+    verified: true,
+    summary: "the written profile contains the proposed patch operations".to_string(),
+    evidence: Vec::new(),
+},
+)
+            {
+                log_warn!("could not record patch verification: {err}");
+            }
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "operation": operation_id,
+                    "applied": applied,
+                    "verified": true,
+                }))?;
+                return Ok(());
+            }
+            println!("applied {applied} patch operation(s) via {operation_id}");
+            Ok(())
+        }
+
 fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppError>
 {
     let game_root = options.game_root;
@@ -330,44 +375,8 @@ fn operation_apply_patch(options: OperationCommandOptions) -> Result<(), AppErro
             let result = apply_patch_operation(&game_root, operation_id);
             match result
             {
-                Ok(applied) =>
-                {
-                    if let Err(err) = finish_operation_execution(
-        &game_root,
-        operation_id,
-        ExecutionRecord {
-            failed: false,
-            summary: format!("applied {applied} patch operation(s)"),
-            evidence: Vec::new(),
-        },
-        )
-                    {
-                        log_warn!("could not record patch execution: {err}");
-                    }
-                    if let Err(err) = record_operation_verification(
-        &game_root,
-        operation_id,
-        VerificationRecord {
-            verified: true,
-            summary: "the written profile contains the proposed patch operations".to_string(),
-            evidence: Vec::new(),
-        },
-        )
-                    {
-                        log_warn!("could not record patch verification: {err}");
-                    }
-                    if json
-                    {
-                        print_json_report(&serde_json::json!({
-                            "operation": operation_id,
-                            "applied": applied,
-                            "verified": true,
-                        }))?;
-                        return Ok(());
-                    }
-                    println!("applied {applied} patch operation(s) via {operation_id}");
-                    Ok(())
-                }
+                Ok(applied) => report_patch_applied(&game_root, operation_id, json, applied),
+
                 Err(err) =>
                 {
                     let _ = finish_operation_execution(
@@ -806,6 +815,61 @@ fn handle_update_providers_command(arguments: Vec<String>) -> Result<(), AppErro
 
 /// `update auth status|set|clear` manages the Nexus API key. The key value is
 /// read from stdin for `set` and is never printed, logged, or echoed back.
+/// Report whether a Nexus API key is stored and where it came from.
+fn report_auth_status(json: bool) -> Result<(), AppError>
+{
+    let secret = nexus_api_key();
+    let key = secret.value;
+    let source = secret.source;
+    let configured = key.is_some();
+    if source == "environment"
+    {
+        log_warn!(
+            "the Nexus API key comes from the environment; prefer `update auth set` so it lives in Windows Credential Manager"
+        );
+    }
+    if json
+    {
+        println!(
+            "{}",
+            serde_json::json!({
+                "configured": configured,
+                "source": source,
+            })
+        );
+    }
+    else if configured
+    {
+        println!("Nexus API key: configured ({source})");
+    }
+    else
+    {
+        println!(
+            "Nexus API key: not configured; run `update auth set` and paste the key on stdin"
+        );
+    }
+    Ok(())
+
+}
+
+/// Read a Nexus API key from stdin and store it in the credential store.
+fn store_auth_key(json: bool) -> Result<(), AppError>
+{
+    let key = io::read_to_string(io::stdin())
+        .map_err(|err| AppError::Tool(format!("could not read the key from stdin: {err}")))?;
+    set_nexus_api_key(&key)?;
+    if json
+    {
+        println!("{}", serde_json::json!({ "configured": true }));
+    }
+    else
+    {
+        println!("Nexus API key stored in Windows Credential Manager");
+    }
+    Ok(())
+
+}
+
 fn handle_update_auth_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut action: Option<String> = None;
@@ -834,55 +898,10 @@ fn handle_update_auth_command(arguments: Vec<String>) -> Result<(), AppError>
     let action = action.unwrap_or_else(|| "status".to_string());
     return match action.as_str()
     {
-        "status" =>
-        {
-            let secret = nexus_api_key();
-            let key = secret.value;
-            let source = secret.source;
-            let configured = key.is_some();
-            if source == "environment"
-            {
-                log_warn!(
-                    "the Nexus API key comes from the environment; prefer `update auth set` so it lives in Windows Credential Manager"
-                );
-            }
-            if json
-            {
-                println!(
-                    "{}",
-                    serde_json::json!({
-                        "configured": configured,
-                        "source": source,
-                    })
-                );
-            }
-            else if configured
-            {
-                println!("Nexus API key: configured ({source})");
-            }
-            else
-            {
-                println!(
-                    "Nexus API key: not configured; run `update auth set` and paste the key on stdin"
-                );
-            }
-            Ok(())
-        }
-        "set" =>
-        {
-            let key = io::read_to_string(io::stdin())
-                .map_err(|err| AppError::Tool(format!("could not read the key from stdin: {err}")))?;
-            set_nexus_api_key(&key)?;
-            if json
-            {
-                println!("{}", serde_json::json!({ "configured": true }));
-            }
-            else
-            {
-                println!("Nexus API key stored in Windows Credential Manager");
-            }
-            Ok(())
-        }
+        "status" => report_auth_status(json),
+
+        "set" => store_auth_key(json),
+
         "clear" =>
         {
             clear_nexus_api_key()?;
