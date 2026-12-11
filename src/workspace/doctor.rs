@@ -3634,7 +3634,9 @@ mod tests
         );
         write_profile_json(&root, &profile).expect("write profile");
         let deployments = state.join("deployments").join("p");
-        fs::create_dir_all(&deployments).expect("deployments");
+        // A built environment has its root; a manifest alone is a build that
+        // never finished.
+        fs::create_dir_all(deployments.join("root")).expect("deployments");
         fs::write(
             deployments.join("environment.json"),
             serde_json::json!({

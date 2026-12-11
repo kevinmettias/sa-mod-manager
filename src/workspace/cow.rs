@@ -172,14 +172,15 @@ fn manifest_path(game_root: &Path, profile: &str) -> PathBuf
     return deployment_directory(game_root, profile).join("environment.json");
 }
 
-/// Whether the profile's deployment folder holds a built environment (its
-/// manifest or root). A failed build leaves the folder behind without one;
-/// trashing that debris as an "environment" batch made pruning (which keeps
-/// the newest batches) delete the real previous environment instead.
+/// Whether the profile's deployment folder holds a built environment. Its
+/// root appears only when a build renames staging into place, after writing
+/// the manifest, so a manifest without a root is a build that never finished.
+/// A failed build leaves the folder behind without one; trashing that debris
+/// as an "environment" batch made pruning (which keeps the newest batches)
+/// delete the real previous environment instead.
 fn holds_environment(game_root: &Path, profile: &str) -> bool
 {
-    return manifest_path(game_root, profile).is_file()
-        || environment_root(game_root, profile).exists();
+    return environment_root(game_root, profile).exists();
 }
 
 fn relative_string(relative: &Path) -> String
@@ -1888,7 +1889,9 @@ pub(crate) fn environment_status(
         .unwrap_or(false);
     return Ok(CowStatus {
         profile: profile_name.to_string(),
-        built: manifest.is_some(),
+        // A manifest without its root is an interrupted build: not built, so
+        // Play builds it (the build discards the leftover manifest).
+        built: manifest.is_some() && holds_environment(game_root, profile_name),
         stale,
         game_version_changed,
         environment_root: environment_root(game_root, profile_name)
@@ -2557,6 +2560,43 @@ mod tests
             .unwrap_or_default()
             .iter()
             .any(|file| file.file_name().is_some_and(|name| name == "environment.json"));
+        assert!(kept, "the previous environment is still restorable from trash");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_interrupted_build_is_not_an_environment()
+    {
+        // A build writes its manifest, then renames staging into place. When
+        // the rename failed (a scanner holding a new exe), the manifest stayed:
+        // status read it as a built environment, so Play never rebuilt it, and
+        // the next rebuild trashed it as the newest environment, so pruning
+        // deleted the real previous one with the files the game wrote there.
+        let root = fixture();
+        build_environment(&root, "p").expect("build");
+        fs::write(environment_root(&root, "p").join("written-by-game.txt"), b"keep")
+            .expect("game writes into the environment");
+        let manifest = fs::read(manifest_path(&root, "p")).expect("read manifest");
+        let profile = state_directory(&root).join("profiles").join("p.json");
+        let saved = fs::read(&profile).expect("read profile");
+        fs::remove_file(&profile).expect("make the rebuild fail");
+        let _ = rebuild_environment(&root, "p");
+        // What a build interrupted between its manifest and its rename leaves.
+        fs::create_dir_all(deployment_directory(&root, "p")).expect("leftover folder");
+        fs::write(manifest_path(&root, "p"), manifest).expect("leftover manifest");
+        fs::write(&profile, saved).expect("restore the profile");
+
+        assert!(
+            !environment_status(&root, "p").expect("status").built,
+            "a manifest without its root is not a built environment"
+        );
+        rebuild_environment(&root, "p").expect("rebuild");
+
+        let trash = state_directory(&root).join("trash");
+        let kept = collect_files_recursive(&trash)
+            .unwrap_or_default()
+            .iter()
+            .any(|file| file.file_name().is_some_and(|name| name == "written-by-game.txt"));
         assert!(kept, "the previous environment is still restorable from trash");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
