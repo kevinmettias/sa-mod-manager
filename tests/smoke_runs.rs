@@ -1336,3 +1336,59 @@ fn profile_patch_preview_counts_each_section_separately()
     assert_eq!(text.matches("- L").count(), 2, "{text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[cfg(windows)]
+#[test]
+fn a_launched_run_that_was_cleaned_up_is_not_recorded_as_still_deployed()
+{
+    // `prepare-run --launch` launches, waits and rolls the run back inside
+    // the call; the CLI recorded the "prepared" deploy event only afterwards,
+    // so the history ended in "prepared" and every reader of it (completion
+    // evidence, the Steam shim's leftover-run warning) saw a run still in
+    // place after a normal play session.
+    let root = temp_root("launch-deploy-history");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    run(&root, &["init", "--game", &root.display().to_string()]);
+    let source = root.join("sources").join("smoke");
+    make_payload(&source, "smoke.txt");
+    write_mod_config(&root, "smoke", &source, "modloader/SmokeMod", "modloader");
+    let config = root
+        .join(".sa-mod-manager")
+        .join("mods")
+        .join("smoke")
+        .join("mod.json");
+    let shell = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+    let profile = serde_json::json!({
+        "version": 1,
+        "name": "smoke",
+        "mods": [{"id": "smoke", "enabled": true, "load_order": 100, "config": config.display().to_string()}],
+        "launch_executable": shell,
+        "launch_args": ["/C", "exit 0"]
+    });
+    let profiles = root.join(".sa-mod-manager").join("profiles");
+    fs::create_dir_all(&profiles).expect("create profiles");
+    fs::write(profiles.join("smoke.json"), profile.to_string()).expect("write profile");
+
+    run(
+        &root,
+        &["prepare-run", "smoke", "--launch", "--game", &root.display().to_string()],
+    );
+
+    assert!(
+        !root.join("modloader").join("SmokeMod").join("smoke.txt").exists(),
+        "the launched run was rolled back"
+    );
+    let history = fs::read_to_string(root.join(".sa-mod-manager").join("deploy-history.jsonl"))
+        .expect("read deploy history");
+    let kinds: Vec<String> = history
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter_map(|event| event["kind"].as_str().map(str::to_string))
+        .collect();
+    assert_eq!(
+        kinds,
+        vec!["prepared".to_string(), "rolled-back".to_string()],
+        "the run was prepared, then rolled back"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

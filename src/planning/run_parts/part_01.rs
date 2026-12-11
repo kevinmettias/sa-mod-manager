@@ -122,6 +122,18 @@ pub(crate) fn prepare_run(
         options.activate,
         &preflight.overrides,
     )?;
+    // Record the deploy now, while it is in place: a launched run is rolled
+    // back (and records "rolled-back") inside this call, so recording it
+    // afterwards made the history end in "prepared" for a run long gone.
+    if let Err(err) = super::deploy_history::record_deploy_event(
+        game_root,
+        "prepared",
+        profile_name,
+        &journal_path,
+    )
+    {
+        log_warn!("could not record deploy history: {err}");
+    }
     // Capture the saves now: preflight passed, materialization succeeded, and the
     // game has not started, so the snapshot reflects the state the game will
     // resume from and a failed prepare cannot consume retention.

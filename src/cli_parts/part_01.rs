@@ -1526,15 +1526,8 @@ fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(), AppError
             offline_launch_args,
         },
     )?;
-    if let Err(err) = record_deploy_event(
-        &game_root,
-        "prepared",
-        &profile_name,
-        Path::new(&report.journal),
-    )
-    {
-        log_warn!("could not record deploy history: {err}");
-    }
+    // prepare_run records the "prepared" deploy event itself, before a
+    // launched run is rolled back.
     if json
     {
         let text = serde_json::to_string_pretty(&report)
