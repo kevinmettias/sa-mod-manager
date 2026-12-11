@@ -1,4 +1,6 @@
-﻿
+/// A SHA-256 digest is 64 hex characters.
+const SHA256_HEX_BYTES: usize = 64;
+
 use sha2::{Digest, Sha256};
 
 /// Durably flush the shared journal (under its lock).
@@ -57,7 +59,7 @@ pub(super) fn file_hashes(path: &Path) -> Result<(String, String), AppError>
             hash = hash.wrapping_mul(FNV_PRIME);
         }
     }
-    let mut hex = String::with_capacity(64);
+    let mut hex = String::with_capacity(SHA256_HEX_BYTES);
     for byte in sha.finalize()
     {
         hex.push_str(&format!("{byte:02x}"));
@@ -69,6 +71,14 @@ pub(super) fn file_hashes(path: &Path) -> Result<(String, String), AppError>
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the copy journal under judgment is what these name.
+    const SAMPLE_CHUNKS: usize = 3;
+    const SAMPLE_TAIL_BYTES: usize = 123;
+    const SAMPLE_BYTE_MODULUS: usize = 251;
+    const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
+    const FNV_PRIME: u64 = 0x100000001b3;
+    const SAMPLE_ENTRY_COUNT: usize = 40;
     use crate::test_support::remove_fixture_tree;
 
 
@@ -227,8 +237,8 @@ mod tests
         fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
         let path = root.join("big.img");
         // Larger than HASH_BUFFER_BYTES so hashing spans several read chunks.
-        let payload_bytes: Vec<u8> = (0..(HASH_BUFFER_BYTES * 3 + 123)) // literal: allow test fixture value is the specimen under judgment
-            .map(|index| (index % 251) as u8) // literal: allow test fixture value is the specimen under judgment
+        let payload_bytes: Vec<u8> = (0..(HASH_BUFFER_BYTES * SAMPLE_CHUNKS + SAMPLE_TAIL_BYTES))
+            .map(|index| (index % SAMPLE_BYTE_MODULUS) as u8)
             .collect();
         fs::write(&path, &payload_bytes).expect("the test fixture is created before this assertion reads it");
 
@@ -244,11 +254,11 @@ mod tests
 
     fn reference_fowler_noll_vo_hash(bytes: &[u8]) -> String
     {
-        let mut hash = 0xcbf29ce484222325u64; // literal: allow test fixture value is the specimen under judgment
+        let mut hash = FNV_OFFSET_BASIS;
         for &byte in bytes
         {
             hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x100000001b3); // literal: allow test fixture value is the specimen under judgment
+            hash = hash.wrapping_mul(FNV_PRIME);
         }
         return format!("fnv64:{hash:016x}");
     }
@@ -313,14 +323,14 @@ mod tests
                 .lines()
                 .filter(|l| l.starts_with("new="))
                 .count(),
-            40 // literal: allow test fixture value is the specimen under judgment
+            SAMPLE_ENTRY_COUNT
         );
         assert_eq!(
             journal_text
                 .lines()
                 .filter(|l| l.starts_with("copy="))
                 .count(),
-            40 // literal: allow test fixture value is the specimen under judgment
+            SAMPLE_ENTRY_COUNT
         );
         fs::remove_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
     }
