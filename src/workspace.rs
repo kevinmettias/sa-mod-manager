@@ -183,7 +183,7 @@ pub(crate) use declared_dependencies::{
 };
 pub(crate) use dependencies::{
     collect_dependency_status, fetch_dependency, print_dependencies, write_catalog_template,
-    DependencyFetch,
+    DependencyFetch, DependencyStatus,
 };
 pub(crate) use doctor::{DoctorReport, collect_doctor_report, print_last_run};
 pub(crate) use engine_inspect::inspect_engine;

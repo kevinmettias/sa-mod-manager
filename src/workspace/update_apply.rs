@@ -888,8 +888,23 @@ pub(crate) fn apply_update_plan(
         }
         return included.len() - from;
     };
+    let failure_stop = |batch: &mut UpdateBatch, stop_on_error: bool, index: usize| -> Result<Option<usize>, AppError> {
+        if !stop_on_error
+        {
+            return Ok(None);
+        }
+        let skipped = skip_remaining(batch, index + 1);
+        write_batch(game_root, batch)?;
+        return Ok(Some(skipped));
+    };
+    let mut stop_after_skipped: Option<usize> = None;
     for (index, item) in included.iter().enumerate()
     {
+        if let Some(skipped) = stop_after_skipped.take()
+        {
+            stopped_after = skipped;
+            break;
+        }
         // A dependent must not be updated with a dependency that failed; the
         // original dependency remains installed, so skipping is safer than a
         // half-updated combination.
@@ -959,12 +974,7 @@ pub(crate) fn apply_update_plan(
                 );
                     write_batch(game_root, &batch)?;
                     unavailable.insert(item.mod_id.clone());
-                    if stop_on_error
-                    {
-                        stopped_after = skip_remaining(&mut batch, index + 1);
-                        write_batch(game_root, &batch)?;
-                        break;
-                    }
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                     continue;
                 }
             };
@@ -985,13 +995,8 @@ pub(crate) fn apply_update_plan(
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
-                if stop_on_error
-                {
-                    stopped_after = skip_remaining(&mut batch, index + 1);
-                    write_batch(game_root, &batch)?;
-                    break;
-                }
-                continue;
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    continue;
             }
             authorized_sha256 = actual;
             Some(path.clone())
@@ -1022,13 +1027,8 @@ pub(crate) fn apply_update_plan(
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
-                if stop_on_error
-                {
-                    stopped_after = skip_remaining(&mut batch, index + 1);
-                    write_batch(game_root, &batch)?;
-                    break;
-                }
-                continue;
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    continue;
             }
             let download_progress = |received: u64, total: Option<u64>| {
                 report(
@@ -1069,12 +1069,7 @@ pub(crate) fn apply_update_plan(
                 );
                     write_batch(game_root, &batch)?;
                     unavailable.insert(item.mod_id.clone());
-                    if stop_on_error
-                    {
-                        stopped_after = skip_remaining(&mut batch, index + 1);
-                        write_batch(game_root, &batch)?;
-                        break;
-                    }
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
                     continue;
                 }
             }
@@ -1116,13 +1111,8 @@ pub(crate) fn apply_update_plan(
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
-                if stop_on_error
-                {
-                    stopped_after = skip_remaining(&mut batch, index + 1);
-                    write_batch(game_root, &batch)?;
-                    break;
-                }
-                continue;
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
+                    continue;
             }
         };
         set_batch_item(
@@ -1187,12 +1177,7 @@ pub(crate) fn apply_update_plan(
                 );
                 write_batch(game_root, &batch)?;
                 unavailable.insert(item.mod_id.clone());
-                if stop_on_error
-                {
-                    stopped_after = skip_remaining(&mut batch, index + 1);
-                    write_batch(game_root, &batch)?;
-                    break;
-                }
+stop_after_skipped = failure_stop(&mut batch, stop_on_error, index)?;
             }
         }
     }

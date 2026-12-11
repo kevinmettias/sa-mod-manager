@@ -666,12 +666,10 @@ const PARTIAL_TWO: u32 = 2;
         // 4 copy(created).
         for written in 0..=TOTAL_FILES
         {
-            for copy_existing in [false, true]
+            for (copy_existing, copy_created) in [(false, false), (true, false), (true, true)]
             {
-                for copy_created in [false, true]
-                {
-                    // A copy cannot happen before the line that preserves its
-                    // destination is durable, and a copy line implies its copy.
+                // A copy cannot happen before the line that preserves its
+                // destination is durable, and a copy line implies its copy.
                     if copy_existing && written < 1
                     {
                         continue;
@@ -747,7 +745,6 @@ const PARTIAL_TWO: u32 = 2;
                         "case {case}: the created file is removed"
                     );
                     remove_directory_if_exists(&game_root).expect("remove fixture");
-                }
             }
         }
     }

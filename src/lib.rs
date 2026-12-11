@@ -259,7 +259,7 @@ mod prelude
         create_profile, delete_profile,
         DifferenceDetail, explain_target_with_diff, learn_bootstrap_baseline, patch_template_for_target,
         collect_dependency_status, collect_scripthook_log_summary, export_oiv, fetch_dependency,
-        DependencyFetch,
+        DependencyFetch, DependencyStatus,
         collect_declared_requirements, satisfy_declared_dependencies,
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
         DECLARED_STATUS_VERSION_MISMATCH,

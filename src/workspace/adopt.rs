@@ -613,6 +613,30 @@ fn identity_root_overrides(
     return Ok(overrides);
 }
 
+/// Give an already-matched profile entry an identity-root override, when its
+/// recorded roots do not already own the live folder. `None` means nothing was
+/// adopted (no override applies, or the entry already had it).
+fn adopt_existing_matched(
+    state: &Path,
+    candidate: &AdoptCandidate,
+    id: &str,
+    roots: AdoptRoots,
+    entries: &mut [ProfileModEntry],
+) -> Result<Option<()>, AppError>
+{
+    let path = state.join("mods").join(id).join("mod.json");
+    let overrides = identity_root_overrides(&path, &live_folder(candidate, roots))?;
+    if overrides.is_empty()
+    {
+        return Ok(None);
+    }
+    if apply_identity_overrides(entries, id, &overrides)
+    {
+        return Ok(Some(()));
+    }
+    return Ok(None);
+}
+
 /// Apply identity-root overrides to an existing profile entry; returns whether
 /// anything changed (an already-overridden entry is an idempotent skip).
 fn apply_identity_overrides(
@@ -762,21 +786,10 @@ pub(crate) fn apply_adopt(
                 // mod's roots may not own it (they can target the game root).
                 // Give this profile an identity-root override instead of a
                 // silent skip; the mod's own config is never changed.
-                let overrides =
-                    identity_root_overrides(&path, &live_folder(candidate, roots))?;
-                if overrides.is_empty()
-                {
-                    skipped_existing += 1;
-                    continue;
-                }
-                if apply_identity_overrides(&mut entries, id, &overrides)
-                {
-                    identity_roots += 1;
-                }
-                else
-                {
-                    skipped_existing += 1;
-                }
+                let adopted =
+                    adopt_existing_matched(&state, candidate, id, roots, &mut entries)?.is_some();
+                identity_roots += usize::from(adopted);
+                skipped_existing += usize::from(!adopted);
                 continue;
             }
             if path.is_file()

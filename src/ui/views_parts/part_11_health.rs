@@ -297,67 +297,7 @@ impl SanAndreasModUi
         // Body runs only while the section is open, so the catalog check is not
         // repeated every frame.
         ui.collapsing("Dependencies (SA catalog)", |ui| {
-            let is_sa = discover_install_at(&self.game_root())
-                .map(|install| install.adapter.has_sa_runtime_mechanics())
-                .unwrap_or(false);
-            if !is_sa
-            {
-                ui.weak("The dependency catalog covers GTA SA only.");
-                return;
-            }
-            for status in collect_dependency_status(&self.game_root())
-            {
-                let state = if status.found { "present" } else { "missing" };
-                let label = format!(
-                    "[{state}] {}{}",
-                    status.name,
-                    if status.optional { " (optional)" } else { "" }
-                );
-                ui.monospace(label);
-                if !status.found
-                {
-                    if status.has_source
-                    {
-                        let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
-                        let label = if confirming { "Confirm fetch" } else { "Fetch" };
-                        if ui.button(label).on_hover_text(
-                            "Downloads only after a second click; HTTPS and SHA-256 verified",
-                        ).clicked()
-                        {
-                            if confirming
-                            {
-                                self.pending_fetch = None;
-                                let game_root = self.game_root();
-                                match fetch_dependency(&game_root, &status.id, DependencyFetch {
-        confirmed: true,
-        allow_unverified: false,
-        url_override: None,
-        sha_override: None,
-    })
-                                {
-                                    Ok(path) => {
-                                        self.last_error = None;
-                                        self.status = format!("fetched {}", path.display());
-                                    }
-                                    Err(err) => self.record_error(err),
-                                }
-                            }
-                            else
-                            {
-                                self.pending_fetch = Some(status.id.clone());
-                                self.status = format!(
-                                    "click Confirm fetch to download {}",
-                                    status.name
-                                );
-                            }
-                        }
-                    }
-                    else
-                    {
-                        ui.weak("no fetch source configured in the dependency catalog");
-                    }
-                }
-            }
+            self.dependency_catalog_panel(ui);
         });
         ui.collapsing("Trash", |ui| {
             if !self.trash_checked
@@ -542,6 +482,83 @@ impl SanAndreasModUi
                 last_run.exit_code,
                 last_run.duration_ms.unwrap_or(0)
             ));
+        }
+    }
+
+    /// The SA dependency catalog's present/missing rows.
+    fn dependency_catalog_panel(&mut self, ui: &mut egui::Ui)
+    {
+        let is_sa = discover_install_at(&self.game_root())
+            .map(|install| install.adapter.has_sa_runtime_mechanics())
+            .unwrap_or(false);
+        if !is_sa
+        {
+            ui.weak("The dependency catalog covers GTA SA only.");
+            return;
+        }
+        for status in collect_dependency_status(&self.game_root())
+        {
+            self.dependency_row_ui(ui, &status);
+        }
+    }
+
+    fn dependency_row_ui(&mut self, ui: &mut egui::Ui, status: &DependencyStatus)
+    {
+        let state = if status.found { "present" } else { "missing" };
+        let label = format!(
+            "[{state}] {}{}",
+            status.name,
+            if status.optional { " (optional)" } else { "" }
+        );
+        ui.monospace(label);
+        if status.found
+        {
+            return;
+        }
+        if !status.has_source
+        {
+            ui.weak("no fetch source configured in the dependency catalog");
+            return;
+        }
+        let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
+        let label = if confirming { "Confirm fetch" } else { "Fetch" };
+        if ui
+            .button(label)
+            .on_hover_text("Downloads only after a second click; HTTPS and SHA-256 verified")
+            .clicked()
+        {
+            self.confirm_dependency_fetch(status, confirming);
+        }
+    }
+
+    /// The two-click fetch confirmation: the first click arms the second.
+    fn confirm_dependency_fetch(&mut self, status: &DependencyStatus, confirming: bool)
+    {
+        if !confirming
+        {
+            self.pending_fetch = Some(status.id.clone());
+            self.status = format!("click Confirm fetch to download {}", status.name);
+            return;
+        }
+        self.pending_fetch = None;
+        let game_root = self.game_root();
+        match fetch_dependency(
+            &game_root,
+            &status.id,
+            DependencyFetch {
+                confirmed: true,
+                allow_unverified: false,
+                url_override: None,
+                sha_override: None,
+            },
+        )
+        {
+            Ok(path) =>
+            {
+                self.last_error = None;
+                self.status = format!("fetched {}", path.display());
+            }
+            Err(err) => self.record_error(err),
         }
     }
 
@@ -778,52 +795,7 @@ impl SanAndreasModUi
                 }
                 if let Some(diff) = &diff_report
                 {
-                    ui.weak(format!(
-                        "{} → {}: +{} -{} ~{} ({} unchanged)",
-                        diff.from,
-                        diff.to,
-                        diff.files.added,
-                        diff.files.removed,
-                        diff.files.changed,
-                        diff.files.unchanged
-                    ));
-                    if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
-                    {
-                        ui.weak(format!(
-                            "money {} → {}, missions {} → {}",
-                            before
-                                .money
-                                .map(|money| format!("${money}"))
-                                .unwrap_or_else(|| "?".to_string()),
-                            after
-                                .money
-                                .map(|money| format!("${money}"))
-                                .unwrap_or_else(|| "?".to_string()),
-                            before
-                                .missions
-                                .map(|missions| missions.to_string())
-                                .unwrap_or_else(|| "?".to_string()),
-                            after
-                                .missions
-                                .map(|missions| missions.to_string())
-                                .unwrap_or_else(|| "?".to_string())
-                        ));
-                    }
-                    for root in &diff.roots
-                    {
-                        for file in &root.added
-                        {
-                            ui.label(format!("  + {}", file.path));
-                        }
-                        for file in &root.removed
-                        {
-                            ui.label(format!("  - {}", file.path));
-                        }
-                        for change in &root.changed
-                        {
-                            ui.label(format!("  ~ {}", change.path));
-                        }
-                    }
+                    render_save_set_diff(ui, diff);
                 }
             }
             let active: Vec<&SaveSession> = sessions
@@ -1170,5 +1142,57 @@ impl SanAndreasModUi
                 }
             }
         });
+    }
+}
+
+/// The selected save-set diff: totals, progress between the two revisions'
+/// saves, and the per-root file changes.
+fn render_save_set_diff(ui: &mut egui::Ui, diff: &SaveSetDiff)
+{
+    ui.weak(format!(
+        "{} → {}: +{} -{} ~{} ({} unchanged)",
+        diff.from,
+        diff.to,
+        diff.files.added,
+        diff.files.removed,
+        diff.files.changed,
+        diff.files.unchanged
+    ));
+    if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+    {
+        ui.weak(format!(
+            "money {} → {}, missions {} → {}",
+            before
+                .money
+                .map(|money| format!("${money}"))
+                .unwrap_or_else(|| "?".to_string()),
+            after
+                .money
+                .map(|money| format!("${money}"))
+                .unwrap_or_else(|| "?".to_string()),
+            before
+                .missions
+                .map(|missions| missions.to_string())
+                .unwrap_or_else(|| "?".to_string()),
+            after
+                .missions
+                .map(|missions| missions.to_string())
+                .unwrap_or_else(|| "?".to_string())
+        ));
+    }
+    for root in &diff.roots
+    {
+        for file in &root.added
+        {
+            ui.label(format!("  + {}", file.path));
+        }
+        for file in &root.removed
+        {
+            ui.label(format!("  - {}", file.path));
+        }
+        for change in &root.changed
+        {
+            ui.label(format!("  ~ {}", change.path));
+        }
     }
 }

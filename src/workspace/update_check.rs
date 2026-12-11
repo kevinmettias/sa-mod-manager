@@ -337,18 +337,19 @@ fn check_updates_internal(
                         .as_ref()
                         .map(|policy| policy.allow_prerelease)
                         .unwrap_or(false);
+                    let prerelease = if allow_prerelease
+                    {
+                        super::update_provider::PrereleaseAllowance::Allow
+                    }
+                    else
+                    {
+                        super::update_provider::PrereleaseAllowance::StableOnly
+                    };
                     let release = match super::update_provider::fetch_github_release_matching(
                         owner,
                         repo,
                         source.tag_pattern.as_deref(),
-                        if allow_prerelease
-                        {
-                            super::update_provider::PrereleaseAllowance::Allow
-                        }
-                        else
-                        {
-                            super::update_provider::PrereleaseAllowance::StableOnly
-                        },
+                        prerelease,
                     ) {
                         Ok(release) => release,
                         Err(err) => {

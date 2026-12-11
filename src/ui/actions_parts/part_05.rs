@@ -25,6 +25,38 @@ impl VaultStart
     }
 }
 
+/// The status note a version rollback earns when the active profile's built
+/// environment has to be rebuilt to match.
+fn rollback_environment_note(game_root: &std::path::Path, mod_id: &str) -> Option<String>
+{
+    let active = read_active_profile(game_root);
+    if active.is_empty()
+    {
+        return None;
+    }
+    let profile_path = state_directory(game_root)
+        .join("profiles")
+        .join(format!("{}.json", safe_name(&active)));
+    let member = read_profile_json(&profile_path)
+        .map(|profile| profile.mods.iter().any(|entry| entry.id == mod_id))
+        .unwrap_or(false);
+    if !member
+        || !environment_status(game_root, &active)
+            .map(|status| status.built)
+            .unwrap_or(false)
+    {
+        return None;
+    }
+    return Some(match rebuild_environment(game_root, &active)
+    {
+        Ok(report) => format!(
+            "; environment rebuilt ({} overlay files)",
+            report.stats.overlay_files
+        ),
+        Err(err) => format!("; environment not rebuilt: {err}"),
+    });
+}
+
 /// Record the outcome of a managed native run. A blocking managed launch does
 /// not populate `game_child`, so the worker writes the outcome before cleanup.
 fn record_native_run_outcome(
@@ -2679,33 +2711,9 @@ impl SanAndreasModUi
                 }
                 // A built environment for the active profile would still hold
                 // the old files; rebuild it so the next launch is correct.
-                let active = read_active_profile(&game_root);
-                if !active.is_empty()
+                if let Some(note) = rollback_environment_note(&game_root, mod_id)
                 {
-                    let profile_path = state_directory(&game_root)
-                        .join("profiles")
-                        .join(format!("{}.json", safe_name(&active)));
-                    let member = read_profile_json(&profile_path)
-                        .map(|profile| {
-                            profile.mods.iter().any(|entry| entry.id == mod_id)
-                        })
-                        .unwrap_or(false);
-                    if member
-                        && environment_status(&game_root, &active)
-                            .map(|status| status.built)
-                            .unwrap_or(false)
-                    {
-                        match rebuild_environment(&game_root, &active)
-                        {
-                            Ok(report) => status.push_str(&format!(
-                                "; environment rebuilt ({} overlay files)",
-                                report.stats.overlay_files
-                            )),
-                            Err(err) => {
-                                status.push_str(&format!("; environment not rebuilt: {err}"))
-                            }
-                        }
-                    }
+                    status.push_str(&note);
                 }
                 self.last_error = None;
                 self.status = status;

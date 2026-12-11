@@ -362,20 +362,18 @@ fn import_bundle(
                 "source_root".to_string(),
                 serde_json::Value::String(local_source.display().to_string()),
             );
-            if let Some(expected) = entry
+            let expected = entry
                 .get("identity")
                 .and_then(|identity| identity.get("source_tree_sha256"))
-                .and_then(serde_json::Value::as_str)
+                .and_then(serde_json::Value::as_str);
+            let local = read_import_manifest(
+                &state.join("library").join(&id).join("import.json"),
+            )
+            .ok()
+            .and_then(|manifest| manifest.source_tree_sha256);
+            if expected.is_some_and(|expected| local.as_deref() != Some(expected))
             {
-                let local = read_import_manifest(
-                    &state.join("library").join(&id).join("import.json"),
-                )
-                .ok()
-                .and_then(|manifest| manifest.source_tree_sha256);
-                if local.as_deref() != Some(expected)
-                {
-                    content_mismatches.push(id.clone());
-                }
+                content_mismatches.push(id.clone());
             }
         }
         else if let Some(existing) = bundled_source_path(object)
