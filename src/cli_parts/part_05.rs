@@ -782,6 +782,54 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
     };
 }
 
+/// List Vortex downloads, optionally filtered to one game bucket.
+fn print_vortex_downloads(
+    game_root: &Path,
+    json: bool,
+    include_extensions: bool,
+    vortex_game: Option<String>,
+) -> Result<(), AppError>
+{
+    let downloads = list_vortex_downloads(include_extensions)?;
+    let wanted = vortex_game
+        .clone()
+        .or_else(|| vortex_game_for_root(game_root).map(str::to_string));
+    let downloads: Vec<VortexDownload> = downloads
+        .into_iter()
+        .filter(|download| {
+            wanted
+                .as_deref()
+                .is_none_or(|wanted| vortex_game_matches(&download.game_id, wanted))
+        })
+        .collect();
+    if json
+    {
+        print_json_report(&downloads)?;
+    }
+    else
+    {
+        if downloads.is_empty()
+        {
+            println!("no Vortex downloads matched");
+        }
+        for download in downloads
+        {
+            let id = download
+                .nexus_mod_id
+                .map(|id| format!(" nexus:{id}"))
+                .unwrap_or_default();
+            println!(
+                "{:<20} {:<58} {:>8}{id}",
+                download.game_id,
+                download.display_name,
+                human_bytes(download.bytes)
+            );
+            println!("  {}", download.file_name);
+        }
+    }
+    Ok(())
+}
+
 fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -853,47 +901,8 @@ fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
-        "list" =>
-        {
-            let downloads = list_vortex_downloads(include_extensions)?;
-            let wanted = vortex_game
-                .clone()
-                .or_else(|| vortex_game_for_root(&game_root).map(str::to_string));
-            let downloads: Vec<VortexDownload> = downloads
-                .into_iter()
-                .filter(|download| {
-                    wanted
-                        .as_deref()
-                        .is_none_or(|wanted| vortex_game_matches(&download.game_id, wanted))
-                })
-                .collect();
-            if json
-            {
-                print_json_report(&downloads)?;
-            }
-            else
-            {
-                if downloads.is_empty()
-                {
-                    println!("no Vortex downloads matched");
-                }
-                for download in downloads
-                {
-                    let id = download
-                        .nexus_mod_id
-                        .map(|id| format!(" nexus:{id}"))
-                        .unwrap_or_default();
-                    println!(
-                        "{:<20} {:<58} {:>8}{id}",
-                        download.game_id,
-                        download.display_name,
-                        human_bytes(download.bytes)
-                    );
-                    println!("  {}", download.file_name);
-                }
-            }
-            Ok(())
-        }
+        "list" => print_vortex_downloads(&game_root, json, include_extensions, vortex_game),
+
         "import" =>
         {
             let report = import_vortex_downloads(
