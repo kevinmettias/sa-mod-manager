@@ -1,6 +1,33 @@
 use crate::planning::patches::{
     LinePatch, PatchOperation, apply_line_patches, parse_profile_patches,
 };
+
+/// Fixture values shared by the test modules: the preset under judgment is
+/// what these name.
+#[cfg(test)]
+const SAMPLE_ENTRY_COUNT: usize = 3;
+#[cfg(test)]
+const SECOND_ENTRY_INDEX: usize = 2;
+#[cfg(test)]
+const SAMPLE_DIFF_COUNT: usize = 2;
+#[cfg(test)]
+const LCG_MULTIPLIER: u64 = 6364136223846793005;
+#[cfg(test)]
+const LCG_INCREMENT: u64 = 1442695040888963407;
+#[cfg(test)]
+const LCG_SHIFT: u32 = 33;
+#[cfg(test)]
+const SAMPLE_SEEDS: u64 = 40;
+#[cfg(test)]
+const MIN_GENERATED_KEYS: usize = 3;
+#[cfg(test)]
+const GENERATED_KEY_SPREAD: u64 = 6;
+#[cfg(test)]
+const PERCENT: u64 = 100;
+#[cfg(test)]
+const EVERY_THIRD_KEY: u64 = 3;
+#[cfg(test)]
+const SAMPLE_ENCODED_BYTES: [u8; 2] = [0xE7, 0xE3];
 use crate::prelude::{
     AppError, MAX_CONTROL_FILE_BYTES, TextEncoding, read_capped,
     read_text_any_encoding_capped, comparable_setting_value, section_header_name,
@@ -519,11 +546,11 @@ mod tests
     {
         let text = "; comment\n[GLOBAL]\nUseEffect=1\nKeyWithEquals=a=b\nbad line\n[SHADERS]\nTechnique=Levels\n";
         let entries = parse_preset(text);
-        assert_eq!(entries.len(), 3);
+        assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
         assert_eq!(entries[0].section.as_deref(), Some("GLOBAL"));
         assert_eq!(entries[0].key, "UseEffect");
         assert_eq!(entries[1].value, "a=b");
-        assert_eq!(entries[2].section.as_deref(), Some("SHADERS"));
+        assert_eq!(entries[SECOND_ENTRY_INDEX].section.as_deref(), Some("SHADERS"));
     }
 
     #[test]
@@ -559,7 +586,7 @@ mod tests
         assert!(mixed.text.contains("B=2"));
         assert!(mixed.text.contains("C=1"), "other sections are untouched");
         assert!(mixed.text.contains("D=9"), "new keys in the section are added");
-        assert_eq!(mixed.applied, 3);
+        assert_eq!(mixed.applied, SAMPLE_ENTRY_COUNT);
         assert!(mixed.unmatched_selectors.is_empty());
 
         let every = mix_presets(base, &overlay, &["*".to_string()]);
@@ -583,7 +610,7 @@ defaultcameraangleintlad=0
 ",
         );
         let differences = diff_presets(base, &overlay);
-        assert_eq!(differences.len(), 2, "{differences:?}");
+        assert_eq!(differences.len(), SAMPLE_DIFF_COUNT, "{differences:?}");
         assert!(differences
             .iter()
             .all(|difference| difference.base.is_some() && difference.overlay.is_some()));
@@ -606,18 +633,19 @@ defaultcameraangleintlad=0
     fn next_seed(seed: &mut u64) -> u64
     {
         *seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        return *seed >> 33;
+            .wrapping_mul(LCG_MULTIPLIER)
+            .wrapping_add(LCG_INCREMENT);
+        return *seed >> LCG_SHIFT;
     }
 
     #[test]
     fn mixing_random_updates_preserves_untouched_lines_and_is_idempotent()
     {
-        for seed in 1..=40u64
+        for seed in 1..=SAMPLE_SEEDS
         {
             let mut state = seed;
-            let key_count = 3 + (next_seed(&mut state) % 6) as usize;
+            let key_count =
+                MIN_GENERATED_KEYS + (next_seed(&mut state) % GENERATED_KEY_SPREAD) as usize;
             let mut base = String::from("; header\n");
             for section in ["A", "B"]
             {
@@ -626,7 +654,7 @@ defaultcameraangleintlad=0
                 {
                     base.push_str(&format!(
                         "{section}Key{index}={}\n",
-                        next_seed(&mut state) % 100
+                        next_seed(&mut state) % PERCENT
                     ));
                 }
             }
@@ -634,12 +662,12 @@ defaultcameraangleintlad=0
             let mut overlay = Vec::new();
             for entry in &parsed
             {
-                if next_seed(&mut state).is_multiple_of(3)
+                if next_seed(&mut state).is_multiple_of(EVERY_THIRD_KEY)
                 {
                     overlay.push(PresetEntry {
                         section: entry.section.clone(),
                         key: entry.key.clone(),
-                        value: format!("new{}", next_seed(&mut state) % 100),
+                        value: format!("new{}", next_seed(&mut state) % PERCENT),
                         line: 0,
                     });
                 }
@@ -719,7 +747,7 @@ mod diff_tests
             Some("2")
         );
         assert!(differences[1].base.is_none(), "only in the overlay");
-        assert!(differences[2].overlay.is_none(), "only in the base");
+        assert!(differences[SECOND_ENTRY_INDEX].overlay.is_none(), "only in the base");
     }
 
     #[test]
@@ -788,7 +816,7 @@ mod diff_tests
         // GTA IV visualSettings.dat aligns `key<TAB>value`.
         let base = "heightReflect.width\t100.00\t\nheightReflect.height\t250.00\n";
         let entries = parse_preset(base);
-        assert_eq!(entries.len(), 2);
+        assert_eq!(entries.len(), SAMPLE_DIFF_COUNT);
         assert_eq!(entries[0].key, "heightReflect.width");
         assert_eq!(entries[0].value, "100.00");
 
@@ -927,7 +955,7 @@ mod diff_tests
         let (text, reports) = mix_preset_plan("[EFFECT]\nSharp=1\nSky=0\n", &picks)
             .expect("apply mix plan");
         assert_eq!(text, "[EFFECT]\nSharp=9\nSky=0\n");
-        assert_eq!(reports.len(), 2);
+        assert_eq!(reports.len(), SAMPLE_DIFF_COUNT);
         assert_eq!(reports[0].applied, 1);
         assert_eq!(reports[1].applied, 1);
         fs::remove_dir_all(&dir).expect("remove fixture");
@@ -967,7 +995,7 @@ mod diff_tests
         fs::create_dir_all(&dir).expect("create fixture");
         let path = dir.join("enbseries.ini");
         let mut bytes = b"[GENERAL]\r\nName=Animac".to_vec();
-        bytes.extend_from_slice(&[0xE7, 0xE3]);
+        bytes.extend_from_slice(&SAMPLE_ENCODED_BYTES);
         bytes.extend_from_slice(b"o\r\nKey=1\r\n");
         fs::write(&path, &bytes).expect("write fixture");
         let document = read_preset_document(&path).expect("read legacy preset");
