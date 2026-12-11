@@ -284,9 +284,8 @@ impl SanAndreasModUi
                                 if let Some(texture) = thumbnail_texture
                                 {
                                     let size = egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE);
-                                    ui.add(egui::Image::new(egui::load::SizedTexture::new(
-                                        texture, size,
-                                    )))
+                                    let sized = egui::load::SizedTexture::new(texture, size);
+                                    ui.add(egui::Image::new(sized))
                                     .on_hover_text(
                                         thumbnail_path
                                             .as_deref()

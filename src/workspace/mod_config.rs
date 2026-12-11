@@ -1505,7 +1505,8 @@ mod tests
         let cedilla = real.display()
             .to_string()
             .replace('\u{00e7}', "\u{00c3}\u{00a7}");
-        let mojibake = PathBuf::from(cedilla.replace('\u{00e3}', "\u{00c3}\u{00a3}"));
+        let repaired = cedilla.replace('\u{00e3}', "\u{00c3}\u{00a3}");
+        let mojibake = PathBuf::from(repaired);
         assert!(!mojibake.exists());
         assert_eq!(repair_lossy_path(&mojibake), Some(real.clone()));
         assert_eq!(

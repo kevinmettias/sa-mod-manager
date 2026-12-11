@@ -283,7 +283,8 @@ impl SanAndreasModUi
             if let Some(texture) = texture
             {
                 let size = egui::vec2(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
-                ui.add(egui::Image::new(egui::load::SizedTexture::new(texture, size)));
+                let sized = egui::load::SizedTexture::new(texture, size);
+                ui.add(egui::Image::new(sized));
             }
             ui.vertical(|ui| {
                 ui.heading(&display.title);

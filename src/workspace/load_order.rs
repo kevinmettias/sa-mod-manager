@@ -491,8 +491,8 @@ impl<'a> LootEdges<'a>
             evidence: self.evidence.to_string(),
             source: LOAD_ORDER_CONSTRAINT_LOOT.to_string(),
         };
-        self.reports
-            .push(report_for_constraint(&constraint, ""));
+        let report = report_for_constraint(&constraint, "");
+        self.reports.push(report);
         self.constraints.push(constraint);
     }
 }
