@@ -96,20 +96,47 @@ fn write_game_version_info(game_root: &Path, info: &GameVersionInfo) -> Result<(
     return Ok(());
 }
 
-fn sa_variant(version: GameVersion) -> (&'static str, Option<&'static str>, String)
+struct SaVariant
+{
+    id: &'static str,
+    numeric: Option<&'static str>,
+    display: String,
+}
+
+fn sa_variant(version: GameVersion) -> SaVariant
 {
     return match version
     {
-        GameVersion::Us10 => ("sa-1.0-us", Some("1.0"), "1.0 US".to_string()),
-        GameVersion::Eu10 => ("sa-1.0-eu", Some("1.0"), "1.0 EU".to_string()),
-        GameVersion::Eu11 => ("sa-1.01-eu", Some("1.01"), "1.01 EU".to_string()),
-        GameVersion::Steam => (
-            "sa-steam",
-            Some("3.0"),
-            "steam (older, CLEO-compatible)".to_string(),
-        ),
-        GameVersion::Unrecognized => ("sa-unknown", None, "unrecognized".to_string()),
-        GameVersion::Unreadable => ("sa-unknown", None, "unreadable".to_string()),
+        GameVersion::Us10 => SaVariant {
+            id: "sa-1.0-us",
+            numeric: Some("1.0"),
+            display: "1.0 US".to_string(),
+        },
+        GameVersion::Eu10 => SaVariant {
+            id: "sa-1.0-eu",
+            numeric: Some("1.0"),
+            display: "1.0 EU".to_string(),
+        },
+        GameVersion::Eu11 => SaVariant {
+            id: "sa-1.01-eu",
+            numeric: Some("1.01"),
+            display: "1.01 EU".to_string(),
+        },
+        GameVersion::Steam => SaVariant {
+            id: "sa-steam",
+            numeric: Some("3.0"),
+            display: "steam (older, CLEO-compatible)".to_string(),
+        },
+        GameVersion::Unrecognized => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unrecognized".to_string(),
+        },
+        GameVersion::Unreadable => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unreadable".to_string(),
+        },
     };
 }
 
@@ -184,10 +211,10 @@ pub(crate) fn detect_game_version_info(
             .as_deref()
             .map(detect_game_version)
             .unwrap_or(GameVersion::Unreadable);
-        let (variant_id, numeric, display) = sa_variant(version);
-        info.variant = variant_id.to_string();
-        info.numeric_version = numeric.map(str::to_string);
-        info.display = display;
+        let variant = sa_variant(version);
+        info.variant = variant.id.to_string();
+        info.numeric_version = variant.numeric.map(str::to_string);
+        info.display = variant.display;
         info.evidence.push(format!("executable version: {version}"));
     }
     return Ok(info);
