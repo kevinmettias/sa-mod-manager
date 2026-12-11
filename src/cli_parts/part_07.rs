@@ -2813,13 +2813,15 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 json,
                 shared,
                 wait,
-                explicit_save_set,
-                new_save_set,
+                save: EnvironmentLaunchSaveSet {
+                    explicit: explicit_save_set,
+                    new: new_save_set,
+                    revision: save_revision,
+                    roots: &save_roots,
+                },
                 from_live,
                 from_empty,
                 from_set,
-                save_revision,
-                save_roots: &save_roots,
                 accept_live,
                 allow_cloud,
             });
@@ -3053,6 +3055,15 @@ fn environment_refresh_command(context: EnvironmentCommandContext<'_>) -> Result
     return Ok(());
 }
 
+/// The save-set side of an environment launch, kept together.
+struct EnvironmentLaunchSaveSet<'a>
+{
+    explicit: Option<String>,
+    new: Option<String>,
+    revision: Option<String>,
+    roots: &'a [PathBuf],
+}
+
 /// The launch flags `environment launch` parsed.
 struct EnvironmentLaunchOptions<'a>
 {
@@ -3061,13 +3072,11 @@ struct EnvironmentLaunchOptions<'a>
     json: bool,
     shared: bool,
     wait: bool,
-    explicit_save_set: Option<String>,
-    new_save_set: Option<String>,
+    save: EnvironmentLaunchSaveSet<'a>,
     from_live: bool,
     from_empty: bool,
     from_set: Option<String>,
-    save_revision: Option<String>,
-    save_roots: &'a [PathBuf],
+
     accept_live: bool,
     allow_cloud: bool,
 }
@@ -3118,20 +3127,20 @@ fn validate_environment_launch_flags(
     options: &EnvironmentLaunchOptions<'_>,
 ) -> Result<(), AppError>
 {
-    if options.shared && (options.explicit_save_set.is_some() || options.new_save_set.is_some())
+    if options.shared && (options.save.explicit.is_some() || options.save.new.is_some())
     {
         return Err(usage_error(
             "--shared cannot be combined with --save-set or --new-save-set",
         ));
     }
-    if options.explicit_save_set.is_some() && options.new_save_set.is_some()
+    if options.save.explicit.is_some() && options.save.new.is_some()
     {
         return Err(usage_error(
             "--save-set and --new-save-set are mutually exclusive",
         ));
     }
     if (options.from_live || options.from_empty || options.from_set.is_some())
-        && options.new_save_set.is_none()
+        && options.save.new.is_none()
     {
         return Err(usage_error(
             "--from-live, --from-empty and --from-set require --new-save-set",
@@ -3149,7 +3158,7 @@ fn validate_environment_launch_flags(
             "--from-empty and --from-set are mutually exclusive",
         ));
     }
-    if options.save_revision.is_some() && options.from_set.is_none()
+    if options.save.revision.is_some() && options.from_set.is_none()
     {
         return Err(usage_error("--revision requires --from-set"));
     }
@@ -3165,14 +3174,14 @@ fn validate_managed_launch_requirement(
     {
         return Ok(());
     }
-    let default_vault = options.new_save_set.is_none()
-        && options.explicit_save_set.is_none()
+    let default_vault = options.save.new.is_none()
+        && options.save.explicit.is_none()
         && bound.is_none();
     let roots_resolve = default_vault
-        && save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)
+        && save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)
             .is_ok();
-    if options.new_save_set.is_some()
-        || options.explicit_save_set.is_some()
+    if options.save.new.is_some()
+        || options.save.explicit.is_some()
         || bound.is_some()
         || roots_resolve
     {
@@ -3195,13 +3204,13 @@ fn resolve_launch_save_set(
     {
         None
     }
-    else if let Some(name) = options.new_save_set.as_deref()
+    else if let Some(name) = options.save.new.as_deref()
     {
         create_launch_save_vault(options, name)?;
         set_profile_save_set(options.game_root, options.profile, Some(name))?;
         Some(name.to_string())
     }
-    else if let Some(name) = options.explicit_save_set.as_deref()
+    else if let Some(name) = options.save.explicit.as_deref()
     {
         if !save_set_exists(options.game_root, name)
         {
@@ -3216,7 +3225,7 @@ fn resolve_launch_save_set(
         Some(bound)
     }
     else if let Ok((roots, _adapter, _profile_name)) =
-        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)
+        save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)
     {
         let sources = save_root_sources(&roots);
         let (name, created) = ensure_environment_vault(options.game_root, options.profile, &sources)?;
@@ -3253,13 +3262,13 @@ fn create_launch_save_vault(
             None,
             NewSaveSetSource::FromSet {
                 set,
-                revision: options.save_revision.as_deref(),
+                revision: options.save.revision.as_deref(),
             },
         )?;
         return Ok(());
     }
     let (roots, _adapter, _profile_name) =
-        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)?;
+        save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)?;
     let sources = save_root_sources(&roots);
     let source = if options.from_empty
     {
@@ -3280,7 +3289,7 @@ fn run_managed_environment_launch(
 ) -> Result<(), AppError>
 {
     let (roots, adapter, profile_name) =
-        save_roots_for_command(options.game_root, Some(options.profile), options.save_roots)?;
+        save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)?;
     let sources = save_root_sources(&roots);
     if let Some(name) = created_vault
         && !options.json

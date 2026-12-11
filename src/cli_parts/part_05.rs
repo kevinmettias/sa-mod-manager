@@ -636,8 +636,22 @@ fn print_emulator_status(game_root: &Path, json: bool) -> Result<(), AppError>
 }
 
 /// Validate a state and launch its registered emulator.
-fn launch_emulator_command(game_root: &Path, json: bool, state: Option<PathBuf>, profile: Option<String>, dry_run: bool) -> Result<(), AppError>
+struct EmulatorLaunchOptions<'a>
 {
+    game_root: &'a Path,
+    json: bool,
+    state: Option<PathBuf>,
+    profile: Option<String>,
+    dry_run: bool,
+}
+
+fn launch_emulator_command(options: EmulatorLaunchOptions<'_>) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let state = options.state;
+    let profile = options.profile;
+    let dry_run = options.dry_run;
     let state =
         state.ok_or_else(|| usage_error("emulator launch needs a state path"))?;
     let report =
@@ -771,7 +785,13 @@ fn handle_emulator_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             Ok(())
         }
-        "launch" => launch_emulator_command(&game_root, json, state, profile, dry_run),
+        "launch" => launch_emulator_command(EmulatorLaunchOptions {
+            game_root: &game_root,
+            json,
+            state,
+            profile,
+            dry_run,
+        }),
 
         other =>
         {
@@ -2451,8 +2471,24 @@ fn save_runtime_status(game_root: &Path, json: bool, profile: &str, positional: 
 }
 
 /// Ask the running game's bridge to capture its runtime state.
-fn save_runtime_request(game_root: &Path, json: bool, profile: &str, reason: &str, make_active: bool, positional: &[String]) -> Result<(), AppError>
+struct SaveRuntimeRequestOptions<'a>
 {
+    game_root: &'a Path,
+    json: bool,
+    profile: &'a str,
+    reason: &'a str,
+    make_active: bool,
+    positional: &'a [String],
+}
+
+fn save_runtime_request(options: SaveRuntimeRequestOptions<'_>) -> Result<(), AppError>
+{
+    let game_root = options.game_root;
+    let json = options.json;
+    let profile = options.profile;
+    let reason = options.reason;
+    let make_active = options.make_active;
+    let positional = options.positional;
     if positional.len() != 1
     {
         return Err(usage_error(
@@ -2560,7 +2596,14 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         "status" => save_runtime_status(&game_root, json, &profile, &positional),
 
-        "request" => save_runtime_request(&game_root, json, &profile, &reason, make_active, &positional),
+        "request" => save_runtime_request(SaveRuntimeRequestOptions {
+            game_root: &game_root,
+            json,
+            profile: &profile,
+            reason: &reason,
+            make_active,
+            positional: &positional,
+        }),
 
         "ingest" => save_runtime_ingest(&game_root, json, &positional),
 
@@ -2574,14 +2617,22 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
 }
 
 /// Restore a snapshot after the confirmation and lock, then report the result.
-fn restore_saves_command(
-    game_root: &Path,
-    policy: &ResolvedSavePolicy,
-    positional: &[String],
+struct SaveRestoreCommandOptions<'a>
+{
+    game_root: &'a Path,
+    policy: &'a ResolvedSavePolicy,
+    positional: &'a [String],
     yes: bool,
     force: bool,
-) -> Result<(), AppError>
+}
+
+fn restore_saves_command(options: SaveRestoreCommandOptions<'_>) -> Result<(), AppError>
 {
+    let game_root = options.game_root;
+    let policy = options.policy;
+    let positional = options.positional;
+    let yes = options.yes;
+    let force = options.force;
     let selector = positional.get(1).ok_or_else(|| {
         usage_error("saves restore needs a snapshot id or directory")
     })?;
@@ -2740,7 +2791,13 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("recorded {recorded} save(s) for profile {profile}");
             return Ok(());
         }
-        "restore" => restore_saves_command(&game_root, &policy, &positional, yes, force),
+        "restore" => restore_saves_command(SaveRestoreCommandOptions {
+            game_root: &game_root,
+            policy: &policy,
+            positional: &positional,
+            yes,
+            force,
+        }),
 
         "prune" => {
             prune_save_snapshots(&policy, &profile)?;

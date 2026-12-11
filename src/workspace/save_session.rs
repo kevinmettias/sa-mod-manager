@@ -1156,14 +1156,14 @@ pub(crate) fn begin_save_session(
             }
                         Err(err) =>
             {
-                return record_external_capture_failure(
+                return record_external_capture_failure(SessionFailureHandoff {
                     game_root,
-                    &session_id,
-                    &mut session,
+                    session_id: &session_id,
+                    session,
                     lock,
                     root_locks,
-                    err,
-                );
+                    error: err,
+                });
             }
 
         }
@@ -1180,43 +1180,70 @@ pub(crate) fn begin_save_session(
     );
     match materialized
     {
-                        Ok(files) => return finish_materialization(
-                    game_root, &session_id, session, lock, root_locks, files,
-                ),
+                        Ok(files) => return finish_materialization(SessionMaterializedHandoff {
+                    game_root,
+                    session,
+                    lock,
+                    root_locks,
+                    files,
+                }),
 
-                        Err(err) => return record_materialize_failure(
-                    game_root, &session_id, session, lock, root_locks, err,
-                ),
+                        Err(err) => return record_materialize_failure(SessionFailureHandoff {
+                    game_root,
+                    session_id: &session_id,
+                    session,
+                    lock,
+                    root_locks,
+                    error: err,
+                }),
 
     }
 }
 
 /// Keep the locks and leave the session recoverable when pre-session live
 /// changes cannot be captured.
-fn record_external_capture_failure(
-    game_root: &Path,
-    session_id: &str,
-    session: &mut SaveSession,
+struct SessionFailureHandoff<'a>
+{
+    game_root: &'a Path,
+    session_id: &'a str,
+    session: SaveSession,
     lock: SaveSessionLock,
     root_locks: SaveRootLocks,
-    err: AppError,
+    error: AppError,
+}
+
+fn record_external_capture_failure(
+    handoff: SessionFailureHandoff<'_>,
 ) -> Result<SaveSession, AppError>
 {
+    let game_root = handoff.game_root;
+    let mut session = handoff.session;
+    let SessionFailureHandoff {
+        session_id, lock, root_locks, error: err, ..
+    } = handoff;
+    let _ = session_id;
     lock.keep();
     root_locks.keep();
     session.transition(SessionState::RestoreFailed)?;
     session
         .notes
         .push(format!("could not preserve external changes: {err}"));
-    write_session(game_root, session)?;
+    write_session(game_root, &session)?;
     return Err(AppError::Tool(format!(
         "external changes could not be preserved; session {session_id} was left for recovery: {err}"
     )));
 }
 
 /// Keep the locks and leave the session recoverable when materialization fails.
-fn record_materialize_failure(game_root: &Path, session_id: &str, mut session: SaveSession, lock: SaveSessionLock, root_locks: SaveRootLocks, err: AppError) -> Result<SaveSession, AppError>
+fn record_materialize_failure(
+    handoff: SessionFailureHandoff<'_>,
+) -> Result<SaveSession, AppError>
 {
+    let game_root = handoff.game_root;
+    let mut session = handoff.session;
+    let SessionFailureHandoff {
+        session_id, lock, root_locks, error: err, ..
+    } = handoff;
     lock.keep();
     root_locks.keep();
     session
@@ -1230,8 +1257,22 @@ fn record_materialize_failure(game_root: &Path, session_id: &str, mut session: S
 }
 
 /// Record a materialized session and hand back its state.
-fn finish_materialization(game_root: &Path, _session_id: &str, mut session: SaveSession, lock: SaveSessionLock, root_locks: SaveRootLocks, files: usize) -> Result<SaveSession, AppError>
+struct SessionMaterializedHandoff<'a>
 {
+    game_root: &'a Path,
+    session: SaveSession,
+    lock: SaveSessionLock,
+    root_locks: SaveRootLocks,
+    files: usize,
+}
+
+fn finish_materialization(
+    handoff: SessionMaterializedHandoff<'_>,
+) -> Result<SaveSession, AppError>
+{
+    let game_root = handoff.game_root;
+    let mut session = handoff.session;
+    let SessionMaterializedHandoff { lock, root_locks, files, .. } = handoff;
     session.transition(SessionState::Materialized)?;
     session.updated_unix = unix_now();
     session

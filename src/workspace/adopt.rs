@@ -616,22 +616,25 @@ fn identity_root_overrides(
 /// Give an already-matched profile entry an identity-root override, when its
 /// recorded roots do not already own the live folder. `None` means nothing was
 /// adopted (no override applies, or the entry already had it).
-fn adopt_existing_matched(
-    state: &Path,
-    candidate: &AdoptCandidate,
-    id: &str,
-    roots: AdoptRoots,
-    entries: &mut [ProfileModEntry],
-) -> Result<Option<()>, AppError>
+struct AdoptMatchRequest<'a>
 {
-    let path = state.join("mods").join(id).join("mod.json");
-    let live_folder_value = live_folder(candidate, roots);
+    state: &'a Path,
+    candidate: &'a AdoptCandidate,
+    id: &'a str,
+    roots: AdoptRoots,
+    entries: &'a mut [ProfileModEntry],
+}
+
+fn adopt_existing_matched(request: AdoptMatchRequest<'_>) -> Result<Option<()>, AppError>
+{
+    let path = request.state.join("mods").join(request.id).join("mod.json");
+    let live_folder_value = live_folder(request.candidate, request.roots);
     let overrides = identity_root_overrides(&path, &live_folder_value)?;
     if overrides.is_empty()
     {
         return Ok(None);
     }
-    if apply_identity_overrides(entries, id, &overrides)
+    if apply_identity_overrides(request.entries, request.id, &overrides)
     {
         return Ok(Some(()));
     }
@@ -787,8 +790,14 @@ pub(crate) fn apply_adopt(
                 // mod's roots may not own it (they can target the game root).
                 // Give this profile an identity-root override instead of a
                 // silent skip; the mod's own config is never changed.
-                let adopted =
-                    adopt_existing_matched(&state, candidate, id, roots, &mut entries)?.is_some();
+                let adopted = adopt_existing_matched(AdoptMatchRequest {
+                    state: &state,
+                    candidate,
+                    id,
+                    roots,
+                    entries: &mut entries,
+                })?
+                .is_some();
                 identity_roots += usize::from(adopted);
                 skipped_existing += usize::from(!adopted);
                 continue;
