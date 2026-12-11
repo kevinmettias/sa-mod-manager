@@ -21,6 +21,10 @@ pub(crate) fn json_escape(value: &str) -> String
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
+            // JSON forbids every other control character raw in a string.
+            control if u32::from(control) < 0x20 => {
+                out.push_str(&format!("\\u{:04x}", u32::from(control)));
+            }
             other => out.push(other),
         }
     }
@@ -60,4 +64,25 @@ pub(crate) fn unix_now() -> u64
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())
         .unwrap_or(0);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn json_escape_produces_a_string_json_reads_back()
+    {
+        // Text from readmes reaches generated JSON through this function. A
+        // DOS end-of-file mark (\x1a) or another control character passed
+        // through raw, which JSON forbids: the mod.json was invalid and the
+        // import failed on every retry.
+        for text in ["copy the CLEO folder.\u{1a}", "nul\u{0}here", "bell\u{7}", "tab\tquote\"slash\\"]
+        {
+            let parsed: String = serde_json::from_str(&format!("\"{}\"", json_escape(text)))
+                .unwrap_or_else(|err| panic!("{text:?} escaped to invalid JSON: {err}"));
+            assert_eq!(parsed, text);
+        }
+    }
 }
