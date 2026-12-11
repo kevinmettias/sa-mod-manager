@@ -165,6 +165,39 @@ pub(crate) fn import_profile_bundle(
     activate: bool,
 ) -> Result<ProfileBundleImport, AppError>
 {
+    return import_profile_bundle_keeping(
+        game_root,
+        ProfileBundleRequest {
+            bundle_path,
+            name_override,
+            force,
+            activate,
+        },
+        &BTreeSet::new(),
+    );
+}
+
+pub(crate) struct ProfileBundleRequest<'a>
+{
+    pub(crate) bundle_path: &'a Path,
+    pub(crate) name_override: Option<&'a str>,
+    pub(crate) force: bool,
+    pub(crate) activate: bool,
+}
+
+/// Import a profile bundle, leaving the existing mod configs of `keep_configs`
+/// as they are even under `force`: an update rollback whose restore of a mod
+/// failed keeps that mod's config matching its live source.
+pub(crate) fn import_profile_bundle_keeping(
+    game_root: &Path,
+    request: ProfileBundleRequest<'_>,
+    keep_configs: &BTreeSet<String>,
+) -> Result<ProfileBundleImport, AppError>
+{
+    let bundle_path = request.bundle_path;
+    let name_override = request.name_override;
+    let force = request.force;
+    let activate = request.activate;
     before_game_state_write(
         game_root,
         "import-profile-bundle",
@@ -295,7 +328,7 @@ pub(crate) fn import_profile_bundle(
             missing_library.push(id.clone());
         }
         let config_path = state.join("mods").join(&id).join("mod.json");
-        if config_path.exists() && !force
+        if config_path.exists() && (!force || keep_configs.contains(&id))
         {
             kept_existing += 1;
         }
