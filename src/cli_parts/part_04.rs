@@ -926,7 +926,7 @@ fn handle_preflight_command(arguments: Vec<String>) -> Result<(), AppError>
         }
     }
     let profile = profile.unwrap_or_else(|| read_active_profile(&game_root));
-    let outcome = preflight_profile_verified(&game_root, &profile, force, verify_tree)?;
+    let outcome = preflight_profile_verified(&game_root, &profile, ForceMode::from_force(force), if verify_tree { HashDepth::Full } else { HashDepth::Quick })?;
     if json
     {
         let document = serde_json::json!({
@@ -1331,7 +1331,7 @@ fn handle_trash_command(arguments: Vec<String>) -> Result<(), AppError>
             let batch = restore_batch
                 .ok_or_else(|| usage_error("trash restore needs a batch name"))?;
             let _lock = acquire_run_lock(&game_root)?;
-            let restored = restore_trash(&game_root, &batch, force)?;
+            let restored = restore_trash(&game_root, &batch, ForceMode::from_force(force))?;
             println!("restored {restored} item(s) from {batch}");
             Ok(())
         }

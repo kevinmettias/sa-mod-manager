@@ -267,7 +267,7 @@ impl SanAndreasModUi
                     Ok(_) => TaskResult::EnvironmentLaunched(launch_environment(
                         &build_root,
                         &build_profile,
-                        false,
+                        LaunchWait::Detach,
                     )),
                     Err(err) => TaskResult::EnvironmentBuilt(Err(err)),
                 }

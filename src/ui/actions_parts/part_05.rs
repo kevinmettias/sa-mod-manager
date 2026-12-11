@@ -1934,7 +1934,7 @@ impl SanAndreasModUi
                                 let report = launch_environment_with_pid_hook(
                                     &game_root,
                                     &profile,
-                                    true,
+                                    LaunchWait::Wait,
                                     |pid| {
                                         record_session_game_pid(
                                             &game_root,
@@ -2502,7 +2502,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match launch_environment(&game_root, &profile, false)
+        match launch_environment(&game_root, &profile, LaunchWait::Detach)
         {
             Ok(report) =>
             {
@@ -2703,7 +2703,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let force = self.force_trash_restore;
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| restore_trash(&game_root, batch_name, force));
+            .and_then(|_lock| restore_trash(&game_root, batch_name, ForceMode::from_force(force)));
         match result
         {
             Ok(restored) => {
@@ -2869,7 +2869,7 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let force = self.save_panel.force_restore;
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| restore_save_snapshot(&game_root, &policy, snapshot, force));
+            .and_then(|_lock| restore_save_snapshot(&game_root, &policy, snapshot, ForceMode::from_force(force)));
         match result
         {
             Ok(result) => {

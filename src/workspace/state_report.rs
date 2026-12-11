@@ -143,7 +143,7 @@ pub(crate) fn collect_state_report(game_root: &Path) -> Result<StateReport, AppE
     };
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
-    let preflight = preflight_profile(game_root, &profile, false).unwrap_or_default();
+    let preflight = preflight_profile(game_root, &profile, ForceMode::Unforced).unwrap_or_default();
     let conflicts = super::compat::collect_profile_conflicts(game_root, &profile).unwrap_or_default();
     let conflict_total = conflicts.len();
     let protected_conflicts = conflicts

@@ -272,7 +272,11 @@ pub(crate) fn list_trash(game_root: &Path) -> Result<Vec<TrashBatch>, AppError>
 
 /// Restore every entry in a batch. Refuses before moving anything if an
 /// original path already exists and `force` is false.
-pub(crate) fn restore_trash(game_root: &Path, batch_name: &str, force: bool) -> Result<usize, AppError>
+pub(crate) fn restore_trash(
+    game_root: &Path,
+    batch_name: &str,
+    force: ForceMode,
+) -> Result<usize, AppError>
 {
     let batch = trash_root(game_root).join(batch_name);
     let manifest_path = batch.join("manifest.json");
@@ -317,9 +321,10 @@ fn preflight_trash_restore(
     game_root: &Path,
     batch: &Path,
     manifest: &TrashManifest,
-    force: bool,
+    force: ForceMode,
 ) -> Result<(), AppError>
 {
+    let force = force.is_forced();
     let root = game_root
         .canonicalize()
         .with_context(|| format!("resolve game root {}", game_root.display()))?;
@@ -501,7 +506,7 @@ mod tests
         let restored = restore_trash(
             &root,
             batch.file_name().and_then(OsStr::to_str).expect("batch name"),
-            false,
+            ForceMode::Unforced,
         )
         .expect("restore");
         assert_eq!(restored, 1);
@@ -525,7 +530,7 @@ mod tests
             .expect("a batch exists");
         fs::write(&victim, b"new").expect("recreate fixture");
         let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
-        assert!(restore_trash(&root, name, false).is_err());
+        assert!(restore_trash(&root, name, ForceMode::Unforced).is_err());
         assert_eq!(fs::read(&victim).expect("read"), b"new");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -553,7 +558,7 @@ mod tests
             .expect("trashed path");
         fs::write(batch.join(trashed), b"damaged").expect("damage copy");
         let name = batch.file_name().and_then(OsStr::to_str).expect("batch name");
-        let error = restore_trash(&root, name, false).expect_err("damaged");
+        let error = restore_trash(&root, name, ForceMode::Unforced).expect_err("damaged");
         assert!(format!("{error}").contains("damaged"), "{error}");
         assert!(!victim.exists());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -586,7 +591,7 @@ mod tests
             serde_json::to_string(&manifest).expect("serialize"),
         )
         .expect("write manifest");
-        let error = restore_trash(&root, "escape-batch", false).expect_err("escape");
+        let error = restore_trash(&root, "escape-batch", ForceMode::Unforced).expect_err("escape");
         assert!(format!("{error}").contains("escapes"), "{error}");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -636,7 +641,7 @@ mod tests
         assert_eq!(emptied, 0, "an interrupted batch is never emptied");
         assert!(batch.exists());
 
-        let restored = restore_trash(&root, "interrupted-batch", false).expect("restore");
+        let restored = restore_trash(&root, "interrupted-batch", ForceMode::Unforced).expect("restore");
         assert_eq!(restored, 1, "only the moved path comes back");
         assert_eq!(fs::read(&moved).expect("read moved"), b"moved");
         assert_eq!(fs::read(&kept).expect("read kept"), b"keep");

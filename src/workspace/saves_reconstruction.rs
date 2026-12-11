@@ -1,5 +1,6 @@
 use crate::prelude::{
-    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, OsStr, Path, PathBuf, ResolvedSavePolicy, Serialize,
+    AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, ForceMode, OsStr, Path, PathBuf,
+    ResolvedSavePolicy, Serialize,
     GameAdapterId, collect_files_recursive, copy_file_atomic, fs, read_capped, scan_saves_for_adapter,
     sha256_file, state_directory, unix_now, Write,
 };
@@ -264,9 +265,10 @@ pub(crate) fn restore_save_snapshot(
     game_root: &Path,
     policy: &ResolvedSavePolicy,
     selector: &str,
-    force: bool,
+    force: ForceMode,
 ) -> Result<SaveRestoreResult, AppError>
 {
+    let force = force.is_forced();
     let Some(save_root) = &policy.save_root else {
         return Err(AppError::Usage(
             "no save root resolved; set save_root or pass --save-root".to_string(),

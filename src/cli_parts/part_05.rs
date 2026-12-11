@@ -2569,7 +2569,7 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
                 ));
             }
             let _lock = acquire_run_lock(&game_root)?;
-            let result = restore_save_snapshot(&game_root, &policy, selector, force)?;
+            let result = restore_save_snapshot(&game_root, &policy, selector, ForceMode::from_force(force))?;
             println!("restored snapshot: {}", result.snapshot);
             println!("files restored   : {}", result.restored);
             if let Some(safety) = &result.safety_snapshot

@@ -1782,13 +1782,29 @@ fn note_unexpected_file(relative: String, report: &mut CowVerifyReport)
     report.unexpected.push(relative);
 }
 
+/// Whether a launch holds the manager until the game exits.
+#[derive(Clone, Copy)]
+pub(crate) enum LaunchWait
+{
+    Wait,
+    Detach,
+}
+
+impl LaunchWait
+{
+    fn waits(self) -> bool
+    {
+        return matches!(self, LaunchWait::Wait);
+    }
+}
+
 /// Launch the environment's own executable. The environment must verify first,
 /// so a tampered tree is never started. `wait` holds the manager until the game
 /// exits (the usual play session); otherwise it reports the pid and returns.
 pub(crate) fn launch_environment(
     game_root: &Path,
     profile_name: &str,
-    wait: bool,
+    wait: LaunchWait,
 ) -> Result<CowLaunchReport, AppError>
 {
     return launch_environment_with_pid_hook(game_root, profile_name, wait, |_| Ok(()));
@@ -1834,10 +1850,11 @@ fn describe_verify(report: &CowVerifyReport) -> String
 pub(crate) fn launch_environment_with_pid_hook(
     game_root: &Path,
     profile_name: &str,
-    wait: bool,
+    wait: LaunchWait,
     on_spawn: impl FnOnce(u32) -> Result<(), AppError>,
 ) -> Result<CowLaunchReport, AppError>
 {
+    let wait = wait.waits();
     let status = environment_status(game_root, profile_name)?;
     if status.stale
     {
@@ -2431,7 +2448,7 @@ mod tests
         write_profile_json(&root, &profile).expect("write profile");
         let status = environment_status(&root, "p").expect("status");
         assert!(status.stale);
-        let error = launch_environment(&root, "p", false).expect_err("stale launch");
+        let error = launch_environment(&root, "p", LaunchWait::Detach).expect_err("stale launch");
         assert!(format!("{error}").contains("stale"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -2876,7 +2893,7 @@ mod tests
         build_environment(&root, "p").expect("build");
         fs::write(environment_root(&root, "p").join("data").join("mod.dat"), b"tampered")
             .expect("tamper");
-        let error = launch_environment(&root, "p", false).expect_err("tampered launch");
+        let error = launch_environment(&root, "p", LaunchWait::Detach).expect_err("tampered launch");
         assert!(format!("{error}").contains("does not verify"));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -2934,7 +2951,7 @@ mod tests
         profile.launch_args = vec!["/c".to_string(), "exit 0".to_string()];
         write_profile_json(&root, &profile).expect("rewrite profile");
         build_environment(&root, "p").expect("build");
-        let report = launch_environment(&root, "p", true).expect("launch");
+        let report = launch_environment(&root, "p", LaunchWait::Wait).expect("launch");
         assert_eq!(report.exit_code, Some(0));
         assert!(report.pid > 0);
         fs::remove_dir_all(&root).expect("remove fixture");

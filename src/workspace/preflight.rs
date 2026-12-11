@@ -57,10 +57,10 @@ fn another_enabled_mod_matches(enabled_ids: &BTreeSet<String>, own_id: &str, tok
 pub(crate) fn preflight_profile(
     game_root: &Path,
     profile_name: &str,
-    force: bool,
+    force: ForceMode,
 ) -> Result<PreflightOutcome, AppError>
 {
-    return preflight_profile_verified(game_root, profile_name, force, false);
+    return preflight_profile_verified(game_root, profile_name, force, HashDepth::Quick);
 }
 
 /// Record an incompatible version as a blocker or a warning.
@@ -91,10 +91,12 @@ fn push_version_finding(
 pub(crate) fn preflight_profile_verified(
     game_root: &Path,
     profile_name: &str,
-    force: bool,
-    verify_tree: bool,
+    force: ForceMode,
+    depth: HashDepth,
 ) -> Result<PreflightOutcome, AppError>
 {
+    let force = force.is_forced();
+    let verify_tree = depth.is_full();
     let mut outcome = PreflightOutcome::default();
     // Detect the installed version once and evaluate every enabled mod against
     // its declared compatibility. A game update is surfaced even when no mod
@@ -1193,11 +1195,11 @@ mod tests
         )
         .expect("write fixture");
 
-        let blocked = preflight_profile(&root, "risky", false).expect("preflight runs");
+        let blocked = preflight_profile(&root, "risky", ForceMode::Unforced).expect("preflight runs");
         assert!(blocked.is_blocked());
         assert_eq!(blocked.blockers.len(), 1);
 
-        let forced = preflight_profile(&root, "risky", true).expect("preflight runs");
+        let forced = preflight_profile(&root, "risky", ForceMode::Forced).expect("preflight runs");
         assert!(!forced.is_blocked());
         assert_eq!(forced.overrides.len(), 1);
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -1244,7 +1246,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        let outcome = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight runs");
         assert!(outcome
             .warnings
             .iter()
@@ -1296,7 +1298,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        let outcome = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight runs");
         assert!(
             outcome.blockers.iter().any(|line| line.contains("a requires `b`")),
             "b never deploys, so a's requirement is unmet: {:?}",
@@ -1343,7 +1345,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let outcome = preflight_profile(&root, "p", false).expect("preflight runs");
+        let outcome = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight runs");
         assert!(!outcome.is_blocked());
         assert!(outcome
             .warnings
@@ -1375,7 +1377,7 @@ mod tests
         )
         .expect("write fixture");
 
-        let outcome = preflight_profile(&root, "m", false).expect("preflight runs");
+        let outcome = preflight_profile(&root, "m", ForceMode::Unforced).expect("preflight runs");
         assert!(outcome.is_blocked());
         assert!(outcome
             .blockers
@@ -1427,7 +1429,7 @@ mod tests
         )
         .expect("write profile");
 
-        let report = preflight_profile(&root, "s", false).expect("preflight runs");
+        let report = preflight_profile(&root, "s", ForceMode::Unforced).expect("preflight runs");
         assert!(
             report
                 .blockers
@@ -1482,7 +1484,7 @@ mod tests
         // A run lets a winner decide only among a file's providers, so a rule
         // naming a missing mod decides nothing: the file goes by load order.
         // That is worth a warning (a typo, a stale rule), not a blocked run.
-        let report = preflight_profile(&root, "w", false).expect("preflight runs");
+        let report = preflight_profile(&root, "w", ForceMode::Unforced).expect("preflight runs");
         assert!(!report.is_blocked(), "{:?}", report.blockers);
         assert!(report
             .warnings
@@ -1543,7 +1545,7 @@ mod tests
         });
         fs::write(profiles.join("choices.json"), profile.to_string()).expect("write fixture");
 
-        let report = preflight_profile(&root, "choices", false).expect("preflight runs");
+        let report = preflight_profile(&root, "choices", ForceMode::Unforced).expect("preflight runs");
         let warning = report
             .warnings
             .iter()
@@ -1635,7 +1637,7 @@ mod tests
         });
         write_profile_json(&root, &profile).expect("write profile");
 
-        let report = preflight_profile(&root, "p", false).expect("preflight");
+        let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
         let warning = report
             .warnings
             .iter()
@@ -1683,7 +1685,7 @@ mod tests
         });
         write_profile_json(&root, &profile).expect("write profile");
 
-        let report = preflight_profile(&root, "p", false).expect("preflight");
+        let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
         assert!(!report.is_blocked(), "{:?}", report.blockers);
         assert!(
             report

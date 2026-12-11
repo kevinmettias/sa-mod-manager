@@ -39,7 +39,7 @@ mod prelude
     pub(crate) use crate::model::{
         AppError, AppErrorKind, ArchiveEntryFields, CandidateDetection, CandidateMetadata,
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
-        CopyJournalContext, DisplayThumbnail, DryRun, HashDepth, EffectiveDisplay, EntryClassificationState,
+        CopyJournalContext, DisplayThumbnail, Activation, DryRun, ForceMode, HashDepth, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,
         InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson,
         ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
@@ -197,7 +197,7 @@ mod prelude
         set_mod_release_version, set_mod_update_policy, set_mod_update_source,
         set_nexus_api_key, verify_environment, collect_vfs_mount_plan,
         VfsLaunchOptions, VfsLaunchReport, launch_profile_via_vfs, probe_vfs_provider,
-        launch_environment_with_pid_hook, refresh_environment_modloader,
+        launch_environment_with_pid_hook, LaunchWait, refresh_environment_modloader,
         vfs_provider_status, write_update_plan,
         SteamInterceptRequest, install_steam_intercept, remove_steam_intercept,
         restore_steam_intercept_backup, status_steam_intercept,

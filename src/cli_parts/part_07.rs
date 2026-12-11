@@ -2855,7 +2855,7 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                         let report = launch_environment_with_pid_hook(
                             &game_root,
                             &profile,
-                            true,
+                            LaunchWait::Wait,
                             |pid| {
                                 record_session_game_pid(
                                     &game_root,
@@ -2954,7 +2954,18 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
             {
                 println!("note: {note}");
             }
-            let report = launch_environment(&game_root, &profile, wait)?;
+            let report = launch_environment(
+                &game_root,
+                &profile,
+                if wait
+                {
+                    LaunchWait::Wait
+                }
+                else
+                {
+                    LaunchWait::Detach
+                },
+            )?;
             if json
             {
                 print_json_report(&report)?;

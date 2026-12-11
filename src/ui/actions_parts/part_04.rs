@@ -280,7 +280,17 @@ fn materialize_and_launch_profile(
     // `prepare-run --launch`. The lock moves into ActiveRun on success.
     let run_lock = acquire_run_lock(game_root)?;
     let journal = materialize_profile_for_run_preflighted_with_force(
-        game_root, profile, activate, force,
+        game_root,
+        profile,
+        if activate
+        {
+            Activation::Activate
+        }
+        else
+        {
+            Activation::LeaveInactive
+        },
+        ForceMode::from_force(force),
     )?;
     let launch_args = launch_arguments_after_run(game_root, profile, launch_args);
     // Record the pending run first, before anything slower: it is how a later

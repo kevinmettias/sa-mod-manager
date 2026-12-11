@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, BTreeSet, DeployEvidence, HashDepth, Path, SavePolicyOverrides, Serialize,
+    AppError, BTreeSet, DeployEvidence, ForceMode, HashDepth, Path, SavePolicyOverrides, Serialize,
     collect_declared_requirements, collect_bootstrap_plan,
     collect_cross_kind_collisions, collect_profile_conflict_report, latest_deploy_evidence,
     profile_manifest_hash, read_deploy_history,
@@ -428,7 +428,7 @@ fn step_suggestion_evidence(
 
 fn collect_preflight_item(game_root: &Path, profile_name: &str, items: &mut Vec<GateItem>)
 {
-    let Ok(preflight) = preflight_profile(game_root, profile_name, false) else
+    let Ok(preflight) = preflight_profile(game_root, profile_name, ForceMode::Unforced) else
     {
         items.push(GateItem {
             id: "preflight".to_string(),

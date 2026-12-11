@@ -77,7 +77,7 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<PrepareRunReport, AppError>
 {
-    let preflight = preflight_profile(game_root, profile_name, options.force)?;
+    let preflight = preflight_profile(game_root, profile_name, ForceMode::from_force(options.force))?;
     if preflight.is_blocked()
     {
         return Err(AppError::Usage(preflight.blocker_message()));
@@ -122,7 +122,14 @@ pub(crate) fn prepare_run(
     let journal_path = materialize_profile_for_run_inner(
         game_root,
         profile_name,
-        options.activate,
+        if options.activate
+        {
+            Activation::Activate
+        }
+        else
+        {
+            Activation::LeaveInactive
+        },
         &preflight.overrides,
     )?;
     // Record the deploy now, while it is in place: a launched run is rolled
@@ -325,7 +332,10 @@ pub(crate) fn materialize_profile_for_run(
 ) -> Result<PathBuf, AppError>
 {
     return materialize_profile_for_run_preflighted_with_force(
-        game_root, profile_name, false, false,
+        game_root,
+        profile_name,
+        Activation::LeaveInactive,
+        ForceMode::Unforced,
     );
 }
 
@@ -335,8 +345,8 @@ pub(crate) fn materialize_profile_for_run(
 pub(crate) fn materialize_profile_for_run_preflighted_with_force(
     game_root: &Path,
     profile_name: &str,
-    activate: bool,
-    force: bool,
+    activate: Activation,
+    force: ForceMode,
 ) -> Result<PathBuf, AppError>
 {
     let preflight = preflight_profile(game_root, profile_name, force)?;
@@ -372,10 +382,11 @@ fn after_copy_failpoint() -> Result<(), AppError>
 fn materialize_profile_for_run_inner(
     game_root: &Path,
     profile_name: &str,
-    activate: bool,
+    activate: Activation,
     overrides: &[String],
 ) -> Result<PathBuf, AppError>
 {
+    let activate = activate.is_active();
     ensure_gta_install(game_root)?;
     ensure_state(game_root)?;
     // A crashed permanent install leaves a half-applied folder and its lock.

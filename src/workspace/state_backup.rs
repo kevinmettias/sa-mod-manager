@@ -162,16 +162,33 @@ pub(crate) fn create_state_backup(
     trigger: &str,
 ) -> Result<StateBackupEntry, AppError>
 {
-    return create_state_backup_inner(target, reason, trigger, true);
+    return create_state_backup_inner(target, reason, trigger, Pruning::Prune);
+}
+
+/// Whether a new state backup also prunes older ones.
+#[derive(Clone, Copy)]
+enum Pruning
+{
+    Prune,
+    Keep,
+}
+
+impl Pruning
+{
+    fn prunes(self) -> bool
+    {
+        return matches!(self, Pruning::Prune);
+    }
 }
 
 fn create_state_backup_inner(
     target: StateBackupTarget<'_>,
     reason: &str,
     trigger: &str,
-    prune: bool,
+    pruning: Pruning,
 ) -> Result<StateBackupEntry, AppError>
 {
+    let prune = pruning.prunes();
     let plan = plan_files(target)?;
     let digest = aggregate_digest(&plan);
     if let Some(latest) = latest_complete_manifest(target)?
@@ -330,7 +347,7 @@ pub(crate) fn restore_state_backup(
         target,
         &format!("before restore {id}"),
         "pre-restore",
-        false,
+        Pruning::Keep,
     )?;
     let restored = match apply_manifest(target, &manifest)
     {

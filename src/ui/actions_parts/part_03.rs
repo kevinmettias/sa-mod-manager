@@ -1442,7 +1442,7 @@ impl SanAndreasModUi
     {
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
-        match preflight_profile(&game_root, &profile, false)
+        match preflight_profile(&game_root, &profile, ForceMode::Unforced)
         {
             Ok(outcome) => {
                 let blocked = outcome.is_blocked();

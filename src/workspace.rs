@@ -255,7 +255,7 @@ pub(crate) use cow::{
     CowVerifyReport,
     build_environment, build_environment_with_options, build_environment_with_progress,
     rebuild_environment_with_options, rebuild_environment_with_progress,
-    delete_environment, environment_status, launch_environment,
+    delete_environment, environment_status, launch_environment, LaunchWait,
     launch_environment_with_pid_hook, rebuild_environment,
     refresh_environment_modloader, verify_environment,
 };

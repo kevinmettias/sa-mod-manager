@@ -5,6 +5,7 @@ const THIRD_LOAD_ORDER: i32 = 300;
 use super::compat_finding_line;
 use super::preflight_profile;
 use crate::prelude::{
+    ForceMode,
     ProfileJson, ProfileModEntry, env, fs, state_directory, unix_now, write_profile_json,
 };
 use crate::workspace::compat::{CompatFinding, CompatFix};
@@ -90,7 +91,7 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
     });
     write_profile_json(&root, &profile).expect("write profile");
 
-    let report = preflight_profile(&root, "p", false).expect("preflight");
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
     assert!(
         !report
             .warnings
@@ -146,7 +147,7 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
     });
     write_profile_json(&root, &profile).expect("write profile");
 
-    let report = preflight_profile(&root, "p", false).expect("preflight");
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
     assert!(
         report.warnings.iter().any(|warning| {
             warning.contains("installs nothing") && warning.contains("720p")
@@ -233,7 +234,7 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
         profile.extra.insert("winners".to_string(), winners.clone());
         write_profile_json(&root, &profile).expect("write profile");
 
-        let report = preflight_profile(&root, "p", false).expect("preflight");
+        let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
         assert!(
             !report.blockers.iter().any(|line| line.contains("winner")),
             "{winners}: the run copies every file, so nothing blocks it: {:?}",

@@ -34,3 +34,40 @@ impl HashDepth
         return matches!(self, HashDepth::Full);
     }
 }
+
+/// Whether a safety refusal may be overridden.
+#[derive(Clone, Copy)]
+pub(crate) enum ForceMode
+{
+    Forced,
+    Unforced,
+}
+
+impl ForceMode
+{
+    pub(crate) fn is_forced(self) -> bool
+    {
+        return matches!(self, ForceMode::Forced);
+    }
+
+    pub(crate) fn from_force(value: bool) -> Self
+    {
+        return if value { ForceMode::Forced } else { ForceMode::Unforced };
+    }
+}
+
+/// Whether a materialized run also marks its profile active.
+#[derive(Clone, Copy)]
+pub(crate) enum Activation
+{
+    Activate,
+    LeaveInactive,
+}
+
+impl Activation
+{
+    pub(crate) fn is_active(self) -> bool
+    {
+        return matches!(self, Activation::Activate);
+    }
+}

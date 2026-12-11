@@ -1177,7 +1177,7 @@ mod tests
             .any(|file| file.name == "sr3save_00.sr3s_pc"));
 
         fs::write(&save, b"changed").expect("change save");
-        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         let history = crate::workspace::saves_reconstruction::restore_history(&root);
         assert_eq!(history.len(), SAMPLE_COUNT);
@@ -1224,7 +1224,7 @@ mod tests
             .any(|file| file.name == "settings.dat"));
 
         fs::write(&save, b"changed").expect("change save");
-        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1258,7 +1258,7 @@ mod tests
             .any(|file| file.name == "Profiles/abc123/SGTA50015"));
 
         fs::write(&save, b"changed").expect("change save");
-        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1292,7 +1292,7 @@ mod tests
             .any(|file| file.name == "Profiles/ABC123/SGTA410"));
 
         fs::write(&save, b"changed").expect("change save");
-        restore_save_snapshot(&root, &policy, &snapshot.id, true).expect("restore");
+        restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).expect("restore");
         assert_eq!(fs::read(&save).expect("read restored"), b"save-data");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -1323,11 +1323,11 @@ mod tests
         std::thread::sleep(std::time::Duration::from_millis(SNAPSHOT_MTIME_GAP_MS));
         fs::write(&save, b"newer").expect("write newer save");
 
-        let refused = restore_save_snapshot(&root, &policy, &snapshot.id, false)
+        let refused = restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Unforced)
             .expect_err("newer save is protected");
         assert!(refused.to_string().contains("newer"));
 
-        let restored = restore_save_snapshot(&root, &policy, &snapshot.id, true)
+        let restored = restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced)
             .expect("forced restore");
         assert_eq!(restored.restored, 1);
         assert!(restored.safety_snapshot.is_some());
@@ -1389,7 +1389,7 @@ mod tests
         fs::write(&stored, b"tampered").expect("tamper fixture");
         fs::write(&save, b"live").expect("write live");
 
-        let err = restore_save_snapshot(&root, &policy, &snapshot.id, true)
+        let err = restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced)
             .expect_err("damaged snapshot is refused")
             .to_string();
         assert!(err.contains("damaged"));
@@ -1565,7 +1565,7 @@ mod tests
 
         // The pre-restore safety snapshot takes retention past its limit; the
         // snapshot being restored must not be the one pruned to make room.
-        let restored = restore_save_snapshot(&root, &policy, &oldest.id, true)
+        let restored = restore_save_snapshot(&root, &policy, &oldest.id, ForceMode::Forced)
             .expect("restore the oldest snapshot");
         assert_eq!(restored.restored, 1, "the snapshot's file is restored");
         assert_eq!(
