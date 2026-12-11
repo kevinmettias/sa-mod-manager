@@ -28,6 +28,11 @@ pub(crate) struct DisplayBackfillReport
     pub(crate) errors: Vec<String>,
 }
 
+/// One record per imported mod, each description up to 4000 characters, so
+/// this file grows with the library and outgrows the 4 MiB control-file cap
+/// long before a library is unusually large.
+const MAX_DISPLAY_META_BYTES: u64 = 64 * 1024 * 1024;
+
 pub(crate) fn display_meta_path(state_root: &Path) -> PathBuf
 {
     return state_root.join("display_meta.json");
@@ -35,7 +40,7 @@ pub(crate) fn display_meta_path(state_root: &Path) -> PathBuf
 
 pub(crate) fn read_display_meta(state_root: &Path) -> BTreeMap<String, ModDisplayRecord>
 {
-    let Ok(text) = read_capped(&display_meta_path(state_root), MAX_CONTROL_FILE_BYTES)
+    let Ok(text) = read_capped(&display_meta_path(state_root), MAX_DISPLAY_META_BYTES)
     else
     {
         return BTreeMap::new();
@@ -54,6 +59,7 @@ pub(crate) fn write_display_meta(
     {
         before_game_state_write(game_root, "display-meta", StateWriteKind::Routine)?;
     }
+    ensure_display_meta_replaceable(&display_meta_path(state_root))?;
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let file = ModDisplayFile {
@@ -66,6 +72,27 @@ pub(crate) fn write_display_meta(
     let path = display_meta_path(state_root);
     write_text_atomic(&path, &text)
         .with_context(|| format!("write display metadata {}", path.display()))?;
+    return Ok(());
+}
+
+/// Refuse to replace a display file this build cannot read. Reading it gave
+/// no records, so the caller's map lacks every mod it holds: writing would
+/// silently drop their titles and descriptions.
+fn ensure_display_meta_replaceable(path: &Path) -> Result<(), AppError>
+{
+    if !path.exists()
+    {
+        return Ok(());
+    }
+    let text = read_capped(path, MAX_DISPLAY_META_BYTES)?;
+    if let Err(err) = serde_json::from_str::<ModDisplayFile>(&text)
+    {
+        return Err(AppError::Usage(format!(
+            "display metadata {} cannot be read ({err}); fix it or move it aside \
+             so saving does not overwrite the records in it",
+            path.display()
+        )));
+    }
     return Ok(());
 }
 
@@ -720,6 +747,65 @@ mod tests
         let record = local_record(&root, &config, None);
         assert_eq!(record.title.as_deref(), Some("Ragdoll Physics"));
         assert!(record.description.as_deref().is_some_and(|text| text.contains("physics overhaul")));
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn saving_one_mods_title_never_replaces_a_display_file_it_could_not_read()
+    {
+        // An unreadable display file reads as no records so a damaged cache
+        // never breaks loading. Importing one mod then wrote that one record
+        // over every other mod's title and description.
+        let root = state_root_fixture("unreadable");
+        let state = root.join(".sa-mod-manager");
+        fs::create_dir_all(&state).expect("create fixture");
+        let path = display_meta_path(&state);
+        let damaged = "{\"version\":1,\"mods\":{\"a\":{\"title\":\"Keep me\"},}}";
+        fs::write(&path, damaged).expect("write fixture");
+
+        let mut records = read_display_meta(&state);
+        records.insert(
+            "b".to_string(),
+            ModDisplayRecord {
+                title: Some("B".to_string()),
+                ..Default::default()
+            },
+        );
+        let saved = write_display_meta(&state, &records);
+
+        assert!(saved.is_err(), "the save is refused, not written over the records");
+        assert_eq!(fs::read_to_string(&path).expect("read display file"), damaged);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_large_librarys_display_file_still_loads()
+    {
+        // One record per mod, each description up to 4000 characters: a
+        // large library outgrows the 4 MiB control-file cap, and a file past
+        // it read as no records at all.
+        let root = state_root_fixture("large");
+        let state = root.join(".sa-mod-manager");
+        let description = "d".repeat(4000);
+        let records: BTreeMap<String, ModDisplayRecord> = (0..1200)
+            .map(|index| {
+                (
+                    format!("mod{index:04}"),
+                    ModDisplayRecord {
+                        title: Some(format!("Mod {index}")),
+                        description: Some(description.clone()),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+        write_display_meta(&state, &records).expect("write records");
+        assert!(
+            fs::metadata(display_meta_path(&state)).expect("display file").len() > MAX_CONTROL_FILE_BYTES,
+            "the fixture is past the control-file cap"
+        );
+
+        assert_eq!(read_display_meta(&state).len(), 1200);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 

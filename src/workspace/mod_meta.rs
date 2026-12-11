@@ -153,6 +153,7 @@ pub(crate) fn write_mod_meta(
     {
         before_game_state_write(game_root, "mod-meta", StateWriteKind::Routine)?;
     }
+    ensure_mod_meta_replaceable(&mod_meta_path(state_root))?;
     fs::create_dir_all(state_root)
         .with_context(|| format!("create state directory {}", state_root.display()))?;
     let mods: BTreeMap<String, ModMeta> = meta
@@ -166,6 +167,27 @@ pub(crate) fn write_mod_meta(
     text.push('\n');
     let path = mod_meta_path(state_root);
     write_text_atomic(&path, &text).with_context(|| format!("write mod metadata {}", path.display()))?;
+    return Ok(());
+}
+
+/// Refuse to replace a notes file this build cannot read. Reading it gave no
+/// notes, so the caller's map lacks every mod it holds: writing would silently
+/// drop the owner's notes, categories and overrides for all of them.
+fn ensure_mod_meta_replaceable(path: &Path) -> Result<(), AppError>
+{
+    if !path.exists()
+    {
+        return Ok(());
+    }
+    let text = read_capped(path, MAX_CONTROL_FILE_BYTES)?;
+    if let Err(err) = serde_json::from_str::<ModMetaFile>(&text)
+    {
+        return Err(AppError::Usage(format!(
+            "mod notes {} cannot be read ({err}); fix it or move it aside \
+             so saving does not overwrite the notes in it",
+            path.display()
+        )));
+    }
     return Ok(());
 }
 
@@ -210,6 +232,41 @@ mod tests
         assert!(!read.contains_key("empty"));
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn saving_one_mods_notes_never_replaces_a_notes_file_it_could_not_read()
+    {
+        // An unreadable notes file (a hand-edit typo, a newer build's format)
+        // reads as no notes so annotations never break loading. Saving one
+        // mod's override then wrote that empty map over every mod's notes.
+        let game_root = state_root("unreadable");
+        let state = state_directory(&game_root);
+        fs::create_dir_all(&state).expect("the test fixture is created before this assertion reads it");
+        let path = mod_meta_path(&state);
+        let damaged = "{\"version\":1,\"mods\":{\"a\":{\"note\":\"keep me\"},}}";
+        fs::write(&path, damaged).expect("the test fixture is created before this assertion reads it");
+
+        let saved = set_mod_display_override(
+            &game_root,
+            "b",
+            ModDisplayOverride {
+                display_name: Some("B"),
+                author: None,
+                summary: None,
+                description: None,
+                thumbnail: None,
+                clear: false,
+            },
+        );
+
+        assert!(saved.is_err(), "the save is refused, not written over the notes");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the test fixture is created before this assertion reads it"),
+            damaged,
+            "the notes file is left as it was"
+        );
+        fs::remove_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
     }
 
     #[test]
