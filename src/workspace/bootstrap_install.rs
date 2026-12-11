@@ -1,3 +1,6 @@
+/// Fixture values: the bootstrap uninstall under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_ACTION_COUNT: usize = 2;
 use crate::prelude::{
     AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, acquire_run_lock,
     copy_file_atomic, destination_is_identical, fs, read_mod_config_json, safe_name, sha256_file,
@@ -890,7 +893,7 @@ mod tests
             b"original",
             "the overwritten original is restored"
         );
-        assert_eq!(uninstall.actions.len(), 2);
+        assert_eq!(uninstall.actions.len(), SAMPLE_ACTION_COUNT);
         remove_fixture_tree(&root);
     }
 

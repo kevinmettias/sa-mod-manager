@@ -1,4 +1,10 @@
 use crate::prelude::*;
+
+/// Fixture values: the content identity under judgment is what these name.
+#[cfg(test)]
+const SAMPLE_FILE_COUNT: usize = 2;
+#[cfg(test)]
+const SAMPLE_TOTAL_BYTES: u64 = 2;
 pub(crate) use sa_mod_manager_content_identity::{PackageTreeManifest, TreeFile, tree_digest};
 
 /// SHA-256 of a file, formatted as `sha256:<lowercase hex>`. The hashing
@@ -85,9 +91,9 @@ mod tests
         let first = hash_tree(&root).expect("hash the fixture");
         let second = hash_tree(&root).expect("hash the fixture again");
         assert_eq!(first, second);
-        assert_eq!(first.files.len(), 2);
+        assert_eq!(first.files.len(), SAMPLE_FILE_COUNT);
         assert_eq!(first.files[0].path, "nested/a.txt");
-        assert_eq!(first.total_bytes, 2);
+        assert_eq!(first.total_bytes, SAMPLE_TOTAL_BYTES);
 
         fs::write(root.join("nested/a.txt"), "changed")
             .expect("the test fixture is created before this assertion reads it");

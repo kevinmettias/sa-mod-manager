@@ -1,5 +1,12 @@
 use crate::prelude::*;
 
+/// The GTA IV adapter reads three runtime logs.
+#[cfg(test)]
+const LOG_NAME_COUNT: usize = 3;
+/// Fixture values: the log summary under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_LOG_COUNT: usize = 2;
+
 /// GTA IV script loaders append to logs beside the executable. Reading them is
 /// the cheapest way to see which script failed, because the game itself usually
 /// dies without a message.
@@ -73,7 +80,7 @@ pub(crate) fn collect_scripthook_log_summary(
 /// Summarize the ScriptHook / ScriptHookDotNet / ASI-loader logs beside the GTA
 /// IV executable. Kept as a named helper for the module tests.
 #[cfg(test)]
-fn gta_iv_log_names() -> [&'static str; 3]
+fn gta_iv_log_names() -> [&'static str; LOG_NAME_COUNT]
 {
     return ["ScriptHook.log", "ScriptHookDotNet.log", "asiloader.log"];
 }
@@ -104,8 +111,8 @@ mod tests
         .expect("write fixture");
 
         let summary = collect_scripthook_log_summary(&root, &gta_iv_log_names());
-        assert_eq!(summary.files.len(), 2);
-        assert_eq!(summary.error_lines, 2);
+        assert_eq!(summary.files.len(), SAMPLE_LOG_COUNT);
+        assert_eq!(summary.error_lines, SAMPLE_LOG_COUNT);
         assert!(summary
             .evidence
             .iter()

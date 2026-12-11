@@ -11,6 +11,10 @@
 //! executor: `update apply` remains the thing that mutates the library.
 
 use crate::prelude::*;
+
+/// Fixture values: the update operation under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_DOWNLOAD_SIZE: u64 = 10;
 use super::content_identity::sha256_bytes;
 #[cfg(test)]
 use super::update_apply::UpdatePlanItem;
@@ -1642,7 +1646,7 @@ mod tests
                 dependency_of: Vec::new(),
                 confidence: Some(1.0),
                 download: DownloadInfo {
-                    size: Some(10),
+                    size: Some(SAMPLE_DOWNLOAD_SIZE),
                     url: Some("https://example.invalid/alpha.zip".to_string()),
                     name: Some("alpha.zip".to_string()),
                     sha256: Some("sha256:abc".to_string()),

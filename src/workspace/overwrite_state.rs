@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// Fixture values: the overwrite state under judgment is what these name.
+#[cfg(test)]
+const FIRST_LOAD_ORDER: i32 = 100;
+#[cfg(test)]
+const SECOND_LOAD_ORDER: i32 = 200;
+
 /// MO2-style per-mod overwrite state, computed from the effective conflict
 /// report (profile winner overrides and protected/documentation exclusions
 /// included), not from the raw last-provider order.
@@ -116,7 +122,7 @@ mod tests
         fs::create_dir_all(&root).expect("create root");
         fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
         let mut entries = Vec::new();
-        for (id, load_order) in [("a", 100), ("b", 200)]
+        for (id, load_order) in [("a", FIRST_LOAD_ORDER), ("b", SECOND_LOAD_ORDER)]
         {
             let source = state_directory(&root)
                 .join("library")

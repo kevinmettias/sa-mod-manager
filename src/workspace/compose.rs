@@ -1,3 +1,9 @@
+/// Composed profile entries carry ModLoader priority 100 per slot.
+#[cfg(test)]
+const BASE_LOAD_ORDER: i32 = 100;
+/// Fixture values: the composed profile under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_COUNT: usize = 2;
 use crate::planning::{
     ContentIndex, IndexedMod, build_content_index, effective_install_roots,
     locate_source_for_target, parse_preset, winner_pattern_matches,
@@ -646,7 +652,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": 100 * (index + 1),
+                "load_order": BASE_LOAD_ORDER * (index as i32 + 1),
                 "config": config.display().to_string()
             }));
         }
@@ -726,7 +732,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": 100 * (index + 1),
+                "load_order": BASE_LOAD_ORDER * (index as i32 + 1),
                 "config": config.display().to_string()
             }));
         }
@@ -777,7 +783,7 @@ mod tests
         {
             round_tripped.push(plan_pick_to_compose(index, pick).expect("valid pick"));
         }
-        assert_eq!(round_tripped.len(), 2);
+        assert_eq!(round_tripped.len(), SAMPLE_COUNT);
         assert_eq!(round_tripped[0].pattern, "models/txd/*.txd");
         assert_eq!(round_tripped[0].from.as_deref(), Some("alpha"));
         assert_eq!(round_tripped[0].skip, vec!["*_n.txd".to_string()]);

@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the inspected mod under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_IMPORT_FILES: usize = 2;
+
 /// An imported library mod as the CLI and UI see it.
 #[derive(Clone, Serialize)]
 pub(crate) struct ImportedMod
@@ -220,7 +224,7 @@ mod tests
         assert_eq!(mods.len(), 1);
         assert_eq!(mods[0].id, "probe");
         assert_eq!(mods[0].profiles, vec!["p".to_string()]);
-        assert_eq!(mods[0].import_files, Some(2));
+        assert_eq!(mods[0].import_files, Some(SAMPLE_IMPORT_FILES));
         assert!(inspect_imported_mod(&root, "probe").expect("inspect").is_some());
         fs::remove_dir_all(&root).expect("remove fixture");
     }

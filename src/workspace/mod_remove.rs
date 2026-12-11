@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// Each remaining entry keeps a 100-priority step; fixtures use position two.
+#[cfg(test)]
+const LOAD_ORDER_STEP: usize = 100;
+#[cfg(test)]
+const SAMPLE_POSITION: usize = 2;
+
 /// What removing an imported mod would delete or edit.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ModRemoval
@@ -288,7 +294,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": slot * 100,
+                "load_order": slot * LOAD_ORDER_STEP,
                 "config": config,
             }));
         }
@@ -300,7 +306,7 @@ mod tests
         let separator = crate::workspace::Separator {
             id: "s1".to_string(),
             name: "Graphics".to_string(),
-            position: 2,
+            position: SAMPLE_POSITION,
         };
         crate::workspace::write_separators(&state, "keep", &[separator]).expect("write separators");
 

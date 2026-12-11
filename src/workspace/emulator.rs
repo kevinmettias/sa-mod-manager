@@ -8,6 +8,12 @@
 
 use crate::prelude::*;
 
+/// An emulator handshake waits five seconds, polling every 20 ms.
+#[cfg(test)]
+const HANDSHAKE_TIMEOUT_SECS: u64 = 5;
+#[cfg(test)]
+const POLL_INTERVAL_MS: u64 = 20;
+
 const EMULATOR_STORE_VERSION: u32 = 1;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -523,7 +529,7 @@ mod tests
         // `echo …>` creates the marker before it writes to it, so wait for
         // the content, not just the file: reading on first sight raced the
         // write and saw an empty file.
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(HANDSHAKE_TIMEOUT_SECS);
         let mut landed = String::new();
         while Instant::now() < deadline
         {
@@ -532,7 +538,7 @@ mod tests
             {
                 break;
             }
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
         }
         assert!(
             landed.to_ascii_lowercase().contains("slot.p2s"),

@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the baseline diff under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_COUNT: usize = 2;
+
 /// One baseline-tracked file (vanilla game data). `sha256` is the truth; size
 /// and mtime are informational.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -213,7 +217,7 @@ mod tests
 
         let (baseline, count) = create_baseline(&root).expect("create baseline");
         assert!(baseline.is_file());
-        assert_eq!(count, 2);
+        assert_eq!(count, SAMPLE_COUNT);
         assert!(diff_baseline(&root).expect("diff").expect("baseline").is_clean());
 
         fs::write(root.join("data").join("handling.cfg"), b"modded").expect("modify fixture");

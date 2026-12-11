@@ -1,4 +1,6 @@
-﻿
+/// The run progress bar reserves 140 px.
+const PROGRESS_BAR_WIDE: f32 = 140.0;
+
 /// Returns `true` when the user clicked "Add to config" for this proposal.
 enum ReadmeImportState
 {
@@ -317,7 +319,7 @@ impl SanAndreasModUi
                                     / progress.files_total as f32)
                                     .clamp(0.0, 1.0),
                             )
-                            .desired_width(140.0), // literal: allow UI tuning threshold is local to this control
+                            .desired_width(PROGRESS_BAR_WIDE),
                         );
                     }
                 });

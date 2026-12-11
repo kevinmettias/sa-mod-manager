@@ -1,5 +1,10 @@
 use crate::prelude::*;
 
+/// A managed profile folder is named `<prefix>_<profile>`; the prefix is five
+/// bytes and the path has a root plus one component.
+const MIN_PROFILE_PARTS: usize = 2;
+const MANAGED_PREFIX_BYTES: usize = 5;
+
 /// Stale manager-owned `[Profiles.SAMM_*]` sections and an active profile that
 /// no longer exists. Pruning is an ini edit, so the caller journals the write.
 #[derive(Clone, Debug, Default)]
@@ -39,11 +44,11 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
         {
             let inner = &trimmed[1..trimmed.len() - 1];
             let parts: Vec<&str> = inner.split('.').collect();
-            if parts.len() >= 2
+            if parts.len() >= MIN_PROFILE_PARTS
                 && parts[0].eq_ignore_ascii_case("Profiles")
                 && parts[1].to_ascii_lowercase().starts_with("samm_")
             {
-                let profile = parts[1][5..].to_string();
+                let profile = parts[1][MANAGED_PREFIX_BYTES..].to_string();
                 if !existing.contains(&profile)
                 {
                     removed.insert(parts[1].to_string());
@@ -63,7 +68,7 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
             let value = value.split(';').next().unwrap_or(value).trim();
             if value.to_ascii_lowercase().starts_with("samm_")
             {
-                let profile = &value[5..];
+                let profile = &value[MANAGED_PREFIX_BYTES..];
                 if !existing.contains(profile)
                 {
                     out.push("Profile = Default".to_string());

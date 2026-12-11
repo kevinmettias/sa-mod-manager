@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the executable list under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_COUNT: usize = 2;
+
 /// A user-configured run target (MO2's "executables"): an external tool the
 /// manager can launch directly — a map editor, IMG tool, CLEO debugger, or the
 /// game with custom arguments. Stored globally for the install under
@@ -105,7 +109,7 @@ mod tests
             .expect("the test fixture is created before this assertion reads it");
         let read = read_executables(&root);
 
-        assert_eq!(read.len(), 2); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(read.len(), SAMPLE_COUNT);
         assert_eq!(read[0].name, "Map editor");
         assert_eq!(read[0].arg_list(), vec!["--fast", "-x"]);
         assert!(read[1].arg_list().is_empty());

@@ -1,3 +1,6 @@
+/// The saves grid starts at 120 px; provenance lists ten records.
+const SAVES_GRID_WIDTH: f32 = 120.0;
+const PROVENANCE_LIST_LIMIT: usize = 10;
 
 impl SanAndreasModUi
 {
@@ -140,7 +143,7 @@ impl SanAndreasModUi
         {
             egui::Grid::new("saves_grid")
                 .striped(true)
-                .min_col_width(120.0) // literal: allow UI tuning threshold is local to this control
+                .min_col_width(SAVES_GRID_WIDTH)
                 .show(ui, |ui| {
                     ui.label("Save");
                     ui.label("Slot");
@@ -169,7 +172,7 @@ impl SanAndreasModUi
         }
         else
         {
-            for record in self.save_panel.provenance.iter().rev().take(10)
+            for record in self.save_panel.provenance.iter().rev().take(PROVENANCE_LIST_LIMIT)
             {
                 ui.monospace(record.to_string());
             }

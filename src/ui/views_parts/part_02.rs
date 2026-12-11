@@ -1,4 +1,6 @@
-﻿
+/// The update progress bar reserves 120 px.
+const PROGRESS_BAR_WIDTH: f32 = 120.0;
+
 /// Conflict pairs the center panel lists before pointing at the CLI for the
 /// rest; a 160-file profile can have dozens of distinct pairs.
 const CONFLICT_PAIR_ROWS_SHOWN: usize = 20;
@@ -618,7 +620,7 @@ impl SanAndreasModUi
                             egui::ProgressBar::new(
                                 (progress.received as f32 / total as f32).clamp(0.0, 1.0),
                             )
-                            .desired_width(120.0) // literal: allow UI tuning threshold is local to this control
+                            .desired_width(PROGRESS_BAR_WIDTH)
                             .show_percentage(),
                         );
                     }

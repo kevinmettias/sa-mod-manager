@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the instance record under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_LAST_SEEN: u64 = 7;
+
 /// A game installation remembered across invocations. The registry lets a user
 /// switch between installs (SA, GTA IV, Saints Row) by id instead of retyping a
 /// path, and records which variants the install exposes.
@@ -362,7 +366,7 @@ mod tests
             root: "F:/Games/SA".to_string(),
             display_name: "GTA San Andreas".to_string(),
             variants: vec!["sa-1.0".to_string()],
-            last_seen_unix: 7,
+            last_seen_unix: SAMPLE_LAST_SEEN,
         });
         let text = serde_json::to_string(&file).expect("serialize registry");
         let read: RegistryFile = serde_json::from_str(&text).expect("read registry");

@@ -1,4 +1,9 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A profile has two companion files (priority and separator state); added
+/// entries are spaced 100 priorities apart.
+const COMPANION_COUNT: usize = 2;
+const LOAD_ORDER_STEP: i32 = 100;
 
 const ACTIVE_PROFILE_MARKER_MAX_BYTES: u64 = 64 * 1024;
 
@@ -91,7 +96,7 @@ pub(crate) fn create_profile(game_root: &Path, name: &str) -> Result<(), AppErro
 /// Per-profile files kept beside the profile json and keyed by its name: its
 /// separators and its ModLoader priority overrides. A copy, rename or delete
 /// of the profile carries them with it.
-fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; 2]
+fn profile_companion_files(game_root: &Path, profile: &str) -> [PathBuf; COMPANION_COUNT]
 {
     let state = state_directory(game_root);
     return [
@@ -278,7 +283,7 @@ pub(crate) fn add_mod_to_profile_json(
         .map(|entry| entry.load_order)
         .max()
         .unwrap_or(0)
-        + 100; // literal: allow domain threshold is documented by the surrounding code
+        + LOAD_ORDER_STEP;
     profile.mods.push(ProfileModEntry {
         id: config.id,
         enabled: true,

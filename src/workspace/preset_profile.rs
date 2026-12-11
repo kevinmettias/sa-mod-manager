@@ -1,3 +1,6 @@
+/// Remixed profile entries carry ModLoader priority 100 per slot.
+#[cfg(test)]
+const BASE_LOAD_ORDER: i32 = 100;
 use crate::planning::{
     IndexedMod, LinePatch, PresetMixPlanPick, apply_line_patches, locate_source_for_target,
     parse_preset, read_preset_document, selected_mix_patches,
@@ -404,7 +407,7 @@ mod tests
             entries.push(serde_json::json!({
                 "id": id,
                 "enabled": true,
-                "load_order": 100 * (index + 1),
+                "load_order": BASE_LOAD_ORDER * (index as i32 + 1),
                 "config": config.display().to_string()
             }));
         }

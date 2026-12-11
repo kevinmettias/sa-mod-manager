@@ -1,3 +1,7 @@
+/// A support report quotes the last 200 log lines and lists eight fixtures.
+const LOG_TAIL_LINES: usize = 200;
+#[cfg(test)]
+const SAMPLE_FILE_COUNT: usize = 8;
 use crate::prelude::{
     AppError, Path, Serialize, discover_install_at, fs, read_active_profile, read_deploy_history,
     state_directory, unix_now, write_text_atomic,
@@ -151,7 +155,7 @@ fn write_log_tail(game_root: &Path, output: &Path) -> Result<String, AppError>
 fn log_tail_text(text: &str) -> String
 {
     let lines: Vec<&str> = text.lines().collect();
-    let start = lines.len().saturating_sub(200); // literal: allow domain threshold is documented by the surrounding code
+    let start = lines.len().saturating_sub(LOG_TAIL_LINES);
     let mut tail = lines[start..].join("\n");
     tail.push('\n');
     return tail;
@@ -203,7 +207,7 @@ mod tests
 
         let output = root.join("bundle");
         let report = write_support_bundle(&root, &output).expect("write bundle");
-        assert_eq!(report.files.len(), 8);
+        assert_eq!(report.files.len(), SAMPLE_FILE_COUNT);
         for name in [
             "state.json",
             "doctor.json",

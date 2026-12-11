@@ -1,3 +1,6 @@
+/// Fixture values: the deduped plan under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_COUNT: usize = 2;
 use crate::prelude::{
     BTreeMap, BTreeSet, InstallOperation, PackageReport, TargetKind, file_name, normalize_path,
 };
@@ -379,7 +382,7 @@ mod tests
         collapse_covered_operations(&mut operations, &report);
         assert_eq!(
             operations.len(),
-            2,
+            SAMPLE_COUNT,
             "the file lands somewhere the folder does not"
         );
 

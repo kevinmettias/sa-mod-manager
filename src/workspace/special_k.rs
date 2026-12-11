@@ -1,3 +1,9 @@
+/// Crash logs quote ten trailing lines; 1 MiB is the read cap.
+const CRASH_TAIL_LINES: usize = 10;
+const MAX_LOG_BYTES: u64 = 1_048_576;
+/// Fixture values: the special-K report under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_FILE_COUNT: usize = 2;
 use crate::prelude::{AppError, Path, PathBuf, Serialize};
 use std::fs;
 
@@ -120,7 +126,7 @@ pub(crate) fn collect_special_k_logs(
             profile,
             log_folder: logs_folder.display().to_string(),
             files: log_files(&logs_folder),
-            crash_tail: tail_lines(&logs_folder.join("crash.log"), 10),
+            crash_tail: tail_lines(&logs_folder.join("crash.log"), CRASH_TAIL_LINES),
         });
     }
     return Ok(games);
@@ -162,7 +168,7 @@ fn tail_lines(path: &Path, limit: usize) -> Vec<String>
     {
         return Vec::new();
     };
-    if metadata.len() > 1_048_576
+    if metadata.len() > MAX_LOG_BYTES
     {
         return Vec::new();
     }
@@ -481,7 +487,7 @@ mod tests
         }];
         let games = collect_special_k_logs(&special_k, &instances).expect("logs");
         assert_eq!(games.len(), 1);
-        assert_eq!(games[0].files.len(), 2);
+        assert_eq!(games[0].files.len(), SAMPLE_FILE_COUNT);
         assert_eq!(
             games[0].crash_tail,
             vec!["first line".to_string(), "Exception caught".to_string(), "Game crashed".to_string()]

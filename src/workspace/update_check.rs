@@ -1,5 +1,11 @@
 use crate::prelude::*;
 
+/// A name-only match is low confidence.
+const NAME_MATCH_CONFIDENCE: f32 = 0.4;
+/// Fixture values: the update cache under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_CHECKED_UNIX: u64 = 5;
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct DownloadInfo
 {
@@ -462,7 +468,7 @@ fn check_updates_internal(
                         page.evidence
                     );
                     evidence = Some(page.evidence.clone());
-                    confidence = Some(0.4);
+                    confidence = Some(NAME_MATCH_CONFIDENCE);
                     (
                         page.version,
                         Some(url.to_string()),
@@ -769,7 +775,7 @@ mod tests
                     "download_size": null,
                     "evidence": null,
                     "confidence": null,
-                    "checked_unix": 5
+                    "checked_unix": SAMPLE_CHECKED_UNIX
                 }
             }
         });

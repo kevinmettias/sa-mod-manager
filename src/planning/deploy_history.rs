@@ -1,3 +1,8 @@
+/// Fixture values: the deploy history under judgment is what these name.
+#[cfg(test)]
+const FIRST_STAMP: u64 = 2;
+#[cfg(test)]
+const SECOND_STAMP: u64 = 3;
 use crate::prelude::{
     AppError, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
     write_text_atomic,
@@ -185,14 +190,14 @@ mod tests
                 profile: "b".to_string(),
                 journal: "j/b".to_string(),
                 manifest_hash: Some("sha256:bbb".to_string()),
-                unix: 2,
+                unix: FIRST_STAMP,
             },
             DeployEvent {
                 kind: "rolled-back".to_string(),
                 profile: String::new(),
                 journal: "j/b".to_string(),
                 manifest_hash: None,
-                unix: 3,
+                unix: SECOND_STAMP,
             },
         ];
         let a = latest_deploy_evidence(&history, "a").expect("a evidence");

@@ -1,3 +1,5 @@
+/// A manual step needs at least two sibling packages to be shared.
+const MIN_SIBLINGS: usize = 2;
 use crate::prelude::{
     BTreeSet, InstallPlan, ManualPayload, PackageReport, normalize_path,
     recovered_manual_payloads,
@@ -63,7 +65,7 @@ fn payload_in_unselected_option(
                     parent_path(other) == parent && other.starts_with(&format!("{include}/"))
                 })
                 .count();
-            if siblings < 2
+            if siblings < MIN_SIBLINGS
             {
                 continue;
             }

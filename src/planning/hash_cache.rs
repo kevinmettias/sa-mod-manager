@@ -1,4 +1,8 @@
 use crate::prelude::*;
+
+/// An hour of file-age skew for the cache fixture.
+#[cfg(test)]
+const SECONDS_PER_HOUR: u64 = 3600;
 use std::sync::{Mutex, OnceLock};
 
 /// Size+mtime→SHA-256 cache so an unchanged 12 GB profile does not re-hash both
@@ -205,7 +209,7 @@ mod tests
                 .write(true)
                 .open(path)
                 .expect("open fixture")
-                .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600))
+                .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(SECONDS_PER_HOUR))
                 .expect("age fixture");
         };
         fs::write(&file, b"one").expect("write fixture");

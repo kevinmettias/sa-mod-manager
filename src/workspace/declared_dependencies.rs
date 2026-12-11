@@ -1,3 +1,5 @@
+/// Newly added profile entries are spaced 100 priorities apart.
+const LOAD_ORDER_STEP: i32 = 100;
 use crate::model::{
     AppError, DeclaredDependency, ModConfigJson, PackageMetadata, ProfileJson, ProfileModEntry,
 };
@@ -278,7 +280,7 @@ fn enable_providers(
         .map(|entry| entry.load_order)
         .max()
         .unwrap_or(0)
-        + 100; // literal: allow the spacing other profile writers use
+        + LOAD_ORDER_STEP;
     let mut enabled = Vec::new();
     for (provider, pairs) in by_provider
     {
@@ -297,7 +299,7 @@ fn enable_providers(
                         .join("mod.json"),
                     ..Default::default()
                 });
-                next_order += 100; // literal: allow the spacing other profile writers use
+                next_order += LOAD_ORDER_STEP;
             }
         }
         enabled.extend(pairs.iter().cloned());

@@ -1,4 +1,8 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// Fixture values: the window size under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_LARGE_HEIGHT: f32 = 999_999.0;
 
 use super::state::UiTab;
 
@@ -158,7 +162,7 @@ mod tests
         // Out-of-range or malformed sizes are clamped into a usable window.
         let hostile = UiPreferences {
             width: 1.0,
-            height: 999_999.0, // literal: allow test fixture value is the specimen under judgment
+            height: SAMPLE_LARGE_HEIGHT,
             ..UiPreferences::default()
         };
         assert_eq!(hostile.window_size(), [MIN_WINDOW_SIDE, MAX_WINDOW_SIDE]);

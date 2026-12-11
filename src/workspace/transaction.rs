@@ -7,6 +7,9 @@
 //! schema changes.
 
 use crate::prelude::*;
+
+/// A FILETIME splits into two 32-bit halves.
+const U32_BITS: u32 = 32;
 use serde::de::DeserializeOwned;
 
 /// A typed, durable journal file. Every transition writes the whole record
@@ -298,7 +301,7 @@ pub(crate) fn process_start_ticks(pid: u32) -> Option<u64>
     {
         return None;
     }
-    return Some((u64::from(creation.high) << 32) | u64::from(creation.low));
+    return Some((u64::from(creation.high) << U32_BITS) | u64::from(creation.low));
 }
 
 #[cfg(not(windows))]

@@ -1,4 +1,8 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// Fixture values: the multi-volume part under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_LATER_PART: u32 = 12;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Kind
@@ -150,7 +154,7 @@ mod tests
         );
         assert_eq!(
             multi_volume_part(Path::new("Install.part12.rar")),
-            MultiVolumePart::Later(12)
+            MultiVolumePart::Later(SAMPLE_LATER_PART)
         );
         assert_eq!(
             multi_volume_part(Path::new("Install.rar")),

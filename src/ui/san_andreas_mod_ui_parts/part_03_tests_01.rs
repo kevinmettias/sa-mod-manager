@@ -1,5 +1,9 @@
-﻿    use super::{export_telemetry_summary, load_telemetry_summary};
+    use super::{export_telemetry_summary, load_telemetry_summary};
     use crate::prelude::*;
+
+/// Fixture values: the UI summary under judgment is what these name.
+const SAMPLE_EVENT_COUNT: usize = 2;
+const SAMPLE_COPIED_FILES: usize = 3;
     use crate::ui::preferences::UiPreferences;
     use crate::ui::san_andreas_mod_ui::resolve_initial_game_root;
 
@@ -76,13 +80,13 @@
         assert_eq!(summary.overwritten_files, 1);
         assert_eq!(summary.missing_sources, 1);
         assert_eq!(summary.pending_cleanup, 1);
-        assert_eq!(summary.recent_events.len(), 2); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(summary.recent_events.len(), SAMPLE_EVENT_COUNT);
         assert_eq!(summary.recent_events[0].kind, "run");
         assert_eq!(summary.mod_history.len(), 1);
         assert_eq!(summary.mod_history[0].id, "test_mod");
         assert_eq!(summary.mod_history[0].imports, 1);
         assert_eq!(summary.mod_history[0].runs, 1);
-        assert_eq!(summary.mod_history[0].copied_files, 3); // literal: allow test fixture value is the specimen under judgment
+        assert_eq!(summary.mod_history[0].copied_files, SAMPLE_COPIED_FILES);
         assert_eq!(summary.mod_history[0].overwritten_files, 1);
         assert_eq!(summary.mod_history[0].missing_sources, 1);
         let export = export_telemetry_summary(&game_root, &summary).expect("the test fixture is created before this assertion reads it");

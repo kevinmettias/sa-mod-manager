@@ -1,4 +1,9 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
+
+/// A clashing archive entry name is first suffixed with two; line previews cap
+/// at 200 characters.
+const FIRST_SUFFIX: u32 = 2;
+const MAX_LINE_CHARS: usize = 200;
 use std::io::Read;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -92,7 +97,7 @@ fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<()
 fn unique_child(parent: &Path, name: &str) -> PathBuf
 {
     let mut candidate = parent.join(name);
-    let mut suffix = 2u32;
+    let mut suffix = FIRST_SUFFIX;
     while candidate.exists()
     {
         candidate = parent.join(format!("{name}-{suffix}"));
@@ -403,7 +408,7 @@ fn stderr_snippet(text: &str) -> String
     return match text.lines().rev().find(|line| !line.trim().is_empty())
     {
         Some(line) => {
-            let capped: String = line.trim().chars().take(200).collect(); // literal: allow external format or runtime boundary value means itself here
+            let capped: String = line.trim().chars().take(MAX_LINE_CHARS).collect();
             format!(": {capped}")
         }
         None => String::new(),

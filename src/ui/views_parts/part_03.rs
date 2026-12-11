@@ -1,4 +1,6 @@
-﻿
+/// Two compact fields side by side.
+const DOUBLE_WIDTH: f32 = 2.0;
+
 impl SanAndreasModUi
 {
     /// Show a hint while files hover and consume any dropped onto the window.
@@ -483,7 +485,7 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.label("Title");
                 ui.add_sized(
-                    [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
+                    [COMPACT_FIELD_WIDTH * DOUBLE_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.profile_panel.title_edit)
                         .hint_text("shown instead of the profile id"),
                 );
@@ -501,7 +503,7 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.label("Description");
                 ui.add_sized(
-                    [COMPACT_FIELD_WIDTH * 2.0, ROW_HEIGHT],
+                    [COMPACT_FIELD_WIDTH * DOUBLE_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.profile_panel.description_edit)
                         .hint_text("what this profile is for"),
                 );

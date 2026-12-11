@@ -1,5 +1,8 @@
 use crate::prelude::*;
 
+/// The provider's error buffer holds 512 UTF-16 characters.
+const ERROR_BUFFER_CHARS: usize = 512;
+
 /// The optional USVFS-based provider. It is never linked or bundled: the
 /// manager only reports whether a user-installed provider is loadable, and a
 /// future launch path would use it through the same C ABI.
@@ -464,7 +467,7 @@ pub(crate) mod api
         {
             let root = wide(game_root.as_os_str());
             let log = log_path.map(|path| wide(path.as_os_str()));
-            let mut error = [0u16; 512];
+            let mut error = [0u16; ERROR_BUFFER_CHARS];
             let handle = unsafe {
                 (self.api.create)(
                     root.as_ptr(),
@@ -523,7 +526,7 @@ pub(crate) mod api
             let exe_wide = wide(exe.as_os_str());
             let arguments_wide = arguments.map(|value| wide(OsStr::new(value)));
             let working_wide = wide(working_dir.as_os_str());
-            let mut error = [0u16; 512];
+            let mut error = [0u16; ERROR_BUFFER_CHARS];
             let result = unsafe {
                 (self.api.launch)(
                     handle,

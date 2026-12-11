@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the separator under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_POSITION: usize = 4;
+
 /// A labeled divider row in a profile's load-order list (MO2's separators). It is
 /// purely organizational: `position` is a *display slot* — the separator renders
 /// immediately above the mod currently at that slot — so it is decoupled from the
@@ -160,7 +164,7 @@ mod tests
             Separator {
                 id: "b".to_string(),
                 name: "Vehicles".to_string(),
-                position: 4, // literal: allow test fixture value is the specimen under judgment
+                position: SAMPLE_POSITION,
             },
             Separator {
                 id: "a".to_string(),

@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Fixture values: the profile patch under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_PATCH_COUNT: usize = 2;
+
 /// The profile's `patches` map as written in the profile JSON (target path ->
 /// ordered operation objects), for display and editing.
 pub(crate) fn list_profile_patches(
@@ -546,7 +550,7 @@ armor=100
             merged["data/settings.ini"]
                 .as_array()
                 .map(Vec::len),
-            Some(2)
+            Some(SAMPLE_PATCH_COUNT)
         );
         import_profile_patches(&root, "copy", &file, true).expect("replace");
         let replaced = list_profile_patches(&root, "copy").expect("list");
@@ -612,7 +616,7 @@ armor=100
         let listed = list_profile_patches(&root, "stress").expect("list");
         let targets: Vec<&String> = listed.keys().collect();
         assert_eq!(targets, vec!["data/x.ini"], "one normalized target");
-        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(2));
+        assert_eq!(listed["data/x.ini"].as_array().map(Vec::len), Some(SAMPLE_PATCH_COUNT));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

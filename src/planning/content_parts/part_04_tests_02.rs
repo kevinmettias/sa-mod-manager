@@ -1,4 +1,7 @@
-﻿
+/// Fixture values: the priority spread under judgment is what these name.
+const SAMPLE_PRIORITY_02: i32 = 100;
+const SAMPLE_SPREAD_START: usize = 2;
+
     #[test]
     fn equal_priority_conflict_is_flagged_ambiguous()
     {
@@ -112,7 +115,7 @@
         );
         assert_eq!(
             spread_priority(1, MODLOADER_PRIORITY_PAIR_COUNT, MODLOADER_TEST_LIMIT),
-            100 // literal: allow test fixture value is the specimen under judgment
+            SAMPLE_PRIORITY_02
         );
         assert_eq!(
             spread_priority(0, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_LIMIT),
@@ -123,8 +126,8 @@
             MODLOADER_TEST_MID_PRIORITY
         );
         assert_eq!(
-            spread_priority(2, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_LIMIT), // literal: allow test fixture value is the specimen under judgment
-            100 // literal: allow test fixture value is the specimen under judgment
+            spread_priority(SAMPLE_SPREAD_START, MODLOADER_PRIORITY_TRIPLE_COUNT, MODLOADER_TEST_LIMIT),
+            SAMPLE_PRIORITY_02
         );
         // A lone mod sits near the default.
         assert_eq!(

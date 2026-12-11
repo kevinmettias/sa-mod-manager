@@ -1,3 +1,6 @@
+/// Fixture values: the imported foreign mods under judgment are what this names.
+#[cfg(test)]
+const SAMPLE_TWO: usize = 2;
 use crate::prelude::{
     AppError, PackageMetadata, analyze_package, load_profile_for_edit, read_mod_config_json,
     write_profile_json,
@@ -203,13 +206,13 @@ file=natives\b.tex.11
 ModName=Other
 "#;
         let mods = parse_installed_ini(text);
-        assert_eq!(mods.len(), 2);
+        assert_eq!(mods.len(), SAMPLE_TWO);
         assert_eq!(
             mods[0].name.as_deref(),
             Some("Style Switch Text Effects - Short")
         );
         assert_eq!(mods[0].install_type.as_deref(), Some("invalidate"));
-        assert_eq!(mods[0].files.len(), 2);
+        assert_eq!(mods[0].files.len(), SAMPLE_TWO);
         assert_eq!(mods[0].files[0], r"natives\a.efx.7");
         assert!(mods[1].files.is_empty());
     }
@@ -262,7 +265,7 @@ ModName=Other
         fs::write(directory.join("notes.txt"), b"not an archive").expect("write fixture");
 
         let archives = scan_foreign_archives(&directory).expect("scan");
-        assert_eq!(archives.len(), 2, "only archives are listed");
+        assert_eq!(archives.len(), SAMPLE_TWO, "only archives are listed");
         let flavored = archives
             .iter()
             .find(|archive| archive.path.ends_with("pink-sherry.zip"))

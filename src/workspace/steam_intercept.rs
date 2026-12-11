@@ -1,4 +1,8 @@
 use crate::prelude::*;
+
+/// A Steam id is 17 digits; ten localconfig backups are retained.
+const STEAM_ID_CHARS: usize = 17;
+const LOCALCONFIG_BACKUPS: usize = 10;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -517,7 +521,7 @@ fn most_recent_account_from_loginusers(text: &str) -> Option<String>
         let trimmed = line.trim();
         if let Some(steam_id) = quoted_key(trimmed)
             && steam_id.chars().all(|character| character.is_ascii_digit())
-            && steam_id.len() >= 17
+            && steam_id.len() >= STEAM_ID_CHARS
         {
             candidate = Some(steam_id.to_string());
         }
@@ -589,7 +593,7 @@ fn backup_localconfig(localconfig: &Path, base: &Path) -> Result<PathBuf, AppErr
     copy_file_atomic(localconfig, &destination)?;
     let hash = sha256_file(&destination)?;
     write_text_atomic(&sidecar_path(&destination), &format!("{hash}\n"))?;
-    retain_localconfig_backups(base, 10)?;
+    retain_localconfig_backups(base, LOCALCONFIG_BACKUPS)?;
     return Ok(destination);
 }
 

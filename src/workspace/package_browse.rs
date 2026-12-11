@@ -8,6 +8,10 @@
 
 use crate::prelude::*;
 
+/// Fixture values: the browsed package under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_COUNT: usize = 2;
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct PackageSourceSummary
 {
@@ -278,8 +282,8 @@ mod tests
         write_profile_json(&root, &profile).expect("profile");
 
         let all = browse_packages(&root, None).expect("browse");
-        assert_eq!(all.available, 2);
-        assert_eq!(all.matched, 2);
+        assert_eq!(all.available, SAMPLE_COUNT);
+        assert_eq!(all.matched, SAMPLE_COUNT);
         let alpha = all
             .entries
             .iter()
