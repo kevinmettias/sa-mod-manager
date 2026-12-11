@@ -2323,12 +2323,12 @@ fn handle_update_gc_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     println!(
         "{} capture(s) of {} version(s) pruned",
-        report.versions_removed,
+        report.removed.versions,
         keep_versions
     );
     println!(
         "plans removed: {}  batches removed: {}  downloads removed: {}",
-        report.plans_removed, report.batches_removed, report.downloads_removed
+        report.removed.plans, report.removed.batches, report.removed.downloads
     );
     println!("bytes freed: {}", human_bytes(report.bytes_freed));
     if report.dry_run

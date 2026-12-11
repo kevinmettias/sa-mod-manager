@@ -2541,9 +2541,9 @@ impl SanAndreasModUi
                 self.status = format!(
                     "update prune{}: {} version(s), {} plan(s), {} batch(es), {}",
                     if dry_run { " (dry run)" } else { "" },
-                    report.versions_removed,
-                    report.plans_removed,
-                    report.batches_removed,
+                    report.removed.versions,
+                    report.removed.plans,
+                    report.removed.batches,
                     human_bytes(report.bytes_freed)
                 );
                 self.last_error = None;

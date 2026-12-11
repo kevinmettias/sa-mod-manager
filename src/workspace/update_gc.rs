@@ -5,14 +5,21 @@ use std::time::{Duration, SystemTime};
 /// ones are only kept long enough to be useful for a reapply.
 const DOWNLOAD_RETENTION_DAYS: u64 = 90;
 
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct RemovedCounts
+{
+    pub(crate) versions: usize,
+    pub(crate) plans: usize,
+    pub(crate) batches: usize,
+    #[serde(default)]
+    pub(crate) downloads: usize,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct UpdateGcReport
 {
-    pub(crate) versions_removed: usize,
-    pub(crate) plans_removed: usize,
-    pub(crate) batches_removed: usize,
-    #[serde(default)]
-    pub(crate) downloads_removed: usize,
+    #[serde(flatten)]
+    pub(crate) removed: RemovedCounts,
     pub(crate) bytes_freed: u64,
     pub(crate) dry_run: bool,
     pub(crate) notes: Vec<String>,
@@ -42,10 +49,12 @@ pub(crate) fn prune_update_state(
         notes.push("nothing to prune".to_string());
     }
     return Ok(UpdateGcReport {
-        versions_removed,
-        plans_removed,
-        batches_removed,
-        downloads_removed,
+        removed: RemovedCounts {
+            versions: versions_removed,
+            plans: plans_removed,
+            batches: batches_removed,
+            downloads: downloads_removed,
+        },
         bytes_freed: version_bytes + record_bytes + download_bytes,
         dry_run,
         notes,
