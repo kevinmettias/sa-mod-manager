@@ -1,28 +1,35 @@
 use crate::prelude::*;
 
 /// Serializes ephemeral `prepare-run`/`cleanup-run` actions in one game folder.
-/// The guard removes the lock file on drop, so a normal error path releases it;
-/// a crashed process leaves a stale lock that the next run clears.
+///
+/// The guard holds an operating-system lock on `run.lock` for as long as it
+/// lives. The OS releases it when the guard drops or the process dies, so
+/// there is no stale lock to detect: no contender ever judges a record stale
+/// and removes it, which raced (an owner between creating its lock and
+/// writing its pid looked stale; two contenders clearing one crashed owner's
+/// record could delete each other's live lock) and let a released guard
+/// delete a lock it no longer owned. The file's pid record is informational.
 pub(crate) struct RunLock
 {
-    path: PathBuf,
-    armed: bool,
+    file: fs::File,
 }
 
 impl Drop for RunLock
 {
     fn drop(&mut self)
     {
-        if self.armed
+        // Leave no owner record behind; closing the file releases the lock.
+        if let Err(err) = self.file.set_len(0)
         {
-            if let Err(err) = fs::remove_file(&self.path)
-                && err.kind() != io::ErrorKind::NotFound
-            {
-                log_warn!("could not release run lock {}: {err}", self.path.display());
-            }
+            log_warn!("could not clear the run lock record: {err}");
         }
+        let _ = self.file.unlock();
     }
 }
+
+/// Marks a record written under an OS lock. Such a record never blocks a
+/// contender by itself: only the OS lock does.
+const OS_LOCK_MARKER: &str = "lock=os";
 
 fn run_lock_path(game_root: &Path) -> PathBuf
 {
@@ -33,67 +40,76 @@ struct RunLockFields
 {
     pid: Option<u32>,
     start_ticks: Option<u64>,
+    os_locked: bool,
 }
+
+const RUN_IN_PROGRESS: &str =
+    "another run is already in progress; wait for it to finish or clean it up first";
 
 pub(crate) fn acquire_run_lock(game_root: &Path) -> Result<RunLock, AppError>
 {
+    use std::io::{Read, Seek, SeekFrom};
+
     ensure_state(game_root)?;
     let path = run_lock_path(game_root);
-    if let Some(existing) = read_run_lock(&path)?
-    {
-        if lock_owner_is_running(&existing)
-        {
-            return Err(AppError::Usage(format!(
-                "another run is already in progress (pid {}); wait for it to finish or clean it up first",
-                existing.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "unknown".to_string())
-            )));
-        }
-        log_warn!("cleared stale run lock {}", path.display());
-        fs::remove_file(&path)
-            .with_context(|| format!("remove stale run lock {}", path.display()))?;
-    }
-    match fs::OpenOptions::new()
+    let mut file = fs::OpenOptions::new()
+        .read(true)
         .write(true)
-        .create_new(true)
+        .create(true)
+        .truncate(false)
         .open(&path)
+        .with_context(|| format!("open run lock {}", path.display()))?;
+    match file.try_lock()
     {
-        Ok(mut file) => {
-            writeln!(file, "pid={}", std::process::id())?;
-            if let Some(ticks) = crate::game_launch::current_program_start_ticks()
-            {
-                writeln!(file, "start_ticks={ticks}")?;
-            }
-            file.sync_all()?;
-            return Ok(RunLock { path, armed: true });
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => {
+            return Err(AppError::Usage(RUN_IN_PROGRESS.to_string()));
         }
-        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-            // Lost the race against another process between the stale check and
-            // create_new; treat it as a conflict rather than overwriting.
-            return Err(AppError::Usage(
-                "another run claimed the game folder concurrently; try again".to_string(),
-            ));
-        }
-        Err(err) => {
-            return Err(AppError::from(err).context(format!("create run lock {}", path.display())));
+        Err(fs::TryLockError::Error(err)) => {
+            return Err(AppError::from(err).context(format!("lock run lock {}", path.display())));
         }
     }
+    // An earlier manager version held no OS lock: its record was the lock.
+    // Honour one whose owner is still running; dropping `file` unlocks.
+    let mut text = String::new();
+    if let Err(err) = file.read_to_string(&mut text)
+    {
+        log_warn!("could not read run lock record {}: {err}", path.display());
+    }
+    let previous = parse_run_lock(&text);
+    if !previous.os_locked && lock_owner_is_running(&previous)
+    {
+        return Err(AppError::Usage(format!(
+            "another run is already in progress (pid {}); wait for it to finish or clean it up first",
+            previous.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "unknown".to_string())
+        )));
+    }
+    let mut record = format!("{OS_LOCK_MARKER}\npid={}\n", std::process::id());
+    if let Some(ticks) = crate::game_launch::current_program_start_ticks()
+    {
+        record.push_str(&format!("start_ticks={ticks}\n"));
+    }
+    file.set_len(0)?;
+    file.seek(SeekFrom::Start(0))?;
+    file.write_all(record.as_bytes())?;
+    file.sync_all()?;
+    return Ok(RunLock { file });
 }
 
-fn read_run_lock(path: &Path) -> Result<Option<RunLockFields>, AppError>
+fn parse_run_lock(text: &str) -> RunLockFields
 {
-    let text = match fs::read_to_string(path)
-    {
-        Ok(text) => text,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(AppError::from(err).context(format!("read run lock {}", path.display()))),
-    };
     let mut fields = RunLockFields {
         pid: None,
         start_ticks: None,
+        os_locked: false,
     };
     for line in text.lines()
     {
-        if let Some(value) = line.strip_prefix("pid=")
+        if line.trim() == OS_LOCK_MARKER
+        {
+            fields.os_locked = true;
+        }
+        else if let Some(value) = line.strip_prefix("pid=")
         {
             fields.pid = value.trim().parse().ok();
         }
@@ -102,7 +118,7 @@ fn read_run_lock(path: &Path) -> Result<Option<RunLockFields>, AppError>
             fields.start_ticks = value.trim().parse().ok();
         }
     }
-    return Ok(Some(fields));
+    return fields;
 }
 
 fn lock_owner_is_running(fields: &RunLockFields) -> bool
@@ -145,6 +161,65 @@ mod tests
         }
         let third = acquire_run_lock(&root).expect("lock released on drop");
         drop(third);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_live_lock_is_never_taken_over_whatever_its_record_says()
+    {
+        // The owner's record can be momentarily empty (a new owner between
+        // creating the lock and writing its pid) or name a dead process (a
+        // contender that judged a crashed owner's record stale). Neither may
+        // let a second owner in while the first is alive; the overwrites below
+        // stand in for those windows and may themselves be refused.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-runlock-takeover-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).expect("create fixture");
+        let path = run_lock_path(&root);
+        let first = acquire_run_lock(&root).expect("first owner");
+
+        let _ = fs::write(&path, "");
+        assert!(
+            acquire_run_lock(&root).is_err(),
+            "an unwritten record does not free a live lock"
+        );
+        let _ = fs::write(&path, "pid=4294967294\n");
+        assert!(
+            acquire_run_lock(&root).is_err(),
+            "a record naming a dead process does not free a live lock"
+        );
+
+        drop(first);
+        let next = acquire_run_lock(&root).expect("the lock is free once its owner releases it");
+        drop(next);
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_lock_recorded_by_an_earlier_version_with_a_live_owner_is_honoured()
+    {
+        // Earlier versions held no OS lock; their record is the lock. A live
+        // owner's record (this test process stands in for it) still refuses.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-runlock-legacy-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(state_directory(&root)).expect("create fixture");
+        let mut record = format!("pid={}\n", std::process::id());
+        if let Some(ticks) = crate::game_launch::current_program_start_ticks()
+        {
+            record.push_str(&format!("start_ticks={ticks}\n"));
+        }
+        fs::write(run_lock_path(&root), record).expect("write legacy lock");
+        assert!(acquire_run_lock(&root).is_err(), "a live legacy owner is honoured");
+
+        fs::write(run_lock_path(&root), "pid=4294967294\n").expect("write stale legacy lock");
+        let guard = acquire_run_lock(&root).expect("a dead legacy owner's lock is free");
+        drop(guard);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
