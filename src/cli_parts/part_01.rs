@@ -1,4 +1,9 @@
-﻿use crate::prelude::*;
+/// A flag/value pair advances two arguments; verbosity steps are two levels.
+const PAIR_STEP: usize = 2;
+const VERBOSE_STEP: i32 = 2;
+const OVERWRITE_LIST_LIMIT: usize = 20;
+const MAX_POSITIONALS: usize = 2;
+use crate::prelude::*;
 use crate::workspace::{ProfileCopyRequest, ProfileModSelection, ProfileRootEnabledState, ProfileRootSelector};
 
 const CONFIG_FLAG: &str = "--config";
@@ -58,7 +63,7 @@ fn normalize_game_flag_values(arguments: &mut [String])
             {
                 arguments[index + 1] = root.display().to_string();
             }
-            index += 2;
+            index += PAIR_STEP;
             continue;
         }
         index += 1;
@@ -151,7 +156,7 @@ fn extract_verbosity_from_arguments(arguments: &mut Vec<String>) -> Option<crate
             false
         }
         TRACE_SHORT_FLAG => {
-            verbosity += 2; // literal: allow domain threshold is documented by the surrounding code
+            verbosity += VERBOSE_STEP;
             saw_flag = true;
             false
         }
@@ -161,7 +166,7 @@ fn extract_verbosity_from_arguments(arguments: &mut Vec<String>) -> Option<crate
             false
         }
         ERROR_SHORT_FLAG => {
-            verbosity -= 2; // literal: allow domain threshold is documented by the surrounding code
+            verbosity -= VERBOSE_STEP;
             saw_flag = true;
             false
         }
@@ -173,7 +178,7 @@ fn extract_verbosity_from_arguments(arguments: &mut Vec<String>) -> Option<crate
         return None;
     }
     return Some(match verbosity {
-        i if i <= -2 => Level::Error, // literal: allow domain threshold is documented by the surrounding code
+        i if i <= -VERBOSE_STEP => Level::Error,
         -1 => Level::Warn,
         0 => Level::Info,
         1 => Level::Debug,
@@ -1431,13 +1436,13 @@ fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppError>
     if !plan.overwrites.is_empty()
     {
         println!("overwritten destinations (later load order wins):");
-        for target in plan.overwrites.iter().take(20)
+        for target in plan.overwrites.iter().take(OVERWRITE_LIST_LIMIT)
         {
             println!("  {target}");
         }
-        if plan.overwrites.len() > 20
+        if plan.overwrites.len() > OVERWRITE_LIST_LIMIT
         {
-            println!("  ... and {} more", plan.overwrites.len() - 20);
+            println!("  ... and {} more", plan.overwrites.len() - OVERWRITE_LIST_LIMIT);
         }
     }
     if !plan.missing_sources.is_empty()
@@ -1616,7 +1621,7 @@ fn handle_report_command(arguments: Vec<String>) -> Result<(), AppError>
             other => positionals.push(other.to_string()),
         }
     }
-    if positionals.len() > 2
+    if positionals.len() > MAX_POSITIONALS
     {
         return Err(usage_error("report takes a subcommand and at most one profile"));
     }
