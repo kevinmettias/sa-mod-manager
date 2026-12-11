@@ -351,17 +351,23 @@ pub(crate) fn compare_versions_text(left: &str, right: &str) -> Option<Ordering>
     return Some(compare_versions(&left, &right));
 }
 
-fn split_main_prerelease(text: &str) -> (&str, Option<&str>)
+struct MainAndPrerelease<'a>
+{
+    main: &'a str,
+    prerelease: Option<&'a str>,
+}
+
+fn split_main_prerelease(text: &str) -> MainAndPrerelease<'_>
 {
     if let Some((main, prerelease)) = text.split_once('-')
     {
-        return (main, Some(prerelease));
+        return MainAndPrerelease { main, prerelease: Some(prerelease) };
     }
     if let Some((main, _build)) = text.split_once('+')
     {
-        return (main, None);
+        return MainAndPrerelease { main, prerelease: None };
     }
-    return (text, None);
+    return MainAndPrerelease { main: text, prerelease: None };
 }
 
 /// Known prerelease words rank below a release; an unrecognized suffix is
@@ -396,16 +402,18 @@ fn prerelease_rank(prerelease: Option<&str>) -> Option<u64>
 
 fn compare_semver(left: &str, right: &str) -> Option<Ordering>
 {
-    let (left_main, left_pre) = split_main_prerelease(normalize_release(left));
-    let (right_main, right_pre) = split_main_prerelease(normalize_release(right));
-    let left_main = parse_version(left_main)?;
-    let right_main = parse_version(right_main)?;
+    let left_parts = split_main_prerelease(normalize_release(left));
+    let right_parts = split_main_prerelease(normalize_release(right));
+    let left_main = parse_version(left_parts.main)?;
+    let right_main = parse_version(right_parts.main)?;
     let main = compare_versions(&left_main, &right_main);
     if main != Ordering::Equal
     {
         return Some(main);
     }
-    return Some(prerelease_rank(left_pre)?.cmp(&prerelease_rank(right_pre)?));
+    return Some(
+        prerelease_rank(left_parts.prerelease)?.cmp(&prerelease_rank(right_parts.prerelease)?),
+    );
 }
 
 fn parse_build_id(text: &str) -> Option<u64>
