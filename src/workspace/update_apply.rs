@@ -587,32 +587,7 @@ fn redeploy_active_environment(
     match verify_environment(game_root, &active)
     {
         Ok(verify) if verify.ok => {}
-        Ok(verify) =>
-        {
-            let mut paths = verify.missing.iter().chain(verify.changed.iter());
-            let sample = paths
-                .by_ref()
-                .take(EVIDENCE_LIMIT)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(", ");
-            notes.push(format!(
-                "environment not rebuilt: it does not verify ({} missing, {} changed; {}{}); \
-                 rebuild it explicitly to replace the drifted files",
-                verify.missing.len(),
-                verify.changed.len(),
-                sample,
-                if verify.missing.len() + verify.changed.len() > EVIDENCE_LIMIT
-                {
-                    ", â€¦"
-                }
-                else
-                {
-                    ""
-                }
-            ));
-            return None;
-        }
+        Ok(verify) => note_unverified_environment(notes, &verify),
         Err(err) =>
         {
             notes.push(format!("environment not rebuilt: verification failed: {err}"));
@@ -891,6 +866,42 @@ pub(crate) fn apply_update_plan(
         }
         return included.len() - from;
     };
+/// What one successfully imported update writes back to the batch.
+struct AppliedImport<'a>
+{
+    game_root: &'a Path,
+    batch: &'a mut UpdateBatch,
+    item: &'a UpdatePlanItem,
+    rollback_key: Option<String>,
+    applied: &'a mut BTreeSet<String>,
+}
+
+fn record_applied_import(import: AppliedImport<'_>) -> Result<(), AppError>
+{
+    let AppliedImport { game_root, mut batch, item, rollback_key, applied } = import;
+        let version_result =
+            set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
+        let status = if version_result.is_ok()
+        {
+            "applied"
+        }
+        else
+        {
+            "applied-version-write-failed"
+        };
+        set_batch_item(
+            batch,
+            &item.mod_id,
+            BatchItemState {
+                status: status.to_string(),
+                error: version_result.err().map(|err| format!("{err}")),
+                captured_key: rollback_key,
+            },
+        );
+        write_batch(game_root, batch)?;
+        applied.insert(item.mod_id.clone());
+        return Ok(());
+}
 /// One item's terminal failure: record it, free the id, and stop the rest of
 /// the batch when the request asked to.
 struct UpdateItemFailure<'a>
@@ -1165,29 +1176,13 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
             refresh_roots: false,
             as_id: Some(&item.mod_id),
         }) {
-            Ok(()) => {
-                let version_result =
-                    set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
-                let status = if version_result.is_ok()
-                {
-                    "applied"
-                }
-                else
-                {
-                    "applied-version-write-failed"
-                };
-                set_batch_item(
-                    &mut batch,
-                    &item.mod_id,
-                    BatchItemState {
-                        status: status.to_string(),
-                        error: version_result.err().map(|err| format!("{err}")),
-                        captured_key: rollback_key,
-                    },
-                );
-                write_batch(game_root, &batch)?;
-                applied.insert(item.mod_id.clone());
-            }
+            Ok(()) => record_applied_import(AppliedImport {
+                game_root,
+                batch: &mut batch,
+                item,
+                rollback_key,
+                applied: &mut applied,
+            })?,
             Err(err) => {
                 // The import may have swapped the source before failing on a
                 // later write, so keep the rollback key on the failed item.
@@ -1292,6 +1287,35 @@ let record_item_stop = |failure: UpdateItemFailure<'_>| -> Result<Option<usize>,
     });
 }
 
+
+
+
+/// Say why a drifted environment was not rebuilt over.
+fn note_unverified_environment(notes: &mut Vec<String>, verify: &CowVerifyReport)
+{
+    let mut paths = verify.missing.iter().chain(verify.changed.iter());
+    let sample = paths
+        .by_ref()
+        .take(EVIDENCE_LIMIT)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    notes.push(format!(
+        "environment not rebuilt: it does not verify ({} missing, {} changed; {}{}); \
+         rebuild it explicitly to replace the drifted files",
+        verify.missing.len(),
+        verify.changed.len(),
+        sample,
+        if verify.missing.len() + verify.changed.len() > EVIDENCE_LIMIT
+        {
+            ", â€¦"
+        }
+        else
+        {
+            ""
+        }
+    ));
+}
 
 /// Whether a rollback also rebuilds the active profile's environment.
 #[derive(Clone, Copy)]
