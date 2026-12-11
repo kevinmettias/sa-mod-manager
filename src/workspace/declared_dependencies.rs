@@ -349,11 +349,14 @@ fn provider_version<'a>(
     provider_id: &str,
 ) -> Option<&'a str>
 {
+    // Only the chosen provider's own declaration counts: another library mod
+    // declaring the same id (an old disabled copy, a duplicate import) may
+    // carry a different version, and comparing it hid or invented mismatches.
     let dependency_id = dependency_id.to_ascii_lowercase();
-    let by_id = versions
-        .iter()
-        .find(|row| row.format == format && row.id == dependency_id);
-    if let Some(row) = by_id
+    let declared_by_provider = versions.iter().find(|row| {
+        row.format == format && row.mod_id == provider_id && row.id == dependency_id
+    });
+    if let Some(row) = declared_by_provider
     {
         return Some(row.version.as_str());
     }
@@ -766,6 +769,44 @@ mod tests
             .find(|requirement| requirement.version.as_deref() == Some(">=2.0"))
             .expect("mismatch row");
         assert_eq!(mismatch.provider_version.as_deref(), Some("1.0.0"));
+        crate::test_support::remove_fixture_tree(&root);
+    }
+
+    #[test]
+    fn a_version_requirement_reads_the_chosen_providers_version()
+    {
+        // The version check took the first library row declaring the
+        // dependency id (sorted by mod id), not the provider chosen for it:
+        // a disabled old copy's 1.0.0 was compared although the enabled
+        // provider supplies 2.0.0 (and the reverse hid a real mismatch).
+        let root = fixture_root();
+        let fixture = DeclaredFixture {
+            metadata_id: "app",
+            format: "fabric",
+            depends: &[],
+            versioned_depends: &[("librarymod", ">=2.0")],
+            breaks: &[],
+        };
+        write_mod_fixture(&root, "app", &fixture);
+        write_mod(&root, "alpha", "librarymod", &[], &[]);
+        write_mod(&root, "zeta", "librarymod", &[], &[]);
+        let zeta = state_directory(&root).join("mods").join("zeta").join("mod.json");
+        let mut config: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&zeta).expect("read")).expect("parse");
+        config["package_metadata"][0]["version"] = serde_json::json!("2.0.0");
+        write_json(&zeta, &config);
+        write_profile_row(&root, "app", true);
+        write_profile_row(&root, "alpha", false);
+        write_profile_row(&root, "zeta", true);
+
+        let requirements = collect_declared_requirements(&root, "test").expect("collect");
+        let row = requirements
+            .iter()
+            .find(|requirement| requirement.dependency == "librarymod")
+            .expect("requirement row");
+        assert_eq!(row.provider.as_deref(), Some("zeta"));
+        assert_eq!(row.provider_version.as_deref(), Some("2.0.0"), "the chosen provider's version");
+        assert_eq!(row.status, DECLARED_STATUS_SATISFIED);
         crate::test_support::remove_fixture_tree(&root);
     }
 
