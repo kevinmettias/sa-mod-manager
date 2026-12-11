@@ -270,7 +270,7 @@ mod prelude
         detect_game_version, ensure_state, evaluate_all_game_compat,
         evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
-        import_package_with_options, import_package_with_options_as,
+        ImportRequest, import_package_with_options, import_package_with_options_as,
         import_package_with_options_as_preserving_capture, preview_import,
         preview_import_operation,
         init_state, inspect_game, inspect_infrastructure, list_profiles, load_instances,

@@ -91,7 +91,13 @@ pub(crate) fn refresh_display_metadata(
             && let Some(source) = source.as_ref()
             && (!options.require_confirmed || source.confirmed)
         {
-            match fetch_hosted(&state_root, &config, source, &record, options.force)
+            match fetch_hosted(&DisplayFetch {
+                state_root: &state_root,
+                config: &config,
+                source,
+                current: &record,
+                force: options.force,
+            })
             {
                 Ok(Some(hosted)) =>
                 {
@@ -124,18 +130,45 @@ pub(crate) fn refresh_display_metadata(
     return Ok(report);
 }
 
+/// One hosted-metadata fetch: where the cache lives, the mod it describes, the
+/// confirmed source to query, the record to compare against, and whether an
+/// unchanged fingerprint should still be re-fetched.
+pub(crate) struct DisplayFetch<'a>
+{
+    pub(crate) state_root: &'a Path,
+    pub(crate) config: &'a ModConfigJson,
+    pub(crate) source: &'a ModUpdateSource,
+    pub(crate) current: &'a ModDisplayRecord,
+    pub(crate) force: bool,
+}
+
+/// A Nexus fetch the caller has already identified (for example from a Vortex
+/// download filename), with no source record to consult.
+pub(crate) struct NexusRecordFetch<'a>
+{
+    pub(crate) state_root: &'a Path,
+    pub(crate) config: &'a ModConfigJson,
+    pub(crate) domain: &'a str,
+    pub(crate) mod_id: u64,
+    pub(crate) current: &'a ModDisplayRecord,
+    pub(crate) force: bool,
+}
+
 /// Fetch and merge Nexus presentation metadata for a source the caller already
 /// identified (for example a Vortex download filename). Used by the Vortex
 /// importer; it does not write the cache itself.
 pub(crate) fn fetch_nexus_record(
-    state_root: &Path,
-    config: &ModConfigJson,
-    domain: &str,
-    mod_id: u64,
-    current: &ModDisplayRecord,
-    force: bool,
+    request: NexusRecordFetch<'_>,
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
+    let NexusRecordFetch {
+        state_root,
+        config,
+        domain,
+        mod_id,
+        current,
+        force,
+    } = request;
     let source = ModUpdateSource {
         kind: "nexus".to_string(),
         page_url: Some(format!("https://www.nexusmods.com/{domain}/mods/{mod_id}")),
@@ -143,8 +176,17 @@ pub(crate) fn fetch_nexus_record(
         nexus_mod_id: Some(mod_id),
         ..Default::default()
     };
-    let Some(hosted) =
-        fetch_nexus_display(state_root, config, &source, domain, mod_id, current, force)?
+    let Some(hosted) = fetch_nexus_display(
+        &DisplayFetch {
+            state_root,
+            config,
+            source: &source,
+            current,
+            force,
+        },
+        domain,
+        mod_id,
+    )?
     else
     {
         return Ok(None);
@@ -153,13 +195,10 @@ pub(crate) fn fetch_nexus_record(
 }
 
 fn fetch_hosted(
-    state_root: &Path,
-    config: &ModConfigJson,
-    source: &ModUpdateSource,
-    current: &ModDisplayRecord,
-    force: bool,
+    request: &DisplayFetch<'_>,
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
+    let source = request.source;
     return match source.kind.as_str()
     {
         "nexus" =>
@@ -170,32 +209,26 @@ fn fetch_hosted(
             {
                 return Ok(None);
             };
-            fetch_nexus_display(state_root, config, source, domain, mod_id, current, force)
+            fetch_nexus_display(request, domain, mod_id)
         }
-        "github" =>
-        {
-            let (Some(owner), Some(repo)) =
-                (source.github_owner.as_deref(), source.github_repo.as_deref())
-            else
-            {
-                return Ok(None);
-            };
-            fetch_github_display(source, owner, repo, current, force)
-        }
+        "github" => fetch_github_display(request),
         _ => Ok(None),
     };
 }
 
 fn fetch_nexus_display(
-    state_root: &Path,
-    config: &ModConfigJson,
-    source: &ModUpdateSource,
+    request: &DisplayFetch<'_>,
     domain: &str,
     mod_id: u64,
-    current: &ModDisplayRecord,
-    force: bool,
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
+    let DisplayFetch {
+        state_root,
+        config,
+        source,
+        current,
+        force,
+    } = *request;
     let Some(api_key) = super::credentials::nexus_api_key().value
     else
     {
@@ -286,13 +319,18 @@ fn download_picture(
 }
 
 fn fetch_github_display(
-    source: &ModUpdateSource,
-    owner: &str,
-    repo: &str,
-    current: &ModDisplayRecord,
-    force: bool,
+    request: &DisplayFetch<'_>,
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
+    let DisplayFetch {
+        source, current, force, ..
+    } = *request;
+    let (Some(owner), Some(repo)) =
+        (source.github_owner.as_deref(), source.github_repo.as_deref())
+    else
+    {
+        return Ok(None);
+    };
     // The existing resolver already returns the release name, version and page.
     // It is only called for a confirmed source or an explicit refresh.
     let resolution = super::storefront::resolve_github_package(owner, repo)?;

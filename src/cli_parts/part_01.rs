@@ -680,13 +680,13 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     let Some(operation_id) = operation_id
     else
     {
-        return import_package_with_options_as(
-            &package_path,
-            &options,
+        return import_package_with_options_as(ImportRequest {
+            package: &package_path,
+            options: &options,
             include_all_options,
             refresh_roots,
-            as_id.as_deref(),
-        );
+            as_id: as_id.as_deref(),
+        });
     };
     if refresh_roots
     {
@@ -702,13 +702,13 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         include_all_options,
     )?;
     begin_operation_execution(&options.game_root, &operation_id)?;
-    let result = import_package_with_options_as(
-        &package_path,
-        &options,
+    let result = import_package_with_options_as(ImportRequest {
+        package: &package_path,
+        options: &options,
         include_all_options,
-        false,
-        as_id.as_deref(),
-    );
+        refresh_roots: false,
+        as_id: as_id.as_deref(),
+    });
     if let Err(err) = result
     {
         let _ = finish_operation_execution(

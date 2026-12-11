@@ -188,8 +188,16 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        crate::workspace::import_package_with_options_as(&package, &options, false, false, Some("enb"))
-            .expect("import under another id");
+        crate::workspace::import_package_with_options_as(
+            crate::workspace::ImportRequest {
+                package: &package,
+                options: &options,
+                include_all_options: false,
+                refresh_roots: false,
+                as_id: Some("enb"),
+            },
+        )
+        .expect("import under another id");
 
         set_mod_option(&game_root, "enb", "AsiVersion", true).expect("select option");
 
@@ -239,8 +247,14 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        crate::workspace::import_package_with_options_as(&package, &options, false, false, Some("enb"))
-            .expect("import with a lowercase include");
+        crate::workspace::import_package_with_options_as(crate::workspace::ImportRequest {
+            package: &package,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("enb"),
+        })
+        .expect("import with a lowercase include");
         let config_path = state_directory(&game_root).join("mods").join("enb").join("mod.json");
         let installs_asi = |config: &crate::prelude::ModConfigJson| {
             return config

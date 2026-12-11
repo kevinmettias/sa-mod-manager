@@ -1046,13 +1046,13 @@ pub(crate) fn apply_update_plan(
             entry.reached_import = Some(true);
         }
         write_batch(game_root, &batch)?;
-        match import_package_with_options_as_preserving_capture(
-            &archive,
-            &options,
-            false,
-            false,
-            Some(&item.mod_id),
-        ) {
+        match import_package_with_options_as_preserving_capture(ImportRequest {
+            package: &archive,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some(&item.mod_id),
+        }) {
             Ok(()) => {
                 let version_result =
                     set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
@@ -1465,7 +1465,13 @@ mod tests
         };
         for id in ["a", "b"]
         {
-            import_package_with_options_as(&v1, &options, false, false, Some(id))
+            import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some(id),
+        })
                 .expect("import");
             set_mod_release_version(&game, id, Some("1.0"), Some("numeric"))
                 .expect("release version");
@@ -1501,7 +1507,13 @@ mod tests
         };
         for id in ["dep", "m"]
         {
-            import_package_with_options_as(&v1, &options, false, false, Some(id))
+            import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some(id),
+        })
                 .expect("import");
         }
         let profiles = state_directory(&game).join("profiles");
@@ -1606,9 +1618,21 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v1");
-        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v2,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v2");
         let captured_key = list_mod_versions(&game, "m")
             .expect("versions")
@@ -1686,9 +1710,21 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v1");
-        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v2,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v2");
         let captured_key = list_mod_versions(&game, "m")
             .expect("versions")
@@ -1771,9 +1807,21 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v1");
-        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v2,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v2");
         let captured_key = list_mod_versions(&game, "m")
             .expect("versions")
@@ -1851,9 +1899,21 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v1");
-        import_package_with_options_as(&v2, &options, false, false, Some("m"))
+        import_package_with_options_as(ImportRequest {
+            package: &v2,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        })
             .expect("import v2");
         let batch = UpdateBatch {
             version: 1,
@@ -2194,7 +2254,13 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m")).expect("import v1");
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        }).expect("import v1");
         set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).expect("set version");
         let source = ModUpdateSource {
             kind: "manual".to_string(),
@@ -2254,7 +2320,13 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options_as(&v1, &options, false, false, Some("m")).expect("import v1");
+        import_package_with_options_as(ImportRequest {
+            package: &v1,
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: Some("m"),
+        }).expect("import v1");
         set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).expect("set version");
         let source = ModUpdateSource {
             kind: "manual".to_string(),

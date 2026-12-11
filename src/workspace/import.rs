@@ -297,54 +297,45 @@ pub(crate) fn import_package_with_options(
     refresh_roots: bool,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as(
+    return import_package_with_options_as(ImportRequest {
         package,
         options,
         include_all_options,
         refresh_roots,
-        None,
-    );
+        as_id: None,
+    });
+}
+
+/// One import: the package, the command options it runs under, how option
+/// groups and install roots are treated, and an optional explicit mod id.
+pub(crate) struct ImportRequest<'a>
+{
+    pub(crate) package: &'a Path,
+    pub(crate) options: &'a CommandOptions,
+    pub(crate) include_all_options: bool,
+    pub(crate) refresh_roots: bool,
+    /// An update of an existing mod reuses its id even when the new release
+    /// archive has a different name.
+    pub(crate) as_id: Option<&'a str>,
 }
 
 /// Import with an explicit mod id: an update of an existing mod reuses its id
 /// even when the new release archive has a different name.
 pub(crate) fn import_package_with_options_as(
-    package: &Path,
-    options: &CommandOptions,
-    include_all_options: bool,
-    refresh_roots: bool,
-    as_id: Option<&str>,
+    request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(
-        package,
-        options,
-        include_all_options,
-        refresh_roots,
-        as_id,
-        true,
-    );
+    return import_package_with_options_as_inner(request, true);
 }
 
 /// Import for a caller that already captured (and durably recorded) the
 /// pre-import version. The source swap then cannot happen before the rollback
 /// identity is on disk.
 pub(crate) fn import_package_with_options_as_preserving_capture(
-    package: &Path,
-    options: &CommandOptions,
-    include_all_options: bool,
-    refresh_roots: bool,
-    as_id: Option<&str>,
+    request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(
-        package,
-        options,
-        include_all_options,
-        refresh_roots,
-        as_id,
-        false,
-    );
+    return import_package_with_options_as_inner(request, false);
 }
 
 /// Refuse an import whose derived id already belongs to a differently named
@@ -430,14 +421,17 @@ fn package_identity_name(path: &Path) -> String
 }
 
 fn import_package_with_options_as_inner(
-    package: &Path,
-    options: &CommandOptions,
-    include_all_options: bool,
-    refresh_roots: bool,
-    as_id: Option<&str>,
+    request: ImportRequest<'_>,
     capture_pre_import: bool,
 ) -> Result<(), AppError>
 {
+    let ImportRequest {
+        package,
+        options,
+        include_all_options,
+        refresh_roots,
+        as_id,
+    } = request;
     ensure_state(&options.game_root)?;
     let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
     let report = prepared.report;

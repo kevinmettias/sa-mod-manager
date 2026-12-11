@@ -570,12 +570,14 @@ fn apply_vortex_display(
         && super::credentials::nexus_api_key().value.is_some()
     {
         match super::display_fetch::fetch_nexus_record(
-            &state_root,
-            &config,
-            domain,
-            nexus_id,
-            &record,
-            true,
+            super::display_fetch::NexusRecordFetch {
+                state_root: &state_root,
+                config: &config,
+                domain,
+                mod_id: nexus_id,
+                current: &record,
+                force: true,
+            },
         )
         {
             Ok(Some(hosted)) =>

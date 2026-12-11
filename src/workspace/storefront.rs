@@ -238,11 +238,13 @@ pub(crate) fn install_storefront_package(
     // user chose for it: import without an override, so an unrelated package
     // that derives an existing mod's id is refused rather than replacing it.
     super::import::import_package_with_options_as(
-        Path::new(&entry.path),
-        &options,
-        false,
-        false,
-        None,
+        super::import::ImportRequest {
+            package: Path::new(&entry.path),
+            options: &options,
+            include_all_options: false,
+            refresh_roots: false,
+            as_id: None,
+        },
     )?;
     let mut profile_added = false;
     if let Some(profile) = profile
