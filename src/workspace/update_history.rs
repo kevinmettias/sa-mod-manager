@@ -569,22 +569,37 @@ pub(crate) fn prune_versions(
             .collect();
         for key in remove_keys
         {
-            remove_version_entry(game_root, &versions, &key, &mut index, &mut bytes)?;
+            remove_version_entry(
+                game_root,
+                VersionTarget {
+                    versions: &versions,
+                    key: &key,
+                },
+                &mut index,
+                &mut bytes,
+            )?;
             removed += 1;
         }
     }
     return Ok((removed, bytes));
 }
 
+/// The version store and key a removal targets.
+struct VersionTarget<'a>
+{
+    versions: &'a Path,
+    key: &'a str,
+}
+
 /// Trash one version directory and drop it from the index.
 fn remove_version_entry(
     game_root: &Path,
-    versions: &Path,
-    key: &str,
+    target: VersionTarget<'_>,
     index: &mut ModVersionIndex,
     bytes: &mut u64,
 ) -> Result<(), AppError>
 {
+    let VersionTarget { versions, key } = target;
     let directory = versions.join(key);
     if directory.exists()
     {
