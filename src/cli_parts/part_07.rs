@@ -2481,6 +2481,44 @@ fn handle_launch_active_command(arguments: Vec<String>) -> Result<(), AppError>
     std::process::exit(status.code().unwrap_or(1));
 }
 
+/// The parsed state an environment command's positional argument updates.
+struct EnvironmentPositional<'a>
+{
+    subcommand: &'a str,
+    profile: &'a mut Option<String>,
+    mode: &'a mut Option<String>,
+}
+
+/// Accept a positional argument for `environment`/`environment mode`.
+fn accept_environment_positional(
+    value: &str,
+    state: EnvironmentPositional<'_>,
+) -> Result<(), AppError>
+{
+    let EnvironmentPositional {
+        subcommand,
+        profile,
+        mode,
+    } = state;
+    if subcommand == "mode" && profile.is_some()
+    {
+        if mode.is_some()
+        {
+            return Err(usage_error(
+                "environment mode takes native, environment or vfs",
+            ));
+        }
+        *mode = Some(value.to_string());
+        return Ok(());
+    }
+    if profile.is_some()
+    {
+        return Err(usage_error("environment takes exactly one profile"));
+    }
+    *profile = Some(value.to_string());
+    return Ok(());
+}
+
 fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -2579,24 +2617,14 @@ fn handle_environment_command(arguments: Vec<String>) -> Result<(), AppError>
                 )));
             }
             other => {
-                if subcommand == "mode" && profile.is_some()
-                {
-                    if mode_value.is_some()
-                    {
-                        return Err(usage_error(
-                            "environment mode takes native, environment or vfs",
-                        ));
-                    }
-                    mode_value = Some(other.to_string());
-                }
-                else if profile.is_some()
-                {
-                    return Err(usage_error("environment takes exactly one profile"));
-                }
-                else
-                {
-                    profile = Some(other.to_string());
-                }
+                accept_environment_positional(
+                    &other,
+                    EnvironmentPositional {
+                        subcommand: &subcommand,
+                        profile: &mut profile,
+                        mode: &mut mode_value,
+                    },
+                )?;
             }
         }
     }

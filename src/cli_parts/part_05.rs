@@ -891,21 +891,7 @@ fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
             }
             else
             {
-                println!(
-                    "Vortex import: {} imported, {} skipped, {} failed{}",
-                    report.imported,
-                    report.skipped,
-                    report.failed,
-                    if dry_run { " (dry run)" } else { "" }
-                );
-                for entry in report.entries
-                {
-                    println!("  [{}] {} — {}", entry.status, entry.game_id, entry.display_name);
-                    if let Some(error) = entry.error.as_deref()
-                    {
-                        println!("    {error}");
-                    }
-                }
+                print_vortex_import(&report, if dry_run { " (dry run)" } else { "" });
             }
             Ok(())
         }
@@ -916,6 +902,23 @@ fn handle_vortex_command(arguments: Vec<String>) -> Result<(), AppError>
             )))
         }
     };
+}
+
+/// Print a Vortex import report for humans.
+fn print_vortex_import(report: &VortexImportReport, suffix: &str)
+{
+    println!(
+        "Vortex import: {} imported, {} skipped, {} failed{suffix}",
+        report.imported, report.skipped, report.failed
+    );
+    for entry in &report.entries
+    {
+        println!("  [{}] {} — {}", entry.status, entry.game_id, entry.display_name);
+        if let Some(error) = entry.error.as_deref()
+        {
+            println!("    {error}");
+        }
+    }
 }
 
 fn handle_mod_display_command(arguments: Vec<String>) -> Result<(), AppError>
