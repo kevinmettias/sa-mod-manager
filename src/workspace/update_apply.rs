@@ -690,15 +690,30 @@ pub(crate) struct UpdateApplyProgress
     pub(crate) total_items: usize,
 }
 
+/// One update application: which plan, any supplied archives, and how to
+/// redeploy and report.
+pub(crate) struct UpdateApplyRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) plan_id: &'a str,
+    pub(crate) archives: &'a BTreeMap<String, PathBuf>,
+    pub(crate) redeploy: bool,
+    pub(crate) stop_on_error: bool,
+    pub(crate) progress: Option<&'a dyn Fn(UpdateApplyProgress)>,
+}
+
 pub(crate) fn apply_update_plan(
-    game_root: &Path,
-    plan_id: &str,
-    archives: &BTreeMap<String, PathBuf>,
-    redeploy: bool,
-    stop_on_error: bool,
-    progress: Option<&dyn Fn(UpdateApplyProgress)>,
+    request: UpdateApplyRequest<'_>,
 ) -> Result<UpdateApplyReport, AppError>
 {
+    let UpdateApplyRequest {
+        game_root,
+        plan_id,
+        archives,
+        redeploy,
+        stop_on_error,
+        progress,
+    } = request;
     // Importing replacements mutates library sources while a deployment may be
     // reading them; hold the same run lock as a deployment/import.
     let _run_lock = acquire_run_lock(game_root)?;
@@ -1381,16 +1396,30 @@ pub(crate) fn rollback_update_batch(
     });
 }
 
-fn prune_record_dir(
-    game_root: &Path,
-    directory: &Path,
-    kind: &str,
+/// One record directory to prune and the running totals it updates.
+struct RecordPrune<'a>
+{
+    directory: &'a Path,
+    kind: &'a str,
     keep: usize,
     dry_run: bool,
-    removed: &mut usize,
-    bytes: &mut u64,
+    removed: &'a mut usize,
+    bytes: &'a mut u64,
+}
+
+fn prune_record_dir(
+    game_root: &Path,
+    prune: RecordPrune<'_>,
 ) -> Result<(), AppError>
 {
+    let RecordPrune {
+        directory,
+        kind,
+        keep,
+        dry_run,
+        removed,
+        bytes,
+    } = prune;
     let Ok(entries) = fs::read_dir(directory) else {
         return Ok(());
     };
@@ -1438,33 +1467,39 @@ pub(crate) fn prune_records(
     let mut bytes = 0u64;
     prune_record_dir(
         game_root,
-        &plans_root(game_root),
-        "update-plan",
-        keep,
-        dry_run,
-        &mut plans,
-        &mut bytes,
+        RecordPrune {
+            directory: &plans_root(game_root),
+            kind: "update-plan",
+            keep,
+            dry_run,
+            removed: &mut plans,
+            bytes: &mut bytes,
+        },
     )?;
     prune_record_dir(
         game_root,
-        &batches_root(game_root),
-        "update-batch",
-        keep,
-        dry_run,
-        &mut batches,
-        &mut bytes,
+        RecordPrune {
+            directory: &batches_root(game_root),
+            kind: "update-batch",
+            keep,
+            dry_run,
+            removed: &mut batches,
+            bytes: &mut bytes,
+        },
     )?;
     // Snapshots are keyed by batch id; retain the same number of them. Their
     // count is not reported separately, but their bytes are.
     let mut snapshots = 0usize;
     prune_record_dir(
         game_root,
-        &snapshots_root(game_root),
-        "update-snapshot",
-        keep,
-        dry_run,
-        &mut snapshots,
-        &mut bytes,
+        RecordPrune {
+            directory: &snapshots_root(game_root),
+            kind: "update-snapshot",
+            keep,
+            dry_run,
+            removed: &mut snapshots,
+            bytes: &mut bytes,
+        },
     )?;
     return Ok((plans, batches, bytes));
 }
@@ -1622,7 +1657,14 @@ mod tests
         archives.insert("dep".to_string(), root.join("missing-dep.zip"));
         archives.insert("m".to_string(), v2.clone());
         let applied =
-            apply_update_plan(&game, plan_id, &archives, false, false, None).expect("apply");
+            apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    }).expect("apply");
         let statuses: BTreeMap<&str, &str> = applied
             .batch
             .items
@@ -2062,14 +2104,14 @@ mod tests
                 }
             }
         };
-        let _ = apply_update_plan(
-            &game,
-            &plan.plan_id,
-            &archives,
-            false,
-            false,
-            Some(&callback),
-        )
+        let _ = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: Some(&callback),
+    })
         .expect("apply");
         assert!(
             *saw_pending.borrow(),
@@ -2129,14 +2171,14 @@ mod tests
         let callback = |progress: UpdateApplyProgress| {
             events.borrow_mut().push(progress);
         };
-        let _ = apply_update_plan(
-            &game,
-            &plan.plan_id,
-            &archives,
-            false,
-            false,
-            Some(&callback),
-        )
+        let _ = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: Some(&callback),
+    })
         .expect("apply");
         let events = events.into_inner();
         assert!(events
@@ -2156,7 +2198,14 @@ mod tests
         let (root, _v1, _v2) = fixture();
         let game = root.join("game");
         let held = acquire_run_lock(&game).expect("first run lock");
-        let error = apply_update_plan(&game, "unused", &BTreeMap::new(), false, false, None)
+        let error = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: "unused",
+        archives: &BTreeMap::new(),
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    })
             .expect_err("a second writer must be refused");
         assert!(
             format!("{error}").contains("another run is already in progress"),
@@ -2188,7 +2237,14 @@ mod tests
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, true, None)
+        let applied = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: true,
+        progress: None,
+    })
             .expect("apply");
         let failed = applied
             .batch
@@ -2228,7 +2284,14 @@ mod tests
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+        let applied = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    })
             .expect("apply");
         assert_eq!(applied.batch.items.len(), SAMPLE_ITEM_COUNT);
         assert!(applied
@@ -2271,7 +2334,14 @@ mod tests
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+        let applied = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    })
             .expect("apply");
 
         let rolled = rollback_update_batch(&game, &applied.batch.batch_id, false).expect("rollback");
@@ -2384,7 +2454,14 @@ mod tests
     }).expect("plan");
         let mut archives = BTreeMap::new();
         archives.insert("m".to_string(), v2.clone());
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+        let applied = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    })
             .expect("apply");
         let key = applied.batch.items[0].captured_key.clone().expect("captured key");
         let library = state_directory(&game).join("library").join("m");
@@ -2474,7 +2551,14 @@ mod tests
         );
         let mut archives = BTreeMap::new();
         archives.insert("m".to_string(), v2.clone());
-        let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
+        let applied = apply_update_plan(UpdateApplyRequest {
+        game_root: &game,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: false,
+        stop_on_error: false,
+        progress: None,
+    })
             .expect("apply");
         assert_eq!(applied.batch.status, "applied");
         assert!(

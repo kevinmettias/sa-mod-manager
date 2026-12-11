@@ -160,7 +160,7 @@ mod prelude
         CowBuildOptions, CowBuildProgress, build_environment, build_environment_with_options,
         build_environment_with_progress, rebuild_environment_with_options,
         rebuild_environment_with_progress,
-        build_update_plan, UpdatePlanRequest, check_updates, check_updates_in_profile,
+        build_update_plan, UpdatePlanRequest, UpdateApplyRequest, check_updates, check_updates_in_profile,
         check_updates_matching, clear_nexus_api_key, collect_overwrite_states,
         confirm_mod_update_source, delete_environment,
         detect_update_sources, environment_status, launch_environment, list_mod_versions,

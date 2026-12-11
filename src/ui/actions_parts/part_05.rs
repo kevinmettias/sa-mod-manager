@@ -783,14 +783,14 @@ impl SanAndreasModUi
                     *slot = Some(update);
                 }
             };
-            TaskResult::UpdateApply(apply_update_plan(
-                &game_root,
-                &plan_id,
-                &BTreeMap::new(),
-                true,
-                crate::settings::update_stop_on_error(),
-                Some(&callback),
-            ))
+            TaskResult::UpdateApply(apply_update_plan(UpdateApplyRequest {
+                game_root: &game_root,
+                plan_id: &plan_id,
+                archives: &BTreeMap::new(),
+                redeploy: true,
+                stop_on_error: crate::settings::update_stop_on_error(),
+                progress: Some(&callback),
+            }))
         });
     }
 

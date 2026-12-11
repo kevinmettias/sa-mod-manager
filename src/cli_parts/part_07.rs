@@ -1830,14 +1830,14 @@ fn handle_update_all_command(arguments: Vec<String>) -> Result<(), AppError>
     let archives = parse_archives(&archive_values)?;
     crate::reporting::set_quiet(json);
     let printer = update_progress_printer(json);
-    let report = apply_update_plan(
-        &game_root,
-        &plan.plan_id,
-        &archives,
-        true,
+    let report = apply_update_plan(UpdateApplyRequest {
+        game_root: &game_root,
+        plan_id: &plan.plan_id,
+        archives: &archives,
+        redeploy: true,
         stop_on_error,
-        Some(&printer),
-    )?;
+        progress: Some(&printer),
+    })?;
     if json
     {
         print_json_report(&report)?;
@@ -1989,14 +1989,14 @@ fn handle_update_apply_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     crate::reporting::set_quiet(json);
     let printer = update_progress_printer(json);
-    let result = apply_update_plan(
-        &game_root,
-        &plan_id,
-        &archives,
+    let result = apply_update_plan(UpdateApplyRequest {
+        game_root: &game_root,
+        plan_id: &plan_id,
+        archives: &archives,
         redeploy,
         stop_on_error,
-        Some(&printer),
-    );
+        progress: Some(&printer),
+    });
     let report = match result
     {
         Ok(report) => report,
