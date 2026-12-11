@@ -437,6 +437,69 @@ mod tests
     }
 
     #[test]
+    #[cfg(windows)]
+    fn a_registered_emulator_is_started_with_the_validated_state()
+    {
+        use std::time::{Duration, Instant};
+
+        let root = fixture("spawn");
+        let executable = env::var_os("ComSpec")
+            .expect("the command interpreter is present")
+            .to_string_lossy()
+            .to_string();
+        let marker = root.join("launched.txt");
+        register_emulator(
+            &root,
+            EmulatorProfile {
+                id: "pcsx2".to_string(),
+                core_id: "pcsx2".to_string(),
+                executable,
+                arguments: vec![
+                    "/C".to_string(),
+                    format!("echo {{state}}>{}", marker.display()),
+                ],
+                notes: Vec::new(),
+            },
+        )
+        .expect("register");
+        let state = root.join("slot.p2s");
+        let file = fs::File::create(&state).expect("create state");
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("PCSX2 Savestate Version.id", options)
+            .expect("marker");
+        zip.write_all(b"2.0").expect("marker body");
+        zip.start_file("eeMemory.bin", options).expect("memory");
+        zip.write_all(b"memory").expect("memory body");
+        zip.finish().expect("finish state");
+
+        let report = launch_emulator_state(&root, &state, None, false).expect("spawn the emulator");
+
+        assert!(!report.dry_run);
+        assert!(report.pid.is_some(), "a spawned emulator has a process id");
+        assert!(report.state_loaded, "the state path was passed");
+        assert!(
+            !report.state_sha256.is_empty(),
+            "the launch records the state identity"
+        );
+        let session = PathBuf::from(report.session.expect("the launch record was written"));
+        assert!(session.is_file(), "the emulator session record exists");
+        let session_text = fs::read_to_string(&session).expect("read the session record");
+        assert!(session_text.contains(&report.state_sha256));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !marker.exists() && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let landed = fs::read_to_string(&marker).expect("the started process received the state argument");
+        assert!(
+            landed.to_ascii_lowercase().contains("slot.p2s"),
+            "the process was started with the validated state: {landed}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn opaque_states_are_refused()
     {
         let root = fixture("opaque");
