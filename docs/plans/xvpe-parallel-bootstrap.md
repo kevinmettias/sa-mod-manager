@@ -38,13 +38,19 @@ XVPE now has these pushed increments:
 - `crates/mechanisms/storage/xvpe-archive-path` holds the archive
   extraction-path preflight: traversal and absolute names refused, Windows
   device names/trailing dots/colons refused, and case-colliding entries refused
-  before anything is extracted. Archive listing and extraction remain.
+  before anything is extracted.
+- `crates/mechanisms/storage/xvpe-archive` and
+  `crates/backends/archive/xvpe-archive-backend-zip` list a zip's entries and
+  read one entry under a caller-supplied cap, reporting names unchanged so the
+  path preflight sees exactly what the archive holds. `pack.mcmeta` and
+  extraction-to-disk remain.
 
-The latest XVPE commit is `6236db19afc8960b21a08b7c23dd905277162d2c`. `cargo
+The latest XVPE commit is `7bbd635699aaee014bc4e562ee30fc16787c89b8`. `cargo
 test -p xvpe-game-adapter -p xvpe-mod-manager -p xvpe-record-journal
--p xvpe-package-import -p xvpe-archive-path` (48 tests) and the matching clippy
-gate pass; the `xvpe-file-system` family tests and its clippy gate pass as
-well. No pin or dependency edge exists in this repository yet.
+-p xvpe-package-import -p xvpe-archive-path -p xvpe-archive
+-p xvpe-archive-backend-zip` (55 tests) and the matching clippy gate pass; the
+`xvpe-file-system` family tests and its clippy gate pass as well. No pin or
+dependency edge exists in this repository yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
