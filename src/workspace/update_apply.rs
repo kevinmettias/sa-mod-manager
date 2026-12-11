@@ -878,7 +878,7 @@ struct AppliedImport<'a>
 
 fn record_applied_import(import: AppliedImport<'_>) -> Result<(), AppError>
 {
-    let AppliedImport { game_root, mut batch, item, rollback_key, applied } = import;
+    let AppliedImport { game_root, batch, item, rollback_key, applied } = import;
         let version_result =
             set_mod_release_version(game_root, &item.mod_id, Some(&item.to_version), None);
         let status = if version_result.is_ok()
