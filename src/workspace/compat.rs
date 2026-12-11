@@ -2400,22 +2400,60 @@ fn layered_overlay_conflicts(targets: &BTreeSet<String>) -> Vec<String>
     return conflicts;
 }
 
+/// Whether a rule applies to the enabled `ids`. Each `when` token names a
+/// different mod (one mod matching two tokens is one mod, not the pair the
+/// rule is about), and `unless` asks about another mod: the mods the rule is
+/// about cannot satisfy it themselves, as `proper_fixes_for_rosa_evolved`
+/// would satisfy `unless: rosa_evolved`. The rule applies when some
+/// assignment of distinct mods to its `when` tokens leaves no other mod
+/// matching an `unless` token.
 fn rule_matches(rule: &super::rules::CompatRule, ids: &BTreeSet<String>) -> bool
 {
     if rule.when.is_empty()
     {
         return false;
     }
-    let all_when = rule.when.iter().all(|token| {
-        ids.iter().any(|id| id_matches(id, token))
+    let ids: Vec<&String> = ids.iter().collect();
+    let unless_satisfied_by_another = |assigned: &[usize]| {
+        return rule.unless.iter().any(|token| {
+            ids.iter()
+                .enumerate()
+                .any(|(index, id)| !assigned.contains(&index) && id_matches(id, token))
+        });
+    };
+    return some_distinct_assignment(&rule.when, &ids, &mut Vec::new(), &|assigned| {
+        !unless_satisfied_by_another(assigned)
     });
-    if !all_when
+}
+
+/// Whether distinct entries of `ids` can be assigned to every token (in
+/// order) such that `accept` holds for the assignment. Rules have a couple of
+/// tokens, so a small backtracking search suffices.
+fn some_distinct_assignment(
+    tokens: &[String],
+    ids: &[&String],
+    assigned: &mut Vec<usize>,
+    accept: &dyn Fn(&[usize]) -> bool,
+) -> bool
+{
+    let Some((token, rest)) = tokens.split_first() else {
+        return accept(assigned);
+    };
+    for (index, id) in ids.iter().enumerate()
     {
-        return false;
+        if assigned.contains(&index) || !id_matches(id, token)
+        {
+            continue;
+        }
+        assigned.push(index);
+        let found = some_distinct_assignment(rest, ids, assigned, accept);
+        assigned.pop();
+        if found
+        {
+            return true;
+        }
     }
-    return !rule.unless.iter().any(|token| {
-        ids.iter().any(|id| id_matches(id, token))
-    });
+    return false;
 }
 
 /// Rule evidence plus the enabled mod ids the rule matched. A blocker that
@@ -3392,6 +3430,47 @@ mod tests
             .iter()
             .all(|finding| finding.rule != "immersive-weapons-rosa-weapon-dat"));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_rule_is_about_distinct_mods_and_unless_means_another_mod()
+    {
+        // `when: [A, B]` was satisfied by one mod matching both tokens, and
+        // the mods a rule is about counted toward its `unless`. The bundled
+        // `proper-fixes-rosa-without-rosa` (unless `rosa_evolved`) could then
+        // never fire, since the Proper Fixes variant's own id contains it, and
+        // `priority-proper-fixes-above-rosa` matched Proper Fixes alone.
+        let rule = |when: &[&str], unless: &[&str]| -> super::super::rules::CompatRule {
+            return serde_json::from_value(serde_json::json!({
+                "id": "t", "kind": "warning", "when": when, "unless": unless,
+                "severity": "warning", "message": "m"
+            }))
+            .expect("rule");
+        };
+        let ids = |values: &[&str]| -> BTreeSet<String> {
+            return values.iter().map(|value| value.to_string()).collect();
+        };
+        let without_rosa = rule(&["proper_fixes_for_rosa_evolved"], &["rosa_evolved"]);
+        assert!(
+            rule_matches(&without_rosa, &ids(&["proper_fixes_for_rosa_evolved"])),
+            "the variant alone fires: its own id does not count as RoSA"
+        );
+        assert!(
+            !rule_matches(
+                &without_rosa,
+                &ids(&["proper_fixes_for_rosa_evolved", "rosa_evolved_june"])
+            ),
+            "another mod matching `unless` suppresses it"
+        );
+        let pair = rule(&["proper_fixes_for_rosa_evolved", "rosa_evolved"], &[]);
+        assert!(
+            !rule_matches(&pair, &ids(&["proper_fixes_for_rosa_evolved"])),
+            "one mod is not the pair the rule is about"
+        );
+        assert!(rule_matches(
+            &pair,
+            &ids(&["proper_fixes_for_rosa_evolved", "rosa_evolved_june"])
+        ));
     }
 
     #[test]
