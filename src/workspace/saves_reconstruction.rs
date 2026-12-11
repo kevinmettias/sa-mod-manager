@@ -3,7 +3,7 @@ use crate::prelude::{
     GameAdapterId, collect_files_recursive, copy_file_atomic, fs, read_capped, scan_saves_for_adapter,
     sha256_file, state_directory, unix_now, Write,
 };
-use crate::workspace::saves::{SaveSnapshot, snapshot_saves_keeping};
+use crate::workspace::saves::{SaveSnapshot, SnapshotRequest, snapshot_saves_keeping};
 
 /// A recorded save→run provenance match.
 #[derive(Clone, Debug, Serialize)]
@@ -336,13 +336,13 @@ pub(crate) fn restore_save_snapshot(
 
     // Keep a safety copy of whatever is live right now before overwriting it.
     // Its retention prune must not remove the snapshot being restored.
-    let safety = snapshot_saves_keeping(
+    let safety = snapshot_saves_keeping(SnapshotRequest {
         game_root,
-        &snapshot.profile,
+        profile_name: &snapshot.profile,
         policy,
-        "pre-restore",
-        Some(&directory),
-    )
+        reason: "pre-restore",
+        keep: Some(&directory),
+    })
     .map_err(|err| err.context("create the pre-restore safety snapshot"))?
     .map(|snapshot| snapshot.id);
     // Record the intent before the first byte is copied: if the restore is

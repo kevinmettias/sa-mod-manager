@@ -170,7 +170,7 @@ mod prelude
         CaptureOptions, CaptureRequest, SaveSetDiff, SaveSetIndex,
         ImportSaveRevision,
         default_vault_name, ensure_environment_vault,
-        RuntimeHookConfig, ingest_runtime_response, request_runtime_capture,
+        RuntimeHookConfig, RuntimeCaptureSpec, ingest_runtime_response, request_runtime_capture,
         run_runtime_hook, runtime_bridge_status,
         acquire_github_package, acquire_nexus_package, browse_package_source,
         fetch_github_asset, fetch_nexus_asset, install_storefront_package,

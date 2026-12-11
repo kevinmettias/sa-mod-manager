@@ -2372,13 +2372,13 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
                     "saves runtime request needs one save-set name",
                 ));
             }
-            let report = request_runtime_capture(
-                &game_root,
-                &profile,
-                &positional[0],
-                &reason,
+            let report = request_runtime_capture(RuntimeCaptureSpec {
+                game_root: &game_root,
+                profile: &profile,
+                save_set: &positional[0],
+                reason: &reason,
                 make_active,
-            )?;
+            })?;
             if json
             {
                 print_json_report(&report)?;

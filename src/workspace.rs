@@ -341,7 +341,7 @@ pub(crate) use profiles::{
     set_profile_root_target, show_profile_json, write_profile_json, write_profile_json_file,
 };
 pub(crate) use runtime_bridge::{
-    RuntimeHookConfig, ingest_runtime_response, request_runtime_capture,
+    RuntimeHookConfig, RuntimeCaptureSpec, ingest_runtime_response, request_runtime_capture,
     run_runtime_hook, runtime_bridge_status,
 };
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};

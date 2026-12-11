@@ -651,20 +651,40 @@ pub(crate) fn snapshot_saves(
     reason: &str,
 ) -> Result<Option<SaveSnapshot>, AppError>
 {
-    return snapshot_saves_keeping(game_root, profile_name, policy, reason, None);
+    return snapshot_saves_keeping(SnapshotRequest {
+        game_root,
+        profile_name,
+        policy,
+        reason,
+        keep: None,
+    });
 }
 
 /// [`snapshot_saves`], with `keep` naming a snapshot directory the retention
 /// prune that follows must not remove: a restore reads from it after taking its
 /// pre-restore safety snapshot.
+/// One save snapshot request: the install and profile it belongs to, the
+/// resolved policy, why it is taken, and a directory retention must keep.
+pub(crate) struct SnapshotRequest<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile_name: &'a str,
+    pub(crate) policy: &'a ResolvedSavePolicy,
+    pub(crate) reason: &'a str,
+    pub(crate) keep: Option<&'a Path>,
+}
+
 pub(crate) fn snapshot_saves_keeping(
-    game_root: &Path,
-    profile_name: &str,
-    policy: &ResolvedSavePolicy,
-    reason: &str,
-    keep: Option<&Path>,
+    request: SnapshotRequest<'_>,
 ) -> Result<Option<SaveSnapshot>, AppError>
 {
+    let SnapshotRequest {
+        game_root,
+        profile_name,
+        policy,
+        reason,
+        keep,
+    } = request;
     if policy.mode == SaveBackupMode::Off
     {
         return Ok(None);

@@ -242,14 +242,28 @@ pub(crate) struct RuntimeCaptureRequestReport
 
 /// Ask an active bridge to capture the live save state into a manager-owned
 /// staging directory.
+/// One runtime-capture request: which install and profile, which save set,
+/// why, and whether the captured revision becomes active.
+pub(crate) struct RuntimeCaptureSpec<'a>
+{
+    pub(crate) game_root: &'a Path,
+    pub(crate) profile: &'a str,
+    pub(crate) save_set: &'a str,
+    pub(crate) reason: &'a str,
+    pub(crate) make_active: bool,
+}
+
 pub(crate) fn request_runtime_capture(
-    game_root: &Path,
-    profile: &str,
-    save_set: &str,
-    reason: &str,
-    make_active: bool,
+    request: RuntimeCaptureSpec<'_>,
 ) -> Result<RuntimeCaptureRequestReport, AppError>
 {
+    let RuntimeCaptureSpec {
+        game_root,
+        profile,
+        save_set,
+        reason,
+        make_active,
+    } = request;
     let status = runtime_bridge_status(game_root, Some(profile));
     if !status.active
     {
@@ -705,7 +719,13 @@ mod tests
             status.notes
         );
         assert!(
-            request_runtime_capture(&root, "p", "main", "test", false).is_err()
+            request_runtime_capture(RuntimeCaptureSpec {
+            game_root: &root,
+            profile: "p",
+            save_set: "main",
+            reason: "test",
+            make_active: false,
+        }).is_err()
         );
 
         write_bridge(
@@ -716,7 +736,13 @@ mod tests
         let status = runtime_bridge_status(&root, Some("p"));
         assert!(status.stale && !status.active);
         assert!(
-            request_runtime_capture(&root, "p", "main", "test", false).is_err()
+            request_runtime_capture(RuntimeCaptureSpec {
+            game_root: &root,
+            profile: "p",
+            save_set: "main",
+            reason: "test",
+            make_active: false,
+        }).is_err()
         );
 
         // Unknown process identity fails closed even with a fresh heartbeat.
@@ -764,7 +790,13 @@ mod tests
             path: &live,
         }];
         create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("set");
-        let request = request_runtime_capture(&root, "p", "main", "hook test", false)
+        let request = request_runtime_capture(RuntimeCaptureSpec {
+            game_root: &root,
+            profile: "p",
+            save_set: "main",
+            reason: "hook test",
+            make_active: false,
+        })
             .expect("request");
         run_runtime_hook(RuntimeHookConfig {
             game_root: root.clone(),
@@ -809,7 +841,13 @@ mod tests
         create_save_set(&root, "main", None, NewSaveSetSource::Live(&roots)).expect("set");
 
         let report =
-            request_runtime_capture(&root, "p", "main", "after mission", true)
+            request_runtime_capture(RuntimeCaptureSpec {
+            game_root: &root,
+            profile: "p",
+            save_set: "main",
+            reason: "after mission",
+            make_active: true,
+        })
                 .expect("request");
         let staging = PathBuf::from(&report.request.artifact_root);
         fs::write(
@@ -852,7 +890,13 @@ mod tests
 
         // A response may not redirect the manager to an arbitrary directory.
         let report =
-            request_runtime_capture(&root, "p", "main", "again", false)
+            request_runtime_capture(RuntimeCaptureSpec {
+            game_root: &root,
+            profile: "p",
+            save_set: "main",
+            reason: "again",
+            make_active: false,
+        })
                 .expect("request");
         fs::create_dir_all(root.join("elsewhere")).expect("elsewhere");
         let response = serde_json::json!({
