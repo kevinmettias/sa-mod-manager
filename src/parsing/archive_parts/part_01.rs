@@ -450,10 +450,16 @@ fn validate_archive_entry_paths<'a>(
                 package.display()
             )));
         }
+        // The file the entry lands on: `.` and empty components are dropped
+        // (`./b.txt` and `a//b.txt` are `b.txt` and `a/b.txt`), and case is
+        // folded beyond ASCII, as NTFS folds `Ä`/`ä` and Cyrillic letters.
         let key = name
             .replace('\\', "/")
-            .trim_end_matches('/')
-            .to_ascii_lowercase();
+            .split('/')
+            .filter(|component| !component.is_empty() && *component != ".")
+            .collect::<Vec<_>>()
+            .join("/")
+            .to_lowercase();
         if key.is_empty()
         {
             continue;

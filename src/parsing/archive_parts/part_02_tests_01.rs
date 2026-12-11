@@ -29,6 +29,32 @@
     }
 
     #[test]
+    fn entries_that_reach_the_same_file_by_another_spelling_are_refused()
+    {
+        // `./b.txt` and `b.txt`, `a//b.txt` and `a/b.txt`, and `Ä.txt` and
+        // `ä.txt` are one file on NTFS. Parallel workers extracting both
+        // would truncate and write it through separate handles, leaving a mix
+        // of the two that import then records as authoritative.
+        let root = test_root("respelled_names");
+        for (index, pair) in [
+            [("./b.txt", "one"), ("b.txt", "two")],
+            [("a//b.txt", "one"), ("a/b.txt", "two")],
+            [("Ä.txt", "one"), ("ä.txt", "two")],
+        ]
+        .iter()
+        .enumerate()
+        {
+            let package = root.join(format!("pair-{index}.zip"));
+            write_zip_package(&package, pair);
+            let err = extract_archive_to_directory(&package, &root.join(format!("out-{index}")))
+                .expect_err("two spellings of one file are refused")
+                .to_string();
+            assert!(err.contains("case-colliding"), "{pair:?}: {err}");
+        }
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn zip_archives_are_listed_read_and_extracted_without_external_tools()
     {
         let root = test_root("native_zip");
