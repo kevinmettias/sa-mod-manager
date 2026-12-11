@@ -1,3 +1,9 @@
+/// Fixed field widths and list bounds for the Health page.
+const MAX_KEPT_VERSIONS: usize = 50;
+const HEALTH_LIST_LIMIT: usize = 20;
+const SESSION_LIST_LIMIT: usize = 8;
+/// One week, in minutes.
+const MAX_UPDATE_INTERVAL_MINUTES: u64 = 7 * 24 * 60;
 
 /// Trash batches listed in the Health tab before the list is truncated.
 const TRASH_VISIBLE_BATCHES: usize = 20;
@@ -177,7 +183,7 @@ impl SanAndreasModUi
                 ui.add(
                     egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
                         .hint_text("target, e.g. modloader/MyMod")
-                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
+                        .desired_width(WIDE_FIELD_WIDTH),
                 );
                 if ui
                     .button("Link folder…")
@@ -249,7 +255,7 @@ impl SanAndreasModUi
         ui.collapsing("Update retention", |ui| {
             ui.horizontal(|ui| {
                 ui.label("Keep versions per mod");
-                ui.add(egui::DragValue::new(&mut self.update.keep_versions).range(0..=50));
+                ui.add(egui::DragValue::new(&mut self.update.keep_versions).range(0..=MAX_KEPT_VERSIONS));
                 if ui
                     .button("Check")
                     .on_hover_text("Report what would be pruned; writes nothing")
@@ -448,7 +454,7 @@ impl SanAndreasModUi
                 return;
             }
             let mut restore: Option<String> = None;
-            for backup in self.state_backups.iter().take(20)
+            for backup in self.state_backups.iter().take(HEALTH_LIST_LIMIT)
             {
                 ui.horizontal(|ui| {
                     let selected = self.state_backup_selected == backup.id;
@@ -572,7 +578,7 @@ impl SanAndreasModUi
                 ui.add(
                     egui::TextEdit::singleline(&mut self.inputs.save.new_set)
                         .hint_text("new save set")
-                        .desired_width(160.0), // literal: allow UI tuning threshold is local to this control
+                        .desired_width(MEDIUM_FIELD_WIDTH),
                 );
                 if ui
                     .button("Create from live")
@@ -654,12 +660,12 @@ impl SanAndreasModUi
                     ui.add(
                         egui::TextEdit::singleline(&mut self.inputs.artifact_provider)
                             .hint_text("provider")
-                            .desired_width(90.0), // literal: allow UI tuning threshold is local to this control
+                            .desired_width(COMPACT_FIELD_WIDTH),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.inputs.artifact_format)
                             .hint_text("format")
-                            .desired_width(90.0), // literal: allow UI tuning threshold is local to this control
+                            .desired_width(COMPACT_FIELD_WIDTH),
                     );
                     if ui
                         .button("Import snapshot…")
@@ -846,7 +852,7 @@ impl SanAndreasModUi
                     recover = true;
                 }
             }
-            for session in sessions.iter().take(8)
+            for session in sessions.iter().take(SESSION_LIST_LIMIT)
             {
                 ui.weak(format!(
                     "{}  set={}  state={}{}{}",
@@ -1023,7 +1029,7 @@ impl SanAndreasModUi
             if ui
                 .add(
                     egui::DragValue::new(&mut self.update.interval_minutes)
-                        .range(0..=10080) // literal: allow UI tuning threshold is local to this control
+                        .range(0..=MAX_UPDATE_INTERVAL_MINUTES)
                         .suffix(" min between automatic checks"),
                 )
                 .changed()
@@ -1071,7 +1077,7 @@ impl SanAndreasModUi
                     egui::TextEdit::singleline(&mut self.nexus_key_input)
                         .password(true)
                         .hint_text("Nexus API key")
-                        .desired_width(220.0), // literal: allow UI tuning threshold is local to this control
+                        .desired_width(WIDE_FIELD_WIDTH),
                 );
                 if ui.button("Save key").clicked()
                 {
@@ -1092,7 +1098,7 @@ impl SanAndreasModUi
                 .default_open(false)
                 .show(ui, |ui| {
                     let mut rollback: Option<String> = None;
-                    for batch in self.update.batches.iter().take(20)
+                    for batch in self.update.batches.iter().take(HEALTH_LIST_LIMIT)
                     {
                         ui.horizontal(|ui| {
                             ui.monospace(batch.batch_id.as_str());
