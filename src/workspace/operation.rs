@@ -1614,6 +1614,7 @@ pub(crate) fn record_operation_verification(
 mod tests
 {
     use super::*;
+    use crate::workspace::update_check::DownloadInfo;
 
     fn fixture() -> PathBuf
     {
