@@ -1308,6 +1308,104 @@ screenshot: SS.png
             .expect("the test fixture is created before this assertion reads it");
     }
 
+    /// Each operation as source -> target (files), for assertion messages.
+    fn describe(plan: &InstallPlan) -> Vec<String>
+    {
+        return plan
+            .operations
+            .iter()
+            .map(|operation| format!("{} -> {} ({})", operation.source_root, operation.target_root.display(), operation.file_count))
+            .collect();
+    }
+
+    fn plan_without_includes(report: &PackageReport, root: &Path) -> InstallPlan
+    {
+        let options = CommandOptions {
+            game_root: root.to_path_buf(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        return build_install_plan(report, &options);
+    }
+
+    #[test]
+    fn a_package_root_payload_leaves_an_unselected_option_out()
+    {
+        // A payload rooted at the package itself (`.`) never counted any
+        // option as inside it, so one operation copied the whole tree: the
+        // plan listed `Extras` as skipped and installed it anyway.
+        let root = test_root("root_payload_option");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("cars.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("data/handling.cfg", "base"),
+                ("models/car.dff", "model"),
+                ("Extras/data/handling.cfg", "extra"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze");
+        assert!(
+            report.option_groups.iter().any(|group| group == "Extras"),
+            "options: {:?}",
+            report.option_groups
+        );
+
+        let plan = plan_without_includes(&report, &root);
+
+        let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
+        assert_eq!(planned, 2, "{:#?}", describe(&plan));
+        let data = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.eq_ignore_ascii_case("data"))
+            .unwrap_or_else(|| panic!("data is its own root: {:#?}", describe(&plan)));
+        assert!(
+            data.target_root.ends_with("data"),
+            "data keeps its folder: {}",
+            data.target_root.display()
+        );
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_folder_split_off_around_an_option_keeps_its_own_folder()
+    {
+        // With an option beside it, a payload is split into its children, and
+        // every child folder was sent to the payload's own target: the files
+        // of `MyScript/MyScript/` landed directly in CLEO, not in CLEO/MyScript.
+        let root = test_root("split_child_folder");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("myscript.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("MyScript/MyScript.cs", "script"),
+                ("MyScript/MyScript/data.dat", "data"),
+                ("MyScript/Settings/hard.ini", "[x]"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze");
+
+        let plan = plan_without_includes(&report, &root);
+
+        let child = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript"))
+            .unwrap_or_else(|| panic!("the child folder is a root: {:#?} {:?}", describe(&plan), report.option_groups));
+        let script = plan
+            .operations
+            .iter()
+            .find(|operation| operation.source_root.eq_ignore_ascii_case("MyScript/MyScript.cs"))
+            .unwrap_or_else(|| panic!("the script is a root: {:#?}", describe(&plan)));
+        assert_eq!(child.target_root, script.target_root.join("MyScript"));
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
     #[test]
     fn hd_and_sd_versions_are_options()
     {

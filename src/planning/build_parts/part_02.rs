@@ -182,8 +182,15 @@ fn push_plan_operation(
             {
                 continue;
             }
-            let (child_kind, child_target) =
-                decomposed_destination(&child, target_kind, &target_root, context);
+            let (child_kind, child_target) = decomposed_destination(
+                DecomposedChild {
+                    child: &child,
+                    source: &source,
+                },
+                target_kind,
+                &target_root,
+                context,
+            );
             let optional_child = context.report.conditional_sources.iter().any(|source| {
                 normalize_path(source).eq_ignore_ascii_case(&child)
             });
@@ -216,14 +223,22 @@ fn push_plan_operation(
 }
 
 
+/// Whether a source is the package itself (`.`), which holds every path.
+fn is_package_root(source: &str) -> bool
+{
+    let source = normalize_path(source);
+    return source.is_empty() || source == ".";
+}
+
 fn option_paths_under(option_groups: &[String], source: &str) -> Vec<String>
 {
+    let root = is_package_root(source);
     let source = normalize_path(source).to_ascii_lowercase();
     let prefix = format!("{source}/");
     return option_groups
         .iter()
         .map(|option| normalize_path(option).to_ascii_lowercase())
-        .filter(|option| option.starts_with(&prefix))
+        .filter(|option| root || option.starts_with(&prefix))
         .collect();
 }
 
@@ -256,12 +271,14 @@ fn decomposed_option_sources(
 ) -> Vec<String>
 {
     let options = option_paths_under(option_groups, source);
+    let root = is_package_root(source);
     let source = normalize_path(source);
     if options.is_empty()
     {
         return vec![source];
     }
-    let source_parts: Vec<&str> = source.split('/').collect();
+    // The package root's children are its top-level entries.
+    let source_parts: Vec<&str> = if root { Vec::new() } else { source.split('/').collect() };
     let mut children: BTreeSet<String> = BTreeSet::new();
     let mut direct_files: BTreeSet<String> = BTreeSet::new();
     for entry in report.entries.iter()
@@ -334,16 +351,27 @@ fn decomposed_option_sources(
 }
 
 
-/// A decomposed child inside a literal `modloader/<name>/` tree keeps its
-/// structure under the package loader root; other children keep the parent
-/// destination.
+/// One root split off a payload (`source`) that holds option folders.
+struct DecomposedChild<'a>
+{
+    child: &'a str,
+    source: &'a str,
+}
+
+/// Where a root split off a payload installs. A child inside a literal
+/// `modloader/<name>/` tree keeps its structure under the package loader root.
+/// A selected option folder's contents land in the payload's own target (an
+/// option replaces what the payload would put there). Any other child lands
+/// where the whole payload would have put it: a subfolder at its own path
+/// below the payload's target, a file in the folder that holds it.
 fn decomposed_destination(
-    child: &str,
+    split: DecomposedChild<'_>,
     fallback_kind: TargetKind,
     fallback_target: &Path,
     context: &PlanBuildContext<'_>,
 ) -> (TargetKind, PathBuf)
 {
+    let child = split.child;
     if is_runtime_layer_file(Path::new(child))
     {
         return (TargetKind::Bootstrap, context.options.game_root.clone());
@@ -351,7 +379,38 @@ fn decomposed_destination(
     let parts: Vec<&str> = child.split('/').collect();
     let Some(index) = parts.iter().position(|part| part.eq_ignore_ascii_case("modloader")) else
     {
-        return (fallback_kind, fallback_target.to_path_buf());
+        let relative = path_below_source(child, split.source);
+        let is_file = context
+            .report
+            .entries
+            .iter()
+            .any(|entry| !entry.is_dir && normalize_path(&entry.path).eq_ignore_ascii_case(child));
+        let is_option = context
+            .report
+            .option_groups
+            .iter()
+            .any(|option| normalize_path(option).eq_ignore_ascii_case(child));
+        let kept = if is_option
+        {
+            ""
+        }
+        else if is_file
+        {
+            relative.rsplit_once('/').map(|(folder, _)| folder).unwrap_or("")
+        }
+        else
+        {
+            relative.as_str()
+        };
+        let target = if kept.is_empty()
+        {
+            fallback_target.to_path_buf()
+        }
+        else
+        {
+            fallback_target.join(kept)
+        };
+        return (fallback_kind, target);
     };
     let rest = parts[index + 2..].join("/");
     let loader = target_root_for(
@@ -366,6 +425,24 @@ fn decomposed_destination(
     };
     let kind = honest_target_kind(TargetKind::ModLoader, &target, &context.options.game_root);
     return (kind, target);
+}
+
+/// `child`'s path below `source` (the whole path below the package root).
+fn path_below_source(child: &str, source: &str) -> String
+{
+    let child = normalize_path(child);
+    if is_package_root(source)
+    {
+        return child;
+    }
+    let source = normalize_path(source);
+    return match child.get(..source.len())
+    {
+        Some(head) if head.eq_ignore_ascii_case(&source) => {
+            child[source.len()..].trim_start_matches('/').to_string()
+        }
+        _ => child,
+    };
 }
 
 /// Whether `small` is a selected option variant of `large`: it ships a strict
