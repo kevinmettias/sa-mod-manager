@@ -497,15 +497,26 @@ fn should_link(relative: &Path, bytes: u64) -> bool
     );
 }
 
+/// Whether a base file may be hardlinked, hash-checked, or block-cloned.
+struct PlacementOptions
+{
+    hardlink: bool,
+    hash_links: bool,
+    clone: bool,
+}
+
 fn place_base_file(
     source: &Path,
     destination: &Path,
     relative: &Path,
-    hardlink: bool,
-    hash_links: bool,
-    clone: bool,
+    options: PlacementOptions,
 ) -> Result<(&'static str, u64, Option<String>), AppError>
 {
+    let PlacementOptions {
+        hardlink,
+        hash_links,
+        clone,
+    } = options;
     if let Some(parent) = destination.parent()
     {
         fs::create_dir_all(parent)
@@ -619,14 +630,25 @@ fn force_default_profile(text: &str) -> String
 /// them to the game. A patched file is written through a staging file, never
 /// in place through a link into the install, and becomes an overlay entry the
 /// launch check verifies.
+/// The environment being built: its staging root and the profile it mirrors.
+struct EnvironmentBuild<'a>
+{
+    root: &'a Path,
+    game_root: &'a Path,
+    profile_name: &'a str,
+}
+
 fn apply_environment_patches(
-    root: &Path,
-    game_root: &Path,
-    profile_name: &str,
+    build: &EnvironmentBuild<'_>,
     manifest: &mut CowManifest,
     overlay_paths: &mut std::collections::BTreeSet<String>,
 ) -> Result<(), AppError>
 {
+    let EnvironmentBuild {
+        root,
+        game_root,
+        profile_name,
+    } = *build;
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{}.json", safe_name(profile_name)));
@@ -801,14 +823,26 @@ pub(crate) fn refresh_environment_modloader(
     return Ok(entry);
 }
 
+/// Facts about one placed base file.
+struct BaseEntryFacts<'a>
+{
+    kind: &'a str,
+    bytes: u64,
+    metadata: &'a fs::Metadata,
+    nlink: Option<u64>,
+}
+
 fn base_entry(
     relative: &Path,
-    kind: &str,
-    bytes: u64,
-    metadata: &fs::Metadata,
-    nlink: Option<u64>,
+    facts: BaseEntryFacts<'_>,
 ) -> CowEntry
 {
+    let BaseEntryFacts {
+        kind,
+        bytes,
+        metadata,
+        nlink,
+    } = facts;
     return CowEntry {
         path: relative_string(relative),
         kind: kind.to_string(),
@@ -1060,9 +1094,11 @@ fn build_environment_with_options_and_progress_locked(
             &source,
             &destination,
             relative,
-            hardlink,
-            hash_links,
-            clone,
+            PlacementOptions {
+                hardlink,
+                hash_links,
+                clone,
+            },
         )?;
         // Record the environment file's own metadata: a copy gets a fresh
         // mtime, a link shares the base inode.
@@ -1076,7 +1112,15 @@ fn build_environment_with_options_and_progress_locked(
         {
             None
         };
-        let mut entry = base_entry(relative, kind, bytes, &metadata, nlink);
+        let mut entry = base_entry(
+            relative,
+            BaseEntryFacts {
+                kind,
+                bytes,
+                metadata: &metadata,
+                nlink,
+            },
+        );
         entry.sha256 = sha256;
         manifest.base.push(entry);
         manifest.stats.base.files += 1;
@@ -1171,7 +1215,15 @@ fn build_environment_with_options_and_progress_locked(
         }
     }
     // A run patches after every mod copy and before ModLoader's priorities.
-    apply_environment_patches(&staging, game_root, profile_name, &mut manifest, &mut overlay_paths)?;
+    apply_environment_patches(
+        &EnvironmentBuild {
+            root: &staging,
+            game_root,
+            profile_name,
+        },
+        &mut manifest,
+        &mut overlay_paths,
+    )?;
     if let Some(entry) =
         activate_environment_modloader(&staging, game_root, profile_name)?
     {
