@@ -246,6 +246,72 @@
         remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
     }
 
+    fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        {
+            let mut zip = zip::ZipWriter::new(io::Cursor::new(&mut bytes));
+            for (name, content) in entries
+            {
+                zip.start_file(*name, SimpleFileOptions::default()).expect("start entry");
+                zip.write_all(content).expect("write entry");
+            }
+            zip.finish().expect("finish zip");
+        }
+        return bytes;
+    }
+
+    #[test]
+    fn sibling_nested_archives_do_not_overwrite_each_other()
+    {
+        // `HD.zip` and `SD.zip` are alternatives with the same paths. Both
+        // were extracted into one folder, so only the last one's file
+        // survived and the choice between them was lost.
+        let root = test_root("zip_nested_siblings");
+        let hd = zip_bytes(&[("modloader/Car/vehicles.txd", b"hd")]);
+        let sd = zip_bytes(&[("modloader/Car/vehicles.txd", b"sd")]);
+        let package = root.join("outer.zip");
+        let outer = zip_bytes(&[("HD.zip", &hd), ("SD.zip", &sd)]);
+        fs::write(&package, outer).expect("write package");
+
+        let target = root.join("out");
+        extract_archive_to_directory(&package, &target).expect("extract");
+
+        let car = |variant: &str| {
+            return fs::read(target.join(variant).join("modloader").join("Car").join("vehicles.txd"))
+                .unwrap_or_else(|err| panic!("{variant} variant survives: {err}"));
+        };
+        assert_eq!(car("HD"), b"hd");
+        assert_eq!(car("SD"), b"sd");
+        assert!(!target.join("HD.zip").exists() && !target.join("SD.zip").exists());
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_nested_archive_never_overwrites_a_file_of_the_outer_package()
+    {
+        let root = test_root("zip_nested_overlap");
+        let inner = zip_bytes(&[("readme.txt", b"inner readme"), ("modloader/m/a.dff", b"a")]);
+        let package = root.join("outer.zip");
+        let outer = zip_bytes(&[("readme.txt", b"outer readme"), ("Payload.zip", &inner)]);
+        fs::write(&package, outer).expect("write package");
+
+        let target = root.join("out");
+        extract_archive_to_directory(&package, &target).expect("extract");
+
+        assert_eq!(
+            fs::read(target.join("readme.txt")).expect("read outer readme"),
+            b"outer readme",
+            "the outer package's own file is untouched"
+        );
+        assert_eq!(
+            fs::read(target.join("Payload").join("readme.txt")).expect("read inner readme"),
+            b"inner readme",
+            "the colliding archive keeps its content in its own folder"
+        );
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
     #[test]
     fn wrap_archives_use_native_zip_backend_case_insensitively()
     {

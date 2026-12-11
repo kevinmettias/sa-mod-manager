@@ -35,9 +35,17 @@ pub(crate) fn extract_archive_to_directory(package: &Path, target: &Path) -> Res
 
 fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<(), AppError>
 {
-    // Each pass unpacks one layer of nesting (merging inner archives into their
-    // parent directory) and removes the consumed archive; a following pass then
-    // finds anything the previous layer revealed.
+    // Each pass unpacks one layer of nesting and removes the consumed archive;
+    // a following pass then finds anything the previous layer revealed.
+    //
+    // A lone inner archive (the common `Mod v1.zip` wrapping `Mod.7z`) is
+    // merged into its parent directory. Merging is only safe when nothing is
+    // overwritten: sibling archives are usually alternatives with the same
+    // paths (`HD.zip`, `SD.zip`), and an inner file can share a name with one
+    // of the outer package's own. So every archive is first extracted into a
+    // private folder; it is merged up only when it is alone in its directory
+    // and no file of it already exists there, and is otherwise kept in a
+    // folder named after it, where option detection offers the choice.
     for _ in 0..MAX_NESTED_DEPTH
     {
         let inner = find_inner_archives(root)?;
@@ -45,16 +53,100 @@ fn extract_nested_archives(root: &Path, budget: &mut ExtractBudget) -> Result<()
         {
             break;
         }
-        for archive in inner
-        {
-            let parent = archive
+        let parent_of = |archive: &Path| {
+            return archive
                 .parent()
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| root.to_path_buf());
-            extract_archive_raw(&archive, &parent, budget)?;
+        };
+        let mut per_parent: BTreeMap<PathBuf, usize> = BTreeMap::new();
+        for archive in &inner
+        {
+            *per_parent.entry(parent_of(archive)).or_default() += 1;
+        }
+        for archive in inner
+        {
+            let parent = parent_of(&archive);
+            let stem = archive
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().to_string())
+                .unwrap_or_else(|| "nested".to_string());
+            let staging = unique_child(&parent, &format!(".nested-{stem}"));
+            extract_archive_raw(&archive, &staging, budget)?;
             fs::remove_file(&archive)?;
+            let lone = per_parent.get(&parent).copied().unwrap_or(0) == 1;
+            if lone && !merge_would_overwrite(&staging, &parent)?
+            {
+                merge_directory_into(&staging, &parent)?;
+            }
+            else
+            {
+                fs::rename(&staging, unique_child(&parent, &stem))?;
+            }
         }
     }
+    return Ok(());
+}
+
+/// `parent/name`, or `parent/name-2`, `-3`... when that is taken.
+fn unique_child(parent: &Path, name: &str) -> PathBuf
+{
+    let mut candidate = parent.join(name);
+    let mut suffix = 2u32;
+    while candidate.exists()
+    {
+        candidate = parent.join(format!("{name}-{suffix}"));
+        suffix += 1;
+    }
+    return candidate;
+}
+
+/// Whether moving `from`'s tree into `into` would replace anything: a file
+/// meeting an existing entry, or a directory meeting an existing file.
+fn merge_would_overwrite(from: &Path, into: &Path) -> Result<bool, AppError>
+{
+    for entry in fs::read_dir(from)?
+    {
+        let entry = entry?;
+        let destination = into.join(entry.file_name());
+        if !destination.exists()
+        {
+            continue;
+        }
+        if entry.file_type()?.is_dir() && destination.is_dir()
+        {
+            if merge_would_overwrite(&entry.path(), &destination)?
+            {
+                return Ok(true);
+            }
+            continue;
+        }
+        return Ok(true);
+    }
+    return Ok(false);
+}
+
+/// Move `from`'s tree into `into` (checked first by [`merge_would_overwrite`])
+/// and remove the emptied `from`.
+fn merge_directory_into(from: &Path, into: &Path) -> Result<(), AppError>
+{
+    fs::create_dir_all(into)?;
+    for entry in fs::read_dir(from)?
+    {
+        let entry = entry?;
+        let source = entry.path();
+        let destination = into.join(entry.file_name());
+        if entry.file_type()?.is_dir() && destination.is_dir()
+        {
+            merge_directory_into(&source, &destination)?;
+        }
+        else
+        {
+            fs::rename(&source, &destination)
+                .with_context(|| format!("move {} to {}", source.display(), destination.display()))?;
+        }
+    }
+    fs::remove_dir(from).with_context(|| format!("remove {}", from.display()))?;
     return Ok(());
 }
 
