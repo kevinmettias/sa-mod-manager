@@ -22,6 +22,9 @@ const INFRASTRUCTURE_FILES: [&str; 6] = [
 /// friends are skipped since they mix with vanilla files.
 pub(crate) fn collect_overwrite_files(game_root: &Path, owned: &BTreeSet<String>) -> Vec<String>
 {
+    // The game folder is case-insensitive: an owned target and the file on
+    // disk are one file whatever their spelling.
+    let owned: BTreeSet<String> = owned.iter().map(|target| target.to_lowercase()).collect();
     let mut result = Vec::new();
     for folder in ["modloader", "cleo"]
     {
@@ -53,7 +56,7 @@ pub(crate) fn collect_overwrite_files(game_root: &Path, owned: &BTreeSet<String>
             {
                 continue;
             }
-            if owned.contains(&relative)
+            if owned.contains(&relative.to_lowercase())
             {
                 continue;
             }
@@ -96,6 +99,27 @@ mod tests
         assert_eq!(result, vec!["modloader/HandInstalled/left.dff".to_string()]);
         fs::remove_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
+    fn an_owned_file_in_a_differently_cased_folder_is_not_unmanaged()
+    {
+        // A mod configured for `modloader/SkyGfx` lands in an existing
+        // `modloader/skygfx` folder: one folder on NTFS. Its files were
+        // compared by spelling and listed as hand-installed content.
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-overwrite-case-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        write_file(&root.join("modloader").join("skygfx").join("Shader.fx"), "x");
+        let mut owned = BTreeSet::new();
+        owned.insert("modloader/SkyGfx/shader.fx".to_string());
+
+        let result = collect_overwrite_files(&root, &owned);
+
+        assert!(result.is_empty(), "{result:?}");
+        fs::remove_dir_all(&root).expect("remove fixture");
     }
 
     fn write_file(path: &Path, contents: &str)
