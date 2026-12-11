@@ -3508,6 +3508,66 @@ fn display_option(value: &str) -> String
 mod usage_coverage_tests
 {
     #[test]
+    fn an_authorized_deployment_installs_the_plan_it_authorized()
+    {
+        // A deploy operation authorizes the plan its preview built, with the
+        // mod's stored option choices. `install --operation` then built its
+        // plan without them, so it installed a different set of files than
+        // the one the owner approved.
+        use std::fs;
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-operation-plan-{}-{}",
+            std::process::id(),
+            crate::prelude::unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        let package = root.join("package");
+        for (folder, file) in [("modloader/demo", "demo.txd"), ("Optional HD/modloader/demo", "demo_hd.txd")]
+        {
+            fs::create_dir_all(package.join(folder)).expect("package");
+            fs::write(package.join(folder).join(file), b"texture").expect("payload");
+        }
+        let config = crate::prelude::state_directory(&game_root)
+            .join("mods")
+            .join(crate::prelude::package_id(&package))
+            .join("mod.json");
+        fs::create_dir_all(config.parent().expect("config dir")).expect("config dir");
+        fs::write(
+            &config,
+            r#"{"version":1,"id":"package","package":"x","included_options":["Optional HD"],"install_roots":[]}"#,
+        )
+        .expect("the mod's stored option choice");
+        let proposed = crate::workspace::propose_deploy_operation(&game_root, &package, false).expect("propose");
+        let digest = proposed
+            .operation
+            .proposal
+            .as_ref()
+            .expect("proposal")
+            .authorization_digest
+            .clone();
+        crate::workspace::authorize_operation(&game_root, &proposed.operation.id, &digest).expect("authorize");
+
+        super::handle_install_command(vec![
+            package.display().to_string(),
+            "--permanent".to_string(),
+            "--operation".to_string(),
+            proposed.operation.id.clone(),
+            "--game".to_string(),
+            game_root.display().to_string(),
+        ])
+        .expect("install the authorized plan");
+
+        let installed = crate::prelude::collect_files_recursive(&game_root.join("modloader")).unwrap_or_default();
+        assert!(
+            installed.iter().any(|file| file.file_name().is_some_and(|name| name == "demo_hd.txd")),
+            "the authorized option is installed: {installed:?}"
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn an_update_archive_is_matched_to_its_mod_whatever_the_id_spelling()
     {
         // Mod ids are normalised names (`skygfx`); `--archive SkyGFX=…` was

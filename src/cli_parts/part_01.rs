@@ -506,9 +506,7 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
             shape.as_str()
         ));
     }
-    let mut plan = build_install_plan(&report, &options);
-    sort_operations_for_apply(&mut plan);
-    let authorized_digest = if let Some(operation_id) = &operation_id
+    let (report, mut plan, authorized_digest) = if let Some(operation_id) = &operation_id
     {
         let operation = require_authorized_deploy(
             &options.game_root,
@@ -516,17 +514,33 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
             &package_path,
             include_all_options,
         )?;
-        let digest = operation
+        let Some(digest) = operation
             .proposal
             .as_ref()
-            .map(|proposal| proposal.plan_digest.clone());
+            .map(|proposal| proposal.plan_digest.clone())
+        else
+        {
+            return Err(AppError::Usage(format!(
+                "operation {operation_id} binds no plan; propose the deployment again"
+            )));
+        };
+        // Execute the plan the owner authorized, built as its preview built
+        // it (the mod's stored option choices included), never a fresh one.
+        let prepared = crate::workspace::authorized_operation_plan(
+            &package_path,
+            &options.game_root,
+            include_all_options,
+            &digest,
+        )?;
         begin_operation_execution(&options.game_root, operation_id)?;
-        digest
+        (prepared.report, prepared.plan, Some(digest))
     }
     else
     {
-        None
+        let plan = build_install_plan(&report, &options);
+        (report, plan, None)
     };
+    sort_operations_for_apply(&mut plan);
     let result = apply_install_plan_with_overrides(
         &package_path,
         &plan,

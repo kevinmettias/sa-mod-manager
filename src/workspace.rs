@@ -207,7 +207,7 @@ pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
     ImportRequest, import_package_with_options, import_package_with_options_as,
     import_package_with_options_as_preserving_capture, preview_import,
-    preview_import_operation,
+    authorized_operation_plan, preview_import_operation,
     read_import_manifest, target_template,
 };
 pub(crate) use instances::{

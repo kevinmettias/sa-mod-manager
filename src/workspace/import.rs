@@ -189,6 +189,46 @@ fn package_identity(package: &Path) -> Result<String, AppError>
     };
 }
 
+/// The options an operation's plan is built with: no explicit selection, so
+/// the mod's stored option choices apply, as in the preview that authorizes it.
+fn operation_plan_options(game_root: &Path) -> CommandOptions
+{
+    return CommandOptions {
+        game_root: game_root.to_path_buf(),
+        profile: String::new(),
+        includes: BTreeSet::new(),
+        excludes: BTreeSet::new(),
+        write_manifest: false,
+    };
+}
+
+/// The plan an authorized deploy operation executes: built exactly as the
+/// preview that authorized it, and refused before anything is written unless
+/// it is the plan whose digest was authorized.
+pub(crate) fn authorized_operation_plan(
+    package: &Path,
+    game_root: &Path,
+    include_all_options: bool,
+    authorized_digest: &str,
+) -> Result<PreparedImport, AppError>
+{
+    let prepared = prepare_import_with_id(
+        package,
+        &operation_plan_options(game_root),
+        include_all_options,
+        None,
+    )?;
+    let digest = import_plan_digest(&package_identity(package)?, &prepared.plan)?;
+    if digest != authorized_digest
+    {
+        return Err(AppError::Usage(format!(
+            "the plan for {} is no longer the one this operation authorized; propose the deployment again",
+            package.display()
+        )));
+    }
+    return Ok(prepared);
+}
+
 fn import_plan_digest(
     package_identity: &str,
     plan: &InstallPlan,
@@ -231,15 +271,12 @@ pub(crate) fn preview_import_operation(
     as_id: Option<&str>,
 ) -> Result<ImportOperationPreview, AppError>
 {
-    let options = CommandOptions {
-        game_root: game_root.to_path_buf(),
-        profile: String::new(),
-        includes: BTreeSet::new(),
-        excludes: BTreeSet::new(),
-        write_manifest: false,
-    };
-    let prepared =
-        prepare_import_with_id(package, &options, include_all_options, as_id)?;
+    let prepared = prepare_import_with_id(
+        package,
+        &operation_plan_options(game_root),
+        include_all_options,
+        as_id,
+    )?;
     let package_identity = package_identity(package)?;
     let plan_digest = import_plan_digest(&package_identity, &prepared.plan)?;
     let operations = prepared
