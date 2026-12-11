@@ -2564,6 +2564,53 @@ fn handle_save_runtime_command(arguments: Vec<String>) -> Result<(), AppError>
     }
 }
 
+/// Restore a snapshot after the confirmation and lock, then report the result.
+fn restore_saves_command(
+    game_root: &Path,
+    policy: &ResolvedSavePolicy,
+    positional: &[String],
+    yes: bool,
+    force: bool,
+) -> Result<(), AppError>
+{
+    let selector = positional.get(1).ok_or_else(|| {
+        usage_error("saves restore needs a snapshot id or directory")
+    })?;
+    if !yes
+    {
+        return Err(usage_error(
+            "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
+        ));
+    }
+    let _lock = acquire_run_lock(game_root)?;
+    let result = restore_save_snapshot(game_root, policy, selector, ForceMode::from_force(force))?;
+    println!("restored snapshot: {}", result.snapshot);
+    println!("files restored   : {}", result.restored);
+    if let Some(safety) = &result.safety_snapshot
+    {
+        println!("pre-restore copy : {safety}");
+    }
+    return Ok(());
+}
+
+/// Print the resolved save policy for the active profile.
+fn print_saves_policy(profile: &str, policy: &ResolvedSavePolicy) -> Result<(), AppError>
+{
+    println!("profile: {profile}");
+    println!("mode: {}", policy.mode.label());
+    println!(
+        "save root: {}",
+        policy
+            .save_root
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "(not found)".to_string())
+    );
+    println!("backup dir: {}", policy.backup_dir.display());
+    println!("retention: {}", policy.retention);
+    return Ok(());
+}
+
 fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     // Save sets and managed sessions have their own flag grammar; dispatch them
@@ -2684,46 +2731,15 @@ fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppError>
             println!("recorded {recorded} save(s) for profile {profile}");
             return Ok(());
         }
-        "restore" => {
-            let selector = positional.get(1).ok_or_else(|| {
-                usage_error("saves restore needs a snapshot id or directory")
-            })?;
-            if !yes
-            {
-                return Err(usage_error(
-                    "saves restore overwrites live saves; re-run with --yes (and --force if newer)",
-                ));
-            }
-            let _lock = acquire_run_lock(&game_root)?;
-            let result = restore_save_snapshot(&game_root, &policy, selector, ForceMode::from_force(force))?;
-            println!("restored snapshot: {}", result.snapshot);
-            println!("files restored   : {}", result.restored);
-            if let Some(safety) = &result.safety_snapshot
-            {
-                println!("pre-restore copy : {safety}");
-            }
-            return Ok(());
-        }
+        "restore" => restore_saves_command(&game_root, &policy, &positional, yes, force),
+
         "prune" => {
             prune_save_snapshots(&policy, &profile)?;
             println!("pruned profile {profile}: {}", policy.backup_dir.display());
             return Ok(());
         }
-        "policy" => {
-            println!("profile: {profile}");
-            println!("mode: {}", policy.mode.label());
-            println!(
-                "save root: {}",
-                policy
-                    .save_root
-                    .as_ref()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_else(|| "(not found)".to_string())
-            );
-            println!("backup dir: {}", policy.backup_dir.display());
-            println!("retention: {}", policy.retention);
-            return Ok(());
-        }
+        "policy" => print_saves_policy(&profile, &policy),
+
         other => {
             return Err(AppError::Usage(format!(
                 "unknown saves subcommand `{other}`; expected discover, snapshot, history, record, restore, prune, or policy"
@@ -3650,6 +3666,224 @@ fn show_save_set(game_root: &std::path::Path, name: &str, json: OutputMode) -> R
     return Ok(());
 }
 
+/// The parsed options one save-session subcommand runs on.
+struct SaveSessionCommandOptions
+{
+    save_set: Option<String>,
+    revision: Option<String>,
+    profile: Option<String>,
+    session_id: Option<String>,
+    save_roots: Vec<PathBuf>,
+    game_root: PathBuf,
+    json: bool,
+    backend: String,
+    accept_live: bool,
+    allow_cloud: bool,
+    keep_live: bool,
+}
+
+/// One `save_session begin` invocation.
+fn save_session_begin(options: SaveSessionCommandOptions) -> Result<(), AppError>
+{
+    let save_set = options.save_set;
+    let revision = options.revision;
+    let profile = options.profile;
+    let _session_id = options.session_id;
+    let save_roots = options.save_roots;
+    let game_root = options.game_root;
+    let json = options.json;
+    let backend = options.backend;
+    let accept_live = options.accept_live;
+    let allow_cloud = options.allow_cloud;
+
+            let set = save_set
+                .as_deref()
+                .ok_or_else(|| usage_error("saves session begin needs --set <name>"))?;
+            let (roots, adapter, profile_name) =
+                save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
+            let sources = save_root_sources(&roots);
+            let session = begin_save_session(BeginSaveSession {
+                game_root: &game_root,
+                save_set: set,
+                revision: revision.as_deref(),
+                profile: &profile_name,
+                adapter: adapter.as_deref(),
+                backend: &backend,
+                roots: &sources,
+                accept_external: accept_live,
+                allow_cloud,
+            })?;
+            if json
+            {
+                print_json_report(&session)?;
+                return Ok(());
+            }
+            println!("session: {}", session.session_id);
+            println!("save set: {}", session.save_set);
+            println!("revision: {}", session.revision);
+            println!("state: {}", session.state);
+            for note in &session.notes
+            {
+                println!("note: {note}");
+            }
+            Ok(())
+        
+}
+
+/// One `save_session end` invocation.
+fn save_session_end(options: SaveSessionCommandOptions) -> Result<(), AppError>
+{
+    let _revision = options.revision;
+    let session_id = options.session_id;
+    let game_root = options.game_root;
+    let json = options.json;
+    let keep_live = options.keep_live;
+
+            let ended = end_save_session(
+                &game_root,
+                session_id.as_deref(),
+                if keep_live
+                {
+                    LiveSaves::Keep
+                }
+                else
+                {
+                    LiveSaves::Restore
+                },
+            )?;
+            if json
+            {
+                print_json_report(&ended)?;
+                return Ok(());
+            }
+            println!("session: {}", ended.session_id);
+            println!("captured revision: {}", ended.captured_revision);
+            if let Some(diff) = &ended.save_diff
+            {
+                println!(
+                    "save changes: +{} -{} ~{} ({} unchanged)",
+                    diff.added, diff.removed, diff.changed, diff.unchanged
+                );
+                if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
+                {
+                    println!(
+                        "progress: money {} -> {}, missions {} -> {}",
+                        before
+                            .money
+                            .map(|money| format!("${money}"))
+                            .unwrap_or_else(|| "?".to_string()),
+                        after
+                            .money
+                            .map(|money| format!("${money}"))
+                            .unwrap_or_else(|| "?".to_string()),
+                        before
+                            .missions
+                            .map(|missions| missions.to_string())
+                            .unwrap_or_else(|| "?".to_string()),
+                        after
+                            .missions
+                            .map(|missions| missions.to_string())
+                            .unwrap_or_else(|| "?".to_string())
+                    );
+                }
+            }
+            if ended.live_restored
+            {
+                println!("restored {} live file(s)", ended.restored_files);
+            }
+            else
+            {
+                println!("left the save set materialized");
+            }
+            Ok(())
+        
+}
+
+/// One `save_session recover` invocation.
+fn save_session_recover(options: SaveSessionCommandOptions) -> Result<(), AppError>
+{
+    let _session_id = options.session_id;
+    let game_root = options.game_root;
+    let json = options.json;
+
+            let reports = recover_save_sessions(&game_root)?;
+            if json
+            {
+                print_json_report(&reports)?;
+                return Ok(());
+            }
+            if reports.is_empty()
+            {
+                println!("no interrupted save session");
+            }
+            for report in reports
+            {
+                println!(
+                    "{}: restored={} recovered={}{}",
+                    report.session_id,
+                    report.live_restored,
+                    report.recovered_revision.as_deref().unwrap_or("(none)"),
+                    if report.notes.is_empty()
+                    {
+                        String::new()
+                    }
+                    else
+                    {
+                        format!(" ({})", report.notes.join("; "))
+                    }
+                );
+            }
+            Ok(())
+        
+}
+
+/// One `save_session list` invocation.
+fn save_session_list(options: SaveSessionCommandOptions) -> Result<(), AppError>
+{
+    let _save_set = options.save_set;
+    let _revision = options.revision;
+    let _session_id = options.session_id;
+    let game_root = options.game_root;
+    let json = options.json;
+    let _backend = options.backend;
+
+            let sessions = list_sessions(&game_root);
+            if json
+            {
+                print_json_report(&sessions)?;
+                return Ok(());
+            }
+            if sessions.is_empty()
+            {
+                println!("(no save sessions)");
+            }
+            for session in sessions
+            {
+                println!(
+                    "{} {} set={} revision={} state={}{}{}",
+                    session.session_id,
+                    session.backend,
+                    session.save_set,
+                    session.revision,
+                    session.state,
+                    session
+                        .game.exit_code
+                        .map(|code| format!(" exit={code}"))
+                        .unwrap_or_default(),
+                    session
+                        .result_diff
+                        .as_ref()
+                        .map(|diff| format!(
+                            " +{} ~{} -{} save file(s)",
+                            diff.added, diff.changed, diff.removed
+                        ))
+                        .unwrap_or_default()
+                );
+            }
+            Ok(())
+        
+}
+
 fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut iter = arguments.into_iter();
@@ -3726,164 +3960,14 @@ fn handle_save_session_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     return match subcommand.as_str()
     {
-        "begin" => {
-            let set = save_set
-                .as_deref()
-                .ok_or_else(|| usage_error("saves session begin needs --set <name>"))?;
-            let (roots, adapter, profile_name) =
-                save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
-            let sources = save_root_sources(&roots);
-            let session = begin_save_session(BeginSaveSession {
-                game_root: &game_root,
-                save_set: set,
-                revision: revision.as_deref(),
-                profile: &profile_name,
-                adapter: adapter.as_deref(),
-                backend: &backend,
-                roots: &sources,
-                accept_external: accept_live,
-                allow_cloud,
-            })?;
-            if json
-            {
-                print_json_report(&session)?;
-                return Ok(());
-            }
-            println!("session: {}", session.session_id);
-            println!("save set: {}", session.save_set);
-            println!("revision: {}", session.revision);
-            println!("state: {}", session.state);
-            for note in &session.notes
-            {
-                println!("note: {note}");
-            }
-            Ok(())
-        }
-        "end" => {
-            let ended = end_save_session(
-                &game_root,
-                session_id.as_deref(),
-                if keep_live
-                {
-                    LiveSaves::Keep
-                }
-                else
-                {
-                    LiveSaves::Restore
-                },
-            )?;
-            if json
-            {
-                print_json_report(&ended)?;
-                return Ok(());
-            }
-            println!("session: {}", ended.session_id);
-            println!("captured revision: {}", ended.captured_revision);
-            if let Some(diff) = &ended.save_diff
-            {
-                println!(
-                    "save changes: +{} -{} ~{} ({} unchanged)",
-                    diff.added, diff.removed, diff.changed, diff.unchanged
-                );
-                if let (Some(before), Some(after)) = (&diff.from_save, &diff.to_save)
-                {
-                    println!(
-                        "progress: money {} -> {}, missions {} -> {}",
-                        before
-                            .money
-                            .map(|money| format!("${money}"))
-                            .unwrap_or_else(|| "?".to_string()),
-                        after
-                            .money
-                            .map(|money| format!("${money}"))
-                            .unwrap_or_else(|| "?".to_string()),
-                        before
-                            .missions
-                            .map(|missions| missions.to_string())
-                            .unwrap_or_else(|| "?".to_string()),
-                        after
-                            .missions
-                            .map(|missions| missions.to_string())
-                            .unwrap_or_else(|| "?".to_string())
-                    );
-                }
-            }
-            if ended.live_restored
-            {
-                println!("restored {} live file(s)", ended.restored_files);
-            }
-            else
-            {
-                println!("left the save set materialized");
-            }
-            Ok(())
-        }
-        "recover" => {
-            let reports = recover_save_sessions(&game_root)?;
-            if json
-            {
-                print_json_report(&reports)?;
-                return Ok(());
-            }
-            if reports.is_empty()
-            {
-                println!("no interrupted save session");
-            }
-            for report in reports
-            {
-                println!(
-                    "{}: restored={} recovered={}{}",
-                    report.session_id,
-                    report.live_restored,
-                    report.recovered_revision.as_deref().unwrap_or("(none)"),
-                    if report.notes.is_empty()
-                    {
-                        String::new()
-                    }
-                    else
-                    {
-                        format!(" ({})", report.notes.join("; "))
-                    }
-                );
-            }
-            Ok(())
-        }
-        "list" => {
-            let sessions = list_sessions(&game_root);
-            if json
-            {
-                print_json_report(&sessions)?;
-                return Ok(());
-            }
-            if sessions.is_empty()
-            {
-                println!("(no save sessions)");
-            }
-            for session in sessions
-            {
-                println!(
-                    "{} {} set={} revision={} state={}{}{}",
-                    session.session_id,
-                    session.backend,
-                    session.save_set,
-                    session.revision,
-                    session.state,
-                    session
-                        .game.exit_code
-                        .map(|code| format!(" exit={code}"))
-                        .unwrap_or_default(),
-                    session
-                        .result_diff
-                        .as_ref()
-                        .map(|diff| format!(
-                            " +{} ~{} -{} save file(s)",
-                            diff.added, diff.changed, diff.removed
-                        ))
-                        .unwrap_or_default()
-                );
-            }
-            Ok(())
-        }
+        "begin" => save_session_begin(SaveSessionCommandOptions { save_set, revision, profile, session_id, save_roots, game_root, json, backend, accept_live, allow_cloud, keep_live }),
+
+        "end" => save_session_end(SaveSessionCommandOptions { save_set, revision, profile, session_id, save_roots, game_root, json, backend, accept_live, allow_cloud, keep_live }),
+
+        "recover" => save_session_recover(SaveSessionCommandOptions { save_set, revision, profile, session_id, save_roots, game_root, json, backend, accept_live, allow_cloud, keep_live }),
+
+        "list" => save_session_list(SaveSessionCommandOptions { save_set, revision, profile, session_id, save_roots, game_root, json, backend, accept_live, allow_cloud, keep_live }),
+
         other => Err(usage_error(&format!(
             "unknown saves session subcommand `{other}`; expected begin, end, recover, or list"
         ))),
