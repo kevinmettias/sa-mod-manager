@@ -48,6 +48,17 @@ fn record_native_run_outcome(
     }
 }
 
+
+/// A managed launch to run: its profile, save set, adapter and roots.
+struct ManagedLaunchPlan
+{
+    profile: String,
+    save_set: String,
+    adapter: Option<String>,
+    roots: Vec<(String, PathBuf)>,
+    target: ManagedLaunchTarget,
+}
+
 impl SanAndreasModUi
 {
     /// Solve the profile's ordering constraints (catalog + per-mod
@@ -1546,14 +1557,36 @@ impl SanAndreasModUi
                     return true;
                 }
                 return self.continue_managed_launch(
-                    ctx, profile, save_set, adapter, roots,
+                    ctx,
+                    ManagedLaunchPlan {
+                        profile,
+                        save_set,
+                        adapter,
+                        roots,
+                        target: ManagedLaunchTarget {
+                            backend: ManagedBackend::Environment,
+                            native: None,
+                        },
+                    },
                 );
             }
             LaunchSaveSet::Default => {}
         }
         if let Some(save_set) = self.selected_profile_save_set()
         {
-            return self.continue_managed_launch(ctx, profile, save_set, adapter, roots);
+            return self.continue_managed_launch(
+                    ctx,
+                    ManagedLaunchPlan {
+                        profile,
+                        save_set,
+                        adapter,
+                        roots,
+                        target: ManagedLaunchTarget {
+                            backend: ManagedBackend::Environment,
+                            native: None,
+                        },
+                    },
+                );
         }
         // First use of the default vault: honor it only if it already exists;
         // otherwise ask whether to inherit the live saves once or start empty.
@@ -1566,7 +1599,19 @@ impl SanAndreasModUi
                 self.record_error(err);
                 return true;
             }
-            return self.continue_managed_launch(ctx, profile, vault, adapter, roots);
+            return self.continue_managed_launch(
+                    ctx,
+                    ManagedLaunchPlan {
+                        profile,
+                        save_set: vault,
+                        adapter,
+                        roots,
+                        target: ManagedLaunchTarget {
+                            backend: ManagedBackend::Environment,
+                            native: None,
+                        },
+                    },
+                );
         }
         self.pending_vault_choice = Some(PendingVaultChoice {
             profile,
@@ -1625,16 +1670,18 @@ impl SanAndreasModUi
             variant,
         };
         return self.queue_managed_launch(
-            ctx,
-            profile,
-            save_set,
-            adapter,
-            roots,
-            ManagedLaunchTarget {
+                    ctx,
+                    ManagedLaunchPlan {
+                        profile,
+                        save_set,
+                        adapter,
+                        roots,
+                        target: ManagedLaunchTarget {
                 backend: ManagedBackend::Native,
                 native: Some(native),
             },
-        );
+                    },
+                );
     }
 
     /// Resolve a first-use vault choice and start the managed launch.
@@ -1696,10 +1743,16 @@ impl SanAndreasModUi
             {
                 self.continue_managed_launch(
                     ctx,
-                    choice.profile,
-                    choice.save_set,
-                    choice.adapter,
-                    choice.roots,
+                    ManagedLaunchPlan {
+                        profile: choice.profile,
+                        save_set: choice.save_set,
+                        adapter: choice.adapter,
+                        roots: choice.roots,
+                        target: ManagedLaunchTarget {
+                            backend: ManagedBackend::Environment,
+                            native: None,
+                        },
+                    },
                 );
             }
             VaultBackend::Vfs => self.start_vfs_launch(ctx),
@@ -1711,21 +1764,17 @@ impl SanAndreasModUi
     fn continue_managed_launch(
         &mut self,
         ctx: &egui::Context,
-        profile: String,
-        save_set: String,
-        adapter: Option<String>,
-        roots: Vec<(String, PathBuf)>,
+        plan: ManagedLaunchPlan,
     ) -> bool
     {
         return self.queue_managed_launch(
             ctx,
-            profile,
-            save_set,
-            adapter,
-            roots,
-            ManagedLaunchTarget {
-                backend: ManagedBackend::Environment,
-                native: None,
+            ManagedLaunchPlan {
+                target: ManagedLaunchTarget {
+                    backend: ManagedBackend::Environment,
+                    native: None,
+                },
+                ..plan
             },
         );
     }
@@ -1735,13 +1784,16 @@ impl SanAndreasModUi
     fn queue_managed_launch(
         &mut self,
         ctx: &egui::Context,
-        profile: String,
-        save_set: String,
-        adapter: Option<String>,
-        roots: Vec<(String, PathBuf)>,
-        target: ManagedLaunchTarget,
+        plan: ManagedLaunchPlan,
     ) -> bool
     {
+        let ManagedLaunchPlan {
+            profile,
+            save_set,
+            adapter,
+            roots,
+            target,
+        } = plan;
         let sources: Vec<SaveRootSource<'_>> = roots
             .iter()
             .map(|(label, path)| SaveRootSource {
