@@ -52,9 +52,9 @@ repository yet.
    proposed) and its conformance kit. **Done.**
 2. Port the manager's file-system implementation behind the canonical
    `xvpe-file-system` backend, preserving the retry envelope and copy
-   permissions. **Started**: extended-length paths and a transient-refusal
-   retry are already in `SystemFileSystem`; the 500 ms envelope and copy
-   permission carry still need parity tests.
+   permissions. **Started**: extended-length paths and the manager's retry
+   envelope (50 attempts, 10 ms apart) are in `SystemFileSystem`; the
+   `copy_file_atomic` permission carry still needs a canonical surface.
 3. Reimplement the whole-record journal over the canonical file-system
    contract; keep canonical append-only `FileRecordLog` for JSONL provenance
    only. **Done** in XVPE (`xvpe-record-journal`); the manager still calls its
