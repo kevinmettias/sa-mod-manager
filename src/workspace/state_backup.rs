@@ -714,8 +714,13 @@ fn blocked_file(path: &Path, state: &Path) -> bool
         .file_name()
         .map(|name| name.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
+    // Lock files (run.lock, install.lock, save.lock) coordinate live processes;
+    // they are never control state. Restoring one would resurrect a lock (an
+    // install.lock blocks every install as "unrecovered"), and a held run.lock
+    // cannot even be read on Windows.
     if name.ends_with(".log")
         || name.ends_with(".tmp")
+        || name.ends_with(".lock")
         || name.contains(".staging-")
         || name.contains(".sa-tmp")
     {
@@ -1116,6 +1121,30 @@ mod tests
             b"one"
         );
         assert!(!root.join(".sa-mod-manager").join("profiles").join("new.json").exists());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_snapshot_never_captures_or_restores_a_lock_file()
+    {
+        // A backup taken while an install held install.lock would, once
+        // restored, resurrect the lock and block every later install as an
+        // unrecovered transaction.
+        test_backup_root();
+        let root = fixture("locks");
+        let lock = root.join(".sa-mod-manager").join("install.lock");
+        fs::write(&lock, b"txid=tx\n").expect("write lock");
+        let backup = create_state_backup(StateBackupTarget::Game(&root), "test", "manual")
+            .expect("create");
+        assert!(!fs::read_to_string(
+            snapshot_directory(StateBackupTarget::Game(&root), &backup.id).join("manifest.json")
+        )
+        .expect("read manifest")
+        .contains("install.lock"));
+
+        fs::remove_file(&lock).expect("the install finishes and releases its lock");
+        restore_state_backup(StateBackupTarget::Game(&root), &backup.id).expect("restore");
+        assert!(!lock.exists(), "a restore does not bring a lock back");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
