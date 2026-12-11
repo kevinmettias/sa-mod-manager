@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "waivers": [
+    {
+      "check": "check-tuple-return",
+      "path": "src/ui/actions_parts/part_04_tests_01.rs",
+      "reason": "stale_ui_run is a test fixture returning the two scratch paths it just created; the pair is one fixture specimen, not a public result whose positions a caller can confuse.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-tuple-return",
+      "path": "src/workspace/bootstrap_install.rs",
+      "reason": "fixture is a test helper returning the root and its bootstrap directory; the pair is one fixture, and the test names both roles at the call site.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-tuple-return",
+      "path": "src/workspace/dev_link.rs",
+      "reason": "unlink_fixture is a test helper returning the scratch root and the linked folder it created; the pair is one fixture specimen, not a public result.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-tuple-return",
+      "path": "src/workspace/save_session.rs",
+      "reason": "fixture is a test helper returning the game root and state root it created for one save-session case; the pair is one fixture specimen.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-tuple-return",
+      "path": "src/workspace/saves.rs",
+      "reason": "snapshot_fixture is a test helper returning the scratch root, save root and resolved policy it just built; all three are one fixture setup, not a public result.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    },
+    {
+      "check": "check-tuple-return",
+      "path": "src/workspace/update_apply.rs",
+      "reason": "fixture and two_mods_with_pending_updates are test helpers returning the scratch paths they created; each tuple is one fixture setup, not a public result whose positions a caller can confuse.",
+      "owner": "kmett",
+      "expires": "2027-05-31"
+    }
+  ]
+}
