@@ -49,14 +49,54 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     }
     let mut checks = Vec::new();
     check_executable(game_root, &mut checks);
-    check_file(game_root, "silent-asi", "Silent ASI loader", "vorbisFile.dll", true, &mut checks);
-    check_file(game_root, "modloader-asi", "ModLoader ASI", "modloader.asi", true, &mut checks);
-    check_dir(game_root, "modloader", "ModLoader folder", "modloader", true, &mut checks);
-    check_file(game_root, "cleo-asi", "CLEO ASI", "CLEO.asi", true, &mut checks);
-    check_dir(game_root, "cleo", "CLEO folder", "CLEO", true, &mut checks);
-    check_file(game_root, "ola-asi", "Open Limit Adjuster ASI", "modloader/Open Limit Adjuster/III.VC.SA.LimitAdjuster.asi", false, &mut checks);
-    check_file(game_root, "crashinfo", "CrashInfo", "CrashInfo.SA.asi", false, &mut checks);
-    check_file(game_root, "nodep", "NoDEP", "_noDEP.asi", false, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "silent-asi",
+            label: "Silent ASI loader",
+            relative: "vorbisFile.dll",
+            required: true,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "modloader-asi",
+            label: "ModLoader ASI",
+            relative: "modloader.asi",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "modloader",
+            label: "ModLoader folder",
+            relative: "modloader",
+            required: true,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "cleo-asi",
+            label: "CLEO ASI",
+            relative: "CLEO.asi",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "cleo",
+            label: "CLEO folder",
+            relative: "CLEO",
+            required: true,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "ola-asi",
+            label: "Open Limit Adjuster ASI",
+            relative: "modloader/Open Limit Adjuster/III.VC.SA.LimitAdjuster.asi",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "crashinfo",
+            label: "CrashInfo",
+            relative: "CrashInfo.SA.asi",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "nodep",
+            label: "NoDEP",
+            relative: "_noDEP.asi",
+            required: false,
+        }, &mut checks);
     check_essentials(game_root, &mut checks);
     let errors = checks
         .iter()
@@ -115,15 +155,27 @@ fn check_executable(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
     });
 }
 
+/// One bootstrap check: what it is, where it lives, and whether it is required.
+struct CheckSpec<'a>
+{
+    id: &'a str,
+    label: &'a str,
+    relative: &'a str,
+    required: bool,
+}
+
 fn check_file(
     game_root: &Path,
-    id: &str,
-    label: &str,
-    relative: &str,
-    required: bool,
+    spec: CheckSpec<'_>,
     checks: &mut Vec<BootstrapCheck>,
 )
 {
+    let CheckSpec {
+        id,
+        label,
+        relative,
+        required,
+    } = spec;
     let path = game_root.join(relative);
     let present = path.is_file();
     checks.push(BootstrapCheck {
@@ -139,13 +191,16 @@ fn check_file(
 
 fn check_dir(
     game_root: &Path,
-    id: &str,
-    label: &str,
-    relative: &str,
-    required: bool,
+    spec: CheckSpec<'_>,
     checks: &mut Vec<BootstrapCheck>,
 )
 {
+    let CheckSpec {
+        id,
+        label,
+        relative,
+        required,
+    } = spec;
     let path = game_root.join(relative);
     let present = path.is_dir();
     checks.push(BootstrapCheck {
@@ -214,37 +269,31 @@ fn collect_saints_row_bootstrap(
 {
     let mut checks = Vec::new();
     let exe = adapter.runtime_executable().unwrap_or("game.exe");
-    check_file(
-        game_root,
-        "exe",
-        "Saints Row executable",
-        exe,
-        true,
-        &mut checks,
-    );
+    check_file(game_root, CheckSpec {
+            id: "exe",
+            label: "Saints Row executable",
+            relative: exe,
+            required: true,
+        }, &mut checks);
     for spec in adapter.runtime_checks()
     {
         if spec.directory
         {
-            check_dir(
-                game_root,
-                spec.id,
-                spec.label,
-                spec.relative,
-                spec.required,
-                &mut checks,
-            );
+            check_dir(game_root, CheckSpec {
+            id: spec.id,
+            label: spec.label,
+            relative: spec.relative,
+            required: spec.required,
+        }, &mut checks);
         }
         else
         {
-            check_file(
-                game_root,
-                spec.id,
-                spec.label,
-                spec.relative,
-                spec.required,
-                &mut checks,
-            );
+            check_file(game_root, CheckSpec {
+            id: spec.id,
+            label: spec.label,
+            relative: spec.relative,
+            required: spec.required,
+        }, &mut checks);
         }
     }
     for exe in adapter.large_address_aware_executables()
@@ -315,34 +364,48 @@ fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
             format!("{} present", executables.join(", "))
         },
     });
-    check_file(
-        game_root,
-        "asi-loader",
-        "dinput8.dll ASI loader",
-        "dinput8.dll",
-        false,
-        &mut checks,
-    );
-    check_file(
-        game_root,
-        "asi-loader-version",
-        "version.dll ASI loader",
-        "version.dll",
-        false,
-        &mut checks,
-    );
-    check_file(
-        game_root,
-        "scripthookv",
-        "ScriptHookV",
-        "ScriptHookV.dll",
-        false,
-        &mut checks,
-    );
-    check_dir(game_root, "update", "Update overlay", "update", true, &mut checks);
-    check_dir(game_root, "x64", "GTA V x64 data", "x64", true, &mut checks);
-    check_dir(game_root, "scripts", "Scripts folder", "scripts", false, &mut checks);
-    check_dir(game_root, "mods", "OpenIV mods folder", "mods", false, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "asi-loader",
+            label: "dinput8.dll ASI loader",
+            relative: "dinput8.dll",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "asi-loader-version",
+            label: "version.dll ASI loader",
+            relative: "version.dll",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "scripthookv",
+            label: "ScriptHookV",
+            relative: "ScriptHookV.dll",
+            required: false,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "update",
+            label: "Update overlay",
+            relative: "update",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "x64",
+            label: "GTA V x64 data",
+            relative: "x64",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "scripts",
+            label: "Scripts folder",
+            relative: "scripts",
+            required: false,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "mods",
+            label: "OpenIV mods folder",
+            relative: "mods",
+            required: false,
+        }, &mut checks);
     let errors = checks
         .iter()
         .filter(|check| check.required && !check.ok)
@@ -363,28 +426,29 @@ fn collect_gta_v_bootstrap(game_root: &Path) -> BootstrapReport
 fn collect_gta_iv_bootstrap(game_root: &Path) -> BootstrapReport
 {
     let mut checks = Vec::new();
-    check_file(game_root, "gtaiv-exe", "GTAIV executable", "GTAIV.exe", true, &mut checks);
-    check_file(
-        game_root,
-        "play-gtaiv",
-        "PlayGTAIV launcher",
-        "PlayGTAIV.exe",
-        false,
-        &mut checks,
-    );
+    check_file(game_root, CheckSpec {
+            id: "gtaiv-exe",
+            label: "GTAIV executable",
+            relative: "GTAIV.exe",
+            required: true,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "play-gtaiv",
+            label: "PlayGTAIV launcher",
+            relative: "PlayGTAIV.exe",
+            required: false,
+        }, &mut checks);
     // Complete Edition effectively requires FusionFix; a legacy install can run
     // without it, so a missing copy there is only a warning.
     let complete_edition = fs::read_to_string(game_root.join("update").join("update.txt"))
         .map(|text| text.to_ascii_lowercase().contains("complete edition"))
         .unwrap_or(false);
-    check_file(
-        game_root,
-        "fusionfix",
-        "GTAIV.EFLC.FusionFix",
-        "plugins/GTAIV.EFLC.FusionFix.asi",
-        complete_edition,
-        &mut checks,
-    );
+    check_file(game_root, CheckSpec {
+            id: "fusionfix",
+            label: "GTAIV.EFLC.FusionFix",
+            relative: "plugins/GTAIV.EFLC.FusionFix.asi",
+            required: complete_edition,
+        }, &mut checks);
     let loader = ["dinput8.dll", "dsound.dll"]
         .into_iter()
         .find(|name| game_root.join(name).is_file());
@@ -399,14 +463,54 @@ fn collect_gta_iv_bootstrap(game_root: &Path) -> BootstrapReport
             .map(|name| format!("{name} present"))
             .unwrap_or_else(|| "missing".to_string()),
     });
-    check_dir(game_root, "common", "GTA IV common data", "common", true, &mut checks);
-    check_dir(game_root, "pc", "GTA IV pc data", "pc", true, &mut checks);
-    check_dir(game_root, "update", "Update overlay", "update", false, &mut checks);
-    check_dir(game_root, "tlads", "The Lost and Damned", "TLAD", false, &mut checks);
-    check_dir(game_root, "tbogt", "The Ballad of Gay Tony", "TBoGT", false, &mut checks);
-    check_file(game_root, "dxvk-d3d9", "DXVK d3d9", "d3d9.dll", false, &mut checks);
-    check_file(game_root, "dxvk-vulkan", "DXVK vulkan", "vulkan.dll", false, &mut checks);
-    check_file(game_root, "commandline", "commandline.txt", "commandline.txt", false, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "common",
+            label: "GTA IV common data",
+            relative: "common",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "pc",
+            label: "GTA IV pc data",
+            relative: "pc",
+            required: true,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "update",
+            label: "Update overlay",
+            relative: "update",
+            required: false,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "tlads",
+            label: "The Lost and Damned",
+            relative: "TLAD",
+            required: false,
+        }, &mut checks);
+    check_dir(game_root, CheckSpec {
+            id: "tbogt",
+            label: "The Ballad of Gay Tony",
+            relative: "TBoGT",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "dxvk-d3d9",
+            label: "DXVK d3d9",
+            relative: "d3d9.dll",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "dxvk-vulkan",
+            label: "DXVK vulkan",
+            relative: "vulkan.dll",
+            required: false,
+        }, &mut checks);
+    check_file(game_root, CheckSpec {
+            id: "commandline",
+            label: "commandline.txt",
+            relative: "commandline.txt",
+            required: false,
+        }, &mut checks);
     let errors = checks
         .iter()
         .filter(|check| check.required && !check.ok)
