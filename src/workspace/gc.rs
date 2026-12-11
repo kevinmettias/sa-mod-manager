@@ -212,33 +212,7 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
     // forever), and staging/ folders are taken whole above.
     let not_debris = [super::trash::trash_root(game_root), staging_root.clone()];
     collect_stale_staging_files(&state, &not_debris, staging_age, &mut report);
-    let library_root = state.join("library");
-    if let Ok(entries) = fs::read_dir(&library_root)
-    {
-        for entry in entries.filter_map(|entry| entry.ok())
-        {
-            let mod_dir = entry.path();
-            if !mod_dir.is_dir()
-            {
-                continue;
-            }
-            if let Ok(inner) = fs::read_dir(&mod_dir)
-            {
-                for candidate in inner.filter_map(|candidate| candidate.ok())
-                {
-                    let path = candidate.path();
-                    let name = candidate.file_name().to_string_lossy().to_string();
-                    let transient = name.starts_with(".pending-source-")
-                        || name.starts_with(".replaced-source-");
-                    if transient && is_older_than(&path, staging_age)
-                    {
-                        report.freed_bytes += path_size(&path);
-                        report.orphan_sources.push(path);
-                    }
-                }
-            }
-        }
-    }
+    collect_orphan_sources(&state.join("library"), staging_age, &mut report);
 
     // Local-package manifests are only meaningful while their mod config exists
     // (adopted mods). A stale manifest with no config is an orphan.
@@ -421,18 +395,7 @@ fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
             }
             if let Ok(text) = fs::read_to_string(&path)
             {
-                for line in text.lines()
-                {
-                    if let Some(value) = line.strip_prefix("journal=")
-                    {
-                        if let Some(stem) = Path::new(value)
-                            .file_stem()
-                            .and_then(OsStr::to_str)
-                        {
-                            protected.insert(stem.to_string());
-                        }
-                    }
-                }
+                protect_journal_entries(&text, &mut protected);
             }
         }
     }
@@ -449,9 +412,55 @@ fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
     return Ok(protected);
 }
 
+/// Collect transient source-swap leftovers from each mod's library directory.
+fn collect_orphan_sources(directory: &Path, staging_age: Duration, report: &mut GcReport)
+{
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.filter_map(|entry| entry.ok())
+    {
+        let mod_dir = entry.path();
+        if !mod_dir.is_dir()
+        {
+            continue;
+        }
+        let Ok(inner) = fs::read_dir(&mod_dir) else {
+            continue;
+        };
+        for candidate in inner.filter_map(|candidate| candidate.ok())
+        {
+            let path = candidate.path();
+            let name = candidate.file_name().to_string_lossy().to_string();
+            let transient = name.starts_with(".pending-source-")
+                || name.starts_with(".replaced-source-");
+            if transient && is_older_than(&path, staging_age)
+            {
+                report.freed_bytes += path_size(&path);
+                report.orphan_sources.push(path);
+            }
+        }
+    }
+}
+
 /// Find `*.staging-*` debris files under the manager state, outside the
 /// `skip` folders. Directory entries are walked without following links, so a
 /// junction cannot pull the sweep out of the state tree.
+/// Record the revisions named by a journal file's `journal=` lines.
+fn protect_journal_entries(text: &str, protected: &mut BTreeSet<String>)
+{
+    for line in text.lines()
+    {
+        let Some(value) = line.strip_prefix("journal=") else {
+            continue;
+        };
+        let Some(stem) = Path::new(value).file_stem().and_then(OsStr::to_str) else {
+            continue;
+        };
+        protected.insert(stem.to_string());
+    }
+}
+
 fn collect_stale_staging_files(
     directory: &Path,
     skip: &[PathBuf],
