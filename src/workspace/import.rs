@@ -341,6 +341,88 @@ pub(crate) fn import_package_with_options_as_preserving_capture(
     );
 }
 
+/// Refuse an import whose derived id already belongs to a differently named
+/// package. Ids are `safe_name` of the package name, which is lossy: every
+/// fully non-ASCII name becomes `unnamed`, and `Cars v2` and `Guns v2` both end
+/// in `v2`. Importing under an existing id is an update of that mod (its
+/// library source is swapped and its mod.json merged), so a second, unrelated
+/// package would silently replace the first and inherit its settings. An
+/// explicit `--as` id skips this check: the caller has said which mod it is.
+fn refuse_foreign_id_takeover(
+    game_root: &Path,
+    package: &Path,
+    package_id: &str,
+) -> Result<(), AppError>
+{
+    let config_path = state_directory(game_root)
+        .join("mods")
+        .join(package_id)
+        .join("mod.json");
+    let Ok(existing) = read_mod_config_json(&config_path) else {
+        return Ok(());
+    };
+    if package_identity_name(&existing.package) == package_identity_name(package)
+    {
+        return Ok(());
+    }
+    return Err(AppError::Usage(format!(
+        "mod id `{package_id}` already belongs to {}, and {} is a different package; import it under its own id with --as <id>, or pass --as {package_id} if it is an update of that mod",
+        existing.package.display(),
+        package.display()
+    )));
+}
+
+/// A package's name for identity: an archive loses its archive extension, a
+/// folder keeps every dot (`HD.Weapons` is not `HD.Vehicles`). Case and runs
+/// of separators are ignored, so `My Mod.zip` and `my_mod.zip` are one package,
+/// while non-ASCII letters are kept, so two Cyrillic names stay distinct.
+fn package_identity_name(path: &Path) -> String
+{
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let is_archive = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "zip" | "7z" | "rar" | "wrap"
+            )
+        })
+        .unwrap_or(false);
+    let name = if is_archive
+    {
+        path.file_stem()
+            .map(|stem| stem.to_string_lossy().to_string())
+            .unwrap_or(file_name)
+    }
+    else
+    {
+        file_name
+    };
+    let mut identity = String::new();
+    let mut separator = false;
+    for ch in name.chars().flat_map(char::to_lowercase)
+    {
+        if ch.is_alphanumeric()
+        {
+            if separator && !identity.is_empty()
+            {
+                identity.push('_');
+            }
+            separator = false;
+            identity.push(ch);
+        }
+        else
+        {
+            separator = true;
+        }
+    }
+    return identity;
+}
+
 fn import_package_with_options_as_inner(
     package: &Path,
     options: &CommandOptions,
@@ -356,6 +438,10 @@ fn import_package_with_options_as_inner(
     let plan = prepared.plan;
     let package_id = plan.package_id.clone();
     super::live_package::refuse_live_reimport(&options.game_root, package, &package_id)?;
+    if as_id.is_none()
+    {
+        refuse_foreign_id_takeover(&options.game_root, package, &package_id)?;
+    }
     let library_root = state_directory(&options.game_root)
         .join("library")
         .join(&package_id);
@@ -1390,6 +1476,56 @@ mod tests
         fs::create_dir_all(&root)
             .expect("the test fixture is created before this assertion reads it");
         return root;
+    }
+
+    #[test]
+    fn a_different_package_with_the_same_safe_id_does_not_replace_the_first()
+    {
+        // Fully non-ASCII names sanitize to the same id (`unnamed`); a second,
+        // different mod must not be imported over the first as its "update".
+        let root = test_root("import_id_collision");
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let cars = root.join("Машины");
+        fs::create_dir_all(cars.join("modloader").join("cars")).expect("create fixture");
+        fs::write(cars.join("modloader").join("cars").join("car.dff"), b"car").expect("write fixture");
+        let guns = root.join("Оружие");
+        fs::create_dir_all(guns.join("modloader").join("guns")).expect("create fixture");
+        fs::write(guns.join("modloader").join("guns").join("gun.dff"), b"gun").expect("write fixture");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        import_package_with_options(&cars, &options, false, false).expect("import the first mod");
+        let error = import_package_with_options(&guns, &options, false, false)
+            .expect_err("a different package must not take over the first mod's id");
+        assert!(error.to_string().contains("--as"), "the refusal names the way out: {error}");
+
+        let library = state_directory(&game_root).join("library").join("unnamed").join("source");
+        assert!(
+            library.join("modloader").join("cars").join("car.dff").is_file(),
+            "the first mod's library source is untouched"
+        );
+        assert!(!library.join("modloader").join("guns").exists());
+
+        // Re-importing the same package is still an update of that mod.
+        import_package_with_options(&cars, &options, false, false).expect("re-import the first mod");
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn package_identity_keeps_folder_dots_and_ignores_case_and_separators()
+    {
+        let name = |text: &str| package_identity_name(Path::new(text));
+        assert_ne!(name("D:/mods/HD.Weapons"), name("D:/mods/HD.Vehicles"));
+        assert_ne!(name("D:/mods/Машины.7z"), name("D:/mods/Оружие.7z"));
+        assert_eq!(name("D:/mods/My Mod.zip"), name("E:/downloads/my_mod.zip"));
+        assert_eq!(name("D:/mods/SkyGfx.7z"), name("D:/mods/SkyGfx"));
     }
 
     #[test]
