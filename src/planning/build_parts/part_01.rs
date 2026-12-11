@@ -992,14 +992,10 @@ fn push_split_operations(
     context: &mut PlanBuildContext<'_>,
 )
 {
-    let optional = is_optional_source(source, &context.report.option_groups);
-    if optional && !option_selected(&context.options.includes, source, &context.report.option_groups)
-    {
-        context
-            .warnings
-            .push(format!("optional source skipped: {source}"));
-        return;
-    }
+    // A split source installs file by file, so each file is judged on its own:
+    // one inside an unselected option is skipped, the rest install. Judging
+    // the source dropped every file of it as soon as it held an option.
+    let option_groups = &context.report.option_groups;
     let target_kind = target_kind(candidate);
     let target_root = adapter_overlay_target(&context.options.game_root, source)
         .unwrap_or_else(|| target_root_for(&target_kind, &context.options.game_root, context.package_id));
@@ -1009,6 +1005,14 @@ fn push_split_operations(
         let file = normalize_path(file);
         if context.options.excludes.contains(&file)
         {
+            continue;
+        }
+        let optional = is_optional_source(&file, option_groups);
+        if optional && !option_selected(&context.options.includes, &file, option_groups)
+        {
+            context
+                .warnings
+                .push(format!("optional source skipped: {file}"));
             continue;
         }
         let stats = index.stats(&file);

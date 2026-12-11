@@ -1372,6 +1372,57 @@ screenshot: SS.png
     }
 
     #[test]
+    fn a_split_payload_with_an_option_inside_still_installs_its_main_files()
+    {
+        // MyMod/ holds a CLEO script and its text (two target kinds, so it is
+        // installed file by file) beside an Optional/ folder. Holding an option
+        // made the whole source count as optional, and every file of it,
+        // the main script included, was skipped.
+        let root = test_root("split_with_option");
+        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("mymod.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("MyMod/MyMod.cs", "script"),
+                ("MyMod/MyMod.fxt", "text"),
+                ("MyMod/Optional/extra.cs", "extra"),
+            ],
+        );
+        let report = analyze_package(&package, &root).expect("analyze");
+        let installs = |plan: &InstallPlan, path: &str| {
+            return plan
+                .operations
+                .iter()
+                .any(|operation| operation.source_root.eq_ignore_ascii_case(path));
+        };
+        let installs_option = |plan: &InstallPlan| {
+            return plan.operations.iter().any(|operation| {
+                operation
+                    .source_root
+                    .to_ascii_lowercase()
+                    .starts_with("mymod/optional")
+            });
+        };
+
+        let plan = plan_without_includes(&report, &root);
+
+        assert!(installs(&plan, "MyMod/MyMod.cs"), "{:#?}", describe(&plan));
+        assert!(!installs_option(&plan), "{:#?}", describe(&plan));
+        let options = CommandOptions {
+            game_root: root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::from(["MyMod/Optional".to_string()]),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        let selected = build_install_plan(&report, &options);
+        assert!(installs_option(&selected), "{:#?}", describe(&selected));
+        assert!(installs(&selected, "MyMod/MyMod.cs"), "{:#?}", describe(&selected));
+        remove_directory_if_exists(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn choosing_a_texture_variant_keeps_the_files_every_variant_shares()
     {
         // HD/SD texture folders beside the car's model and data: choosing HD
