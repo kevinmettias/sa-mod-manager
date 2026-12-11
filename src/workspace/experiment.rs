@@ -54,6 +54,19 @@ pub(crate) struct ExperimentAttempt
     pub(crate) provider: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct ExperimentResult
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) changed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) added: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) removed: Option<usize>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ExperimentSession
 {
@@ -68,14 +81,8 @@ pub(crate) struct ExperimentSession
     pub(crate) game_pid: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) game_exit_code: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) result_revision: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) result_changed: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) result_added: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) result_removed: Option<usize>,
+    #[serde(flatten)]
+    pub(crate) result: ExperimentResult,
 }
 
 /// The observed execution of the environment: a managed save session, not the
@@ -538,10 +545,12 @@ fn collect_experiment_execution(
             updated_unix: session.updated_unix,
             game_pid: session.game_pid,
             game_exit_code: session.game_exit_code,
-            result_revision: session.result_revision,
-            result_changed: session.result_diff.as_ref().map(|diff| diff.changed),
-            result_added: session.result_diff.as_ref().map(|diff| diff.added),
-            result_removed: session.result_diff.as_ref().map(|diff| diff.removed),
+            result: ExperimentResult {
+                revision: session.result_revision,
+                changed: session.result_diff.as_ref().map(|diff| diff.changed),
+                added: session.result_diff.as_ref().map(|diff| diff.added),
+                removed: session.result_diff.as_ref().map(|diff| diff.removed),
+            },
         }),
     });
 }
