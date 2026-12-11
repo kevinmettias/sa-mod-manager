@@ -7,7 +7,9 @@ const DEFAULT_LIST_LIMIT: usize = 10;
 const MAX_LIST_LIMIT: usize = 50;
 const PATH_LIST_LIMIT: usize = 20;
 /// Test index vocabulary.
+#[cfg(test)]
 const SECOND_ARGUMENT_INDEX: usize = 2;
+#[cfg(test)]
 const FOURTH_ARGUMENT_INDEX: usize = 4;
 
 fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppError>
