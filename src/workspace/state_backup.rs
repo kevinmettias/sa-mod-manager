@@ -430,19 +430,7 @@ pub(crate) fn prune_orphan_state_backups() -> Result<usize, AppError>
         {
             continue;
         }
-        let mut root: Option<String> = None;
-        if let Ok(children) = fs::read_dir(entry.path())
-        {
-            for child in children.flatten()
-            {
-                if let Ok(manifest) = read_manifest(&child.path())
-                    && let Some(value) = manifest.game_root
-                {
-                    root = Some(value);
-                    break;
-                }
-            }
-        }
+        let root = manifest_game_root(&entry.path());
         let live = root
             .as_deref()
             .map(|root| Path::new(root).is_dir())
@@ -458,6 +446,23 @@ pub(crate) fn prune_orphan_state_backups() -> Result<usize, AppError>
         moved += 1;
     }
     return Ok(moved);
+}
+
+/// The game root recorded by any manifest inside a backup directory.
+fn manifest_game_root(directory: &Path) -> Option<String>
+{
+    let children = fs::read_dir(directory).ok()?;
+    for child in children.flatten()
+    {
+        let Ok(manifest) = read_manifest(&child.path()) else {
+            continue;
+        };
+        if manifest.game_root.is_some()
+        {
+            return manifest.game_root;
+        }
+    }
+    return None;
 }
 
 fn apply_manifest(
@@ -637,10 +642,7 @@ fn collect_state_files(
             }
             if metadata.is_dir()
             {
-                if !blocked_directory(&path, state)
-                {
-                    stack.push(path);
-                }
+                push_unblocked_directory(&mut stack, &path, state);
                 continue;
             }
             if !metadata.is_file() || blocked_file(&path, state)
@@ -662,6 +664,15 @@ fn collect_state_files(
         }
     }
     return Ok(());
+}
+
+/// Queue a directory for the state walk unless a blocked subtree owns it.
+fn push_unblocked_directory(stack: &mut Vec<PathBuf>, path: &Path, state: &Path)
+{
+    if !blocked_directory(path, state)
+    {
+        stack.push(path.to_path_buf());
+    }
 }
 
 fn blocked_directory(path: &Path, state: &Path) -> bool
@@ -1007,6 +1018,22 @@ impl Drop for RestoreGuard
     }
 }
 
+/// Add the object hashes a backup manifest references.
+fn collect_referenced_hashes(directory: &Path, referenced: &mut BTreeSet<String>)
+{
+    let Ok(manifest) = read_manifest(directory) else {
+        return;
+    };
+    for file in manifest.files
+    {
+        referenced.insert(
+            file.sha256
+                .trim_start_matches("sha256:")
+                .to_ascii_lowercase(),
+        );
+    }
+}
+
 fn gc_objects(target: StateBackupTarget<'_>) -> Result<(), AppError>
 {
     let root = scope_root(target);
@@ -1019,17 +1046,7 @@ fn gc_objects(target: StateBackupTarget<'_>) -> Result<(), AppError>
             {
                 continue;
             }
-            if let Ok(manifest) = read_manifest(&entry.path())
-            {
-                for file in manifest.files
-                {
-                    referenced.insert(
-                        file.sha256
-                            .trim_start_matches("sha256:")
-                            .to_ascii_lowercase(),
-                    );
-                }
-            }
+            collect_referenced_hashes(&entry.path(), &mut referenced);
         }
     }
     let objects = root.join("objects");
