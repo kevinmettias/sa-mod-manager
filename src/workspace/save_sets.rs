@@ -774,7 +774,7 @@ fn create_live_revision(
     );
     revision.save_metadata = save_metadata_from_roots(roots);
     store_revision(
-        &name,
+        name,
         &RevisionStore {
             game_root,
             revision: &revision,
@@ -813,7 +813,7 @@ fn create_empty_revision(
         None,
     );
     store_revision(
-        &name,
+        name,
         &RevisionStore {
             game_root,
             revision: &revision,
@@ -859,7 +859,7 @@ fn create_branched_revision(
     branched.label = None;
     branched.tags.clear();
     store_revision(
-        &name,
+        name,
         &RevisionStore {
             game_root,
             revision: &branched,
