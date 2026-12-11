@@ -28,23 +28,9 @@ pub(crate) struct Settings
     /// Profile used when no active profile has been selected yet.
     default_profile: String,
     /// Default save policy; a profile or CLI flag can override each field.
-    save_root: Option<PathBuf>,
-    save_backup_mode: SaveBackupMode,
-    save_backup_dir: Option<PathBuf>,
-    save_retention: usize,
-    /// `library` checks every imported mod; `profile` checks the active profile's
-    /// members only.
-    update_check_scope: String,
-    /// Whether the manager checks confirmed update sources when it starts.
-    update_check_on_start: bool,
-    /// Minutes between automatic checks; 0 means checks are on demand only.
-    update_check_interval_minutes: u64,
-    /// Whether `update all` stops at the first failed mod instead of trying the
-    /// rest. A CLI `--stop-on-error`/`--continue-on-error` overrides this.
-    update_stop_on_error: bool,
-    /// Recover an interrupted managed save session when the UI starts. Off by
-    /// default because it rewrites live saves (after capturing progress).
-    save_auto_recover: bool,
+    save: SavePolicyDefaults,
+    /// Automatic update checks; CLI flags can override individual fields.
+    update: UpdateCheckDefaults,
     /// When automatic control-state snapshots are taken: `every-write`
     /// (default), `destructive-only`, or `off`.
     state_backup_mode: String,
@@ -72,6 +58,36 @@ pub(crate) struct Settings
     /// Where the resolved game root came from (`config`, `env`, `instance`,
     /// `detected`, `cwd`); surfaced by `config show`.
     game_root_source: String,
+}
+
+/// The fallback save policy: where saves live, how they are backed up, and how
+/// many snapshots to keep. Each field can be overridden per profile or by a CLI
+/// flag.
+struct SavePolicyDefaults
+{
+    root: Option<PathBuf>,
+    backup_mode: SaveBackupMode,
+    backup_dir: Option<PathBuf>,
+    retention: usize,
+    /// Recover an interrupted managed save session when the UI starts. Off by
+    /// default because it rewrites live saves (after capturing progress).
+    auto_recover: bool,
+}
+
+/// Automatic update-check behavior: which mods to query, when to check, and how
+/// a batch reacts to a failure.
+struct UpdateCheckDefaults
+{
+    /// `library` checks every imported mod; `profile` checks the active profile's
+    /// members only.
+    scope: String,
+    /// Whether the manager checks confirmed update sources when it starts.
+    on_start: bool,
+    /// Minutes between automatic checks; 0 means checks are on demand only.
+    interval_minutes: u64,
+    /// Whether `update all` stops at the first failed mod instead of trying the
+    /// rest. A CLI `--stop-on-error`/`--continue-on-error` overrides this.
+    stop_on_error: bool,
 }
 
 /// Confidence at or above which a readme copy instruction is auto-selected.
@@ -205,23 +221,23 @@ pub(crate) fn pending_run_watch_interval() -> Duration
 /// `library` (default) or `profile`: which mods an update check queries.
 pub(crate) fn update_check_scope() -> &'static str
 {
-    return settings().update_check_scope.as_str();
+    return settings().update.scope.as_str();
 }
 
 pub(crate) fn update_check_on_start() -> bool
 {
-    return settings().update_check_on_start;
+    return settings().update.on_start;
 }
 
 pub(crate) fn update_stop_on_error() -> bool
 {
-    return settings().update_stop_on_error;
+    return settings().update.stop_on_error;
 }
 
 /// Whether the UI recovers an interrupted managed save session on startup.
 pub(crate) fn save_auto_recover() -> bool
 {
-    return settings().save_auto_recover;
+    return settings().save.auto_recover;
 }
 
 pub(crate) fn state_backup_mode() -> &'static str
@@ -263,7 +279,7 @@ pub(crate) fn vfs_provider_sha256() -> Option<&'static str>
 /// The automatic check interval; `None` means checks are on demand only.
 pub(crate) fn update_check_interval() -> Option<Duration>
 {
-    let minutes = settings().update_check_interval_minutes;
+    let minutes = settings().update.interval_minutes;
     if minutes == 0
     {
         return None;
@@ -322,10 +338,10 @@ pub(crate) fn extra_infrastructure_checks() -> &'static [(String, String)]
 pub(crate) fn configured_save_policy() -> SavePolicy{
     let settings = settings();
     return SavePolicy {
-        mode: settings.save_backup_mode,
-        save_root: settings.save_root.clone(),
-        backup_dir: settings.save_backup_dir.clone(),
-        retention: Some(settings.save_retention),
+        mode: settings.save.backup_mode,
+        save_root: settings.save.root.clone(),
+        backup_dir: settings.save.backup_dir.clone(),
+        retention: Some(settings.save.retention),
     };
 }
 
@@ -453,11 +469,11 @@ pub(crate) fn config_summary() -> serde_json::Value
         "readme_review_confidence": settings.readme_review_confidence,
         "pending_run_watch_secs": settings.pending_run_watch_secs,
         "modloader_order_prefix": settings.modloader_order_prefix,
-        "update_check_scope": settings.update_check_scope,
-        "update_check_on_start": settings.update_check_on_start,
-        "update_check_interval_minutes": settings.update_check_interval_minutes,
-        "update_stop_on_error": settings.update_stop_on_error,
-        "save_auto_recover": settings.save_auto_recover,
+        "update_check_scope": settings.update.scope,
+        "update_check_on_start": settings.update.on_start,
+        "update_check_interval_minutes": settings.update.interval_minutes,
+        "update_stop_on_error": settings.update.stop_on_error,
+        "save_auto_recover": settings.save.auto_recover,
         "state_backup_mode": settings.state_backup_mode,
         "state_backup_keep": settings.state_backup_keep,
         "allow_cloud_saves": settings.allow_cloud_saves,
@@ -465,10 +481,10 @@ pub(crate) fn config_summary() -> serde_json::Value
         "environment_trash_keep": settings.environment_trash_keep,
         "vfs_provider_sha256": settings.vfs_provider_sha256,
         "save_policy": {
-            "mode": settings.save_backup_mode.label(),
-            "save_root": settings.save_root.as_ref().map(|path| path.display().to_string()),
-            "backup_dir": settings.save_backup_dir.as_ref().map(|path| path.display().to_string()),
-            "retention": settings.save_retention,
+            "mode": settings.save.backup_mode.label(),
+            "save_root": settings.save.root.as_ref().map(|path| path.display().to_string()),
+            "backup_dir": settings.save.backup_dir.as_ref().map(|path| path.display().to_string()),
+            "retention": settings.save.retention,
         },
     });
 }
@@ -638,18 +654,22 @@ pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
         default_launch_environment: BTreeMap::from([("SA_EXAMPLE".to_string(), "1".to_string())]),
         log_level: Some("info".to_string()),
         default_profile: Some("default".to_string()),
-        save_root: None,
-        save_backup_mode: Some(SaveBackupMode::Snapshot.label().to_string()),
-        save_backup_dir: None,
-        save_retention: Some(DEFAULT_SAVE_RETENTION),
+        save: SaveDefaultsFile {
+            root: None,
+            backup_mode: Some(SaveBackupMode::Snapshot.label().to_string()),
+            backup_dir: None,
+            retention: Some(DEFAULT_SAVE_RETENTION),
+            auto_recover: Some(false),
+        },
         dependency_catalog: None,
         compatibility_rules: None,
         launcher: None,
-        update_check_scope: Some("library".to_string()),
-        update_check_on_start: Some(false),
-        update_check_interval_minutes: Some(0),
-        update_stop_on_error: Some(false),
-        save_auto_recover: Some(false),
+        update: UpdateDefaultsFile {
+            scope: Some("library".to_string()),
+            on_start: Some(false),
+            interval_minutes: Some(0),
+            stop_on_error: Some(false),
+        },
         state_backup_mode: Some(DEFAULT_STATE_BACKUP_MODE.to_string()),
         state_backup_keep: Some(DEFAULT_STATE_BACKUP_KEEP),
         allow_cloud_saves: Some(false),
@@ -800,30 +820,16 @@ struct SettingsFile
     log_level: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     default_profile: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    save_root: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    save_backup_mode: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    save_backup_dir: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    save_retention: Option<usize>,
+    #[serde(flatten)]
+    save: SaveDefaultsFile,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     dependency_catalog: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     compatibility_rules: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     launcher: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    update_check_scope: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    update_check_on_start: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    update_check_interval_minutes: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    update_stop_on_error: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    save_auto_recover: Option<bool>,
+    #[serde(flatten)]
+    update: UpdateDefaultsFile,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     state_backup_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -836,6 +842,37 @@ struct SettingsFile
     environment_trash_keep: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     vfs_provider_sha256: Option<String>,
+}
+
+/// The save-policy keys of the config file. `flatten` keeps the on-disk shape
+/// (`save_root`, `save_backup_mode`, ...) while the Rust type groups them.
+#[derive(Serialize, Deserialize, Default)]
+struct SaveDefaultsFile
+{
+    #[serde(default, rename = "save_root", skip_serializing_if = "Option::is_none")]
+    root: Option<String>,
+    #[serde(default, rename = "save_backup_mode", skip_serializing_if = "Option::is_none")]
+    backup_mode: Option<String>,
+    #[serde(default, rename = "save_backup_dir", skip_serializing_if = "Option::is_none")]
+    backup_dir: Option<String>,
+    #[serde(default, rename = "save_retention", skip_serializing_if = "Option::is_none")]
+    retention: Option<usize>,
+    #[serde(default, rename = "save_auto_recover", skip_serializing_if = "Option::is_none")]
+    auto_recover: Option<bool>,
+}
+
+/// The update-check keys of the config file, flattened to keep the on-disk shape.
+#[derive(Serialize, Deserialize, Default)]
+struct UpdateDefaultsFile
+{
+    #[serde(default, rename = "update_check_scope", skip_serializing_if = "Option::is_none")]
+    scope: Option<String>,
+    #[serde(default, rename = "update_check_on_start", skip_serializing_if = "Option::is_none")]
+    on_start: Option<bool>,
+    #[serde(default, rename = "update_check_interval_minutes", skip_serializing_if = "Option::is_none")]
+    interval_minutes: Option<u64>,
+    #[serde(default, rename = "update_stop_on_error", skip_serializing_if = "Option::is_none")]
+    stop_on_error: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -870,11 +907,17 @@ struct EnvironmentOverrides
     game_root: Option<PathBuf>,
     mod_roots: Option<Vec<PathBuf>>,
     seven_zip: Option<PathBuf>,
-    save_root: Option<PathBuf>,
-    save_backup_mode: Option<SaveBackupMode>,
-    save_backup_dir: Option<PathBuf>,
-    save_retention: Option<usize>,
+    save: EnvironmentSaveDefaults,
     dependency_catalog: Option<PathBuf>,
     compatibility_rules: Option<PathBuf>,
     launcher: Option<String>,
+}
+
+/// Save-policy overrides read from `SA_MOD_MANAGER_SAVE_*` environment variables.
+struct EnvironmentSaveDefaults
+{
+    root: Option<PathBuf>,
+    backup_mode: Option<SaveBackupMode>,
+    backup_dir: Option<PathBuf>,
+    retention: Option<usize>,
 }

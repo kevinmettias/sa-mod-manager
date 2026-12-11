@@ -84,21 +84,26 @@ pub(super) enum ModDetailsTab
 /// A per-mod detail view (MO2's Mod Info dialog): the file list and any readme
 /// text are gathered once when the window opens; conflicts and install roots are
 /// read live from the content index / config each frame.
+/// Text buffers the owner edits in the Overview and Notes tabs, seeded from
+/// the mod's metadata when the window opens.
+pub(super) struct ModDetailsEdits
+{
+    pub(super) display_name: String,
+    pub(super) summary: String,
+    pub(super) description: String,
+    pub(super) note: String,
+}
+
 pub(super) struct ModDetailsView
 {
     pub(super) id: String,
     pub(super) tab: ModDetailsTab,
-    /// Owner override buffers for the Overview tab.
-    pub(super) display_name_edit: String,
-    pub(super) summary_edit: String,
-    pub(super) description_edit: String,
+    pub(super) edits: ModDetailsEdits,
     /// Relative file paths under the mod's library source root.
     pub(super) files: Vec<String>,
     /// `(relative path, contents)` for readme-like files found in the mod.
     pub(super) readmes: Vec<(String, String)>,
     pub(super) source_root: Option<PathBuf>,
-    /// Edit buffers for the Notes tab, seeded from the mod's metadata on open.
-    pub(super) note_edit: String,
     pub(super) new_category: String,
     /// External-tool step paths this mod shares with another enabled mod, keyed
     /// by lowercase package path (computed when the window opens).

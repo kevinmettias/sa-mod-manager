@@ -338,17 +338,17 @@ impl SanAndreasModUi
         let mut name = self
             .mod_info
             .as_ref()
-            .map(|details| details.display_name_edit.clone())
+            .map(|details| details.edits.display_name.clone())
             .unwrap_or_default();
         let mut summary = self
             .mod_info
             .as_ref()
-            .map(|details| details.summary_edit.clone())
+            .map(|details| details.edits.summary.clone())
             .unwrap_or_default();
         let mut description = self
             .mod_info
             .as_ref()
-            .map(|details| details.description_edit.clone())
+            .map(|details| details.edits.description.clone())
             .unwrap_or_default();
         let mut save = false;
         ui.collapsing("Edit name and description", |ui| {
@@ -373,9 +373,9 @@ impl SanAndreasModUi
             self.set_mod_presentation(id, name.clone(), summary.clone(), description.clone());
             if let Some(details) = self.mod_info.as_mut()
             {
-                details.display_name_edit = name;
-                details.summary_edit = summary;
-                details.description_edit = description;
+                details.edits.display_name = name;
+                details.edits.summary = summary;
+                details.edits.description = description;
             }
         }
     }
@@ -1211,7 +1211,7 @@ impl SanAndreasModUi
         if let Some(info) = self.mod_info.as_mut()
         {
             ui.add(
-                egui::TextEdit::multiline(&mut info.note_edit)
+                egui::TextEdit::multiline(&mut info.edits.note)
                     .desired_rows(NOTE_EDITOR_ROWS)
                     .desired_width(f32::INFINITY),
             );
@@ -1258,7 +1258,7 @@ impl SanAndreasModUi
             let note = self
                 .mod_info
                 .as_ref()
-                .map(|info| info.note_edit.clone())
+                .map(|info| info.edits.note.clone())
                 .unwrap_or_default();
             self.set_mod_note(id, note);
         }

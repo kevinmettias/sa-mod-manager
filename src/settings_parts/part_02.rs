@@ -5,14 +5,16 @@ fn environment_overrides() -> EnvironmentOverrides
         game_root: environment_variable_nonempty("SA_MOD_MANAGER_GAME_ROOT").map(PathBuf::from),
         mod_roots: environment_mod_roots(),
         seven_zip: environment_variable_nonempty("SA_MOD_MANAGER_7Z").map(PathBuf::from),
-        save_root: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_ROOT")
-            .map(PathBuf::from),
-        save_backup_mode: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP")
-            .and_then(|value| SaveBackupMode::from_name(&value)),
-        save_backup_dir: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP_DIR")
-            .map(PathBuf::from),
-        save_retention: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_RETENTION")
-            .and_then(|value| value.parse::<usize>().ok()),
+        save: EnvironmentSaveDefaults {
+            root: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_ROOT")
+                .map(PathBuf::from),
+            backup_mode: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP")
+                .and_then(|value| SaveBackupMode::from_name(&value)),
+            backup_dir: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_BACKUP_DIR")
+                .map(PathBuf::from),
+            retention: environment_variable_nonempty("SA_MOD_MANAGER_SAVE_RETENTION")
+                .and_then(|value| value.parse::<usize>().ok()),
+        },
         dependency_catalog: environment_variable_nonempty("SA_MOD_MANAGER_DEPENDENCIES")
             .map(PathBuf::from),
         compatibility_rules: environment_variable_nonempty("SA_MOD_MANAGER_COMPAT_RULES")
@@ -108,22 +110,27 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .map(|check| (check.label, check.path))
         .collect();
     let save_root = env
-        .save_root
-        .or_else(|| file.save_root.as_deref().map(PathBuf::from));
+        .save
+        .root
+        .or_else(|| file.save.root.as_deref().map(PathBuf::from));
     let save_backup_mode = env
-        .save_backup_mode
+        .save
+        .backup_mode
         .or_else(|| {
-            file.save_backup_mode
+            file.save
+                .backup_mode
                 .as_deref()
                 .and_then(SaveBackupMode::from_name)
         })
         .unwrap_or_default();
     let save_backup_dir = env
-        .save_backup_dir
-        .or_else(|| file.save_backup_dir.as_deref().map(PathBuf::from));
+        .save
+        .backup_dir
+        .or_else(|| file.save.backup_dir.as_deref().map(PathBuf::from));
     let save_retention = env
-        .save_retention
-        .or(file.save_retention)
+        .save
+        .retention
+        .or(file.save.retention)
         .filter(|count| *count > 0)
         .unwrap_or(DEFAULT_SAVE_RETENTION);
     let dependency_catalog = env
@@ -134,7 +141,8 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
         .or_else(|| file.compatibility_rules.as_deref().map(PathBuf::from));
     let launcher = env.launcher.or(file.launcher);
     let update_check_scope = if file
-        .update_check_scope
+        .update
+        .scope
         .as_deref()
         .map(str::trim)
         .map(str::to_ascii_lowercase)
@@ -147,14 +155,15 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
     {
         "library".to_string()
     };
-    let update_check_on_start = file.update_check_on_start.unwrap_or(false);
+    let update_check_on_start = file.update.on_start.unwrap_or(false);
     // A week is the practical ceiling; zero disables automatic checks.
     let update_check_interval_minutes = file
-        .update_check_interval_minutes
+        .update
+        .interval_minutes
         .unwrap_or(0)
         .min(7 * 24 * 60);
-    let update_stop_on_error = file.update_stop_on_error.unwrap_or(false);
-    let save_auto_recover = file.save_auto_recover.unwrap_or(false);
+    let update_stop_on_error = file.update.stop_on_error.unwrap_or(false);
+    let save_auto_recover = file.save.auto_recover.unwrap_or(false);
     let state_backup_mode = file
         .state_backup_mode
         .map(|mode| mode.trim().to_ascii_lowercase())
@@ -202,15 +211,19 @@ fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) -> Settings
             .map(|name| safe_name(&name))
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "default".to_string()),
-        save_root,
-        save_backup_mode,
-        save_backup_dir,
-        save_retention,
-        update_check_scope,
-        update_check_on_start,
-        update_check_interval_minutes,
-        update_stop_on_error,
-        save_auto_recover,
+        save: SavePolicyDefaults {
+            root: save_root,
+            backup_mode: save_backup_mode,
+            backup_dir: save_backup_dir,
+            retention: save_retention,
+            auto_recover: save_auto_recover,
+        },
+        update: UpdateCheckDefaults {
+            scope: update_check_scope,
+            on_start: update_check_on_start,
+            interval_minutes: update_check_interval_minutes,
+            stop_on_error: update_stop_on_error,
+        },
         state_backup_mode,
         state_backup_keep,
         allow_cloud_saves,
@@ -410,18 +423,23 @@ mod tests
     fn update_check_settings_default_and_normalize()
     {
         let s = resolve_settings(SettingsFile::default(), empty_environment());
-        assert_eq!(s.update_check_scope, "library");
-        assert!(!s.update_check_on_start);
-        assert_eq!(s.update_check_interval_minutes, 0);
-        assert!(!s.update_stop_on_error);
+        assert_eq!(s.update.scope, "library");
+        assert!(!s.update.on_start);
+        assert_eq!(s.update.interval_minutes, 0);
+        assert!(!s.update.stop_on_error);
 
-        assert!(!s.save_auto_recover);
+        assert!(!s.save.auto_recover);
         let file = SettingsFile {
-            update_check_scope: Some("PROFILE".to_string()),
-            update_check_on_start: Some(true),
-            update_check_interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
-            update_stop_on_error: Some(true),
-            save_auto_recover: Some(true),
+            update: UpdateDefaultsFile {
+                scope: Some("PROFILE".to_string()),
+                on_start: Some(true),
+                interval_minutes: Some(90), // literal: allow test fixture value is the specimen under judgment
+                stop_on_error: Some(true),
+            },
+            save: SaveDefaultsFile {
+                auto_recover: Some(true),
+                ..Default::default()
+            },
             state_backup_mode: Some("destructive-only".to_string()),
             state_backup_keep: Some(12),
             allow_cloud_saves: Some(true),
@@ -429,24 +447,27 @@ mod tests
             ..Default::default()
         };
         let s = resolve_settings(file, empty_environment());
-        assert_eq!(s.update_check_scope, "profile");
-        assert!(s.update_check_on_start);
-        assert_eq!(s.update_check_interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
-        assert!(s.update_stop_on_error);
-        assert!(s.save_auto_recover);
+        assert_eq!(s.update.scope, "profile");
+        assert!(s.update.on_start);
+        assert_eq!(s.update.interval_minutes, 90); // literal: allow test fixture value is the specimen under judgment
+        assert!(s.update.stop_on_error);
+        assert!(s.save.auto_recover);
         assert_eq!(
             s.vfs_provider_sha256.as_deref(),
             Some("sha256:abc123")
         );
 
         let file = SettingsFile {
-            update_check_scope: Some("nonsense".to_string()),
-            update_check_interval_minutes: Some(999_999), // literal: allow test fixture value is the specimen under judgment
+            update: UpdateDefaultsFile {
+                scope: Some("nonsense".to_string()),
+                interval_minutes: Some(999_999), // literal: allow test fixture value is the specimen under judgment
+                ..Default::default()
+            },
             ..Default::default()
         };
         let s = resolve_settings(file, empty_environment());
-        assert_eq!(s.update_check_scope, "library");
-        assert_eq!(s.update_check_interval_minutes, 7 * 24 * 60);
+        assert_eq!(s.update.scope, "library");
+        assert_eq!(s.update.interval_minutes, 7 * 24 * 60);
     }
 
     #[test]
@@ -512,18 +533,22 @@ mod tests
             default_launch_environment: BTreeMap::from([("K".to_string(), "V".to_string())]),
             log_level: Some("debug".to_string()),
             default_profile: Some("racing".to_string()),
-            save_root: Some("S".to_string()),
-            save_backup_mode: Some("snapshot".to_string()),
-            save_backup_dir: Some("B".to_string()),
-            save_retention: Some(7),
+            save: SaveDefaultsFile {
+                root: Some("S".to_string()),
+                backup_mode: Some("snapshot".to_string()),
+                backup_dir: Some("B".to_string()),
+                retention: Some(7),
+                auto_recover: Some(true),
+            },
             dependency_catalog: Some("D".to_string()),
             compatibility_rules: None,
             launcher: Some("PlayGTAIV.exe".to_string()),
-            update_check_scope: Some("profile".to_string()),
-            update_check_on_start: Some(true),
-            update_check_interval_minutes: Some(120),
-            update_stop_on_error: Some(true),
-            save_auto_recover: Some(true),
+            update: UpdateDefaultsFile {
+                scope: Some("profile".to_string()),
+                on_start: Some(true),
+                interval_minutes: Some(120),
+                stop_on_error: Some(true),
+            },
             state_backup_mode: Some("destructive-only".to_string()),
             state_backup_keep: Some(12),
             allow_cloud_saves: Some(true),
@@ -562,7 +587,7 @@ mod tests
         // Log level and default profile round-trip and normalize.
         assert_eq!(resolved.log_level, crate::logging::Level::Debug);
         assert_eq!(resolved.default_profile, "racing");
-        assert!(resolved.update_stop_on_error);
+        assert!(resolved.update.stop_on_error);
     }
 
     #[test]
@@ -604,10 +629,12 @@ mod tests
             game_root: None,
             mod_roots: None,
             seven_zip: None,
-            save_root: None,
-            save_backup_mode: None,
-            save_backup_dir: None,
-            save_retention: None,
+            save: EnvironmentSaveDefaults {
+                root: None,
+                backup_mode: None,
+                backup_dir: None,
+                retention: None,
+            },
             dependency_catalog: None,
             compatibility_rules: None,
             launcher: None,

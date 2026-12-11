@@ -18,7 +18,7 @@ use eframe::egui;
 
 use super::san_andreas_mod_ui::{
     ActiveRun, ConfirmAction, LaunchSaveSet, ManagedBackend, ManagedLaunchOutcome,
-    ManagedLaunchReport, ManagedLaunchRequest, ModDetailsTab, ModDetailsView,
+    ManagedLaunchReport, ManagedLaunchRequest, ModDetailsEdits, ModDetailsTab, ModDetailsView,
     NativeLaunchSettings, PendingConfirm, PendingRunRecord, PendingRunStatus,
     PendingVaultChoice, ReadmeProposal, ReadmeProposalState, SanAndreasModUi, TaskResult,
     VaultBackend, export_telemetry_summary,
@@ -260,14 +260,16 @@ impl SanAndreasModUi
         self.mod_info = Some(ModDetailsView {
             id: mod_id.to_string(),
             tab: ModDetailsTab::Overview,
-            display_name_edit,
-            summary_edit,
-            description_edit,
+            edits: ModDetailsEdits {
+                display_name: display_name_edit,
+                summary: summary_edit,
+                description: description_edit,
+                note: note_edit,
+            },
             versions: None,
             files,
             readmes,
             source_root,
-            note_edit,
             new_category: String::new(),
             manual_step_peers,
             compose_targets,
