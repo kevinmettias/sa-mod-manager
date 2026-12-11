@@ -2,7 +2,7 @@
     #[test]
     fn in_game_deletions_are_mirrored_in_the_active_set_and_kept_in_history()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         fs::write(live.join("GTASAsf2.b"), b"keep").expect("write");
         make_set(&root, &live);
         let roots = [SaveRootSource {

@@ -2,7 +2,7 @@
     #[test]
     fn a_cloud_path_requires_explicit_consent()
     {
-        let (root, _live) = fixture();
+        let SessionFixture { root, live: _live } = fixture();
         let cloud = root.join("OneDrive").join("saves");
         fs::create_dir_all(&cloud).expect("create cloud");
         fs::write(cloud.join("GTASAsf1.b"), b"cloud").expect("write");

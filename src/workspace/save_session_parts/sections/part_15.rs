@@ -2,7 +2,7 @@
     #[test]
     fn recovery_captures_progress_and_restores_the_pre_session_set()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

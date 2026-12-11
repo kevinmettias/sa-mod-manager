@@ -1,9 +1,16 @@
 
     /// Two imported mods, each with a confirmed manual update to 2.0 and no
     /// local archive, so applying must fail on the download.
-    fn two_mods_with_pending_updates() -> (PathBuf, PathBuf)
+    /// Fixture paths handed back by `two_mods_with_pending_updates`.
+    struct PendingUpdateCase
     {
-        let (root, v1, _v2) = fixture();
+        root: PathBuf,
+        game: PathBuf,
+    }
+
+    fn two_mods_with_pending_updates() -> PendingUpdateCase
+    {
+        let UpdateFixture { root, v1, v2: _v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),
@@ -39,5 +46,5 @@
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
         .fixture("profile");
-        return (root, game);
+        return PendingUpdateCase { root, game };
     }

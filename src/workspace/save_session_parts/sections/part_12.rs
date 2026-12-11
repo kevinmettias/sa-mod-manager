@@ -2,7 +2,7 @@
     #[test]
     fn begin_materializes_then_end_captures_and_restores()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         // Change the set's active revision by capturing a second state.
         fs::write(live.join("GTASAsf1.b"), b"vault").expect("write vault");

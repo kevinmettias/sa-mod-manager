@@ -2,7 +2,7 @@
     #[test]
     fn an_interrupted_vfs_session_recovers_progress_and_restores_live()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

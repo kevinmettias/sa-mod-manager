@@ -2,7 +2,7 @@
     #[test]
     fn warns_when_a_set_was_last_used_with_another_game_version()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let version_dir = state_directory(&root).join("game");
         fs::create_dir_all(&version_dir).expect("version dir");

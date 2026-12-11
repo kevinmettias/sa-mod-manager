@@ -2,7 +2,7 @@
     #[test]
     fn rollback_without_a_recorded_identity_is_incomplete()
     {
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

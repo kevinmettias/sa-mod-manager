@@ -7,7 +7,14 @@ mod tests
     use std::env;
 
 
-    fn fixture(name: &str) -> (PathBuf, PathBuf)
+    /// Fixture paths handed back by `fixture`.
+    struct BootstrapFixture
+    {
+        root: PathBuf,
+        source: PathBuf,
+    }
+
+    fn fixture(name: &str) -> BootstrapFixture
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-bootstrap-install-{name}-{}-{}",
@@ -27,13 +34,13 @@ mod tests
             ),
         )
         .expect("write fixture");
-        return (root, source);
+        return BootstrapFixture { root, source };
     }
 
     #[test]
     fn installs_and_uninstalls_a_new_runtime_file()
     {
-        let (root, source) = fixture("new");
+        let BootstrapFixture { root, source } = fixture("new");
         fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
         let install = install_bootstrap(&root, "m", DryRun::Apply).expect("install");
         assert_eq!(install.actions.len(), 1);
@@ -57,7 +64,7 @@ mod tests
     #[test]
     fn restores_an_overwritten_destination()
     {
-        let (root, source) = fixture("restore");
+        let BootstrapFixture { root, source } = fixture("restore");
         fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
         let install = install_bootstrap(&root, "m", DryRun::Apply).expect("install");
@@ -80,7 +87,7 @@ mod tests
         // Archives (7z, rar) and copied folders can carry the read-only
         // attribute. Deploying such a file must not leave a destination the
         // manager can no longer remove or restore its original over.
-        let (root, source) = fixture("read-only-source");
+        let BootstrapFixture { root, source } = fixture("read-only-source");
         fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
         fs::write(source.join("d3d9.dll"), b"new").expect("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
@@ -110,7 +117,7 @@ mod tests
     #[test]
     fn refuses_to_remove_a_file_changed_after_install()
     {
-        let (root, source) = fixture("changed");
+        let BootstrapFixture { root, source } = fixture("changed");
         fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).expect("install");
         fs::write(root.join("loader.asi"), b"tampered").expect("write fixture");
@@ -126,7 +133,7 @@ mod tests
     #[test]
     fn skips_the_game_executable_and_keeps_identical_files()
     {
-        let (root, source) = fixture("identical");
+        let BootstrapFixture { root, source } = fixture("identical");
         fs::write(source.join("gta_sa.exe"), b"bundled exe").expect("write fixture");
         fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
         fs::write(root.join("loader.asi"), b"loader").expect("write fixture");
@@ -147,7 +154,7 @@ mod tests
     #[test]
     fn an_interrupted_install_is_recoverable_and_leaves_unapplied_files_alone()
     {
-        let (root, source) = fixture("interrupted");
+        let BootstrapFixture { root, source } = fixture("interrupted");
         fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
         fs::write(source.join("d3d9.dll"), b"new-d3d").expect("write fixture");
         fs::write(root.join("d3d9.dll"), b"original").expect("write fixture");
@@ -203,7 +210,7 @@ mod tests
     #[test]
     fn an_interrupted_install_refuses_a_file_changed_since_it_was_written()
     {
-        let (root, source) = fixture("interrupted-changed");
+        let BootstrapFixture { root, source } = fixture("interrupted-changed");
         fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
         fs::write(root.join("a.asi"), b"tampered").expect("write fixture");
         let state = state_directory(&root);
@@ -234,7 +241,7 @@ mod tests
     #[test]
     fn an_interrupted_uninstall_is_finished_by_a_rerun()
     {
-        let (root, source) = fixture("uninstall-resume");
+        let BootstrapFixture { root, source } = fixture("uninstall-resume");
         fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
         fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
         fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
@@ -267,7 +274,7 @@ mod tests
     #[test]
     fn status_reports_unchanged_changed_and_missing_files()
     {
-        let (root, source) = fixture("status");
+        let BootstrapFixture { root, source } = fixture("status");
         fs::write(source.join("loader.asi"), b"loader").expect("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).expect("install");
         let statuses = collect_bootstrap_installs(&root);
@@ -289,7 +296,7 @@ mod tests
     #[test]
     fn a_failed_install_restores_earlier_files_and_leaves_no_manifest()
     {
-        let (root, source) = fixture("failure");
+        let BootstrapFixture { root, source } = fixture("failure");
         fs::write(source.join("a.asi"), b"new-a").expect("write fixture");
         fs::write(source.join("b.asi"), b"new-b").expect("write fixture");
         fs::write(root.join("a.asi"), b"old-a").expect("write fixture");
@@ -336,7 +343,7 @@ mod tests
     #[test]
     fn a_second_provider_must_wait_for_the_recorded_owner_to_be_uninstalled()
     {
-        let (root, source) = fixture("ownership");
+        let BootstrapFixture { root, source } = fixture("ownership");
         fs::write(source.join("loader.asi"), b"first").expect("write fixture");
         install_bootstrap(&root, "m", DryRun::Apply).expect("install first provider");
 

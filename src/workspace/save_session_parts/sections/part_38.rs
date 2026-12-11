@@ -2,7 +2,7 @@
     #[test]
     fn sessions_record_the_configuration_hash()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("profiles");

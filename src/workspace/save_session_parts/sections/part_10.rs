@@ -1,5 +1,12 @@
 
-    fn fixture() -> (PathBuf, PathBuf)
+    /// Fixture paths handed back by `fixture`.
+    struct SessionFixture
+    {
+        root: PathBuf,
+        live: PathBuf,
+    }
+
+    fn fixture() -> SessionFixture
     {
         let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
@@ -11,5 +18,5 @@
         let live = root.join("live");
         fs::create_dir_all(&live).fixture("create live");
         fs::write(live.join("GTASAsf1.b"), b"pre").fixture("write save");
-        return (root, live);
+        return SessionFixture { root, live };
     }

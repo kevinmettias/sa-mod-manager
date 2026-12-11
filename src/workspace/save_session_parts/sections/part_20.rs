@@ -2,7 +2,7 @@
     #[test]
     fn a_session_coordinates_multiple_save_roots()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         let episodes = root.join("episodes");
         fs::create_dir_all(&episodes).expect("episodes");
         fs::write(episodes.join("SLOT1.b"), b"episode-pre").expect("episode save");

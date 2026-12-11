@@ -2,7 +2,7 @@
     #[test]
     fn warns_when_the_same_profile_changed_its_mod_configuration()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("profiles");

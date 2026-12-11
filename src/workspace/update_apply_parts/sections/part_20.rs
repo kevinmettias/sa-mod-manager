@@ -6,7 +6,7 @@
         // The rollback still counted the `failed` items as changed and with
         // no captured version called them unrestorable: the batch could
         // never become `rolled-back`, on any re-run.
-        let (root, game) = two_mods_with_pending_updates();
+        let PendingUpdateCase { root, game } = two_mods_with_pending_updates();
         let plan = build_update_plan(UpdatePlanRequest {
         game_root: &game,
         profile_name: "default",

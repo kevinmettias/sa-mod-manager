@@ -6,7 +6,7 @@
         // force, which also rewrote the mod's mod.json. When the mod's own
         // restore had just failed, its source stayed at the new version while
         // its config described the old one.
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

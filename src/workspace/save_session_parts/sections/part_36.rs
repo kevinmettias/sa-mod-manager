@@ -2,7 +2,7 @@
     #[test]
     fn a_second_session_is_refused_while_one_is_active()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

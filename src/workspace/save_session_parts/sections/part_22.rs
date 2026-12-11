@@ -2,7 +2,7 @@
     #[test]
     fn a_finalized_session_cannot_transition_again()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         let mut record = session_record(&root, "s", &live, "finalized");
         assert!(record
             .transition(SessionState::Captured)

@@ -1,4 +1,12 @@
-    fn snapshot_fixture(name: &str, retention: usize) -> (PathBuf, PathBuf, ResolvedSavePolicy)
+    /// Fixture paths handed back by `snapshot_fixture`.
+    struct SnapshotFixture
+    {
+        root: PathBuf,
+        saves: PathBuf,
+        policy: ResolvedSavePolicy,
+    }
+
+    fn snapshot_fixture(name: &str, retention: usize) -> SnapshotFixture
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-save-prune-{name}-{}-{}",
@@ -15,5 +23,5 @@
             backup_dir: root.join("backups"),
             retention,
         };
-        return (root, saves, policy);
+        return SnapshotFixture { root, saves, policy };
     }

@@ -2,7 +2,7 @@
     #[test]
     fn recovery_refuses_while_the_game_process_is_alive()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

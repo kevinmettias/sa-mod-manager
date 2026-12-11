@@ -2,7 +2,7 @@
     #[test]
     fn apply_reports_progress_stages()
     {
-        let (root, game) = two_mods_with_pending_updates();
+        let PendingUpdateCase { root, game } = two_mods_with_pending_updates();
         let plan =
             build_update_plan(UpdatePlanRequest {
         game_root: &game,

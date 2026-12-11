@@ -10,7 +10,7 @@
             ("restore-failed", false),
         ]
         {
-            let (root, live) = fixture();
+            let SessionFixture { root, live } = fixture();
             make_set(&root, &live);
             let roots = [SaveRootSource {
                 label: "saves",

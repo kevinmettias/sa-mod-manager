@@ -2,7 +2,7 @@
     #[test]
     fn restoring_the_oldest_snapshot_at_full_retention_restores_it()
     {
-        let (root, saves, policy) = snapshot_fixture("restore-oldest", SAMPLE_COUNT);
+        let SnapshotFixture { root, saves, policy } = snapshot_fixture("restore-oldest", SAMPLE_COUNT);
         let oldest = snapshot_saves(&root, "p", &policy, "test")
             .expect("snapshot")
             .expect("a snapshot");

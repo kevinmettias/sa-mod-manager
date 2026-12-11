@@ -12,7 +12,14 @@ mod tests
     use std::env;
     use std::path::PathBuf;
 
-    fn unlink_fixture(name: &str) -> (PathBuf, PathBuf)
+    /// Fixture paths handed back by `unlink_fixture`.
+    struct UnlinkFixture
+    {
+        root: PathBuf,
+        source: PathBuf,
+    }
+
+    fn unlink_fixture(name: &str) -> UnlinkFixture
     {
         let root = env::temp_dir().join(format!(
             "sa-mod-manager-dev-unlink-{name}-{}-{}",
@@ -73,13 +80,13 @@ mod tests
             )
             .expect("write profile");
         }
-        return (root, source);
+        return UnlinkFixture { root, source };
     }
 
     #[test]
     fn unlink_removes_the_package_config_and_every_profile_membership()
     {
-        let (root, source) = unlink_fixture("full");
+        let UnlinkFixture { root, source } = unlink_fixture("full");
         let state = state_directory(&root);
         let report = unlink_dev_package(&root, "dev1", None).expect("unlink");
         assert!(report.package_removed);
@@ -102,7 +109,7 @@ mod tests
         // Nothing checked the id named a linked local package, so
         // `dev-unlink plain` dropped an ordinary imported mod from every
         // profile and trashed its config, orphaning its library copy.
-        let (root, _source) = unlink_fixture("imported");
+        let UnlinkFixture { root, source: _source } = unlink_fixture("imported");
         let state = state_directory(&root);
         fs::create_dir_all(state.join("mods").join("plain")).expect("config dir");
         fs::write(
@@ -139,7 +146,7 @@ mod tests
     #[test]
     fn profile_scoped_unlink_keeps_the_package_for_other_profiles()
     {
-        let (root, _source) = unlink_fixture("scoped");
+        let UnlinkFixture { root, source: _source } = unlink_fixture("scoped");
         let state = state_directory(&root);
         let report = unlink_dev_package(&root, "dev1", Some("p1")).expect("unlink");
         assert!(!report.package_removed);

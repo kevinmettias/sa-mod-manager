@@ -101,8 +101,7 @@
         remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
-    /// A finished (stale) UI run: its journal records one materialized file.
-    fn stale_ui_run(game_root: &Path, name: &str) -> (PathBuf, PathBuf)
+    fn stale_ui_run(game_root: &Path, name: &str) -> StaleUiRun
     {
         let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
         let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
@@ -118,7 +117,7 @@
         )
         .fixture("write fixture");
         remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
-        return (journal, materialized);
+        return StaleUiRun { journal, materialized };
     }
 
     #[test]
@@ -174,7 +173,7 @@
         // undo files while a CLI run (holding the lock) was materializing or
         // its game was running over identical content.
         let game_root = test_root("pending_run_watcher_lock");
-        let (_journal, materialized) = stale_ui_run(&game_root, "run-default-790.journal");
+        let StaleUiRun { journal: _journal, materialized } = stale_ui_run(&game_root, "run-default-790.journal");
         let other_process = acquire_run_lock(&game_root).fixture("another run holds the lock");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
@@ -195,7 +194,7 @@
         // lock was never released: every later Play, import or CLI command
         // failed with "another run is already in progress" until restart.
         let game_root = test_root("pending_run_lock_release");
-        let (journal, materialized) = stale_ui_run(&game_root, "run-default-791.journal");
+        let StaleUiRun { journal, materialized } = stale_ui_run(&game_root, "run-default-791.journal");
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
         ui.pending_journal = Some(journal.clone());
         ui.active_run = Some(crate::ui::san_andreas_mod_ui::ActiveRun {

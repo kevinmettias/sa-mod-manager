@@ -2,7 +2,7 @@
     #[test]
     fn a_session_captures_from_the_revision_it_launched()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

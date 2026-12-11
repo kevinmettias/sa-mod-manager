@@ -2,7 +2,7 @@
     #[test]
     fn a_failed_dependency_skips_its_dependent()
     {
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

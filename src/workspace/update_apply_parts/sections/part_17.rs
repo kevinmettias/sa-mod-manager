@@ -2,7 +2,7 @@
     #[test]
     fn applying_updates_is_refused_while_another_run_holds_the_lock()
     {
-        let (root, _v1, _v2) = fixture();
+        let UpdateFixture { root, v1: _v1, v2: _v2 } = fixture();
         let game = root.join("game");
         let held = acquire_run_lock(&game).expect("first run lock");
         let error = apply_update_plan(UpdateApplyRequest {

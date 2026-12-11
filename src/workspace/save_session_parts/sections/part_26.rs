@@ -2,7 +2,7 @@
     #[test]
     fn a_fresh_empty_lock_is_not_treated_as_stale()
     {
-        let (root, _live) = fixture();
+        let SessionFixture { root, live: _live } = fixture();
         let state = state_directory(&root);
         fs::create_dir_all(&state).expect("state dir");
         let path = state.join("save.lock");

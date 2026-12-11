@@ -2,7 +2,7 @@
     #[test]
     fn a_game_crash_still_captures_and_restores()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

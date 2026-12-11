@@ -2,7 +2,7 @@
     #[test]
     fn session_diff_reports_semantic_progress()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
             let sample_save_bytes_value_6 = 
             super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
         fs::write(

@@ -2,7 +2,7 @@
     #[test]
     fn a_restore_failure_leaves_the_session_recoverable()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

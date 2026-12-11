@@ -2,7 +2,7 @@
     #[test]
     fn external_changes_are_refused_then_preserved_when_accepted()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         // Simulate an outside change: the set's last_live still says "pre".
         fs::write(live.join("GTASAsf2.b"), b"outside").expect("write outside");

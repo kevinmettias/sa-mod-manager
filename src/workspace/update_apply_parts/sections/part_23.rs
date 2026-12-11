@@ -2,7 +2,7 @@
     #[test]
     fn plans_applies_and_rolls_back_a_manual_update()
     {
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

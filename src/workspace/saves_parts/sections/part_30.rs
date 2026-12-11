@@ -2,7 +2,7 @@
     #[test]
     fn one_profiles_retention_does_not_prune_another_profiles_snapshots()
     {
-        let (root, _saves, policy) = snapshot_fixture("profiles", 1);
+        let SnapshotFixture { root, saves: _saves, policy } = snapshot_fixture("profiles", 1);
         let other = snapshot_saves(&root, "other", &policy, "test")
             .expect("snapshot")
             .expect("a snapshot");

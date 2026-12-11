@@ -2,7 +2,7 @@
     #[test]
     fn an_interrupted_rollback_resumes_from_its_durable_progress()
     {
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

@@ -2,7 +2,7 @@
     #[test]
     fn ending_a_session_releases_its_root_locks()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

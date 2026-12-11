@@ -4,7 +4,7 @@
     {
         // A session an earlier version began over an empty folder has no
         // snapshot directory at all; its recorded manifests say it was empty.
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         fs::remove_file(live.join("GTASAsf1.b")).expect("empty the shared folder");
         let roots = [SaveRootSource {
             label: "saves",

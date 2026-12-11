@@ -2,7 +2,7 @@
     #[test]
     fn rollback_restores_version_write_failures_and_retries_failed_items()
     {
-        let (root, v1, v2) = fixture();
+        let UpdateFixture { root, v1, v2 } = fixture();
         let game = root.join("game");
         let options = CommandOptions {
             game_root: game.clone(),

@@ -8,6 +8,13 @@ include!("actions_parts/part_05.rs");
 mod tests
 {
     use crate::prelude::FixtureValue;
+
+    /// A finished (stale) UI run: its journal records one materialized file.
+    struct StaleUiRun
+    {
+        journal: PathBuf,
+        materialized: PathBuf,
+    }
 /// Fixture values: the UI state under judgment is what these name.
 const STALE_WATCH_SECS: u64 = 3;
 const SAMPLE_LOAD_ORDER: i32 = 100;

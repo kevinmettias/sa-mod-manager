@@ -2,7 +2,7 @@
     #[test]
     fn a_configured_launcher_is_refused_for_a_managed_session()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let profiles = state_directory(&root).join("profiles");
         fs::create_dir_all(&profiles).expect("profiles");

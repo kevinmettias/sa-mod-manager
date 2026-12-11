@@ -7,7 +7,7 @@
         // and mid-restore the live folder is a mixture. `end` accepted every
         // unfinalized state and made those live files the set's new active
         // revision, overwriting the profile's progression with shared saves.
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

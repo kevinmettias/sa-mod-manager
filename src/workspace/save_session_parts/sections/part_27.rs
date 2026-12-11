@@ -2,7 +2,7 @@
     #[test]
     fn recovery_adopts_a_capture_recorded_before_the_crash()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

@@ -7,7 +7,7 @@
         // "changed outside the manager": the CLI refused (and could not
         // re-create the now existing set), and accepting stored the shared
         // saves in the new, supposedly empty set.
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         let roots = [SaveRootSource {
             label: "saves",
             path: &live,

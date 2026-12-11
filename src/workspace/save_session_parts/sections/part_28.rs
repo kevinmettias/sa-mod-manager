@@ -2,7 +2,7 @@
     #[test]
     fn recovery_from_a_prepared_session_restores_without_capturing()
     {
-        let (root, live) = fixture();
+        let SessionFixture { root, live } = fixture();
         make_set(&root, &live);
         let roots = [SaveRootSource {
             label: "saves",

@@ -5,7 +5,7 @@
         // The backup directory is user-configurable (config, environment,
         // --save-backup-dir, a profile policy); it can hold the user's own
         // folders, which carry no snapshot manifest.
-        let (root, _saves, policy) = snapshot_fixture("foreign", 1);
+        let SnapshotFixture { root, saves: _saves, policy } = snapshot_fixture("foreign", 1);
         let own = policy.backup_dir.join("my-manual-backups");
         fs::create_dir_all(&own).expect("create user folder");
         fs::write(own.join("GTASAsf1.b"), b"hand copied").expect("write user file");

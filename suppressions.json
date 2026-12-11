@@ -16,48 +16,6 @@
       "expires": "2027-05-31"
     },
     {
-      "check": "check-tuple-return",
-      "path": "src/workspace/bootstrap_install_parts/part_03.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/workspace/dev_link_parts/part_03.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/workspace/save_session_parts/sections/part_10.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/workspace/saves_parts/sections/part_28.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/workspace/update_apply_parts/sections/part_06.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/workspace/update_apply_parts/sections/part_07.rs",
-      "reason": "Test-only fixture helper returning a (label, path) or (args, result) pair; the two labels are the fixture vocabulary of the test that calls it, and a struct would only restate them.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
       "check": "check-parameter-count",
       "path": "src/workspace/cow_parts/part_01.rs",
       "message": "DeviceIoControl",
@@ -78,13 +36,6 @@
       "path": "src/workspace/cow_parts/part_01.rs",
       "message": "ByHandleFileInformation",
       "reason": "ByHandleFileInformation mirrors the Win32 BY_HANDLE_FILE_INFORMATION structure field for field; grouping the six FILETIME halves into sub-structs would change the layout passed to GetFileInformationByHandle and break the call.",
-      "owner": "kmett",
-      "expires": "2027-05-31"
-    },
-    {
-      "check": "check-tuple-return",
-      "path": "src/ui/actions_parts/part_04_tests_01.rs",
-      "reason": "Test-only fixture helper returning an unnamed pair; the pair is the fixture vocabulary of the single test that calls it, and a struct would only restate the two labels.",
       "owner": "kmett",
       "expires": "2027-05-31"
     }
