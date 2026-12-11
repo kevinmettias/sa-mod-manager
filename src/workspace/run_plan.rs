@@ -61,6 +61,11 @@ pub(crate) struct RunPlan
     /// preview JSON so the summary stays small.
     #[serde(skip)]
     pub(crate) placements: Vec<RunPlanPlacement>,
+    /// Destinations of the already-present files above: an adopted mod is
+    /// deployed where it lies, so an engine that builds its own root must
+    /// carry these files over from the game instead of leaving them out.
+    #[serde(skip)]
+    pub(crate) in_place: Vec<PathBuf>,
 }
 
 /// A read-only preview of what a profile run would copy: roots, sizes, and
@@ -160,6 +165,7 @@ fn collect_run_plan_with_options(
         review_blocked_files: 0,
         option_choices: BTreeMap::new(),
         placements: Vec::new(),
+        in_place: Vec::new(),
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
     for entry in profile.mods
@@ -254,6 +260,7 @@ fn collect_run_plan_with_options(
                         // Adopted identity root: the source already is the
                         // destination, so materialization skips it as identical.
                         plan.already_present_files += 1;
+                        plan.in_place.push(destination);
                         return false;
                     }
                     if should_skip_file(&skip_files, &relative)

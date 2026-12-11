@@ -532,6 +532,13 @@ fn skip_base_modloader(relative: &Path) -> bool
     return parts.next().is_some();
 }
 
+/// A game-relative path compared the way the file system does: separators
+/// unified and case folded.
+fn base_relative_key(relative: &Path) -> String
+{
+    return relative.to_string_lossy().replace('\\', "/").to_lowercase();
+}
+
 fn force_default_profile(text: &str) -> String
 {
     let mut lines: Vec<String> = Vec::new();
@@ -877,6 +884,14 @@ fn build_environment_with_options_and_progress_locked(
         overlay: Vec::new(),
         stats: CowStats::default(),
     };
+    // Adopted mods are deployed where they lie, so the plan places none of
+    // their files; the base walk must keep them even under modloader/.
+    let in_place: BTreeSet<String> = plan
+        .in_place
+        .iter()
+        .filter_map(|destination| destination.strip_prefix(game_root).ok())
+        .map(base_relative_key)
+        .collect();
     let mut base_files = collect_files_recursive(game_root)?;
     base_files.retain(|source| {
         if source.starts_with(&state)
@@ -886,7 +901,7 @@ fn build_environment_with_options_and_progress_locked(
         let Ok(relative) = source.strip_prefix(game_root) else {
             return false;
         };
-        return !skip_base_modloader(relative);
+        return !skip_base_modloader(relative) || in_place.contains(&base_relative_key(relative));
     });
     if !hardlink
     {
@@ -2289,6 +2304,29 @@ mod tests
             .expect("read trash")
             .next()
             .is_some());
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn an_adopted_modloader_folder_is_part_of_the_environment()
+    {
+        // An adopted mod is deployed in place: its files under modloader/
+        // are its source, so the run plan does not copy them. The base walk
+        // left out every modloader/<folder> the profile did not place, so the
+        // environment launched without the adopted mod and still verified.
+        let root = fixture();
+        fs::create_dir_all(root.join("modloader").join("Adopted")).expect("create live mod");
+        fs::write(root.join("modloader").join("Adopted").join("x.dff"), b"adopted")
+            .expect("write live mod");
+        crate::workspace::adopt::apply_adopt(&root, "p", false, true).expect("adopt");
+
+        build_environment(&root, "p").expect("build");
+
+        assert_eq!(
+            fs::read(environment_root(&root, "p").join("modloader").join("Adopted").join("x.dff"))
+                .expect("the adopted mod is in the environment"),
+            b"adopted"
+        );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
