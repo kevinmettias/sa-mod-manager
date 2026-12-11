@@ -489,11 +489,13 @@ fn apply_set_key_patches(
 {
     let mut by_key: BTreeMap<(Option<String>, String), Vec<usize>> = BTreeMap::new();
     let mut current_section: Option<String> = None;
+    let mut sections_present: BTreeSet<String> = BTreeSet::new();
     for (index, line) in lines.iter().enumerate()
     {
         if let Some(section) = section_header_name(line)
         {
             current_section = Some(section.to_string());
+            sections_present.insert(section.to_ascii_lowercase());
             continue;
         }
         let Some(parts) = parse_key_line(line) else {
@@ -510,10 +512,14 @@ fn apply_set_key_patches(
             .push(index);
     }
     let mut applied = 0usize;
-    // Keys queued for insertion, in patch order: (section, key, value). Like
-    // the sequential path, a later patch sees what an earlier one inserted, so
-    // `K=1 [A]` then `K=2 [A]` yields one `K=2`, not a stale first `K=1`.
-    let mut inserts: Vec<(Option<&str>, &str, &str)> = Vec::new();
+    // Keys queued for insertion, in patch order: (section, key, value, the
+    // section the line lands in). Like the sequential path, a later patch sees
+    // what an earlier one inserted, so `K=1 [A]` then `K=2 [A]` yields one
+    // `K=2`, not a stale first `K=1`. A section-less insert is appended at the
+    // end of the file, so it lands in whichever section is last there by
+    // then: the file's own last section, or one an earlier insert creates.
+    let mut trailing_section: Option<String> = current_section.clone();
+    let mut inserts: Vec<(Option<&str>, &str, &str, Option<String>)> = Vec::new();
     for patch in patches
     {
         let key = patch.key.as_deref().unwrap_or_default();
@@ -521,7 +527,8 @@ fn apply_set_key_patches(
         let mut matched_insert = false;
         for insert in inserts.iter_mut()
         {
-            if insert.1.eq_ignore_ascii_case(key) && section_matches(patch.section.as_deref(), insert.0)
+            if insert.1.eq_ignore_ascii_case(key)
+                && section_matches(patch.section.as_deref(), insert.3.as_deref())
             {
                 insert.2 = value;
                 matched_insert = true;
@@ -547,7 +554,20 @@ fn apply_set_key_patches(
         };
         if indices.is_empty() && !matched_insert
         {
-            inserts.push((patch.section.as_deref(), key, value));
+            let lands_in = match patch.section.as_deref()
+            {
+                Some(section) =>
+                {
+                    // A section the file lacks is created at its end.
+                    if sections_present.insert(section.to_ascii_lowercase())
+                    {
+                        trailing_section = Some(section.to_string());
+                    }
+                    Some(section.to_string())
+                }
+                None => trailing_section.clone(),
+            };
+            inserts.push((patch.section.as_deref(), key, value, lands_in));
             applied += 1;
             continue;
         }
@@ -563,7 +583,7 @@ fn apply_set_key_patches(
         }
         applied += 1;
     }
-    for (section, key, value) in inserts
+    for (section, key, value, _lands_in) in inserts
     {
         insert_key_line(
             lines,
@@ -914,6 +934,9 @@ mod tests
             vec![set("1", Some("A")), set("2", Some("A"))],
             vec![set("1", Some("A")), set("2", None)],
             vec![set("1", None), set("2", None)],
+            // A section-less insert lands at the end of the file, inside its
+            // last section `[A]`, so a later `K [A]` replaces it.
+            vec![set("1", None), set("2", Some("A"))],
         ]
         {
             let fast = apply_line_patches(text, &patches);
