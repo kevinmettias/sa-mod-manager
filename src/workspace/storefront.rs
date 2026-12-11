@@ -198,19 +198,34 @@ pub(crate) fn install_storefront_package(
 ) -> Result<StorefrontInstallReport, AppError>
 {
     let report = browse_package_source(game_root, source, Some(package_id))?;
-    let entry = report
+    let matching: Vec<&StorefrontEntry> = report
         .entries
         .iter()
-        .find(|entry| {
+        .filter(|entry| {
             entry.package_id.as_deref() == Some(package_id)
                 && entry.status != "refused"
         })
-        .ok_or_else(|| {
-            AppError::Usage(format!(
+        .collect();
+    let entry = match matching.as_slice()
+    {
+        [entry] => *entry,
+        [] =>
+        {
+            return Err(AppError::Usage(format!(
                 "package `{package_id}` is not an installable entry in {}",
                 source.display()
-            ))
-        })?;
+            )));
+        }
+        several =>
+        {
+            return Err(AppError::Usage(format!(
+                "package id `{package_id}` names {} entries in {} ({}); import the one you mean with `import <path>`",
+                several.len(),
+                source.display(),
+                several.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>().join(", ")
+            )));
+        }
+    };
     let options = CommandOptions {
         game_root: game_root.to_path_buf(),
         profile: profile.unwrap_or("default").to_string(),
@@ -219,12 +234,15 @@ pub(crate) fn install_storefront_package(
         write_manifest: false,
     };
     let _run_lock = acquire_run_lock(game_root)?;
+    // The entry's id is the one the import derives from its path, not one the
+    // user chose for it: import without an override, so an unrelated package
+    // that derives an existing mod's id is refused rather than replacing it.
     super::import::import_package_with_options_as(
         Path::new(&entry.path),
         &options,
         false,
         false,
-        Some(package_id),
+        None,
     )?;
     let mut profile_added = false;
     if let Some(profile) = profile
@@ -1227,6 +1245,52 @@ mod tests
                 .any(|entry| entry.id == "demo"),
             "the package is added to the requested profile"
         );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_storefront_install_never_takes_over_an_unrelated_mods_id()
+    {
+        // HD.Weapons and HD.Vehicles both derive the id `hd`. A plain import of
+        // HD.Vehicles is refused because `hd` belongs to another package, but
+        // the storefront passed the id as if the user had chosen it, which
+        // skips that check: HD.Vehicles silently replaced HD.Weapons in the
+        // library and in every profile using it.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-storefront-takeover-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("game");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("exe");
+        let write_package = |folder: &Path, file: &str| {
+            fs::create_dir_all(folder.join("modloader").join("hd")).expect("package");
+            fs::write(folder.join("modloader").join("hd").join(file), b"x").expect("payload");
+        };
+        let weapons = root.join("downloads").join("HD.Weapons");
+        write_package(&weapons, "weapon.dff");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        super::super::import::import_package_with_options(&weapons, &options, false, false)
+            .expect("import HD.Weapons");
+        let source = root.join("source");
+        write_package(&source.join("HD.Vehicles"), "car.dff");
+
+        let result = install_storefront_package(&game_root, &source, "hd", None);
+
+        assert!(result.is_err(), "the unrelated package is refused");
+        let library = state_directory(&game_root).join("library").join("hd").join("source");
+        assert!(
+            library.join("modloader").join("hd").join("weapon.dff").is_file(),
+            "the library keeps HD.Weapons"
+        );
+        assert!(!library.join("modloader").join("hd").join("car.dff").exists());
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
