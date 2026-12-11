@@ -1223,19 +1223,7 @@ fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<F
         let Ok(text) = read_capped(file, MAX_LOG_TAIL_BYTES) else {
             continue;
         };
-        for line in text.lines()
-        {
-            let lower = line.to_ascii_lowercase();
-            if lower.contains("error") || lower.contains("failed") || lower.contains("exception")
-            {
-                error_lines += 1;
-                if evidence.len() < PROVIDER_SAMPLE_LIMIT
-                {
-                    let name = file.file_name().and_then(OsStr::to_str).unwrap_or("log");
-                    evidence.push(format!("{name}: {}", line.trim()));
-                }
-            }
-        }
+        collect_juiced_errors(file, &text, &mut evidence, &mut error_lines);
     }
     FindingDraft::new(
         "content",
@@ -1265,6 +1253,53 @@ fn collect_saints_row_juiced_log_findings(game_root: &Path, findings: &mut Vec<F
         .evidence(evidence)
         .push(findings);
     }
+}
+
+/// Count and sample error lines from one Juiced log.
+fn collect_juiced_errors(
+    file: &Path,
+    text: &str,
+    evidence: &mut Vec<String>,
+    error_lines: &mut usize,
+)
+{
+    for line in text.lines()
+    {
+        let lower = line.to_ascii_lowercase();
+        if !(lower.contains("error")
+            || lower.contains("failed")
+            || lower.contains("exception"))
+        {
+            continue;
+        }
+        *error_lines += 1;
+        if evidence.len() < PROVIDER_SAMPLE_LIMIT
+        {
+            let name = file.file_name().and_then(OsStr::to_str).unwrap_or("log");
+            evidence.push(format!("{name}: {}", line.trim()));
+        }
+    }
+}
+
+/// Record a mod's ModLoader target and the folder it owns.
+fn record_modloader_target(
+    target: &str,
+    targets: &mut Vec<String>,
+    owned: &mut BTreeSet<String>,
+)
+{
+    targets.push(target.to_string());
+    let Some(folder) = target.strip_prefix("modloader/")
+    else
+    {
+        return;
+    };
+    let Some(folder) = folder.split('/').next()
+    else
+    {
+        return;
+    };
+    owned.insert(folder.to_ascii_lowercase());
 }
 
 /// Warn when an enabled profile mod's install-root source is missing from disk
@@ -2251,12 +2286,7 @@ fn collect_unmanaged_modloader_findings(game_root: &Path, findings: &mut Vec<Fin
                     .and_then(|overrides| overrides.get(&root.source))
                     .cloned()
                     .unwrap_or_else(|| root.target.clone());
-                targets.push(target.clone());
-                if let Some(folder) = target.strip_prefix("modloader/")
-                    && let Some(folder) = folder.split('/').next()
-                {
-                    owned.insert(folder.to_ascii_lowercase());
-                }
+                record_modloader_target(&target, &mut targets, &mut owned);
             }
             let haystack = super::load_order::normalize_match_text(&format!(
                 "{} {}",
