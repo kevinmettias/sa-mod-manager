@@ -41,6 +41,24 @@ Console Visuals now carry hosted page links; the Other mods with reliable
 Nexus/GitHub identities have sources, and the rest keep local provenance rather
 than a guessed URL.
 
+A separate `extras` profile holds two newer Complete Edition mods that are
+imported and controllable but deliberately **not** in `steam-original`:
+
+- **Liberty Saga 1.1.1** (`moddb.com/mods/liberty-saga`) — combines GTA IV,
+  The Lost and Damned and The Ballad of Gay Tony into one chronological
+  campaign with GTA V-style switching between Niko, Johnny and Luis. It is a
+  campaign/save manager, not a mission replay menu. Requires CE 1.2.0.59 and
+  FusionFix 5.1.x.
+- **IV Vault Menu 0.4.0 Beta** (Nexus 1806) — a ScriptHookDotNet trainer for CE
+  1.2.0.59. The page lists player cheats, weapons, vehicle spawning, teleports,
+  world controls and a free camera; it does **not** list mission starting.
+  Requires ScriptHook with `aCompleteEditionHook.asi`, ScriptHookDotNet CE
+  1.7.1.8+, NativeUI IV, .NET 4.8 and the VC++ x86 runtime, none of which the
+  extras profile provides yet.
+
+`plan-run extras` copies the `LibertySaga/` data folder, its two `plugins/`
+ASI files and the `scripts/` tree under their real paths.
+
 ## Saints Row 2
 
 The synthetic `SaintsRow2-FullModPack` repack was retired on 2026-12-10. Its
