@@ -88,6 +88,15 @@ struct OivTag
     self_closing: bool,
 }
 
+#[derive(Default)]
+struct OivInside
+{
+    name: bool,
+    author: bool,
+    major: bool,
+    minor: bool,
+}
+
 struct OivAssemblyState
 {
     name: Option<String>,
@@ -96,10 +105,7 @@ struct OivAssemblyState
     minor: Option<String>,
     archive: Option<String>,
     add_source: Option<String>,
-    in_name: bool,
-    in_author: bool,
-    in_major: bool,
-    in_minor: bool,
+    inside: OivInside,
     targets: Vec<OivInstallTarget>,
 }
 
@@ -112,10 +118,7 @@ fn parse_oiv_assembly(text: &str) -> OivAssembly
         minor: None,
         archive: None,
         add_source: None,
-        in_name: false,
-        in_author: false,
-        in_major: false,
-        in_minor: false,
+        inside: OivInside::default(),
         targets: Vec::new(),
     };
     for node in oiv_nodes(text)
@@ -167,14 +170,14 @@ fn apply_oiv_tag(state: &mut OivAssemblyState, tag: &OivTag)
             };
         }
         ("add", true) => state.add_source = None,
-        ("name", false) => state.in_name = true,
-        ("name", true) => state.in_name = false,
-        ("displayName", false) => state.in_author = true,
-        ("displayName", true) => state.in_author = false,
-        ("major", false) => state.in_major = true,
-        ("major", true) => state.in_major = false,
-        ("minor", false) => state.in_minor = true,
-        ("minor", true) => state.in_minor = false,
+        ("name", false) => state.inside.name = true,
+        ("name", true) => state.inside.name = false,
+        ("displayName", false) => state.inside.author = true,
+        ("displayName", true) => state.inside.author = false,
+        ("major", false) => state.inside.major = true,
+        ("major", true) => state.inside.major = false,
+        ("minor", false) => state.inside.minor = true,
+        ("minor", true) => state.inside.minor = false,
         _ => {}
     }
 }
@@ -195,22 +198,22 @@ fn apply_oiv_text(state: &mut OivAssemblyState, value: &str)
         });
         return;
     }
-    if state.in_name && state.name.is_none()
+    if state.inside.name && state.name.is_none()
     {
         state.name = Some(value.to_string());
         return;
     }
-    if state.in_author && state.author.is_none()
+    if state.inside.author && state.author.is_none()
     {
         state.author = Some(value.to_string());
         return;
     }
-    if state.in_major && state.major.is_none()
+    if state.inside.major && state.major.is_none()
     {
         state.major = Some(value.to_string());
         return;
     }
-    if state.in_minor && state.minor.is_none()
+    if state.inside.minor && state.minor.is_none()
     {
         state.minor = Some(value.to_string());
     }
