@@ -1,4 +1,8 @@
-﻿    use super::{RollbackOptions, file_hash, rollback_journal, rollback_journal_with_options};
+/// Fixture write-counts: the rollback prefix under judgment is what these name.
+const TOTAL_FILES: u32 = 4;
+const PARTIAL_THREE: u32 = 3;
+const PARTIAL_TWO: u32 = 2;
+    use super::{RollbackOptions, file_hash, rollback_journal, rollback_journal_with_options};
     use crate::prelude::*;
 
     #[test]
@@ -660,7 +664,7 @@
     {
         // Lines: 1 backup(existing), 2 copy(existing), 3 new(created),
         // 4 copy(created).
-        for written in 0..=4u32
+        for written in 0..=TOTAL_FILES
         {
             for copy_existing in [false, true]
             {
@@ -672,15 +676,15 @@
                     {
                         continue;
                     }
-                    if copy_created && written < 3
+                    if copy_created && written < PARTIAL_THREE
                     {
                         continue;
                     }
-                    if written >= 2 && !copy_existing
+                    if written >= PARTIAL_TWO && !copy_existing
                     {
                         continue;
                     }
-                    if written >= 4 && !copy_created
+                    if written >= TOTAL_FILES && !copy_created
                     {
                         continue;
                     }
@@ -717,15 +721,15 @@
                     {
                         lines.push(backup_line(&existing, &backup));
                     }
-                    if written >= 2
+                    if written >= PARTIAL_TWO
                     {
                         lines.push(copy_line(&source, &existing));
                     }
-                    if written >= 3
+                    if written >= PARTIAL_THREE
                     {
                         lines.push(new_line(&created));
                     }
-                    if written >= 4
+                    if written >= TOTAL_FILES
                     {
                         lines.push(copy_line(&source, &created));
                     }
