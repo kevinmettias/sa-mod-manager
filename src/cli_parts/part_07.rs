@@ -968,21 +968,7 @@ fn handle_update_confirm_command(arguments: Vec<String>) -> Result<(), AppError>
     let ids: Vec<String> = if all
     {
         let mods_root = state_directory(&game_root).join("mods");
-        let mut ids = Vec::new();
-        if let Ok(entries) = fs::read_dir(&mods_root)
-        {
-            for entry in entries.flatten()
-            {
-                let path = entry.path().join("mod.json");
-                if let Ok(config) = read_mod_config_json(&path)
-                    && config.update_source.is_some()
-                {
-                    ids.push(config.id);
-                }
-            }
-        }
-        ids.sort();
-        ids
+        confirmed_source_ids(&mods_root)
     }
     else
     {
@@ -1200,6 +1186,59 @@ fn ranges_from_variants(adapter: Option<&str>, value: &str) -> Vec<GameVersionRa
 
 /// `mod compat <id>`: show or set the game-version ranges a mod supports. This
 /// is the explicit/manual layer; readme heuristics feed the same structure later.
+/// Mod ids that already name a confirmed update source.
+fn confirmed_source_ids(mods_root: &Path) -> Vec<String>
+{
+    let Ok(entries) = fs::read_dir(mods_root) else {
+        return Vec::new();
+    };
+    let mut ids = Vec::new();
+    for entry in entries.flatten()
+    {
+        let path = entry.path().join("mod.json");
+        let Ok(config) = read_mod_config_json(&path) else {
+            continue;
+        };
+        if config.update_source.is_some()
+        {
+            ids.push(config.id);
+        }
+    }
+    ids.sort();
+    return ids;
+}
+
+/// Apply the readme compatibility heuristic to every mod with a source tree.
+fn scan_mods_compat(game_root: &Path, mods_root: &Path) -> Result<(usize, usize), AppError>
+{
+    let Ok(entries) = fs::read_dir(mods_root) else {
+        return Ok((0, 0));
+    };
+    let mut scanned = 0usize;
+    let mut with_metadata = 0usize;
+    for entry in entries.flatten()
+    {
+        let path = entry.path().join("mod.json");
+        if !path.is_file()
+        {
+            continue;
+        }
+        let config = read_mod_config_json(&path)?;
+        let Some(root) = config.source_root.clone().filter(|path| path.is_dir()) else {
+            continue;
+        };
+        apply_readme_compat_heuristic(game_root, &config.id, &root)?;
+        scanned += 1;
+        if read_mod_config_json(&path)?
+            .game_compatibility
+            .is_some()
+        {
+            with_metadata += 1;
+        }
+    }
+    return Ok((scanned, with_metadata));
+}
+
 fn handle_mod_compat_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut id: Option<String> = None;
@@ -1256,31 +1295,7 @@ fn handle_mod_compat_command(arguments: Vec<String>) -> Result<(), AppError>
             return Err(usage_error("mod compat --all needs --detect"));
         }
         let mods_root = state_directory(&game_root).join("mods");
-        let mut scanned = 0usize;
-        let mut with_metadata = 0usize;
-        if let Ok(entries) = fs::read_dir(&mods_root)
-        {
-            for entry in entries.flatten()
-            {
-                let path = entry.path().join("mod.json");
-                if !path.is_file()
-                {
-                    continue;
-                }
-                let config = read_mod_config_json(&path)?;
-                let Some(root) = config.source_root.clone().filter(|path| path.is_dir()) else {
-                    continue;
-                };
-                apply_readme_compat_heuristic(&game_root, &config.id, &root)?;
-                scanned += 1;
-                if read_mod_config_json(&path)?
-                    .game_compatibility
-                    .is_some()
-                {
-                    with_metadata += 1;
-                }
-            }
-        }
+        let (scanned, with_metadata) = scan_mods_compat(&game_root, &mods_root)?;
         if json
         {
             let value = serde_json::json!({
