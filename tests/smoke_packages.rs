@@ -1082,6 +1082,35 @@ fn a_live_folder_mod_is_not_copied_into_the_library_again()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// `profile-json <name>` writes a skeleton profile. Run on an existing profile
+/// it wrote the skeleton over it, wiping its mods, launch settings and rules.
+#[test]
+fn profile_json_never_overwrites_an_existing_profile()
+{
+    let root = temp_root("profile-json-existing");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    run(&root, &["profile-json", "racing", &game]);
+    let path = root
+        .join(".sa-mod-manager")
+        .join("profiles")
+        .join("racing.json");
+    let mut profile: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).expect("read profile")).expect("parse profile");
+    profile["launch_args"] = serde_json::json!(["-windowed"]);
+    fs::write(&path, profile.to_string()).expect("write profile");
+
+    let failure = run_expect_failure(&root, &["profile-json", "racing", &game]);
+
+    let message = String::from_utf8_lossy(&failure.stderr);
+    assert!(message.contains("already exists"), "{message}");
+    let after: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).expect("read profile")).expect("parse profile");
+    assert_eq!(after["launch_args"], serde_json::json!(["-windowed"]));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// `import --dry-run --as-id` previewed the plan under the package's own name,
 /// not the id the import would use: another ModLoader folder, and stored
 /// option choices looked up under the wrong mod.

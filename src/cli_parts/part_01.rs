@@ -840,12 +840,9 @@ fn handle_profile_json_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut cursor = CliArguments::new(arguments);
     let name = cursor.required("profile name")?;
     let game_root = optional_game_root_from_cli_arguments(cursor);
-    let profile_name = safe_name(&name);
-    let profile = ProfileJson {
-        name: profile_name,
-        ..Default::default()
-    };
-    return write_profile_json(&game_root, &profile);
+    // A skeleton for a new profile; an existing profile is refused, never
+    // overwritten with an empty one.
+    return create_profile(&game_root, &name);
 }
 
 fn handle_profile_add_command(arguments: Vec<String>) -> Result<(), AppError>
