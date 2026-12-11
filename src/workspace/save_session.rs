@@ -1,4 +1,10 @@
 use crate::prelude::*;
+
+/// Lock acquisition retries and the hash prefix that names a lock file.
+const LOCK_RETRY_ATTEMPTS: usize = 2;
+const ROOT_LOCK_ATTEMPTS: usize = 40;
+const LOCK_POLL_MS: u64 = 25;
+const LOCK_HASH_PREFIX: usize = 16;
 use sha2::{Digest, Sha256};
 use super::save_sets::{
     CaptureOptions, CaptureRequest, SaveFileManifest, SaveRootManifest, SaveRootSource,
@@ -355,7 +361,7 @@ impl SaveSessionLock
         {
             fs::create_dir_all(parent)?;
         }
-        for attempt in 0..2
+        for attempt in 0..LOCK_RETRY_ATTEMPTS
         {
             match create_lock_file(&path, &lock_text(session_id, None, None))
             {
@@ -433,7 +439,7 @@ fn root_lock_path(lock_dir: &Path, root: &Path) -> PathBuf
         .to_ascii_lowercase();
     let hash = super::content_identity::sha256_bytes(key.as_bytes());
     let hash = hash.strip_prefix("sha256:").unwrap_or(&hash);
-    return lock_dir.join(format!("{}.lock", &hash[..16]));
+    return lock_dir.join(format!("{}.lock", &hash[..LOCK_HASH_PREFIX]));
 }
 
 /// Short-lived cross-process guard held only while root locks are checked and
@@ -458,7 +464,7 @@ fn acquire_root_guard(
 ) -> Result<RootAcquireGuard, AppError>
 {
     let path = lock_dir.join(".acquire.guard");
-    for attempt in 0..40
+    for attempt in 0..ROOT_LOCK_ATTEMPTS
     {
         match create_lock_file(&path, &lock_text(session_id, Some(game_root), None))
         {
@@ -472,9 +478,9 @@ fn acquire_root_guard(
                     let _ = fs::remove_file(&path);
                     continue;
                 }
-                if attempt < 39
+                if attempt < ROOT_LOCK_ATTEMPTS - 1
                 {
-                    std::thread::sleep(Duration::from_millis(25));
+                    std::thread::sleep(Duration::from_millis(LOCK_POLL_MS));
                     continue;
                 }
                 return Err(AppError::Usage(
@@ -548,7 +554,7 @@ impl SaveRootLocks
                 continue;
             }
             let mut acquired = false;
-            for attempt in 0..2
+            for attempt in 0..LOCK_RETRY_ATTEMPTS
             {
                 match create_lock_file(
                     &path,
@@ -1630,6 +1636,14 @@ fn captured_diff(
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the save session under judgment is what these name.
+    const SAMPLE_ROOT_COUNT: usize = 2;
+    const OLD_MONEY: i32 = 100;
+    const OLD_MISSIONS: u32 = 5;
+    const NEW_MONEY: i32 = 200;
+    const NEW_MISSIONS: u32 = 6;
+    const SAMPLE_MTIME_AGE_SECS: u64 = 700;
     use super::super::save_sets::{
         NewSaveSetSource, create_save_set,
     };
@@ -2060,7 +2074,7 @@ mod tests
             .iter()
             .find(|revision| revision.id == active)
             .expect("revision");
-        assert_eq!(revision.roots.len(), 2);
+        assert_eq!(revision.roots.len(), SAMPLE_ROOT_COUNT);
         let contents = revision
             .roots
             .iter()
@@ -2207,7 +2221,7 @@ mod tests
         let (root, live) = fixture();
         fs::write(
             live.join("GTASAsf1.b"),
-            super::super::save_inspect::sample_save_bytes(100, 5),
+            super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS),
         )
         .expect("first save");
         make_set(&root, &live);
@@ -2229,22 +2243,22 @@ mod tests
         .expect("begin");
         fs::write(
             live.join("GTASAsf1.b"),
-            super::super::save_inspect::sample_save_bytes(200, 6),
+            super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS),
         )
         .expect("progress save");
         let ended = end_save_session(&root, Some(&session.session_id), false).expect("end");
         let diff = ended.save_diff.expect("session diff");
         assert_eq!(
             diff.from_save.as_ref().and_then(|save| save.money),
-            Some(100)
+            Some(i64::from(OLD_MONEY))
         );
         assert_eq!(
             diff.to_save.as_ref().and_then(|save| save.money),
-            Some(200)
+            Some(i64::from(NEW_MONEY))
         );
         assert_eq!(
             diff.to_save.as_ref().and_then(|save| save.missions),
-            Some(6)
+            Some(NEW_MISSIONS)
         );
         fs::remove_dir_all(&root).expect("remove fixture");
     }
@@ -2300,7 +2314,7 @@ mod tests
             .write(true)
             .open(&path)
             .expect("open lock")
-            .set_modified(std::time::SystemTime::now() - Duration::from_secs(700))
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(SAMPLE_MTIME_AGE_SECS))
             .expect("age lock");
         let lock = SaveSessionLock::acquire(&root, "new")
             .expect("an old empty lock is stale");
