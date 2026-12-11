@@ -491,7 +491,12 @@ fn import_vortex_downloads_from(
             write_manifest: false,
         };
         let package = PathBuf::from(&download.path);
-        match import_package_with_options(&package, &options_for_import, false, false)
+        match import_package_with_options(
+            &package,
+            &options_for_import,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
         {
             Ok(()) =>
             {

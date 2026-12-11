@@ -206,7 +206,8 @@ pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub(crate) use gta_iv_logs::collect_scripthook_log_summary;
 pub(crate) use infrastructure::inspect_infrastructure;
 pub(crate) use import::{
-    ImportRequest, import_package_with_options, import_package_with_options_as,
+    ImportRequest, OptionSelection, RootRefresh,
+    import_package_with_options, import_package_with_options_as,
     import_package_with_options_as_preserving_capture, preview_import,
     authorized_operation_plan, preview_import_operation,
     read_import_manifest, target_template,

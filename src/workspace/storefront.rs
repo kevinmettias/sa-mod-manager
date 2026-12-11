@@ -110,7 +110,7 @@ pub(crate) fn browse_package_source(
         match super::import::preview_import_operation(
             &candidate,
             game_root,
-            false,
+            super::import::OptionSelection::DeclaredOnly,
             None,
         )
         {
@@ -945,7 +945,7 @@ fn proposal_for_fetched(
         game_root,
         Path::new(&fetch.output),
         as_id,
-        false,
+        super::import::OptionSelection::DeclaredOnly,
     )?;
     let authorization_digest = report
         .operation
@@ -1324,8 +1324,13 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        super::super::import::import_package_with_options(&weapons, &options, false, false)
-            .expect("import HD.Weapons");
+        super::super::import::import_package_with_options(
+            &weapons,
+            &options,
+            super::super::import::OptionSelection::DeclaredOnly,
+            super::super::import::RootRefresh::Keep,
+        )
+        .expect("import HD.Weapons");
         let source = root.join("source");
         write_package(&source.join("HD.Vehicles"), "car.dff");
 

@@ -671,7 +671,7 @@ pub(crate) fn propose_import_operation(
     game_root: &Path,
     package: &Path,
     as_id: Option<&str>,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
 ) -> Result<OperationReport, AppError>
 {
     let preview = super::import::preview_import_operation(
@@ -730,7 +730,7 @@ pub(crate) fn propose_import_operation(
             package_path: package_path.clone(),
             package_identity: preview.package_identity.clone(),
             as_id: as_id.map(str::to_string),
-            include_all_options,
+            include_all_options: include_all_options.includes_all(),
             game_root: game_root_path,
         }),
         patch: None,
@@ -865,7 +865,14 @@ pub(crate) fn require_authorized_import(
     let preview = super::import::preview_import_operation(
         package,
         game_root,
-        include_all_options,
+        if include_all_options
+        {
+            OptionSelection::IncludeAll
+        }
+        else
+        {
+            OptionSelection::DeclaredOnly
+        },
         as_id,
     )?;
     if preview.package_identity != import.package_identity
@@ -1159,7 +1166,7 @@ pub(crate) fn apply_patch_operation(
 pub(crate) fn propose_deploy_operation(
     game_root: &Path,
     package: &Path,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
 ) -> Result<OperationReport, AppError>
 {
     let preview = super::import::preview_import_operation(
@@ -1218,7 +1225,7 @@ pub(crate) fn propose_deploy_operation(
             package_path,
             package_identity: preview.package_identity.clone(),
             as_id: None,
-            include_all_options,
+            include_all_options: include_all_options.includes_all(),
             game_root: game_root_path,
         }),
         patch: None,
@@ -1277,7 +1284,7 @@ pub(crate) fn require_authorized_deploy(
     game_root: &Path,
     operation_id: &str,
     package: &Path,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
 ) -> Result<PackageOperation, AppError>
 {
     let operation = read_operation(game_root, operation_id)?;
@@ -1293,7 +1300,7 @@ pub(crate) fn require_authorized_deploy(
         .display()
         .to_string();
     if import.package_path != package_path
-        || import.include_all_options != include_all_options
+        || import.include_all_options != include_all_options.includes_all()
         || import.game_root
             != fs::canonicalize(game_root)
                 .unwrap_or_else(|_| game_root.to_path_buf())
@@ -1349,7 +1356,14 @@ fn current_target_digest(
             let preview = super::import::preview_import_operation(
                 Path::new(&import.package_path),
                 game_root,
-                import.include_all_options,
+                if import.include_all_options
+                {
+                    OptionSelection::IncludeAll
+                }
+                else
+                {
+                    OptionSelection::DeclaredOnly
+                },
                 import.as_id.as_deref(),
             )?;
             Ok(preview.plan_digest)
@@ -1772,7 +1786,8 @@ mod tests
         )
         .expect("payload");
         let report =
-            propose_deploy_operation(&game_root, &package, false).expect("propose");
+            propose_deploy_operation(&game_root, &package, OptionSelection::DeclaredOnly)
+                .expect("propose");
         assert_eq!(report.operation.subject.target, "deployment-package");
         let digest = report
             .operation
@@ -1783,13 +1798,18 @@ mod tests
             .clone();
         authorize_operation(&game_root, &report.operation.id, &digest)
             .expect("authorize");
-        require_authorized_deploy(&game_root, &report.operation.id, &package, false)
-            .expect("authorized deploy");
+        require_authorized_deploy(
+            &game_root,
+            &report.operation.id,
+            &package,
+            OptionSelection::DeclaredOnly,
+        )
+        .expect("authorized deploy");
         let error = require_authorized_deploy(
             &game_root,
             &report.operation.id,
             &package,
-            true,
+            OptionSelection::IncludeAll,
         )
         .expect_err("option selection changed");
         assert!(format!("{error}").contains("different package"), "{error}");
@@ -1918,7 +1938,7 @@ mod tests
             &game_root,
             &package,
             Some("demo"),
-            false,
+            OptionSelection::DeclaredOnly,
         )
         .expect("propose import");
         assert_eq!(report.operation.kind, "propose-import");

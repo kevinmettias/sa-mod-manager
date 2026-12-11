@@ -2856,7 +2856,12 @@ fn import_composed_package(
         write_manifest: false,
     };
     let _run_lock = acquire_run_lock(game_root)?;
-    import_package_with_options(output, &import_options, false, false)?;
+    import_package_with_options(
+        output,
+        &import_options,
+        OptionSelection::DeclaredOnly,
+        RootRefresh::Keep,
+    )?;
     let config = state_directory(game_root)
         .join("mods")
         .join(package_id(output))
@@ -3553,7 +3558,12 @@ mod usage_coverage_tests
             r#"{"version":1,"id":"package","package":"x","included_options":["Optional HD"],"install_roots":[]}"#,
         )
         .expect("the mod's stored option choice");
-        let proposed = crate::workspace::propose_deploy_operation(&game_root, &package, false).expect("propose");
+        let proposed = crate::workspace::propose_deploy_operation(
+            &game_root,
+            &package,
+            crate::workspace::OptionSelection::DeclaredOnly,
+        )
+        .expect("propose");
         let digest = proposed
             .operation
             .proposal

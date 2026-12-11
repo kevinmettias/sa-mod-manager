@@ -628,7 +628,19 @@ impl SanAndreasModUi
             // Serialize with runs/cleanup so an import cannot race a materialize.
             let import_result = acquire_run_lock(&game_root)
                 .and_then(|_lock| {
-                    import_package_with_options(&package, &options, include_all_options, false)
+                    import_package_with_options(
+                        &package,
+                        &options,
+                        if include_all_options
+                        {
+                            OptionSelection::IncludeAll
+                        }
+                        else
+                        {
+                            OptionSelection::DeclaredOnly
+                        },
+                        RootRefresh::Keep,
+                    )
                 });
             TaskResult::Import(import_result)
         });

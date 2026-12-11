@@ -1,5 +1,46 @@
-﻿use crate::prelude::*;
+use crate::prelude::*;
 use super::content_identity::sha256_bytes;
+
+/// Whether an import includes every detected option group or honours the
+/// profile's stored choices.
+#[derive(Clone, Copy)]
+pub(crate) enum OptionSelection
+{
+    IncludeAll,
+    DeclaredOnly,
+}
+
+impl OptionSelection
+{
+    pub(crate) fn includes_all(self) -> bool
+    {
+        return matches!(self, OptionSelection::IncludeAll);
+    }
+}
+
+/// Whether an import refreshes the profile's install roots from the package.
+#[derive(Clone, Copy)]
+pub(crate) enum RootRefresh
+{
+    Refresh,
+    Keep,
+}
+
+impl RootRefresh
+{
+    pub(crate) fn refreshes(self) -> bool
+    {
+        return matches!(self, RootRefresh::Refresh);
+    }
+}
+
+/// Whether the caller already captured the pre-import rollback version.
+#[derive(Clone, Copy)]
+enum CaptureMode
+{
+    PreImport,
+    AlreadyCaptured,
+}
 
 const MAX_IMPORT_STAGING_COLLISIONS: usize = 1000;
 
@@ -18,7 +59,7 @@ pub(crate) struct PreparedImport
 pub(crate) fn preview_import(
     package: &Path,
     options: &CommandOptions,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
     as_id: Option<&str>,
 ) -> Result<(), AppError>
 {
@@ -60,7 +101,7 @@ pub(crate) fn preview_import(
 fn prepare_import(
     package: &Path,
     options: &CommandOptions,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
 ) -> Result<PreparedImport, AppError>
 {
     return prepare_import_with_id(package, options, include_all_options, None);
@@ -72,7 +113,7 @@ fn prepare_import(
 fn prepare_import_with_id(
     package: &Path,
     options: &CommandOptions,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
     id_override: Option<&str>,
 ) -> Result<PreparedImport, AppError>
 {
@@ -128,7 +169,7 @@ fn prepare_import_with_id(
         )));
     }
     let mut effective_options = options.clone();
-    if include_all_options
+    if include_all_options.includes_all()
     {
         let options_detected = detected_option_sources(&report);
         let count = options_detected.len();
@@ -208,7 +249,7 @@ fn operation_plan_options(game_root: &Path) -> CommandOptions
 pub(crate) fn authorized_operation_plan(
     package: &Path,
     game_root: &Path,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
     authorized_digest: &str,
 ) -> Result<PreparedImport, AppError>
 {
@@ -267,7 +308,7 @@ fn import_plan_digest(
 pub(crate) fn preview_import_operation(
     package: &Path,
     game_root: &Path,
-    include_all_options: bool,
+    include_all_options: OptionSelection,
     as_id: Option<&str>,
 ) -> Result<ImportOperationPreview, AppError>
 {
@@ -330,15 +371,15 @@ pub(crate) fn preview_import_operation(
 pub(crate) fn import_package_with_options(
     package: &Path,
     options: &CommandOptions,
-    include_all_options: bool,
-    refresh_roots: bool,
+    include_all_options: OptionSelection,
+    refresh_roots: RootRefresh,
 ) -> Result<(), AppError>
 {
     return import_package_with_options_as(ImportRequest {
         package,
         options,
-        include_all_options,
-        refresh_roots,
+        include_all_options: include_all_options.includes_all(),
+        refresh_roots: refresh_roots.refreshes(),
         as_id: None,
     });
 }
@@ -362,7 +403,7 @@ pub(crate) fn import_package_with_options_as(
     request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(request, true);
+    return import_package_with_options_as_inner(request, CaptureMode::PreImport);
 }
 
 /// Import for a caller that already captured (and durably recorded) the
@@ -372,7 +413,7 @@ pub(crate) fn import_package_with_options_as_preserving_capture(
     request: ImportRequest<'_>,
 ) -> Result<(), AppError>
 {
-    return import_package_with_options_as_inner(request, false);
+    return import_package_with_options_as_inner(request, CaptureMode::AlreadyCaptured);
 }
 
 /// Refuse an import whose derived id already belongs to a differently named
@@ -459,9 +500,10 @@ fn package_identity_name(path: &Path) -> String
 
 fn import_package_with_options_as_inner(
     request: ImportRequest<'_>,
-    capture_pre_import: bool,
+    capture_pre_import: CaptureMode,
 ) -> Result<(), AppError>
 {
+    let capture_pre_import = matches!(capture_pre_import, CaptureMode::PreImport);
     let ImportRequest {
         package,
         options,
@@ -470,7 +512,15 @@ fn import_package_with_options_as_inner(
         as_id,
     } = request;
     ensure_state(&options.game_root)?;
-    let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
+    let option_selection = if include_all_options
+    {
+        OptionSelection::IncludeAll
+    }
+    else
+    {
+        OptionSelection::DeclaredOnly
+    };
+    let prepared = prepare_import_with_id(package, options, option_selection, as_id)?;
     let report = prepared.report;
     let plan = prepared.plan;
     let package_id = plan.package_id.clone();
@@ -1716,8 +1766,19 @@ mod tests
             write_manifest: false,
         };
 
-        import_package_with_options(&cars, &options, false, false).expect("import the first mod");
-        let error = import_package_with_options(&guns, &options, false, false)
+        import_package_with_options(
+            &cars,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
+        .expect("import the first mod");
+        let error = import_package_with_options(
+            &guns,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
             .expect_err("a different package must not take over the first mod's id");
         assert!(error.to_string().contains("--as"), "the refusal names the way out: {error}");
 
@@ -1729,7 +1790,13 @@ mod tests
         assert!(!library.join("modloader").join("guns").exists());
 
         // Re-importing the same package is still an update of that mod.
-        import_package_with_options(&cars, &options, false, false).expect("re-import the first mod");
+        import_package_with_options(
+            &cars,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
+        .expect("re-import the first mod");
         remove_directory_if_exists(&root).expect("remove fixture");
     }
 
@@ -1755,7 +1822,13 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        import_package_with_options(&package, &options, false, false).expect("import v1");
+        import_package_with_options(
+            &package,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
+        .expect("import v1");
         let state = state_directory(&game_root);
         let library = state.join("library").join("pack");
         let manifest_v1 = fs::read(library.join("import.json")).expect("read import.json");
@@ -1771,7 +1844,12 @@ mod tests
         };
         set_read_only(true);
 
-        import_package_with_options(&package, &options, false, false)
+        import_package_with_options(
+            &package,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
             .expect_err("the mod.json write fails");
         set_read_only(false);
 
@@ -1819,7 +1897,12 @@ mod tests
             write_manifest: false,
         };
 
-        let prepared = prepare_import_with_id(&package, &options, false, Some("skygfx"))
+        let prepared = prepare_import_with_id(
+            &package,
+            &options,
+            OptionSelection::DeclaredOnly,
+            Some("skygfx"),
+        )
             .expect("prepare the update");
         assert_eq!(
             prepared.plan.included_options,
@@ -1875,7 +1958,13 @@ mod tests
             write_manifest: false,
         };
 
-        import_package_with_options(&package, &options, true, false).expect("import");
+        import_package_with_options(
+            &package,
+            &options,
+            OptionSelection::IncludeAll,
+            RootRefresh::Keep,
+        )
+        .expect("import");
 
         let config = read_mod_config_json(
             &state_directory(&game_root).join("mods").join("outer").join("mod.json"),
@@ -1919,7 +2008,13 @@ mod tests
             write_manifest: false,
         };
 
-        import_package_with_options(&package, &options, false, false).expect("import");
+        import_package_with_options(
+            &package,
+            &options,
+            OptionSelection::DeclaredOnly,
+            RootRefresh::Keep,
+        )
+        .expect("import");
 
         assert!(state_directory(&game_root).join("mods").join("dosmod").join("mod.json").is_file());
         remove_directory_if_exists(&root).expect("remove fixture");
@@ -1945,7 +2040,8 @@ mod tests
             excludes: BTreeSet::new(),
             write_manifest: false,
         };
-        let prepared = prepare_import(&source, &options, false).expect("preview plan");
+        let prepared = prepare_import(&source, &options, OptionSelection::DeclaredOnly)
+            .expect("preview plan");
         assert_eq!(prepared.plan.operations.len(), 1);
         assert!(prepared.plan.operations[0].source_root.ends_with("-Main"));
         assert_eq!(prepared.plan.operations[0].target_root, game_root);

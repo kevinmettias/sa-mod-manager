@@ -196,14 +196,14 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut digest: Option<String> = None;
     let mut as_id: Option<String> = None;
     let mut patch_file: Option<PathBuf> = None;
-    let mut include_all_options = false;
+    let mut include_all_options = OptionSelection::DeclaredOnly;
     let mut positional = Vec::new();
     while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
-            "--all-options" => include_all_options = true,
+            "--all-options" => include_all_options = OptionSelection::IncludeAll,
             "--file" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("--file requires a path"));

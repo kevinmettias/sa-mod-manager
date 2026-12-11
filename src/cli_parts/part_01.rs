@@ -450,7 +450,14 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut arguments = arguments;
     let permanent = arguments.iter().any(|arg| arg == "--permanent");
     let force = arguments.iter().any(|arg| arg == "--force");
-    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    let include_all_options = if arguments.iter().any(|arg| arg == "--all-options")
+    {
+        OptionSelection::IncludeAll
+    }
+    else
+    {
+        OptionSelection::DeclaredOnly
+    };
     arguments.retain(|arg| arg != "--permanent" && arg != "--force" && arg != "--all-options");
     let mut operation_id: Option<String> = None;
     let mut filtered: Vec<String> = Vec::new();
@@ -490,7 +497,7 @@ fn handle_install_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut options = options_from_cli_arguments(cursor)?;
     let package_path = PathBuf::from(package);
     let report = analyze_package(&package_path, &options.game_root)?;
-    if include_all_options
+    if include_all_options.includes_all()
     {
         options.includes.extend(detected_option_sources(&report));
     }
@@ -644,7 +651,14 @@ fn handle_config_new_command(arguments: Vec<String>) -> Result<(), AppError>
 fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut arguments = arguments;
-    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    let include_all_options = if arguments.iter().any(|arg| arg == "--all-options")
+    {
+        OptionSelection::IncludeAll
+    }
+    else
+    {
+        OptionSelection::DeclaredOnly
+    };
     arguments.retain(|arg| arg != "--all-options");
     let refresh_roots = arguments.iter().any(|arg| arg == "--refresh-roots");
     arguments.retain(|arg| arg != "--refresh-roots");
@@ -710,7 +724,7 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         return import_package_with_options_as(ImportRequest {
             package: &package_path,
             options: &options,
-            include_all_options,
+            include_all_options: include_all_options.includes_all(),
             refresh_roots,
             as_id: as_id.as_deref(),
         });
@@ -726,13 +740,13 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
         operation_id: &operation_id,
         package: &package_path,
         as_id: as_id.as_deref(),
-        include_all_options,
+        include_all_options: include_all_options.includes_all(),
     })?;
     begin_operation_execution(&options.game_root, &operation_id)?;
     let result = import_package_with_options_as(ImportRequest {
         package: &package_path,
         options: &options,
-        include_all_options,
+        include_all_options: include_all_options.includes_all(),
         refresh_roots: false,
         as_id: as_id.as_deref(),
     });
@@ -805,7 +819,14 @@ fn is_batch_archive(name: &str) -> bool
 fn handle_import_batch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut arguments = arguments;
-    let include_all_options = arguments.iter().any(|arg| arg == "--all-options");
+    let include_all_options = if arguments.iter().any(|arg| arg == "--all-options")
+    {
+        OptionSelection::IncludeAll
+    }
+    else
+    {
+        OptionSelection::DeclaredOnly
+    };
     arguments.retain(|arg| arg != "--all-options");
     let refresh_roots = arguments.iter().any(|arg| arg == "--refresh-roots");
     arguments.retain(|arg| arg != "--refresh-roots");
@@ -847,7 +868,19 @@ fn handle_import_batch_command(arguments: Vec<String>) -> Result<(), AppError>
     let mut failed = 0usize;
     for package in &packages
     {
-        match import_package_with_options(package, &options, include_all_options, refresh_roots)
+        match import_package_with_options(
+            package,
+            &options,
+            include_all_options,
+            if refresh_roots
+            {
+                RootRefresh::Refresh
+            }
+            else
+            {
+                RootRefresh::Keep
+            },
+        )
         {
             Ok(()) => imported += 1,
             Err(err) => {
