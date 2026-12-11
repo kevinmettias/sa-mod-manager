@@ -1,3 +1,9 @@
+/// CLI defaults and progress arithmetic.
+const SAVE_SET_ARGUMENTS: usize = 2;
+const PROGRESS_PERCENT: u64 = 100;
+const PROGRESS_DECILE: u64 = 10;
+const DEFAULT_KEEP_VERSIONS: usize = 3;
+const DEFAULT_KEEP_RECORDS: usize = 20;
 /// `update check` / `update status`: the offline update core plus (later)
 /// network providers. Both print the same report.
 fn handle_game_version_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -273,7 +279,7 @@ fn handle_operation_command(arguments: Vec<String>) -> Result<(), AppError>
             Ok(())
         }
         "propose-patch" => {
-            if positional.len() != 2
+            if positional.len() != SAVE_SET_ARGUMENTS
             {
                 return Err(usage_error(
                     "operation propose-patch needs a profile and a target path",
@@ -1889,10 +1895,10 @@ fn update_progress_printer(json: bool) -> impl Fn(UpdateApplyProgress) + 'static
         {
             let percent = progress
                 .received
-                .saturating_mul(100)
+                .saturating_mul(PROGRESS_PERCENT)
                 .checked_div(total)
-                .unwrap_or(100);
-            if percent / 10 != last_decile.get() / 10
+                .unwrap_or(PROGRESS_PERCENT);
+            if percent / PROGRESS_DECILE != last_decile.get() / PROGRESS_DECILE
             {
                 last_decile.set(percent);
                 last_stage.borrow_mut().clone_from(&progress.stage);
@@ -2276,8 +2282,8 @@ fn handle_update_rollback_batch_command(arguments: Vec<String>) -> Result<(), Ap
 
 fn handle_update_gc_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let mut keep_versions = 3usize;
-    let mut keep_records = 20usize;
+    let mut keep_versions = DEFAULT_KEEP_VERSIONS;
+    let mut keep_records = DEFAULT_KEEP_RECORDS;
     let mut dry_run = false;
     let mut json = false;
     let mut game_root = default_game_root_path();
