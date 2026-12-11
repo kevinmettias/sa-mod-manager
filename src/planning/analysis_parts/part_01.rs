@@ -339,6 +339,19 @@ fn parse_archive_listing_line(
     entries: &mut Vec<PackageEntry>,
 )
 {
+    // `7z l -slt` first describes the archive itself (its `Path =` is the path
+    // it was given, relative when the caller passed a relative path); entries
+    // follow the `----------` separator. The preflight parser skips the header
+    // the same way.
+    if line.starts_with("----------")
+    {
+        fields.past_header = true;
+        return;
+    }
+    if !fields.past_header
+    {
+        return;
+    }
     if let Some(value) = strip_listing_key(line, "Path = ")
     {
         fields.flush_into(entries);

@@ -1409,6 +1409,40 @@ mod tests
     include!("part_04_tests_02.rs");
 
     #[test]
+    fn the_7zip_listing_header_never_becomes_a_package_entry()
+    {
+        // `7z l -slt` first describes the archive itself (`Path = <the path
+        // it was given>`), then prints `----------` before the entries. For
+        // a package path given relative (run from the package's folder) that
+        // header path is relative too and must not become a phantom file.
+        let transcript = [
+            "7-Zip 23.01 (x64)",
+            "",
+            "Listing archive: docs.7z",
+            "",
+            "--",
+            "Path = docs.7z",
+            "Type = 7z",
+            "Physical Size = 9",
+            "",
+            "----------",
+            "Path = readme.txt",
+            "Size = 5",
+            "Folder = -",
+            "",
+        ];
+        let mut fields = crate::model::ArchiveEntryFields::default();
+        let mut entries = Vec::new();
+        for line in transcript
+        {
+            super::parse_archive_listing_line(line, &mut fields, &mut entries);
+        }
+        fields.flush_into(&mut entries);
+        let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        assert_eq!(paths, vec!["readme.txt"]);
+    }
+
+    #[test]
     fn a_stale_readme_naming_an_absent_folder_is_not_applied()
     {
         let root = test_root("stale_readme_folder");

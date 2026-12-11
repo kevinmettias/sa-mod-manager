@@ -6,6 +6,9 @@ pub(crate) struct ArchiveEntryFields
     pub(crate) path: Option<String>,
     pub(crate) size: u64,
     pub(crate) is_dir: bool,
+    /// Whether the `----------` line that ends 7-Zip's description of the
+    /// archive itself has been read; only lines after it describe entries.
+    pub(crate) past_header: bool,
 }
 
 impl ArchiveEntryFields
