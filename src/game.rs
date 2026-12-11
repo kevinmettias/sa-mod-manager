@@ -1,5 +1,9 @@
 use crate::prelude::*;
 
+/// Path-part counts used to find a folder two or three levels up.
+const TWO_PARTS: usize = 2;
+const THREE_PARTS: usize = 3;
+
 /// The game family an install belongs to. The adapter id is data; the actual
 /// strategy implementations are selected by id so components can be swapped
 /// without changing this enum.
@@ -746,7 +750,7 @@ fn addon_package_folder(path: &str) -> Option<String>
     {
         return None;
     }
-    let folder = parts.get(parts.len().checked_sub(2)?)?;
+    let folder = parts.get(parts.len().checked_sub(TWO_PARTS)?)?;
     let placeholders = ["files", "mods", "update", "x64", "dlcpacks"];
     if placeholders
         .iter()
@@ -756,10 +760,10 @@ fn addon_package_folder(path: &str) -> Option<String>
     }
     let is_under_dlcpacks = parts
         .len()
-        .checked_sub(3)
+        .checked_sub(THREE_PARTS)
         .and_then(|index| parts.get(index))
         .is_some_and(|parent| parent.eq_ignore_ascii_case("dlcpacks"));
-    if parts.len() == 2 || is_under_dlcpacks
+    if parts.len() == TWO_PARTS || is_under_dlcpacks
     {
         return Some(folder.to_string());
     }
@@ -1166,6 +1170,16 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the adapter tables under judgment are what these name.
+    const IV_LOG_COUNT: usize = 3;
+    const IV_LINE_LIMIT: usize = 30;
+    const V_LOG_COUNT: usize = 2;
+    const SA_LINE_LIMIT: usize = 20;
+    const SR2_CHECK_COUNT: usize = 5;
+    const THIRD_CHECK_INDEX: usize = 2;
+    const LAA_EXECUTABLE_COUNT: usize = 2;
+    const DOCUMENT_FOLDER_COUNT: usize = 2;
+
     fn temp_root(name: &str) -> PathBuf
     {
         let root = env::temp_dir().join(format!(
@@ -1387,16 +1401,16 @@ mod tests
     fn runtime_logs_are_an_adapter_strategy()
     {
         let iv = GameAdapterId::GtaIv.runtime_log_files();
-        assert_eq!(iv.len(), 3);
+        assert_eq!(iv.len(), IV_LOG_COUNT);
         assert_eq!(iv[0].path, "ScriptHook.log");
-        assert_eq!(iv[0].lines, 30);
+        assert_eq!(iv[0].lines, IV_LINE_LIMIT);
         let v = GameAdapterId::GtaV.runtime_log_files();
-        assert_eq!(v.len(), 2);
+        assert_eq!(v.len(), V_LOG_COUNT);
         assert_eq!(v[0].path, "ScriptHookV.log");
         let sa = GameAdapterId::GtaSa.runtime_log_files();
         assert_eq!(sa[0].path, "modloader/modloader.log");
         assert_eq!(sa[1].path, "cleo.log");
-        assert_eq!(sa[1].lines, 20);
+        assert_eq!(sa[1].lines, SA_LINE_LIMIT);
         assert_eq!(GameAdapterId::SaintsRow2.runtime_log_files(), sa);
     }
 
@@ -1416,14 +1430,14 @@ mod tests
         );
         assert_eq!(GameAdapterId::GtaV.runtime_executable(), None);
         let sr2 = GameAdapterId::SaintsRow2.runtime_checks();
-        assert_eq!(sr2.len(), 5);
+        assert_eq!(sr2.len(), SR2_CHECK_COUNT);
         assert_eq!(sr2[0].id, "juiced");
         assert!(sr2[0].directory);
-        assert!(!sr2[2].directory);
+        assert!(!sr2[THIRD_CHECK_INDEX].directory);
         assert!(GameAdapterId::SaintsRow3.runtime_checks()[0].required);
         assert_eq!(
             GameAdapterId::SaintsRow3.large_address_aware_executables().len(),
-            2
+            LAA_EXECUTABLE_COUNT
         );
         assert_eq!(
             GameAdapterId::SaintsRow2.large_address_aware_id("SR2_pc.exe"),
@@ -1508,7 +1522,7 @@ mod tests
     fn save_locations_and_scans_are_adapter_strategies()
     {
         let iv = GameAdapterId::GtaIv.save_locations();
-        assert_eq!(iv.documents_folders.len(), 2);
+        assert_eq!(iv.documents_folders.len(), DOCUMENT_FOLDER_COUNT);
         assert_eq!(
             iv.documents_folders[1],
             ["Rockstar Games", "EFLC"].as_slice()
