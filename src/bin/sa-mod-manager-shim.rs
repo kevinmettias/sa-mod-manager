@@ -408,19 +408,35 @@ mod shim
         });
     }
 
+    /// Whether a native run is still applied to the game folder. Journals of
+    /// finished runs and of permanent installs stay until gc, so their mere
+    /// presence says nothing; the manager's deploy history records each run as
+    /// `prepared` and, when cleaned up, `rolled-back`. A run whose last event is
+    /// `prepared` and whose journal still exists is still applied.
     fn has_pending_journal(root: &Path) -> bool
     {
-        let journals = root.join(".sa-mod-manager").join("journals");
-        let Ok(entries) = std::fs::read_dir(journals) else {
+        let history = root.join(".sa-mod-manager").join("deploy-history.jsonl");
+        let Ok(text) = std::fs::read_to_string(history) else {
             return false;
         };
-        return entries.flatten().any(|entry| {
-            entry
-                .path()
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("journal"))
-        });
+        let mut last_kind: std::collections::BTreeMap<String, String> =
+            std::collections::BTreeMap::new();
+        for line in text.lines()
+        {
+            let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
+                continue;
+            };
+            let (Some(kind), Some(journal)) = (
+                event.get("kind").and_then(serde_json::Value::as_str),
+                event.get("journal").and_then(serde_json::Value::as_str),
+            ) else {
+                continue;
+            };
+            last_kind.insert(journal.to_string(), kind.to_string());
+        }
+        return last_kind
+            .iter()
+            .any(|(journal, kind)| kind == "prepared" && Path::new(journal).is_file());
     }
 
     fn read_active_profile(root: &Path) -> Option<String>
@@ -954,6 +970,54 @@ mod shim
                 error_text.contains("blocked by preflight"),
                 "the manager's error reaches the dialog: {error_text:?}"
             );
+            std::fs::remove_dir_all(&root).expect("remove fixture");
+        }
+
+        #[test]
+        fn the_leftover_run_warning_appears_only_while_a_run_is_still_applied()
+        {
+            // Journals of finished runs and permanent installs stay until gc,
+            // so "a previous native run is still journaled" showed on every
+            // launch. A run is still applied when its last deploy event is
+            // `prepared` and its journal still exists.
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-shim-pending-{}",
+                std::process::id()
+            ));
+            let state = root.join(".sa-mod-manager");
+            let journals = state.join("journals");
+            std::fs::create_dir_all(&journals).expect("create fixture");
+            let journal = |name: &str| {
+                let path = journals.join(name);
+                std::fs::write(&path, "version=1\n").expect("write journal");
+                return path.display().to_string().replace('\\', "/").to_ascii_lowercase();
+            };
+            let finished = journal("run-a-1.journal");
+            journal("install-b-1.journal");
+            let event = |kind: &str, journal: &str| {
+                return serde_json::json!({"kind": kind, "profile": "p", "journal": journal, "unix": 1})
+                    .to_string();
+            };
+            let history = state.join("deploy-history.jsonl");
+            std::fs::write(
+                &history,
+                format!("{}\n{}\n", event("prepared", &finished), event("rolled-back", &finished)),
+            )
+            .expect("write history");
+            assert!(!has_pending_journal(&root), "finished runs and installs do not warn");
+
+            let applied = journal("run-c-2.journal");
+            std::fs::write(
+                &history,
+                format!(
+                    "{}\n{}\n{}\n",
+                    event("prepared", &finished),
+                    event("rolled-back", &finished),
+                    event("prepared", &applied)
+                ),
+            )
+            .expect("write history");
+            assert!(has_pending_journal(&root), "a run still applied warns");
             std::fs::remove_dir_all(&root).expect("remove fixture");
         }
 
