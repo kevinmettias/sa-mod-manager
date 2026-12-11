@@ -1,4 +1,6 @@
-﻿    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, modloader_run_profile, prepare_run, PrepareRunOptions};
+/// A non-string ignore-list entry the fixture ignores.
+const SAMPLE_IGNORED_NUMBER: u32 = 42;
+    use super::{extract_ignore_files, should_launch_args_select_modloader_mode, materialize_profile_for_run, modloader_run_profile, prepare_run, PrepareRunOptions};
     use crate::prelude::*;
 
     #[cfg(windows)]
@@ -30,7 +32,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
         let shell = env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
         crate::workspace::set_profile_launch_executable(&game_root, "default", Some(shell))
@@ -82,7 +84,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
         set_profile_variant(&game_root, "default", Some("bogus".to_string()))
             .expect("the test fixture is created before this assertion reads it");
@@ -128,7 +130,7 @@
         );
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("m", TestModState::Enabled, 100, &config)],
+            &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
         let report = prepare_run(&game_root, "default", PrepareRunOptions::default())
@@ -171,7 +173,7 @@
         let mut extra = BTreeMap::new();
         extra.insert(
             "ignore_files".to_string(),
-            serde_json::json!(["*.dff", "  to_ignore/x.txd  ", "", 42]), // literal: allow test fixture value is the specimen under judgment
+            serde_json::json!(["*.dff", "  to_ignore/x.txd  ", "", SAMPLE_IGNORED_NUMBER]),
         );
         let files = extract_ignore_files(&extra);
         // Strings are trimmed and kept; blanks and non-string_list dropped.
@@ -304,9 +306,9 @@
         write_profile_entries(
             &game_root,
             &[
-                test_profile_entry("late", TestModState::Enabled, 200, &late_config), // literal: allow test fixture value is the specimen under judgment
-                test_profile_entry("disabled", TestModState::Disabled, 300, &disabled_config), // literal: allow test fixture value is the specimen under judgment
-                test_profile_entry("early", TestModState::Enabled, 100, &early_config), // literal: allow test fixture value is the specimen under judgment
+                test_profile_entry("late", TestModState::Enabled, SECOND_LOAD_ORDER, &late_config),
+                test_profile_entry("disabled", TestModState::Disabled, THIRD_LOAD_ORDER, &disabled_config),
+                test_profile_entry("early", TestModState::Enabled, FIRST_LOAD_ORDER, &early_config),
             ],
         );
 
@@ -367,7 +369,7 @@
         let entry = ProfileModEntry {
             id: "mod".to_string(),
             enabled: true,
-            load_order: 100, // literal: allow test fixture value is the specimen under judgment
+            load_order: FIRST_LOAD_ORDER,
             config: config.clone(),
             root_overrides: overrides,
         };
@@ -421,7 +423,7 @@
         let entry = ProfileModEntry {
             id: "mod".to_string(),
             enabled: true,
-            load_order: 100, // literal: allow test fixture value is the specimen under judgment
+            load_order: FIRST_LOAD_ORDER,
             config: config.clone(),
             root_overrides: overrides,
         };
@@ -474,8 +476,8 @@
         write_profile_entries(
             &game_root,
             &[
-                test_profile_entry("dup", TestModState::Enabled, 100, &config), // literal: allow test fixture value is the specimen under judgment
-                test_profile_entry("dup", TestModState::Enabled, 200, &config), // literal: allow test fixture value is the specimen under judgment
+                test_profile_entry("dup", TestModState::Enabled, FIRST_LOAD_ORDER, &config),
+                test_profile_entry("dup", TestModState::Enabled, SECOND_LOAD_ORDER, &config),
             ],
         );
 
@@ -500,7 +502,7 @@
         ensure_state(&game_root).expect("the test fixture is created before this assertion reads it");
         write_profile_entries(
             &game_root,
-            &[test_profile_entry("missing", TestModState::Enabled, 100, &missing_config)], // literal: allow test fixture value is the specimen under judgment
+            &[test_profile_entry("missing", TestModState::Enabled, FIRST_LOAD_ORDER, &missing_config)],
         );
 
         let err = materialize_profile_for_run(&game_root, "default")
