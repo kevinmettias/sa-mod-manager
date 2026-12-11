@@ -26,7 +26,7 @@
         write_file(&dest, "default");
         write_file(&backup, "intermediate");
         write_file(&source, "default");
-        let original_hash = file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+        let original_hash = file_hash(&dest).fixture("the test fixture is created before this assertion reads it");
         let first_backup = format!(
             "backup={}|{}|{}",
             escape_value(&dest.display().to_string()),
@@ -43,13 +43,13 @@
         );
 
         rollback_journal(&journal, &game_root)
-            .expect("the original is already in place, so rollback must succeed");
+            .fixture("the original is already in place, so rollback must succeed");
 
         assert_eq!(
-            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&dest).fixture("the test fixture is created before this assertion reads it"),
             "default"
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -80,7 +80,7 @@
         write_file(&backup, "original");
         write_file(&source, "updated");
         let original_hash =
-            file_hash(&dest).expect("the test fixture is created before this assertion reads it");
+            file_hash(&dest).fixture("the test fixture is created before this assertion reads it");
         write_journal(
             &journal,
             &[
@@ -95,13 +95,13 @@
         );
 
         rollback_journal(&journal, &game_root)
-            .expect("the original is already in place, so rollback must succeed");
+            .fixture("the original is already in place, so rollback must succeed");
 
         assert_eq!(
-            fs::read_to_string(&dest).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&dest).fixture("the test fixture is created before this assertion reads it"),
             "original"
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -150,17 +150,17 @@
                 keep_modloader_ini: true,
             },
         )
-        .expect("keep-ini must not abort on the rewritten ini");
+        .fixture("keep-ini must not abort on the rewritten ini");
 
         assert_eq!(
-            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&ini).fixture("the test fixture is created before this assertion reads it"),
             "changed after the run"
         );
         assert_eq!(
-            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&data).fixture("the test fixture is created before this assertion reads it"),
             "vanilla"
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -213,17 +213,17 @@
                 keep_modloader_ini: true,
             },
         )
-        .expect("keep-ini must not abort on the rewritten ini");
+        .fixture("keep-ini must not abort on the rewritten ini");
 
         assert_eq!(
-            fs::read_to_string(&ini).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&ini).fixture("the test fixture is created before this assertion reads it"),
             "changed after the run"
         );
         assert_eq!(
-            fs::read_to_string(&data).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(&data).fixture("the test fixture is created before this assertion reads it"),
             "vanilla"
         );
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     /// Termination can land on any durable journal prefix, and a copy can
@@ -307,10 +307,10 @@
                     }
                     write_journal(&journal, &lines);
 
-                    rollback_journal(&journal, &game_root).expect("rollback");
+                    rollback_journal(&journal, &game_root).fixture("rollback");
 
                     assert_eq!(
-                        fs::read_to_string(&existing).expect("existing file"),
+                        fs::read_to_string(&existing).fixture("existing file"),
                         "vanilla",
                         "case {case}: the overwritten file is restored"
                     );
@@ -318,7 +318,7 @@
                         !created.exists(),
                         "case {case}: the created file is removed"
                     );
-                    remove_directory_if_exists(&game_root).expect("remove fixture");
+                    remove_directory_if_exists(&game_root).fixture("remove fixture");
             }
         }
     }
@@ -329,7 +329,7 @@
             "backup={}|{}|{}",
             escape_value(&dest.display().to_string()),
             escape_value(&backup.display().to_string()),
-            file_hash(backup).expect("the test fixture is created before this assertion reads it")
+            file_hash(backup).fixture("the test fixture is created before this assertion reads it")
         );
     }
 
@@ -344,7 +344,7 @@
             "copy={}|{}|{}",
             escape_value(&source.display().to_string()),
             escape_value(&dest.display().to_string()),
-            file_hash(dest).expect("the test fixture is created before this assertion reads it")
+            file_hash(dest).fixture("the test fixture is created before this assertion reads it")
         );
     }
 
@@ -363,9 +363,9 @@
     {
         if let Some(parent) = path.parent()
         {
-            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
+            fs::create_dir_all(parent).fixture("the test fixture is created before this assertion reads it");
         }
-        fs::write(path, text).expect("the test fixture is created before this assertion reads it");
+        fs::write(path, text).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn test_root(name: &str) -> PathBuf
@@ -375,10 +375,10 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(root.join(".sa-mod-manager").join("journals")).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(root.join(".sa-mod-manager").join("backups")).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("journals")).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(root.join(".sa-mod-manager").join("backups")).fixture("the test fixture is created before this assertion reads it");
         return root;
     }
 

@@ -21,23 +21,23 @@
             refresh_roots: false,
             as_id: Some(id),
         })
-                .expect("import");
+                .fixture("import");
             set_mod_release_version(&game, id, Some("1.0"), Some("numeric"))
-                .expect("release version");
+                .fixture("release version");
             let source = ModUpdateSource {
                 kind: "manual".to_string(),
                 manual_latest_version: Some("2.0".to_string()),
                 confirmed: true,
                 ..Default::default()
             };
-            set_mod_update_source(&game, id, Some(&source)).expect("source");
+            set_mod_update_source(&game, id, Some(&source)).fixture("source");
         }
         let profiles = state_directory(&game).join("profiles");
-        fs::create_dir_all(&profiles).expect("profiles");
+        fs::create_dir_all(&profiles).fixture("profiles");
         fs::write(
             profiles.join("default.json"),
             r#"{"version":1,"name":"default","mods":[]}"#,
         )
-        .expect("profile");
+        .fixture("profile");
         return (root, game);
     }

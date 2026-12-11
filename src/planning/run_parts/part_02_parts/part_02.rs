@@ -145,6 +145,7 @@ fn modloader_folders_of(
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("../part_02_tests_01.rs");
     include!("../part_02_tests_02.rs");
 

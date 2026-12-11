@@ -5,7 +5,7 @@ const THIRD_LOAD_ORDER: i32 = 300;
 use super::compat_finding_line;
 use super::preflight_profile;
 use crate::prelude::{
-    ForceMode,
+    FixtureValue, ForceMode,
     ProfileJson, ProfileModEntry, env, fs, state_directory, unix_now, write_profile_json,
 };
 use crate::workspace::compat::{CompatFinding, CompatFix};
@@ -63,13 +63,13 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
     ));
     let state = state_directory(&root);
     let source = state.join("library").join("font").join("source");
-    fs::create_dir_all(source.join("1080p +").join("data")).expect("create fixture");
-    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    fs::create_dir_all(source.join("1080p +").join("data")).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     fs::write(source.join("1080p +").join("data").join("fonts.dat"), b"font")
-        .expect("write fixture");
+        .fixture("write fixture");
     let config_path = state.join("mods").join("font").join("mod.json");
-    fs::create_dir_all(config_path.parent().expect("config parent"))
-        .expect("create fixture");
+    fs::create_dir_all(config_path.parent().fixture("config parent"))
+        .fixture("create fixture");
     fs::write(
         &config_path,
         format!(
@@ -77,7 +77,7 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
             source.display().to_string().replace('\\', "\\\\")
         ),
     )
-    .expect("write fixture");
+    .fixture("write fixture");
     let mut profile = ProfileJson {
         name: "p".to_string(),
         ..Default::default()
@@ -89,9 +89,9 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
         config: config_path,
         root_overrides: std::collections::BTreeMap::new(),
     });
-    write_profile_json(&root, &profile).expect("write profile");
+    write_profile_json(&root, &profile).fixture("write profile");
 
-    let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
     assert!(
         !report
             .warnings
@@ -108,7 +108,7 @@ fn a_selected_option_root_deploys_even_when_marked_optional()
         "its source is checked like any other root: {:?}",
         report.warnings
     );
-    fs::remove_dir_all(&root).expect("remove fixture");
+    fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
 #[test]
@@ -121,11 +121,11 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
     ));
     let state = state_directory(&root);
     let source = state.join("library").join("font").join("source");
-    fs::create_dir_all(&source).expect("create fixture");
-    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    fs::create_dir_all(&source).fixture("create fixture");
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
     let config_path = state.join("mods").join("font").join("mod.json");
-    fs::create_dir_all(config_path.parent().expect("config parent"))
-        .expect("create fixture");
+    fs::create_dir_all(config_path.parent().fixture("config parent"))
+        .fixture("create fixture");
     fs::write(
         &config_path,
         format!(
@@ -133,7 +133,7 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
             source.display().to_string().replace('\\', "\\\\")
         ),
     )
-    .expect("write fixture");
+    .fixture("write fixture");
     let mut profile = ProfileJson {
         name: "p".to_string(),
         ..Default::default()
@@ -145,9 +145,9 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
         config: config_path,
         root_overrides: std::collections::BTreeMap::new(),
     });
-    write_profile_json(&root, &profile).expect("write profile");
+    write_profile_json(&root, &profile).fixture("write profile");
 
-    let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
+    let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
     assert!(
         report.warnings.iter().any(|warning| {
             warning.contains("installs nothing") && warning.contains("720p")
@@ -171,7 +171,7 @@ fn an_enabled_mod_with_only_unselected_options_warns_that_it_installs_nothing()
         "choices past the third are counted: {:?}",
         report.warnings
     );
-    fs::remove_dir_all(&root).expect("remove fixture");
+    fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
 /// A mod whose library source holds `files`, deployed to `data/`.
@@ -179,13 +179,13 @@ fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -
 {
     let state = state_directory(root);
     let source = state.join("library").join(id).join("source");
-    fs::create_dir_all(source.join("payload")).expect("create fixture");
+    fs::create_dir_all(source.join("payload")).fixture("create fixture");
     for file in files
     {
-        fs::write(source.join("payload").join(file), id).expect("write fixture");
+        fs::write(source.join("payload").join(file), id).fixture("write fixture");
     }
     let config_path = state.join("mods").join(id).join("mod.json");
-    fs::create_dir_all(config_path.parent().expect("config parent")).expect("create fixture");
+    fs::create_dir_all(config_path.parent().fixture("config parent")).fixture("create fixture");
     fs::write(
         &config_path,
         format!(
@@ -193,7 +193,7 @@ fn data_mod(root: &std::path::Path, id: &str, files: &[&str], load_order: i32) -
             source.display().to_string().replace('\\', "\\\\")
         ),
     )
-    .expect("write fixture");
+    .fixture("write fixture");
     return ProfileModEntry {
         id: id.to_string(),
         enabled: true,
@@ -222,8 +222,8 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
             unix_now(),
             winners.as_object().map(|map| map.len()).unwrap_or(0)
         ));
-        fs::create_dir_all(&root).expect("create fixture");
-        fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
+        fs::write(root.join("gta_sa.exe"), b"exe").fixture("write fixture");
         let mut profile = ProfileJson {
             name: "p".to_string(),
             ..Default::default()
@@ -235,14 +235,14 @@ fn a_winner_rule_is_judged_like_the_run_applies_it()
         let data_mod_value = data_mod(&root, "b", &["carcols.dat"], THIRD_LOAD_ORDER);
         profile.mods.push(data_mod_value);
         profile.extra.insert("winners".to_string(), winners.clone());
-        write_profile_json(&root, &profile).expect("write profile");
+        write_profile_json(&root, &profile).fixture("write profile");
 
-        let report = preflight_profile(&root, "p", ForceMode::Unforced).expect("preflight");
+        let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
         assert!(
             !report.blockers.iter().any(|line| line.contains("winner")),
             "{winners}: the run copies every file, so nothing blocks it: {:?}",
             report.blockers
         );
-        fs::remove_dir_all(&root).expect("remove fixture");
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

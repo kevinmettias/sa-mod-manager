@@ -11,7 +11,7 @@
     {
         let state = state_directory(root);
         let config_path = state.join("mods").join("probe").join("mod.json");
-        fs::create_dir_all(config_path.parent().expect("config dir")).expect("create fixture");
+        fs::create_dir_all(config_path.parent().fixture("config dir")).fixture("create fixture");
         fs::write(
             &config_path,
             serde_json::json!({
@@ -24,7 +24,7 @@
             })
             .to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut profile = ProfileJson {
             name: "portable".to_string(),
             ..Default::default()
@@ -36,10 +36,10 @@
             config: config_path.clone(),
             root_overrides: BTreeMap::new(),
         });
-        write_profile_json(root, &profile).expect("write profile");
-        let export = export_profile_bundle(root, "portable", None).expect("export");
-        fs::remove_file(state.join("profiles").join("portable.json")).expect("remove profile");
-        fs::remove_file(&config_path).expect("remove config");
+        write_profile_json(root, &profile).fixture("write profile");
+        let export = export_profile_bundle(root, "portable", None).fixture("export");
+        fs::remove_file(state.join("profiles").join("portable.json")).fixture("remove profile");
+        fs::remove_file(&config_path).fixture("remove config");
 
         let import = import_profile_bundle(BundleImportRequest {
         game_root: root,
@@ -48,9 +48,9 @@
         force: false,
         activate: false,
     })
-            .expect("import");
+            .fixture("import");
         let written: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&config_path).expect("read config")).expect("parse config");
+            serde_json::from_str(&fs::read_to_string(&config_path).fixture("read config")).fixture("parse config");
         let source_root = written
             .get("source_root")
             .and_then(serde_json::Value::as_str)

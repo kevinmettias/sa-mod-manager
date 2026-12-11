@@ -4,6 +4,6 @@
         return &requirements
             .iter()
             .find(|requirement| requirement.dependency == dependency)
-            .expect("requirement is listed")
+            .fixture("requirement is listed")
             .status;
     }

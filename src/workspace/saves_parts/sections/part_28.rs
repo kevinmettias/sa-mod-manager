@@ -6,8 +6,8 @@
             unix_now()
         ));
         let saves = root.join("saves");
-        fs::create_dir_all(&saves).expect("create fixture");
-        fs::write(saves.join("GTASAsf1.b"), b"one").expect("write save");
+        fs::create_dir_all(&saves).fixture("create fixture");
+        fs::write(saves.join("GTASAsf1.b"), b"one").fixture("write save");
         let policy = ResolvedSavePolicy {
             adapter: None,
             mode: SaveBackupMode::Snapshot,

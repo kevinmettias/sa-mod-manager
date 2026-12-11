@@ -412,5 +412,6 @@ fn telemetry_line_value(query: TelemetryLineKey<'_>) -> Option<String>
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("part_03_tests_01.rs");
 }

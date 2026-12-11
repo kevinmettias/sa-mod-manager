@@ -3,6 +3,6 @@
     {
         if path.exists()
         {
-            fs::remove_dir_all(path).expect("the test fixture is created before this assertion reads it");
+            fs::remove_dir_all(path).fixture("the test fixture is created before this assertion reads it");
         }
     }

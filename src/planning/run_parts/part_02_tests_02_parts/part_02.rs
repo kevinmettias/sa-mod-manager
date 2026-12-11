@@ -4,19 +4,19 @@
     {
         let game_root = test_root("run_copy_failure_rollback");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("payload")).expect("the test fixture is created before this assertion reads it");
-        fs::write(source.join("payload").join("a.txt"), b"new-a").expect("the test fixture is created before this assertion reads it");
-        fs::write(source.join("payload").join("b.txt"), b"new-b").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(source.join("payload")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("a.txt"), b"new-a").fixture("the test fixture is created before this assertion reads it");
+        fs::write(source.join("payload").join("b.txt"), b"new-b").fixture("the test fixture is created before this assertion reads it");
         let destination = game_root.join("modloader").join("m");
-        fs::create_dir_all(&destination).expect("the test fixture is created before this assertion reads it");
-        fs::write(destination.join("a.txt"), b"old-a").expect("the test fixture is created before this assertion reads it");
-        fs::write(destination.join("b.txt"), b"old-b").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&destination).fixture("the test fixture is created before this assertion reads it");
+        fs::write(destination.join("a.txt"), b"old-a").fixture("the test fixture is created before this assertion reads it");
+        fs::write(destination.join("b.txt"), b"old-b").fixture("the test fixture is created before this assertion reads it");
         let locked = destination.join("b.txt");
         let mut permissions = fs::metadata(&locked)
-            .expect("the test fixture is created before this assertion reads it")
+            .fixture("the test fixture is created before this assertion reads it")
             .permissions();
         permissions.set_readonly(true);
-        fs::set_permissions(&locked, permissions).expect("the test fixture is created before this assertion reads it");
+        fs::set_permissions(&locked, permissions).fixture("the test fixture is created before this assertion reads it");
 
         let config = game_root
             .join(".sa-mod-manager")
@@ -46,30 +46,30 @@
         );
         let journals = game_root.join(".sa-mod-manager").join("journals");
         let attempted = fs::read_dir(&journals)
-            .expect("the test fixture is created before this assertion reads it")
+            .fixture("the test fixture is created before this assertion reads it")
             .flatten()
             .filter_map(|entry| fs::read_to_string(entry.path()).ok())
             .any(|text| text.contains("a.txt"));
         assert!(attempted, "the journal records the attempted copy");
 
         assert_eq!(
-            fs::read(destination.join("a.txt")).expect("the test fixture is created before this assertion reads it"),
+            fs::read(destination.join("a.txt")).fixture("the test fixture is created before this assertion reads it"),
             b"old-a",
             "an earlier copied file is restored by the rollback"
         );
         assert_eq!(
-            fs::read(destination.join("b.txt")).expect("the test fixture is created before this assertion reads it"),
+            fs::read(destination.join("b.txt")).fixture("the test fixture is created before this assertion reads it"),
             b"old-b",
             "the read-only original is untouched"
         );
-        for entry in fs::read_dir(&destination).expect("the test fixture is created before this assertion reads it").flatten()
+        for entry in fs::read_dir(&destination).fixture("the test fixture is created before this assertion reads it").flatten()
         {
             let name = entry.file_name().to_string_lossy().to_string();
             assert!(!name.ends_with(".sa-tmp"), "staged copy left behind: {name}");
         }
 
         // remove_dir_all clears the read-only attribute on Windows itself.
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -81,17 +81,17 @@
         // name: `Alt` sorts before `Base`, so a name sort makes the base win.
         let game_root = test_root("run_root_order");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("Base")).expect("create fixture");
-        fs::create_dir_all(source.join("Alt")).expect("create fixture");
-        fs::write(source.join("Base").join("a.txd"), b"base").expect("write fixture");
-        fs::write(source.join("Base").join("b.txd"), b"base").expect("write fixture");
-        fs::write(source.join("Alt").join("a.txd"), b"alt").expect("write fixture");
+        fs::create_dir_all(source.join("Base")).fixture("create fixture");
+        fs::create_dir_all(source.join("Alt")).fixture("create fixture");
+        fs::write(source.join("Base").join("a.txd"), b"base").fixture("write fixture");
+        fs::write(source.join("Base").join("b.txd"), b"base").fixture("write fixture");
+        fs::write(source.join("Alt").join("a.txd"), b"alt").fixture("write fixture");
         let config = game_root
             .join(".sa-mod-manager")
             .join("mods")
             .join("m")
             .join("mod.json");
-        fs::create_dir_all(config.parent().expect("config has a parent")).expect("create fixture");
+        fs::create_dir_all(config.parent().fixture("config has a parent")).fixture("create fixture");
         let text = serde_json::json!({
             "version": 1,
             "id": "m",
@@ -103,22 +103,22 @@
                 {"source": "Alt", "target": "modloader/m", "kind": "modloader", "enabled": true}
             ]
         });
-        fs::write(&config, text.to_string()).expect("write fixture");
+        fs::write(&config, text.to_string()).fixture("write fixture");
         write_profile_entries(
             &game_root,
             &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
-        materialize_profile_for_run(&game_root, "default").expect("materialize the profile");
+        materialize_profile_for_run(&game_root, "default").fixture("materialize the profile");
 
         let deployed = game_root.join("modloader").join("m");
         assert_eq!(
-            fs::read(deployed.join("a.txd")).expect("read overlaid file"),
+            fs::read(deployed.join("a.txd")).fixture("read overlaid file"),
             b"alt",
             "the later root (the overlay) wins the shared file"
         );
-        assert_eq!(fs::read(deployed.join("b.txd")).expect("read base file"), b"base");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        assert_eq!(fs::read(deployed.join("b.txd")).fixture("read base file"), b"base");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     /// One mod whose payload root is `payload`, deployed to `modloader/m`.
@@ -128,8 +128,8 @@
         for (relative, bytes) in files
         {
             let path = source.join("payload").join(relative);
-            fs::create_dir_all(path.parent().expect("parent")).expect("create fixture");
-            fs::write(&path, bytes).expect("write fixture");
+            fs::create_dir_all(path.parent().fixture("parent")).fixture("create fixture");
+            fs::write(&path, bytes).fixture("write fixture");
         }
         let config = game_root
             .join(".sa-mod-manager")
@@ -169,8 +169,8 @@
             let source = game_root.join("sources").join(id);
             for (name, text) in files
             {
-                fs::create_dir_all(source.join("payload")).expect("create fixture");
-                fs::write(source.join("payload").join(name), text).expect("write fixture");
+                fs::create_dir_all(source.join("payload")).fixture("create fixture");
+                fs::write(source.join("payload").join(name), text).fixture("write fixture");
             }
             let config = game_root
                 .join(".sa-mod-manager")
@@ -208,17 +208,17 @@
             &game_root,
             &profile,
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        materialize_profile_for_run(&game_root, "default").expect("run");
+        materialize_profile_for_run(&game_root, "default").fixture("run");
 
         let shared = game_root.join("modloader").join("shared");
-        assert_eq!(fs::read_to_string(shared.join("x.dat")).expect("read"), "from b");
+        assert_eq!(fs::read_to_string(shared.join("x.dat")).fixture("read"), "from b");
         assert_eq!(
-            fs::read_to_string(shared.join("only_a.dat")).expect("a's file its winner lacks is installed"),
+            fs::read_to_string(shared.join("only_a.dat")).fixture("a's file its winner lacks is installed"),
             "only a"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -238,9 +238,9 @@
             ]
             {
                 let source = game_root.join("sources").join(id);
-                fs::create_dir_all(source.join("payload")).expect("create fixture");
+                fs::create_dir_all(source.join("payload")).fixture("create fixture");
                 fs::write(source.join("payload").join("x.dat"), format!("from {id}"))
-                    .expect("write fixture");
+                    .fixture("write fixture");
                 let config = game_root
                     .join(".sa-mod-manager")
                     .join("mods")
@@ -277,16 +277,16 @@
                 &game_root,
                 &profile,
             )
-            .expect("write profile");
+            .fixture("write profile");
 
-            materialize_profile_for_run(&game_root, "default").expect("run");
+            materialize_profile_for_run(&game_root, "default").fixture("run");
 
             assert_eq!(
                 fs::read_to_string(game_root.join("modloader").join("shared").join("x.dat"))
                     .unwrap_or_else(|_| panic!("x.dat is installed with b {label}")),
                 "from a"
             );
-            remove_directory_if_exists(&game_root).expect("remove fixture");
+            remove_directory_if_exists(&game_root).fixture("remove fixture");
         }
     }
 
@@ -301,8 +301,8 @@
         use std::io::Write;
         let game_root = test_root("run_winner_archive_package");
         let a_source = game_root.join("sources").join("a");
-        fs::create_dir_all(a_source.join("payload")).expect("create fixture");
-        fs::write(a_source.join("payload").join("x.dat"), "from a").expect("write fixture");
+        fs::create_dir_all(a_source.join("payload")).fixture("create fixture");
+        fs::write(a_source.join("payload").join("x.dat"), "from a").fixture("write fixture");
         let a_config = game_root.join(".sa-mod-manager").join("mods").join("a").join("mod.json");
         write_test_mod_config(
             &a_config,
@@ -314,14 +314,14 @@
             },
         );
         let archive = game_root.join("downloads").join("b.zip");
-        fs::create_dir_all(archive.parent().expect("downloads")).expect("create fixture");
-        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).expect("create archive"));
+        fs::create_dir_all(archive.parent().fixture("downloads")).fixture("create fixture");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).fixture("create archive"));
         zip.start_file("payload/x.dat", zip::write::SimpleFileOptions::default())
-            .expect("start entry");
-        zip.write_all(b"from b").expect("write entry");
-        zip.finish().expect("finish archive");
+            .fixture("start entry");
+        zip.write_all(b"from b").fixture("write entry");
+        zip.finish().fixture("finish archive");
         let b_config = game_root.join(".sa-mod-manager").join("mods").join("b").join("mod.json");
-        fs::create_dir_all(b_config.parent().expect("config dir")).expect("create fixture");
+        fs::create_dir_all(b_config.parent().fixture("config dir")).fixture("create fixture");
         fs::write(
             &b_config,
             serde_json::json!({
@@ -333,7 +333,7 @@
             })
             .to_string(),
         )
-        .expect("write fixture");
+        .fixture("write fixture");
         let mut extra = BTreeMap::new();
         extra.insert("winners".to_string(), serde_json::json!({"modloader/shared/*.dat": "b"}));
         let profile = ProfileJson {
@@ -350,16 +350,16 @@
             &game_root,
             &profile,
         )
-        .expect("write profile");
+        .fixture("write profile");
 
-        materialize_profile_for_run(&game_root, "default").expect("run");
+        materialize_profile_for_run(&game_root, "default").fixture("run");
 
         assert_eq!(
             fs::read_to_string(game_root.join("modloader").join("shared").join("x.dat"))
-                .expect("x.dat is installed"),
+                .fixture("x.dat is installed"),
             "from b"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -372,8 +372,8 @@
         let game_root = test_root("run_fail_after_copy");
         single_payload_mod(&game_root, &[("a.txt", b"modded")]);
         let deployed = game_root.join("modloader").join("m").join("a.txt");
-        fs::create_dir_all(deployed.parent().expect("parent")).expect("create fixture");
-        fs::write(&deployed, b"original").expect("write fixture");
+        fs::create_dir_all(deployed.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&deployed, b"original").fixture("write fixture");
 
         super::FAIL_AFTER_COPY.with(|flag| flag.set(true));
         let result = materialize_profile_for_run(&game_root, "default");
@@ -381,11 +381,11 @@
 
         assert!(result.is_err(), "the injected failure is reported");
         assert_eq!(
-            fs::read(&deployed).expect("read"),
+            fs::read(&deployed).fixture("read"),
             b"original",
             "the game folder is restored"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -400,8 +400,8 @@
             .join(".sa-mod-manager")
             .join("journals")
             .join("tx-dead.journal");
-        fs::create_dir_all(journal.parent().expect("parent")).expect("create fixture");
-        fs::write(&journal, "version=1\n").expect("write fixture");
+        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&journal, "version=1\n").fixture("write fixture");
         fs::write(
             game_root.join(".sa-mod-manager").join("install.lock"),
             format!(
@@ -410,14 +410,14 @@
                 u32::MAX
             ),
         )
-        .expect("write the interrupted install's lock");
+        .fixture("write the interrupted install's lock");
 
         let error = materialize_profile_for_run(&game_root, "default")
             .expect_err("a run waits for the interrupted install to be recovered")
             .to_string();
         assert!(error.contains("recover"), "the refusal names the way out: {error}");
         assert!(!game_root.join("modloader").join("m").exists(), "nothing was materialized");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -428,13 +428,13 @@
         let game_root = test_root("run_keeps_prior_dir");
         single_payload_mod(&game_root, &[("sub/a.txt", b"a")]);
         let prior = game_root.join("modloader").join("m").join("sub");
-        fs::create_dir_all(&prior).expect("create the folder the game already had");
+        fs::create_dir_all(&prior).fixture("create the folder the game already had");
 
-        let journal = materialize_profile_for_run(&game_root, "default").expect("run");
+        let journal = materialize_profile_for_run(&game_root, "default").fixture("run");
         assert!(prior.join("a.txt").is_file());
-        crate::planning::rollback_journal(&journal, &game_root).expect("clean up");
+        crate::planning::rollback_journal(&journal, &game_root).fixture("clean up");
 
         assert!(!prior.join("a.txt").exists(), "the run's file is removed");
         assert!(prior.is_dir(), "a folder that existed before the run is kept");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }

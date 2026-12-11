@@ -13,5 +13,5 @@
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(WAIT_POLL_MS)),
             }
         }
-        fs::remove_dir_all(root).expect("remove fixture");
+        fs::remove_dir_all(root).fixture("remove fixture");
     }

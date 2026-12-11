@@ -4,8 +4,8 @@
         let path = state_directory(root).join("profiles").join("test.json");
         let mut profile: serde_json::Value = if path.exists()
         {
-            serde_json::from_str(&fs::read_to_string(&path).expect("read profile"))
-                .expect("parse profile")
+            serde_json::from_str(&fs::read_to_string(&path).fixture("read profile"))
+                .fixture("parse profile")
         }
         else
         {
@@ -16,7 +16,7 @@
                 "mods": []
             })
         };
-        let mods = profile["mods"].as_array_mut().expect("mods array");
+        let mods = profile["mods"].as_array_mut().fixture("mods array");
         mods.push(serde_json::json!({
             "id": id,
             "enabled": state.is_enabled(),

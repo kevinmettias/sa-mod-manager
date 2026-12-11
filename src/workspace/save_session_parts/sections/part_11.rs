@@ -5,5 +5,5 @@
             label: "saves",
             path: live,
         }];
-        create_save_set(root, "main", None, NewSaveSetSource::Live(&roots)).expect("create set");
+        create_save_set(root, "main", None, NewSaveSetSource::Live(&roots)).fixture("create set");
     }

@@ -7,8 +7,8 @@
             unix_now()
         ));
         remove_directory_if_exists(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         fs::create_dir_all(&root)
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it");
         return root;
     }

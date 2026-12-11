@@ -43,7 +43,7 @@
             category_of("text/american.gxt"),
             Some(ContentCategory::Text)
         );
-        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+        fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -110,9 +110,9 @@
     {
         if let Some(parent) = path.parent()
         {
-            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
+            fs::create_dir_all(parent).fixture("the test fixture is created before this assertion reads it");
         }
-        fs::write(path, contents).expect("the test fixture is created before this assertion reads it");
+        fs::write(path, contents).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn content_entry_fixture(target: &str) -> ContentEntry
@@ -164,11 +164,11 @@
             .entries
             .iter()
             .find(|entry| entry.target.ends_with("shared.cfg"))
-            .expect("the shared target is indexed");
+            .fixture("the shared target is indexed");
         assert_eq!(shared.providers.len(), MOD_COUNT);
         assert_eq!(
-            shared.providers.last().expect("providers are listed").as_str(),
+            shared.providers.last().fixture("providers are listed").as_str(),
             format!("mod{:03}", MOD_COUNT - 1)
         );
-        fs::remove_dir_all(&base).expect("the test fixture is created before this assertion reads it");
+        fs::remove_dir_all(&base).fixture("the test fixture is created before this assertion reads it");
     }

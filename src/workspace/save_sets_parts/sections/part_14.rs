@@ -8,6 +8,6 @@
             unix_now(),
             unique
         ));
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }

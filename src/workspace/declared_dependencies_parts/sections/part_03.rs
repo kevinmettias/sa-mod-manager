@@ -12,8 +12,8 @@
         ));
         if root.exists()
         {
-            fs::remove_dir_all(&root).expect("clear fixture");
+            fs::remove_dir_all(&root).fixture("clear fixture");
         }
-        fs::create_dir_all(&root).expect("create fixture");
+        fs::create_dir_all(&root).fixture("create fixture");
         return root;
     }

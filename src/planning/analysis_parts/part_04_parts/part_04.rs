@@ -65,6 +65,7 @@ fn package_entry_from_folder(root: &Path, path: &Path, metadata: &fs::Metadata) 
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("../part_04_tests_01.rs");
     include!("../part_04_tests_02.rs");
 

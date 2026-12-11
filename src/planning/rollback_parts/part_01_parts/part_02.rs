@@ -277,5 +277,6 @@ fn nearest_existing_parent(path: &Path) -> Result<PathBuf, AppError>
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("../part_01_tests_01.rs");
 }

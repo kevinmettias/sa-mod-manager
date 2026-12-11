@@ -8,5 +8,5 @@
                 ..Default::default()
             },
         )
-        .expect("write profile");
+        .fixture("write profile");
     }

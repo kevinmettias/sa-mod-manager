@@ -11,10 +11,10 @@
             .join(".sa-mod-manager")
             .join("journals")
             .join("run-default-123.journal");
-        fs::create_dir_all(journal.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(journal.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
         let materialized = game_root.join("CLEO").join("gravityfix.cs");
-        fs::create_dir_all(materialized.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
-        fs::write(&materialized, "script").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(materialized.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(&materialized, "script").fixture("the test fixture is created before this assertion reads it");
         fs::write(
             &journal,
             format!(
@@ -22,18 +22,18 @@
                 escape_value(&materialized.display().to_string())
             ),
         )
-        .expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
 
-        remember_pending_run(&game_root, &journal, Some(TEST_PID)).expect("the test fixture is created before this assertion reads it");
-        let records = load_pending_run_records(&game_root).expect("the test fixture is created before this assertion reads it");
+        remember_pending_run(&game_root, &journal, Some(TEST_PID)).fixture("the test fixture is created before this assertion reads it");
+        let records = load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it");
 
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].journal, journal);
         assert_eq!(records[0].pid, Some(TEST_PID));
 
-        forget_pending_run(&game_root, &journal).expect("the test fixture is created before this assertion reads it");
-        assert!(load_pending_run_records(&game_root).expect("the test fixture is created before this assertion reads it").is_empty());
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        forget_pending_run(&game_root, &journal).fixture("the test fixture is created before this assertion reads it");
+        assert!(load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it").is_empty());
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -45,9 +45,9 @@
             .join("journals")
             .join("run-default-456.journal");
         let materialized = game_root.join("modloader").join("test").join("file.txt");
-        fs::create_dir_all(journal.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(materialized.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
-        fs::write(&materialized, "payload").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(journal.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(materialized.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(&materialized, "payload").fixture("the test fixture is created before this assertion reads it");
         fs::write(
             &journal,
             format!(
@@ -55,8 +55,8 @@
                 escape_value(&materialized.display().to_string())
             ),
         )
-        .expect("the test fixture is created before this assertion reads it");
-        remember_pending_run(&game_root, &journal, Some(u32::MAX)).expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
+        remember_pending_run(&game_root, &journal, Some(u32::MAX)).fixture("the test fixture is created before this assertion reads it");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
         assert_eq!(ui.pending_runs.len(), 1);
@@ -65,8 +65,8 @@
         ui.cleanup_stale_pending_runs();
 
         assert!(!materialized.exists());
-        assert!(load_pending_run_records(&game_root).expect("the test fixture is created before this assertion reads it").is_empty());
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        assert!(load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it").is_empty());
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -78,9 +78,9 @@
             .join("journals")
             .join("run-default-789.journal");
         let materialized = game_root.join("CLEO").join("watcher.cs");
-        fs::create_dir_all(journal.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(materialized.parent().expect("the test fixture is created before this assertion reads it")).expect("the test fixture is created before this assertion reads it");
-        fs::write(&materialized, "script").expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(journal.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(materialized.parent().fixture("the test fixture is created before this assertion reads it")).fixture("the test fixture is created before this assertion reads it");
+        fs::write(&materialized, "script").fixture("the test fixture is created before this assertion reads it");
         fs::write(
             &journal,
             format!(
@@ -88,17 +88,17 @@
                 escape_value(&materialized.display().to_string())
             ),
         )
-        .expect("the test fixture is created before this assertion reads it");
-        remember_pending_run(&game_root, &journal, Some(u32::MAX)).expect("the test fixture is created before this assertion reads it");
+        .fixture("the test fixture is created before this assertion reads it");
+        remember_pending_run(&game_root, &journal, Some(u32::MAX)).fixture("the test fixture is created before this assertion reads it");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
         ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
         ui.tick_pending_run_watcher();
 
         assert!(!materialized.exists());
-        assert!(load_pending_run_records(&game_root).expect("the test fixture is created before this assertion reads it").is_empty());
+        assert!(load_pending_run_records(&game_root).fixture("the test fixture is created before this assertion reads it").is_empty());
         assert!(ui.status.contains("auto-cleaned 1"));
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     /// A finished (stale) UI run: its journal records one materialized file.
@@ -106,9 +106,9 @@
     {
         let journal = game_root.join(".sa-mod-manager").join("journals").join(name);
         let materialized = game_root.join("CLEO").join(format!("{name}.cs"));
-        fs::create_dir_all(journal.parent().expect("parent")).expect("create fixture");
-        fs::create_dir_all(materialized.parent().expect("parent")).expect("create fixture");
-        fs::write(&materialized, "script").expect("write fixture");
+        fs::create_dir_all(journal.parent().fixture("parent")).fixture("create fixture");
+        fs::create_dir_all(materialized.parent().fixture("parent")).fixture("create fixture");
+        fs::write(&materialized, "script").fixture("write fixture");
         fs::write(
             &journal,
             format!(
@@ -116,8 +116,8 @@
                 escape_value(&materialized.display().to_string())
             ),
         )
-        .expect("write fixture");
-        remember_pending_run(game_root, &journal, Some(u32::MAX)).expect("remember the run");
+        .fixture("write fixture");
+        remember_pending_run(game_root, &journal, Some(u32::MAX)).fixture("remember the run");
         return (journal, materialized);
     }
 
@@ -129,27 +129,27 @@
         // error as is: the game folder stayed modded with no record and no
         // rollback. (pending-runs/ is a plain file here, so the write fails.)
         let game_root = test_root("play_record_failure");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write exe");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("write exe");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("payload")).expect("create fixture");
-        fs::write(source.join("payload").join("m.txt"), b"m").expect("write fixture");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("m.txt"), b"m").fixture("write fixture");
         let config = game_root.join(".sa-mod-manager").join("mods").join("m").join("mod.json");
-        fs::create_dir_all(config.parent().expect("parent")).expect("create fixture");
+        fs::create_dir_all(config.parent().fixture("parent")).fixture("create fixture");
         let mod_json = serde_json::json!({
             "version": 1, "id": "m", "package": source.display().to_string(),
             "source_root": source.display().to_string(), "enabled": true,
             "install_roots": [{"source": "payload", "target": "modloader/m", "kind": "modloader", "enabled": true}]
         });
-        fs::write(&config, mod_json.to_string()).expect("write config");
+        fs::write(&config, mod_json.to_string()).fixture("write config");
         let profile = serde_json::json!({
             "version": 1, "name": "default",
             "mods": [{"id": "m", "enabled": true, "load_order": SAMPLE_LOAD_ORDER, "config": config.display().to_string()}]
         });
         let profiles = game_root.join(".sa-mod-manager").join("profiles");
-        fs::create_dir_all(&profiles).expect("create profiles");
-        fs::write(profiles.join("default.json"), profile.to_string()).expect("write profile");
+        fs::create_dir_all(&profiles).fixture("create profiles");
+        fs::write(profiles.join("default.json"), profile.to_string()).fixture("write profile");
         fs::write(game_root.join(".sa-mod-manager").join("pending-runs"), b"not a directory")
-            .expect("block the pending-run records");
+            .fixture("block the pending-run records");
 
         let result = super::materialize_and_launch_profile(super::LaunchProfileRequest {
         game_root: &game_root,
@@ -164,7 +164,7 @@
             !game_root.join("modloader").join("m").join("m.txt").exists(),
             "the materialized profile is rolled back"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -175,16 +175,16 @@
         // its game was running over identical content.
         let game_root = test_root("pending_run_watcher_lock");
         let (_journal, materialized) = stale_ui_run(&game_root, "run-default-790.journal");
-        let other_process = acquire_run_lock(&game_root).expect("another run holds the lock");
+        let other_process = acquire_run_lock(&game_root).fixture("another run holds the lock");
 
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
         ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
         ui.tick_pending_run_watcher();
 
         assert!(materialized.exists(), "nothing is rolled back under another run's lock");
-        assert_eq!(load_pending_run_records(&game_root).expect("records").len(), 1);
+        assert_eq!(load_pending_run_records(&game_root).fixture("records").len(), 1);
         drop(other_process);
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -204,7 +204,7 @@
             profile: "default".to_string(),
             launch_args: Vec::new(),
             started_unix: 0,
-            _run_lock: Some(acquire_run_lock(&game_root).expect("the session's lock")),
+            _run_lock: Some(acquire_run_lock(&game_root).fixture("the session's lock")),
         });
 
         ui.last_pending_watch = Instant::now() - Duration::from_secs(STALE_WATCH_SECS);
@@ -212,8 +212,8 @@
 
         assert!(!materialized.exists(), "the retry cleaned the run");
         assert!(ui.active_run.is_none(), "the session's run is over");
-        drop(acquire_run_lock(&game_root).expect("the run lock is free again"));
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        drop(acquire_run_lock(&game_root).fixture("the run lock is free again"));
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -337,7 +337,7 @@
         // Andreas templates alone, so `maps -> data` became the game root
         // instead of the mod's own ModLoader folder.
         let sa = test_root("accept-readme-sa");
-        fs::write(sa.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+        fs::write(sa.join("gta_sa.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
         let data = readme_copy_install_root(ReadmeCopyInstallRoot {
             source: "maps",
             target: "data",
@@ -346,7 +346,7 @@
         });
         assert_eq!(data.target, format!("modloader/{}/data", crate::settings::modloader_folder_name("p")));
         let gta_v = test_root("accept-readme-gtav");
-        fs::write(gta_v.join("GTA5.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+        fs::write(gta_v.join("GTA5.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
         let plugins = readme_copy_install_root(ReadmeCopyInstallRoot {
             source: "Plugin",
             target: "plugins",
@@ -354,8 +354,8 @@
             game_root: &gta_v,
         });
         assert_eq!(plugins.target, "plugins", "a GTA V plugin folder is not the game root");
-        remove_directory_if_exists(&sa).expect("the test fixture is created before this assertion reads it");
-        remove_directory_if_exists(&gta_v).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&sa).fixture("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&gta_v).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -363,7 +363,7 @@
     {
         // A well-formed readme copy yields a root that passes validation.
         let game_root = test_root("accept-readme-validated");
-        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
         let good = readme_copy_install_root(ReadmeCopyInstallRoot {
             source: "files/CLEO",
             target: "CLEO",
@@ -393,7 +393,7 @@
             format!("modloader/{}/gta3.img", crate::settings::modloader_folder_name("vehicle"))
         );
         assert_eq!(img.kind, "modloader");
-        remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn test_root(name: &str) -> PathBuf
@@ -403,8 +403,8 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
         return root;
     }
 
@@ -416,12 +416,12 @@
         // makes ModLoader use it. `prepare-run --launch` passed it, the UI's
         // Play never did, so ModLoader ran the user's own profile instead.
         let game_root = test_root("ui_launch_modprof");
-        fs::create_dir_all(game_root.join("modloader")).expect("create fixture");
+        fs::create_dir_all(game_root.join("modloader")).fixture("create fixture");
         fs::write(
             game_root.join("modloader").join("modloader.ini"),
             "[Folder.Config]\nProfile = Default\n\n[Profiles.SAMM_default.Priority]\nmy_mod = 60\n",
         )
-        .expect("write fixture");
+        .fixture("write fixture");
 
         use crate::ui::actions::launch_arguments_after_run;
         let launched = launch_arguments_after_run(&game_root, "default", vec!["-windowed".to_string()]);
@@ -432,7 +432,7 @@
         );
         let own_choice = launch_arguments_after_run(&game_root, "default", vec!["-nomods".to_string()]);
         assert_eq!(own_choice, vec!["-nomods".to_string()], "the user's own mode wins");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -444,10 +444,10 @@
         // showed `classic`'s mods and separators under the new name, and the
         // next separator edit wrote them into that profile.
         let game_root = test_root("ui_profile_reselect");
-        crate::workspace::ensure_state(&game_root).expect("create state");
+        crate::workspace::ensure_state(&game_root).fixture("create state");
         for name in ["classic", "zz"]
         {
-            crate::workspace::create_profile(&game_root, name).expect("create profile");
+            crate::workspace::create_profile(&game_root, name).fixture("create profile");
         }
         let state = crate::reporting::state_directory(&game_root);
         let separator = crate::workspace::Separator {
@@ -455,7 +455,7 @@
             name: "Classic visuals".to_string(),
             position: 0,
         };
-        crate::workspace::write_separators(&state, "classic", &[separator]).expect("write separators");
+        crate::workspace::write_separators(&state, "classic", &[separator]).fixture("write separators");
         let mut ui = SanAndreasModUi::new(game_root.clone(), test_preferences());
         ui.selected_profile = "zz".to_string();
         ui.refresh();
@@ -480,7 +480,7 @@
             Some("renamed")
         );
         assert_eq!(ui.separators.len(), 1, "the renamed profile's own separators");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     fn test_preferences() -> crate::ui::preferences::UiPreferences

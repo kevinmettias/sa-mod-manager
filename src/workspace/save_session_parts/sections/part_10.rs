@@ -9,7 +9,7 @@
             unique
         ));
         let live = root.join("live");
-        fs::create_dir_all(&live).expect("create live");
-        fs::write(live.join("GTASAsf1.b"), b"pre").expect("write save");
+        fs::create_dir_all(&live).fixture("create live");
+        fs::write(live.join("GTASAsf1.b"), b"pre").fixture("write save");
         return (root, live);
     }

@@ -25,7 +25,7 @@
             .expect_err("case collision is refused")
             .to_string();
         assert!(err.contains("case-colliding"));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -51,7 +51,7 @@
                 .to_string();
             assert!(err.contains("case-colliding"), "{pair:?}: {err}");
         }
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -67,20 +67,20 @@
             ],
         );
 
-        let entries = list_archive_entries_native(&package).expect("the test fixture is created before this assertion reads it").expect("the test fixture is created before this assertion reads it");
+        let entries = list_archive_entries_native(&package).fixture("the test fixture is created before this assertion reads it").fixture("the test fixture is created before this assertion reads it");
         let readme = read_package_text_file(&package, "README.txt", SAMPLE_READ_LIMIT)
-            .expect("the test fixture is created before this assertion reads it")
-            .expect("the test fixture is created before this assertion reads it");
+            .fixture("the test fixture is created before this assertion reads it")
+            .fixture("the test fixture is created before this assertion reads it");
         let target = root.join("extract");
-        extract_archive_to_directory(&package, &target).expect("the test fixture is created before this assertion reads it");
+        extract_archive_to_directory(&package, &target).fixture("the test fixture is created before this assertion reads it");
 
         assert!(entries.iter().any(|entry| entry.path == "README.txt"));
         assert!(readme.contains("Mod Loader"));
         assert_eq!(
-            fs::read_to_string(target.join("modloader").join("Test").join("file.txt")).expect("the test fixture is created before this assertion reads it"),
+            fs::read_to_string(target.join("modloader").join("Test").join("file.txt")).fixture("the test fixture is created before this assertion reads it"),
             "payload"
         );
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -94,13 +94,13 @@
         let package = root.join("package.zip");
         write_zip_package(&package, &[("Mod\\README.txt", "Install with Mod Loader.")]);
 
-        let entries = list_archive_entries_native(&package).expect("list").expect("native zip");
+        let entries = list_archive_entries_native(&package).fixture("list").fixture("native zip");
         assert!(entries.iter().any(|entry| entry.path == "Mod/README.txt"));
         let readme = read_package_text_file(&package, "Mod/README.txt", SAMPLE_READ_LIMIT)
-            .expect("read")
-            .expect("the listed entry is readable");
+            .fixture("read")
+            .fixture("the listed entry is readable");
         assert!(readme.contains("Mod Loader"));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -114,8 +114,8 @@
         };
         let root = test_root("seven_zip_dash_entry");
         let content = root.join("content");
-        fs::create_dir_all(&content).expect("create fixture");
-        fs::write(content.join("-=README=-.txt"), "Install with Mod Loader.").expect("write fixture");
+        fs::create_dir_all(&content).fixture("create fixture");
+        fs::write(content.join("-=README=-.txt"), "Install with Mod Loader.").fixture("write fixture");
         let package = root.join("package.7z");
         let status = std::process::Command::new(&seven_zip)
             .current_dir(&content)
@@ -124,14 +124,14 @@
             .arg("-=README=-.txt")
             .stdout(std::process::Stdio::null())
             .status()
-            .expect("run 7-Zip");
+            .fixture("run 7-Zip");
         assert!(status.success(), "build the fixture archive");
 
         let readme = read_package_text_file(&package, "-=README=-.txt", SAMPLE_READ_LIMIT)
-            .expect("read")
-            .expect("a dash-named entry is read, not parsed as a switch");
+            .fixture("read")
+            .fixture("a dash-named entry is read, not parsed as a switch");
         assert!(readme.contains("Mod Loader"));
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -148,7 +148,7 @@
             .to_string();
 
         assert!(err.contains("extraction limit"));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -164,7 +164,7 @@
             .to_string();
 
         assert!(err.contains("extraction limit"));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -217,33 +217,33 @@
             let mut inner = zip::ZipWriter::new(io::Cursor::new(&mut inner_bytes));
             inner
                 .start_file("modloader/inner.txt", SimpleFileOptions::default())
-                .expect("the test fixture is created before this assertion reads it");
-            inner.write_all(b"nested payload").expect("the test fixture is created before this assertion reads it");
-            inner.finish().expect("the test fixture is created before this assertion reads it");
+                .fixture("the test fixture is created before this assertion reads it");
+            inner.write_all(b"nested payload").fixture("the test fixture is created before this assertion reads it");
+            inner.finish().fixture("the test fixture is created before this assertion reads it");
         }
 
         let package = root.join("outer.zip");
         {
-            let file = fs::File::create(&package).expect("the test fixture is created before this assertion reads it");
+            let file = fs::File::create(&package).fixture("the test fixture is created before this assertion reads it");
             let mut outer = zip::ZipWriter::new(file);
             outer
                 .start_file("outer.txt", SimpleFileOptions::default())
-                .expect("the test fixture is created before this assertion reads it");
-            outer.write_all(b"outer payload").expect("the test fixture is created before this assertion reads it");
+                .fixture("the test fixture is created before this assertion reads it");
+            outer.write_all(b"outer payload").fixture("the test fixture is created before this assertion reads it");
             outer
                 .start_file("inner.zip", SimpleFileOptions::default())
-                .expect("the test fixture is created before this assertion reads it");
-            outer.write_all(&inner_bytes).expect("the test fixture is created before this assertion reads it");
-            outer.finish().expect("the test fixture is created before this assertion reads it");
+                .fixture("the test fixture is created before this assertion reads it");
+            outer.write_all(&inner_bytes).fixture("the test fixture is created before this assertion reads it");
+            outer.finish().fixture("the test fixture is created before this assertion reads it");
         }
 
         let target = root.join("out");
-        extract_archive_to_directory(&package, &target).expect("the test fixture is created before this assertion reads it");
+        extract_archive_to_directory(&package, &target).fixture("the test fixture is created before this assertion reads it");
 
         assert!(target.join("outer.txt").exists());
         assert!(target.join("modloader").join("inner.txt").exists());
         assert!(!target.join("inner.zip").exists());
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8>
@@ -253,10 +253,10 @@
             let mut zip = zip::ZipWriter::new(io::Cursor::new(&mut bytes));
             for (name, content) in entries
             {
-                zip.start_file(*name, SimpleFileOptions::default()).expect("start entry");
-                zip.write_all(content).expect("write entry");
+                zip.start_file(*name, SimpleFileOptions::default()).fixture("start entry");
+                zip.write_all(content).fixture("write entry");
             }
-            zip.finish().expect("finish zip");
+            zip.finish().fixture("finish zip");
         }
         return bytes;
     }
@@ -272,10 +272,10 @@
         let sd = zip_bytes(&[("modloader/Car/vehicles.txd", b"sd")]);
         let package = root.join("outer.zip");
         let outer = zip_bytes(&[("HD.zip", &hd), ("SD.zip", &sd)]);
-        fs::write(&package, outer).expect("write package");
+        fs::write(&package, outer).fixture("write package");
 
         let target = root.join("out");
-        extract_archive_to_directory(&package, &target).expect("extract");
+        extract_archive_to_directory(&package, &target).fixture("extract");
 
         let car = |variant: &str| {
             return fs::read(target.join(variant).join("modloader").join("Car").join("vehicles.txd"))
@@ -284,7 +284,7 @@
         assert_eq!(car("HD"), b"hd");
         assert_eq!(car("SD"), b"sd");
         assert!(!target.join("HD.zip").exists() && !target.join("SD.zip").exists());
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -294,22 +294,22 @@
         let inner = zip_bytes(&[("readme.txt", b"inner readme"), ("modloader/m/a.dff", b"a")]);
         let package = root.join("outer.zip");
         let outer = zip_bytes(&[("readme.txt", b"outer readme"), ("Payload.zip", &inner)]);
-        fs::write(&package, outer).expect("write package");
+        fs::write(&package, outer).fixture("write package");
 
         let target = root.join("out");
-        extract_archive_to_directory(&package, &target).expect("extract");
+        extract_archive_to_directory(&package, &target).fixture("extract");
 
         assert_eq!(
-            fs::read(target.join("readme.txt")).expect("read outer readme"),
+            fs::read(target.join("readme.txt")).fixture("read outer readme"),
             b"outer readme",
             "the outer package's own file is untouched"
         );
         assert_eq!(
-            fs::read(target.join("Payload").join("readme.txt")).expect("read inner readme"),
+            fs::read(target.join("Payload").join("readme.txt")).fixture("read inner readme"),
             b"inner readme",
             "the colliding archive keeps its content in its own folder"
         );
-        remove_directory_if_exists(&root).expect("remove fixture");
+        remove_directory_if_exists(&root).fixture("remove fixture");
     }
 
     #[test]
@@ -359,13 +359,13 @@
         write_zip_package(&package, &entry_refs);
 
         let target = root.join("out");
-        extract_archive_to_directory(&package, &target).expect("the test fixture is created before this assertion reads it");
+        extract_archive_to_directory(&package, &target).fixture("the test fixture is created before this assertion reads it");
 
         for (name, content) in &entries
         {
-            assert_eq!(fs::read_to_string(target.join(name)).expect("the test fixture is created before this assertion reads it"), *content);
+            assert_eq!(fs::read_to_string(target.join(name)).fixture("the test fixture is created before this assertion reads it"), *content);
         }
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     #[test]
@@ -390,14 +390,14 @@
         assert_eq!(archive_backend(&package), ArchiveBackend::SevenZip);
         assert!(
             list_archive_entries_native(&package)
-                .expect("the test fixture is created before this assertion reads it")
+                .fixture("the test fixture is created before this assertion reads it")
                 .is_none(),
             "the native listing yields to the 7-Zip backend"
         );
         let normal = root.join("normal.zip");
         write_zip_package(&normal, &[("a.txt", "x")]);
         assert_eq!(archive_backend(&normal), ArchiveBackend::NativeZip);
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
     }
 
     /// A structurally valid single-entry zip whose compression method is
@@ -454,20 +454,20 @@
         push_u32(&mut bytes, central_size);
         push_u32(&mut bytes, central_offset);
         push_u16(&mut bytes, 0);
-        fs::write(path, bytes).expect("the test fixture is created before this assertion reads it");
+        fs::write(path, bytes).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn write_zip_package(path: &Path, entries: &[(&str, &str)])
     {
-        let file = fs::File::create(path).expect("the test fixture is created before this assertion reads it");
+        let file = fs::File::create(path).fixture("the test fixture is created before this assertion reads it");
         let mut zip = zip::ZipWriter::new(file);
         let options = SimpleFileOptions::default();
         for (name, text) in entries
         {
-            zip.start_file(*name, options).expect("the test fixture is created before this assertion reads it");
-            zip.write_all(text.as_bytes()).expect("the test fixture is created before this assertion reads it");
+            zip.start_file(*name, options).fixture("the test fixture is created before this assertion reads it");
+            zip.write_all(text.as_bytes()).fixture("the test fixture is created before this assertion reads it");
         }
-        zip.finish().expect("the test fixture is created before this assertion reads it");
+        zip.finish().fixture("the test fixture is created before this assertion reads it");
     }
 
     fn test_root(name: &str) -> PathBuf
@@ -477,8 +477,8 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
         return root;
     }
 

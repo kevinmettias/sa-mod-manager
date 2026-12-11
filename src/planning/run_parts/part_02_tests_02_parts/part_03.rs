@@ -8,16 +8,16 @@
         let game_root = test_root("run_removes_created_dir");
         single_payload_mod(&game_root, &[("a.txt", b"a"), ("newdir/GTASAsf1.b", b"save")]);
 
-        let journal = materialize_profile_for_run(&game_root, "default").expect("run");
+        let journal = materialize_profile_for_run(&game_root, "default").fixture("run");
         assert!(!game_root.join("modloader").join("m").join("newdir").join("GTASAsf1.b").exists());
-        crate::planning::rollback_journal(&journal, &game_root).expect("clean up");
+        crate::planning::rollback_journal(&journal, &game_root).fixture("clean up");
 
         assert!(
             !game_root.join("modloader").join("m").join("newdir").exists(),
             "a folder the run created is removed"
         );
         assert!(!game_root.join("modloader").exists(), "so is every folder above it the run created");
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     #[test]
@@ -28,11 +28,11 @@
         // the original rather than inherit the first run's transaction.
         let game_root = test_root("run_same_second");
         let source = game_root.join("sources").join("m");
-        fs::create_dir_all(source.join("payload")).expect("create fixture");
-        fs::write(source.join("payload").join("a.txt"), b"modded").expect("write fixture");
+        fs::create_dir_all(source.join("payload")).fixture("create fixture");
+        fs::write(source.join("payload").join("a.txt"), b"modded").fixture("write fixture");
         let destination = game_root.join("modloader").join("m");
-        fs::create_dir_all(&destination).expect("create fixture");
-        fs::write(destination.join("a.txt"), b"original").expect("write fixture");
+        fs::create_dir_all(&destination).fixture("create fixture");
+        fs::write(destination.join("a.txt"), b"original").fixture("write fixture");
         let config = game_root
             .join(".sa-mod-manager")
             .join("mods")
@@ -52,18 +52,18 @@
             &[test_profile_entry("m", TestModState::Enabled, FIRST_LOAD_ORDER, &config)],
         );
 
-        let first = materialize_profile_for_run(&game_root, "default").expect("first run");
-        crate::planning::rollback_journal(&first, &game_root).expect("clean up the first run");
-        let second = materialize_profile_for_run(&game_root, "default").expect("second run");
+        let first = materialize_profile_for_run(&game_root, "default").fixture("first run");
+        crate::planning::rollback_journal(&first, &game_root).fixture("clean up the first run");
+        let second = materialize_profile_for_run(&game_root, "default").fixture("second run");
         assert_ne!(first, second, "each run has its own journal");
-        assert_eq!(fs::read(destination.join("a.txt")).expect("read"), b"modded");
-        crate::planning::rollback_journal(&second, &game_root).expect("clean up the second run");
+        assert_eq!(fs::read(destination.join("a.txt")).fixture("read"), b"modded");
+        crate::planning::rollback_journal(&second, &game_root).fixture("clean up the second run");
         assert_eq!(
-            fs::read(destination.join("a.txt")).expect("read restored"),
+            fs::read(destination.join("a.txt")).fixture("read restored"),
             b"original",
             "cleanup of the second run restores the original"
         );
-        remove_directory_if_exists(&game_root).expect("remove fixture");
+        remove_directory_if_exists(&game_root).fixture("remove fixture");
     }
 
     struct TestModConfigRoot<'a>
@@ -92,7 +92,7 @@
     {
         if let Some(parent) = path.parent()
         {
-            fs::create_dir_all(parent).expect("the test fixture is created before this assertion reads it");
+            fs::create_dir_all(parent).fixture("the test fixture is created before this assertion reads it");
         }
         let text = format!(
             concat!(
@@ -118,7 +118,7 @@
             json_escape(root.source),
             json_escape(root.target)
         );
-        fs::write(path, text).expect("the test fixture is created before this assertion reads it");
+        fs::write(path, text).fixture("the test fixture is created before this assertion reads it");
     }
 
     fn write_profile_entries(game_root: &Path, entries: &[ProfileModEntry])
@@ -132,7 +132,7 @@
             mods: entries.to_vec(),
             ..Default::default()
         };
-        write_profile_json_file(&profile_path, game_root, &profile).expect("the test fixture is created before this assertion reads it");
+        write_profile_json_file(&profile_path, game_root, &profile).fixture("the test fixture is created before this assertion reads it");
     }
 
     enum TestModState
@@ -172,11 +172,11 @@
             std::process::id(),
             unix_now()
         ));
-        remove_directory_if_exists(&root).expect("the test fixture is created before this assertion reads it");
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
         // Materialization now requires a real-looking GTA install; give the
         // temp root the executable ensure_gta_install checks for.
-        fs::write(root.join("gta_sa.exe"), b"").expect("the test fixture is created before this assertion reads it");
+        fs::write(root.join("gta_sa.exe"), b"").fixture("the test fixture is created before this assertion reads it");
         return root;
     }
 

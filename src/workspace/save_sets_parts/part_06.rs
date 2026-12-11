@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("sections/part_01.rs");
     include!("sections/part_02.rs");
     include!("sections/part_03.rs");

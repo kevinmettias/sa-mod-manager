@@ -185,6 +185,7 @@ fn is_asi_loader(target: &str) -> bool
 #[cfg(test)]
 mod tests
 {
+    use crate::prelude::FixtureValue;
     include!("part_04_tests_01.rs");
     include!("part_04_tests_02.rs");
     include!("part_04_tests_03.rs");

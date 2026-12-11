@@ -7,6 +7,6 @@
             unix_now()
         ));
         remove_test_profile(&root);
-        fs::create_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+        fs::create_dir_all(&root).fixture("the test fixture is created before this assertion reads it");
         return root;
     }
