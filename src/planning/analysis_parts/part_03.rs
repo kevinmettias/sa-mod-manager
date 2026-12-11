@@ -288,6 +288,7 @@ fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
     game_root_aliases: &[String],
+    adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
     if has_gta3_img_mention(line)
@@ -299,7 +300,7 @@ fn infer_target_from_line(
     {
         return Some("CLEO".to_string());
     }
-    if has_modloader_mention(line)
+    if names_sa_modloader(line, adapter)
     {
         return Some("modloader".to_string());
     }
@@ -1063,6 +1064,16 @@ fn has_cleo_mention(line: &str) -> bool
 fn has_modloader_mention(line: &str) -> bool
 {
     return line.contains("modloader") || line.contains("mod loader") || line.contains("mod-loader");
+}
+
+/// Whether a line's "mod loader" can be San Andreas's ModLoader, the folder a
+/// `modloader` target means. Other games have no ModLoader: in a GTA V readme
+/// the words name Lenny's Mod Loader, and that game maps the target to its
+/// root. An install the manager cannot identify is treated as San Andreas.
+fn names_sa_modloader(line: &str, adapter: Option<GameAdapterId>) -> bool
+{
+    return has_modloader_mention(line)
+        && adapter.is_none_or(GameAdapterId::has_sa_runtime_mechanics);
 }
 
 /// Target strategy for a folder the author places in the game folder: a direct

@@ -470,7 +470,7 @@ fn readme_multi_folder_instructions(
         return Vec::new();
     }
     let local_context = readme_local_context(context, lower);
-    let inherited = multi_folder_target(&local_context, inputs.game_root_aliases);
+    let inherited = multi_folder_target(&local_context, inputs.game_root_aliases, inputs.adapter);
     if matches!(inherited, MultiFolderTarget::Unknown)
     {
         return Vec::new();
@@ -688,7 +688,7 @@ fn package_files_named_in_line(entries: &[PackageEntry], line: &str) -> Vec<Stri
         .collect();
 }
 
-fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
+fn multi_folder_target(line: &str, aliases: &[String], adapter: Option<GameAdapterId>) -> MultiFolderTarget
 {
     // "Extract the CLEO and modloader folders to your GTA SA folder": both
     // loader words are sources, and the sentence states the game folder. The
@@ -697,7 +697,7 @@ fn multi_folder_target(line: &str, aliases: &[String]) -> MultiFolderTarget
     {
         return MultiFolderTarget::KeepFolderName;
     }
-    if has_modloader_mention(line)
+    if names_sa_modloader(line, adapter)
     {
         return MultiFolderTarget::Named("modloader".to_string());
     }
@@ -1064,6 +1064,7 @@ fn readme_instruction_from_line(
                 &evidence_context,
                 source.as_deref(),
                 inputs.game_root_aliases,
+                inputs.adapter,
             )
             .map(|target| {
                 let keep_name = target == "."

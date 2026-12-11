@@ -227,6 +227,41 @@
     }
 
     #[test]
+    fn a_gta_v_readme_naming_lennys_mod_loader_is_not_san_andreas_modloader()
+    {
+        // "Mod loader" in a readme meant San Andreas's ModLoader whatever the
+        // game. GTA V has no ModLoader and maps that target to the game root,
+        // so an LML vehicle went to the root instead of the lml tree.
+        let root = test_root("gtav_lml");
+        fs::write(root.join("GTA5.exe"), b"exe")
+            .expect("the test fixture is created before this assertion reads it");
+        let package = root.join("car.zip");
+        write_zip_package(
+            &package,
+            &[
+                ("ReadMe.txt", "Copy the MyCar folder into your lml folder (Lenny's Mod Loader)\n"),
+                ("MyCar/install.xml", "<install/>"),
+                ("MyCar/stream/car.yft", "yft"),
+            ],
+        );
+        let report = analyze_package(&package, &root)
+            .expect("the test fixture is created before this assertion reads it");
+        assert!(
+            report
+                .readme_instructions
+                .iter()
+                .all(|instruction| instruction.target.as_deref() != Some("modloader")),
+            "no San Andreas ModLoader target on GTA V: {:?}",
+            report
+                .readme_instructions
+                .iter()
+                .map(|instruction| &instruction.target)
+                .collect::<Vec<_>>()
+        );
+        fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
+    }
+
+    #[test]
     fn an_absolute_readme_path_on_the_next_line_becomes_the_target()
     {
         let root = test_root("absolute_target");
