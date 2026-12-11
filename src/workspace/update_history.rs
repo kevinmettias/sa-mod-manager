@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+/// A cached name embeds this many hash characters.
+const SHORT_HASH_CHARS: usize = 8;
 use super::content_identity::{TreeFile, tree_digest};
 use super::snapshot_age::{tree_bytes, tree_is_stale};
 use std::time::Duration;
@@ -189,7 +192,7 @@ fn next_key(
         .unwrap_or_else(|| "unversioned".to_string());
     let hash = tree_sha256
         .and_then(|hash| hash.strip_prefix("sha256:"))
-        .and_then(|hash| hash.get(..8))
+        .and_then(|hash| hash.get(..SHORT_HASH_CHARS))
         .unwrap_or("nohash");
     loop
     {
@@ -579,6 +582,13 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the retained versions under judgment are what these name.
+    const SAMPLE_VERSION_COUNT: usize = 2;
+    const SAMPLE_PAYLOAD_BYTES: usize = 2 * 1024 * 1024;
+    const SAMPLE_BYTE_MODULUS: usize = 251;
+    const SAMPLE_AGE_SECS: u64 = 2 * 24 * 60 * 60;
+    const SAMPLE_KEEP: usize = 10;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
@@ -643,7 +653,7 @@ mod tests
         .expect("read config");
         assert_eq!(config.release_version.as_deref(), Some("1.0"));
         let versions = list_mod_versions(&root, "m").expect("list");
-        assert!(versions.len() >= 2);
+        assert!(versions.len() >= SAMPLE_VERSION_COUNT);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -689,8 +699,8 @@ mod tests
             .join("big.bin");
         // Large enough that the old clone path would have hardlinked the live
         // source into the captured version.
-        let payload: Vec<u8> = (0..(2 * 1024 * 1024))
-            .map(|index| (index % 251) as u8)
+        let payload: Vec<u8> = (0..SAMPLE_PAYLOAD_BYTES)
+            .map(|index| (index % SAMPLE_BYTE_MODULUS) as u8)
             .collect();
         fs::write(&live, &payload).expect("write big source");
         let captured = capture_current_version(&root, "m", "pre-update")
@@ -740,10 +750,10 @@ mod tests
             .expect("open orphan")
             .set_modified(
                 std::time::SystemTime::now()
-                    - std::time::Duration::from_secs(2 * 24 * 60 * 60),
+                    - std::time::Duration::from_secs(SAMPLE_AGE_SECS),
             )
             .expect("age orphan");
-        let (removed, _bytes) = prune_versions(&root, 10, false).expect("prune");
+        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, false).expect("prune");
         assert_eq!(removed, 1, "the orphan is removed");
         assert!(!orphan.exists());
         assert!(
@@ -764,7 +774,7 @@ mod tests
         // index; the entry must not survive as an unrestorable promise.
         let directory = versions_root(&root, "m").join(&captured.key);
         fs::rename(&directory, root.join("moved-version")).expect("simulate move");
-        let (removed, _bytes) = prune_versions(&root, 10, false).expect("prune");
+        let (removed, _bytes) = prune_versions(&root, SAMPLE_KEEP, false).expect("prune");
         assert_eq!(removed, 0, "nothing is above the retention count");
         let versions = list_mod_versions(&root, "m").expect("list");
         assert!(
