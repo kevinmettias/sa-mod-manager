@@ -146,6 +146,13 @@ pub(crate) fn collect_gc_with(game_root: &Path, options: &GcOptions) -> Result<G
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
+            // A run or install awaiting recovery needs its originals; its
+            // journal is protected above, and so are its backups, from the
+            // age and size caps alike.
+            if protected.contains(&name)
+            {
+                continue;
+            }
             let mtime = modified_unix(&path);
             let bytes = path_size(&path);
             let orphan = !all_journal_txids.contains(&name);
@@ -681,5 +688,64 @@ mod tests
         let report = collect_gc(&root, 0).expect("collect");
         assert!(!report.journals.iter().any(|path| path.ends_with("active.journal")));
         fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_backups_of_a_transaction_awaiting_recovery_are_kept()
+    {
+        // A pending run or an interrupted install keeps its journal, but the
+        // size and age caps chose backups without checking protection: the
+        // originals were trashed (or deleted with --permanent) and recovery
+        // then failed with "missing backup", leaving the folder modded.
+        for (marker, contents) in [
+            ("pending-runs/active.pending", "journal=/g/.sa-mod-manager/journals/active.journal\n"),
+            ("install.lock", "version=1\ntxid=active\n"),
+        ]
+        {
+            let root = env::temp_dir().join(format!(
+                "sa-mod-manager-gc-protect-backups-{}-{}-{}",
+                std::process::id(),
+                unix_now(),
+                marker.len()
+            ));
+            let state = state_directory(&root);
+            fs::create_dir_all(state.join("journals")).expect("create fixture");
+            fs::create_dir_all(state.join("backups").join("active")).expect("create fixture");
+            fs::write(state.join("journals").join("active.journal"), "version=1\n")
+                .expect("write fixture");
+            fs::write(state.join("backups").join("active").join("original.dat"), b"original")
+                .expect("write fixture");
+            let marker_path = state.join(marker);
+            fs::create_dir_all(marker_path.parent().expect("parent")).expect("create fixture");
+            fs::write(&marker_path, contents).expect("write marker");
+
+            for options in [
+                GcOptions {
+                    keep: 20,
+                    max_bytes: Some(0),
+                    max_age_days: None,
+                    trash_retention_days: 7,
+                    trash: true,
+                    dry_run: true,
+                },
+                GcOptions {
+                    keep: 20,
+                    max_bytes: None,
+                    max_age_days: Some(0),
+                    trash_retention_days: 7,
+                    trash: true,
+                    dry_run: true,
+                },
+            ]
+            {
+                let report = collect_gc_with(&root, &options).expect("collect");
+                assert!(
+                    !report.backups.iter().any(|path| path.ends_with("active")),
+                    "{marker}: the protected transaction keeps its backups: {:?}",
+                    report.backups
+                );
+            }
+            fs::remove_dir_all(&root).expect("remove fixture");
+        }
     }
 }
