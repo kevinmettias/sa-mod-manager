@@ -258,4 +258,53 @@ mod tests
         assert!(!installs_asi(&config), "the option is no longer installed");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn an_option_included_in_another_case_is_not_reported_skipped()
+    {
+        // The plan installs an option included in any case, but listed it as
+        // skipped unless the include matched its spelling exactly, so an
+        // installed option was reported as left out.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-option-skipped-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("enbseries-shaped");
+        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        {
+            fs::create_dir_all(package.join(folder)).expect("create option");
+            fs::write(package.join(folder).join(file), b"x").expect("write option");
+        }
+        fs::write(
+            package.join("readme.txt"),
+            "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
+        )
+        .expect("write readme");
+        let report = analyze_package(&package, &game_root).expect("analyze");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::from(["asiversion".to_string()]),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+
+        let plan = crate::planning::build_install_plan(&report, &options);
+
+        assert!(
+            !plan.skipped_options.iter().any(|option| option.eq_ignore_ascii_case("AsiVersion")),
+            "the installed option is not skipped: {:?}",
+            plan.skipped_options
+        );
+        assert!(
+            plan.skipped_options.iter().any(|option| option == "WrapperVersion"),
+            "the other option is: {:?}",
+            plan.skipped_options
+        );
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }

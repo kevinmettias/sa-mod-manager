@@ -1413,13 +1413,15 @@ fn is_documentation_file_name(name: &str) -> bool
     );
 }
 // literal: allow UI tuning threshold is local to this control
+/// The option groups the plan leaves out, judged by the same rule that
+/// decides whether it installs them: an include in any case, or one of a
+/// parent folder, selects an option.
 fn skipped_options(report: &PackageReport, options: &CommandOptions) -> Vec<String>
 {
-    // literal: allow UI tuning threshold is local to this control
-    return report // literal: allow UI tuning threshold is local to this control
-        .option_groups // literal: allow UI tuning threshold is local to this control
-        .iter() // literal: allow UI tuning threshold is local to this control
-        .filter(|option| !options.includes.contains(&normalize_path(option))) // literal: allow UI tuning threshold is local to this control
+    return report
+        .option_groups
+        .iter()
+        .filter(|option| !option_selected(&options.includes, option, &report.option_groups))
         .cloned()
         .collect();
 }
