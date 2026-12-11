@@ -3507,6 +3507,31 @@ fn display_option(value: &str) -> String
 #[cfg(test)]
 mod usage_coverage_tests
 {
+    #[test]
+    fn every_game_flag_names_the_folder_the_game_runs_from()
+    {
+        use crate::prelude::*;
+        let wrapper = env::temp_dir().join(format!(
+            "sa-mod-manager-game-flag-wrapper-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let inner = wrapper.join("GTAIV");
+        fs::create_dir_all(&inner).expect("create fixture");
+        fs::write(inner.join("GTAIV.exe"), b"exe").expect("write fixture");
+        let mut arguments = vec![
+            "deploy".to_string(),
+            "--game".to_string(),
+            wrapper.display().to_string(),
+            "--game".to_string(),
+            r"D:\not-a-game".to_string(),
+        ];
+        super::normalize_game_flag_values(&mut arguments);
+        assert_eq!(arguments[2], inner.display().to_string());
+        assert_eq!(arguments[4], r"D:\not-a-game", "a non-install is left as given");
+        fs::remove_dir_all(&wrapper).expect("remove fixture");
+    }
+
     /// Every top-level command the dispatcher accepts must have a help line, so
     /// a new verb cannot ship undiscoverable.
     const DISPATCH: &str = include_str!("part_01.rs");

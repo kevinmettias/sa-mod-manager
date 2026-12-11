@@ -616,6 +616,20 @@ fn discover_saints_row(root: &Path) -> Option<GameInstall>
     });
 }
 
+/// The game root of the install at `path`: the folder discovery reports, which
+/// differs from `path` when the game sits below a wrapper (GTA IV Complete
+/// Edition under Steam's `Grand Theft Auto IV/GTAIV`). A path that is not a
+/// supported install is returned unchanged. Every user-supplied game root
+/// (`--install`, `--game`, config, environment, detection) goes through this,
+/// so placement, state and launch all use the folder the game actually runs
+/// from.
+pub(crate) fn install_root_for(path: &Path) -> PathBuf
+{
+    return discover_install_at(path)
+        .map(|install| PathBuf::from(install.root))
+        .unwrap_or_else(|| path.to_path_buf());
+}
+
 fn install_id(adapter: GameAdapterId, root: &Path) -> String
 {
     return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));

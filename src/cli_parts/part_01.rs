@@ -42,9 +42,33 @@ pub(crate) fn main()
     }
 }
 
+/// Rewrite the value of every `--game <path>` to the install's own root, so a
+/// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
+/// matter which command parses the flag.
+fn normalize_game_flag_values(arguments: &mut [String])
+{
+    let mut index = 0;
+    while index + 1 < arguments.len()
+    {
+        if arguments[index] == GAME_FLAG
+        {
+            let given = PathBuf::from(&arguments[index + 1]);
+            let root = crate::game::install_root_for(&given);
+            if root != given
+            {
+                arguments[index + 1] = root.display().to_string();
+            }
+            index += 2;
+            continue;
+        }
+        index += 1;
+    }
+}
+
 fn run() -> Result<(), AppError>
 {
     let mut shell_arguments: Vec<String> = env::args().skip(1).collect();
+    normalize_game_flag_values(&mut shell_arguments);
     let cli_level = extract_verbosity_from_arguments(&mut shell_arguments);
     // Resolve `--config`/`--7z`/`--mod-roots` before any command touches settings,
     // so they win over env and config the way explicit overrides should.

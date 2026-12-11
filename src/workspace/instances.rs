@@ -175,7 +175,7 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     {
         if crate::game::discover_install_at(&as_path).is_some()
         {
-            return Ok(as_path);
+            return Ok(crate::game::install_root_for(&as_path));
         }
         return Err(AppError::Usage(format!(
             "`{}` is not a supported game install (no GTA SA, GTA IV/EFLC or Saints Row executable)",
@@ -287,6 +287,32 @@ pub(crate) fn render_instances(instances: &[GameInstance]) -> String
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_steam_wrapper_path_resolves_to_the_game_folder_inside_it()
+    {
+        // Steam installs GTA IV Complete Edition one level below its wrapper
+        // (`.../Grand Theft Auto IV/GTAIV/GTAIV.exe`). Discovery reports the
+        // inner folder as the install root; `--install <wrapper>` returned the
+        // wrapper, so plugins were planned under the wrapper (never loaded),
+        // state lived in a second .sa-mod-manager, and the game was launched
+        // from the wrong folder.
+        let wrapper = env::temp_dir().join(format!(
+            "sa-mod-manager-gta-iv-wrapper-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let inner = wrapper.join("GTAIV");
+        fs::create_dir_all(&inner).expect("create fixture");
+        fs::write(inner.join("GTAIV.exe"), b"exe").expect("write fixture");
+
+        let resolved = resolve_instance_root(&wrapper.display().to_string()).expect("resolve");
+        assert_eq!(resolved, inner, "the wrapper resolves to the game folder inside it");
+        assert_eq!(crate::game::install_root_for(&inner), inner, "the game folder is itself");
+        let unrelated = wrapper.join("not-a-game");
+        assert_eq!(crate::game::install_root_for(&unrelated), unrelated, "a non-install is unchanged");
+        fs::remove_dir_all(&wrapper).expect("remove fixture");
+    }
 
     #[test]
     fn renders_registry_rows()

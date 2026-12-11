@@ -391,11 +391,13 @@ fn game_root_at_or_above(start: &Path) -> Option<PathBuf>
 
 pub(crate) fn default_game_root() -> PathBuf
 {
-    if let Some(root) = CLI_GAME_ROOT.get()
-    {
-        return root.clone();
-    }
-    return settings().game_root.clone();
+    // A configured, environment or detected root may name a wrapper folder
+    // (Steam's GTA IV CE); use the folder the game actually runs from.
+    let root = CLI_GAME_ROOT
+        .get()
+        .cloned()
+        .unwrap_or_else(|| settings().game_root.clone());
+    return crate::game::install_root_for(&root);
 }
 
 /// The per-user manager configuration directory (`%APPDATA%\sa-mod-manager`),
