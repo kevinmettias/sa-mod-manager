@@ -76,6 +76,17 @@ pub(crate) fn collect_vfs_mount_plan(
                 continue;
             }
         };
+        // Mount exactly what a copy run deploys: a mod awaiting review or
+        // disabled in its own mod.json supplies nothing, so the review gate
+        // holds for a VFS launch too.
+        if !crate::planning::mod_config_deploys(&config)
+        {
+            notes.push(format!(
+                "{}: not mounted (disabled in its mod.json or awaiting review)",
+                entry.id
+            ));
+            continue;
+        }
         let source_base = config
             .source_root
             .clone()
@@ -262,6 +273,69 @@ mod tests
         assert!(plan.mounts[0].load_order < plan.mounts[1].load_order);
         assert_eq!(plan.files.len(), 1);
         assert_eq!(plan.files[0].target, "second.asi");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_mod_a_run_would_skip_is_not_mounted()
+    {
+        // A copy run deploys nothing from a mod still awaiting review (the
+        // review gate) or disabled in its own mod.json. The VFS plan mounted
+        // both, so a VFS launch bypassed the gate the copy run enforces.
+        let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-vfs-plan-gate-{}-{}-{}",
+            std::process::id(),
+            unix_now(),
+            unique
+        ));
+        let state = state_directory(&root);
+        fs::create_dir_all(state.join("profiles")).expect("profiles");
+        let mut entries = Vec::new();
+        for (index, (id, enabled, review)) in [
+            ("ready", true, "auto"),
+            ("pending", true, "needs-review"),
+            ("switched_off", false, "auto"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let source = state.join("library").join(id).join("source");
+            fs::create_dir_all(source.join("payload")).expect("source");
+            fs::write(source.join("payload").join("a.dat"), b"x").expect("file");
+            let config_path = state.join("mods").join(id).join("mod.json");
+            fs::create_dir_all(config_path.parent().expect("config dir")).expect("config dir");
+            fs::write(
+                &config_path,
+                serde_json::json!({
+                    "version": 1,
+                    "id": id,
+                    "package": "x",
+                    "enabled": enabled,
+                    "review": review,
+                    "source_root": source,
+                    "install_roots": [{"source": "payload", "target": "data", "kind": "direct", "enabled": true, "optional": false}]
+                })
+                .to_string(),
+            )
+            .expect("config");
+            entries.push(serde_json::json!({
+                "id": id,
+                "enabled": true,
+                "load_order": index * 10,
+                "config": config_path,
+            }));
+        }
+        fs::write(
+            state.join("profiles").join("p.json"),
+            serde_json::json!({"version": 1, "name": "p", "mods": entries}).to_string(),
+        )
+        .expect("write profile");
+
+        let plan = collect_vfs_mount_plan(&root, "p").expect("plan");
+
+        let mounted: Vec<&str> = plan.mounts.iter().map(|mount| mount.mod_id.as_str()).collect();
+        assert_eq!(mounted, vec!["ready"], "notes: {:?}", plan.notes);
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
