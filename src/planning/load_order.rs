@@ -189,6 +189,18 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the ordering under judgment is what these name.
+    const SAMPLE_ORDER_TWO: usize = 2;
+    const SAMPLE_ORDER_THREE: usize = 3;
+    const LCG_MULTIPLIER: u64 = 6364136223846793005;
+    const LCG_INCREMENT: u64 = 1442695040888963407;
+    const LCG_SHIFT: u32 = 33;
+    const EVERY_FOURTH: u64 = 4;
+    const SAMPLE_SEEDS: u64 = 50;
+    const MIN_GENERATED: usize = 2;
+    const GENERATED_SPREAD: u64 = 8;
+    const THIRD_OFFSET: usize = 3;
+
     fn ids(values: &[&str]) -> Vec<String>
     {
         return values.iter().map(|value| value.to_string()).collect();
@@ -237,7 +249,7 @@ mod tests
             &[constraint("one", "a", "b"), constraint("two", "b", "a")],
         );
         assert_eq!(solution.cycle, ordered);
-        assert_eq!(solution.order.len(), 2);
+        assert_eq!(solution.order.len(), SAMPLE_ORDER_TWO);
     }
 
     #[test]
@@ -258,7 +270,7 @@ mod tests
             !solution.cycle.contains(&"c".to_string()),
             "c is only blocked by the cycle, not in it"
         );
-        assert_eq!(solution.order.len(), 3);
+        assert_eq!(solution.order.len(), SAMPLE_ORDER_THREE);
         assert!(
             solution.applied.is_empty(),
             "no edge touching a cycle is applied: {:?}",
@@ -285,9 +297,9 @@ mod tests
     fn next_seed(seed: &mut u64) -> u64
     {
         *seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        return *seed >> 33;
+            .wrapping_mul(LCG_MULTIPLIER)
+            .wrapping_add(LCG_INCREMENT);
+        return *seed >> LCG_SHIFT;
     }
 
     /// Edges only point from a lower to a higher index: acyclic by
@@ -299,7 +311,7 @@ mod tests
         {
             for after in (before + 1)..ordered.len()
             {
-                if !next_seed(state).is_multiple_of(4)
+                if !next_seed(state).is_multiple_of(EVERY_FOURTH)
                 {
                     continue;
                 }
@@ -316,10 +328,11 @@ mod tests
     #[test]
     fn every_acyclic_random_graph_is_emitted_with_its_edges_satisfied()
     {
-        for seed in 1..=50u64
+        for seed in 1..=SAMPLE_SEEDS
         {
             let mut state = seed;
-            let count = 2 + (next_seed(&mut state) % 8) as usize;
+            let count =
+                MIN_GENERATED + (next_seed(&mut state) % GENERATED_SPREAD) as usize;
             let ordered: Vec<String> = (0..count).map(|index| format!("m{index}")).collect();
             let constraints = random_dag_edges(&ordered, &mut state);
             let solution = solve_load_order(&ordered, &constraints);
@@ -358,12 +371,12 @@ mod tests
                 &ordered[index],
                 &ordered[index + 1],
             ));
-            if index + 3 < NODE_COUNT
+            if index + THIRD_OFFSET < NODE_COUNT
             {
                 constraints.push(constraint(
                     &format!("skip{index}"),
                     &ordered[index],
-                    &ordered[index + 3],
+                    &ordered[index + THIRD_OFFSET],
                 ));
             }
         }
