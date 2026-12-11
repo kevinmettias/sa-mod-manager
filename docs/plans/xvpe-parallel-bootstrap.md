@@ -11,7 +11,9 @@ The owner approved starting the XVPE split in both repositories at once:
 
 The XVPE-side program is
 `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`; this file is
-the manager-side counterpart.
+the manager-side progress record. Since the design pass of 2026-12-10, work
+starts only as a written step: C1 to C4 and S3/S4 in the XVPE program README §8,
+and M0 to M4 in `docs/plans/xvpe-migration-plan.md`.
 
 ## Progress 2026-12-10
 
@@ -54,9 +56,10 @@ dependency edge exists in this repository yet.
 
 ## Current gate evidence (measured 2026-12-10)
 
-- The XVPE pin candidate is
-  `cdee2b3a8cc3016308ac772bdf413cadd417f79e`, the clean pushed contract commit.
-  Later doc-only commits do not change the contract; `origin/dev` contains it.
+- `cdee2b3a8cc3016308ac772bdf413cadd417f79e` holds the v0 contract. It is
+  no longer the pin candidate: the design pass (2026-12-10) changed the contract
+  to v0.1 (XVPE program README §4), and Gate 0 pins the commit that lands
+  correction C1.
 - XVPE now has the first `xvpe-game-adapter` contract crate and its
   conformance suite, alongside the generic `xvpe-file-system`,
   `xvpe-record-log` and `xvpe-content-identity` contracts.
@@ -97,13 +100,19 @@ dependency edge exists in this repository yet.
 
 ## Pilot order
 
+This is superseded by the phase order and entry rules in
+`docs/plans/xvpe-migration-plan.md`. A generic domain moves only after the
+contract family it calls lands (MM-D6). This record tracks progress; it does not
+authorize work. Kept for history:
+
 1. File-system atomic writes (smallest surface; every other mechanism uses it).
 2. Whole-record journal and recovery.
 3. Content identity and content store.
 4. Package/archive composition.
 5. Profile/environment composition.
 6. Update/storefront and typed operations.
-7. Experiments/research, runtime bridge, deployment engines.
+7. Experiments/research, runtime bridge, semantic-transformation framework,
+   deployment engines.
 8. Host and shell; then the one-time identity migration.
 
 ## Stop conditions

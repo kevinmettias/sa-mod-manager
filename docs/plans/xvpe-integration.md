@@ -3,9 +3,11 @@
 This page records the contract-by-contract comparison behind the current
 project-local primitives. The adopted target boundary is broader: XVPE owns all
 generic infrastructure and the product host; this repository retains only
-game/developer/publisher adapters. See `docs/plans/xvpe-migration.md` for the
-gated migration plan and licensing prerequisite. Until that gate is recorded,
-the local crates remain and no XVPE dependency edge is added.
+game/developer/publisher adapters. The gated plan is
+`docs/plans/xvpe-migration-plan.md`. Licensing is deferred for the private phase
+and is not a gate. Until Gate 0 closes, the local crates remain and no XVPE
+dependency edge is added. This comparison predates that plan. Where they
+disagree, the plan wins.
 
 ## Local versus canonical
 
@@ -13,8 +15,8 @@ the local crates remain and no XVPE dependency edge is added.
 |---|---|---|---|
 | Content identity | `sa-mod-manager-content-identity`: file/bytes SHA-256 and a sorted tree digest | `crates/foundations/contracts/xvpe-content-identity`: tagged, named-field derivations shared with KWB and Nomos | The manager's strings are not interchangeable with a canonical `Derivation` identity. Adopting it would change every stored package/save identity and needs a migration, not a rename. |
 | File system | `sa-mod-manager-file-system`: concrete atomic write/copy helpers | `crates/mechanisms/storage/xvpe-file-system`: a trait plus system/memory backends | The manager's helpers are an implementation of one backend's job, not the contract. The canonical backend already covers temporary-then-rename, synchronization, failed-rename cleanup and transient Windows sharing. |
-| Record log | `sa-mod-manager-record-log`: whole-record JSON journal with atomic replace | `crates/mechanisms/storage/xvpe-record-log`: append-only one-line records over the file-system contract | These are different durability models. The manager's journals deliberately rewrite a whole typed record per transition; canonical record-log appends and reports a torn last line. |
-| Subprocess | `sa-mod-manager-subprocess-execution`: a `Tool` builder | `crates/mechanisms/xvpe-subprocess-execution`: invocation strategy contract and backends | The manager builder is a concrete launcher, not the strategy contract. |
+| Record log | `sa-mod-manager-record-log`: whole-record JSON journal with atomic replace | `crates/mechanisms/storage/xvpe-record-log`: append-only one-line records over the file-system contract | These are different durability models. The manager's journals deliberately rewrite a whole typed record per transition; canonical record-log appends and reports a torn last line. XVPE gained the whole-record model separately on 2026-12-10 as `xvpe-record-journal`. |
+| Subprocess | `Tool` builder in `src/platform/process.rs` (the `sa-mod-manager-subprocess-execution` crate was dissolved 2026-12-10) | `crates/mechanisms/xvpe-subprocess-execution`: invocation strategy contract and backends | The manager builder is a concrete launcher, not the strategy contract. Canonical sessions stream lines; `Tool` streams raw 7-Zip bytes and launches without a console window (MM-D11 in the XVPE program README). |
 
 The local crate names were changed from `xvpe-*` to `sa-mod-manager-*` because
 maintaining a different meaning under a canonical name is worse than keeping a
@@ -43,7 +45,11 @@ consumer that canonical XVPE does not yet have.
    verification record follows KWB's preview-bound-to-exact-snapshot pattern and
    could inform the future storefront's typed operations.
 
-## Migration path
+## Migration path (superseded)
+
+*Superseded on 2026-12-08 by the repository split in
+`docs/plans/xvpe-migration-plan.md`. The manager no longer adopts contracts
+piecemeal behind its own adapter traits. Kept as the earlier reasoning.*
 
 The manager should adopt canonical contracts when it can depend on them without
 pulling an application shell or a workspace-only path dependency:

@@ -1,11 +1,13 @@
 # XVPE boundary inventory
 
 This is the Phase 0 module inventory for the repo split: XVPE owns generic
-infrastructure and the product host; this repository retains only game,
-developer and publisher logic. It is a classification, not a committed file
-move. The full implementation plan is in `docs/plans/xvpe-migration-plan.md`;
-licensing is deferred for the private phase, while cross-repository access and
-the adapter contract are the current Gate 0 decisions.
+infrastructure and the product host; this repository retains only game, engine,
+developer and publisher logic (the owner's layers, MM-D7 in the XVPE program
+README). It is a classification, not a committed file move. When a module moves
+is decided by the plan's phase and entry rules (`docs/plans/xvpe-migration-plan.md`):
+a module that calls the game layer moves only after its contract family (G1 to
+G6) lands. Revised 2026-12-10 to classify every module the first revision left
+out.
 
 ## This repository keeps
 
@@ -20,16 +22,22 @@ the adapter contract are the current Gate 0 decisions.
 | `src/workspace/modloader_priority.rs`, `modloader*` | ModLoader ecosystem conventions |
 | `src/workspace/game_compat.rs`, `src/workspace/compatibility*` | Per-game compatibility and catalogs |
 | `src/planning` game rules | Placement, load order and conflict semantics per adapter |
-| Game-specific fixtures/tests | Saves, IMG/RPF/VPP, profiles, bootstrap, versions |
+| Ecosystem manifest readers in `src/parsing/package_metadata.rs` (Fabric, Forge/NeoForge, Fluffy `modinfo.ini`) and Bethesda plugin headers | A game's or engine's mod-ecosystem format (MM-D7); registered through G1's reader contract. The XVPE copies landed early are frozen (C4) |
+| Engine/developer crates (for example RAGE for GTA IV and V) | Logic two games share, written once (MM-D7, step M4) |
+| Game-specific fixtures/tests | Saves, IMG/RPF/VPP, profiles, bootstrap, versions, legacy identities (M0) |
 | Game-specific UI content/actions | Only the content rendered through the host's adapter surface |
 
 ## Moves to XVPE (generic mechanisms/contracts)
 
 | Area | Target |
 |---|---|
-| `crates/sa-mod-manager-{content-identity,file-system,record-log,subprocess-execution}` | Existing XVPE contracts/backends |
+| `crates/sa-mod-manager-{content-identity,file-system,record-log}` | Existing XVPE contracts/backends; the whole-record journal is `xvpe-record-journal` |
+| `src/platform/process.rs` (`Tool`) | XVPE byte-stream process session, once it exists (MM-D11); deleted, never moved into an adapter |
 | `src/reporting/atomic.rs`, `files.rs`, JSON/text helpers | XVPE file-system/content mechanisms |
-| `src/workspace/transaction.rs`, `save_session` state machine | XVPE transaction/journal/locking mechanism |
+| `src/workspace/transaction.rs` | XVPE transaction/journal/locking mechanism (Phase 1; no game references) |
+| `src/parsing/documents.rs`, `readme_markers.rs`, `src/workspace/readme_scan.rs` | XVPE document reading (MM-D8); per-game phrases and paths are G2 data |
+| `src/workspace/import.rs`, `foreign.rs`, `external_order.rs`, `vortex.rs`, `src/parsing/loot.rs` | XVPE importers of other tools' state (MM-D9); `vortex.rs`'s game references become G1/G2 data |
+| `src/workspace/emulator.rs` | XVPE runtime bridge (Phase 2.6; no game references) |
 | `src/workspace/content_identity.rs`, `content_store.rs`, `provenance.rs` | XVPE identity/content-store mechanisms (raw SHA retained where external) |
 | `src/workspace/save_sets.rs` | XVPE generic save-history/content-store domain, with game metadata via adapter |
 | `src/workspace/experiment.rs` | XVPE research contracts (environment/experiment/execution/evidence) |
@@ -41,7 +49,7 @@ the adapter contract are the current Gate 0 decisions.
 | `src/workspace/trash.rs`, `gc.rs`, retention | XVPE generic state retention |
 | `src/workspace/profiles_parts/`, profile bundle/patch machinery | XVPE profile/config mechanism; game config targets adapter-side |
 | `src/model/{profile,package,install,rules}` generic types | XVPE contracts; game-specific target kinds remain adapter |
-| `src/parsing/{archive*,package*,config,version,text_encoding}` generic parsing | XVPE package/format mechanisms; game formats adapter |
+| `src/parsing/{archive*,package*,config,version,text_encoding}` generic parsing | XVPE package/format mechanisms; game formats and ecosystem manifest readers stay adapter-side |
 
 ## Moves to the XVPE product host
 
@@ -66,24 +74,39 @@ These are not safe to classify file-by-file:
 - `steam.rs` — Steam/Workshop platform mechanics (generic provider) plus game
   app-id/domain mapping (adapter).
 - `save_sets.rs`/`experiment.rs` — generic history/evidence contracts plus
-  GTA save semantic extraction.
+  GTA save semantic extraction. Measured 2026-12-10: neither calls the game
+  layer directly (0 and 2 references), so `save_sets` moves in Phase 2.1.
+- `save_session.rs` — the session state machine plus GTA and Saints Row save
+  semantics (2,850 lines); after G3, not in Phase 1.
+- `online_policy.rs` — the online guard is a first-class generic policy (owner,
+  2026-12-02); the per-game facts are G5 data and `OnlineIntent` in the
+  contract.
 - `analysis`/`build` planning — generic package composition plus game install
-  roots, load-order and placement rules.
+  roots, load-order and placement rules. The owner wants general load-order
+  tools, so the load-order and conflict engines are XVPE's and the per-game
+  rules are G2 data.
 
-Each split needs an adapter seam and tests before code moves.
+Each split needs its contract family (G1 to G6, XVPE program README §6) and tests
+before code moves.
 
 ## Target repositories
 
-- **XVPE:** mechanisms/contracts/backends, generic domains, product host
-  (`crates/apps/xvpe-mod-manager` proposed), adapter contract.
-- **This repository:** adapter crates for GTA SA, GTA IV/EFLC, GTA V, Saints
-  Row 2/3/Remastered, shared adapter fixtures and game-format editors.
+- **XVPE:**
+  - mechanisms/contracts/backends and generic domains;
+  - the product host at `crates/apps/xvpe-mod-manager` (owner-approved
+    2026-12-10);
+  - the product's composition root, `compositions/xvpe-mod-manager/`, outside
+    the main workspace (MM-D1);
+  - the adapter contract.
+- **This repository:**
+  - adapter crates for GTA SA, GTA IV/EFLC, GTA V and Saints Row
+    2/3/Remastered; GTA III and Vice City come later, after the GTA and Saints
+    Row phases;
+  - engine/developer crates and ecosystem manifest readers;
+  - shared adapter fixtures and game-format editors.
 
-## First implementation steps after Gate 0
+## Order
 
-1. Approve the adapter contract and host location in XVPE.
-2. Extract the shared primitives and transaction mechanism.
-3. Extract one generic domain end-to-end with tests (recommended: content
-   store/provenance) to prove the seam before moving the rest.
-4. Build the host with a fake adapter, then with GTA SA.
-5. Convert the remaining adapters and migrate identities once.
+The steps (M0 to M4 here; C1 to C4 and S3/S4 in XVPE) and their order are in
+`docs/plans/xvpe-migration-plan.md` and the XVPE program README §8. This file
+only classifies.

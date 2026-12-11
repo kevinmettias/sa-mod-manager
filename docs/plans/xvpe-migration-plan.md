@@ -1,94 +1,212 @@
 # XVPE migration implementation plan
 
-Status: approved, private phase; parallel bootstrap started 2026-12-10, Gate 0
-still open. The decision and current gate are in `docs/plans/xvpe-migration.md`;
-the module classification is in `docs/plans/xvpe-boundary-inventory.md`; the
-manager-side bootstrap split is in `docs/plans/xvpe-parallel-bootstrap.md` and
-the XVPE-side program is
-`f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`. This file
-records the implementation plan itself so it does not depend on a session plan
-file.
+Status: approved, private phase; parallel bootstrap started 2026-12-10; design
+pass 2026-12-10 (this revision); Gate 0 still open.
+
+Where the authority lies:
+
+- This file is the authority for phases, gates and order.
+- The XVPE program README is the authority for the contract, the host and the
+  composition root: design decisions MM-D1 to MM-D11 and corrections C1 to C4.
+  It is `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
+- MM-D12 and MM-D13 are this file's.
+- The decision record is `docs/plans/xvpe-migration.md`; the module
+  classification is `docs/plans/xvpe-boundary-inventory.md`; the progress
+  record is `docs/plans/xvpe-parallel-bootstrap.md`.
+
+**Roles.** A design pass decides meaning and audits. An implementation pass
+builds exactly the steps written here and in the XVPE program README §8, and
+decides nothing they leave open. A question a step does not answer stops the
+step and is reported. Work that is not a written step is not started.
+
+## Owner intent this plan serves
+
+These come from the owner's own conversation turns (times UTC). The XVPE program
+README §1 records them with their quotes.
+
+- The manager should be usable for real play soon. Other games wait until the
+  GTA and Saints Row phases finish (2026-12-02). This is MM-D12 below.
+- Its long-term role is a general package manager on XVPE that supports games,
+  including non-XVPE games, through adapters (2026-07-30 to 2026-10-29). See
+  MM-D10.
+- Logic is placed at its layer: one mod, game, engine or developer; game mods in
+  general; packages in general. Nothing is hard-coded for one mod (2026-12-02).
+  See MM-D6 and MM-D7.
+- Readme and document reading is shared in XVPE (2026-12-04). See MM-D8.
+- "The package manager will be free" (2026-07-31). Licensing stays deferred;
+  this statement is an input to that decision.
 
 ## Target boundary
 
-- **XVPE:** all generic infrastructure and the product host — contracts,
-  mechanisms, backends, transaction/journal engine, content identity/store,
-  package/archive composition, profile/environment engine, update/storefront
-  providers, typed operations, experiment/research contracts, runtime bridge,
-  semantic-transformation framework, deployment engines, CLI/UI/orchestration.
-- **This repository:** only game/developer/publisher adapters — GTA SA/IV/V and
-  Saints Row adapters, save locations/formats, install/placement/load-order
-  rules, version detection, ModLoader/CLEO/bootstrap specifics, compatibility
-  catalogs, game fixtures.
-- Adapters depend on XVPE contracts; the XVPE host may consume adapter crates
-  by pinned revision. The host never lives in an adapter.
+- **XVPE:** all generic infrastructure and the product host: contracts,
+  mechanisms, backends, the transaction/journal engine, content identity and
+  store, package/archive composition, the profile/environment engine,
+  update/storefront providers, typed operations, experiment/research contracts,
+  the runtime bridge, the semantic-transformation framework, deployment engines,
+  document reading, importers of other tools' state, CLI/UI/orchestration, and
+  the product's composition root.
+- **This repository:** game, engine, developer and publisher adapters only:
+  - GTA SA/IV/V and Saints Row adapters, plus engine or developer crates where
+    two games share logic;
+  - save locations/formats, install/placement/load-order data, version
+    detection, ModLoader/CLEO/bootstrap specifics;
+  - ecosystem manifest readers and compatibility catalogs;
+  - game fixtures.
+- Adapters depend on XVPE contracts. The product's composition root links
+  adapter crates by pinned SHA from its own Cargo workspace, outside XVPE's main
+  workspace (MM-D1). XVPE's main workspace never names this repository, and the
+  host never lives in an adapter.
 
-## Gate 0 — access, adapter contract
+## MM-D12. A usable product at every step
+
+The owner wants this used for real play soon (2026-12-02), so no phase may leave
+the owner without a working manager.
+
+- This repository's binary keeps shipping until the composed XVPE product passes
+  the host+adapter end-to-end suite for every supported game: read-only real
+  installs, profile/state round-trip, and launch with the online guard. Until
+  then its behaviour for GTA SA/IV/V and Saints Row does not change.
+- That switch is Phase 3's exit gate, not its start.
+- Every per-surface flag defaults to the existing path until that surface's
+  parity gate passes.
+
+## Gate 0 - access, adapter contract
 
 - Licensing/attribution deferred for the private phase; resolve before any
   public release.
 - Private cross-repository access and CI authentication (`XVPE_DEPLOY_KEY`)
   configured before committing a dependency edge.
-- XVPE-owned game-adapter contract reviewed against existing XVPE domain,
-  importer and host surfaces.
-- Whole-repository git dependency pinned to one full 40-hex SHA; no path edges;
-  one quarantine crate names XVPE.
-- Candidate XVPE pin: `cc06b44e518a4e10985157a4771b9877d2de5e49`
-  (`origin/dev` at planning time), never a dirty checkout.
+- Contract v0.1 (XVPE program README §4, correction C1) landed. Its commit, not
+  the v0 commit `cdee2b3a8cc3016308ac772bdf413cadd417f79e`, is the pin, because
+  MM-D2, MM-D3 and MM-D5 change the v0 shape.
+- Whole-repository git dependency pinned to one full 40-hex SHA on `origin/dev`;
+  no path edges; one quarantine crate names XVPE; never a dirty checkout.
 - Gate: stable `cargo check --locked --features xvpe-canonical`; graph contains
   no XVPE application-shell/UI crate; branch-PR auth works.
 
-## Phase 1 — shared primitives and transaction substrate
+## Manager-side steps
 
-Move/port the remaining project-local crates plus the now-manager-local `Tool`:
+- **M0 - golden identity fixtures. Ready now; needs no XVPE edge.** MM-D4 and
+  XVPE's content-identity adoption both need the values this repository has
+  already written, frozen before anything moves.
+  - *Territory:* `tests/fixtures/identity/legacy-identities.json` (new); the
+    existing `#[cfg(test)] mod tests` blocks of `src/game.rs` and
+    `src/workspace/cow.rs`; `crates/sa-mod-manager-content-identity/tests/golden.rs`
+    (new). `install_id` and `current_game_version` are private, so their tests
+    must live in their own modules.
+  - *Required:*
+    - The JSON file holds fixed inputs and the values current code produces for
+      them, written once as literals:
+      - the install id for every adapter (reached through
+        `discover_install_at` over a fixture tree);
+      - the environment version key (`current_game_version`), with every
+        optional part present and absent;
+      - `sha256_file`, `sha256_bytes` and `tree_digest`.
+    - Tests named `golden_identity_*` compare the code's output with the file.
+      There is at least one per value kind, so a filter cannot match zero tests.
+    - The file is the fixture the XVPE host's legacy-identity check reads later
+      (MM-D4).
+  - *Forbidden:* editing anything outside a `#[cfg(test)]` block or the new
+    files; computing an expected value at test time.
+  - *Predicate:* `cargo test --lib golden_identity_` (it must report a nonzero
+    count); `cargo test -p sa-mod-manager-content-identity --test golden`.
+- **M1 - golden format fixtures** for atomic-write outcomes and the
+  whole-record journal's bytes, which the XVPE side must reproduce (the
+  bootstrap record's item 2).
+- **M2 - quarantine crate and dual-run harness** behind `xvpe-canonical`.
+  Waits on Gate 0.
+- **M3 - the GTA SA adapter crate** implementing contract v0.1, with golden
+  fixtures for install layouts, variants, save roots and launch decisions.
+  Waits on Gate 0 and C1.
+- **M4 - engine and developer crates** (for example RAGE for GTA IV and V),
+  created when a second adapter would otherwise duplicate logic (MM-D7).
+
+## Phase 1 - shared primitives and transaction substrate
+
+Scope:
 
 - **file system:** canonical `SystemFileSystem` behind
   `write_text_atomic`/`write_bytes_atomic`/`copy_file_atomic`; preserve manager
   retry envelope and copy permissions; recognize `.xvpe-replace-*.tmp` debris.
   XVPE side done 2026-12-10: extended-length paths, the 50 × 10 ms retry
   envelope, and canonical `Copy_File` with atomic publish and permission carry.
-- **subprocess:** `Tool` already lives in `src/platform/process.rs` (Phase 2a
-  complete). Add a manager backend implementing canonical
-  `ProcessLauncherStrategy` for buffered text-output sites; keep `Tool` for raw
-  streaming, listing, early kill, stderr behavior and `CREATE_NO_WINDOW` until
-  XVPE exposes equivalent surfaces.
-- **record log:** reimplement whole-record `Journal` over canonical file system;
-  do not replace state journals with append-only records. Use canonical
+- **record journal:** reimplement whole-record `Journal` over canonical file
+  system; do not replace state journals with append-only records. Use canonical
   `FileRecordLog` only for append-only JSONL provenance. XVPE side landed
   2026-12-10 as `crates/mechanisms/storage/xvpe-record-journal`; this
   repository keeps calling its local crate until the dependency edge exists.
 - **content identity:** canonical derivation; retain raw SHA-256 where it is an
   external byte identity (provider hashes, per-file manifests, content-store
-  names, path fingerprints, cache keys).
-- Move the generic transaction/locking/journal state machine into XVPE.
-- Tests: unit, contract conformance, crash/interruption, golden legacy formats,
-  dual-run against old implementation.
-- Gate: parity and recovery suites pass; local implementation stays otherwise.
+  names, path fingerprints, cache keys). Waits on M0.
+- **transaction:** `src/workspace/transaction.rs` (515 lines, no game
+  references, measured 2026-12-10) moves to XVPE.
+- **Not Phase 1:** `save_session.rs` (2,850 lines) carries GTA and Saints Row
+  save semantics. It moves after contract family G3.
+- **Subprocess:** `Tool` (`src/platform/process.rs`) stays until XVPE has the
+  byte-stream process session (MM-D11). Buffered text-output sites may use
+  canonical `ProcessLauncherStrategy` earlier.
 
-## Phase 2 — generic manager domains
+Tests: unit, contract conformance, crash/interruption, golden legacy formats,
+dual-run against old implementation.
 
-Move capability-by-capability into XVPE with their suites:
+Gate, per primitive:
 
-1. content store and provenance;
-2. package/archive interpretation and install-plan composition;
-3. profile and environment composition/reproducibility;
-4. update/storefront providers and typed operation lifecycle;
-5. experiments/research records;
-6. runtime bridge and cooperative host;
-7. semantic-transformation framework;
-8. deployment engines.
+- `xvpe-canonical` selects the canonical-backed path; the default stays local.
+- The default flips when:
+  - this repository's suites pass under both settings;
+  - the M0/M1 golden fixtures are byte-identical;
+  - the interruption suite passes on the canonical path.
+- After the flip, the local implementation stays selectable until Phase 5
+  removes it.
 
-Each gets a generic XVPE contract and a manager adapter seam until callers move.
-No persisted-format change until Phase 4.
+## Phase 2 - generic domains
 
-## Phase 3 — XVPE product host and shell
+**Entry rule (MM-D6).** A domain moves only after:
 
-Create the XVPE mod-manager host (proposed `crates/apps/xvpe-mod-manager`) owning
-CLI/UI/orchestration. It composes XVPE mechanisms and optional external adapter
-crates pinned by SHA. This repository stops shipping a binary and becomes an
-adapter library plus game fixtures.
+- the contract family it calls has landed (XVPE program README §6);
+- its suites exist on both sides;
+- its other entry conditions below are met.
 
-## Phase 4 — adapter conversion and one-time identity migration
+Each domain lands behind a generic XVPE contract with a manager adapter seam
+until callers move. No persisted-format change until Phase 4.
+
+1. **Content store, provenance and `save_sets`.** No family needed (no game
+   calls).
+2. **Package/archive interpretation and install-plan composition.**
+   - Needs G1 and G2, the reader contract for ecosystem formats (MM-D7), the
+     document-reading engine (MM-D8), and the byte-stream process session
+     (MM-D11).
+   - XVPE started this domain ahead of those conditions; the program README's
+     C4 freezes it until they are met.
+3. **Profile and environment composition/reproducibility.** Needs G4 (version
+   detection; the version key is part of the persisted environment recipe).
+4. **Update/storefront providers and the typed operation lifecycle,** plus the
+   importers of other tools' state (MM-D9).
+5. **Experiments/research records.**
+6. **Runtime bridge, cooperative host, `emulator.rs` and the online policy.**
+   Needs G5.
+7. **Semantic-transformation framework.**
+8. **Deployment engines.** Needs G2.
+
+The split modules follow their family:
+
+- the doctor, completion-gate and preflight frameworks need G5;
+- the `compat.rs` split needs G6;
+- `save_session` needs G3.
+
+## Phase 3 - XVPE product host, shell and composition root
+
+- The host library and development binary are `crates/apps/xvpe-mod-manager`,
+  which owns CLI, UI and orchestration (corrections C2 and C3).
+- The product's composition root is `compositions/xvpe-mod-manager/`: its own
+  workspace that links adapter crates by pinned SHA, with guards (a) to (c) of
+  the XVPE program README §5. Its CI needs `SA_MOD_MANAGER_DEPLOY_KEY`.
+- **Exit gate (MM-D12):** the composed product passes the host+adapter
+  end-to-end suite for every supported game. Before this repository stops
+  shipping a binary, its last shipping commit is tagged `manager-last-binary`;
+  that build is the downgrade target (MM-D13).
+
+## Phase 4 - adapter conversion and one-time identity migration
 
 Convert game modules into adapter crates implementing the XVPE contract, moving
 their tests/fixtures. Then run the one-time identity migration:
@@ -108,15 +226,26 @@ their tests/fixtures. Then run the one-time identity migration:
 - v1 authorization records retired for re-proposal, not silently rewritten;
   caches invalidated/rebuilt;
 - backup/rollback/downgrade tested before generic code is deleted.
-- Gate: golden legacy values unchanged before migration; zero unexplained
+- Gate: golden legacy values (M0) unchanged before migration; zero unexplained
   drift; backup, restore and downgrade proven; host+adapter E2E passes.
 
-## Phase 5 — final split
+**MM-D13. What downgrade means.** Downgrade is restoring the verified
+pre-migration backup and running the `manager-last-binary` build against it. The
+old binary is not promised to read migrated state. A test performs exactly that
+sequence on a migrated fixture state.
 
-Remove generic code from this repository; keep adapter crates and fixtures.
-Update Cargo/CI/architecture guards, release packaging and docs. Prove default
-and all-feature tests, clippy, release `--locked` build, host+adapter E2E and
-downgrade.
+## Phase 5 - final split
+
+Entry:
+
+- every family G1 to G6 has landed;
+- the byte-stream process session (MM-D11) exists and every `Tool` call site
+  uses it, so `Tool` is deleted rather than kept.
+
+Then remove generic code from this repository; keep adapter crates and
+fixtures. Update Cargo/CI/architecture guards, release packaging and docs. Prove
+default and all-feature tests, clippy, release `--locked` build, host+adapter
+E2E and downgrade (MM-D13).
 
 ## Test strategy
 
@@ -125,42 +254,55 @@ downgrade.
   `torn_writes.rs`/launcher double contract.
 - **This repository:** per-game golden fixtures for save locations, versions,
   placement, archives, semantic editors and compatibility rules; adapter
-  contract conformance; no generic workflows.
-- **Identity migration:** legacy golden records, dry-run/apply/idempotence,
-  interruption at every record, backup/rollback, downgrade, provider-hash
-  preservation.
+  contract conformance through `ErasedGameAdapter`; no generic workflows.
+- **Identity migration:** legacy golden records (M0), dry-run/apply/idempotence,
+  interruption at every record, backup/rollback, downgrade (MM-D13),
+  provider-hash preservation.
 - **Host E2E:** fake adapter, every real adapter, read-only real-install runs
   with before/after path/size/mtime snapshots proving no writes.
-- **Cross-repo CI:** default XVPE build without private adapters;
-  adapter-integrated host build with pinned SHAs; rev-bump job runs both
-  repositories' suites; guards reject path edges, mixed SHAs and external-repo
-  names outside the quarantine crate.
+- **Cross-repo CI:**
+  - XVPE's main workspace builds with no private credential, and
+    `cargo deny check sources` refuses any git source;
+  - the composition root builds with a pinned adapter SHA, and its guards
+    refuse an unpatched XVPE crate and an adapter tested against a different
+    contract;
+  - this repository builds against its pinned XVPE SHA;
+  - guards reject path edges, mixed SHAs and XVPE names outside the quarantine
+    crate.
 
 ## Rollback
 
 - Per-surface feature flags keep old code selectable until the host/adapters
-  stabilize.
+  stabilize, and the default stays on the old path until that surface's parity
+  gate passes (MM-D12).
 - Code moves are commits in the canonical repositories, so revert is normal.
-- Whole-record state journals remain unchanged in Phases 1–3.
-- Identity migration has a verified backup, tested restore and downgrade; no
-  on-disk schema changes before Phase 4.
+- Whole-record state journals remain unchanged in Phases 1-3.
+- Identity migration has a verified backup, a tested restore and a defined
+  downgrade (MM-D13); no on-disk schema changes before Phase 4.
 
 ## Current blockers
 
 1. Private cross-repository access and CI `XVPE_DEPLOY_KEY` not configured.
-2. The v0 adapter contract is landed but still needs review.
-3. Resolved 2026-12-10: pin the clean pushed contract commit
-   `cdee2b3a8cc3016308ac772bdf413cadd417f79e`; later doc-only commits do not
-   change the contract.
-4. Canonical subprocess lacks no-window/raw-streaming surfaces.
+2. Contract v0.1 (correction C1) has not landed, and Gate 0's pin waits for it.
+3. The host corrections C2 and C3 and the importer freeze C4 are pending.
+4. Canonical subprocess lacks the byte-stream session and the no-window option
+   (MM-D11). This blocks Phase 2.2.
 5. Resolved 2026-12-10: canonical record-log is append-only, so the XVPE side
    gained a separate whole-record mechanism,
-   `crates/mechanisms/storage/xvpe-record-journal`; state journals must not be
+   `crates/mechanisms/storage/xvpe-record-journal`. State journals must not be
    converted to append-only records.
 6. The now-unreferenced `crates/sa-mod-manager-subprocess-execution` directory
    still needs owner-approved deletion.
+7. Contract families G1 to G6 are not designed. Each blocks the domains that call
+   it.
 
-## First completed step
+## Record
 
-Phase 2a: `Tool` moved to `src/platform/process.rs`; its workspace
-member/dependency removed; call sites and behavior unchanged.
+- 2026-12-10: `Tool` moved to `src/platform/process.rs`; its workspace
+  member/dependency removed; call sites and behavior unchanged. Earlier
+  revisions called this "Phase 2a"; it is Phase 1 subprocess work.
+- 2026-12-10, design pass:
+  - measured the cross-repository Cargo behaviour (MM-D1);
+  - audited the XVPE commits `09de20075..7bbd63569` (corrections C1 to C4);
+  - checked this plan against the owner's conversation turns (the owner-intent
+    section, MM-D7 to MM-D10, MM-D12).
