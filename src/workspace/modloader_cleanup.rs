@@ -14,7 +14,7 @@ pub(crate) struct ModloaderPrune
     pub(crate) reset_active_profile: bool,
 }
 
-/// The profile a managed `[Profiles.samm_<name>...]` section names.
+/// The `samm_<name>` component a managed `[Profiles...]` section names.
 fn managed_section(line: &str) -> Option<&str>
 {
     if !(line.starts_with('[') && line.ends_with(']'))
