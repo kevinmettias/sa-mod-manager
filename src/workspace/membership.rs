@@ -51,10 +51,16 @@ pub(crate) fn set_profile_mod_order(
     return Ok(());
 }
 
-/// Persist an explicit load order for a profile from a full ordered list of mod
+/// Persist an explicit load order for a profile from an ordered list of mod
 /// ids (position 0 loads first). Positions are assigned contiguously, so the UI
-/// can drag/reorder freely and store the whole result in one write. Any mod not
-/// present in `ordered_ids` keeps its place after the listed ones.
+/// can drag/reorder freely and store the whole result in one write.
+///
+/// The list may name only some of the profile's mods: the load-order solver
+/// and the LOOT and external-list imports order enabled mods only. The listed
+/// mods take, in the new order, the slots they occupy together now; every
+/// unlisted mod keeps its exact slot. A disabled mod therefore stays where it
+/// was among the others, and re-enabling it restores its old precedence. A
+/// full list (the UI) is simply the new order.
 pub(crate) fn set_profile_mod_order_list(
     game_root: &Path,
     profile_name: &str,
@@ -62,18 +68,39 @@ pub(crate) fn set_profile_mod_order_list(
 ) -> Result<(), AppError>
 {
     let mut profile = load_profile_for_edit(game_root, profile_name)?;
-    let position: BTreeMap<&str, usize> = ordered_ids
+    // Current order, with duplicate ids removed.
+    normalize_profile_mod_entries(&mut profile.mods);
+    let present: BTreeSet<String> = profile.mods.iter().map(|entry| entry.id.clone()).collect();
+    let mut listed_seen = BTreeSet::new();
+    let listed: Vec<String> = ordered_ids
         .iter()
-        .enumerate()
-        .map(|(idx, id)| (id.as_str(), idx))
+        .filter(|id| present.contains(id.as_str()) && listed_seen.insert(id.as_str()))
+        .cloned()
         .collect();
-    // Unlisted mods (should not normally occur) sort after every listed one,
-    // preserving their relative order through the id tiebreak in normalize.
-    let fallback = ordered_ids.len();
+    let listed_set: BTreeSet<&str> = listed.iter().map(String::as_str).collect();
+    let mut next_listed = listed.iter();
+    let final_order: Vec<String> = profile
+        .mods
+        .iter()
+        .map(|entry| {
+            if listed_set.contains(entry.id.as_str())
+            {
+                return next_listed.next().cloned().unwrap_or_else(|| entry.id.clone());
+            }
+            return entry.id.clone();
+        })
+        .collect();
+    let position: BTreeMap<String, usize> = final_order
+        .into_iter()
+        .enumerate()
+        .map(|(idx, id)| (id, idx))
+        .collect();
     for entry in &mut profile.mods
     {
-        let slot = position.get(entry.id.as_str()).copied().unwrap_or(fallback);
-        entry.load_order = slot as i32;
+        if let Some(slot) = position.get(&entry.id)
+        {
+            entry.load_order = *slot as i32;
+        }
     }
     normalize_profile_mod_entries(&mut profile.mods);
     write_profile_json(game_root, &profile)?;
