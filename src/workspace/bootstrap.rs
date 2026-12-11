@@ -1,4 +1,13 @@
 use crate::prelude::*;
+
+/// The PE fields this module reads to judge large-address-awareness.
+const DOS_HEADER_BYTES: usize = 0x40;
+const PE_OFFSET_AT: usize = 0x3C;
+const PE_SIGNATURE_BYTES: usize = 4;
+const PE_HEADER_MIN_BYTES: usize = 24;
+const COFF_CHARACTERISTICS_AT: usize = 18;
+const COFF_CHARACTERISTICS_END: usize = 20;
+const CHARACTERISTICS_LARGE_ADDRESS_AWARE: u16 = 0x0020;
 use crate::game::BootstrapKind;
 
 #[derive(Clone, Debug, Serialize)]
@@ -179,23 +188,23 @@ fn check_essentials(game_root: &Path, checks: &mut Vec<BootstrapCheck>)
 pub(crate) fn pe_large_address_aware(path: &Path) -> Option<bool>
 {
     let bytes = fs::read(path).ok()?;
-    if bytes.len() < 0x40
+    if bytes.len() < DOS_HEADER_BYTES
     {
         return None;
     }
-    let lfanew = u32::from_le_bytes(bytes[0x3C..0x40].try_into().ok()?) as usize;
-    if lfanew.saturating_add(24) > bytes.len()
+    let lfanew = u32::from_le_bytes(bytes[PE_OFFSET_AT..DOS_HEADER_BYTES].try_into().ok()?) as usize;
+    if lfanew.saturating_add(PE_HEADER_MIN_BYTES) > bytes.len()
     {
         return None;
     }
-    if &bytes[lfanew..lfanew + 4] != b"PE\0\0"
+    if &bytes[lfanew..lfanew + PE_SIGNATURE_BYTES] != b"PE\0\0"
     {
         return None;
     }
     let characteristics = u16::from_le_bytes(
-        bytes[lfanew + 4 + 18..lfanew + 4 + 20].try_into().ok()?,
+        bytes[lfanew + PE_SIGNATURE_BYTES + COFF_CHARACTERISTICS_AT..lfanew + PE_SIGNATURE_BYTES + COFF_CHARACTERISTICS_END].try_into().ok()?,
     );
-    return Some(characteristics & 0x0020 != 0);
+    return Some(characteristics & CHARACTERISTICS_LARGE_ADDRESS_AWARE != 0);
 }
 
 fn collect_saints_row_bootstrap(
