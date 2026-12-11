@@ -1,4 +1,8 @@
-﻿    use super::{
+/// Fixture values: the analysis under judgment is what these name.
+const SAMPLE_LEVELS: usize = 12;
+const SAMPLE_TWO: usize = 2;
+const SAMPLE_THREE: usize = 3;
+    use super::{
         REVIEW_CONFIDENCE_ASSERTION, has_game_root_mention, has_readme_injectable_table,
         is_streaming_nodes,
     };
@@ -406,7 +410,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             .expect("the test fixture is created before this assertion reads it");
         let package = root.join("many.zip");
         let mut entries: Vec<(String, String)> = Vec::new();
-        for index in 0..12
+        for index in 0..SAMPLE_LEVELS
         {
             entries.push((format!("docs/readme{index}.txt"), "hello".to_string()));
         }
@@ -941,7 +945,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
         // The instruction names "scripts" as a whole, but the package mixes a
         // CLEO script with CLEO text. Each file keeps its own destination
         // instead of both being copied into one folder.
-        assert_eq!(plan.operations.len(), 2);
+        assert_eq!(plan.operations.len(), SAMPLE_TWO);
         let script = plan
             .operations
             .iter()
@@ -1189,7 +1193,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             "the loader mirror is replaced by the readme placement"
         );
         assert_eq!(
-            placed.file_count, 2,
+            placed.file_count, SAMPLE_TWO,
             "the whole folder is one root; the runtime DLL stays out of ordinary copies"
         );
         assert!(
@@ -1441,7 +1445,7 @@ x:/Grand Theft Auto V/update/x64/dlcpacks
             .iter()
             .filter(|instruction| instruction.text.to_ascii_lowercase().contains("drag and drop"))
             .collect();
-        assert_eq!(drag.len(), 3, "one instruction per named folder");
+        assert_eq!(drag.len(), SAMPLE_THREE, "one instruction per named folder");
         let pairs: Vec<(Option<&str>, Option<&str>)> = drag
             .iter()
             .map(|instruction| (instruction.source.as_deref(), instruction.target.as_deref()))

@@ -1,4 +1,9 @@
-﻿use crate::workspace::ProfileRootEnabledState;
+/// A clashing package name is first suffixed with two; diff and candidate
+/// lists are capped for display.
+const FIRST_SUFFIX: usize = 2;
+const PATH_LIST_LIMIT: usize = 10;
+const CANDIDATE_LIST_LIMIT: usize = 12;
+use crate::workspace::ProfileRootEnabledState;
 pub(super) struct ProfileRootToggle<'a>
 {
     pub(super) mod_id: &'a str,
@@ -1136,7 +1141,7 @@ impl SanAndreasModUi
         };
         let base = safe_profile_name(&requested).name;
         let mut name = base.clone();
-        let mut suffix = 2;
+        let mut suffix = FIRST_SUFFIX;
         while self
             .state
             .profiles
@@ -1340,11 +1345,11 @@ impl SanAndreasModUi
                     diff.changed.len(),
                     diff.missing.len()
                 );
-                for path in diff.changed.iter().take(10)
+                for path in diff.changed.iter().take(PATH_LIST_LIMIT)
                 {
                     text.push_str(&format!("\nchanged {path}"));
                 }
-                for path in diff.missing.iter().take(10)
+                for path in diff.missing.iter().take(PATH_LIST_LIMIT)
                 {
                     text.push_str(&format!("\nmissing {path}"));
                 }
@@ -1515,7 +1520,7 @@ impl SanAndreasModUi
                 {
                     text.push_str(&format!("\nrecorded profile: {}", record.profile));
                 }
-                for candidate in reconstruction.candidates.iter().take(12)
+                for candidate in reconstruction.candidates.iter().take(CANDIDATE_LIST_LIMIT)
                 {
                     text.push_str(&format!(
                         "\n[{}] {} ({} before)",

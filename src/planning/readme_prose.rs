@@ -8,6 +8,13 @@
 use crate::game::GameAdapterId;
 use crate::reporting::file_name;
 
+/// A three-word run of adjectives names a preset; a path target is at most 40
+/// characters; a distinctive word is at least four.
+const PRESET_WORD_COUNT: usize = 3;
+const MAX_TARGET_CHARS: usize = 40;
+const PAIR_WINDOW: usize = 2;
+const MIN_DISTINCTIVE_CHARS: usize = 4;
+
 /// Asset credit lines ("Model from: Forza 4", "Textures are from GTA V",
 /// "Converted from GTA IV") are provenance, not installation requirements.
 pub(crate) fn is_provenance_credit_line(line: &str) -> bool
@@ -178,7 +185,7 @@ fn requirement_tool_from_raw(raw: &str) -> Option<String>
                 break;
             }
             words.push(cleaned);
-            if words.len() == 3
+            if words.len() == PRESET_WORD_COUNT
             {
                 break;
             }
@@ -190,7 +197,7 @@ fn requirement_tool_from_raw(raw: &str) -> Option<String>
             words.pop();
         }
         let target = words.join(" ");
-        if !target.is_empty() && target.len() <= 40
+        if !target.is_empty() && target.len() <= MAX_TARGET_CHARS
         {
             return Some(target);
         }
@@ -256,7 +263,7 @@ fn file_noun_in_requirement_line(raw: &str) -> Option<String>
         "custom", "updated", "new", "old", "other", "this", "that", "the", "a", "an",
     ];
     let words: Vec<&str> = raw.split_whitespace().collect();
-    for pair in words.windows(2)
+    for pair in words.windows(PAIR_WINDOW)
     {
         let next = pair[1]
             .trim_matches(|character: char| !character.is_alphanumeric())
@@ -269,7 +276,7 @@ fn file_noun_in_requirement_line(raw: &str) -> Option<String>
             !character.is_alphanumeric() && character != '-' && character != '_'
         });
         let lower = candidate.to_ascii_lowercase();
-        if candidate.len() >= 4 && !ADJECTIVES.contains(&lower.as_str())
+        if candidate.len() >= MIN_DISTINCTIVE_CHARS && !ADJECTIVES.contains(&lower.as_str())
         {
             return Some(format!("{candidate} file"));
         }

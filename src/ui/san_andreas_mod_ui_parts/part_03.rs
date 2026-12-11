@@ -1,4 +1,7 @@
-﻿
+/// The UI reads a log file up to 64 MiB and renders milliseconds as seconds.
+const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
+const MILLIS_PER_SECOND: u64 = 1000;
+
 fn load_import_telemetry(
     state_root: &Path,
     summary: &mut TelemetrySummary,
@@ -62,7 +65,7 @@ fn load_journal_telemetry(
         }
         // Journals are `key=value` lines, one per installed file; cap the read so
         // a corrupt/oversized journal can't blow up telemetry aggregation.
-        let text = read_capped(&path, 64 * 1024 * 1024)?; // literal: allow UI tuning threshold is local to this control
+        let text = read_capped(&path, MAX_LOG_BYTES)?;
         summary.journals += 1;
         let mode = telemetry_line_value(TelemetryLineKey { text: &text, key: "mode" }).unwrap_or_default();
         let created_unix = telemetry_line_value(TelemetryLineKey { text: &text, key: "created_unix" })
@@ -229,7 +232,7 @@ fn outcome_status_phrase(outcome: &RunOutcome) -> String
     };
     return match outcome.duration_ms
     {
-        Some(ms) => format!("{status} after {}s", ms / 1000), // literal: allow UI tuning threshold is local to this control
+        Some(ms) => format!("{status} after {}s", ms / MILLIS_PER_SECOND),
         None => status,
     };
 }

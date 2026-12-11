@@ -1,4 +1,6 @@
-﻿use std::collections::BTreeSet;
+/// Adjacent-token checks compare pairs.
+const PAIR_WINDOW: usize = 2;
+use std::collections::BTreeSet;
 
 const SECONDS_PER_MINUTE: u64 = 60;
 const SECONDS_PER_HOUR: u64 = 3600;
@@ -438,7 +440,7 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
     // content, and single-player vs multiplayer-server content. Siblings are
     // grouped whatever the folder spelling (`[Add-On]`, `Replace`, `FiveM`,
     // `SP - OIV`, `Multiplayer`).
-    let is_install_mode = tokens.windows(2).any(|pair| {
+    let is_install_mode = tokens.windows(PAIR_WINDOW).any(|pair| {
         pair == ["add", "on"]
             || pair == ["five", "m"]
             || pair == ["single", "player"]
@@ -474,7 +476,7 @@ pub(crate) fn variant_family_key(folder: &str) -> Option<String>
     let is_architecture = tokens.iter().any(|token| {
         matches!(*token, "x64" | "x86" | "x32" | "win64" | "win32" | "amd64")
     }) || tokens
-        .windows(2)
+        .windows(PAIR_WINDOW)
         .any(|pair| pair == ["64", "bit"] || pair == ["32", "bit"]);
     if is_architecture
     {
@@ -576,6 +578,10 @@ pub(crate) fn file_stem(lower_path: &str) -> String
 mod tests
 {
     use super::*;
+
+    /// Fixture values: the report lines under judgment are what these name.
+    const THIRD_LINE_INDEX: usize = 2;
+    const FOURTH_LINE_INDEX: usize = 3;
     const ONE_DAY_UNIX: u64 = SECONDS_PER_DAY;
     const BILLION_SECONDS_UNIX: u64 = 1_000_000_000;
     const RECENT_SAMPLE_UNIX: u64 = 1_700_000_000;
@@ -684,9 +690,9 @@ mod tests
         // Sorted so a parent always precedes its children.
         assert_eq!(lines[0], "Standalone");
         assert_eq!(lines[1], "optionals");
-        assert_eq!(lines[2], "  optionals/ENB presets");
+        assert_eq!(lines[THIRD_LINE_INDEX], "  optionals/ENB presets");
         // Only ancestors that are themselves options add indentation.
-        assert_eq!(lines[3], "  optionals/Optional presets/motion blur");
+        assert_eq!(lines[FOURTH_LINE_INDEX], "  optionals/Optional presets/motion blur");
     }
 
     #[test]

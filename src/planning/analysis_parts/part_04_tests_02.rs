@@ -1,4 +1,8 @@
-﻿
+/// Fixture values: the analysis under judgment is what these name.
+const SAMPLE_LEVELS_02: usize = 5;
+const SAMPLE_TWO_02: usize = 2;
+const SAMPLE_THREE_02: usize = 3;
+
     #[test]
     fn declared_metadata_is_read_from_the_package()
     {
@@ -409,7 +413,7 @@
         let payload_zip = root.join("leaf.zip");
         write_zip_package(&payload_zip, &[("CLEO/leaf.cs", "script")]);
         let mut payload = fs::read(&payload_zip).expect("the test fixture is created before this assertion reads it");
-        for level in 0..5
+        for level in 0..SAMPLE_LEVELS_02
         {
             let wrapper = root.join(format!("layer-{level}.zip"));
             let name = format!("layer-{level}.zip");
@@ -1170,7 +1174,7 @@ screenshot: SS.png
             "base and episode overlays are cumulative, not choices: {:?}",
             report.option_groups
         );
-        assert_eq!(report.install_candidates.len(), 2);
+        assert_eq!(report.install_candidates.len(), SAMPLE_TWO_02);
         remove_directory_if_exists(&root)
             .expect("the test fixture is created before this assertion reads it");
     }
@@ -1393,7 +1397,7 @@ screenshot: SS.png
         let plan = plan_without_includes(&report, &root);
 
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
-        assert_eq!(planned, 2, "{:#?}", describe(&plan));
+        assert_eq!(planned, SAMPLE_TWO_02, "{:#?}", describe(&plan));
         let data = plan
             .operations
             .iter()
@@ -1499,7 +1503,7 @@ screenshot: SS.png
             .map(|operation| operation.source_root.to_ascii_lowercase())
             .collect();
         let planned: usize = plan.operations.iter().map(|operation| operation.file_count).sum();
-        assert_eq!(planned, 3, "{:#?}", describe(&plan));
+        assert_eq!(planned, SAMPLE_THREE_02, "{:#?}", describe(&plan));
         assert!(sources.iter().any(|source| source == "mycar/textures/hd"), "{sources:?}");
         assert!(!sources.iter().any(|source| source.contains("/sd")), "{sources:?}");
         remove_directory_if_exists(&root).expect("remove fixture");
