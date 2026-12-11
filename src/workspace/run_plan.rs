@@ -413,6 +413,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the run plan under judgment is what these name.
+    const SAMPLE_TWO: usize = 2;
+    const SAMPLE_THREE: usize = 3;
+
     #[test]
     fn identity_roots_are_reported_as_already_present()
     {
@@ -502,8 +506,8 @@ mod tests
         .expect("write fixture");
 
         let plan = collect_run_plan(&root, "p").expect("plan");
-        assert_eq!(plan.files.total, 2);
-        assert_eq!(plan.roots.len(), 2);
+        assert_eq!(plan.files.total, SAMPLE_TWO);
+        assert_eq!(plan.roots.len(), SAMPLE_TWO);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(plan.overwrites[0].ends_with("cleo/same.cs"));
         assert_eq!(plan.files.skipped, 0);
@@ -573,7 +577,7 @@ mod tests
         .expect("write fixture");
 
         let plan = collect_run_plan(&root, "p").expect("plan");
-        assert_eq!(plan.files.total, 2);
+        assert_eq!(plan.files.total, SAMPLE_TWO);
         assert_eq!(plan.overwrites.len(), 1);
         assert!(
             plan.overwrites[0].ends_with("shared.asi"),
@@ -598,7 +602,7 @@ mod tests
         .expect("write fixture");
         let skipped = collect_run_plan(&root, "skip").expect("plan");
         assert_eq!(
-            skipped.files.skipped, 2,
+            skipped.files.skipped, SAMPLE_TWO,
             "a single-file root is matched by its own file name"
         );
         assert!(skipped.overwrites.is_empty());
@@ -662,14 +666,14 @@ mod tests
             plan.files.total, 1,
             "only the ordinary script is a planned copy"
         );
-        assert_eq!(plan.files.runtime, 2, "payload d3d9.dll and the bootstrap root");
+        assert_eq!(plan.files.runtime, SAMPLE_TWO, "payload d3d9.dll and the bootstrap root");
         assert_eq!(plan.files.save, 1, "the SA save beside the script");
         assert_eq!(plan.files.review_blocked, 1, "the needs-review package");
         assert!(plan.overwrites.is_empty());
 
         let environment = collect_run_plan_including_runtime(&root, "p").expect("environment plan");
         assert_eq!(
-            environment.files.total, 3,
+            environment.files.total, SAMPLE_THREE,
             "an environment materializes the runtime DLLs as well as the ordinary script"
         );
         assert_eq!(environment.files.runtime, 0, "nothing runtime is skipped in an environment");
@@ -714,7 +718,7 @@ mod tests
         .expect("write fixture");
 
         let plain = collect_run_plan(&root, "p").expect("plain plan");
-        assert_eq!(plain.files.total, 3);
+        assert_eq!(plain.files.total, SAMPLE_THREE);
         assert_eq!(plain.files.identical, 0, "content is not checked by default");
         assert_eq!(plain.files.existing, 0);
 
@@ -722,7 +726,7 @@ mod tests
             collect_run_plan_with_identity(&root, "p", true).expect("identity plan");
         assert_eq!(checked.files.identical, 1, "same.txt is skipped by a run");
         assert_eq!(checked.files.existing, 1, "changed.txt replaces existing bytes");
-        assert_eq!(checked.files.total, 2, "the identical file is not a copy");
+        assert_eq!(checked.files.total, SAMPLE_TWO, "the identical file is not a copy");
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 }
