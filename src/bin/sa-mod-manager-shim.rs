@@ -504,42 +504,49 @@ mod shim
 
     fn run_last_profile(configuration: &Configuration) -> i32
     {
+        return match launch_active_profile(configuration)
+        {
+            Ok((0, _)) => 0,
+            Ok((code, error_text)) =>
+            {
+                show_error(
+                    "The active profile could not be launched",
+                    &truncate(&error_text, 4000),
+                );
+                code
+            }
+            Err(message) => fail(&message),
+        };
+    }
+
+    /// Run the manager's `launch-active` for the game and wait for it: the
+    /// exit code and what the manager wrote to stderr (its error report).
+    fn launch_active_profile(configuration: &Configuration) -> Result<(i32, String), String>
+    {
         let mut command = Command::new(&configuration.manager);
         command
             .arg("launch-active")
             .arg("--game")
             .arg(&configuration.game_root)
+            // Captured for the error dialog; wait_with_output drains it while
+            // waiting, so a long session cannot fill the pipe.
+            .stderr(std::process::Stdio::piped())
             .creation_flags(CREATE_NO_WINDOW);
         let _job = JobGuard::new().ok();
-        let child = match command.spawn()
-        {
-            Ok(child) => child,
-            Err(error) =>
-            {
-                return fail(&format!("could not launch the active profile: {error}"));
-            }
-        };
+        let child = command
+            .spawn()
+            .map_err(|error| format!("could not launch the active profile: {error}"))?;
         if let Some(job) = _job.as_ref()
         {
             job.assign(child.id());
         }
-        return match child.wait_with_output()
-        {
-            Ok(output) =>
-            {
-                let code = output.status.code().unwrap_or(1);
-                if code != 0
-                {
-                    let text = String::from_utf8_lossy(&output.stderr);
-                    show_error(
-                        "The active profile could not be launched",
-                        &truncate(&text, 4000),
-                    );
-                }
-                code
-            }
-            Err(error) => fail(&format!("the manager process failed: {error}")),
-        };
+        let output = child
+            .wait_with_output()
+            .map_err(|error| format!("the manager process failed: {error}"))?;
+        return Ok((
+            output.status.code().unwrap_or(1),
+            String::from_utf8_lossy(&output.stderr).to_string(),
+        ));
     }
 
     fn truncate(text: &str, limit: usize) -> String
@@ -915,6 +922,39 @@ mod shim
             .expect("parse");
             assert_eq!(parsed.command.len(), 2);
             assert_eq!(parsed.choice, None);
+        }
+
+        #[test]
+        fn a_failed_launch_reports_the_managers_error_text()
+        {
+            // The error dialog shows what the manager wrote to stderr, but the
+            // child's stderr was never captured, so a Steam-launched user saw
+            // an empty "could not be launched" box. A stand-in manager writes
+            // its error to stderr and exits 3.
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-shim-stderr-{}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&root).expect("create fixture");
+            let manager = root.join("manager.bat");
+            std::fs::write(&manager, "@echo profile `racing` is blocked by preflight 1>&2\r\n@exit /b 3\r\n")
+                .expect("write the stand-in manager");
+            let configuration = Configuration {
+                game_root: root.clone(),
+                manager,
+                display_name: "test".to_string(),
+                command: Vec::new(),
+                choice: None,
+                dry_run: false,
+            };
+
+            let (code, error_text) = launch_active_profile(&configuration).expect("run");
+            assert_eq!(code, 3);
+            assert!(
+                error_text.contains("blocked by preflight"),
+                "the manager's error reaches the dialog: {error_text:?}"
+            );
+            std::fs::remove_dir_all(&root).expect("remove fixture");
         }
 
         #[test]
