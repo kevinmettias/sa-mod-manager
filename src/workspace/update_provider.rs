@@ -154,8 +154,8 @@ fn github_get_json(owner: &str, repo: &str, suffix: &str) -> Result<serde_json::
 {
     let url = format!("https://api.github.com/repos/{owner}/{repo}/{suffix}");
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout_connect(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(GITHUB_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -370,8 +370,8 @@ pub(crate) fn fetch_nexus_mod_metadata(
         return Err(AppError::Usage("a Nexus API key is required".to_string()));
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(20))
+        .timeout_connect(std::time::Duration::from_secs(NEXUS_CONNECT_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(NEXUS_REQUEST_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -418,7 +418,7 @@ pub(crate) fn parse_nexus_files(value: &serde_json::Value) -> Vec<NexusFile>
                 size: file
                     .get("size_kb")
                     .and_then(serde_json::Value::as_u64)
-                    .map(|kb| kb.saturating_mul(1024)),
+                    .map(|kb| kb.saturating_mul(BYTES_PER_KIB)),
                 category_id: file
                     .get("category_id")
                     .and_then(serde_json::Value::as_u64),
@@ -479,6 +479,27 @@ pub(crate) fn parse_nexus_download_link(value: &serde_json::Value) -> Option<Str
 const NEXUS_MAX_ATTEMPTS: u32 = 3;
 /// Never sleep longer than this during a check; a longer rate-limit window is
 /// reported instead so the user can retry later.
+/// HTTP timeouts: GitHub accepts a slow metadata call; Nexus checks are
+/// bounded tighter so a health check cannot stall the UI.
+const GITHUB_TIMEOUT_SECS: u64 = 30;
+const NEXUS_CONNECT_TIMEOUT_SECS: u64 = 10;
+const NEXUS_REQUEST_TIMEOUT_SECS: u64 = 20;
+const NEXUS_METADATA_CONNECT_TIMEOUT_SECS: u64 = 30;
+const NEXUS_METADATA_TIMEOUT_SECS: u64 = 60;
+const DOWNLOAD_CONNECT_TIMEOUT_SECS: u64 = 30;
+const DOWNLOAD_TIMEOUT_SECS: u64 = 600;
+/// A rate-limited call backs off by `1 << shift`, capped at this shift.
+const BACKOFF_MAX_SHIFT: u32 = 4;
+const HTTP_TOO_MANY_REQUESTS: u16 = 429;
+const HTTP_NOT_MODIFIED: u16 = 304;
+const BYTES_PER_KIB: u64 = 1024;
+const API_KEY_MAX_BYTES: usize = 40;
+const SNIPPET_BEFORE_BYTES: usize = 60;
+const SNIPPET_AFTER_BYTES: usize = 20;
+const SNIPPET_MAX_CHARS: usize = 160;
+const ASSET_SAMPLE_LIMIT: usize = 16;
+const DOWNLOAD_BUFFER_BYTES: usize = 64 * 1024;
+const PROGRESS_REPORT_BYTES: u64 = 256 * 1024;
 const NEXUS_MAX_BACKOFF_SECS: u64 = 30;
 
 /// The wait before retrying a rate-limited request: `Retry-After` wins, then
@@ -496,7 +517,7 @@ fn throttle_backoff_seconds(
     };
     return parse(retry_after)
         .or_else(|| parse(rate_limit_reset))
-        .unwrap_or(1u64 << attempt.min(4))
+        .unwrap_or(1u64 << attempt.min(BACKOFF_MAX_SHIFT))
         .min(NEXUS_MAX_BACKOFF_SECS); // literal: allow backoff cap is a local tuning constant
 }
 
@@ -516,7 +537,7 @@ fn retry_rate_limited<T>(
             {
                 match *err
                 {
-                    ureq::Error::Status(429, limited)
+                    ureq::Error::Status(HTTP_TOO_MANY_REQUESTS, limited)
                         if attempt + 1 < NEXUS_MAX_ATTEMPTS =>
                     {
                         let delay = throttle_backoff_seconds(
@@ -607,8 +628,8 @@ pub(crate) fn fetch_nexus_release(
         return Err(AppError::Usage("a Nexus API key is required".to_string()));
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(60))
+        .timeout_connect(std::time::Duration::from_secs(NEXUS_METADATA_CONNECT_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(NEXUS_METADATA_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -700,7 +721,7 @@ fn read_version_token(text: &str, start: usize) -> Option<(usize, String)>
     let token = text[index..end]
         .trim_end_matches(['.', '-', '_', '+'])
         .to_string();
-    if token.is_empty() || token.len() > 40
+    if token.is_empty() || token.len() > API_KEY_MAX_BYTES
     {
         return None;
     }
@@ -725,18 +746,18 @@ fn read_version_token(text: &str, start: usize) -> Option<(usize, String)>
 
 fn page_evidence(text: &str, start: usize, end: usize) -> String
 {
-    let mut from = start.saturating_sub(60);
+    let mut from = start.saturating_sub(SNIPPET_BEFORE_BYTES);
     while from > 0 && !text.is_char_boundary(from)
     {
         from -= 1;
     }
-    let mut to = (end + 20).min(text.len());
+    let mut to = (end + SNIPPET_AFTER_BYTES).min(text.len());
     while to < text.len() && !text.is_char_boundary(to)
     {
         to += 1;
     }
     let snippet = text[from..to].split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut snippet = snippet.chars().take(160).collect::<String>();
+    let mut snippet = snippet.chars().take(SNIPPET_MAX_CHARS).collect::<String>();
     if to < text.len()
     {
         snippet.push_str(" ...");
@@ -843,7 +864,7 @@ pub(crate) fn page_cache_path(
     let digest = Sha256::digest(key_source.as_bytes());
     let key = digest
         .iter()
-        .take(16)
+        .take(ASSET_SAMPLE_LIMIT)
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
     return state_directory(game_root)
@@ -902,8 +923,8 @@ pub(crate) fn fetch_page_version(
         ));
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(60))
+        .timeout_connect(std::time::Duration::from_secs(NEXUS_METADATA_CONNECT_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(NEXUS_METADATA_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -936,7 +957,7 @@ pub(crate) fn fetch_page_version(
             AppError::Tool(format!("page update request failed: {transport}"))
         }
     })?;
-    if response.status() == 304
+    if response.status() == HTTP_NOT_MODIFIED
     {
         let Some(cached) = cached else {
             return Err(AppError::Tool(
@@ -1037,8 +1058,8 @@ pub(crate) fn download_asset_with_progress(
         .unwrap_or("update-archive");
     let partial = parent.join(format!("{file_name}.part"));
     let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(30))
-        .timeout(std::time::Duration::from_secs(600))
+        .timeout_connect(std::time::Duration::from_secs(DOWNLOAD_CONNECT_TIMEOUT_SECS))
+        .timeout(std::time::Duration::from_secs(DOWNLOAD_TIMEOUT_SECS))
         .user_agent("sa-mod-manager")
         .https_only(true)
         .build();
@@ -1079,7 +1100,7 @@ pub(crate) fn download_asset_with_progress(
     let mut hasher = Sha256::new();
     let mut total = 0u64;
     let mut last_reported = 0u64;
-    let mut buffer = [0u8; 64 * 1024];
+    let mut buffer = [0u8; DOWNLOAD_BUFFER_BYTES];
     loop
     {
         let read = reader
@@ -1100,7 +1121,7 @@ pub(crate) fn download_asset_with_progress(
         hasher.update(&buffer[..read]);
         file.write_all(&buffer[..read])
             .with_context(|| format!("write {}", partial.display()))?;
-        if total - last_reported >= 256 * 1024 // literal: allow progress cadence is a local tuning constant
+        if total - last_reported >= PROGRESS_REPORT_BYTES
         {
             last_reported = total;
             progress(DownloadProgress {
@@ -1145,6 +1166,26 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the provider response under judgment is what these name.
+    const SAMPLE_ASSET_SMALL_BYTES: u64 = 10;
+    const SAMPLE_ASSET_LARGE_BYTES: u64 = 20;
+    const SAMPLE_ASSET_COUNT: usize = 2;
+    const SAMPLE_MOD_ID: u64 = 233008;
+    const SAMPLE_FILE_COUNT: usize = 3;
+    const SAMPLE_OPTIONAL_SIZE_KB: u64 = 10;
+    const SAMPLE_MAIN_SIZE_KB: u64 = 20;
+    const SAMPLE_NEWER_SIZE_KB: u64 = 30;
+    const SAMPLE_SECOND_FILE_ID: u64 = 2;
+    const SAMPLE_THIRD_FILE_ID: u64 = 3;
+    const SAMPLE_RETRY_AFTER_SECS: u64 = 5;
+    const SAMPLE_RESET_ONLY_SECS: u64 = 7;
+    const SAMPLE_BACKOFF_ATTEMPT_THREE: u32 = 3;
+    const SAMPLE_BACKOFF_SECS_AT_ONE: u64 = 2;
+    const SAMPLE_BACKOFF_SECS_AT_THREE: u64 = 8;
+    const SAMPLE_NONSENSE_RESET_SECS: u64 = 3;
+    const SAMPLE_CHUNK_BYTES: u64 = 1024;
+    const SAMPLE_RELEASE_COUNT: usize = 2;
+
     fn release() -> serde_json::Value
     {
         return serde_json::json!({
@@ -1152,8 +1193,8 @@ mod tests
             "name": "Version 1.2.3",
             "html_url": "https://github.com/owner/repo/releases/tag/v1.2.3",
             "assets": [
-                { "name": "source.tar.gz", "browser_download_url": "https://example.invalid/source.tar.gz", "size": 10 },
-                { "name": "mod-1.2.3.zip", "browser_download_url": "https://example.invalid/mod.zip", "size": 20, "digest": "sha256:abc123" }
+                { "name": "source.tar.gz", "browser_download_url": "https://example.invalid/source.tar.gz", "size": SAMPLE_ASSET_SMALL_BYTES },
+                { "name": "mod-1.2.3.zip", "browser_download_url": "https://example.invalid/mod.zip", "size": SAMPLE_ASSET_LARGE_BYTES, "digest": "sha256:abc123" }
             ]
         });
     }
@@ -1164,7 +1205,7 @@ mod tests
         let release = parse_github_release(&release()).expect("parse");
         assert_eq!(release.tag, "v1.2.3");
         assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3"));
-        assert_eq!(release.assets.len(), 2);
+        assert_eq!(release.assets.len(), SAMPLE_ASSET_COUNT);
         assert_eq!(release.assets[1].sha256.as_deref(), Some("abc123"));
         let asset = select_github_asset(&release, None).expect("asset");
         assert_eq!(asset.name, "mod-1.2.3.zip");
@@ -1176,7 +1217,7 @@ mod tests
     fn parses_nexus_presentation_metadata_and_tolerates_missing_fields()
     {
         let metadata = parse_nexus_mod_metadata(&serde_json::json!({
-            "mod_id": 233008,
+            "mod_id": SAMPLE_MOD_ID,
             "name": "Prop Vehicles Project",
             "author": "Makar_SmW86",
             "version": "1.4",
@@ -1201,15 +1242,15 @@ mod tests
     {
         let files = parse_nexus_files(&serde_json::json!({
             "files": [
-                { "file_id": 1, "file_name": "old.zip", "category_name": "OPTIONAL", "size_kb": 10 },
-                { "file_id": 2, "file_name": "main.zip", "category_name": "MAIN", "size_kb": 20, "is_primary": true },
-                { "file_id": 3, "file_name": "newer-main.zip", "category_name": "MAIN", "size_kb": 30, "uploaded_time": "2026-01-01T00:00:00Z" }
+                { "file_id": 1, "file_name": "old.zip", "category_name": "OPTIONAL", "size_kb": SAMPLE_OPTIONAL_SIZE_KB },
+                { "file_id": SAMPLE_SECOND_FILE_ID, "file_name": "main.zip", "category_name": "MAIN", "size_kb": SAMPLE_MAIN_SIZE_KB, "is_primary": true },
+                { "file_id": SAMPLE_THIRD_FILE_ID, "file_name": "newer-main.zip", "category_name": "MAIN", "size_kb": SAMPLE_NEWER_SIZE_KB, "uploaded_time": "2026-01-01T00:00:00Z" }
             ]
         }));
-        assert_eq!(files.len(), 3);
+        assert_eq!(files.len(), SAMPLE_FILE_COUNT);
         let main = select_nexus_main_file(&files).expect("main");
         assert_eq!(main.name, "main.zip");
-        assert_eq!(main.size, Some(20 * 1024));
+        assert_eq!(main.size, Some(SAMPLE_MAIN_SIZE_KB * BYTES_PER_KIB));
     }
 
     #[test]
@@ -1230,16 +1271,16 @@ mod tests
     #[test]
     fn throttle_backoff_prefers_headers_and_caps()
     {
-        assert_eq!(throttle_backoff_seconds(Some("5"), Some("9"), 0), 5);
-        assert_eq!(throttle_backoff_seconds(None, Some("7"), 0), 7);
+        assert_eq!(throttle_backoff_seconds(Some("5"), Some("9"), 0), SAMPLE_RETRY_AFTER_SECS);
+        assert_eq!(throttle_backoff_seconds(None, Some("7"), 0), SAMPLE_RESET_ONLY_SECS);
         assert_eq!(throttle_backoff_seconds(None, None, 0), 1);
-        assert_eq!(throttle_backoff_seconds(None, None, 1), 2);
-        assert_eq!(throttle_backoff_seconds(None, None, 3), 8);
+        assert_eq!(throttle_backoff_seconds(None, None, 1), SAMPLE_BACKOFF_SECS_AT_ONE);
+        assert_eq!(throttle_backoff_seconds(None, None, SAMPLE_BACKOFF_ATTEMPT_THREE), SAMPLE_BACKOFF_SECS_AT_THREE);
         assert_eq!(
             throttle_backoff_seconds(Some("3600"), None, 0),
             NEXUS_MAX_BACKOFF_SECS
         );
-        assert_eq!(throttle_backoff_seconds(Some("nonsense"), Some("3"), 0), 3);
+        assert_eq!(throttle_backoff_seconds(Some("nonsense"), Some("3"), 0), SAMPLE_NONSENSE_RESET_SECS);
     }
 
     #[test]
@@ -1270,7 +1311,7 @@ mod tests
             "http://example.invalid/update.zip",
             &destination,
             None,
-            1024,
+            SAMPLE_CHUNK_BYTES,
         )
         .expect_err("http must be rejected");
         assert!(format!("{error}").contains("HTTPS"));
@@ -1292,7 +1333,7 @@ mod tests
             { "tag_name": "android-v1.0.0", "assets": [] },
             { "assets": [] }
         ]));
-        assert_eq!(releases.len(), 2);
+        assert_eq!(releases.len(), SAMPLE_RELEASE_COUNT);
         assert_eq!(
             select_github_release(&releases, Some("android"), false)
                 .map(|release| release.tag.as_str()),
