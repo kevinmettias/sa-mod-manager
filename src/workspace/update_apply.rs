@@ -1,4 +1,9 @@
 use crate::prelude::*;
+
+/// Bounds on lock acquisition, verification evidence and disk headroom.
+const LOCK_ATTEMPTS: u32 = 10_000;
+const EVIDENCE_LIMIT: usize = 5;
+const DISK_RESERVE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 use super::update_check::{DownloadInfo, UpdateCheckItem, check_updates};
 use super::transaction::Journal;
 use super::update_history::restore_mod_version;
@@ -216,7 +221,7 @@ fn claim_record_id(directory: &Path, prefix: &str) -> Result<String, AppError>
         .with_context(|| format!("create {}", directory.display()))?;
     let seconds = unix_now();
     // literal: allow bounded search for a free id within one second
-    for _ in 0..10_000
+    for _ in 0..LOCK_ATTEMPTS
     {
         let sequence = NEXT_PLAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let id = format!("{prefix}-{seconds}-{sequence}");
@@ -544,7 +549,7 @@ fn redeploy_active_environment(
             let mut paths = verify.missing.iter().chain(verify.changed.iter());
             let sample = paths
                 .by_ref()
-                .take(5)
+                .take(EVIDENCE_LIMIT)
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -554,7 +559,7 @@ fn redeploy_active_environment(
                 verify.missing.len(),
                 verify.changed.len(),
                 sample,
-                if verify.missing.len() + verify.changed.len() > 5
+                if verify.missing.len() + verify.changed.len() > EVIDENCE_LIMIT
                 {
                     ", â€¦"
                 }
@@ -642,7 +647,7 @@ fn plan_download(
                 url,
                 &destination,
                 item.download.sha256.as_deref(),
-                4 * 1024 * 1024 * 1024,
+                DISK_RESERVE_BYTES,
                 &mut on_bytes,
             )?;
         }
@@ -652,7 +657,7 @@ fn plan_download(
                 url,
                 &destination,
                 item.download.sha256.as_deref(),
-                4 * 1024 * 1024 * 1024,
+                DISK_RESERVE_BYTES,
             )?;
         }
     }
@@ -1417,6 +1422,10 @@ mod tests
 {
     use super::*;
 
+    /// Fixture values: the update plan under judgment is what these name.
+    const SAMPLE_DOWNLOAD_SIZE: u64 = 10;
+    const SAMPLE_ITEM_COUNT: usize = 2;
+
     static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
 
@@ -2027,7 +2036,7 @@ mod tests
                 url: Some("https://example.invalid/m.zip".to_string()),
                 name: Some("m.zip".to_string()),
                 sha256: Some("sha256:abc".to_string()),
-                size: Some(10),
+                size: Some(SAMPLE_DOWNLOAD_SIZE),
             },
             evidence: None,
             confidence: Some(1.0),
@@ -2040,7 +2049,7 @@ mod tests
         );
         assert_eq!(planned.download.sha256.as_deref(), Some("sha256:abc"));
         assert_eq!(planned.download.name.as_deref(), Some("m.zip"));
-        assert_eq!(planned.download.size, Some(10));
+        assert_eq!(planned.download.size, Some(SAMPLE_DOWNLOAD_SIZE));
     }
 
     #[test]
@@ -2073,7 +2082,7 @@ mod tests
             .iter()
             .any(|progress| progress.stage == "applying b"));
         assert_eq!(events.last().expect("finished").stage, "finished");
-        assert!(events.iter().all(|progress| progress.total_items == 2));
+        assert!(events.iter().all(|progress| progress.total_items == SAMPLE_ITEM_COUNT));
         fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -2105,7 +2114,7 @@ mod tests
         let (root, game) = two_mods_with_pending_updates();
         let plan =
             build_update_plan(&game, "default", None, true, false).expect("plan");
-        assert_eq!(plan.items.len(), 2);
+        assert_eq!(plan.items.len(), SAMPLE_ITEM_COUNT);
         let mut archives = BTreeMap::new();
         archives.insert("a".to_string(), root.join("missing-a.zip"));
         archives.insert("b".to_string(), root.join("missing-b.zip"));
@@ -2145,7 +2154,7 @@ mod tests
         archives.insert("b".to_string(), root.join("missing-b.zip"));
         let applied = apply_update_plan(&game, &plan.plan_id, &archives, false, false, None)
             .expect("apply");
-        assert_eq!(applied.batch.items.len(), 2);
+        assert_eq!(applied.batch.items.len(), SAMPLE_ITEM_COUNT);
         assert!(applied
             .batch
             .items
