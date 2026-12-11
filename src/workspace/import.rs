@@ -19,9 +19,12 @@ pub(crate) fn preview_import(
     package: &Path,
     options: &CommandOptions,
     include_all_options: bool,
+    as_id: Option<&str>,
 ) -> Result<(), AppError>
 {
-    let prepared = prepare_import(package, options, include_all_options)?;
+    // The plan the import would write: under `--as-id`, that id's ModLoader
+    // folder and its stored option choices.
+    let prepared = prepare_import_with_id(package, options, include_all_options, as_id)?;
     let live = super::live_package::package_is_live_inside_game(
         &options.game_root,
         &prepared.plan.package,
@@ -53,9 +56,7 @@ pub(crate) fn preview_import(
     return Ok(());
 }
 
-/// Analyze a package and build the plan a real import would persist. All
-/// refusals (installer payload, OpenIV package, standalone tool, nothing to
-/// install) happen here, so a preview and an import agree.
+#[cfg(test)]
 fn prepare_import(
     package: &Path,
     options: &CommandOptions,
@@ -65,6 +66,9 @@ fn prepare_import(
     return prepare_import_with_id(package, options, include_all_options, None);
 }
 
+/// Analyze a package and build the plan a real import would persist. All
+/// refusals (installer payload, OpenIV package, standalone tool, nothing to
+/// install) happen here, so a preview and an import agree.
 fn prepare_import_with_id(
     package: &Path,
     options: &CommandOptions,

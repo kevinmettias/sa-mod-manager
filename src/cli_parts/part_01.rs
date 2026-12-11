@@ -673,7 +673,7 @@ fn handle_import_command(arguments: Vec<String>) -> Result<(), AppError>
     let package_path = PathBuf::from(package);
     if dry_run
     {
-        return preview_import(&package_path, &options, include_all_options);
+        return preview_import(&package_path, &options, include_all_options, as_id.as_deref());
     }
     // Serialize imports with runs/cleanup so library and game state cannot race.
     let _run_lock = acquire_run_lock(&options.game_root)?;

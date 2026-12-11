@@ -1,5 +1,5 @@
 use crate::prelude::{
-    AppError, BTreeSet, CommandOptions, Path, analyze_package, build_install_plan, normalize_path,
+    AppError, BTreeSet, CommandOptions, Path, analyze_package, build_install_plan_with_id, normalize_path,
     read_active_profile, read_mod_config_json, safe_name, state_directory,
     write_mod_config_json_with_source_mode,
 };
@@ -121,7 +121,10 @@ pub(crate) fn set_mod_option(
         excludes: BTreeSet::new(),
         write_manifest: false,
     };
-    let plan = build_install_plan(&report, &options);
+    // Under the mod's own id: a mod imported `--as` another id (updates, the
+    // storefront) has a package whose file name is not its id, and the plan
+    // writes the config, and names the ModLoader folder, by the plan's id.
+    let plan = build_install_plan_with_id(&report, &options, Some(&mod_id));
     if enabled
     {
         reject_conflicting_selection(&mod_id, &normalized_option, &report, &plan)?;
@@ -135,4 +138,63 @@ pub(crate) fn set_mod_option(
         included_options: updated.included_options,
         install_root_count: updated.install_roots.len(),
     });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::unix_now;
+    use std::fs;
+
+    #[test]
+    fn selecting_an_option_updates_the_mod_imported_under_another_id()
+    {
+        // A mod imported `--as enb` (as updates and the storefront do) keeps
+        // its package path, whose file name is not its id. The rebuilt plan
+        // took its id from that name, so the selection was written to a new
+        // stray mods/enbseries_shaped config while the real mod was unchanged.
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-option-as-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        let game_root = root.join("game");
+        fs::create_dir_all(&game_root).expect("create fixture");
+        fs::write(game_root.join("gta_sa.exe"), b"exe").expect("write fixture");
+        let package = root.join("enbseries-shaped");
+        for (folder, file) in [("AsiVersion", "enbseries.asi"), ("WrapperVersion", "enbseries.dll")]
+        {
+            fs::create_dir_all(package.join(folder)).expect("create option");
+            fs::write(package.join(folder).join(file), b"x").expect("write option");
+        }
+        fs::write(
+            package.join("readme.txt"),
+            "Copy the contents of the AsiVersion folder or the WrapperVersion folder to your game folder.\n",
+        )
+        .expect("write readme");
+        let options = CommandOptions {
+            game_root: game_root.clone(),
+            profile: "default".to_string(),
+            includes: BTreeSet::new(),
+            excludes: BTreeSet::new(),
+            write_manifest: false,
+        };
+        crate::workspace::import_package_with_options_as(&package, &options, false, false, Some("enb"))
+            .expect("import under another id");
+
+        set_mod_option(&game_root, "enb", "AsiVersion", true).expect("select option");
+
+        let mods = state_directory(&game_root).join("mods");
+        let config = read_mod_config_json(&mods.join("enb").join("mod.json")).expect("read config");
+        assert_eq!(config.included_options, vec!["AsiVersion".to_string()]);
+        let stray: Vec<String> = fs::read_dir(&mods)
+            .expect("list mods")
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .filter(|name| name != "enb")
+            .collect();
+        assert!(stray.is_empty(), "no other mod config: {stray:?}");
+        fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }

@@ -1082,6 +1082,41 @@ fn a_live_folder_mod_is_not_copied_into_the_library_again()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// `import --dry-run --as-id` previewed the plan under the package's own name,
+/// not the id the import would use: another ModLoader folder, and stored
+/// option choices looked up under the wrong mod.
+#[test]
+fn an_import_preview_plans_under_the_requested_id()
+{
+    let root = temp_root("preview-as-id");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
+    let game = root.display().to_string();
+    run(&root, &["init", "--game", &game]);
+    let package = root.join("SkyGFX-4.2b");
+    fs::create_dir_all(package.join("CLEO")).expect("create package");
+    fs::write(package.join("CLEO").join("sky.cs"), b"script").expect("write package");
+
+    let preview = run(
+        &root,
+        &[
+            "import",
+            &package.display().to_string(),
+            "--game",
+            &game,
+            "--as-id",
+            "skygfx",
+            "--dry-run",
+        ],
+    );
+
+    let preview = String::from_utf8_lossy(&preview.stdout);
+    assert!(
+        preview.lines().any(|line| line.trim_end() == "id      : skygfx"),
+        "{preview}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 /// A masterlist and a userlist passed together are merged like LOOT merges
 /// them, so both files' ordering rules apply in one solve.
 #[test]
