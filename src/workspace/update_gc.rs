@@ -166,9 +166,9 @@ mod tests
             fs::write(batches.join(format!("b{index}.json")), b"{}").expect("write batch");
         }
         let report = prune_update_state(&root, 1, 1, false).expect("prune");
-        assert_eq!(report.versions_removed, 2);
-        assert_eq!(report.plans_removed, 2);
-        assert_eq!(report.batches_removed, 2);
+        assert_eq!(report.removed.versions, 2);
+        assert_eq!(report.removed.plans, 2);
+        assert_eq!(report.removed.batches, 2);
         assert!(report.bytes_freed > 0);
         assert!(state_directory(&root).join("trash").is_dir());
         fs::remove_dir_all(&root).expect("remove fixture");
@@ -200,7 +200,7 @@ mod tests
             )
             .expect("age old");
         let report = prune_update_state(&root, 10, 10, false).expect("prune");
-        assert_eq!(report.downloads_removed, 1);
+        assert_eq!(report.removed.downloads, 1);
         assert!(!old.exists());
         assert!(fresh.exists(), "a recent download is kept");
         fs::remove_dir_all(&root).expect("remove fixture");
